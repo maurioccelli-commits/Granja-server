@@ -177,7 +177,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (!user) return json(res, 401, { error: "No autorizado" });
         const { id, name } = user;
         const r = url.pathname.slice(5);
-        if (req.method === "GET" && r === "estado") return json(res, 200, game.estado(id, name));
+        if (r === "estado") return json(res, 200, game.estado(id, name));
         if (req.method !== "POST") return json(res, 405, { error: "Método no permitido" });
         const body = await readBody(req);
         if (r === "sembrar") return json(res, 200, game.sembrar(id, name, body));
