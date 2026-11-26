@@ -61,6 +61,7 @@ h2{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;le
 .btn.gold{background:var(--gold);color:#3b2a00}
 .btn.ghost{background:transparent;border:2px solid var(--gold);color:var(--gold)}
 .btn.off{background:#ffffff26;color:#ffd7cc}
+.btn.ghost.lock{border-color:#ffffff44;color:#ffffff99}
 .mini{background:#ffffff22;border-radius:9px;padding:6px 6px;font-size:11.5px;width:100%;color:#fff}
 .mini.pay{background:#ffd54f33;color:#fff2c0}
 .minis{display:flex;flex-direction:column;gap:5px;width:100%}
@@ -181,12 +182,12 @@ h2{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;le
 <main id="viewStake" hidden>
   <div class="hero">
     <small>TOTAL STAKEADO</small>
-    <div class="big"><span id="stTotal">0</span> 🌾</div>
+    <div class="big"><span id="stTotal">0</span> 🌱</div>
     <div class="sub" id="stTotalSub"></div>
   </div>
 
   <h2>Elegí en qué planta stakear</h2>
-  <p class="note" style="margin-top:0">Lo que stakees en una planta te paga semillas de ESA planta. Cuanto más cara la semilla, mayor el % por hora.</p>
+  <p class="note" style="margin-top:0">Stakeás semillas de una planta (de a 1) y ganás más semillas de ESA planta. Cuanto más cara la planta, mayor el % por hora.</p>
   <div class="crops" id="stCrops"></div>
 
   <h2 id="stTitle">Zanahoria</h2>
@@ -201,26 +202,26 @@ h2{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;le
     <div class="kard"><small>POR SEMANA</small><b id="stW">0</b><em id="stU3">semillas</em></div>
   </div>
   <div class="list">
-    <div class="li"><span>🔒 Stakeado en esta planta</span><b id="stMine">0</b></div>
-    <div class="li"><span>💰 Valor que genera por hora</span><b id="stValH">0</b></div>
-    <div class="li"><span>🌱 Ganado de esta planta (total)</span><b id="stEarned">0</b></div>
+    <div class="li"><span>🔒 Stakeadas en esta planta</span><b id="stMine">0</b></div>
+    <div class="li"><span>🌱 Semillas que tenés para stakear</span><b id="stOwn">0</b></div>
+    <div class="li"><span>💰 Ganancia para cobrar</span><b id="stEarned">0</b></div>
     <div class="li"><span>⏱️ Una semilla nueva cada</span><b id="stEach">—</b></div>
-    <div class="li"><span>🔒 Cada 1.000 🌾 stakeadas dan</span><b id="stPerUnit">0</b></div>
-    <div class="li"><span>🏷️ Precio de esta semilla</span><b id="stPrice">0</b></div>
-    <div class="li"><span>🌾 Disponible para stakear</span><b id="stAvail">0</b></div>
+    <div class="li"><span>🔒 Cada 100 stakeadas dan</span><b id="stPerUnit">0</b></div>
   </div>
+  <button class="btn gold" id="stClaim" style="margin-top:10px">💰 Cobrar ganancia</button>
+  <p class="note" id="stCool" style="text-align:center"></p>
 
   <h2>Stakear o retirar</h2>
   <div class="box">
-    <input id="stAmt" type="number" inputmode="numeric" min="1" step="1" placeholder="Cantidad de 🌾">
+    <input id="stAmt" type="number" inputmode="numeric" min="1" step="1" placeholder="Cantidad de semillas">
     <div class="chips">
-      <button data-v="100">100</button><button data-v="500">500</button><button data-v="1000">1000</button><button data-v="all">Todo</button>
+      <button data-v="1">1</button><button data-v="5">5</button><button data-v="10">10</button><button data-v="all">Todas</button>
     </div>
     <div class="two">
       <button class="btn" id="stDo">🔒 Stakear</button>
       <button class="btn ghost" id="stOut">🔓 Retirar</button>
     </div>
-    <p class="note">Podés retirar cuando quieras, sin tiempo de espera. Las semillas que ya ganaste son tuyas y no se pierden al retirar. Se acreditan solas mientras tengas 🌾 stakeadas.</p>
+    <p class="note">Retirar te devuelve las semillas que sacás más toda la ganancia acumulada de esa planta. Si dejás la cantidad vacía, retirás todo. Se puede retirar o cobrar una vez cada cierto tiempo (ver arriba); stakear no tiene límite. “Todas” usa las semillas que tenés para stakear.</p>
   </div>
 
   <h2>Tus stakes</h2>
@@ -228,7 +229,7 @@ h2{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;le
 
   <h2>Todas las plantas</h2>
   <div class="wrap"><table class="tbl" id="stTable"></table></div>
-  <p class="note">Las dos últimas columnas muestran cuántas semillas rinde stakear 1.000 🌾 en cada planta.</p>
+  <p class="note">Las dos últimas columnas muestran cuántas semillas rinden 100 semillas stakeadas en cada planta.</p>
 </main>
 
 <!-- ============ PANTALLA: MINI TOKEN ============ -->
@@ -430,10 +431,11 @@ $("mgrWithdraw").onclick = async () => {
 
 /* ---- cálculos (la tasa de cada planta la manda el servidor) ---- */
 const hoursSince = (nowMs) => Math.max(0, nowMs - S.stakeT) / HOUR;
-// semillas ya generadas por el staking pero todavía no sumadas por el servidor
-const pend = (c, nowMs) => S.stakes[c] * S.crops[c].rate * hoursSince(nowMs) / S.crops[c].price;
-const own = (c, nowMs) => Math.floor(S.seedsF[c] + pend(c, nowMs) + 1e-9);
-const totalSeeds = (nowMs) => S.crops.reduce((a, _, c) => a + own(c, nowMs), 0);
+// ganancia ya generada por el staking pero todavía no sumada por el servidor (cada semilla stakeada rinde `rate` por hora)
+const pend = (c, nowMs) => S.stakes[c] * S.crops[c].rate * hoursSince(nowMs);
+const earnedNow = (c, nowMs) => S.earned[c] + pend(c, nowMs);
+const own = (c) => Math.floor(S.seedsF[c] + 1e-9);
+const totalSeeds = () => S.crops.reduce((a, _, c) => a + own(c), 0);
 const totalStake = () => S.stakes.reduce((a, b) => a + b, 0);
 
 /* ---- dibujo: granja ---- */
@@ -462,14 +464,14 @@ function renderFarm() {
   ab.innerHTML = `<span>📺</span>Video +${a.reward} 🌱<small>planta al azar · quedan ${a.left}</small>`;
   $("dockRow").style.gridTemplateColumns = `repeat(${a.enabled ? 2 : 1},1fr)`;
   renderCrops("crops", sel, (id) => { sel = id; render(); },
-    (c) => `${c.hours} h · paga 🌾${num(c.reward)}<br><span class="own ${own(c.id, now) < 1 ? "zero" : ""}">🌱 ${own(c.id, now)}</span>`);
+    (c) => `${c.hours} h · paga 🌾${num(c.reward)}<br><span class="own ${own(c.id) < 1 ? "zero" : ""}">🌱 ${own(c.id)}</span>`);
 
   const g = $("grid"); g.innerHTML = "";
   S.plots.forEach((p, i) => {
     const d = document.createElement("div"); d.className = "plot";
     if (!p) {
       d.classList.add("empty");
-      const c = S.crops[sel], tiene = own(sel, now) >= 1;
+      const c = S.crops[sel], tiene = own(sel) >= 1;
       d.innerHTML = `<div class="em">🟫</div><div class="nm">Vacía</div><button class="btn ${tiene ? "" : "off"}">${tiene ? "Sembrar " + EMOJI[c.id] : "Sin semillas"}</button>`;
       d.querySelector("button").onclick = () => {
         if (tiene) return call("sembrar", { plot: i, crop: sel });
@@ -515,7 +517,7 @@ function renderShop() {
   }
   S.crops.forEach((c) => {
     const d = $("si" + c.id);
-    const n = own(c.id, now); d.querySelector(".a").textContent = `Tenés ${n} semilla${n === 1 ? "" : "s"}`;
+    const n = own(c.id); d.querySelector(".a").textContent = `Tenés ${n} semilla${n === 1 ? "" : "s"}`;
     d.querySelector(".b1").classList.toggle("no", S.harv < c.price);
     d.querySelector(".b10").classList.toggle("no", S.harv < c.price * R.packSize);
   });
@@ -536,52 +538,60 @@ async function comprarSemilla(crop, qty) {
   if (await call("comprar-semilla", { crop, qty })) toast(`+${qty} semillas de ${c.name} ${EMOJI[crop]}`);
 }
 
-/* ---- dibujo: staking por planta ---- */
+/* ---- dibujo: staking con semillas ---- */
 function renderStake() {
   const now = Date.now() + offset, c = S.crops[stSel], mine = S.stakes[stSel];
-  const valorHora = S.crops.reduce((a, cr, i) => a + S.stakes[i] * cr.rate, 0);
+  const porHora = S.crops.reduce((a, cr, i) => a + S.stakes[i] * cr.rate, 0);
   $("stTotal").textContent = num(totalStake());
-  $("stTotalSub").textContent = totalStake() > 0 ? `Generan ≈ ${num(valorHora, 1)} 🌾 por hora, pagados en semillas` : "Todavía no stakeaste nada";
+  $("stTotalSub").textContent = totalStake() > 0 ? `Generan ≈ ${small(porHora)} semillas por hora` : "Todavía no stakeaste nada";
   renderCrops("stCrops", stSel, (id) => { stSel = id; render(); },
-    (x) => `<b style="color:var(--gold)">${num(x.rate * 100, 1)}%</b>/h<br>${S.stakes[x.id] > 0 ? `<span class="own">🔒 ${num(S.stakes[x.id])}</span>` : "&nbsp;"}`);
+    (x) => `<b style="color:var(--gold)">${num(x.rate * 100, 1)}%</b>/h<br>${S.stakes[x.id] > 0 ? `<span class="own">🔒 ${num(S.stakes[x.id])}</span>` : `<span class="own">🌱 ${own(x.id)}</span>`}`);
 
   $("stTitle").textContent = `${EMOJI[c.id]} ${c.name}`;
   $("stPct").textContent = num(c.rate * 100, 1) + "%";
-  $("stPctSub").textContent = `Cada 100 🌾 stakeadas generan ${num(100 * c.rate, 2)} 🌾 de valor por hora, pagado en semillas de ${c.name}`;
-  const sph = mine * c.rate / c.price; // semillas por hora
+  $("stPctSub").textContent = `Cada 100 semillas de ${c.name} stakeadas rinden ${small(100 * c.rate)} semillas por hora`;
+  const sph = mine * c.rate; // semillas por hora
   $("stH").textContent = small(sph); $("stD").textContent = small(sph * 24); $("stW").textContent = small(sph * 168);
   ["stU1", "stU2", "stU3"].forEach((id) => $(id).textContent = `${EMOJI[c.id]} semillas`);
-  $("stMine").textContent = num(mine) + " 🌾";
-  $("stValH").textContent = `${num(mine * c.rate, 2)} 🌾`;
+  $("stMine").textContent = num(mine);
+  $("stOwn").textContent = num(own(stSel));
   $("stEach").textContent = mine > 0 ? dur(1 / sph) : "— (stakeá para ganar)";
-  $("stPerUnit").textContent = `${small(1000 * c.rate / c.price)} 🌱/h · ${small(1000 * c.rate / c.price * 24)} 🌱/día`;
-  $("stPrice").textContent = `🌾 ${num(c.price)} por semilla`;
-  $("stAvail").textContent = num(S.harv) + " 🌾";
+  $("stPerUnit").textContent = `${small(100 * c.rate)} 🌱/h · ${small(100 * c.rate * 24)} 🌱/día`;
   tickStake(now);
 
   // tus stakes
   const filas = S.crops.filter((x) => S.stakes[x.id] > 0);
   $("stMine2").innerHTML = filas.length
     ? "<tr><th>Planta</th><th>🔒 stake</th><th>%/h</th><th>🌱/h</th><th>🌱/día</th></tr>" + filas.map((x) => {
-        const s = S.stakes[x.id] * x.rate / x.price;
+        const s = S.stakes[x.id] * x.rate;
         return `<tr class="${x.id === stSel ? "me" : ""}"><td>${EMOJI[x.id]} ${x.name}</td><td>${num(S.stakes[x.id])}</td><td>${num(x.rate * 100, 1)}</td><td>${small(s)}</td><td>${small(s * 24)}</td></tr>`;
       }).join("")
     : "<tr><td style='padding:14px;text-align:center;color:var(--muted)'>Todavía no tenés nada stakeado</td></tr>";
 
-  // todas las plantas (por cada 1.000 🌾)
+  // todas las plantas (por cada 100 semillas)
   $("stTable").innerHTML = "<tr><th>Planta</th><th>%/h</th><th>🌾 semilla</th><th>🌱/h</th><th>🌱/día</th></tr>" +
-    S.crops.map((x) => `<tr class="${x.id === stSel ? "me" : ""}"><td>${EMOJI[x.id]} ${x.name}</td><td>${num(x.rate * 100, 1)}</td><td>${num(x.price)}</td><td>${small(1000 * x.rate / x.price)}</td><td>${small(1000 * x.rate / x.price * 24)}</td></tr>`).join("");
+    S.crops.map((x) => `<tr class="${x.id === stSel ? "me" : ""}"><td>${EMOJI[x.id]} ${x.name}</td><td>${num(x.rate * 100, 1)}</td><td>${num(x.price)}</td><td>${small(100 * x.rate)}</td><td>${small(100 * x.rate * 24)}</td></tr>`).join("");
 }
+// milisegundos que faltan para poder retirar o cobrar de nuevo (0 = ya se puede)
+const espera = (nowMs) => (S.stakeCd > 0 && S.collectT > 0) ? Math.max(0, S.collectT + S.stakeCd - nowMs) : 0;
 function tickStake(nowMs) {
-  const c = S.crops[stSel];
-  $("stEarned").textContent = `${small(S.earned[stSel] + pend(stSel, nowMs))} ${EMOJI[c.id]}`;
+  const c = S.crops[stSel], e = earnedNow(stSel, nowMs), w = espera(nowMs);
+  $("stOut").textContent = w > 0 ? `⏳ ${fmt(w)}` : "🔓 Retirar";
+  $("stOut").classList.toggle("lock", w > 0);
+  $("stCool").textContent = S.stakeCd > 0
+    ? (w > 0 ? `⏳ Podés retirar o cobrar de nuevo en ${fmt(w)}` : `✅ Ya podés retirar o cobrar. Después de hacerlo, esperás ${num(S.stakeCd / HOUR, 1)} h para la próxima vez.`)
+    : "";
+  $("stEarned").textContent = `${small(e)} ${EMOJI[c.id]}`;
+  const todas = S.crops.reduce((a, _, i) => a + earnedNow(i, nowMs), 0);
+  $("stClaim").textContent = w > 0 ? `⏳ Cobrar en ${fmt(w)}` : todas > 0 ? `💰 Cobrar ganancia (${small(todas)} 🌱)` : "💰 Cobrar ganancia";
+  $("stClaim").classList.toggle("off", w > 0 || !(todas > 0));
 }
 
 function render() {
   if (!S) return;
   const now = Date.now() + offset;
   $("harv").textContent = num(S.harv);
-  $("seed").textContent = num(totalSeeds(now));
+  $("seed").textContent = num(totalSeeds());
   $("stake").textContent = num(totalStake());
   renderFarm();
   renderShop();
@@ -592,7 +602,7 @@ function render() {
 function tick() {
   if (!S) return;
   const now = Date.now() + offset;
-  $("seed").textContent = num(totalSeeds(now));
+  $("seed").textContent = num(totalSeeds());
   if (view === "stake") tickStake(now);
   let terminado = false;
   document.querySelectorAll(".plot.grow").forEach((d) => {
@@ -629,21 +639,32 @@ $("adbtn").onclick = () => verAnuncio("semillas");
 
 const amount = () => Math.floor(Number($("stAmt").value));
 document.querySelectorAll("#viewStake .chips button").forEach((b) => b.onclick = () => {
-  const v = b.dataset.v;
-  $("stAmt").value = v === "all" ? S.harv : Math.min(+v, S.harv);
+  const v = b.dataset.v, tengo = own(stSel);
+  $("stAmt").value = v === "all" ? tengo : Math.min(+v, tengo);
   buzz("light");
 });
 $("stDo").onclick = async () => {
   const q = amount(), c = S.crops[stSel];
-  if (!(q > 0)) return toast("Escribí cuántas 🌾 querés stakear", true);
-  if (q > S.harv) return toast(`Solo tenés ${num(S.harv)} 🌾 disponibles`, true);
-  if (await call("stake", { crop: stSel, amount: q })) { $("stAmt").value = ""; toast(`Stakeaste ${num(q)} 🌾 en ${c.name} ${EMOJI[c.id]}`); }
+  if (!(q > 0)) return toast("Escribí cuántas semillas querés stakear", true);
+  if (q > own(stSel)) return toast(`Solo tenés ${num(own(stSel))} semilla${own(stSel) === 1 ? "" : "s"} de ${c.name}`, true);
+  if (await call("stake", { crop: stSel, qty: q })) { $("stAmt").value = ""; toast(`Stakeaste ${num(q)} semilla${q === 1 ? "" : "s"} de ${c.name} ${EMOJI[c.id]} 🔒`); }
 };
 $("stOut").onclick = async () => {
-  const q = amount(), c = S.crops[stSel];
-  if (!(q > 0)) return toast("Escribí cuántas 🌾 querés retirar", true);
-  if (q > S.stakes[stSel]) return toast(`Solo tenés ${num(S.stakes[stSel])} 🌾 stakeadas en ${c.name}`, true);
-  if (await call("unstake", { crop: stSel, amount: q })) { $("stAmt").value = ""; toast(`Retiraste ${num(q)} 🌾 de ${c.name} 🔓`); }
+  const c = S.crops[stSel], mine = S.stakes[stSel], w = espera(Date.now() + offset);
+  if (!(mine > 0)) return toast(`No tenés semillas de ${c.name} stakeadas`, true);
+  if (w > 0) return toast(`Podés retirar de nuevo en ${fmt(w)} ⏳`, true);
+  const vacio = $("stAmt").value === "", q = vacio ? mine : amount();
+  if (!(q > 0)) return toast("Escribí cuántas semillas querés retirar", true);
+  if (q > mine) return toast(`Solo tenés ${num(mine)} stakeadas en ${c.name}`, true);
+  const gan = earnedNow(stSel, Date.now() + offset);
+  if (await call("unstake", { crop: stSel, qty: q })) { $("stAmt").value = ""; toast(`Retiraste ${num(q)} + ${small(gan)} de ganancia ${EMOJI[c.id]} 🔓`); }
+};
+$("stClaim").onclick = async () => {
+  const todas = S.crops.reduce((a, _, i) => a + earnedNow(i, Date.now() + offset), 0);
+  const w = espera(Date.now() + offset);
+  if (w > 0) return toast(`Podés cobrar de nuevo en ${fmt(w)} ⏳`, true);
+  if (!(todas > 0)) return toast("Todavía no hay ganancia para cobrar", true);
+  if (await call("cobrar", {})) toast(`Cobraste ${small(todas)} semillas 💰`);
 };
 
 async function refrescar() { // actualización silenciosa (sin vibración ni avisos)
