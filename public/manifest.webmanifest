@@ -1,12 +1,9 @@
 {
-  "name": "Granja",
-  "short_name": "Granja",
+  "name": "Mini Granja",
+  "short_name": "Mini Granja",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#1b3a1f",
-  "theme_color": "#2e7d32",
-  "icons": [
-    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
-    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}
-  ]
+  "background_color": "#14301a",
+  "theme_color": "#14301a",
+  "icons": [{"src":"/mgr-icon.png","sizes":"180x180","type":"image/png"}]
 }
