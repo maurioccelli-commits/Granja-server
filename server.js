@@ -39,9 +39,26 @@ export const CFG = {
 
 // ---- Reglas del juego (el servidor manda, el cliente solo muestra) ----
 const NAMES = ["Zanahoria","Papa","Maíz","Tomate","Trigo","Lechuga","Cebolla","Pimiento","Calabaza","Sandía","Frutilla","Arveja","Pepino","Berenjena","Ajo","Remolacha","Rábano","Girasol","Uva","Durazno","Manzana","Cereza","Mango","Banana","Ananá"];
-export const CROPS = NAMES.map((name, i) => ({ id: i, name, hours: 6 + 3 * i, reward: 120 * (i + 1), seedCost: 12 * (i + 1) }));
-export const RULES = { maxPlots: 25, plotBaseCost: 500, stakeRatePerHour: Number(ENV.STAKE_RATE_PER_HOUR || 0.01), seedsPerPack: 10, startSeeds: 100, startPlots: 3, accelHours: 1 };
+const BASE_RATE = Number(ENV.STAKE_BASE_RATE || 0.01);   // zanahoria: 1% por hora
+const RATE_STEP = Number(ENV.STAKE_RATE_STEP || 0.001);  // cada planta siguiente suma 0,1 punto
+// Cada planta tiene su semilla: precio en 🌾, rendimiento del staking, precio del pack en Stars
+export const CROPS = NAMES.map((name, i) => ({
+  id: i, name, hours: 6 + 3 * i, reward: 120 * (i + 1),
+  price: 12 * (i + 1),                 // 🌾 que cuesta 1 semilla en la tienda
+  rate: BASE_RATE + RATE_STEP * i,     // % por hora al stakear 🌾 en esta planta (valor pagado en semillas de la planta)
+  starsPack: CFG.starsPrice * (i + 1), // Stars que cuesta un pack de semillas de esta planta
+}));
+export const RULES = { maxPlots: 25, plotBaseCost: 500, packSize: 10, startSeeds: Number(ENV.START_SEEDS || 10), startPlots: 3, accelHours: 1 };
 const HOUR = 3600e3;
+const N = CROPS.length;
+const zeros = () => Array(N).fill(0);
+
+// Planta que sale en un video: 50% la 1ª, 25% la 2ª, 12,5% la 3ª... hasta la más cara
+export function elegirPlantaVideo(r) {
+  let acc = 0;
+  for (let i = 0; i < N; i++) { acc += Math.pow(0.5, i + 1); if (r < acc) return i; }
+  return N - 1;
+}
 
 // ---- Base de datos ----
 export function openDb(file = CFG.dbPath) {
@@ -62,8 +79,18 @@ export function openDb(file = CFG.dbPath) {
     );
     CREATE INDEX IF NOT EXISTS ad_log_player ON ad_log(player_id, ts);
   `);
-  // Migración para bases ya creadas: total de semillas ganadas por staking
-  try { db.exec("ALTER TABLE players ADD COLUMN stake_earned REAL NOT NULL DEFAULT 0"); } catch { /* ya existe */ }
+  // Migraciones para bases ya creadas
+  for (const col of ["stake_earned REAL NOT NULL DEFAULT 0", "seeds TEXT", "stakes TEXT", "earned TEXT"]) {
+    try { db.exec(`ALTER TABLE players ADD COLUMN ${col}`); } catch { /* ya existe */ }
+  }
+  // Jugadores de la versión con una sola semilla: sus semillas y su stake pasan a la zanahoria
+  const viejos = db.prepare("SELECT id, seed, stake, stake_earned FROM players WHERE seeds IS NULL").all();
+  const up = db.prepare("UPDATE players SET seeds=?, stakes=?, earned=?, seed=0, stake=0 WHERE id=?");
+  for (const v of viejos) {
+    const sd = zeros(), st = zeros(), ea = zeros();
+    sd[0] = v.seed; st[0] = v.stake; ea[0] = v.stake_earned || 0;
+    up.run(JSON.stringify(sd), JSON.stringify(st), JSON.stringify(ea), v.id);
+  }
   return db;
 }
 
@@ -84,21 +111,33 @@ export function validarTelegram(initData, botToken, maxAgeSec = 86400) {
 }
 
 // ---- Lógica de juego ----
-export function createGame(db, now = () => Date.now()) {
+export function createGame(db, now = () => Date.now(), rng = Math.random) {
+  const lastAd = new Map(); // id jugador -> { crop, qty, ts } del último video con semillas
+  const fail = (msg) => { const e = new Error(msg); e.status = 400; throw e; };
   const get = (id) => {
     const r = db.prepare("SELECT * FROM players WHERE id=?").get(id);
-    return r && { ...r, plots: JSON.parse(r.plots) };
+    return r && { ...r, plots: JSON.parse(r.plots), seeds: JSON.parse(r.seeds), stakes: JSON.parse(r.stakes), earned: JSON.parse(r.earned) };
   };
-  const put = (p) => db.prepare("UPDATE players SET name=?,harv=?,seed=?,stake=?,stake_t=?,plots=?,stake_earned=? WHERE id=?")
-    .run(p.name, p.harv, p.seed, p.stake, p.stake_t, JSON.stringify(p.plots), p.stake_earned || 0, p.id);
-  const accrue = (p) => { // el staking paga semillas, calculado por el servidor
+  const put = (p) => db.prepare("UPDATE players SET name=?,harv=?,stake_t=?,plots=?,seeds=?,stakes=?,earned=? WHERE id=?")
+    .run(p.name, p.harv, p.stake_t, JSON.stringify(p.plots), JSON.stringify(p.seeds), JSON.stringify(p.stakes), JSON.stringify(p.earned), p.id);
+  // El staking paga semillas de cada planta: valor = stake × % por hora, convertido a semillas con el precio de la planta
+  const accrue = (p) => {
     const h = Math.max(0, now() - p.stake_t) / HOUR;
-    const gain = p.stake * RULES.stakeRatePerHour * h;
-    p.seed += gain; p.stake_earned = (p.stake_earned || 0) + gain; p.stake_t = now();
+    for (let c = 0; c < N; c++) {
+      if (p.stakes[c] > 0) {
+        const gain = p.stakes[c] * CROPS[c].rate * h / CROPS[c].price;
+        p.seeds[c] += gain; p.earned[c] += gain;
+      }
+    }
+    p.stake_t = now();
   };
   const ensure = (id, name) => {
-    if (!get(id)) db.prepare("INSERT INTO players (id,name,harv,seed,stake,stake_t,plots,created) VALUES (?,?,?,?,?,?,?,?)")
-      .run(id, name || "", 0, RULES.startSeeds, 0, now(), JSON.stringify(Array(RULES.startPlots).fill(null)), now());
+    if (!get(id)) {
+      const sd = zeros(); sd[0] = RULES.startSeeds;
+      db.prepare("INSERT INTO players (id,name,harv,seed,stake,stake_t,plots,created,seeds,stakes,earned) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+        .run(id, name || "", 0, 0, 0, now(), JSON.stringify(Array(RULES.startPlots).fill(null)), now(),
+          JSON.stringify(sd), JSON.stringify(zeros()), JSON.stringify(zeros()));
+    }
     return get(id);
   };
   const adState = (id) => {
@@ -115,28 +154,33 @@ export function createGame(db, now = () => Date.now()) {
     if (a.leftHour <= 0) fail("Llegaste al límite de videos por hora, probá más tarde");
     if (a.cool > 0) fail(`Esperá ${a.cool} s para ver otro video`);
   };
+  const r4 = (x) => Math.round(x * 1e4) / 1e4;
   const view = (p) => {
     const a = adState(p.id);
+    const la = lastAd.get(p.id);
     return {
-      harv: Math.floor(p.harv), seed: Math.floor(p.seed), seedF: Math.round(p.seed * 1e4) / 1e4, stake: p.stake, stakeT: p.stake_t, stakeEarned: Math.round((p.stake_earned || 0) * 1e4) / 1e4, plots: p.plots, now: now(), rules: RULES, crops: CROPS,
+      harv: Math.floor(p.harv), now: now(), rules: RULES, crops: CROPS, plots: p.plots,
+      seeds: p.seeds.map((x) => Math.floor(x + 1e-9)), seedsF: p.seeds.map(r4),
+      stakes: p.stakes, earned: p.earned.map(r4), stakeT: p.stake_t,
+      lastAd: la && now() - la.ts < 10 * 60e3 ? la : null,
       ads: { enabled: !!CFG.adsBlockId, blockId: CFG.adsBlockId, reward: CFG.adReward, accelMin: CFG.adAccelMin, left: a.left, leftHour: a.leftHour, leftDay: a.leftDay, cooldown: a.cool },
       accel: { stars: CFG.accelStars, hours: RULES.accelHours },
     };
   };
-  const fail = (msg) => { const e = new Error(msg); e.status = 400; throw e; };
   const act = (id, name, fn) => {
     db.exec("BEGIN IMMEDIATE");
     try { const p = ensure(id, name); accrue(p); fn(p); put(p); db.exec("COMMIT"); return view(p); }
     catch (e) { db.exec("ROLLBACK"); throw e; }
   };
+  const crop = (c) => { if (!Number.isInteger(c) || c < 0 || c >= N) fail("Planta inválida"); return CROPS[c]; };
   return {
     estado: (id, name) => act(id, name, () => {}),
-    sembrar: (id, name, { plot, crop }) => act(id, name, (p) => {
-      const c = CROPS[crop]; if (!c) fail("Cultivo inválido");
+    sembrar: (id, name, { plot, crop: c }) => act(id, name, (p) => {
+      const cr = crop(c);
       if (!Number.isInteger(plot) || plot < 0 || plot >= p.plots.length) fail("Parcela inválida");
       if (p.plots[plot]) fail("La parcela está ocupada");
-      if (p.seed < c.seedCost) fail("Semillas insuficientes");
-      p.seed -= c.seedCost; p.plots[plot] = { c: c.id, t: now() + c.hours * HOUR };
+      if (p.seeds[c] < 1 - 1e-9) fail(`No tenés semillas de ${cr.name}`);
+      p.seeds[c] -= 1; p.plots[plot] = { c, t: now() + cr.hours * HOUR };
     }),
     cosechar: (id, name, { plot }) => act(id, name, (p) => {
       const s = p.plots[plot]; if (!s) fail("No hay nada plantado");
@@ -149,15 +193,26 @@ export function createGame(db, now = () => Date.now()) {
       if (p.harv < cost) fail(`Necesitás ${cost} de cosecha`);
       p.harv -= cost; p.plots.push(null);
     }),
-    stake: (id, name, { amount }) => act(id, name, (p) => {
-      if (!(amount > 0) || amount > p.harv) fail("Cantidad inválida");
-      p.harv -= amount; p.stake += amount;
+    // Tienda: semillas de una planta pagadas con 🌾
+    comprarSemilla: (id, name, { crop: c, qty }) => act(id, name, (p) => {
+      const cr = crop(c);
+      if (!Number.isInteger(qty) || qty < 1 || qty > 1000) fail("Cantidad inválida");
+      const costo = cr.price * qty;
+      if (p.harv < costo) fail(`Necesitás ${costo} 🌾 para ${qty} semilla${qty > 1 ? "s" : ""} de ${cr.name}`);
+      p.harv -= costo; p.seeds[c] += qty;
     }),
-    unstake: (id, name, { amount } = {}) => act(id, name, (p) => {
-      if (p.stake <= 0) fail("No tenés nada stakeado");
-      const q = amount === undefined || amount === null ? p.stake : amount;
-      if (!(q > 0) || q > p.stake) fail("Cantidad inválida");
-      p.harv += q; p.stake -= q;
+    // Staking por planta: stakeás 🌾 y cobrás semillas de ESA planta
+    stake: (id, name, { crop: c, amount }) => act(id, name, (p) => {
+      crop(c);
+      if (!(amount > 0) || amount > p.harv) fail("Cantidad inválida");
+      p.harv -= amount; p.stakes[c] += amount;
+    }),
+    unstake: (id, name, { crop: c, amount } = {}) => act(id, name, (p) => {
+      crop(c);
+      if (p.stakes[c] <= 0) fail("No tenés nada stakeado en esa planta");
+      const q = amount === undefined || amount === null ? p.stakes[c] : amount;
+      if (!(q > 0) || q > p.stakes[c]) fail("Cantidad inválida");
+      p.harv += q; p.stakes[c] -= q;
     }),
     // ---- Video con recompensa ----
     // Revisa límites (y que la parcela esté creciendo si el video es para acelerar), sin acreditar
@@ -169,11 +224,14 @@ export function createGame(db, now = () => Date.now()) {
         if (!sl || sl.t <= now()) fail("Esa parcela no tiene un cultivo creciendo");
       }
     }),
-    // Entrega la recompensa del video: "semillas" (+AD_REWARD) o "acelerar" (-AD_ACCEL_MINUTES a una parcela)
+    // Entrega la recompensa: "semillas" (AD_REWARD de una planta al azar) o "acelerar" (-AD_ACCEL_MINUTES a una parcela)
     acreditarAnuncio: (id, name, { tipo, plot } = {}) => act(id, name, (p) => {
       adCheck(id);
-      if (tipo === "semillas") p.seed += CFG.adReward;
-      else if (tipo === "acelerar") {
+      if (tipo === "semillas") {
+        const c = elegirPlantaVideo(rng());
+        p.seeds[c] += CFG.adReward;
+        lastAd.set(id, { crop: c, qty: CFG.adReward, ts: now() });
+      } else if (tipo === "acelerar") {
         const sl = Number.isInteger(plot) ? p.plots[plot] : null;
         if (!sl || sl.t <= now()) fail("Esa parcela ya no tiene un cultivo creciendo");
         sl.t -= CFG.adAccelMin * 60e3;
@@ -200,14 +258,15 @@ export function createGame(db, now = () => Date.now()) {
         db.exec("COMMIT"); return aplicado;
       } catch (e) { db.exec("ROLLBACK"); throw e; }
     },
-    // Pago confirmado por Telegram → acredita semillas una sola vez
-    acreditarPago: (id, chargeId, stars) => {
+    // Pago confirmado por Telegram → acredita un pack de semillas de la planta elegida, una sola vez
+    acreditarPago: (id, chargeId, stars, c = 0) => {
       db.exec("BEGIN IMMEDIATE");
       try {
+        if (!Number.isInteger(c) || c < 0 || c >= N) c = 0;
         const ya = db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId);
         if (!ya) {
           db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
-          const p = ensure(id); accrue(p); p.seed += RULES.seedsPerPack; put(p);
+          const p = ensure(id); accrue(p); p.seeds[c] += RULES.packSize; put(p);
         }
         db.exec("COMMIT"); return !ya;
       } catch (e) { db.exec("ROLLBACK"); throw e; }
@@ -253,17 +312,21 @@ export function createServer(db = openDb(), game = createGame(db)) {
         const pq = up.pre_checkout_query;
         if (pq) {
           let ok = true, error_message;
-          const m = /^acel:(\d+)$/.exec(pq.invoice_payload || "");
-          if (m && !game.puedeAcelerar(pq.from.id, Number(m[1]))) { ok = false; error_message = "Ese cultivo ya no está creciendo"; }
-          else if (!m && pq.invoice_payload !== "semillas10") { ok = false; error_message = "Compra no reconocida"; }
+          const ac = /^acel:(\d+)$/.exec(pq.invoice_payload || "");
+          const sm = /^sem:(\d+)$/.exec(pq.invoice_payload || "");
+          if (ac) { if (!game.puedeAcelerar(pq.from.id, Number(ac[1]))) { ok = false; error_message = "Ese cultivo ya no está creciendo"; } }
+          else if (sm) { if (Number(sm[1]) >= CROPS.length) { ok = false; error_message = "Planta inválida"; } }
+          else if (pq.invoice_payload !== "semillas10") { ok = false; error_message = "Compra no reconocida"; }
           await tg("answerPreCheckoutQuery", { pre_checkout_query_id: pq.id, ok, ...(ok ? {} : { error_message }) });
         }
         const pay = up.message?.successful_payment;
         if (pay && pay.currency === "XTR") {
           const from = up.message.from.id, charge = pay.telegram_payment_charge_id;
-          const m = /^acel:(\d+)$/.exec(pay.invoice_payload || "");
-          if (pay.invoice_payload === "semillas10") game.acreditarPago(from, charge, pay.total_amount);
-          else if (m) game.acelerar(from, Number(m[1]), charge, pay.total_amount);
+          const ac = /^acel:(\d+)$/.exec(pay.invoice_payload || "");
+          const sm = /^sem:(\d+)$/.exec(pay.invoice_payload || "");
+          if (sm) game.acreditarPago(from, charge, pay.total_amount, Number(sm[1]));
+          else if (pay.invoice_payload === "semillas10") game.acreditarPago(from, charge, pay.total_amount, 0); // facturas viejas
+          else if (ac) game.acelerar(from, Number(ac[1]), charge, pay.total_amount);
         }
         return json(res, 200, { ok: true });
       }
@@ -320,11 +383,14 @@ export function createServer(db = openDb(), game = createGame(db)) {
           });
           return json(res, 200, { link });
         }
-        if (r === "comprar-semillas") {
+        if (r === "comprar-semilla") return json(res, 200, game.comprarSemilla(id, name, body)); // con 🌾
+        if (r === "comprar-semillas") { // pack con Stars de la planta elegida
+          if (!Number.isInteger(body.crop) || body.crop < 0 || body.crop >= CROPS.length) { const e = new Error("Planta inválida"); e.status = 400; throw e; }
+          const cr = CROPS[body.crop];
           const link = await tg("createInvoiceLink", {
-            title: "10 semillas", description: "Pack de 10 semillas para tu granja",
-            payload: "semillas10", provider_token: "", currency: "XTR",
-            prices: [{ label: "10 semillas", amount: CFG.starsPrice }],
+            title: `${RULES.packSize} semillas de ${cr.name}`, description: `Pack de ${RULES.packSize} semillas de ${cr.name} para tu granja`,
+            payload: `sem:${cr.id}`, provider_token: "", currency: "XTR",
+            prices: [{ label: `${RULES.packSize} semillas de ${cr.name}`, amount: cr.starsPack }],
           });
           return json(res, 200, { link });
         }
