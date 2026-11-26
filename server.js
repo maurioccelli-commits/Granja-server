@@ -40,7 +40,7 @@ export const CFG = {
 // ---- Reglas del juego (el servidor manda, el cliente solo muestra) ----
 const NAMES = ["Zanahoria","Papa","Maíz","Tomate","Trigo","Lechuga","Cebolla","Pimiento","Calabaza","Sandía","Frutilla","Arveja","Pepino","Berenjena","Ajo","Remolacha","Rábano","Girasol","Uva","Durazno","Manzana","Cereza","Mango","Banana","Ananá"];
 export const CROPS = NAMES.map((name, i) => ({ id: i, name, hours: 6 + 3 * i, reward: 120 * (i + 1), seedCost: 12 * (i + 1) }));
-export const RULES = { maxPlots: 25, plotBaseCost: 500, stakeRatePerHour: 0.01, seedsPerPack: 10, startSeeds: 100, startPlots: 3, accelHours: 1 };
+export const RULES = { maxPlots: 25, plotBaseCost: 500, stakeRatePerHour: Number(ENV.STAKE_RATE_PER_HOUR || 0.01), seedsPerPack: 10, startSeeds: 100, startPlots: 3, accelHours: 1 };
 const HOUR = 3600e3;
 
 // ---- Base de datos ----
@@ -62,6 +62,8 @@ export function openDb(file = CFG.dbPath) {
     );
     CREATE INDEX IF NOT EXISTS ad_log_player ON ad_log(player_id, ts);
   `);
+  // Migración para bases ya creadas: total de semillas ganadas por staking
+  try { db.exec("ALTER TABLE players ADD COLUMN stake_earned REAL NOT NULL DEFAULT 0"); } catch { /* ya existe */ }
   return db;
 }
 
@@ -87,14 +89,15 @@ export function createGame(db, now = () => Date.now()) {
     const r = db.prepare("SELECT * FROM players WHERE id=?").get(id);
     return r && { ...r, plots: JSON.parse(r.plots) };
   };
-  const put = (p) => db.prepare("UPDATE players SET name=?,harv=?,seed=?,stake=?,stake_t=?,plots=? WHERE id=?")
-    .run(p.name, p.harv, p.seed, p.stake, p.stake_t, JSON.stringify(p.plots), p.id);
+  const put = (p) => db.prepare("UPDATE players SET name=?,harv=?,seed=?,stake=?,stake_t=?,plots=?,stake_earned=? WHERE id=?")
+    .run(p.name, p.harv, p.seed, p.stake, p.stake_t, JSON.stringify(p.plots), p.stake_earned || 0, p.id);
   const accrue = (p) => { // el staking paga semillas, calculado por el servidor
     const h = Math.max(0, now() - p.stake_t) / HOUR;
-    p.seed += p.stake * RULES.stakeRatePerHour * h; p.stake_t = now();
+    const gain = p.stake * RULES.stakeRatePerHour * h;
+    p.seed += gain; p.stake_earned = (p.stake_earned || 0) + gain; p.stake_t = now();
   };
   const ensure = (id, name) => {
-    if (!get(id)) db.prepare("INSERT INTO players VALUES (?,?,?,?,?,?,?,?)")
+    if (!get(id)) db.prepare("INSERT INTO players (id,name,harv,seed,stake,stake_t,plots,created) VALUES (?,?,?,?,?,?,?,?)")
       .run(id, name || "", 0, RULES.startSeeds, 0, now(), JSON.stringify(Array(RULES.startPlots).fill(null)), now());
     return get(id);
   };
@@ -115,7 +118,7 @@ export function createGame(db, now = () => Date.now()) {
   const view = (p) => {
     const a = adState(p.id);
     return {
-      harv: Math.floor(p.harv), seed: Math.floor(p.seed), stake: p.stake, plots: p.plots, now: now(), rules: RULES, crops: CROPS,
+      harv: Math.floor(p.harv), seed: Math.floor(p.seed), seedF: Math.round(p.seed * 1e4) / 1e4, stake: p.stake, stakeT: p.stake_t, stakeEarned: Math.round((p.stake_earned || 0) * 1e4) / 1e4, plots: p.plots, now: now(), rules: RULES, crops: CROPS,
       ads: { enabled: !!CFG.adsBlockId, blockId: CFG.adsBlockId, reward: CFG.adReward, accelMin: CFG.adAccelMin, left: a.left, leftHour: a.leftHour, leftDay: a.leftDay, cooldown: a.cool },
       accel: { stars: CFG.accelStars, hours: RULES.accelHours },
     };
@@ -150,7 +153,12 @@ export function createGame(db, now = () => Date.now()) {
       if (!(amount > 0) || amount > p.harv) fail("Cantidad inválida");
       p.harv -= amount; p.stake += amount;
     }),
-    unstake: (id, name) => act(id, name, (p) => { p.harv += p.stake; p.stake = 0; }),
+    unstake: (id, name, { amount } = {}) => act(id, name, (p) => {
+      if (p.stake <= 0) fail("No tenés nada stakeado");
+      const q = amount === undefined || amount === null ? p.stake : amount;
+      if (!(q > 0) || q > p.stake) fail("Cantidad inválida");
+      p.harv += q; p.stake -= q;
+    }),
     // ---- Video con recompensa ----
     // Revisa límites (y que la parcela esté creciendo si el video es para acelerar), sin acreditar
     anuncioPermitido: (id, name, { tipo, plot } = {}) => act(id, name, (p) => {
@@ -286,7 +294,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (r === "cosechar") return json(res, 200, game.cosechar(id, name, body));
         if (r === "parcela") return json(res, 200, game.parcela(id, name));
         if (r === "stake") return json(res, 200, game.stake(id, name, body));
-        if (r === "unstake") return json(res, 200, game.unstake(id, name));
+        if (r === "unstake") return json(res, 200, game.unstake(id, name, body));
         if (r === "anuncio/inicio") { // chequea límites y entrega un "ticket" para este video
           const pedido = { tipo: body.tipo, plot: body.plot };
           game.anuncioPermitido(id, name, pedido);
