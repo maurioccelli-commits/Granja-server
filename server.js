@@ -35,6 +35,8 @@ export const CFG = {
   adMinWatchSec: Number(ENV.AD_MIN_WATCH || 10),
   // Acelerador pagado
   accelStars: Number(ENV.ACCEL_STARS || 10),
+  // Staking: cada cuántas horas se puede retirar o cobrar (0 = sin límite)
+  stakeCooldownH: ENV.STAKE_COOLDOWN_HOURS !== undefined && ENV.STAKE_COOLDOWN_HOURS !== "" ? Number(ENV.STAKE_COOLDOWN_HOURS) : 24,
   // Mini Token (MGR) — Testnet; las transferencias se procesan manualmente
   mgrMaxSupply: 1_000_000_000,
   mgrValuePerToken: Number(ENV.MGR_VALUE_PER_TOKEN || 120000), // 🌾 de valor en semillas que equivalen a 1 MGR
@@ -55,7 +57,7 @@ const PRICES = NAMES.map((_, i) => Math.round(120 * (i + 1) / gain(i)));
 export const CROPS = NAMES.map((name, i) => ({
   id: i, name, hours: 6 + 3 * i, reward: 120 * (i + 1),
   price: PRICES[i],                    // 🌾 que cuesta 1 semilla en la tienda
-  rate: BASE_RATE + RATE_STEP * i,     // % por hora al stakear 🌾 en esta planta (valor pagado en semillas de la planta)
+  rate: BASE_RATE + RATE_STEP * i,     // fracción por hora que rinde cada semilla stakeada, pagada en semillas de la misma planta
   starsPack: Math.round(CFG.starsPrice * PRICES[i] / PRICES[0]), // Stars por un pack: mismo valor por ⭐ en todas las plantas
 }));
 export const RULES = { maxPlots: 25, plotBaseCost: 500, packSize: 10, startSeeds: Number(ENV.START_SEEDS || 10), startPlots: 3, accelHours: 1 };
@@ -90,7 +92,7 @@ export function openDb(file = CFG.dbPath) {
     CREATE INDEX IF NOT EXISTS ad_log_player ON ad_log(player_id, ts);
   `);
   // Migraciones para bases ya creadas
-  for (const col of ["stake_earned REAL NOT NULL DEFAULT 0", "seeds TEXT", "stakes TEXT", "earned TEXT"]) {
+  for (const col of ["stake_earned REAL NOT NULL DEFAULT 0", "seeds TEXT", "stakes TEXT", "earned TEXT", "collect_t INTEGER NOT NULL DEFAULT 0"]) {
     try { db.exec(`ALTER TABLE players ADD COLUMN ${col}`); } catch { /* ya existe */ }
   }
   try { db.exec("ALTER TABLE players ADD COLUMN mgr_balance REAL NOT NULL DEFAULT 0"); } catch { /* ya existe */ }
@@ -137,6 +139,16 @@ export function openDb(file = CFG.dbPath) {
     sd[0] = v.seed; st[0] = v.stake; ea[0] = v.stake_earned || 0;
     up.run(JSON.stringify(sd), JSON.stringify(st), JSON.stringify(ea), v.id);
   }
+  // Staking con semillas (v4): lo que había stakeado en 🌾 vuelve a la cosecha, y el contador de ganancia arranca en 0
+  if (!db.prepare("SELECT 1 FROM mgr_meta WHERE key='staking_semillas'").get()) {
+    const todos = db.prepare("SELECT id, harv, stakes FROM players").all();
+    const dev = db.prepare("UPDATE players SET harv=?, stakes=?, earned=? WHERE id=?");
+    for (const v of todos) {
+      const st = JSON.parse(v.stakes || "[]");
+      dev.run(v.harv + st.reduce((a, b) => a + b, 0), JSON.stringify(zeros()), JSON.stringify(zeros()), v.id);
+    }
+    db.prepare("INSERT INTO mgr_meta(key,value) VALUES('staking_semillas',1)").run();
+  }
   return db;
 }
 
@@ -164,17 +176,20 @@ export function createGame(db, now = () => Date.now(), rng = Math.random) {
     const r = db.prepare("SELECT * FROM players WHERE id=?").get(id);
     return r && { ...r, plots: JSON.parse(r.plots), seeds: JSON.parse(r.seeds), stakes: JSON.parse(r.stakes), earned: JSON.parse(r.earned) };
   };
-  const put = (p) => db.prepare("UPDATE players SET name=?,harv=?,stake_t=?,plots=?,seeds=?,stakes=?,earned=? WHERE id=?")
-    .run(p.name, p.harv, p.stake_t, JSON.stringify(p.plots), JSON.stringify(p.seeds), JSON.stringify(p.stakes), JSON.stringify(p.earned), p.id);
-  // El staking paga semillas de cada planta: valor = stake × % por hora, convertido a semillas con el precio de la planta
+  const put = (p) => db.prepare("UPDATE players SET name=?,harv=?,stake_t=?,plots=?,seeds=?,stakes=?,earned=?,collect_t=? WHERE id=?")
+    .run(p.name, p.harv, p.stake_t, JSON.stringify(p.plots), JSON.stringify(p.seeds), JSON.stringify(p.stakes), JSON.stringify(p.earned), p.collect_t || 0, p.id);
+  // Retirar o cobrar el staking: una vez cada CFG.stakeCooldownH horas por jugador
+  const cooldown = (p) => {
+    const falta = p.collect_t + CFG.stakeCooldownH * HOUR - now();
+    if (CFG.stakeCooldownH > 0 && p.collect_t > 0 && falta > 0) {
+      const m = Math.ceil(falta / 60e3), h = Math.floor(m / 60);
+      fail(`Podés retirar o cobrar de nuevo en ${h > 0 ? `${h} h ${String(m % 60).padStart(2, "0")} min` : `${m} min`}`);
+    }
+  };
+  // Cada semilla stakeada rinde rate por hora, en semillas de su misma planta. La ganancia queda pendiente (earned) hasta cobrarla o retirar
   const accrue = (p) => {
     const h = Math.max(0, now() - p.stake_t) / HOUR;
-    for (let c = 0; c < N; c++) {
-      if (p.stakes[c] > 0) {
-        const gain = p.stakes[c] * CROPS[c].rate * h / CROPS[c].price;
-        p.seeds[c] += gain; p.earned[c] += gain;
-      }
-    }
+    for (let c = 0; c < N; c++) if (p.stakes[c] > 0) p.earned[c] += p.stakes[c] * CROPS[c].rate * h;
     p.stake_t = now();
   };
   const ensure = (id, name) => {
@@ -207,7 +222,7 @@ export function createGame(db, now = () => Date.now(), rng = Math.random) {
     return {
       harv: Math.floor(p.harv), now: now(), rules: RULES, crops: CROPS, plots: p.plots,
       seeds: p.seeds.map((x) => Math.floor(x + 1e-9)), seedsF: p.seeds.map(r4),
-      stakes: p.stakes, earned: p.earned.map(r4), stakeT: p.stake_t,
+      stakes: p.stakes, earned: p.earned.map(r4), stakeT: p.stake_t, collectT: p.collect_t || 0, stakeCd: CFG.stakeCooldownH * HOUR,
       lastAd: la && now() - la.ts < 10 * 60e3 ? la : null,
       ads: { enabled: !!CFG.adsBlockId, blockId: CFG.adsBlockId, reward: CFG.adReward, accelMin: CFG.adAccelMin, left: a.left, leftHour: a.leftHour, leftDay: a.leftDay, cooldown: a.cool },
       accel: { stars: CFG.accelStars, hours: RULES.accelHours },
@@ -247,18 +262,30 @@ export function createGame(db, now = () => Date.now(), rng = Math.random) {
       if (p.harv < costo) fail(`Necesitás ${costo} 🌾 para ${qty} semilla${qty > 1 ? "s" : ""} de ${cr.name}`);
       p.harv -= costo; p.seeds[c] += qty;
     }),
-    // Staking por planta: stakeás 🌾 y cobrás semillas de ESA planta
-    stake: (id, name, { crop: c, amount }) => act(id, name, (p) => {
-      crop(c);
-      if (!(amount > 0) || amount > p.harv) fail("Cantidad inválida");
-      p.harv -= amount; p.stakes[c] += amount;
+    // Staking con semillas, de a 1: stakeás semillas de una planta y ganás semillas de ESA planta
+    stake: (id, name, { crop: c, qty }) => act(id, name, (p) => {
+      const cr = crop(c);
+      if (!Number.isInteger(qty) || qty < 1) fail("Cantidad inválida");
+      if (p.seeds[c] < qty - 1e-9) fail(`No tenés ${qty} semilla${qty > 1 ? "s" : ""} de ${cr.name}`);
+      p.seeds[c] = Math.max(0, p.seeds[c] - qty); p.stakes[c] += qty;
     }),
-    unstake: (id, name, { crop: c, amount } = {}) => act(id, name, (p) => {
-      crop(c);
-      if (p.stakes[c] <= 0) fail("No tenés nada stakeado en esa planta");
-      const q = amount === undefined || amount === null ? p.stakes[c] : amount;
-      if (!(q > 0) || q > p.stakes[c]) fail("Cantidad inválida");
-      p.harv += q; p.stakes[c] -= q;
+    // Retirar devuelve las semillas stakeadas MÁS la ganancia pendiente de esa planta
+    unstake: (id, name, { crop: c, qty } = {}) => act(id, name, (p) => {
+      const cr = crop(c);
+      if (p.stakes[c] <= 0) fail(`No tenés semillas de ${cr.name} stakeadas`);
+      cooldown(p);
+      const q = qty === undefined || qty === null ? p.stakes[c] : qty;
+      if (!Number.isInteger(q) || q < 1 || q > p.stakes[c]) fail("Cantidad inválida");
+      p.stakes[c] -= q; p.seeds[c] += q + p.earned[c]; p.earned[c] = 0; p.collect_t = now();
+    }),
+    // Cobrar la ganancia sin retirar lo stakeado (una planta, o todas si no se indica)
+    cobrar: (id, name, { crop: c } = {}) => act(id, name, (p) => {
+      cooldown(p);
+      const lista = c === undefined || c === null ? [...Array(N).keys()] : (crop(c), [c]);
+      let total = 0;
+      for (const i of lista) { total += p.earned[i]; p.seeds[i] += p.earned[i]; p.earned[i] = 0; }
+      if (total <= 0) fail("Todavía no hay ganancia para cobrar");
+      p.collect_t = now();
     }),
     // ---- Video con recompensa ----
     // Revisa límites (y que la parcela esté creciendo si el video es para acelerar), sin acreditar
@@ -474,6 +501,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (r === "parcela") return json(res, 200, game.parcela(id, name));
         if (r === "stake") return json(res, 200, game.stake(id, name, body));
         if (r === "unstake") return json(res, 200, game.unstake(id, name, body));
+        if (r === "cobrar") return json(res, 200, game.cobrar(id, name, body));
         if (r === "anuncio/inicio") { // chequea límites y entrega un "ticket" para este video
           const pedido = { tipo: body.tipo, plot: body.plot };
           game.anuncioPermitido(id, name, pedido);
