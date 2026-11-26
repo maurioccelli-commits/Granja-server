@@ -48,11 +48,15 @@ const NAMES = ["Zanahoria","Papa","Maíz","Tomate","Trigo","Lechuga","Cebolla","
 const BASE_RATE = Number(ENV.STAKE_BASE_RATE || 0.01);   // zanahoria: 1% por hora
 const RATE_STEP = Number(ENV.STAKE_RATE_STEP || 0.001);  // cada planta siguiente suma 0,1 punto
 // Cada planta tiene su semilla: precio en 🌾, rendimiento del staking, precio del pack en Stars
+// Cada semilla devuelve al cosechar entre 1,3× (zanahoria) y 2× (ananá) lo que cuesta: las plantas caras rinden más por semilla
+const GAIN_MIN = Number(ENV.GAIN_MIN || 1.3), GAIN_MAX = Number(ENV.GAIN_MAX || 2);
+const gain = (i) => GAIN_MIN + (GAIN_MAX - GAIN_MIN) * i / (NAMES.length - 1);
+const PRICES = NAMES.map((_, i) => Math.round(120 * (i + 1) / gain(i)));
 export const CROPS = NAMES.map((name, i) => ({
   id: i, name, hours: 6 + 3 * i, reward: 120 * (i + 1),
-  price: 12 * (i + 1),                 // 🌾 que cuesta 1 semilla en la tienda
+  price: PRICES[i],                    // 🌾 que cuesta 1 semilla en la tienda
   rate: BASE_RATE + RATE_STEP * i,     // % por hora al stakear 🌾 en esta planta (valor pagado en semillas de la planta)
-  starsPack: CFG.starsPrice * (i + 1), // Stars que cuesta un pack de semillas de esta planta
+  starsPack: Math.round(CFG.starsPrice * PRICES[i] / PRICES[0]), // Stars por un pack: mismo valor por ⭐ en todas las plantas
 }));
 export const RULES = { maxPlots: 25, plotBaseCost: 500, packSize: 10, startSeeds: Number(ENV.START_SEEDS || 10), startPlots: 3, accelHours: 1 };
 const HOUR = 3600e3;
