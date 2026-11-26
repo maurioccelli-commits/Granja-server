@@ -24,12 +24,23 @@ export const CFG = {
   port: Number(ENV.PORT || 3000),
   dev: ENV.DEV_MODE === "1",
   starsPrice: Number(ENV.STARS_PRICE || 50),
+  // Video con recompensa (Adsgram)
+  adsBlockId: ENV.ADSGRAM_BLOCK_ID || "",
+  adsSecret: ENV.ADS_SECRET || "",          // si está, las semillas las acredita el aviso del proveedor
+  adReward: Number(ENV.AD_REWARD || 2),     // semillas por video
+  adAccelMin: Number(ENV.AD_ACCEL_MINUTES || 30), // minutos que adelanta un video a una parcela
+  adHourlyLimit: Number(ENV.AD_HOURLY_LIMIT || 30), // videos por hora por jugador
+  adDailyLimit: Number(ENV.AD_DAILY_LIMIT || 100),  // videos por día por jugador
+  adCooldownSec: Number(ENV.AD_COOLDOWN || 60),
+  adMinWatchSec: Number(ENV.AD_MIN_WATCH || 10),
+  // Acelerador pagado
+  accelStars: Number(ENV.ACCEL_STARS || 10),
 };
 
 // ---- Reglas del juego (el servidor manda, el cliente solo muestra) ----
 const NAMES = ["Zanahoria","Papa","Maíz","Tomate","Trigo","Lechuga","Cebolla","Pimiento","Calabaza","Sandía","Frutilla","Arveja","Pepino","Berenjena","Ajo","Remolacha","Rábano","Girasol","Uva","Durazno","Manzana","Cereza","Mango","Banana","Ananá"];
 export const CROPS = NAMES.map((name, i) => ({ id: i, name, hours: 6 + 3 * i, reward: 120 * (i + 1), seedCost: 12 * (i + 1) }));
-export const RULES = { maxPlots: 25, plotBaseCost: 500, stakeRatePerHour: 0.01, seedsPerPack: 10, startSeeds: 100, startPlots: 3 };
+export const RULES = { maxPlots: 25, plotBaseCost: 500, stakeRatePerHour: 0.01, seedsPerPack: 10, startSeeds: 100, startPlots: 3, accelHours: 1 };
 const HOUR = 3600e3;
 
 // ---- Base de datos ----
@@ -46,6 +57,10 @@ export function openDb(file = CFG.dbPath) {
       charge_id TEXT PRIMARY KEY,      -- evita acreditar dos veces el mismo pago
       player_id INTEGER NOT NULL, stars INTEGER NOT NULL, created INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS ad_log (
+      player_id INTEGER NOT NULL, ts INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ad_log_player ON ad_log(player_id, ts);
   `);
   return db;
 }
@@ -70,155 +85,4 @@ export function validarTelegram(initData, botToken, maxAgeSec = 86400) {
 export function createGame(db, now = () => Date.now()) {
   const get = (id) => {
     const r = db.prepare("SELECT * FROM players WHERE id=?").get(id);
-    return r && { ...r, plots: JSON.parse(r.plots) };
-  };
-  const put = (p) => db.prepare("UPDATE players SET name=?,harv=?,seed=?,stake=?,stake_t=?,plots=? WHERE id=?")
-    .run(p.name, p.harv, p.seed, p.stake, p.stake_t, JSON.stringify(p.plots), p.id);
-  const accrue = (p) => { // el staking paga semillas, calculado por el servidor
-    const h = Math.max(0, now() - p.stake_t) / HOUR;
-    p.seed += p.stake * RULES.stakeRatePerHour * h; p.stake_t = now();
-  };
-  const ensure = (id, name) => {
-    if (!get(id)) db.prepare("INSERT INTO players VALUES (?,?,?,?,?,?,?,?)")
-      .run(id, name || "", 0, RULES.startSeeds, 0, now(), JSON.stringify(Array(RULES.startPlots).fill(null)), now());
-    return get(id);
-  };
-  const view = (p) => ({ harv: Math.floor(p.harv), seed: Math.floor(p.seed), stake: p.stake, plots: p.plots, now: now(), rules: RULES, crops: CROPS });
-  const fail = (msg) => { const e = new Error(msg); e.status = 400; throw e; };
-  const act = (id, name, fn) => {
-    db.exec("BEGIN IMMEDIATE");
-    try { const p = ensure(id, name); accrue(p); fn(p); put(p); db.exec("COMMIT"); return view(p); }
-    catch (e) { db.exec("ROLLBACK"); throw e; }
-  };
-  return {
-    estado: (id, name) => act(id, name, () => {}),
-    sembrar: (id, name, { plot, crop }) => act(id, name, (p) => {
-      const c = CROPS[crop]; if (!c) fail("Cultivo inválido");
-      if (!Number.isInteger(plot) || plot < 0 || plot >= p.plots.length) fail("Parcela inválida");
-      if (p.plots[plot]) fail("La parcela está ocupada");
-      if (p.seed < c.seedCost) fail("Semillas insuficientes");
-      p.seed -= c.seedCost; p.plots[plot] = { c: c.id, t: now() + c.hours * HOUR };
-    }),
-    cosechar: (id, name, { plot }) => act(id, name, (p) => {
-      const s = p.plots[plot]; if (!s) fail("No hay nada plantado");
-      if (now() < s.t) fail("Todavía no está listo");
-      p.harv += CROPS[s.c].reward; p.plots[plot] = null;
-    }),
-    parcela: (id, name) => act(id, name, (p) => {
-      if (p.plots.length >= RULES.maxPlots) fail("Máximo de parcelas");
-      const cost = RULES.plotBaseCost * p.plots.length;
-      if (p.harv < cost) fail(`Necesitás ${cost} de cosecha`);
-      p.harv -= cost; p.plots.push(null);
-    }),
-    stake: (id, name, { amount }) => act(id, name, (p) => {
-      if (!(amount > 0) || amount > p.harv) fail("Cantidad inválida");
-      p.harv -= amount; p.stake += amount;
-    }),
-    unstake: (id, name) => act(id, name, (p) => { p.harv += p.stake; p.stake = 0; }),
-    // Pago confirmado por Telegram → acredita semillas una sola vez
-    acreditarPago: (id, chargeId, stars) => {
-      db.exec("BEGIN IMMEDIATE");
-      try {
-        const ya = db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId);
-        if (!ya) {
-          db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
-          const p = ensure(id); accrue(p); p.seed += RULES.seedsPerPack; put(p);
-        }
-        db.exec("COMMIT"); return !ya;
-      } catch (e) { db.exec("ROLLBACK"); throw e; }
-    },
-  };
-}
-
-// ---- Telegram API ----
-async function tg(method, body) {
-  const r = await fetch(`https://api.telegram.org/bot${CFG.botToken}/${method}`, {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
-  });
-  const j = await r.json();
-  if (!j.ok) throw new Error(j.description || "Error de Telegram");
-  return j.result;
-}
-
-// ---- HTTP ----
-const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".png": "image/png", ".webmanifest": "application/manifest+json", ".json": "application/json" };
-
-export function createServer(db = openDb(), game = createGame(db)) {
-  const json = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
-  const readBody = (req) => new Promise((ok, no) => {
-    let s = ""; req.on("data", (c) => { s += c; if (s.length > 1e5) { no(new Error("grande")); req.destroy(); } });
-    req.on("end", () => { try { ok(s ? JSON.parse(s) : {}); } catch (e) { no(e); } });
-  });
-  const auth = (req) => {
-    const u = validarTelegram(req.headers["x-init-data"], CFG.botToken);
-    if (u) return { id: u.id, name: u.first_name || "" };
-    if (CFG.dev && req.headers["x-dev-user"]) return { id: Number(req.headers["x-dev-user"]) || 1, name: "dev" };
-    return null;
-  };
-
-  return http.createServer(async (req, res) => {
-    try {
-      const url = new URL(req.url, "http://x");
-
-      // Webhook de Telegram (pagos con Stars)
-      if (req.method === "POST" && url.pathname === "/telegram/webhook") {
-        if (!CFG.webhookSecret || req.headers["x-telegram-bot-api-secret-token"] !== CFG.webhookSecret) return json(res, 401, { error: "no" });
-        const up = await readBody(req);
-        if (up.pre_checkout_query) await tg("answerPreCheckoutQuery", { pre_checkout_query_id: up.pre_checkout_query.id, ok: true });
-        const pay = up.message?.successful_payment;
-        if (pay && pay.currency === "XTR" && pay.invoice_payload === "semillas10") {
-          game.acreditarPago(up.message.from.id, pay.telegram_payment_charge_id, pay.total_amount);
-        }
-        return json(res, 200, { ok: true });
-      }
-
-      if (url.pathname.startsWith("/api/")) {
-        const user = auth(req);
-        if (!user) return json(res, 401, { error: "No autorizado" });
-        const { id, name } = user;
-        const r = url.pathname.slice(5);
-        if (r === "estado") return json(res, 200, game.estado(id, name));
-        if (req.method !== "POST") return json(res, 405, { error: "Método no permitido" });
-        const body = await readBody(req);
-        if (r === "sembrar") return json(res, 200, game.sembrar(id, name, body));
-        if (r === "cosechar") return json(res, 200, game.cosechar(id, name, body));
-        if (r === "parcela") return json(res, 200, game.parcela(id, name));
-        if (r === "stake") return json(res, 200, game.stake(id, name, body));
-        if (r === "unstake") return json(res, 200, game.unstake(id, name));
-        if (r === "comprar-semillas") {
-          const link = await tg("createInvoiceLink", {
-            title: "10 semillas", description: "Pack de 10 semillas para tu granja",
-            payload: "semillas10", provider_token: "", currency: "XTR",
-            prices: [{ label: "10 semillas", amount: CFG.starsPrice }],
-          });
-          return json(res, 200, { link });
-        }
-        return json(res, 404, { error: "No existe" });
-      }
-
-      // Archivos del juego
-      let f = url.pathname === "/" ? "/index.html" : url.pathname;
-      const full = path.join(__dirname, "public", path.normalize(f).replace(/^(\.\.[/\\])+/, ""));
-      if (!full.startsWith(path.join(__dirname, "public")) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) { res.writeHead(404); return res.end("No encontrado"); }
-      res.writeHead(200, { "content-type": MIME[path.extname(full)] || "application/octet-stream" });
-      fs.createReadStream(full).pipe(res);
-    } catch (e) {
-      json(res, e.status || 500, { error: e.status ? e.message : "Error del servidor" });
-      if (!e.status) console.error(e);
-    }
-  });
-}
-
-// ---- Arranque ----
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  if (!CFG.botToken && !CFG.dev) { console.error("Falta BOT_TOKEN en .env"); process.exit(1); }
-  createServer().listen(CFG.port, async () => {
-    console.log(`Granja escuchando en el puerto ${CFG.port}${CFG.dev ? " (MODO DEV)" : ""}`);
-    if (CFG.botToken && CFG.publicUrl && CFG.webhookSecret) {
-      try {
-        await tg("setWebhook", { url: `${CFG.publicUrl}/telegram/webhook`, secret_token: CFG.webhookSecret, allowed_updates: ["message", "pre_checkout_query"] });
-        console.log("Webhook de pagos registrado");
-      } catch (e) { console.error("No se pudo registrar el webhook:", e.message); }
-    }
-  });
-}
+    return r && { ...r, plots: JS
