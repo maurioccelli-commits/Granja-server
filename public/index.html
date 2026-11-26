@@ -96,4 +96,23 @@ function render() {
   adbtn.style.display = a.enabled ? "" : "none";
   adbtn.textContent = `📺 Video: +${a.reward} 🌱 · quedan ${a.left}`;
   harv.textContent = S.harv; seed.textContent = S.seed; stake.textContent = S.stake;
-  if (!crop.options.length) S.crops.forEach(c => { const o = document.createElement("option"); o.value = c.id; o.te
+  if (!crop.options.length) S.crops.forEach(c => { const o = document.createElement("option"); o.value = c.id; o.textContent = `${c.name} · ${c.hours}h · paga ${c.reward} · semilla ${c.seedCost}`; crop.appendChild(o); });
+  grid.innerHTML = "";
+  const t = Date.now() + offset;
+  S.plots.forEach((p, i) => {
+    const d = document.createElement("div"); d.className = "plot";
+    if (!p) { d.innerHTML = "Vacía<br><button>Sembrar</button>"; d.querySelector("button").onclick = () => call("sembrar", { plot: i, crop: +crop.value }); }
+    else if (p.t <= t) { d.classList.add("ready"); d.innerHTML = S.crops[p.c].name + "<br><button>Cosechar</button>"; d.querySelector("button").onclick = () => call("cosechar", { plot: i }); }
+    else {
+      d.innerHTML = S.crops[p.c].name + "<br>" + ((p.t - t) / 3600e3).toFixed(1) + " h<br><button class='fast v'>📺 -" + a.accelMin + " min</button><br><button class='fast p'>⚡ -" + S.accel.hours + " h · " + S.accel.stars + " ⭐</button>";
+      d.querySelector(".v").onclick = () => verAnuncio("acelerar", i);
+      d.querySelector(".p").onclick = () => acelerar(i);
+      if (!a.enabled) d.querySelector(".v").style.display = "none";
+    }
+    grid.appendChild(d);
+  });
+}
+call("estado"); setInterval(render, 30000);
+</script>
+</body>
+</html>
