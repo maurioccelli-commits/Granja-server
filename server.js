@@ -35,6 +35,12 @@ export const CFG = {
   adMinWatchSec: Number(ENV.AD_MIN_WATCH || 10),
   // Acelerador pagado
   accelStars: Number(ENV.ACCEL_STARS || 10),
+  // Mini Token (MGR) — Testnet; las transferencias se procesan manualmente
+  mgrMaxSupply: 1_000_000_000,
+  mgrValuePerToken: Number(ENV.MGR_VALUE_PER_TOKEN || 120000), // 🌾 de valor en semillas que equivalen a 1 MGR
+  mgrMinConvert: Number(ENV.MGR_MIN_CONVERT || 1),             // mínimo de MGR por conversión
+  mgrAdminSecret: ENV.MGR_ADMIN_SECRET || "",
+  tonNetwork: "testnet",
 };
 
 // ---- Reglas del juego (el servidor manda, el cliente solo muestra) ----
@@ -83,6 +89,42 @@ export function openDb(file = CFG.dbPath) {
   for (const col of ["stake_earned REAL NOT NULL DEFAULT 0", "seeds TEXT", "stakes TEXT", "earned TEXT"]) {
     try { db.exec(`ALTER TABLE players ADD COLUMN ${col}`); } catch { /* ya existe */ }
   }
+  try { db.exec("ALTER TABLE players ADD COLUMN mgr_balance REAL NOT NULL DEFAULT 0"); } catch { /* ya existe */ }
+  // Libro contable MGR: no crea tokens on-chain, registra créditos que se distribuyen manualmente desde la tesorería Testnet
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS mgr_ledger (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      player_id INTEGER NOT NULL,
+      kind TEXT NOT NULL,
+      seeds_delta REAL NOT NULL DEFAULT 0,
+      mgr_delta REAL NOT NULL DEFAULT 0,
+      reference TEXT UNIQUE,
+      tx_hash TEXT,
+      created INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS mgr_ledger_player ON mgr_ledger(player_id, created);
+    CREATE TABLE IF NOT EXISTS mgr_wallets (
+      player_id INTEGER PRIMARY KEY,
+      address TEXT NOT NULL,
+      network TEXT NOT NULL DEFAULT 'testnet',
+      status TEXT NOT NULL DEFAULT 'pending',
+      updated INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS mgr_withdrawals (
+      id TEXT PRIMARY KEY,
+      player_id INTEGER NOT NULL,
+      amount REAL NOT NULL,
+      wallet_address TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      tx_hash TEXT,
+      created INTEGER NOT NULL,
+      updated INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS mgr_withdrawals_player ON mgr_withdrawals(player_id, created);
+    CREATE TABLE IF NOT EXISTS mgr_meta (key TEXT PRIMARY KEY, value REAL NOT NULL);
+    INSERT OR IGNORE INTO mgr_meta(key,value) VALUES ('allocated_total',0);
+  `);
+  try { db.exec("ALTER TABLE mgr_ledger ADD COLUMN detail TEXT"); } catch { /* ya existe */ }
   // Jugadores de la versión con una sola semilla: sus semillas y su stake pasan a la zanahoria
   const viejos = db.prepare("SELECT id, seed, stake, stake_earned FROM players WHERE seeds IS NULL").all();
   const up = db.prepare("UPDATE players SET seeds=?, stakes=?, earned=?, seed=0, stake=0 WHERE id=?");
@@ -238,6 +280,28 @@ export function createGame(db, now = () => Date.now(), rng = Math.random) {
       } else fail("Tipo de video inválido");
       db.prepare("INSERT INTO ad_log VALUES (?,?)").run(id, now());
     }),
+    // ---- Mini Token MGR: convierte semillas de UNA planta, por su valor en 🌾 ----
+    convertirMgr: (id, name, { crop: c, qty }) => {
+      let mgr = 0;
+      act(id, name, (p) => {
+        const cr = crop(c);
+        if (!Number.isSafeInteger(qty) || qty < 1) fail("Cantidad inválida");
+        if (p.seeds[c] < qty - 1e-9) fail(`No tenés ${qty} semillas de ${cr.name}`);
+        mgr = Math.round(qty * cr.price / CFG.mgrValuePerToken * 1e9) / 1e9;
+        if (mgr < CFG.mgrMinConvert - 1e-12) {
+          const min = Math.ceil(CFG.mgrMinConvert * CFG.mgrValuePerToken / cr.price);
+          fail(`Mínimo ${CFG.mgrMinConvert} MGR: necesitás al menos ${min} semillas de ${cr.name}`);
+        }
+        const allocated = db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0;
+        if (allocated + mgr > CFG.mgrMaxSupply) fail("Se alcanzó el suministro máximo de MGR");
+        p.seeds[c] = Math.max(0, p.seeds[c] - qty);
+        db.prepare("UPDATE players SET mgr_balance=mgr_balance+? WHERE id=?").run(mgr, id);
+        db.prepare("UPDATE mgr_meta SET value=value+? WHERE key='allocated_total'").run(mgr);
+        db.prepare("INSERT INTO mgr_ledger(player_id,kind,seeds_delta,mgr_delta,reference,created,detail) VALUES(?,'convert',?,?,?,?,?)")
+          .run(id, -qty, mgr, `conv_${id}_${crypto.randomUUID()}`, now(), `${qty} × ${cr.name}`);
+      });
+      return mgr;
+    },
     // ---- Acelerador pagado ----
     puedeAcelerar: (id, plot) => {
       const p = get(id);
@@ -273,6 +337,25 @@ export function createGame(db, now = () => Date.now(), rng = Math.random) {
     },
   };
 }
+
+// ---- Mini Token MGR: resumen, wallet y retiros manuales ----
+function mgrSummary(db, playerId) {
+  const p = db.prepare("SELECT seeds, mgr_balance FROM players WHERE id=?").get(playerId);
+  const wallet = db.prepare("SELECT address,status,network FROM mgr_wallets WHERE player_id=?").get(playerId) || null;
+  const withdrawals = db.prepare("SELECT id,amount,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId);
+  const allocated = db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0;
+  const history = db.prepare("SELECT kind,detail,seeds_delta,mgr_delta,reference,tx_hash,created FROM mgr_ledger WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId);
+  const seeds = p ? JSON.parse(p.seeds).map((x) => Math.floor(x + 1e-9)) : zeros();
+  return {
+    seeds, mgrBalance: Number((p?.mgr_balance || 0).toFixed(9)), wallet, withdrawals, history,
+    conversion: { valuePerToken: CFG.mgrValuePerToken, minMgr: CFG.mgrMinConvert, maxSupply: CFG.mgrMaxSupply, allocated: Number(allocated), network: CFG.tonNetwork },
+  };
+}
+function validTonAddress(a) {
+  // Formato friendly TON (base64url, 48 caracteres) o raw workchain:hex
+  return typeof a === "string" && (/^[A-Za-z0-9_-]{48}$/.test(a) || /^-?\d+:[0-9a-fA-F]{64}$/.test(a));
+}
+const badReq = (msg) => { const e = new Error(msg); e.status = 400; return e; };
 
 // ---- Telegram API ----
 async function tg(method, body) {
@@ -353,6 +436,35 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (r === "estado") return json(res, 200, game.estado(id, name));
         if (req.method !== "POST") return json(res, 405, { error: "Método no permitido" });
         const body = await readBody(req);
+        if (r === "ton/status") { game.estado(id, name); return json(res, 200, mgrSummary(db, id)); }
+        if (r === "ton/wallet") {
+          if (!validTonAddress(body.address)) throw badReq("Dirección TON inválida");
+          if (String(body.chain) !== "-3") throw badReq("Solo se aceptan wallets de TON Testnet");
+          game.estado(id, name);
+          db.prepare(`INSERT INTO mgr_wallets(player_id,address,network,status,updated) VALUES(?,?,'testnet','pending',?)
+            ON CONFLICT(player_id) DO UPDATE SET address=excluded.address,network='testnet',status='pending',updated=excluded.updated`).run(id, body.address, Date.now());
+          return json(res, 200, mgrSummary(db, id));
+        }
+        if (r === "ton/convertir") { game.convertirMgr(id, name, body); return json(res, 200, mgrSummary(db, id)); }
+        if (r === "ton/retirar") {
+          const amount = Number(body.amount);
+          const x = amount * 1e4;
+          if (!Number.isFinite(amount) || amount <= 0 || Math.abs(x - Math.round(x)) > 1e-6) throw badReq("Ingresá una cantidad válida (hasta 4 decimales)");
+          const cant = Math.round(x) / 1e4;
+          const wallet = db.prepare("SELECT address,status FROM mgr_wallets WHERE player_id=?").get(id);
+          if (!wallet || wallet.status !== "approved") throw badReq("Primero tenés que registrar tu wallet y esperar su aprobación manual");
+          const requestId = `mgr_${crypto.randomUUID()}`;
+          db.exec("BEGIN IMMEDIATE");
+          try {
+            const p = db.prepare("SELECT mgr_balance FROM players WHERE id=?").get(id);
+            if (!p || p.mgr_balance + 1e-9 < cant) throw badReq("Saldo MGR insuficiente");
+            db.prepare("UPDATE players SET mgr_balance=MAX(0,mgr_balance-?) WHERE id=?").run(cant, id);
+            db.prepare("INSERT INTO mgr_withdrawals(id,player_id,amount,wallet_address,status,created,updated) VALUES(?,?,?,?,'pending',?,?)").run(requestId, id, cant, wallet.address, Date.now(), Date.now());
+            db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_request',?,?,?)").run(id, -cant, requestId, Date.now());
+            db.exec("COMMIT");
+          } catch (e) { db.exec("ROLLBACK"); throw e; }
+          return json(res, 200, mgrSummary(db, id));
+        }
         if (r === "sembrar") return json(res, 200, game.sembrar(id, name, body));
         if (r === "cosechar") return json(res, 200, game.cosechar(id, name, body));
         if (r === "parcela") return json(res, 200, game.parcela(id, name));
@@ -393,6 +505,50 @@ export function createServer(db = openDb(), game = createGame(db)) {
             prices: [{ label: `${RULES.packSize} semillas de ${cr.name}`, amount: cr.starsPack }],
           });
           return json(res, 200, { link });
+        }
+        return json(res, 404, { error: "No existe" });
+      }
+
+      // ---- Administración manual del MGR (solo con MGR_ADMIN_SECRET; nunca desde el juego) ----
+      if (url.pathname.startsWith("/admin/")) {
+        const a = Buffer.from(String(req.headers["x-mgr-admin-secret"] || "")), b = Buffer.from(CFG.mgrAdminSecret);
+        if (!CFG.mgrAdminSecret || a.length !== b.length || !crypto.timingSafeEqual(a, b)) return json(res, 401, { error: "No autorizado" });
+        // Consultar wallets y retiros pendientes
+        if (req.method === "GET" && url.pathname === "/admin/mgr/pendientes") {
+          const wallets = db.prepare("SELECT player_id,address,network,updated FROM mgr_wallets WHERE status='pending' ORDER BY updated").all();
+          const withdrawals = db.prepare("SELECT id,player_id,amount,wallet_address,created FROM mgr_withdrawals WHERE status='pending' ORDER BY created").all();
+          return json(res, 200, { wallets, withdrawals });
+        }
+        // Aprobar / rechazar una wallet (verificá su titularidad por fuera antes)
+        if (req.method === "POST" && url.pathname.startsWith("/admin/mgr-wallet/")) {
+          const playerId = Number(url.pathname.slice("/admin/mgr-wallet/".length));
+          const status = req.headers["x-mgr-wallet-status"];
+          if (!Number.isSafeInteger(playerId) || playerId <= 0 || !["approved", "rejected"].includes(status)) return json(res, 400, { error: "Datos inválidos" });
+          const changed = db.prepare("UPDATE mgr_wallets SET status=?,updated=? WHERE player_id=?").run(status, Date.now(), playerId).changes;
+          return json(res, changed ? 200 : 404, changed ? { ok: true, playerId, status } : { error: "Wallet no encontrada" });
+        }
+        // Marcar un retiro como pagado o rechazado (si se rechaza, el saldo vuelve al jugador)
+        if (req.method === "POST" && url.pathname.startsWith("/admin/mgr/")) {
+          const body = await readBody(req);
+          const rid = decodeURIComponent(url.pathname.slice("/admin/mgr/".length));
+          const row = db.prepare("SELECT * FROM mgr_withdrawals WHERE id=?").get(rid);
+          if (!row || row.status !== "pending") return json(res, 404, { error: "Solicitud pendiente no encontrada" });
+          if (body.status === "paid") {
+            if (typeof body.txHash !== "string" || body.txHash.length < 20 || body.txHash.length > 200) return json(res, 400, { error: "Hash de transacción inválido" });
+            db.prepare("UPDATE mgr_withdrawals SET status='paid',tx_hash=?,updated=? WHERE id=? AND status='pending'").run(body.txHash, Date.now(), rid);
+            db.prepare("UPDATE mgr_ledger SET kind='withdrawal_paid',tx_hash=? WHERE reference=?").run(body.txHash, rid);
+          } else if (body.status === "rejected") {
+            db.exec("BEGIN IMMEDIATE");
+            try {
+              const changed = db.prepare("UPDATE mgr_withdrawals SET status='rejected',updated=? WHERE id=? AND status='pending'").run(Date.now(), rid).changes;
+              if (changed) {
+                db.prepare("UPDATE players SET mgr_balance=mgr_balance+? WHERE id=?").run(row.amount, row.player_id);
+                db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_refund',?,?,?)").run(row.player_id, row.amount, `refund_${rid}`, Date.now());
+              }
+              db.exec("COMMIT");
+            } catch (e) { db.exec("ROLLBACK"); throw e; }
+          } else return json(res, 400, { error: "Estado debe ser paid o rejected" });
+          return json(res, 200, { ok: true, id: rid, status: body.status });
         }
         return json(res, 404, { error: "No existe" });
       }
