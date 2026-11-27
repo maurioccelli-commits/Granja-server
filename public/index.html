@@ -157,7 +157,9 @@ main,.dock{position:relative;z-index:1}
 h2{font-family:var(--display);font-weight:600;font-size:14px;letter-spacing:.6px;color:#eaffe6;text-shadow:0 1px 3px #0007}
 .stats{background:linear-gradient(#0b2a14e6,#0b2a1499);backdrop-filter:blur(8px);border-bottom:1px solid #ffffff14}
 .stat{background:linear-gradient(#35743f,#235030);border:1px solid #5aa466;border-radius:16px;box-shadow:0 3px 0 #0c2a14,inset 0 1px 0 #ffffff30}
-.stat b{font-family:var(--display);font-weight:700;font-size:21px}
+.stat b{font-family:var(--display);font-weight:700;font-size:21px;white-space:nowrap}
+.stat b.sm{font-size:17px}
+.stat{padding:8px 6px}
 .stat.bump b{animation:bump .5s ease}
 .crop{background:linear-gradient(#2f6a3b,#21492b);border:2px solid #4c8f58;border-radius:16px;box-shadow:0 3px 0 #0c2a14;position:relative}
 .crop.sel{border-color:var(--gold);background:linear-gradient(#3f7d49,#2b5e36);box-shadow:0 3px 0 #0c2a14,0 0 14px #ffd54f66;transform:translateY(-2px)}
@@ -224,6 +226,37 @@ h2{font-family:var(--display);font-weight:600;font-size:14px;letter-spacing:.6px
 @keyframes rise{0%{opacity:0;transform:translate(-50%,10px) scale(.7)}15%{opacity:1;transform:translate(-50%,0) scale(1.1)}100%{opacity:0;transform:translate(-50%,-70px) scale(1)}}
 @keyframes fly{0%{opacity:1;transform:translate(0,0) scale(.6)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.2) rotate(120deg)}}
 @media (prefers-reduced-motion:reduce){#scene .rays,#scene .cl,.plot .sway,.spk{animation:none!important}}
+
+/* ---- corral ---- */
+body.v-ani{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+.tabs{grid-template-columns:repeat(5,1fr)}
+.tab{font-size:11px}
+.anihero{background:linear-gradient(135deg,#b9833f,#7d4f22);border:1px solid #d9a560;border-radius:18px;padding:14px;text-align:center;margin-top:8px;box-shadow:0 4px 0 #3e2710,inset 0 1px 0 #ffffff30}
+.anihero small{color:#ffe9c4;letter-spacing:.6px;font-size:11.5px}
+.anihero .big{font-family:var(--display);font-size:34px;font-weight:700;margin:2px 0}
+.anihero .sub{color:#ffeccd;font-size:12.5px;line-height:1.4;margin-bottom:8px}
+.anicard{background:linear-gradient(#335f3b,#244a2d);border:1px solid #5aa466;border-radius:18px;padding:10px;margin-top:10px;box-shadow:0 3px 0 #0c2a14,inset 0 1px 0 #ffffff1a;position:relative}
+.anicard.nuevo{opacity:.92}
+.anitop{display:grid;grid-template-columns:96px 1fr;gap:8px;align-items:center}
+.ani-art{position:relative;background:radial-gradient(90% 70% at 50% 85%,#7fc56a,#4d9a45 70%);border-radius:14px;border:2px solid #7a5a35;height:96px;overflow:hidden}
+.ani-art svg{width:100%;height:100%;display:block}
+.ani-art .zz{position:absolute;right:6px;top:4px;font-size:16px;animation:zz 2.2s ease-in-out infinite}
+svg.ani .abob{transform-box:view-box;transform-origin:50% 92%}
+svg.ani.fed .abob{animation:abob 1.8s ease-in-out infinite}
+svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
+.ani-m b{font-family:var(--display);font-size:16px}
+.ani-m b em{font-style:normal;color:var(--gold);margin-left:4px}
+.ani-m small{display:block;color:var(--muted);font-size:11.5px;line-height:1.4}
+.ani-m .st{font-weight:600;font-size:12.5px}
+.ani-m .st.ok{color:#a8f0a0}.ani-m .st.no{color:#ffab91}
+.anib{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px}
+.anib button{font-family:var(--display);font-weight:600;font-size:12.5px;line-height:1.25;border-radius:12px;padding:8px 4px;background:linear-gradient(#a6f3a8,#5cc463);color:#0c3a14;box-shadow:0 3px 0 #2b7a35}
+.anib button.gold{background:linear-gradient(#ffe789,#ffb92e);color:#4a3300;box-shadow:0 3px 0 #b27a00}
+.anib button.wide{grid-column:1/-1}
+.anib button.no{background:#ffffff24;color:#ffffff88;box-shadow:none}
+.anib button:active{transform:translateY(2px)}
+@keyframes abob{0%,100%{transform:translateY(0) scaleY(1)}50%{transform:translateY(-2px) scaleY(1.03)}}
+@keyframes zz{0%,100%{opacity:.4;transform:translateY(0)}50%{opacity:1;transform:translateY(-4px)}}
 </style>
 </head>
 <body class="v-farm">
@@ -283,6 +316,18 @@ h2{font-family:var(--display);font-weight:600;font-size:14px;letter-spacing:.6px
   <h2>Qué rinde cada semilla</h2>
   <div class="wrap"><table class="tbl" id="cropTable"></table></div>
   <p class="note">Cada cultivo se paga en 🌾 cosecha. “x” indica cuántas 🌾 recibís por cada 🌾 que gastás en la semilla, y “🌾/h” lo que rinde por hora de espera.</p>
+</main>
+
+<!-- ============ PANTALLA: CORRAL (animales) ============ -->
+<main id="viewAni" hidden>
+  <div class="anihero">
+    <small>PRODUCCIÓN LISTA PARA VENDER</small>
+    <div class="big"><span id="aniTotal">0</span> 🌾</div>
+    <div class="sub" id="aniSub"></div>
+    <button class="btn gold" id="aniAll">Recoger y vender todo</button>
+  </div>
+  <p class="note">Los animales comen 🌾. Mientras están alimentados producen y lo que producen se vende por 🌾. Sin comida no producen (pero no les pasa nada). Podés dejarles comida para hasta 24 h; lo producido se acumula como máximo 24 h, así que conviene pasar una o dos veces por día.</p>
+  <div id="aniList"></div>
 </main>
 
 <!-- ============ PANTALLA: STAKING ============ -->
@@ -384,6 +429,7 @@ h2{font-family:var(--display);font-weight:600;font-size:14px;letter-spacing:.6px
 <nav class="tabs">
   <button class="tab on" id="tFarm"><b>🌱</b>Granja</button>
   <button class="tab" id="tShop"><b>🛒</b>Semillas</button>
+  <button class="tab" id="tAni"><b>🐔</b>Corral</button>
   <button class="tab" id="tStake"><b>🔒</b>Staking</button>
   <button class="tab" id="tMgr"><b>💎</b>Mini Token</button>
 </nav>
@@ -468,6 +514,42 @@ const ART = (() => {
     else body = d(true);
     return `<svg class="art st${stage}" viewBox="0 0 100 100" aria-hidden="true">${soil ? mound : ""}<g class="sway">${body}</g></svg>`;
   };
+})();
+
+/* ---- arte de los animales (SVG): fed=false → durmiendo / con hambre ---- */
+const AART = (() => {
+  const ST = "#00000028";
+  const eye = (x, y, fed) => fed
+    ? `<circle cx="${x}" cy="${y}" r="2.3" fill="#222"/><circle cx="${x + .8}" cy="${y - .8}" r=".8" fill="#fff"/>`
+    : `<path d="M${x - 2.6} ${y} Q${x} ${y + 2.8} ${x + 2.6} ${y}" stroke="#222" stroke-width="1.7" fill="none" stroke-linecap="round"/>`;
+  const el = (cx, cy, rx, ry, c, rot = 0) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" transform="rotate(${rot} ${cx} ${cy})" fill="${c}" stroke="${ST}" stroke-width="1.2"/>`;
+  const leg = (x, y1, y2, c, w = 5) => `<path d="M${x} ${y1} L${x} ${y2}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+  const shadow = `<ellipse cx="50" cy="93" rx="34" ry="5" fill="#0003"/>`;
+  const D = [
+    (f) => shadow + leg(42, 78, 91, "#ffa000", 3) + leg(54, 78, 91, "#ffa000", 3) + `<path d="M36 91h9M48 91h9" stroke="#ffa000" stroke-width="3" stroke-linecap="round"/>` +
+      el(22, 50, 7, 15, "#f1e7cf", -35) + el(26, 44, 6, 14, "#ffffff", -15) + el(46, 62, 25, 20, "#fffdf6") + el(42, 64, 13, 9, "#f4e8c8", -10) +
+      el(70, 40, 12, 12, "#fffdf6") + `<circle cx="66" cy="27" r="4.5" fill="#e53935"/><circle cx="71" cy="25" r="4.5" fill="#e53935"/><circle cx="76" cy="28" r="4" fill="#e53935"/>` +
+      `<path d="M80 38 L91 42 L80 46Z" fill="#ffb300" stroke="${ST}"/>` + el(78, 51, 3.2, 5.5, "#e53935") + eye(74, 36, f),
+    (f) => shadow + leg(36, 78, 91, "#4b4a58", 6) + leg(46, 78, 91, "#4b4a58", 6) + leg(60, 78, 91, "#4b4a58", 6) +
+      el(78, 56, 10, 13, "#4b4a58", -10) + el(70, 44, 5, 8, "#4b4a58", -50) + el(86, 46, 5, 8, "#4b4a58", 40) +
+      [[28, 60, 14], [44, 52, 16], [62, 56, 15], [38, 70, 13], [56, 72, 13], [26, 72, 9]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fbfbfb" stroke="${ST}" stroke-width="1.2"/>`).join("") +
+      `<circle cx="72" cy="40" r="7" fill="#fbfbfb" stroke="${ST}"/>` + eye(80, 54, f).replace(/#222/g, "#fff") + el(83, 64, 3.5, 2.6, "#7b6a72"),
+    (f) => shadow + leg(30, 76, 90, "#fff", 7) + leg(40, 76, 90, "#fff", 7) + leg(60, 76, 90, "#fff", 7) + leg(70, 76, 90, "#fff", 7) +
+      `<path d="M26 90h8M36 90h8M56 90h8M66 90h8" stroke="#3b3b3b" stroke-width="3" stroke-linecap="round"/>` +
+      `<path d="M20 52 Q12 60 16 78" stroke="#3b3b3b" stroke-width="3" fill="none" stroke-linecap="round"/>` + el(46, 60, 29, 19, "#ffffff") +
+      el(34, 54, 9, 7, "#3b3b3b", -10) + el(58, 66, 8, 6, "#3b3b3b", 15) + el(50, 49, 5, 4, "#3b3b3b") + el(52, 80, 8, 5, "#f7b6bf") +
+      el(78, 48, 13, 12, "#ffffff") + el(68, 36, 4, 7, "#3b3b3b", -30) + `<path d="M72 36 L70 28 M84 36 L87 28" stroke="#f1dfae" stroke-width="3.5" stroke-linecap="round"/>` +
+      el(85, 57, 9, 6.5, "#f7b6bf") + `<circle cx="82" cy="57" r="1.3" fill="#a05060"/><circle cx="88" cy="57" r="1.3" fill="#a05060"/>` + eye(76, 44, f),
+    (f) => shadow + leg(32, 78, 91, "#ff9bb0", 7) + leg(44, 78, 91, "#ff9bb0", 7) + leg(60, 78, 91, "#ff9bb0", 7) + leg(70, 78, 91, "#ff9bb0", 7) +
+      `<path d="M20 58 Q10 54 14 46 Q20 42 18 50" stroke="#ff8aa3" stroke-width="3" fill="none" stroke-linecap="round"/>` + el(46, 62, 28, 20, "#ffb7c5") +
+      el(76, 54, 14, 13, "#ffb7c5") + `<path d="M68 42 L66 30 L78 38Z" fill="#ff9bb0" stroke="${ST}"/>` + el(87, 58, 7, 6, "#ff8aa3") + `<circle cx="85" cy="58" r="1.4" fill="#a03050"/><circle cx="89.5" cy="58" r="1.4" fill="#a03050"/>` + eye(76, 49, f),
+    (f) => `<ellipse cx="50" cy="93" rx="22" ry="4" fill="#0003"/>` + el(40, 36, 11, 17, "#d9f2ff", -25).replace('fill="#d9f2ff"', 'fill="#d9f2ff" opacity=".85"') + el(58, 34, 11, 17, "#e8f8ff", 20).replace('fill="#e8f8ff"', 'fill="#e8f8ff" opacity=".85"') +
+      `<path d="M30 60 L18 56 L30 52Z" fill="#6b4a12"/>` + el(48, 60, 22, 16, "#ffc107") + `<path d="M40 46 Q36 60 40 74 M50 45 Q46 60 50 75 M60 47 Q57 60 60 73" stroke="#5a3a0a" stroke-width="5" fill="none" stroke-linecap="round"/>` +
+      el(72, 56, 11, 11, "#6b4a12") + `<path d="M70 46 Q66 38 62 38 M76 46 Q80 38 85 39" stroke="#6b4a12" stroke-width="1.8" fill="none"/>` + eye(75, 54, f).replace(/#222/g, "#fff") +
+      `<path d="M62 70 L66 82 M54 74 L56 86 M42 74 L40 86" stroke="#6b4a12" stroke-width="2.6" stroke-linecap="round"/>` +
+      `<path d="M66 32 L70 24 L74 31 L78 23 L81 34Z" fill="#ffe14d" stroke="#b8860b" stroke-width="1"/>`,
+  ];
+  return (id, fed = true) => `<svg class="ani ${fed ? "fed" : "hungry"}" viewBox="0 0 100 100" aria-hidden="true"><g class="abob">${D[id % D.length](fed)}</g></svg>`;
 })();
 
 const EMOJI = ["🥕","🥔","🌽","🍅","🌾","🥬","🧅","🫑","🎃","🍉","🍓","🟢","🥒","🍆","🧄","🟣","🔴","🌻","🍇","🍑","🍎","🍒","🥭","🍌","🍍"];
@@ -639,6 +721,82 @@ function fx(r, text, n = 10) { // texto flotante y chispas sobre una parcela (r 
   }
 }
 
+
+/* ---- corral: animales ---- */
+const fmtP = (x) => num(x, x < 10 ? 2 : 0);
+function aniLive(i, nowMs) { // estado calculado en vivo (el servidor lo confirma en cada acción)
+  const d = S.animalDefs[i], a = S.animals[i];
+  const fedMs = Math.max(0, a.fu - nowMs), fed = a.n > 0 && fedMs > 0;
+  const prod = a.n * d.rate * Math.max(0, Math.min(nowMs, a.fu) - a.pt) / HOUR;
+  const st = Math.min(a.n * d.rate * S.maxFeedH, a.st + prod);
+  return { d, a, fed, fedMs, units: Math.floor(st + 1e-9), st, cash: Math.floor(st + 1e-9) * d.value };
+}
+function renderAni() {
+  if (!S) return;
+  const list = $("aniList");
+  if (list.children.length !== S.animalDefs.length) {
+    list.innerHTML = "";
+    S.animalDefs.forEach((d, i) => {
+      const c = document.createElement("div"); c.className = "anicard"; c.id = "an" + i;
+      c.innerHTML = `<div class="anitop"><div class="ani-art"></div><div class="ani-m">
+          <b>${d.name} <em></em></b><small class="st"></small>
+          <small>${d.icon} ${d.product}: ${fmtP(d.rate)}/h por animal · 🌾${fmtP(d.value)} c/u</small>
+          <small class="stock"></small><small class="cost"></small></div></div>
+        <div class="anib"><button class="f12"></button><button class="f24"></button><button class="rec gold"></button><button class="buy"></button></div>`;
+      c.querySelector(".f12").onclick = () => call("animal/alimentar", { animal: i, hours: 12 });
+      c.querySelector(".f24").onclick = () => call("animal/alimentar", { animal: i, hours: 24 });
+      c.querySelector(".rec").onclick = async () => {
+        const r = c.getBoundingClientRect(), g = aniLive(i, Date.now() + offset).cash;
+        if (await call("animal/recoger", { animal: i })) { fx(r, `+${num(g)} 🌾`); bump("harv"); }
+      };
+      c.querySelector(".buy").onclick = () => d.stars ? comprarAnimalStars(i) : call("animal/comprar", { animal: i }).then((ok) => ok && toast(`¡Sumaste un animal al corral: ${d.name}! ${d.icon}`));
+      list.appendChild(c);
+    });
+  }
+  tickAni(Date.now() + offset, true);
+}
+async function comprarAnimalStars(i) {
+  try { openInvoice((await api("animal/comprar-stars", { animal: i })).link); } catch (e) { toast(e.message, true); }
+}
+// se llama cada segundo: actualiza textos y botones del corral sin redibujar
+function tickAni(nowMs, full) {
+  if (!S || (view !== "ani" && !full)) return;
+  let total = 0, gasto12 = 0, gana12 = 0;
+  S.animalDefs.forEach((d, i) => {
+    const c = $("an" + i); if (!c) return;
+    const L = aniLive(i, nowMs), a = L.a; total += L.cash;
+    gasto12 += a.n * d.feed; gana12 += a.n * d.rate * 12 * d.value;
+    const art = c.querySelector(".ani-art"), key = `${i}${L.fed}${a.n > 0}`;
+    if (art.dataset.k !== key) { art.dataset.k = key; art.innerHTML = AART(i, L.fed) + (a.n > 0 && !L.fed ? '<span class="zz">💤</span>' : ""); art.style.opacity = a.n > 0 ? 1 : .55; }
+    c.querySelector("b em").textContent = a.n > 0 ? `×${a.n}` : "";
+    const st = c.querySelector(".st");
+    st.className = "st " + (a.n === 0 ? "" : L.fed ? "ok" : "no");
+    st.textContent = a.n === 0 ? `Máximo ${d.max} · todavía no tenés` : L.fed ? `🍽️ Con comida por ${fmt(L.fedMs)}` : "😴 Con hambre: dale de comer";
+    c.querySelector(".stock").textContent = a.n > 0 ? `${d.icon} ${fmtP(L.st)} acumulados · valen 🌾${num(L.cash)}` : "";
+    const f12 = Math.round(a.n * d.feed), f24 = f12 * 2;
+    c.querySelector(".cost").textContent = a.n > 0 ? `Comida: 🌾${num(f12)} cada 12 h` : "";
+    const b12 = c.querySelector(".f12"), b24 = c.querySelector(".f24"), rec = c.querySelector(".rec"), buy = c.querySelector(".buy");
+    const lleno12 = L.fedMs + 12 * HOUR > S.maxFeedH * HOUR, lleno24 = L.fedMs + 24 * HOUR > S.maxFeedH * HOUR;
+    b12.textContent = `🍽️ 12 h · 🌾${num(f12)}`; b24.textContent = `🍽️ 24 h · 🌾${num(f24)}`;
+    b12.classList.toggle("no", a.n < 1 || lleno12 || S.harv < f12); b24.classList.toggle("no", a.n < 1 || lleno24 || S.harv < f24);
+    rec.textContent = `${d.icon} Vender +${num(L.cash)}`; rec.classList.toggle("no", L.cash <= 0);
+    const lleno = a.n >= d.max;
+    buy.className = "buy" + (d.stars ? " gold" : "") + (lleno || (!d.stars && S.harv < d.price) ? " no" : "");
+    buy.textContent = lleno ? "Corral lleno" : d.stars ? `➕ Comprar${a.n ? " otra" : ""} · ${d.stars} ⭐` : `➕ Comprar${a.n ? " otro" : ""} · 🌾${num(d.price)}`;
+    [b12, b24].forEach((b) => b.style.display = a.n > 0 ? "" : "none"); rec.style.display = a.n > 0 ? "" : "none";
+    buy.classList.toggle("wide", a.n === 0);
+    c.classList.toggle("nuevo", a.n === 0);
+  });
+  $("aniTotal").textContent = num(total);
+  $("aniAll").classList.toggle("off", total <= 0);
+  $("aniSub").textContent = gasto12 > 0 ? `Alimentar a todos 12 h cuesta 🌾${num(gasto12)} y producen unos 🌾${num(Math.round(gana12))}` : "Comprá tu primer animal para empezar";
+}
+$("aniAll").onclick = async () => {
+  const r = $("aniAll").getBoundingClientRect(), tot = S.animalDefs.reduce((a, _, i) => a + aniLive(i, Date.now() + offset).cash, 0);
+  if (tot <= 0) return toast("Todavía no hay nada para vender", true);
+  if (await call("animal/recoger", {})) { fx(r, `+${num(tot)} 🌾`); bump("harv"); }
+};
+
 /* ---- dibujo: granja ---- */
 function renderCrops(boxId, selected, onPick, info) {
   const box = $(boxId);
@@ -795,11 +953,10 @@ function tickStake(nowMs) {
 function render() {
   if (!S) return;
   const now = Date.now() + offset;
-  $("harv").textContent = num(S.harv);
-  $("seed").textContent = num(totalSeeds());
-  $("stake").textContent = num(totalStake());
+  [["harv", S.harv], ["seed", totalSeeds()], ["stake", totalStake()]].forEach(([id, v]) => { const e = $(id); e.textContent = num(v); e.classList.toggle("sm", e.textContent.length >= 6); });
   renderFarm();
   renderShop();
+  renderAni();
   renderStake();
   tick();
 }
@@ -809,6 +966,7 @@ function tick() {
   const now = Date.now() + offset;
   $("seed").textContent = num(totalSeeds());
   if (view === "stake") tickStake(now);
+  if (view === "ani") tickAni(now);
   let terminado = false;
   document.querySelectorAll(".plot.grow").forEach((d) => {
     const t = +d.dataset.t, total = +d.dataset.total, left = t - now;
@@ -823,7 +981,7 @@ function tick() {
 }
 
 /* ---- pestañas ---- */
-const VIEWS = { farm: ["viewFarm", "tFarm"], shop: ["viewShop", "tShop"], stake: ["viewStake", "tStake"], mgr: ["viewMgr", "tMgr"] };
+const VIEWS = { farm: ["viewFarm", "tFarm"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], mgr: ["viewMgr", "tMgr"] };
 function show(v) {
   view = v;
   for (const [k, [m, t]] of Object.entries(VIEWS)) { $(m).hidden = k !== v; $(t).classList.toggle("on", k === v); }
@@ -836,6 +994,7 @@ function show(v) {
 }
 $("tFarm").onclick = () => show("farm");
 $("tShop").onclick = () => show("shop");
+$("tAni").onclick = () => show("ani");
 $("tStake").onclick = () => show("stake");
 $("tMgr").onclick = () => show("mgr");
 
