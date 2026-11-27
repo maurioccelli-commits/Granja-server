@@ -8,6 +8,8 @@
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://sad.adsgram.ai/js/sad.min.js"></script>
 <script src="https://unpkg.com/@tonconnect/ui@2.1.0/dist/tonconnect-ui.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <title>Granja</title>
 <style>
 :root{
@@ -110,7 +112,7 @@ h2{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;le
 .chips{display:flex;gap:6px;margin:8px 0}
 .chips button{flex:1;background:#ffffff1c;border-radius:9px;padding:8px 0;font-size:13px;font-weight:600}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.note{color:var(--muted);font-size:12px;line-height:1.45;margin:10px 2px 0}
+.note{color:#bfe3bf;font-size:12px;line-height:1.45;margin:10px 2px 0}
 .tbl{width:100%;border-collapse:collapse;font-size:12px;background:var(--card);border:1px solid var(--line);overflow:hidden}
 .tbl th{color:var(--muted);font-weight:600;font-size:10.5px;letter-spacing:.3px;text-align:right;padding:8px 6px;background:#1b3f24}
 .tbl td{padding:7px 6px;text-align:right;font-variant-numeric:tabular-nums;border-top:1px solid #ffffff12}
@@ -137,9 +139,114 @@ h2{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;le
 
 @keyframes sway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
 @keyframes pop{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
+
+/* =====================  MEJORA VISUAL  ===================== */
+:root{--bg:#123a1f;--display:"Fredoka",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{background:linear-gradient(#123a1f,#0f3019 60%,#0b2614);background-attachment:fixed}
+#scene{position:absolute;top:0;left:0;right:0;height:260px;z-index:0;overflow:hidden;pointer-events:none}
+#scene svg{display:block;width:100%;height:100%}
+body:not(.v-farm) #scene{height:78px}
+body:not(.v-farm) #scene .fade{height:50px}
+#scene{transition:height .25s}
+#scene .fade{position:absolute;left:0;right:0;bottom:0;height:110px;background:linear-gradient(#123a1f00,#123a1f)}
+#scene .rays{transform-origin:320px 62px;animation:spin 60s linear infinite}
+#scene .cl{animation:drift 70s linear infinite}
+#scene .cl.b{animation-duration:95s;animation-delay:-40s}
+#scene .cl.c{animation-duration:120s;animation-delay:-80s}
+main,.dock{position:relative;z-index:1}
+h2{font-family:var(--display);font-weight:600;font-size:14px;letter-spacing:.6px;color:#eaffe6;text-shadow:0 1px 3px #0007}
+.stats{background:linear-gradient(#0b2a14e6,#0b2a1499);backdrop-filter:blur(8px);border-bottom:1px solid #ffffff14}
+.stat{background:linear-gradient(#35743f,#235030);border:1px solid #5aa466;border-radius:16px;box-shadow:0 3px 0 #0c2a14,inset 0 1px 0 #ffffff30}
+.stat b{font-family:var(--display);font-weight:700;font-size:21px}
+.stat.bump b{animation:bump .5s ease}
+.crop{background:linear-gradient(#2f6a3b,#21492b);border:2px solid #4c8f58;border-radius:16px;box-shadow:0 3px 0 #0c2a14;position:relative}
+.crop.sel{border-color:var(--gold);background:linear-gradient(#3f7d49,#2b5e36);box-shadow:0 3px 0 #0c2a14,0 0 14px #ffd54f66;transform:translateY(-2px)}
+.crop .e svg{width:50px;height:50px;display:block;margin:0 auto}
+.crop .n{font-family:var(--display);font-weight:600;font-size:13px}
+.plot{border:3px solid #b0875a;border-radius:20px;min-height:196px;padding:12px 8px 10px;
+  background:repeating-linear-gradient(0deg,#0000 0 11px,#0000002a 11px 13px),radial-gradient(120% 90% at 50% 0,#94684a 0,#6f4631 70%);
+  box-shadow:0 5px 0 #4b2f1b,0 10px 16px #0006,inset 0 0 0 2px #0000001f}
+.plot::before{content:"";position:absolute;left:-2px;right:-2px;top:-2px;height:13px;background:radial-gradient(circle at 11px 13px,#6ccb55 9px,#0000 10px) 0 0/22px 14px repeat-x;filter:drop-shadow(0 1px 0 #2f7d3c)}
+.plot .em{min-height:92px;align-items:flex-end}
+.plot .em svg,.empty .em svg{width:96px;height:96px;overflow:visible}
+.plot.empty .em{opacity:.55}
+.art .sway{transform-box:view-box;transform-origin:50% 86%}
+.plot.grow .art .sway,.plot.ready .art .sway{animation:sway 3.4s ease-in-out infinite}
+.plot.ready .art .sway{animation:ready 1.3s ease-in-out infinite}
+.plot .em{animation:none!important}
+.plot.ready{border-color:#ffd54f;box-shadow:0 5px 0 #8a6a12,0 0 0 3px #ffd54f55,0 0 26px #ffd54f88}
+.plot .nm{font-family:var(--display);font-weight:600;font-size:13.5px;text-shadow:0 1px 2px #0008}
+.plot .tm{font-family:var(--display);font-size:13.5px}
+.plot.ready .tm{color:#fff3a0;font-weight:600}
+.spk{position:absolute;color:#fff6b0;font-style:normal;font-size:15px;pointer-events:none;animation:twinkle 1.6s ease-in-out infinite;text-shadow:0 0 8px #ffd54f}
+.spk.s1{left:14%;top:30%}.spk.s2{right:14%;top:22%;animation-delay:.5s}.spk.s3{left:60%;top:44%;animation-delay:1s;font-size:11px}
+.bar{height:9px;background:#0006;border:1px solid #0004;box-shadow:inset 0 1px 2px #0006}
+.bar i{background:linear-gradient(90deg,#8bd35a,#ffd54f)}
+.btn{font-family:var(--display);font-weight:600;background:linear-gradient(#a6f3a8,#5cc463);color:#0c3a14;border-radius:13px;box-shadow:0 3px 0 #2b7a35,0 6px 10px #0004;transition:transform .08s}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #2b7a35}
+.btn.gold{background:linear-gradient(#ffe789,#ffb92e);color:#4a3300;box-shadow:0 3px 0 #b27a00,0 6px 10px #0004}
+.btn.gold:active{box-shadow:0 1px 0 #b27a00}
+.btn.ghost{background:#0000;box-shadow:none}
+.btn.off{background:#ffffff26;box-shadow:none;color:#ffd7cc}
+.mini{border:1px solid #ffffff22;box-shadow:0 2px 0 #0004}
+.act{background:linear-gradient(#35743f,#235030);border:1px solid #5aa466;border-radius:15px;box-shadow:0 3px 0 #0c2a14;font-family:var(--display);font-weight:500}
+.act:active{transform:translateY(2px)}
+.act.hot{background:linear-gradient(#5aa33a,#2f7a2c);border-color:var(--gold);box-shadow:0 3px 0 #0c2a14,0 0 12px #ffd54f55}
+.tabs{background:linear-gradient(#10301a,#0a2012);border-top:1px solid #3d7a48;box-shadow:0 -6px 16px #0006}
+.tab{font-family:var(--display);position:relative;transition:color .2s}
+.tab b{transition:transform .2s}
+.tab.on b{transform:translateY(-2px) scale(1.18);filter:drop-shadow(0 0 7px #ffd54f)}
+.tab.on::before{content:"";position:absolute;top:0;left:30%;right:30%;height:3px;border-radius:0 0 4px 4px;background:var(--gold);box-shadow:0 0 10px #ffd54f}
+.hero{background:linear-gradient(135deg,#3b8a49,#1f5430);border:1px solid #5aa466;box-shadow:0 4px 0 #0c2a14,inset 0 1px 0 #ffffff30}
+.hero .big,.mgrhero .big{font-family:var(--display)}
+.mgrhero{box-shadow:0 4px 0 #14283f,inset 0 1px 0 #ffffff30}
+.kard,.list,.box,.mgrbox,.shopitem{background:linear-gradient(#2a5d35,#21492b);border:1px solid #4c8f58;box-shadow:0 3px 0 #0c2a14,inset 0 1px 0 #ffffff1a}
+.kard b{font-family:var(--display)}
+.shopitem{grid-template-columns:54px 1fr auto}
+.si-e svg{width:52px;height:52px;display:block}
+.si-m b{font-family:var(--display);font-size:15px}
+.si-b button{border-radius:11px;box-shadow:0 2px 0 #2b7a35;font-family:var(--display)}
+.si-b button.star{box-shadow:0 2px 0 #b27a00}
+.si-b button.no{box-shadow:none}
+.mgrbtn{box-shadow:0 3px 0 #1d4468;font-family:var(--display)}
+.tbl{border-radius:14px}
+#toast{font-family:var(--display);background:linear-gradient(#1f3a26f2,#13291af2);border:1px solid #5aa466;box-shadow:0 6px 18px #0008}
+
+/* efectos de cosecha */
+.fxt{position:fixed;z-index:30;pointer-events:none;transform:translate(-50%,0);font-family:var(--display);font-weight:700;font-size:22px;color:#fff3a0;text-shadow:0 2px 0 #8a6a12,0 0 12px #ffd54f;animation:rise 1.2s ease-out forwards;white-space:nowrap}
+.fxp{position:fixed;z-index:29;pointer-events:none;font-style:normal;font-size:16px;animation:fly .85s ease-out forwards}
+
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes drift{from{transform:translateX(-140px)}to{transform:translateX(520px)}}
+@keyframes ready{0%,100%{transform:scale(1) rotate(-1.5deg)}50%{transform:scale(1.07) rotate(1.5deg)}}
+@keyframes twinkle{0%,100%{opacity:0;transform:scale(.4) rotate(0)}50%{opacity:1;transform:scale(1.15) rotate(25deg)}}
+@keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.3);color:#fff3a0}100%{transform:scale(1)}}
+@keyframes rise{0%{opacity:0;transform:translate(-50%,10px) scale(.7)}15%{opacity:1;transform:translate(-50%,0) scale(1.1)}100%{opacity:0;transform:translate(-50%,-70px) scale(1)}}
+@keyframes fly{0%{opacity:1;transform:translate(0,0) scale(.6)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.2) rotate(120deg)}}
+@media (prefers-reduced-motion:reduce){#scene .rays,#scene .cl,.plot .sway,.spk{animation:none!important}}
 </style>
 </head>
 <body class="v-farm">
+<div id="scene" aria-hidden="true">
+<svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMin slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3fb0f0"/><stop offset=".65" stop-color="#a9e0ff"/><stop offset="1" stop-color="#dff5ff"/></linearGradient>
+    <radialGradient id="sun"><stop offset="0" stop-color="#fffbd0"/><stop offset=".45" stop-color="#ffe56a"/><stop offset="1" stop-color="#ffe56a00"/></radialGradient>
+  </defs>
+  <rect width="400" height="260" fill="url(#sky)"/>
+  <circle cx="320" cy="62" r="70" fill="url(#sun)"/>
+  <g class="rays" stroke="#fff3a0" stroke-width="4" stroke-linecap="round" opacity=".6">
+    <path d="M320 12v-14M320 112v14M270 62h-14M370 62h14M285 27l-10-10M355 97l10 10M355 27l10-10M285 97l-10 10"/>
+  </g>
+  <circle cx="320" cy="62" r="25" fill="#fff1a0"/><circle cx="320" cy="62" r="19" fill="#ffe14d"/>
+  <g class="cl" fill="#fff" opacity=".95"><ellipse cx="60" cy="52" rx="34" ry="12"/><ellipse cx="82" cy="42" rx="22" ry="14"/><ellipse cx="42" cy="46" rx="18" ry="10"/></g>
+  <g class="cl b" fill="#fff" opacity=".85"><ellipse cx="60" cy="100" rx="26" ry="9"/><ellipse cx="76" cy="93" rx="17" ry="11"/></g>
+  <g class="cl c" fill="#fff" opacity=".7"><ellipse cx="60" cy="26" rx="22" ry="8"/><ellipse cx="72" cy="21" rx="14" ry="9"/></g>
+  <path d="M0 170 Q60 120 130 160 T260 150 T400 165 V260 H0Z" fill="#7cc86b"/>
+  <path d="M0 195 Q90 150 190 185 T400 180 V260 H0Z" fill="#58b052"/>
+  <path d="M0 225 Q100 190 210 215 T400 210 V260 H0Z" fill="#3f9b45"/>
+  <g fill="#e0a96b"><rect x="62" y="150" width="30" height="20" rx="2"/></g><path d="M58 152 L77 136 L96 152Z" fill="#c0463a"/><rect x="72" y="158" width="9" height="12" fill="#6b4a2a"/>
+</svg><div class="fade"></div></div>
 
 <div class="stats">
   <div class="stat"><small>COSECHA</small><span class="ico">🌾</span><b id="harv">0</b></div>
@@ -285,6 +392,84 @@ h2{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;le
 const tgw = window.Telegram?.WebApp;
 if (tgw) { try { tgw.ready(); tgw.expand(); tgw.setHeaderColor?.("#14301a"); tgw.setBackgroundColor?.("#14301a"); } catch (e) {} }
 const $ = (id) => document.getElementById(id);
+/* ---- arte de las plantas: SVG dibujado por código (4 etapas: semilla, brote, creciendo, lista) ---- */
+const ART = (() => {
+  const G = "#58b84e", GD = "#3a8f3a", GL = "#8fdc6a", ST = "#00000026";
+  const lf = (x, y, rx, ry, rot, c = G) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" transform="rotate(${rot} ${x} ${y})" fill="${c}" stroke="${ST}" stroke-width="1"/>`;
+  const fr = (x, y, r, c) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="${ST}" stroke-width="1"/><circle cx="${x - r * .35}" cy="${y - r * .38}" r="${Math.max(1.3, r * .26)}" fill="#fff" opacity=".42"/>`;
+  const el = (x, y, rx, ry, rot, c) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" transform="rotate(${rot} ${x} ${y})" fill="${c}" stroke="${ST}" stroke-width="1"/><ellipse cx="${x - rx * .3}" cy="${y - ry * .35}" rx="${rx * .22}" ry="${ry * .16}" transform="rotate(${rot} ${x} ${y})" fill="#fff" opacity=".38"/>`;
+  const tuft = (x, y, len, c = G, n = 5) => Array.from({ length: n }, (_, i) => {
+    const a = (i - (n - 1) / 2) * (70 / Math.max(1, n - 1)), r = a * Math.PI / 180;
+    return lf(x + Math.sin(r) * len * .5, y - Math.cos(r) * len * .5, len * .17, len * .5, a, i % 2 ? c : GD === c ? G : c);
+  }).join("");
+  const stem = (x1, y1, x2, y2, w = 3, c = GD) => `<path d="M${x1} ${y1} L${x2} ${y2}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" fill="none"/>`;
+  const bush = (c = G) => lf(34, 66, 15, 11, -20, GD) + lf(66, 66, 15, 11, 20, GD) + lf(50, 56, 20, 14, 0, c) + lf(40, 70, 14, 10, -10, c) + lf(60, 70, 14, 10, 10, c);
+
+  // ---- una función por tipo de planta: (full) => svg. full=false: sin frutos (etapa "creciendo")
+  const K = {
+    cono: (o) => (f) => `${tuft(50, 78, 38, G)}${f ? `<path d="M40 80 Q50 70 60 80 Q57 88 52 96 Q50 99 48 96 Q43 88 40 80Z" fill="${o.c}" stroke="${ST}"/><path d="M44 82 L56 82 M45 87 L55 87" stroke="#0002" stroke-width="1.5"/>` : ""}`,
+    redondo: (o) => (f) => `${o.top ? tuft(50, 76, o.top, o.leaf || G, 4) : ""}${f ? `<ellipse cx="50" cy="82" rx="${o.rx || 17}" ry="${o.ry || 14}" fill="${o.c}" stroke="${ST}" stroke-width="1"/><ellipse cx="43" cy="77" rx="5" ry="3" fill="#fff" opacity=".35"/>${o.tip ? `<ellipse cx="50" cy="92" rx="5" ry="3" fill="${o.tip}"/>` : ""}${o.eyes ? `<circle cx="56" cy="84" r="1.6" fill="#0004"/><circle cx="45" cy="86" r="1.6" fill="#0004"/><circle cx="52" cy="78" r="1.4" fill="#0004"/>` : ""}${o.lines ? `<path d="M50 70 Q42 82 50 94 M50 70 Q58 82 50 94" stroke="#0002" fill="none" stroke-width="1.4"/>` : ""}${o.point ? `<path d="M46 70 Q50 58 54 70Z" fill="${o.c}" stroke="${ST}"/>` : ""}` : ""}`,
+    arbusto: (o) => (f) => `${bush(o.leaf || G)}${f ? o.fruits.map(([x, y]) => o.draw(x, y)).join("") : ""}`,
+    maiz: () => (f) => `${stem(50, 88, 50, 28, 5)}${lf(34, 52, 5, 22, -62)}${lf(66, 46, 5, 22, 62)}${lf(36, 70, 5, 20, -55)}${lf(64, 66, 5, 20, 55)}${f ? `<ellipse cx="58" cy="52" rx="7" ry="15" transform="rotate(12 58 52)" fill="#ffd54f" stroke="${ST}"/><path d="M54 46 L62 46 M53 52 L63 52 M54 58 L62 58" stroke="#e0a800" stroke-width="1.5"/><path d="M60 40 Q66 50 64 66 Q54 66 56 56Z" fill="#8bc34a" opacity=".85"/>${lf(50, 26, 3, 9, 0, "#d9b25e")}` : ""}`,
+    trigo: () => (f) => [-18, -8, 2, 12, 22].map((dx, i) => `${stem(50 + dx * .6, 88, 50 + dx, 40 + (i % 2) * 6, 2.5, "#9ccc65")}${f ? [0, 1, 2, 3].map((k) => lf(50 + dx + (k % 2 ? 3 : -3), 36 + (i % 2) * 6 + k * 6 - 8 + 6, 3, 6, k % 2 ? 35 : -35, "#e8bd4f")).join("") : lf(50 + dx, 46 + (i % 2) * 6, 3, 7, 0, GL)}`).join(""),
+    lechuga: (o) => (f) => lf(30, 76, 14, 10, -35, "#6fc34f") + lf(70, 76, 14, 10, 35, "#6fc34f") + lf(38, 68, 16, 12, -15, "#86d35a") + lf(62, 68, 16, 12, 15, "#86d35a") + lf(50, 62, 15, 12, 0, "#a3e272") + (f ? lf(50, 58, 9, 8, 0, "#c4f08a") : ""),
+    calabaza: (o) => (f) => `${lf(28, 66, 14, 8, -25, GD)}${lf(74, 62, 12, 7, 25, GD)}${stem(50, 66, 50, 58, 4, "#6d8f3a")}${f ? `<ellipse cx="50" cy="78" rx="22" ry="17" fill="${o.c}" stroke="${ST}"/><path d="M50 62 Q41 78 50 94 M50 62 Q59 78 50 94 M50 62 Q32 78 50 94 M50 62 Q68 78 50 94" stroke="#0002" fill="none" stroke-width="1.6"/><ellipse cx="42" cy="71" rx="5" ry="3" fill="#fff" opacity=".35"/>` : ""}`,
+    sandia: () => (f) => `${lf(26, 66, 13, 8, -25, GD)}${lf(76, 64, 12, 7, 25, GD)}${f ? `<ellipse cx="50" cy="78" rx="26" ry="17" fill="#2f9e44" stroke="${ST}"/><path d="M30 70 Q36 78 32 90 M42 63 Q47 78 43 94 M58 63 Q53 78 57 94 M70 70 Q64 78 68 90" stroke="#1b6b2b" fill="none" stroke-width="3" stroke-linecap="round"/><ellipse cx="40" cy="70" rx="6" ry="3" fill="#fff" opacity=".3"/>` : ""}`,
+    girasol: () => (f) => `${stem(50, 90, 50, 40, 5)}${lf(34, 68, 5, 15, -55)}${lf(66, 62, 5, 15, 55)}${f ? `${Array.from({ length: 12 }, (_, i) => lf(50 + Math.cos(i * 30 * Math.PI / 180) * 15, 34 + Math.sin(i * 30 * Math.PI / 180) * 15, 4.5, 9, i * 30 + 90, "#ffc107")).join("")}<circle cx="50" cy="34" r="11" fill="#6d4c41" stroke="${ST}"/><circle cx="47" cy="31" r="3" fill="#fff" opacity=".18"/>` : lf(50, 44, 7, 5, 0, GL)}`,
+    vid: () => (f) => `${stem(26, 90, 26, 24, 4, "#7a5a3a")}${stem(26, 30, 80, 30, 3, "#7a5a3a")}${lf(44, 40, 11, 8, -20, G)}${lf(66, 40, 11, 8, 20, G)}${lf(34, 60, 10, 8, 20, G)}${lf(70, 58, 9, 7, -20, G)}${f ? [[40, 50], [50, 56], [45, 62], [60, 52], [56, 62], [52, 70]].map(([x, y]) => fr(x + 4, y + 2, 5.5, "#7b3fa0")).join("") : ""}`,
+    arbol: (o) => (f) => `<path d="M45 90 L47 56 L53 56 L55 90Z" fill="#8d6e4a" stroke="${ST}"/>${lf(34, 46, 17, 14, -10, GD)}${lf(66, 46, 17, 14, 10, GD)}${lf(50, 34, 20, 15, 0, G)}${lf(50, 52, 18, 12, 0, G)}${f ? o.fruits.map(([x, y]) => o.draw(x, y)).join("") : ""}`,
+    banana: () => (f) => `${stem(50, 90, 50, 30, 6, "#7aa843")}${lf(28, 38, 6, 24, -62, G)}${lf(72, 38, 6, 24, 62, G)}${lf(36, 24, 5, 20, -28, GL)}${lf(64, 24, 5, 20, 28, GL)}${f ? [0, 1, 2, 3].map((i) => `<path d="M${44 + i * 4} 50 Q${40 + i * 4} 66 ${48 + i * 4} 78" stroke="#f9d71c" stroke-width="6" stroke-linecap="round" fill="none"/><path d="M${44 + i * 4} 50 Q${40 + i * 4} 66 ${48 + i * 4} 78" stroke="#fff" stroke-opacity=".3" stroke-width="1.6" stroke-linecap="round" fill="none" transform="translate(-1 0)"/>`).join("") : ""}`,
+    anana: () => (f) => `${tuft(50, 70, 34, "#4caf50", 6)}${f ? `<ellipse cx="50" cy="82" rx="14" ry="17" fill="#f6a81c" stroke="${ST}"/><path d="M38 72 L62 94 M62 72 L38 94 M36 82 L64 82 M50 66 L50 98" stroke="#c77800" stroke-width="1.5" opacity=".5"/>${tuft(50, 66, 26, "#3fa140", 5)}` : ""}`,
+    frutilla: () => (f) => `${bush("#6bc04a")}${f ? [[34, 74], [52, 78], [67, 70]].map(([x, y]) => `<path d="M${x - 6} ${y - 5} Q${x} ${y - 9} ${x + 6} ${y - 5} Q${x + 5} ${y + 5} ${x} ${y + 9} Q${x - 5} ${y + 5} ${x - 6} ${y - 5}Z" fill="#ef2f4f" stroke="${ST}"/><path d="M${x - 4} ${y - 6} L${x + 4} ${y - 6}" stroke="#3a8f3a" stroke-width="2"/><circle cx="${x - 1}" cy="${y}" r=".9" fill="#ffe28a"/><circle cx="${x + 2}" cy="${y + 3}" r=".9" fill="#ffe28a"/>`).join("") : ""}`,
+  };
+  const circ = (c, r = 6) => (x, y) => fr(x, y, r, c);
+  const vaina = (c) => (x, y) => `<path d="M${x - 7} ${y - 2} Q${x} ${y + 6} ${x + 7} ${y - 2} Q${x} ${y + 2} ${x - 7} ${y - 2}Z" fill="${c}" stroke="${ST}"/>` + [-3, 0, 3].map((d) => `<circle cx="${x + d}" cy="${y}" r="1.6" fill="#a5e86a"/>`).join("");
+  const alarg = (c, rx, ry, rot) => (x, y) => el(x, y, rx, ry, rot, c);
+  const cereza = (x, y) => `<path d="M${x} ${y - 10} Q${x - 4} ${y - 4} ${x - 5} ${y} M${x} ${y - 10} Q${x + 4} ${y - 4} ${x + 5} ${y + 1}" stroke="#4a7a2a" stroke-width="1.4" fill="none"/>` + fr(x - 5, y + 3, 4.5, "#c2182b") + fr(x + 5, y + 4, 4.5, "#c2182b");
+  const mango = (x, y) => el(x, y, 6, 8.5, 25, "#ffa726") + `<ellipse cx="${x + 2}" cy="${y + 2}" rx="3" ry="5" transform="rotate(25 ${x} ${y})" fill="#ef6c00" opacity=".3"/>`;
+  const FR3 = [[36, 62], [64, 60], [50, 72], [44, 50], [58, 48]];
+
+  // id → dibujo (mismo orden que las plantas del servidor)
+  const DEFS = [
+    K.cono({ c: "#ff8a1f" }),                                                                   // 0 Zanahoria
+    K.redondo({ c: "#b9895a", eyes: 1, rx: 19, ry: 13, top: 22, leaf: GD }),                    // 1 Papa
+    K.maiz(),                                                                                    // 2 Maíz
+    K.arbusto({ fruits: FR3, draw: circ("#e53935", 6.5) }),                                      // 3 Tomate
+    K.trigo(),                                                                                   // 4 Trigo
+    K.lechuga(),                                                                                 // 5 Lechuga
+    K.redondo({ c: "#e2b25a", point: 1, rx: 16, ry: 14, top: 26, leaf: GL }),                    // 6 Cebolla
+    K.arbusto({ fruits: FR3, draw: alarg("#ffb300", 4.5, 8, 15), leaf: "#4aa84a" }),             // 7 Pimiento
+    K.calabaza({ c: "#ff8f1f" }),                                                                // 8 Calabaza
+    K.sandia(),                                                                                  // 9 Sandía
+    K.frutilla(),                                                                                // 10 Frutilla
+    K.arbusto({ fruits: FR3, draw: vaina("#7ed957"), leaf: "#79c85a" }),                         // 11 Arveja
+    K.arbusto({ fruits: FR3, draw: alarg("#3e9b45", 4.5, 9, -20), leaf: "#4aa84a" }),            // 12 Pepino
+    K.arbusto({ fruits: FR3, draw: alarg("#6a2a9c", 6, 9, 20), leaf: "#4aa84a" }),               // 13 Berenjena
+    K.redondo({ c: "#f6f0e2", lines: 1, point: 1, rx: 15, ry: 14, top: 24, leaf: "#9ccc65" }),   // 14 Ajo
+    K.redondo({ c: "#a31d5c", top: 28, leaf: "#d0394f", rx: 17, ry: 14 }),                       // 15 Remolacha
+    K.redondo({ c: "#e63950", tip: "#fff", top: 24, rx: 15, ry: 13 }),                           // 16 Rábano
+    K.girasol(),                                                                                 // 17 Girasol
+    K.vid(),                                                                                     // 18 Uva
+    K.arbol({ fruits: FR3, draw: circ("#ff9f6b", 6) }),                                          // 19 Durazno
+    K.arbol({ fruits: FR3, draw: circ("#e53935", 6) }),                                          // 20 Manzana
+    K.arbol({ fruits: [[38, 52], [62, 50], [50, 64]], draw: cereza }),                           // 21 Cereza
+    K.arbol({ fruits: FR3, draw: mango }),                                                       // 22 Mango
+    K.banana(),                                                                                  // 23 Banana
+    K.anana(),                                                                                   // 24 Ananá
+  ];
+  const mound = `<ellipse cx="50" cy="88" rx="34" ry="9" fill="#00000030"/><path d="M14 90 Q18 76 50 74 Q82 76 86 90 Q50 100 14 90Z" fill="#7a5238" stroke="#4e342e" stroke-width="1.2"/><path d="M26 84 Q36 78 48 79 M58 79 Q70 78 76 84" stroke="#a37250" stroke-width="2" fill="none" stroke-linecap="round" opacity=".7"/>`;
+  // etapa 0..3: semilla, brote, creciendo, lista. soil=false: ícono sin tierra
+  return (id, stage = 3, soil = true) => {
+    const d = DEFS[id % DEFS.length]; let body;
+    if (stage < 0) body = "";
+    else if (stage === 0) body = `<ellipse cx="50" cy="78" rx="5" ry="3.4" transform="rotate(-20 50 78)" fill="#d7b27a" stroke="#6b4a2a"/>`;
+    else if (stage === 1) body = stem(50, 82, 50, 66, 3, GD) + lf(43, 64, 8, 4.5, -28, GL) + lf(57, 62, 8, 4.5, 28, G);
+    else if (stage === 2) body = `<g transform="translate(50 86) scale(.62) translate(-50 -86)">${d(false)}</g>`;
+    else body = d(true);
+    return `<svg class="art st${stage}" viewBox="0 0 100 100" aria-hidden="true">${soil ? mound : ""}<g class="sway">${body}</g></svg>`;
+  };
+})();
+
 const EMOJI = ["🥕","🥔","🌽","🍅","🌾","🥬","🧅","🫑","🎃","🍉","🍓","🟢","🥒","🍆","🧄","🟣","🔴","🌻","🍇","🍑","🍎","🍒","🥭","🍌","🍍"];
 const HOUR = 3600e3;
 let S = null, offset = 0, sel = 0, stSel = 0, busy = false, toastT = null, view = "farm", M = null, tonConnectUI = null;
@@ -438,6 +623,22 @@ const own = (c) => Math.floor(S.seedsF[c] + 1e-9);
 const totalSeeds = () => S.crops.reduce((a, _, c) => a + own(c), 0);
 const totalStake = () => S.stakes.reduce((a, b) => a + b, 0);
 
+/* ---- efectos y etapas ---- */
+const stageOf = (prog) => prog < 0.15 ? 0 : prog < 0.45 ? 1 : 2; // 3 = lista (se dibuja aparte)
+function bump(id) { const el = $(id)?.closest(".stat"); if (!el) return; el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); }
+function fx(r, text, n = 10) { // texto flotante y chispas sobre una parcela (r = su rectángulo en pantalla)
+  if (!r || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 3;
+  const t = document.createElement("div"); t.className = "fxt"; t.textContent = text; t.style.left = cx + "px"; t.style.top = cy + "px";
+  document.body.appendChild(t); setTimeout(() => t.remove(), 1300);
+  for (let i = 0; i < n; i++) {
+    const p = document.createElement("i"), a = (i / n) * 6.283, d = 38 + Math.random() * 44;
+    p.className = "fxp"; p.textContent = ["✨", "🌾", "⭐"][i % 3];
+    p.style.cssText = `left:${cx}px;top:${cy}px;--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d - 24}px`;
+    document.body.appendChild(p); setTimeout(() => p.remove(), 900);
+  }
+}
+
 /* ---- dibujo: granja ---- */
 function renderCrops(boxId, selected, onPick, info) {
   const box = $(boxId);
@@ -451,7 +652,7 @@ function renderCrops(boxId, selected, onPick, info) {
   }
   [...box.children].forEach((b, i) => {
     const c = S.crops[i]; b.classList.toggle("sel", i === selected);
-    b.innerHTML = `<div class="e">${EMOJI[i]}</div><div class="n">${c.name}</div><div class="i">${info(c)}</div>`;
+    b.innerHTML = `<div class="e">${ART(i, 3, false)}</div><div class="n">${c.name}</div><div class="i">${info(c)}</div>`;
   });
 }
 function renderFarm() {
@@ -472,21 +673,25 @@ function renderFarm() {
     if (!p) {
       d.classList.add("empty");
       const c = S.crops[sel], tiene = own(sel) >= 1;
-      d.innerHTML = `<div class="em">🟫</div><div class="nm">Vacía</div><button class="btn ${tiene ? "" : "off"}">${tiene ? "Sembrar " + EMOJI[c.id] : "Sin semillas"}</button>`;
-      d.querySelector("button").onclick = () => {
-        if (tiene) return call("sembrar", { plot: i, crop: sel });
+      d.innerHTML = `<div class="em">${ART(0, -1)}</div><div class="nm">Vacía</div><button class="btn ${tiene ? "" : "off"}">${tiene ? "Sembrar " + EMOJI[c.id] : "Sin semillas"}</button>`;
+      d.querySelector("button").onclick = async () => {
+        if (tiene) { const r = d.getBoundingClientRect(); if (await call("sembrar", { plot: i, crop: sel })) fx(r, "🌱", 6); return; }
         toast(`No tenés semillas de ${c.name}. Comprá en 🛒 Semillas`, true); buzz("heavy");
       };
     } else {
       const c = S.crops[p.c];
       if (p.t <= now) {
         d.classList.add("ready");
-        d.innerHTML = `<div class="em">${EMOJI[c.id]}</div><div class="nm">${c.name}</div><div class="tm">¡Listo!</div><button class="btn gold">Cosechar +${num(c.reward)}</button>`;
-        d.querySelector("button").onclick = () => call("cosechar", { plot: i });
+        d.innerHTML = `<i class="spk s1">✦</i><i class="spk s2">✦</i><i class="spk s3">✦</i><div class="em">${ART(c.id, 3)}</div><div class="nm">${c.name}</div><div class="tm">¡Listo!</div><button class="btn gold">Cosechar +${num(c.reward)}</button>`;
+        d.querySelector("button").onclick = async () => {
+          const r = d.getBoundingClientRect();
+          if (await call("cosechar", { plot: i })) { fx(r, `+${num(c.reward)} 🌾`); bump("harv"); }
+        };
       } else {
         d.classList.add("grow");
         d.dataset.t = p.t; d.dataset.total = c.hours * HOUR; d.dataset.c = c.id;
-        d.innerHTML = `<div class="em">🌱</div><div class="nm">${c.name}</div><div class="tm"></div><div class="bar"><i></i></div>
+        d.dataset.stage = stageOf(1 - (p.t - now) / (c.hours * HOUR));
+        d.innerHTML = `<div class="em">${ART(c.id, +d.dataset.stage)}</div><div class="nm">${c.name}</div><div class="tm"></div><div class="bar"><i></i></div>
           <div class="minis"><button class="mini v">📺 -${a.accelMin} min</button><button class="mini pay p">⚡ -${S.accel.hours} h · ${S.accel.stars} ⭐</button></div>`;
         d.querySelector(".v").onclick = () => verAnuncio("acelerar", i);
         d.querySelector(".p").onclick = () => acelerar(i);
@@ -506,7 +711,7 @@ function renderShop() {
   if (!list.children.length) {
     S.crops.forEach((c) => {
       const d = document.createElement("div"); d.className = "shopitem"; d.id = "si" + c.id;
-      d.innerHTML = `<div class="si-e">${EMOJI[c.id]}</div>
+      d.innerHTML = `<div class="si-e">${ART(c.id, 3, false)}</div>
         <div class="si-m"><b>${c.name}</b><small class="a"></small><small>Semilla 🌾${num(c.price)} · paga 🌾${num(c.reward)} en ${c.hours} h</small></div>
         <div class="si-b"><button class="b1">+1<br>🌾${num(c.price)}</button><button class="b10">+${R.packSize}<br>🌾${num(c.price * R.packSize)}</button><button class="star">${R.packSize}<br>${num(c.starsPack)} ⭐</button></div>`;
       d.querySelector(".b1").onclick = () => comprarSemilla(c.id, 1);
@@ -610,8 +815,9 @@ function tick() {
     if (left <= 0) { terminado = true; return; }
     d.querySelector(".tm").textContent = fmt(left);
     d.querySelector(".bar i").style.width = Math.min(100, Math.max(0, (1 - left / total) * 100)) + "%";
-    // el brote crece a mitad de camino
-    d.querySelector(".em").textContent = left / total < 0.5 ? EMOJI[+d.dataset.c] : "🌱";
+    // la planta crece por etapas
+    const st = stageOf(1 - left / total);
+    if (+d.dataset.stage !== st) { d.dataset.stage = st; d.querySelector(".em").innerHTML = ART(+d.dataset.c, st); }
   });
   if (terminado) render();
 }
