@@ -63,6 +63,19 @@ export const CROPS = NAMES.map((name, i) => ({
 export const RULES = { maxPlots: 25, plotBaseCost: 500, packSize: 10, startSeeds: Number(ENV.START_SEEDS || 10), startPlots: 3, accelHours: 1 };
 const HOUR = 3600e3;
 const N = CROPS.length;
+
+// ---- Animales: se alimentan con 🌾 y producen productos que se venden por 🌾 ----
+// feed = 🌾 de comida por animal cada 12 h · rate = productos por hora (solo mientras están alimentados) · value = 🌾 por producto
+// Cada animal rinde ≈1,5× lo que come (la abeja premium 2×) y se compra con 🌾, salvo la abeja dorada que se compra con ⭐ Stars.
+export const ANIMALS = [
+  { id: 0, name: "Gallina", product: "Huevo", icon: "🥚", price: 600, feed: 30, rate: 0.5, value: 7.5, max: 10 },
+  { id: 1, name: "Oveja", product: "Lana", icon: "🧶", price: 2400, feed: 120, rate: 0.25, value: 60, max: 10 },
+  { id: 2, name: "Vaca", product: "Leche", icon: "🥛", price: 6000, feed: 300, rate: 0.5, value: 75, max: 10 },
+  { id: 3, name: "Cerdo", product: "Trufa", icon: "🍄", price: 15000, feed: 750, rate: 0.25, value: 375, max: 10 },
+  { id: 4, name: "Abeja dorada", product: "Miel", icon: "🍯", price: 0, stars: Number(ENV.BEE_STARS || 150), feed: 60, rate: 0.5, value: 20, max: 5 },
+];
+const MAX_FEED_H = 24;
+const animalesVacios = () => ANIMALS.map(() => ({ n: 0, fu: 0, pt: 0, st: 0 })); // n animales, fu comida hasta, pt último cálculo, st productos acumulados
 const zeros = () => Array(N).fill(0);
 
 // Planta que sale en un video: 50% la 1ª, 25% la 2ª, 12,5% la 3ª... hasta la más cara
@@ -92,7 +105,7 @@ export function openDb(file = CFG.dbPath) {
     CREATE INDEX IF NOT EXISTS ad_log_player ON ad_log(player_id, ts);
   `);
   // Migraciones para bases ya creadas
-  for (const col of ["stake_earned REAL NOT NULL DEFAULT 0", "seeds TEXT", "stakes TEXT", "earned TEXT", "collect_t INTEGER NOT NULL DEFAULT 0"]) {
+  for (const col of ["stake_earned REAL NOT NULL DEFAULT 0", "seeds TEXT", "stakes TEXT", "earned TEXT", "collect_t INTEGER NOT NULL DEFAULT 0", "animals TEXT"]) {
     try { db.exec(`ALTER TABLE players ADD COLUMN ${col}`); } catch { /* ya existe */ }
   }
   try { db.exec("ALTER TABLE players ADD COLUMN mgr_balance REAL NOT NULL DEFAULT 0"); } catch { /* ya existe */ }
@@ -174,10 +187,12 @@ export function createGame(db, now = () => Date.now(), rng = Math.random) {
   const fail = (msg) => { const e = new Error(msg); e.status = 400; throw e; };
   const get = (id) => {
     const r = db.prepare("SELECT * FROM players WHERE id=?").get(id);
-    return r && { ...r, plots: JSON.parse(r.plots), seeds: JSON.parse(r.seeds), stakes: JSON.parse(r.stakes), earned: JSON.parse(r.earned) };
+    if (!r) return r;
+    const an = animalesVacios(); (r.animals ? JSON.parse(r.animals) : []).forEach((a, i) => { if (an[i]) an[i] = a; });
+    return { ...r, plots: JSON.parse(r.plots), seeds: JSON.parse(r.seeds), stakes: JSON.parse(r.stakes), earned: JSON.parse(r.earned), animals: an };
   };
-  const put = (p) => db.prepare("UPDATE players SET name=?,harv=?,stake_t=?,plots=?,seeds=?,stakes=?,earned=?,collect_t=? WHERE id=?")
-    .run(p.name, p.harv, p.stake_t, JSON.stringify(p.plots), JSON.stringify(p.seeds), JSON.stringify(p.stakes), JSON.stringify(p.earned), p.collect_t || 0, p.id);
+  const put = (p) => db.prepare("UPDATE players SET name=?,harv=?,stake_t=?,plots=?,seeds=?,stakes=?,earned=?,collect_t=?,animals=? WHERE id=?")
+    .run(p.name, p.harv, p.stake_t, JSON.stringify(p.plots), JSON.stringify(p.seeds), JSON.stringify(p.stakes), JSON.stringify(p.earned), p.collect_t || 0, JSON.stringify(p.animals), p.id);
   // Retirar o cobrar el staking: una vez cada CFG.stakeCooldownH horas por jugador
   const cooldown = (p) => {
     const falta = p.collect_t + CFG.stakeCooldownH * HOUR - now();
@@ -191,6 +206,20 @@ export function createGame(db, now = () => Date.now(), rng = Math.random) {
     const h = Math.max(0, now() - p.stake_t) / HOUR;
     for (let c = 0; c < N; c++) if (p.stakes[c] > 0) p.earned[c] += p.stakes[c] * CROPS[c].rate * h;
     p.stake_t = now();
+    // animales: producen solo las horas en que estuvieron alimentados; lo acumulado tiene tope de 24 h de producción
+    p.animals.forEach((a, i) => {
+      const d = ANIMALS[i];
+      if (a.n > 0) {
+        const t0 = a.pt || now(), fed = Math.max(0, Math.min(now(), a.fu) - t0) / HOUR;
+        a.st = Math.min(a.n * d.rate * MAX_FEED_H, a.st + a.n * d.rate * fed);
+      }
+      a.pt = now();
+    });
+  };
+  // al sumar un animal la comida que quedaba se reparte entre todos (no se puede alimentar a 1 y comprar 9 más)
+  const sumarAnimal = (a) => {
+    if (a.n > 0 && a.fu > now()) a.fu = now() + (a.fu - now()) * a.n / (a.n + 1);
+    a.n += 1; a.pt = now();
   };
   const ensure = (id, name) => {
     if (!get(id)) {
@@ -223,6 +252,7 @@ export function createGame(db, now = () => Date.now(), rng = Math.random) {
       harv: Math.floor(p.harv), now: now(), rules: RULES, crops: CROPS, plots: p.plots,
       seeds: p.seeds.map((x) => Math.floor(x + 1e-9)), seedsF: p.seeds.map(r4),
       stakes: p.stakes, earned: p.earned.map(r4), stakeT: p.stake_t, collectT: p.collect_t || 0, stakeCd: CFG.stakeCooldownH * HOUR,
+      animals: p.animals.map((a) => ({ n: a.n, fu: a.fu, pt: a.pt, st: r4(a.st) })), animalDefs: ANIMALS, maxFeedH: MAX_FEED_H,
       lastAd: la && now() - la.ts < 10 * 60e3 ? la : null,
       ads: { enabled: !!CFG.adsBlockId, blockId: CFG.adsBlockId, reward: CFG.adReward, accelMin: CFG.adAccelMin, left: a.left, leftHour: a.leftHour, leftDay: a.leftDay, cooldown: a.cool },
       accel: { stars: CFG.accelStars, hours: RULES.accelHours },
@@ -353,6 +383,55 @@ export function createGame(db, now = () => Date.now(), rng = Math.random) {
         db.exec("COMMIT"); return aplicado;
       } catch (e) { db.exec("ROLLBACK"); throw e; }
     },
+    // ---- Animales ----
+    comprarAnimal: (id, name, { animal }) => act(id, name, (p) => {
+      const d = ANIMALS[animal]; if (!d) fail("Animal inválido");
+      if (d.stars) fail("Este animal solo se compra con ⭐ Stars");
+      const a = p.animals[animal];
+      if (a.n >= d.max) fail(`Máximo ${d.max} ${d.name.toLowerCase()}s`);
+      if (p.harv < d.price) fail(`Necesitás ${d.price} 🌾`);
+      p.harv -= d.price; sumarAnimal(a);
+    }),
+    alimentar: (id, name, { animal, hours }) => act(id, name, (p) => {
+      const d = ANIMALS[animal]; if (!d) fail("Animal inválido");
+      const a = p.animals[animal];
+      if (a.n < 1) fail(`Todavía no tenés ${d.name.toLowerCase()}s`);
+      if (hours !== 12 && hours !== 24) fail("Cantidad de horas inválida");
+      const resta = Math.max(0, a.fu - now()), nuevo = Math.max(now(), a.fu) + hours * HOUR;
+      if (nuevo > now() + MAX_FEED_H * HOUR) fail(`Ya tienen comida para ${Math.floor(resta / HOUR * 10) / 10} h. El máximo es ${MAX_FEED_H} h`);
+      const cost = Math.round(a.n * d.feed * hours / 12);
+      if (p.harv < cost) fail(`Necesitás ${cost} 🌾 de comida`);
+      p.harv -= cost; a.fu = nuevo;
+    }),
+    // Recoger y vender lo producido (un animal, o todos si no se indica)
+    recoger: (id, name, { animal } = {}) => act(id, name, (p) => {
+      if (animal !== undefined && animal !== null && !ANIMALS[animal]) fail("Animal inválido");
+      let total = 0;
+      p.animals.forEach((a, i) => {
+        if (animal !== undefined && animal !== null && animal !== i) return;
+        const u = Math.floor(a.st + 1e-9);
+        if (u > 0) { total += u * ANIMALS[i].value; a.st -= u; }
+      });
+      if (total <= 0) fail("Todavía no hay nada para recoger");
+      p.harv += total;
+    }),
+    puedeComprarAnimal: (id, animal) => {
+      const d = ANIMALS[animal], p = get(id);
+      return !!d && !!d.stars && (!p || p.animals[animal].n < d.max);
+    },
+    acreditarAnimal: (id, chargeId, stars, animal) => {
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        const ya = db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId);
+        if (!ya) {
+          db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
+          const p = ensure(id); accrue(p);
+          if (ANIMALS[animal]?.stars && p.animals[animal].n < ANIMALS[animal].max) sumarAnimal(p.animals[animal]);
+          put(p);
+        }
+        db.exec("COMMIT"); return !ya;
+      } catch (e) { db.exec("ROLLBACK"); throw e; }
+    },
     // Pago confirmado por Telegram → acredita un pack de semillas de la planta elegida, una sola vez
     acreditarPago: (id, chargeId, stars, c = 0) => {
       db.exec("BEGIN IMMEDIATE");
@@ -428,7 +507,9 @@ export function createServer(db = openDb(), game = createGame(db)) {
           let ok = true, error_message;
           const ac = /^acel:(\d+)$/.exec(pq.invoice_payload || "");
           const sm = /^sem:(\d+)$/.exec(pq.invoice_payload || "");
+          const an = /^ani:(\d+)$/.exec(pq.invoice_payload || "");
           if (ac) { if (!game.puedeAcelerar(pq.from.id, Number(ac[1]))) { ok = false; error_message = "Ese cultivo ya no está creciendo"; } }
+          else if (an) { if (!game.puedeComprarAnimal(pq.from.id, Number(an[1]))) { ok = false; error_message = "No se puede comprar ese animal"; } }
           else if (sm) { if (Number(sm[1]) >= CROPS.length) { ok = false; error_message = "Planta inválida"; } }
           else if (pq.invoice_payload !== "semillas10") { ok = false; error_message = "Compra no reconocida"; }
           await tg("answerPreCheckoutQuery", { pre_checkout_query_id: pq.id, ok, ...(ok ? {} : { error_message }) });
@@ -438,7 +519,9 @@ export function createServer(db = openDb(), game = createGame(db)) {
           const from = up.message.from.id, charge = pay.telegram_payment_charge_id;
           const ac = /^acel:(\d+)$/.exec(pay.invoice_payload || "");
           const sm = /^sem:(\d+)$/.exec(pay.invoice_payload || "");
-          if (sm) game.acreditarPago(from, charge, pay.total_amount, Number(sm[1]));
+          const an = /^ani:(\d+)$/.exec(pay.invoice_payload || "");
+          if (an) game.acreditarAnimal(from, charge, pay.total_amount, Number(an[1]));
+          else if (sm) game.acreditarPago(from, charge, pay.total_amount, Number(sm[1]));
           else if (pay.invoice_payload === "semillas10") game.acreditarPago(from, charge, pay.total_amount, 0); // facturas viejas
           else if (ac) game.acelerar(from, Number(ac[1]), charge, pay.total_amount);
         }
@@ -524,6 +607,18 @@ export function createServer(db = openDb(), game = createGame(db)) {
             title: "Acelerar 1 hora", description: "Adelanta 1 hora el cultivo de esta parcela",
             payload: `acel:${body.plot}`, provider_token: "", currency: "XTR",
             prices: [{ label: "Acelerar 1 hora", amount: CFG.accelStars }],
+          });
+          return json(res, 200, { link });
+        }
+        if (r === "animal/comprar") return json(res, 200, game.comprarAnimal(id, name, body));
+        if (r === "animal/alimentar") return json(res, 200, game.alimentar(id, name, body));
+        if (r === "animal/recoger") return json(res, 200, game.recoger(id, name, body));
+        if (r === "animal/comprar-stars") {
+          if (!game.puedeComprarAnimal(id, body.animal)) throw badReq("Ese animal no se puede comprar con Stars ahora");
+          const d = ANIMALS[body.animal];
+          const link = await tg("createInvoiceLink", {
+            title: d.name, description: `${d.name} para tu corral: produce ${d.product.toLowerCase()} mientras la alimentás`,
+            payload: `ani:${d.id}`, provider_token: "", currency: "XTR", prices: [{ label: d.name, amount: d.stars }],
           });
           return json(res, 200, { link });
         }
