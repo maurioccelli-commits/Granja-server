@@ -47,8 +47,8 @@ export const CFG = {
 
 // ---- Reglas del juego (el servidor manda, el cliente solo muestra) ----
 const NAMES = ["Zanahoria","Papa","Maíz","Tomate","Trigo","Lechuga","Cebolla","Pimiento","Calabaza","Sandía","Frutilla","Arveja","Pepino","Berenjena","Ajo","Remolacha","Rábano","Girasol","Uva","Durazno","Manzana","Cereza","Mango","Banana","Ananá"];
-const BASE_RATE = Number(ENV.STAKE_BASE_RATE || 0.01);   // zanahoria: 1% por hora
-const RATE_STEP = Number(ENV.STAKE_RATE_STEP || 0.001);  // cada planta siguiente suma 0,1 punto
+const BASE_RATE = Number(ENV.STAKE_BASE_RATE || 0.002);  // zanahoria: 0,2% por hora (≈4,8% por día)
+const RATE_STEP = Number(ENV.STAKE_RATE_STEP || 0.0002); // cada planta siguiente suma 0,02 puntos (ananá: 0,68% por hora)
 // Cada planta tiene su semilla: precio en 🌾, rendimiento del staking, precio del pack en Stars
 // Cada semilla devuelve al cosechar entre 1,3× (zanahoria) y 2× (ananá) lo que cuesta: las plantas caras rinden más por semilla
 const GAIN_MIN = Number(ENV.GAIN_MIN || 1.3), GAIN_MAX = Number(ENV.GAIN_MAX || 2);
