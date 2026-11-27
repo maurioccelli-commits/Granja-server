@@ -19,7 +19,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0}
 body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(120% 60% at 50% 0%,#245c2f 0%,var(--bg) 60%);color:var(--text);min-height:100vh}
-body.v-farm{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+body.v-farm{padding-bottom:calc(250px + env(safe-area-inset-bottom))}
 body.v-shop,body.v-stake,body.v-mgr{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
 button{font:inherit;color:inherit;border:0;cursor:pointer}
 button:disabled{opacity:.5}
@@ -153,7 +153,7 @@ body:not(.v-farm) #scene .fade{height:50px}
 #scene .cl{animation:drift 70s linear infinite}
 #scene .cl.b{animation-duration:95s;animation-delay:-40s}
 #scene .cl.c{animation-duration:120s;animation-delay:-80s}
-main,.dock{position:relative;z-index:1}
+main{position:relative;z-index:1}
 h2{font-family:var(--display);font-weight:600;font-size:14px;letter-spacing:.6px;color:#eaffe6;text-shadow:0 1px 3px #0007}
 .stats{background:linear-gradient(#0b2a14e6,#0b2a1499);backdrop-filter:blur(8px);border-bottom:1px solid #ffffff14}
 .stat{background:linear-gradient(#35743f,#235030);border:1px solid #5aa466;border-radius:16px;box-shadow:0 3px 0 #0c2a14,inset 0 1px 0 #ffffff30}
@@ -227,6 +227,8 @@ h2{font-family:var(--display);font-weight:600;font-size:14px;letter-spacing:.6px
 @keyframes fly{0%{opacity:1;transform:translate(0,0) scale(.6)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.2) rotate(120deg)}}
 @media (prefers-reduced-motion:reduce){#scene .rays,#scene .cl,.plot .sway,.spk{animation:none!important}}
 
+/* espacio al final de la granja para que la última parcela no quede bajo la barra de acciones y el menú */
+body.v-farm{padding-bottom:calc(200px + env(safe-area-inset-bottom))}
 /* ---- corral ---- */
 body.v-ani{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
 .tabs{grid-template-columns:repeat(5,1fr)}
