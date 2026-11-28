@@ -375,7 +375,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
       <button class="btn" id="stDo">🔒 Stakear</button>
       <button class="btn ghost" id="stOut">🔓 Retirar</button>
     </div>
-    <p class="note">Retirar te devuelve las semillas que sacás más toda la ganancia acumulada de esa planta. Si dejás la cantidad vacía, retirás todo. Se puede retirar o cobrar una vez cada cierto tiempo (ver arriba); stakear no tiene límite. “Todas” usa las semillas que tenés para stakear.</p>
+    <p class="note">Retirar capital te devuelve solo las semillas que sacás y se puede hacer siempre. Sin capital los intereses dejan de crecer, pero lo ganado queda guardado y lo cobrás con “Cobrar” cuando termine el enfriamiento de esa planta. Cada planta tiene su propio enfriamiento. Si dejás la cantidad vacía, retirás todo.</p>
   </div>
 
   <h2>Tus stakes</h2>
@@ -910,7 +910,7 @@ function renderStake() {
   $("stTotal").textContent = num(totalStake());
   $("stTotalSub").textContent = totalStake() > 0 ? `Generan ≈ ${small(porHora)} semillas por hora` : "Todavía no stakeaste nada";
   renderCrops("stCrops", stSel, (id) => { stSel = id; render(); },
-    (x) => `<b style="color:var(--gold)">${num(x.rate * 100, 1)}%</b>/h<br>${S.stakes[x.id] > 0 ? `<span class="own">🔒 ${num(S.stakes[x.id])}</span>` : `<span class="own">🌱 ${own(x.id)}</span>`}`);
+    (x) => `<b style="color:var(--gold)">${num(x.rate * 100, 1)}%</b>/h<br>${S.stakes[x.id] > 0 || S.earned[x.id] > 0 ? `<span class="own">🔒 ${num(S.stakes[x.id])}</span>` : `<span class="own">🌱 ${own(x.id)}</span>`}`);
 
   $("stTitle").textContent = `${EMOJI[c.id]} ${c.name}`;
   $("stPct").textContent = num(c.rate * 100, 1) + "%";
@@ -925,11 +925,11 @@ function renderStake() {
   tickStake(now);
 
   // tus stakes
-  const filas = S.crops.filter((x) => S.stakes[x.id] > 0);
+  const filas = S.crops.filter((x) => S.stakes[x.id] > 0 || S.earned[x.id] > 0);
   $("stMine2").innerHTML = filas.length
-    ? "<tr><th>Planta</th><th>🔒 stake</th><th>%/h</th><th>🌱/h</th><th>🌱/día</th></tr>" + filas.map((x) => {
+    ? "<tr><th>Planta</th><th>🔒 stake</th><th>💰 pendiente</th><th>⏳</th></tr>" + filas.map((x) => {
         const s = S.stakes[x.id] * x.rate;
-        return `<tr class="${x.id === stSel ? "me" : ""}"><td>${EMOJI[x.id]} ${x.name}</td><td>${num(S.stakes[x.id])}</td><td>${num(x.rate * 100, 1)}</td><td>${small(s)}</td><td>${small(s * 24)}</td></tr>`;
+        return `<tr class="${x.id === stSel ? "me" : ""}"><td>${EMOJI[x.id]} ${x.name}</td><td>${num(S.stakes[x.id])}</td><td>${small(earnedNow(x.id, now))}</td><td>${espera(x.id, now) > 0 ? fmt(espera(x.id, now)) : "✅"}</td></tr>`;
       }).join("")
     : "<tr><td style='padding:14px;text-align:center;color:var(--muted)'>Todavía no tenés nada stakeado</td></tr>";
 
@@ -938,18 +938,18 @@ function renderStake() {
     S.crops.map((x) => `<tr class="${x.id === stSel ? "me" : ""}"><td>${EMOJI[x.id]} ${x.name}</td><td>${num(x.rate * 100, 1)}</td><td>${num(x.price)}</td><td>${small(100 * x.rate)}</td><td>${small(100 * x.rate * 24)}</td></tr>`).join("");
 }
 // milisegundos que faltan para poder retirar o cobrar de nuevo (0 = ya se puede)
-const espera = (nowMs) => (S.stakeCd > 0 && S.collectT > 0) ? Math.max(0, S.collectT + S.stakeCd - nowMs) : 0;
+const espera = (i, nowMs) => (S.stakeCd > 0 && S.collects[i] > 0) ? Math.max(0, S.collects[i] + S.stakeCd - nowMs) : 0;
 function tickStake(nowMs) {
-  const c = S.crops[stSel], e = earnedNow(stSel, nowMs), w = espera(nowMs);
-  $("stOut").textContent = w > 0 ? `⏳ ${fmt(w)}` : "🔓 Retirar";
-  $("stOut").classList.toggle("lock", w > 0);
+  const c = S.crops[stSel], e = earnedNow(stSel, nowMs), w = espera(stSel, nowMs);
+  $("stOut").textContent = "🔓 Retirar capital";
+  $("stOut").classList.remove("lock");
   $("stCool").textContent = S.stakeCd > 0
-    ? (w > 0 ? `⏳ Podés retirar o cobrar de nuevo en ${fmt(w)}` : `✅ Ya podés retirar o cobrar. Después de hacerlo, esperás ${num(S.stakeCd / HOUR, 1)} h para la próxima vez.`)
+    ? (w > 0 ? `⏳ Podés cobrar ${c.name} de nuevo en ${fmt(w)}. El capital lo podés retirar cuando quieras${S.stakes[stSel] > 0 ? "" : "; sin capital los intereses no crecen"}.`
+      : `✅ Ya podés cobrar ${c.name}. Después de cobrar esperás ${num(S.stakeCd / HOUR, 1)} h (solo para esta planta).`)
     : "";
   $("stEarned").textContent = `${small(e)} ${EMOJI[c.id]}`;
-  const todas = S.crops.reduce((a, _, i) => a + earnedNow(i, nowMs), 0);
-  $("stClaim").textContent = w > 0 ? `⏳ Cobrar en ${fmt(w)}` : todas > 0 ? `💰 Cobrar ganancia (${small(todas)} 🌱)` : "💰 Cobrar ganancia";
-  $("stClaim").classList.toggle("off", w > 0 || !(todas > 0));
+  $("stClaim").textContent = w > 0 ? `⏳ Cobrar en ${fmt(w)}` : e > 0 ? `💰 Cobrar ${c.name} (${small(e)} ${EMOJI[c.id]})` : `💰 Cobrar ${c.name}`;
+  $("stClaim").classList.toggle("off", w > 0 || !(e > 0));
 }
 
 function render() {
@@ -1017,21 +1017,22 @@ $("stDo").onclick = async () => {
   if (await call("stake", { crop: stSel, qty: q })) { $("stAmt").value = ""; toast(`Stakeaste ${num(q)} semilla${q === 1 ? "" : "s"} de ${c.name} ${EMOJI[c.id]} 🔒`); }
 };
 $("stOut").onclick = async () => {
-  const c = S.crops[stSel], mine = S.stakes[stSel], w = espera(Date.now() + offset);
+  const c = S.crops[stSel], mine = S.stakes[stSel];
   if (!(mine > 0)) return toast(`No tenés semillas de ${c.name} stakeadas`, true);
-  if (w > 0) return toast(`Podés retirar de nuevo en ${fmt(w)} ⏳`, true);
   const vacio = $("stAmt").value === "", q = vacio ? mine : amount();
   if (!(q > 0)) return toast("Escribí cuántas semillas querés retirar", true);
   if (q > mine) return toast(`Solo tenés ${num(mine)} stakeadas en ${c.name}`, true);
   const gan = earnedNow(stSel, Date.now() + offset);
-  if (await call("unstake", { crop: stSel, qty: q })) { $("stAmt").value = ""; toast(`Retiraste ${num(q)} + ${small(gan)} de ganancia ${EMOJI[c.id]} 🔓`); }
+  if (await call("unstake", { crop: stSel, qty: q })) {
+    $("stAmt").value = "";
+    toast(`Retiraste ${num(q)} ${EMOJI[c.id]} de capital 🔓` + (gan > 0 ? ` · ${small(gan)} de ganancia quedan guardadas para cobrar` : ""));
+  }
 };
 $("stClaim").onclick = async () => {
-  const todas = S.crops.reduce((a, _, i) => a + earnedNow(i, Date.now() + offset), 0);
-  const w = espera(Date.now() + offset);
-  if (w > 0) return toast(`Podés cobrar de nuevo en ${fmt(w)} ⏳`, true);
-  if (!(todas > 0)) return toast("Todavía no hay ganancia para cobrar", true);
-  if (await call("cobrar", {})) toast(`Cobraste ${small(todas)} semillas 💰`);
+  const c = S.crops[stSel], e = earnedNow(stSel, Date.now() + offset), w = espera(stSel, Date.now() + offset);
+  if (!(e > 0)) return toast(`Todavía no hay ganancia de ${c.name} para cobrar`, true);
+  if (w > 0) return toast(`Podés cobrar ${c.name} de nuevo en ${fmt(w)} ⏳`, true);
+  if (await call("cobrar", { crop: stSel })) toast(`Cobraste ${small(e)} semillas de ${c.name} ${EMOJI[c.id]} 💰`);
 };
 
 async function refrescar() { // actualización silenciosa (sin vibración ni avisos)
