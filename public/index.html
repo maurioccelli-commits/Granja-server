@@ -20,7 +20,7 @@
 html,body{margin:0}
 body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(120% 60% at 50% 0%,#245c2f 0%,var(--bg) 60%);color:var(--text);min-height:100vh}
 body.v-farm{padding-bottom:calc(250px + env(safe-area-inset-bottom))}
-body.v-shop,body.v-stake,body.v-mgr{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+body.v-shop,body.v-stake,body.v-mgr,body.v-quest{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
 button{font:inherit;color:inherit;border:0;cursor:pointer}
 button:disabled{opacity:.5}
 [hidden]{display:none!important}
@@ -231,8 +231,39 @@ h2{font-family:var(--display);font-weight:600;font-size:14px;letter-spacing:.6px
 body.v-farm{padding-bottom:calc(200px + env(safe-area-inset-bottom))}
 /* ---- corral ---- */
 body.v-ani{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
-.tabs{grid-template-columns:repeat(5,1fr)}
-.tab{font-size:11px}
+.tabs{grid-template-columns:repeat(6,1fr)}
+.tab{font-size:10.5px}
+#evBar:empty{display:none}
+#evBar{padding:0 12px;position:relative;z-index:4}
+.ev{background:linear-gradient(135deg,#7b4fd1,#4a2a9a);border:1px solid #a98af0;border-radius:13px;padding:8px 12px;margin-top:6px;font-size:13px;line-height:1.35;box-shadow:0 3px 0 #2a1566}
+.ev b{font-family:var(--display)}.ev small{display:block;color:#e4d8ff;font-size:11.5px}
+.tab.dot b::after{content:"";position:absolute;top:5px;margin-left:2px;width:9px;height:9px;border-radius:50%;background:#ff5a4d;border:2px solid #10301a}
+body.v-quest{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+/* ---- misiones y ranking ---- */
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#0c2012;border-radius:13px;padding:4px;margin-top:10px}
+.seg button{background:transparent;color:var(--muted);border-radius:10px;padding:9px 0;font-weight:700;font-size:13.5px;font-family:var(--display)}
+.seg button.on{background:#2f6a3b;color:#fff;box-shadow:0 2px 0 #0c2a14}
+.racha{background:linear-gradient(135deg,#d9822b,#a3481a);border:1px solid #f0a35a;border-radius:18px;padding:14px;margin-top:10px;box-shadow:0 4px 0 #5a2a0c,inset 0 1px 0 #ffffff30}
+.racha h3{font-family:var(--display);font-size:20px;margin-bottom:2px}
+.racha p{font-size:12.5px;color:#ffe6cf;margin-bottom:10px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:10px}
+.days div{background:#00000030;border-radius:9px;padding:5px 1px;text-align:center;font-size:10px;line-height:1.25;border:2px solid transparent}
+.days div b{display:block;font-size:15px}
+.days div.done{background:#ffffff2e}
+.days div.now{border-color:#ffe789;background:#ffffff40}
+.qcard{background:linear-gradient(#335f3b,#244a2d);border:1px solid #5aa466;border-radius:16px;padding:11px 12px;margin-top:9px;box-shadow:0 3px 0 #0c2a14}
+.qcard .top{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:14px;font-weight:600}
+.qcard .rw{font-size:12px;color:#ffe9a8;white-space:nowrap}
+.qbar{height:9px;border-radius:6px;background:#00000040;margin:8px 0;overflow:hidden}
+.qbar i{display:block;height:100%;background:linear-gradient(#ffe789,#ffb92e);border-radius:6px;transition:width .4s}
+.qcard .btn{padding:7px 10px;font-size:13px}
+.qcard.fin{opacity:.65}
+.prize{background:linear-gradient(135deg,#ffe789,#e0a41f);color:#4a3300;border-radius:16px;padding:12px;margin-top:10px;text-align:center;font-weight:700;box-shadow:0 3px 0 #b27a00}
+.prize .btn{margin-top:8px}
+.rk .li{padding:9px 12px}
+.rk .li.me{background:#ffd54f26;font-weight:700}
+.rk .pos{width:30px;text-align:center;font-weight:800;color:var(--gold)}
+.rk .nm{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .anihero{background:linear-gradient(135deg,#b9833f,#7d4f22);border:1px solid #d9a560;border-radius:18px;padding:14px;text-align:center;margin-top:8px;box-shadow:0 4px 0 #3e2710,inset 0 1px 0 #ffffff30}
 .anihero small{color:#ffe9c4;letter-spacing:.6px;font-size:11.5px}
 .anihero .big{font-family:var(--display);font-size:34px;font-weight:700;margin:2px 0}
@@ -288,6 +319,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <div class="stat"><small>SEMILLAS</small><span class="ico">🌱</span><b id="seed">0</b></div>
   <div class="stat"><small>STAKEADO</small><span class="ico">🔒</span><b id="stake">0</b></div>
 </div>
+<div id="evBar"></div>
 
 <!-- ============ PANTALLA: GRANJA ============ -->
 <main id="viewFarm">
@@ -426,6 +458,31 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <p class="note">Suministro máximo del proyecto: 1.000.000.000 MGR. La conversión interna no crea ni transfiere tokens on-chain: para recibir MGR en una wallet, la tesorería debe tener el Jetton desplegado y enviarlo manualmente. Por ahora es una prueba en Testnet, sin valor real.</p>
 </main>
 
+<!-- ============ PANTALLA: MISIONES Y RANKING ============ -->
+<main id="viewQuest" hidden>
+  <div class="seg"><button id="qSegQ" class="on">🎯 Misiones</button><button id="qSegR">🏆 Ranking</button></div>
+  <div id="qMain">
+    <div class="racha">
+      <h3 id="rcTitle">🔥 Racha</h3>
+      <p id="rcSub"></p>
+      <div class="days" id="rcDays"></div>
+      <button class="btn gold" id="rcBtn">Cobrar premio de hoy</button>
+    </div>
+    <h2 style="margin-top:16px">Misiones de hoy</h2>
+    <p class="note" id="qEnds" style="margin-top:2px"></p>
+    <div id="qList"></div>
+    <div class="qcard" id="qBonus"></div>
+    <p class="note">Las misiones y el premio de la racha se renuevan todos los días a medianoche (hora de Argentina). Si faltás un día, la racha vuelve a 1.</p>
+  </div>
+  <div id="rMain" hidden>
+    <div class="prize" id="rPrize" hidden></div>
+    <div class="seg" style="margin-top:10px"><button id="rSegW" class="on">Semana</button><button id="rSegS">Staking</button></div>
+    <p class="note" id="rInfo"></p>
+    <div class="list rk" id="rList"></div>
+    <p class="note" id="rNote"></p>
+  </div>
+</main>
+
 <div id="toast"></div>
 
 <nav class="tabs">
@@ -433,7 +490,8 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <button class="tab" id="tShop"><b>🛒</b>Semillas</button>
   <button class="tab" id="tAni"><b>🐔</b>Corral</button>
   <button class="tab" id="tStake"><b>🔒</b>Staking</button>
-  <button class="tab" id="tMgr"><b>💎</b>Mini Token</button>
+  <button class="tab" id="tQuest"><b>🎯</b>Misiones</button>
+  <button class="tab" id="tMgr"><b>💎</b>MGR</button>
 </nav>
 
 <script>
@@ -952,6 +1010,75 @@ function tickStake(nowMs) {
   $("stClaim").classList.toggle("off", w > 0 || !(e > 0));
 }
 
+/* ---- misiones, racha y ranking ---- */
+let qTab = "q", rTab = "w", R = null;
+const premio = (r) => [r.harv ? `${num(r.harv)} 🌾` : "", r.q ? `${r.q} ${EMOJI[r.c]} ${S.crops[r.c].name}` : ""].filter(Boolean).join(" + ");
+function renderQuest() {
+  const d = S.daily, rc = S.racha;
+  $("qMain").hidden = qTab !== "q"; $("rMain").hidden = qTab !== "r";
+  $("qSegQ").classList.toggle("on", qTab === "q"); $("qSegR").classList.toggle("on", qTab === "r");
+  $("rcTitle").textContent = `🔥 Racha de ${rc.streak} día${rc.streak === 1 ? "" : "s"}`;
+  $("rcSub").textContent = rc.ready ? `Hoy es el día ${rc.day} del ciclo: ${premio(S.racha.rewards[rc.day - 1])}` : "¡Premio de hoy cobrado! Volvé mañana para seguir la racha.";
+  $("rcDays").innerHTML = rc.rewards.map((r, i) => {
+    const cls = i + 1 < rc.day || (i + 1 === rc.day && !rc.ready) ? "done" : i + 1 === rc.day ? "now" : "";
+    return `<div class="${cls}"><b>${i + 1 < rc.day || (i + 1 === rc.day && !rc.ready) ? "✅" : r.harv && !r.q ? "🌾" : EMOJI[r.c]}</b>Día ${i + 1}</div>`;
+  }).join("");
+  $("rcBtn").textContent = rc.ready ? `🎁 Cobrar: ${premio(rc.rewards[rc.day - 1])}` : "✅ Cobrado hoy";
+  $("rcBtn").classList.toggle("off", !rc.ready);
+  $("qEnds").textContent = `Se renuevan en ${fmt(d.endsIn - (Date.now() + offset - S.now))}`;
+  $("qList").innerHTML = d.quests.map((q, i) => {
+    const hecha = q.prog >= q.goal;
+    return `<div class="qcard ${q.claimed ? "fin" : ""}"><div class="top"><span>${q.text}</span><span class="rw">🎁 ${premio(d.reward)}</span></div>
+      <div class="qbar"><i style="width:${Math.min(100, q.prog / q.goal * 100)}%"></i></div>
+      <div class="top"><span style="font-size:12px;color:var(--muted)">${q.prog} / ${q.goal}</span>
+      <button class="btn ${hecha && !q.claimed ? "gold" : "off"}" style="width:auto;min-width:110px" data-q="${i}">${q.claimed ? "✅ Cobrada" : hecha ? "Cobrar" : "En curso"}</button></div></div>`;
+  }).join("");
+  $("qBonus").innerHTML = `<div class="top"><span>⭐ Bonus: completá todas</span><span class="rw">🎁 ${premio(d.bonus)}</span></div>
+    <button class="btn ${d.bonusReady ? "gold" : "off"}" style="margin-top:8px" id="qBonusBtn">${d.bonusClaimed ? "✅ Bonus cobrado" : d.bonusReady ? "Cobrar bonus" : "Cobrá todas las misiones primero"}</button>`;
+  $("qBonusBtn").onclick = () => d.bonusReady ? call("mision/bonus").then((ok) => ok && toast(`¡Bonus cobrado! ${premio(d.bonus)} 🎉`)) : toast(d.bonusClaimed ? "Ya cobraste el bonus de hoy" : "Cobrá primero todas las misiones", true);
+  document.querySelectorAll("#qList [data-q]").forEach((b) => b.onclick = () => {
+    const q = d.quests[+b.dataset.q];
+    if (q.claimed) return toast("Ya cobraste esta misión", true);
+    if (q.prog < q.goal) return toast("Todavía no completaste esta misión", true);
+    call("mision/cobrar", { i: +b.dataset.q }).then((ok) => ok && toast(`+ ${premio(d.reward)} 🎁`));
+  });
+  // punto rojo en la pestaña si hay algo para cobrar
+  const algo = rc.ready || d.bonusReady || d.quests.some((q) => q.prog >= q.goal && !q.claimed) || !!S.prize;
+  $("tQuest").classList.toggle("dot", algo);
+  const pz = $("rPrize");
+  pz.hidden = !S.prize;
+  if (S.prize) pz.innerHTML = `🏆 ¡Quedaste ${S.prize.rank}º la semana pasada!<br>Premio: ${num(S.prize.harv)} 🌾<button class="btn" id="rPrizeBtn">Cobrar premio</button>`;
+  if (S.prize) $("rPrizeBtn").onclick = () => call("ranking/premio").then((ok) => ok && toast("¡Premio cobrado! 🏆"));
+}
+async function loadRanking() {
+  try { R = await api("ranking", {}); renderRanking(); } catch (e) { toast(e.message, true); }
+}
+function renderRanking() {
+  if (!R || !S) return;
+  $("rSegW").classList.toggle("on", rTab === "w"); $("rSegS").classList.toggle("on", rTab === "s");
+  const b = rTab === "w" ? R.weekly : R.staked;
+  $("rInfo").textContent = rTab === "w"
+    ? `🌾 ganadas esta semana con cosechas y ventas del corral. Cierra en ${fmt(R.weekEnds - (Date.now() + offset))}. Premios: 1º ${num(R.prizes[0])} 🌾 · 2º ${num(R.prizes[1])} 🌾 · 3º ${num(R.prizes[2])} 🌾`
+    : "Ranking por el valor de tus semillas stakeadas (en 🌾). Se actualiza cada medio minuto.";
+  const medal = (n) => (["🥇", "🥈", "🥉"][n - 1] || n);
+  $("rList").innerHTML = b.top.length
+    ? b.top.map((r) => `<div class="li ${r.me ? "me" : ""}"><span class="pos">${medal(r.rank)}</span><span class="nm">${r.name.replace(/[<>&]/g, "")}${r.me ? " (vos)" : ""}</span><b>${num(r.score)} 🌾</b></div>`).join("")
+    : `<div class="li">Todavía no hay nadie en el ranking. ¡Sé el primero!</div>`;
+  $("rNote").textContent = b.me && !b.top.some((r) => r.me) ? `Tu posición: ${b.me.rank}º con ${num(b.me.score)} 🌾` : b.me ? "" : "Todavía no sumaste puntos.";
+}
+$("qSegQ").onclick = () => { qTab = "q"; render(); };
+$("qSegR").onclick = () => { qTab = "r"; render(); loadRanking(); };
+$("rSegW").onclick = () => { rTab = "w"; renderRanking(); };
+$("rSegS").onclick = () => { rTab = "s"; renderRanking(); };
+$("rcBtn").onclick = () => {
+  if (!S.racha.ready) return toast("Ya cobraste el premio de hoy", true);
+  const p = premio(S.racha.rewards[S.racha.day - 1]);
+  call("racha/cobrar").then((ok) => ok && toast(`¡Racha! + ${p} 🔥`));
+};
+
+function renderEventos(now) {
+  $("evBar").innerHTML = (S.events || []).map((e) => `<div class="ev">🎉 <b>${e.title.replace(/[<>&]/g, "")}</b> ${e.status === "paused" ? "· ⏸ en pausa" : `· termina en ${fmt(e.endsIn - (now - S.now))}`}${e.desc ? `<small>${e.desc.replace(/[<>&]/g, "")}</small>` : ""}</div>`).join("");
+}
 function render() {
   if (!S) return;
   const now = Date.now() + offset;
@@ -960,6 +1087,8 @@ function render() {
   renderShop();
   renderAni();
   renderStake();
+  renderQuest();
+  renderEventos(now);
   tick();
 }
 // Cada segundo: cuentas regresivas, barras y semillas del staking, sin redibujar botones ni el campo de texto
@@ -969,6 +1098,8 @@ function tick() {
   $("seed").textContent = num(totalSeeds());
   if (view === "stake") tickStake(now);
   if (view === "ani") tickAni(now);
+  if (S.events?.some((e) => e.status === "active")) renderEventos(now);
+  if (view === "quest") { $("qEnds").textContent = `Se renuevan en ${fmt(S.daily.endsIn - (now - S.now))}`; if (R && qTab === "r") $("rInfo").textContent = $("rInfo").textContent.replace(/Cierra en [^.]*\./, `Cierra en ${fmt(R.weekEnds - now)}.`); }
   let terminado = false;
   document.querySelectorAll(".plot.grow").forEach((d) => {
     const t = +d.dataset.t, total = +d.dataset.total, left = t - now;
@@ -983,7 +1114,7 @@ function tick() {
 }
 
 /* ---- pestañas ---- */
-const VIEWS = { farm: ["viewFarm", "tFarm"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], mgr: ["viewMgr", "tMgr"] };
+const VIEWS = { farm: ["viewFarm", "tFarm"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], mgr: ["viewMgr", "tMgr"] };
 function show(v) {
   view = v;
   for (const [k, [m, t]] of Object.entries(VIEWS)) { $(m).hidden = k !== v; $(t).classList.toggle("on", k === v); }
@@ -993,11 +1124,13 @@ function show(v) {
   window.scrollTo(0, 0); buzz("light");
   if (S) render();
   if (v === "mgr") loadMgr();
+  if (v === "quest" && qTab === "r") loadRanking();
 }
 $("tFarm").onclick = () => show("farm");
 $("tShop").onclick = () => show("shop");
 $("tAni").onclick = () => show("ani");
 $("tStake").onclick = () => show("stake");
+$("tQuest").onclick = () => show("quest");
 $("tMgr").onclick = () => show("mgr");
 
 /* ---- acciones ---- */
