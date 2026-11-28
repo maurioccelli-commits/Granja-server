@@ -237,6 +237,16 @@ body.v-ani{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
 #evBar{padding:0 12px;position:relative;z-index:4}
 .ev{background:linear-gradient(135deg,#7b4fd1,#4a2a9a);border:1px solid #a98af0;border-radius:13px;padding:8px 12px;margin-top:6px;font-size:13px;line-height:1.35;box-shadow:0 3px 0 #2a1566}
 .ev b{font-family:var(--display)}.ev small{display:block;color:#e4d8ff;font-size:11.5px}
+.plot .x2{position:absolute;top:10px;right:6px;background:linear-gradient(#ffe789,#ffb92e);color:#4a3300;font-style:normal;font-weight:800;font-size:11px;border-radius:9px;padding:2px 6px;z-index:2;box-shadow:0 2px 0 #b27a00}
+.plot .wt{font-size:12px;color:#bfe9ff;font-variant-numeric:tabular-nums}
+.plot .wt.dry{color:#ffb4a8;font-weight:700}
+.mini.w{background:#4aa8ff33;color:#d6efff}
+#sheet{position:fixed;inset:0;z-index:30;background:#000a;display:flex;align-items:flex-end;justify-content:center}
+#sheet .in{width:100%;max-width:520px;background:linear-gradient(#27573a,#183b27);border-radius:22px 22px 0 0;border:1px solid #5aa466;padding:16px 14px calc(18px + env(safe-area-inset-bottom))}
+#sheet h3{font-family:var(--display);font-size:19px;margin-bottom:4px}
+#sheet p{font-size:12.5px;color:#cfe9cf;margin-bottom:10px}
+#sheet .opt{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+#sheet .opt button{padding:12px 6px;font-size:14px}
 .tab.dot b::after{content:"";position:absolute;top:5px;margin-left:2px;width:9px;height:9px;border-radius:50%;background:#ff5a4d;border:2px solid #10301a}
 body.v-quest{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
 /* ---- misiones y ranking ---- */
@@ -327,7 +337,9 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <div class="crops" id="crops"></div>
 
   <h2 id="plotsTitle">Tu granja</h2>
+  <button class="btn" id="bWaterAll" hidden style="margin:2px 0 8px"></button>
   <div class="grid" id="grid"></div>
+  <p class="note">💧 El cultivo solo crece mientras la parcela tiene agua; sin agua se frena (no se pierde nada). Las parcelas nuevas vienen con un poco de agua. A veces, al sembrar, sale una ✨ cosecha doble.</p>
 </main>
 
 <div class="dock" id="dock">
@@ -885,6 +897,9 @@ function renderFarm() {
   renderCrops("crops", sel, (id) => { sel = id; render(); },
     (c) => `${c.hours} h · paga 🌾${num(c.reward)}<br><span class="own ${own(c.id) < 1 ? "zero" : ""}">🌱 ${own(c.id)}</span>`);
 
+  const secas = sinAguaIdx(now);
+  $("bWaterAll").hidden = !secas.length;
+  $("bWaterAll").textContent = `💧 Regar las ${secas.length} parcela${secas.length === 1 ? "" : "s"} sin agua`;
   const g = $("grid"); g.innerHTML = "";
   S.plots.forEach((p, i) => {
     const d = document.createElement("div"); d.className = "plot";
@@ -898,19 +913,21 @@ function renderFarm() {
       };
     } else {
       const c = S.crops[p.c];
-      if (p.t <= now) {
+      const left = plotLeft(i, now), seco = S.water[i] <= now;
+      if (left <= 0) {
         d.classList.add("ready");
-        d.innerHTML = `<i class="spk s1">✦</i><i class="spk s2">✦</i><i class="spk s3">✦</i><div class="em">${ART(c.id, 3)}</div><div class="nm">${c.name}</div><div class="tm">¡Listo!</div><button class="btn gold">Cosechar +${num(c.reward)}</button>`;
+        d.innerHTML = `<i class="spk s1">✦</i><i class="spk s2">✦</i><i class="spk s3">✦</i>${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, 3)}</div><div class="nm">${c.name}</div><div class="tm">¡Listo!</div><button class="btn gold">Cosechar +${num(c.reward * (p.x ? 2 : 1))}</button>`;
         d.querySelector("button").onclick = async () => {
           const r = d.getBoundingClientRect();
-          if (await call("cosechar", { plot: i })) { fx(r, `+${num(c.reward)} 🌾`); bump("harv"); }
+          if (await call("cosechar", { plot: i })) { fx(r, `+${num(c.reward * (p.x ? 2 : 1))} 🌾${p.x ? " ✨" : ""}`); bump("harv"); if (p.x) toast("¡Cosecha doble! ✨"); }
         };
       } else {
         d.classList.add("grow");
-        d.dataset.t = p.t; d.dataset.total = c.hours * HOUR; d.dataset.c = c.id;
-        d.dataset.stage = stageOf(1 - (p.t - now) / (c.hours * HOUR));
-        d.innerHTML = `<div class="em">${ART(c.id, +d.dataset.stage)}</div><div class="nm">${c.name}</div><div class="tm"></div><div class="bar"><i></i></div>
-          <div class="minis"><button class="mini v">📺 -${a.accelMin} min</button><button class="mini pay p">⚡ -${S.accel.hours} h · ${S.accel.stars} ⭐</button></div>`;
+        d.dataset.i = i; d.dataset.total = c.hours * HOUR; d.dataset.c = c.id;
+        d.dataset.stage = stageOf(1 - left / (c.hours * HOUR));
+        d.innerHTML = `${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, +d.dataset.stage)}</div><div class="nm">${c.name}</div><div class="tm"></div><div class="wt"></div><div class="bar"><i></i></div>
+          <div class="minis"><button class="mini w">💧 Regar</button><button class="mini v">📺 -${a.accelMin} min</button><button class="mini pay p">⚡ -${S.accel.hours} h · ${S.accel.stars} ⭐</button></div>`;
+        d.querySelector(".w").onclick = () => abrirRiego(i);
         d.querySelector(".v").onclick = () => verAnuncio("acelerar", i);
         d.querySelector(".p").onclick = () => acelerar(i);
         if (!a.enabled) d.querySelector(".v").style.display = "none";
@@ -960,6 +977,31 @@ async function comprarSemilla(crop, qty) {
   if (S.harv < c.price * qty) { toast(`Necesitás ${num(c.price * qty)} 🌾 para ${qty} de ${c.name}`, true); return buzz("heavy"); }
   if (await call("comprar-semilla", { crop, qty })) toast(`+${qty} semillas de ${c.name} ${EMOJI[crop]}`);
 }
+
+/* ---- riego ---- */
+const plotLeft = (i, nowMs) => S.plots[i].rem - Math.max(0, Math.min(nowMs, S.water[i]) - S.now);
+const waterLeft = (i, nowMs) => Math.max(0, S.water[i] - nowMs);
+const sinAguaIdx = (nowMs) => S.plots.map((p, i) => (p && plotLeft(i, nowMs) > 0 && S.water[i] <= nowMs ? i : -1)).filter((i) => i >= 0);
+function cerrarRiego() { const s = $("sheet"); if (s) s.remove(); }
+function abrirRiego(plot) {
+  const now = Date.now() + offset, n = plot === "todas" ? sinAguaIdx(now).length : 1;
+  if (!n) return toast("No hay parcelas sin agua", true);
+  cerrarRiego();
+  const W = S.rules.water, d = document.createElement("div"); d.id = "sheet";
+  const opts = [12, 24].map((h) => `<div class="opt"><button class="btn" data-h="${h}" data-m="harv">💧 ${h} h<br>${num(W[h].harv * n)} 🌾</button><button class="btn gold" data-h="${h}" data-m="stars">💧 ${h} h<br>${num(W[h].stars * n)} ⭐</button></div>`).join("");
+  d.innerHTML = `<div class="in"><h3>💧 ${plot === "todas" ? `Regar ${n} parcela${n === 1 ? "" : "s"} sin agua` : `Regar la parcela ${plot + 1}`}</h3>
+    <p>El cultivo solo crece mientras tiene agua. El agua se acumula hasta ${S.rules.maxWaterH} h por parcela. ${n > 1 ? "El precio es por parcela." : ""}</p>${opts}
+    <button class="btn ghost" id="sheetNo" style="margin-top:12px">Cancelar</button></div>`;
+  d.onclick = (e) => { if (e.target === d) cerrarRiego(); };
+  document.body.appendChild(d);
+  $("sheetNo").onclick = cerrarRiego;
+  d.querySelectorAll("[data-h]").forEach((b) => b.onclick = async () => {
+    const hours = +b.dataset.h;
+    if (b.dataset.m === "harv") { if (await call("regar", { plot, hours })) { cerrarRiego(); toast("💧 ¡Regado!"); } return; }
+    try { const r = await api("regar-stars", { plot, hours }); cerrarRiego(); openInvoice(r.link); } catch (e) { toast(e.message, true); }
+  });
+}
+$("bWaterAll").onclick = () => abrirRiego("todas");
 
 /* ---- dibujo: staking con semillas ---- */
 function renderStake() {
@@ -1100,11 +1142,13 @@ function tick() {
   if (view === "ani") tickAni(now);
   if (S.events?.some((e) => e.status === "active")) renderEventos(now);
   if (view === "quest") { $("qEnds").textContent = `Se renuevan en ${fmt(S.daily.endsIn - (now - S.now))}`; if (R && qTab === "r") $("rInfo").textContent = $("rInfo").textContent.replace(/Cierra en [^.]*\./, `Cierra en ${fmt(R.weekEnds - now)}.`); }
+  if (view === "farm") { const secas = sinAguaIdx(now); $("bWaterAll").hidden = !secas.length; $("bWaterAll").textContent = `💧 Regar las ${secas.length} parcela${secas.length === 1 ? "" : "s"} sin agua`; }
   let terminado = false;
   document.querySelectorAll(".plot.grow").forEach((d) => {
-    const t = +d.dataset.t, total = +d.dataset.total, left = t - now;
+    const i = +d.dataset.i, total = +d.dataset.total, left = plotLeft(i, now), agua = waterLeft(i, now);
     if (left <= 0) { terminado = true; return; }
     d.querySelector(".tm").textContent = fmt(left);
+    const wt = d.querySelector(".wt"); wt.textContent = agua > 0 ? `💧 agua ${fmt(agua)}` : "🥀 Sin agua: no crece"; wt.classList.toggle("dry", agua <= 0);
     d.querySelector(".bar i").style.width = Math.min(100, Math.max(0, (1 - left / total) * 100)) + "%";
     // la planta crece por etapas
     const st = stageOf(1 - left / total);
