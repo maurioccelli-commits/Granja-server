@@ -135,6 +135,8 @@ h2{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;le
 /* --- mensajes --- */
 #toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:#1a1a1ae6;color:#fff;border:1px solid #ffffff30;padding:10px 14px;border-radius:12px;font-size:13.5px;max-width:88vw;text-align:center;opacity:0;pointer-events:none;transition:.25s;z-index:10}
 #toast.show{opacity:1;transform:translate(-50%,0)}
+#toast{z-index:100!important}
+body:has(#sheet) #toast{bottom:auto;top:calc(18px + env(safe-area-inset-top))}
 #toast.err{border-color:var(--bad);color:#ffe3dc}
 
 @keyframes sway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
@@ -340,12 +342,15 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <button class="btn" id="bWaterAll" hidden style="margin:2px 0 8px"></button>
   <div class="grid" id="grid"></div>
   <p class="note">💧 El cultivo solo crece mientras la parcela tiene agua; sin agua se frena (no se pierde nada). Las parcelas nuevas vienen con un poco de agua. A veces, al sembrar, sale una ✨ cosecha doble.</p>
+  <button class="btn ghost" id="bAvisos" style="margin-top:4px"></button>
+  <p class="note" style="margin-top:6px">El bot te escribe por Telegram cuando un cultivo está listo o se termina el agua (no de 23 a 8 h). Para recibirlos tenés que haber iniciado el bot (/start).</p>
 </main>
 
 <div class="dock" id="dock">
   <div class="row" id="dockRow">
     <button class="act" id="bPlot"><span>🟫</span>Parcela</button>
     <button class="act hot" id="adbtn" style="display:none"><span>📺</span>Video</button>
+    <button class="act hot" id="adbtnW" style="display:none"><span>📺</span>Video</button>
   </div>
 </div>
 
@@ -697,9 +702,14 @@ async function verAnuncio(tipo, plot) {
 }
 let avisado = 0;
 function avisoVideo(tipo, empezo) {
+  if (tipo === "agua") {
+    const la = S.lastAd;
+    if (la && la.agua && la.ts >= empezo && la.ts !== avisado) { avisado = la.ts; toast(`+${la.agua} aguas 💧 (12 h cada una)`); }
+    return;
+  }
   if (tipo !== "semillas") return toast(`Cultivo adelantado ${S.ads.accelMin} min ⏩`);
   const la = S.lastAd;
-  if (la && la.ts >= empezo && la.ts !== avisado) { avisado = la.ts; toast(`+${la.qty} semillas de ${S.crops[la.crop].name} ${EMOJI[la.crop]}`); }
+  if (la && la.crop !== undefined && la.ts >= empezo && la.ts !== avisado) { avisado = la.ts; toast(`+${la.qty} semillas de ${S.crops[la.crop].name} ${EMOJI[la.crop]}`); }
 }
 
 
@@ -893,7 +903,10 @@ function renderFarm() {
   const ab = $("adbtn");
   ab.style.display = a.enabled ? "" : "none";
   ab.innerHTML = `<span>📺</span>Video +${a.reward} 🌱<small>planta al azar · quedan ${a.left}</small>`;
-  $("dockRow").style.gridTemplateColumns = `repeat(${a.enabled ? 2 : 1},1fr)`;
+  const aw = $("adbtnW");
+  aw.style.display = a.enabled ? "" : "none";
+  aw.innerHTML = `<span>📺</span>Video +${S.rules.adWater} 💧<small>tenés ${S.aguas} agua${S.aguas === 1 ? "" : "s"}</small>`;
+  $("dockRow").style.gridTemplateColumns = `repeat(${a.enabled ? 3 : 1},1fr)`;
   renderCrops("crops", sel, (id) => { sel = id; render(); },
     (c) => `${c.hours} h · paga 🌾${num(c.reward)}<br><span class="own ${own(c.id) < 1 ? "zero" : ""}">🌱 ${own(c.id)}</span>`);
 
@@ -989,14 +1002,20 @@ function abrirRiego(plot) {
   cerrarRiego();
   const W = S.rules.water, d = document.createElement("div"); d.id = "sheet";
   const opts = [12, 24].map((h) => `<div class="opt"><button class="btn" data-h="${h}" data-m="harv">💧 ${h} h<br>${num(W[h].harv * n)} 🌾</button><button class="btn gold" data-h="${h}" data-m="stars">💧 ${h} h<br>${num(W[h].stars * n)} ⭐</button></div>`).join("");
+  const aguaOpt = `<div class="opt"><button class="btn ${S.aguas >= n ? "" : "off"}" data-h="12" data-m="aguas">💧 12 h<br>${n} agua${n === 1 ? "" : "s"}</button><button class="btn ${S.aguas >= 2 * n ? "" : "off"}" data-h="24" data-m="aguas">💧 24 h<br>${2 * n} aguas</button></div>`;
   d.innerHTML = `<div class="in"><h3>💧 ${plot === "todas" ? `Regar ${n} parcela${n === 1 ? "" : "s"} sin agua` : `Regar la parcela ${plot + 1}`}</h3>
     <p>El cultivo solo crece mientras tiene agua. El agua se acumula hasta ${S.rules.maxWaterH} h por parcela. ${n > 1 ? "El precio es por parcela." : ""}</p>${opts}
+    <p style="margin:12px 0 0">📺 Aguas de videos: tenés <b>${S.aguas}</b> (cada una = 12 h)</p>${aguaOpt}
     <button class="btn ghost" id="sheetNo" style="margin-top:12px">Cancelar</button></div>`;
   d.onclick = (e) => { if (e.target === d) cerrarRiego(); };
   document.body.appendChild(d);
   $("sheetNo").onclick = cerrarRiego;
   d.querySelectorAll("[data-h]").forEach((b) => b.onclick = async () => {
     const hours = +b.dataset.h;
+    if (b.dataset.m === "aguas") {
+      if (b.classList.contains("off")) return toast(`No te alcanzan las aguas. Mirá un video para conseguir ${S.rules.adWater} 💧`, true);
+      if (await call("regar", { plot, hours, via: "aguas" })) { cerrarRiego(); toast("💧 ¡Regado con tus aguas!"); } return;
+    }
     if (b.dataset.m === "harv") { if (await call("regar", { plot, hours })) { cerrarRiego(); toast("💧 ¡Regado!"); } return; }
     try { const r = await api("regar-stars", { plot, hours }); cerrarRiego(); openInvoice(r.link); } catch (e) { toast(e.message, true); }
   });
@@ -1121,8 +1140,10 @@ $("rcBtn").onclick = () => {
 function renderEventos(now) {
   $("evBar").innerHTML = (S.events || []).map((e) => `<div class="ev">🎉 <b>${e.title.replace(/[<>&]/g, "")}</b> ${e.status === "paused" ? "· ⏸ en pausa" : `· termina en ${fmt(e.endsIn - (now - S.now))}`}${e.desc ? `<small>${e.desc.replace(/[<>&]/g, "")}</small>` : ""}</div>`).join("");
 }
+$("bAvisos").onclick = () => call("avisos", { on: !S.avisos }).then((ok) => ok && toast(S.avisos ? "🔔 Avisos activados" : "🔕 Avisos desactivados"));
 function render() {
   if (!S) return;
+  $("bAvisos").textContent = S.avisos ? "🔔 Avisos del bot: activados" : "🔕 Avisos del bot: desactivados";
   const now = Date.now() + offset;
   [["harv", S.harv], ["seed", totalSeeds()], ["stake", totalStake()]].forEach(([id, v]) => { const e = $(id); e.textContent = num(v); e.classList.toggle("sm", e.textContent.length >= 6); });
   renderFarm();
@@ -1180,6 +1201,7 @@ $("tMgr").onclick = () => show("mgr");
 /* ---- acciones ---- */
 $("bPlot").onclick = () => call("parcela");
 $("adbtn").onclick = () => verAnuncio("semillas");
+$("adbtnW").onclick = () => verAnuncio("agua");
 
 const amount = () => Math.floor(Number($("stAmt").value));
 document.querySelectorAll("#viewStake .chips button").forEach((b) => b.onclick = () => {
