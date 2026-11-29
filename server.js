@@ -529,6 +529,23 @@ export function createGame(db, now = () => Date.now(), rng = Math.random) {
       }
       for (const i of lista) regarUna(p, i, hours);
     }),
+    // Tienda de agua: se compra al stock (aguas de 12 h; la de 24 h son 2) y después se usa al regar
+    comprarAgua: (id, name, { hours }) => act(id, name, (p) => {
+      const t = RULES.water[hours]; if (!t) fail("Cantidad de horas inválida");
+      if (p.harv < t.harv) fail(`Necesitás ${t.harv} 🌾`);
+      p.harv -= t.harv; p.extra.ag = (p.extra.ag || 0) + hours / 12;
+    }),
+    acreditarAgua: (id, chargeId, stars, hours) => {
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        const ya = db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId);
+        if (!ya && RULES.water[hours]) {
+          db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
+          const p = ensure(id); accrue(p); p.extra.ag = (p.extra.ag || 0) + hours / 12; put(p);
+        }
+        db.exec("COMMIT"); return !ya;
+      } catch (e) { db.exec("ROLLBACK"); throw e; }
+    },
     // Cantidad de parcelas que se pueden regar ahora (0 = nada para regar)
     puedeRegar: (id, plot, hours) => {
       const p = get(id); if (!p || !RULES.water[hours]) return 0;
@@ -874,7 +891,9 @@ export function createServer(db = openDb(), game = createGame(db)) {
           const sm = /^sem:(\d+)$/.exec(pq.invoice_payload || "");
           const an = /^ani:(\d+)$/.exec(pq.invoice_payload || "");
           const ri = /^rie:(12|24):(\d+|todas)$/.exec(pq.invoice_payload || "");
-          if (ri) { const n = game.puedeRegar(pq.from.id, ri[2] === "todas" ? "todas" : Number(ri[2]), Number(ri[1])); if (!n || pq.total_amount !== n * RULES.water[ri[1]].stars) { ok = false; error_message = "Cambió el estado de tus parcelas, probá de nuevo"; } }
+          const ag = /^agu:(12|24)$/.exec(pq.invoice_payload || "");
+          if (ag) { if (pq.total_amount !== RULES.water[ag[1]].stars) { ok = false; error_message = "El precio cambió, probá de nuevo"; } }
+          else if (ri) { const n = game.puedeRegar(pq.from.id, ri[2] === "todas" ? "todas" : Number(ri[2]), Number(ri[1])); if (!n || pq.total_amount !== n * RULES.water[ri[1]].stars) { ok = false; error_message = "Cambió el estado de tus parcelas, probá de nuevo"; } }
           else if (ac) { if (!game.puedeAcelerar(pq.from.id, Number(ac[1]))) { ok = false; error_message = "Ese cultivo ya no está creciendo"; } }
           else if (an) { if (!game.puedeComprarAnimal(pq.from.id, Number(an[1]))) { ok = false; error_message = "No se puede comprar ese animal"; } }
           else if (sm) { if (Number(sm[1]) >= CROPS.length) { ok = false; error_message = "Planta inválida"; } }
@@ -888,7 +907,9 @@ export function createServer(db = openDb(), game = createGame(db)) {
           const sm = /^sem:(\d+)$/.exec(pay.invoice_payload || "");
           const an = /^ani:(\d+)$/.exec(pay.invoice_payload || "");
           const ri = /^rie:(12|24):(\d+|todas)$/.exec(pay.invoice_payload || "");
-          if (ri) game.acreditarRiego(from, charge, pay.total_amount, Number(ri[1]), ri[2] === "todas" ? "todas" : Number(ri[2]));
+          const ag = /^agu:(12|24)$/.exec(pay.invoice_payload || "");
+          if (ag) game.acreditarAgua(from, charge, pay.total_amount, Number(ag[1]));
+          else if (ri) game.acreditarRiego(from, charge, pay.total_amount, Number(ri[1]), ri[2] === "todas" ? "todas" : Number(ri[2]));
           else if (an) game.acreditarAnimal(from, charge, pay.total_amount, Number(an[1]));
           else if (sm) game.acreditarPago(from, charge, pay.total_amount, Number(sm[1]));
           else if (pay.invoice_payload === "semillas10") game.acreditarPago(from, charge, pay.total_amount, 0); // facturas viejas
@@ -986,6 +1007,16 @@ export function createServer(db = openDb(), game = createGame(db)) {
         }
         if (r === "avisos") return json(res, 200, game.configAvisos(id, name, { on: !!body.on }));
         if (r === "regar") return json(res, 200, game.regar(id, name, body));
+        if (r === "agua/comprar") return json(res, 200, game.comprarAgua(id, name, { hours: Number(body.hours) }));
+        if (r === "agua/comprar-stars") {
+          const hours = Number(body.hours), t = RULES.water[hours];
+          if (!t) throw badReq("Cantidad de horas inválida");
+          const link = await tg("createInvoiceLink", {
+            title: `Agua de ${hours} h`, description: `${hours / 12} agua${hours === 12 ? "" : "s"} para guardar y regar cuando quieras`,
+            payload: `agu:${hours}`, provider_token: "", currency: "XTR", prices: [{ label: `Agua de ${hours} h`, amount: t.stars }],
+          });
+          return json(res, 200, { link });
+        }
         if (r === "regar-stars") {
           const hours = Number(body.hours), plot = body.plot === "todas" ? "todas" : Number(body.plot);
           const n = game.puedeRegar(id, plot, hours);
