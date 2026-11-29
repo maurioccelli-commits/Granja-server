@@ -254,6 +254,7 @@ body.v-quest{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
 /* ---- misiones y ranking ---- */
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#0c2012;border-radius:13px;padding:4px;margin-top:10px}
 .seg button{background:transparent;color:var(--muted);border-radius:10px;padding:9px 0;font-weight:700;font-size:13.5px;font-family:var(--display)}
+.seg.s3{grid-template-columns:repeat(3,1fr)}
 .seg button.on{background:#2f6a3b;color:#fff;box-shadow:0 2px 0 #0c2a14}
 .racha{background:linear-gradient(135deg,#d9822b,#a3481a);border:1px solid #f0a35a;border-radius:18px;padding:14px;margin-top:10px;box-shadow:0 4px 0 #5a2a0c,inset 0 1px 0 #ffffff30}
 .racha h3{font-family:var(--display);font-size:20px;margin-bottom:2px}
@@ -356,17 +357,33 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 
 <!-- ============ PANTALLA: SEMILLAS (tienda) ============ -->
 <main id="viewShop" hidden>
-  <h2>Tienda de semillas</h2>
+  <div class="seg s3"><button id="shSegS" class="on">🌱 Semillas</button><button id="shSegA">🐔 Animales</button><button id="shSegW">💧 Agua</button></div>
+  <div id="shS">
+  <h2>Semillas</h2>
   <p class="note" style="margin-top:0">Cada planta tiene su propia semilla y su propio precio. Sembrar gasta 1 semilla de esa planta. Podés comprarlas con 🌾 o con ⭐ Stars (pack de <span id="packSize">10</span>).</p>
   <div id="shopList"></div>
 
   <h2>Videos</h2>
   <p class="note" style="margin-top:0">Cada video da <b id="vidQty">2</b> semillas de una planta al azar. Las más baratas salen más seguido:</p>
   <p class="note" id="vidOdds" style="margin-top:4px"></p>
+  <button class="btn gold" id="shVidS">📺 Ver video</button>
 
   <h2>Qué rinde cada semilla</h2>
   <div class="wrap"><table class="tbl" id="cropTable"></table></div>
   <p class="note">Cada cultivo se paga en 🌾 cosecha. “x” indica cuántas 🌾 recibís por cada 🌾 que gastás en la semilla, y “🌾/h” lo que rinde por hora de espera.</p>
+  </div>
+  <div id="shA" hidden>
+    <h2>Animales</h2>
+    <p class="note" style="margin-top:0">Los animales comen 🌾 y producen cosas que se venden por 🌾. Los comprás acá y los alimentás y recogés en el 🐔 Corral. Los normales se pagan con 🌾; la abeja dorada, con ⭐ Stars.</p>
+    <div id="shAList"></div>
+  </div>
+  <div id="shW" hidden>
+    <h2>Agua</h2>
+    <div class="box" style="text-align:center;padding:14px"><small style="color:var(--muted)">TU AGUA EN STOCK</small><div style="font-size:30px;font-weight:800;font-family:var(--display)">💧 <span id="shWStock">0</span></div><small id="shWSub" style="color:var(--muted)"></small></div>
+    <p class="note">Cada agua riega una parcela 12 h. Comprala acá y usala cuando quieras desde el botón “💧 Regar” de cada parcela. El cultivo solo crece mientras tiene agua.</p>
+    <div id="shWList"></div>
+    <button class="btn gold" id="shVidW" style="margin-top:8px">📺 Ver video</button>
+  </div>
 </main>
 
 <!-- ============ PANTALLA: CORRAL (animales) ============ -->
@@ -504,7 +521,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 
 <nav class="tabs">
   <button class="tab on" id="tFarm"><b>🌱</b>Granja</button>
-  <button class="tab" id="tShop"><b>🛒</b>Semillas</button>
+  <button class="tab" id="tShop"><b>🛒</b>Tienda</button>
   <button class="tab" id="tAni"><b>🐔</b>Corral</button>
   <button class="tab" id="tStake"><b>🔒</b>Staking</button>
   <button class="tab" id="tQuest"><b>🎯</b>Misiones</button>
@@ -831,11 +848,15 @@ function renderAni() {
         const r = c.getBoundingClientRect(), g = aniLive(i, Date.now() + offset).cash;
         if (await call("animal/recoger", { animal: i })) { fx(r, `+${num(g)} 🌾`); bump("harv"); }
       };
-      c.querySelector(".buy").onclick = () => d.stars ? comprarAnimalStars(i) : call("animal/comprar", { animal: i }).then((ok) => ok && toast(`¡Sumaste un animal al corral: ${d.name}! ${d.icon}`));
+      c.querySelector(".buy").onclick = () => comprarAnimal(i);
       list.appendChild(c);
     });
   }
   tickAni(Date.now() + offset, true);
+}
+function comprarAnimal(i) {
+  const d = S.animalDefs[i];
+  return d.stars ? comprarAnimalStars(i) : call("animal/comprar", { animal: i }).then((ok) => ok && toast(`¡Sumaste un animal al corral: ${d.name}! ${d.icon}`));
 }
 async function comprarAnimalStars(i) {
   try { openInvoice((await api("animal/comprar-stars", { animal: i })).link); } catch (e) { toast(e.message, true); }
@@ -984,6 +1005,58 @@ function renderShop() {
     t.innerHTML = "<tr><th>Planta</th><th>🌾 semilla</th><th>🌾 paga</th><th>x</th><th>Tiempo</th><th>🌾/h</th></tr>" +
       S.crops.map((c) => `<tr><td>${EMOJI[c.id]} ${c.name}</td><td>${num(c.price)}</td><td>${num(c.reward)}</td><td>${num(c.reward / c.price, 1)}</td><td>${c.hours} h</td><td>${num(c.reward / c.hours, 1)}</td></tr>`).join("");
   }
+}
+/* ---- tienda: pestañas Semillas / Animales / Agua ---- */
+let shTab = "s";
+function renderShopTabs() {
+  for (const [k, id] of [["s", "shS"], ["a", "shA"], ["w", "shW"]]) { $(id).hidden = shTab !== k; $("shSeg" + k.toUpperCase()).classList.toggle("on", shTab === k); }
+}
+["s", "a", "w"].forEach((k) => $("shSeg" + k.toUpperCase()).onclick = () => { shTab = k; renderShopTabs(); window.scrollTo(0, 0); });
+$("shVidS").onclick = () => verAnuncio("semillas");
+$("shVidW").onclick = () => verAnuncio("agua");
+function renderShopA() {
+  const list = $("shAList");
+  if (list.children.length !== S.animalDefs.length) {
+    list.innerHTML = "";
+    S.animalDefs.forEach((d, i) => {
+      const x = document.createElement("div"); x.className = "shopitem"; x.id = "sa" + i;
+      x.innerHTML = `<div class="si-e"></div><div class="si-m"><b>${d.name}</b><small class="a"></small><small>${d.icon} ${d.product}: ${fmtP(d.rate)}/h por animal · 🌾${fmtP(d.value)} c/u · come 🌾${fmtP(d.feed)} cada 12 h</small></div>
+        <div class="si-b"><button class="${d.stars ? "star" : ""}">${d.stars ? `+1<br>${num(d.stars)} ⭐` : `+1<br>🌾${num(d.price)}`}</button></div>`;
+      x.querySelector("button").onclick = () => comprarAnimal(i);
+      list.appendChild(x);
+    });
+  }
+  S.animalDefs.forEach((d, i) => {
+    const a = S.animals[i], x = $("sa" + i), lleno = a.n >= d.max;
+    if (!x.dataset.art) { x.dataset.art = 1; x.querySelector(".si-e").innerHTML = AART(i, true); }
+    x.querySelector(".a").textContent = `Tenés ${a.n} de ${d.max}`;
+    const b = x.querySelector("button");
+    b.classList.toggle("no", lleno || (!d.stars && S.harv < d.price));
+    if (lleno) b.innerHTML = "Máximo";
+  });
+}
+function renderShopW() {
+  const W = S.rules.water, a = S.ads;
+  $("shWStock").textContent = num(S.aguas);
+  $("shWSub").textContent = `${num(S.aguas * 12)} horas de riego guardadas`;
+  $("shVidW").style.display = a.enabled ? "" : "none";
+  $("shVidW").textContent = `📺 Ver video: +${S.rules.adWater} 💧 (quedan ${a.left})`;
+  $("shVidS").style.display = a.enabled ? "" : "none";
+  const list = $("shWList");
+  if (!list.children.length) {
+    [12, 24].forEach((h) => {
+      const x = document.createElement("div"); x.className = "shopitem"; x.id = "sw" + h;
+      x.innerHTML = `<div class="si-e">💧</div><div class="si-m"><b>Agua de ${h} h</b><small>${h / 12} agua${h === 12 ? "" : "s"} para tu stock</small></div>
+        <div class="si-b"><button class="b1">+${h / 12}<br>🌾${num(W[h].harv)}</button><button class="star">+${h / 12}<br>${num(W[h].stars)} ⭐</button></div>`;
+      x.querySelector(".b1").onclick = () => {
+        if (S.harv < W[h].harv) { toast(`Necesitás ${num(W[h].harv)} 🌾`, true); return buzz("heavy"); }
+        call("agua/comprar", { hours: h }).then((ok) => ok && toast(`+${h / 12} 💧 al stock`));
+      };
+      x.querySelector(".star").onclick = async () => { try { openInvoice((await api("agua/comprar-stars", { hours: h })).link); } catch (e) { toast(e.message, true); } };
+      list.appendChild(x);
+    });
+  }
+  [12, 24].forEach((h) => $("sw" + h).querySelector(".b1").classList.toggle("no", S.harv < W[h].harv));
 }
 async function comprarSemilla(crop, qty) {
   const c = S.crops[crop];
@@ -1148,6 +1221,9 @@ function render() {
   [["harv", S.harv], ["seed", totalSeeds()], ["stake", totalStake()]].forEach(([id, v]) => { const e = $(id); e.textContent = num(v); e.classList.toggle("sm", e.textContent.length >= 6); });
   renderFarm();
   renderShop();
+  renderShopA();
+  renderShopW();
+  renderShopTabs();
   renderAni();
   renderStake();
   renderQuest();
