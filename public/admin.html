@@ -57,16 +57,18 @@ async function det(id){const p=await api("jugador?id="+id);
  <div class="li"><span>🌾 Cosecha</span><b>${n(p.harv)}</b></div><div class="li"><span>💎 MGR</span><b>${n(p.mgr,4)}</b></div>
  <div class="li"><span>Parcelas</span><b>${p.plantadas} / ${p.parcelas}</b></div><div class="li"><span>Racha</span><b>${p.racha}</b></div>
  <div class="li"><span>Última actividad</span><b>${fecha(p.activo)}</b></div><div class="li"><span>Registro</span><b>${fecha(p.creado)}</b></div>
- <p class="mut" style="margin-top:8px">🌱 Semillas: ${sem}</p><p class="mut">🔒 Stakeadas: ${stk}</p><p class="mut">🐔 Animales (gallina, oveja, vaca, cerdo, abeja): ${p.animales.join(" / ")}</p>
+ <p class="mut" style="margin-top:8px">🌱 Semillas: ${sem}</p><p class="mut">🔒 Stakeadas: ${stk}</p><p class="mut">🐔 Animales: ${p.animalesInfo.map((d,i)=>esc(d.name)+" "+p.animales[i]).join(" · ")}</p><p class="mut">💧 Aguas en stock: ${p.aguas}</p>
  <p class="mut">⭐ Pagos: ${p.pagos.map((x)=>x.stars+"⭐ "+fecha(x.created)).join(" · ")||"ninguno"}</p>
  <h2>Dar o quitar</h2><div class="row"><input id="gh" type="number" placeholder="🌾 (negativo resta)"></div>
  <div class="row"><select id="gc">${p.cultivos.map((c,i)=>`<option value="${i}">${esc(c)}</option>`).join("")}</select><input id="gq" type="number" placeholder="Semillas (±)"></div>
+ <div class="row"><input id="gw" type="number" placeholder="💧 Aguas (±)"></div>
+ <div class="row"><select id="ga">${p.animalesInfo.map((d,i)=>`<option value="${i}">${esc(d.name)} (máx. ${d.max})</option>`).join("")}</select><input id="gaq" type="number" placeholder="Animales (±)"></div>
  <div class="row"><input id="gn" placeholder="Motivo (opcional)"></div><div class="row"><button class="g" onclick="dar(${p.id})">Aplicar</button></div>
  <h2>Cuenta</h2><div class="row"><button class="${p.suspendido?"":"r"}" onclick="susp(${p.id},${!p.suspendido})">${p.suspendido?"Reactivar cuenta":"Suspender cuenta"}</button></div></div>`;
  $("pdet").scrollIntoView({behavior:"smooth"})}
-async function dar(id){const harv=Number($("gh").value)||0,qty=Number($("gq").value)||0;if(!harv&&!qty)return alert("Escribí una cantidad");
+async function dar(id){const harv=Number($("gh").value)||0,qty=Number($("gq").value)||0,aguas=Number($("gw").value)||0,aqty=Number($("gaq").value)||0;if(!harv&&!qty&&!aguas&&!aqty)return alert("Escribí una cantidad");
  if(!confirm("¿Aplicar el cambio al jugador #"+id+"?"))return;
- try{await api("dar",{id,harv,crop:Number($("gc").value),qty,nota:$("gn").value});alert("Listo");det(id)}catch(e){alert(e.message)}}
+ try{await api("dar",{id,harv,crop:Number($("gc").value),qty,aguas,animal:Number($("ga").value),aqty,nota:$("gn").value});alert("Listo");det(id)}catch(e){alert(e.message)}}
 async function susp(id,v){if(!confirm(v?"¿Suspender esta cuenta? No podrá jugar.":"¿Reactivar la cuenta?"))return;await api("suspender",{id,suspender:v});det(id);lista()}
 async function mgr(){const m=await api("mgr/pendientes");
  $("p-mgr").innerHTML=`<h2>Wallets pendientes</h2>${m.wallets.map((w)=>`<div class="card"><b>Jugador #${w.player_id}</b><br><code>${esc(w.address)}</code><div class="row"><button onclick="wal(${w.player_id},'approved')">Aprobar</button><button class="r" onclick="wal(${w.player_id},'rejected')">Rechazar</button></div></div>`).join("")||'<p class="mut">Ninguna.</p>'}

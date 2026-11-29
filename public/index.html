@@ -254,6 +254,18 @@ body.v-quest{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
 /* ---- misiones y ranking ---- */
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#0c2012;border-radius:13px;padding:4px;margin-top:10px}
 .seg button{background:transparent;color:var(--muted);border-radius:10px;padding:9px 0;font-weight:700;font-size:13.5px;font-family:var(--display)}
+.opt3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.opt3 button{padding:11px 4px;line-height:1.3}
+.opt2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.opt2 button{padding:11px 4px}
+.fmrow{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:13px;padding:8px 10px;margin-bottom:6px}
+.fmrow b{font-size:13.5px}.fmrow small{display:block;color:var(--muted);font-size:11.5px}
+.fmrow .bs{display:flex;gap:5px}
+.fmrow .bs button{background:var(--leaf);color:#0d2a12;font-weight:700;font-size:12px;border-radius:9px;padding:7px 8px;min-width:36px}
+.fmrow .bs button.on{background:var(--gold);color:#3b2a00}
+.fmrow .bs button.no{background:#ffffff24;color:#ffffff88}
+.fmrow.sel{border-color:var(--gold);box-shadow:0 0 0 2px #ffd54f33}
+.fmwarn{background:#7a2a20;border:1px solid #d9604f;border-radius:12px;padding:8px 11px;margin:6px 0;font-size:13px}
 .seg.s3{grid-template-columns:repeat(3,1fr)}
 .seg button.on{background:#2f6a3b;color:#fff;box-shadow:0 2px 0 #0c2a14}
 .racha{background:linear-gradient(135deg,#d9822b,#a3481a);border:1px solid #f0a35a;border-radius:18px;padding:14px;margin-top:10px;box-shadow:0 4px 0 #5a2a0c,inset 0 1px 0 #ffffff30}
@@ -343,7 +355,8 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <button class="btn" id="bWaterAll" hidden style="margin:2px 0 8px"></button>
   <div class="grid" id="grid"></div>
   <p class="note">💧 El cultivo solo crece mientras la parcela tiene agua; sin agua se frena (no se pierde nada). Las parcelas nuevas vienen con un poco de agua. A veces, al sembrar, sale una ✨ cosecha doble.</p>
-  <button class="btn ghost" id="bAvisos" style="margin-top:4px"></button>
+  <button class="btn gold" id="bFarmer" style="margin-top:4px"></button>
+  <button class="btn ghost" id="bAvisos" style="margin-top:8px"></button>
   <p class="note" style="margin-top:6px">El bot te escribe por Telegram cuando un cultivo está listo o se termina el agua (no de 23 a 8 h). Para recibirlos tenés que haber iniciado el bot (/start).</p>
 </main>
 
@@ -356,6 +369,27 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 </div>
 
 <!-- ============ PANTALLA: SEMILLAS (tienda) ============ -->
+<main id="viewFarmer" hidden>
+  <button class="btn ghost" id="fmBack">← Volver a la granja</button>
+  <div class="box" style="text-align:center;padding:14px;margin-top:10px">
+    <div style="font-size:44px;line-height:1">🧑‍🌾</div>
+    <h2 style="margin:4px 0 2px">Granjero premium</h2>
+    <p id="fmStatus" class="note" style="margin:0 0 8px"></p>
+    <button class="btn gold" id="fmTrial" hidden></button>
+  </div>
+  <h2>Alquilarlo</h2>
+  <div class="opt3" id="fmPlans"></div>
+  <p class="note">Trabaja aunque no estés: al abrir el juego vas a ver todo lo que hizo. Si se vence, no hace nada más; las semillas que le dejaste las podés recuperar.</p>
+  <h2>Qué hace</h2>
+  <div class="opt2" id="fmOn"></div>
+  <p class="note">Siembra con las semillas de <b>su propio stock</b> (las que le pasás abajo), riega con tus 💧 aguas y alimenta a los animales con tu 🌾. No regala nada: si falta algo, esa tarea se frena.</p>
+  <div id="fmWarn"></div>
+  <h2>Semillas del granjero</h2>
+  <p class="note" style="margin-top:0">Elegí qué planta siembra (✅) y pasale semillas de tu stock. Con “↩” se las sacás de vuelta.</p>
+  <div id="fmSeeds"></div>
+  <h2>Su trabajo</h2>
+  <div class="box" id="fmCnt" style="text-align:center;padding:12px"></div>
+</main>
 <main id="viewShop" hidden>
   <div class="seg s3"><button id="shSegS" class="on">🌱 Semillas</button><button id="shSegA">🐔 Animales</button><button id="shSegW">💧 Agua</button></div>
   <div id="shS">
@@ -926,7 +960,7 @@ function renderFarm() {
   ab.innerHTML = `<span>📺</span>Video +${a.reward} 🌱<small>planta al azar · quedan ${a.left}</small>`;
   const aw = $("adbtnW");
   aw.style.display = a.enabled ? "" : "none";
-  aw.innerHTML = `<span>📺</span>Video +${S.rules.adWater} 💧<small>tenés ${S.aguas} agua${S.aguas === 1 ? "" : "s"}</small>`;
+  aw.innerHTML = `<span>📺</span>Video +${S.rules.adWater} 💧<small>quedan ${a.left}</small>`;
   $("dockRow").style.gridTemplateColumns = `repeat(${a.enabled ? 3 : 1},1fr)`;
   renderCrops("crops", sel, (id) => { sel = id; render(); },
     (c) => `${c.hours} h · paga 🌾${num(c.reward)}<br><span class="own ${own(c.id) < 1 ? "zero" : ""}">🌱 ${own(c.id)}</span>`);
@@ -1006,6 +1040,37 @@ function renderShop() {
       S.crops.map((c) => `<tr><td>${EMOJI[c.id]} ${c.name}</td><td>${num(c.price)}</td><td>${num(c.reward)}</td><td>${num(c.reward / c.price, 1)}</td><td>${c.hours} h</td><td>${num(c.reward / c.hours, 1)}</td></tr>`).join("");
   }
 }
+/* ---- granjero premium ---- */
+const fmLeft = (nowMs) => Math.max(0, S.farmer.until - nowMs);
+$("bFarmer").onclick = () => { show("farmer"); window.scrollTo(0, 0); };
+$("fmBack").onclick = () => show("farm");
+$("fmTrial").onclick = () => call("granjero/prueba").then((ok) => ok && toast(`🧑‍🌾 ¡Granjero activo por ${S.farmer.trialDays} días!`));
+function renderFarmer() {
+  const F = S.farmer, now = Date.now() + offset;
+  $("bFarmer").textContent = F.active ? `🧑‍🌾 Granjero activo · quedan ${fmt(fmLeft(now))}` : F.trialAvailable ? `🧑‍🌾 Granjero premium · ¡probalo gratis ${F.trialDays} días!` : "🧑‍🌾 Granjero premium · alquilar";
+  $("fmTrial").hidden = !F.trialAvailable;
+  $("fmTrial").textContent = `🎁 Probar gratis ${F.trialDays} días`;
+  $("fmStatus").textContent = F.active ? `Activo · quedan ${fmt(fmLeft(now))}` : F.until ? "Vencido: ya no trabaja" : "Todavía no lo contrataste";
+  $("fmPlans").innerHTML = Object.entries(F.plans).map(([d, st]) => `<button class="btn gold" data-d="${d}">${d} días<br>${num(st)} ⭐</button>`).join("");
+  $("fmPlans").querySelectorAll("button").forEach((b) => b.onclick = async () => { try { openInvoice((await api("granjero/alquilar", { days: +b.dataset.d })).link); } catch (e) { toast(e.message, true); } });
+  const T = [["pl", "🌱 Sembrar"], ["co", "🌾 Cosechar"], ["re", "💧 Regar"], ["al", "🐔 Alimentar"]];
+  $("fmOn").innerHTML = T.map(([k, t]) => `<button class="btn ${F.on[k] ? "" : "ghost"}" data-k="${k}">${t} ${F.on[k] ? "✅" : "⏸"}</button>`).join("");
+  $("fmOn").querySelectorAll("button").forEach((b) => b.onclick = () => call("granjero/config", { on: { [b.dataset.k]: !F.on[b.dataset.k] } }));
+  $("fmWarn").innerHTML = F.avisos.map((a) => `<div class="fmwarn">⚠️ ${a}</div>`).join("");
+  $("fmSeeds").innerHTML = S.crops.map((c) => `<div class="fmrow ${F.crop === c.id ? "sel" : ""}" data-c="${c.id}">
+      <div><b>${EMOJI[c.id]} ${c.name}</b><small>Tuyas: ${own(c.id)} · Del granjero: ${num(F.sd[c.id])}</small></div>
+      <div class="bs"><button class="pick ${F.crop === c.id ? "on" : ""}">${F.crop === c.id ? "✅" : "Elegir"}</button><button class="a1 ${own(c.id) < 1 ? "no" : ""}">+1</button><button class="a10 ${own(c.id) < 1 ? "no" : ""}">+10</button><button class="back ${F.sd[c.id] < 1 ? "no" : ""}">↩</button></div></div>`).join("");
+  $("fmSeeds").querySelectorAll(".fmrow").forEach((r) => {
+    const c = +r.dataset.c;
+    r.querySelector(".pick").onclick = () => call("granjero/config", { crop: c });
+    const dar = (q) => { const n = Math.min(q, own(c)); if (n < 1) return toast(`No tenés semillas de ${S.crops[c].name}`, true); call("granjero/semillas", { crop: c, qty: n }); };
+    r.querySelector(".a1").onclick = () => dar(1);
+    r.querySelector(".a10").onclick = () => dar(10);
+    r.querySelector(".back").onclick = () => { if (F.sd[c] < 1) return toast("El granjero no tiene de esas", true); call("granjero/semillas", { crop: c, qty: -F.sd[c] }); };
+  });
+  $("fmCnt").innerHTML = `🌾 Cosechó <b>${F.cnt.co}</b> · 🌱 Sembró <b>${F.cnt.si}</b><br>💧 Regó <b>${F.cnt.re}</b> · 🐔 Alimentó <b>${F.cnt.al}</b> veces`;
+}
+
 /* ---- tienda: pestañas Semillas / Animales / Agua ---- */
 let shTab = "s";
 function renderShopTabs() {
@@ -1224,6 +1289,7 @@ function render() {
   renderShopA();
   renderShopW();
   renderShopTabs();
+  renderFarmer();
   renderAni();
   renderStake();
   renderQuest();
@@ -1237,6 +1303,7 @@ function tick() {
   $("seed").textContent = num(totalSeeds());
   if (view === "stake") tickStake(now);
   if (view === "ani") tickAni(now);
+  if (S.farmer.active) { const l = fmLeft(now); $("bFarmer").textContent = l > 0 ? `🧑‍🌾 Granjero activo · quedan ${fmt(l)}` : "🧑‍🌾 Granjero premium · alquilar"; if (view === "farmer") $("fmStatus").textContent = `Activo · quedan ${fmt(l)}`; }
   if (S.events?.some((e) => e.status === "active")) renderEventos(now);
   if (view === "quest") { $("qEnds").textContent = `Se renuevan en ${fmt(S.daily.endsIn - (now - S.now))}`; if (R && qTab === "r") $("rInfo").textContent = $("rInfo").textContent.replace(/Cierra en [^.]*\./, `Cierra en ${fmt(R.weekEnds - now)}.`); }
   if (view === "farm") { const secas = sinAguaIdx(now); $("bWaterAll").hidden = !secas.length; $("bWaterAll").textContent = `💧 Regar las ${secas.length} parcela${secas.length === 1 ? "" : "s"} sin agua`; }
@@ -1255,7 +1322,7 @@ function tick() {
 }
 
 /* ---- pestañas ---- */
-const VIEWS = { farm: ["viewFarm", "tFarm"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], mgr: ["viewMgr", "tMgr"] };
+const VIEWS = { farm: ["viewFarm", "tFarm"], farmer: ["viewFarmer", "tFarm"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], mgr: ["viewMgr", "tMgr"] };
 function show(v) {
   view = v;
   for (const [k, [m, t]] of Object.entries(VIEWS)) { $(m).hidden = k !== v; $(t).classList.toggle("on", k === v); }
@@ -1264,6 +1331,7 @@ function show(v) {
   $("toast").style.bottom = v === "farm" ? "" : "calc(76px + env(safe-area-inset-bottom))";
   window.scrollTo(0, 0); buzz("light");
   if (S) render();
+  if (v === "farmer") $("tFarm").classList.add("on");
   if (v === "mgr") loadMgr();
   if (v === "quest" && qTab === "r") loadRanking();
 }
