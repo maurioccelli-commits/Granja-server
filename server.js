@@ -64,7 +64,8 @@ export const RULES = {
   maxPlots: 25, plotBaseCost: 500, packSize: 10, startSeeds: Number(ENV.START_SEEDS || 10), startPlots: 3, accelHours: 1,
   doubleChance: 0.05,                                  // probabilidad de cosecha doble, se decide al sembrar
   // Riego: el cultivo solo crece mientras la parcela tiene agua. Precio por parcela en 🌾 o ⭐; el agua acumulada tiene tope
-  water: { 12: { harv: 20, stars: 1 }, 24: { harv: 35, stars: 2 } },
+  water: { 12: { harv: 15, stars: 1 }, 24: { harv: 25, stars: 2 } },
+  adWater: 2,                                          // aguas (de 12 h cada una) que da un video; se gastan al regar
   maxWaterH: 24, startWaterH: 24, newPlotWaterH: 12,   // agua gratis de las parcelas iniciales y de cada parcela nueva
 };
 const HOUR = 3600e3;
@@ -139,7 +140,7 @@ export function openDb(file = CFG.dbPath) {
     CREATE INDEX IF NOT EXISTS ad_log_player ON ad_log(player_id, ts);
   `);
   // Migraciones para bases ya creadas
-  for (const col of ["stake_earned REAL NOT NULL DEFAULT 0", "seeds TEXT", "stakes TEXT", "earned TEXT", "collect_t INTEGER NOT NULL DEFAULT 0", "animals TEXT", "collects TEXT", "extra TEXT", "banned INTEGER NOT NULL DEFAULT 0"]) {
+  for (const col of ["stake_earned REAL NOT NULL DEFAULT 0", "seeds TEXT", "stakes TEXT", "earned TEXT", "collect_t INTEGER NOT NULL DEFAULT 0", "animals TEXT", "collects TEXT", "extra TEXT", "banned INTEGER NOT NULL DEFAULT 0", "nt_at INTEGER NOT NULL DEFAULT 0"]) {
     try { db.exec(`ALTER TABLE players ADD COLUMN ${col}`); } catch { /* ya existe */ }
   }
   try { db.exec("ALTER TABLE players ADD COLUMN mgr_balance REAL NOT NULL DEFAULT 0"); } catch { /* ya existe */ }
@@ -236,8 +237,8 @@ export function createGame(db, now = () => Date.now(), rng = Math.random) {
     const cl = zeros(); if (r.collects) JSON.parse(r.collects).forEach((x, i) => { if (i < N) cl[i] = x; }); else if (r.collect_t > 0) cl.fill(r.collect_t);
     return { ...r, collects: cl, plots: JSON.parse(r.plots), seeds: JSON.parse(r.seeds), stakes: JSON.parse(r.stakes), earned: JSON.parse(r.earned), animals: an, extra: r.extra ? JSON.parse(r.extra) : {} };
   };
-  const put = (p) => db.prepare("UPDATE players SET name=?,harv=?,stake_t=?,plots=?,seeds=?,stakes=?,earned=?,collects=?,animals=?,extra=? WHERE id=?")
-    .run(p.name, p.harv, p.stake_t, JSON.stringify(p.plots), JSON.stringify(p.seeds), JSON.stringify(p.stakes), JSON.stringify(p.earned), JSON.stringify(p.collects), JSON.stringify(p.animals), JSON.stringify(p.extra || {}), p.id);
+  const put = (p) => db.prepare("UPDATE players SET name=?,harv=?,stake_t=?,plots=?,seeds=?,stakes=?,earned=?,collects=?,animals=?,extra=?,nt_at=? WHERE id=?")
+    .run(p.name, p.harv, p.stake_t, JSON.stringify(p.plots), JSON.stringify(p.seeds), JSON.stringify(p.stakes), JSON.stringify(p.earned), JSON.stringify(p.collects), JSON.stringify(p.animals), JSON.stringify(p.extra || {}), proximoAviso(p), p.id);
   // Cobrar intereses: cada planta tiene su propio enfriamiento de CFG.stakeCooldownH horas
   const falta = (p, c) => (CFG.stakeCooldownH > 0 && p.collects[c] > 0) ? Math.max(0, p.collects[c] + CFG.stakeCooldownH * HOUR - now()) : 0;
   const cooldown = (p, c) => {
@@ -314,6 +315,33 @@ export function createGame(db, now = () => Date.now(), rng = Math.random) {
   };
   const creciendo = (s) => !!s && s.rem > 0;
   const sinAgua = (p) => p.plots.map((s, i) => (creciendo(s) && aguaHasta(p, i) <= now() ? i : -1)).filter((i) => i >= 0);
+  // ---- Avisos por Telegram: cultivo listo / se terminó el agua ----
+  // Eventos futuros de las parcelas, proyectados desde el último cálculo guardado (s.lt)
+  const eventosPlots = (p) => {
+    const out = [];
+    p.plots.forEach((s, i) => {
+      if (!creciendo(s) || s.lt === undefined) return;
+      const w = aguaHasta(p, i), seca = Math.max(0, w - s.lt);
+      if (seca >= s.rem) out.push({ t: s.lt + s.rem, k: "listo", i });
+      else if (seca > 0) out.push({ t: w, k: "agua", i });
+    });
+    return out;
+  };
+  // Sin avisos de 23:00 a 08:00 (hora de Argentina): se juntan y salen a las 8
+  const fueraDeSilencio = (t) => {
+    const hora = (((t - TZ_OFFSET) % (24 * HOUR)) + 24 * HOUR) % (24 * HOUR) / HOUR, inicio = dayOf(t) * 24 * HOUR + TZ_OFFSET;
+    return hora < 8 ? inicio + 8 * HOUR : hora >= 23 ? inicio + 32 * HOUR : t;
+  };
+  function proximoAviso(p) {
+    if (p.banned || p.extra.noav) return 0;
+    const fut = eventosPlots(p).filter((e) => e.t > (p.extra.nl || 0));
+    return fut.length ? fueraDeSilencio(Math.min(...fut.map((e) => e.t))) : 0;
+  }
+  const textoAviso = (p, ev) => {
+    const lis = ev.filter((e) => e.k === "listo"), sec = ev.filter((e) => e.k === "agua");
+    const nom = (l) => { const c = {}; l.forEach((e) => { const n = CROPS[p.plots[e.i].c].name; c[n] = (c[n] || 0) + 1; }); return Object.entries(c).map(([n, k]) => (k > 1 ? `${n} ×${k}` : n)).join(", "); };
+    return [lis.length ? `🌾 ¡Tu cosecha está lista! (${nom(lis)})` : "", sec.length ? `💧 Se terminó el agua en ${sec.length === 1 ? "1 parcela" : sec.length + " parcelas"} (${nom(sec)}): el cultivo está frenado.` : ""].filter(Boolean).join("\n");
+  };
   let cacheStk = { t: 0, rows: [] };
   const ensure = (id, name) => {
     if (!get(id)) {
@@ -359,6 +387,7 @@ export function createGame(db, now = () => Date.now(), rng = Math.random) {
       lastAd: la && now() - la.ts < 10 * 60e3 ? la : null,
       ads: { enabled: !!CFG.adsBlockId, blockId: CFG.adsBlockId, reward: CFG.adReward, accelMin: CFG.adAccelMin, left: a.left, leftHour: a.leftHour, leftDay: a.leftDay, cooldown: a.cool },
       accel: { stars: CFG.accelStars, hours: RULES.accelHours },
+      avisos: !p.extra.noav, aguas: p.extra.ag || 0,
       daily: dailyView(p),
       events: eventosPublicos().map((e) => ({ id: e.id, type: e.type, title: e.title, desc: e.desc, status: e.status, endsIn: e.endsIn, remaining: e.remaining })),
       racha: { streak: p.extra.st || 1, day: (((p.extra.st || 1) - 1) % 7) + 1, ready: p.extra.rc !== dayOf(now()), rewards: STREAK },
@@ -372,7 +401,7 @@ export function createGame(db, now = () => Date.now(), rng = Math.random) {
       const p = ensure(id, name);
       if (p.banned && !admin) fail("Tu cuenta está suspendida");
       if (name && name !== p.name && !admin) p.name = name;
-      accrue(p); roll(p); fn(p); put(p); db.exec("COMMIT"); return view(p); }
+      accrue(p); roll(p); fn(p); p.extra.nl = now(); put(p); db.exec("COMMIT"); return view(p); }
     catch (e) { db.exec("ROLLBACK"); throw e; }
   };
   const crop = (c) => { if (!Number.isInteger(c) || c < 0 || c >= N) fail("Planta inválida"); return CROPS[c]; };
@@ -478,7 +507,7 @@ export function createGame(db, now = () => Date.now(), rng = Math.random) {
       };
     },
     // ---- Riego: con 🌾 (una parcela o todas las que están sin agua) o con ⭐ (ver puedeRegar / acreditarRiego) ----
-    regar: (id, name, { plot, hours }) => act(id, name, (p) => {
+    regar: (id, name, { plot, hours, via }) => act(id, name, (p) => {
       const tarifa = RULES.water[hours]; if (!tarifa) fail("Cantidad de horas inválida");
       let lista;
       if (plot === "todas") { lista = sinAgua(p); if (!lista.length) fail("No hay parcelas sin agua"); }
@@ -489,9 +518,16 @@ export function createGame(db, now = () => Date.now(), rng = Math.random) {
         if (resta + hours * HOUR > RULES.maxWaterH * HOUR + 1) fail(`Ya tiene agua para ${Math.floor(resta / HOUR * 10) / 10} h. El máximo es ${RULES.maxWaterH} h`);
         lista = [plot];
       }
-      const costo = tarifa.harv * lista.length;
-      if (p.harv < costo) fail(`Necesitás ${costo} 🌾 para regar ${lista.length === 1 ? "la parcela" : lista.length + " parcelas"}`);
-      p.harv -= costo; for (const i of lista) regarUna(p, i, hours);
+      if (via === "aguas") { // con las aguas que dan los videos: cada una vale 12 h
+        const cant = lista.length * (hours / 12), tengo = p.extra.ag || 0;
+        if (tengo < cant) fail(`Necesitás ${cant} agua${cant === 1 ? "" : "s"} y tenés ${tengo}. Mirá un video para conseguir más`);
+        p.extra.ag = tengo - cant;
+      } else {
+        const costo = tarifa.harv * lista.length;
+        if (p.harv < costo) fail(`Necesitás ${costo} 🌾 para regar ${lista.length === 1 ? "la parcela" : lista.length + " parcelas"}`);
+        p.harv -= costo;
+      }
+      for (const i of lista) regarUna(p, i, hours);
     }),
     // Cantidad de parcelas que se pueden regar ahora (0 = nada para regar)
     puedeRegar: (id, plot, hours) => {
@@ -519,7 +555,7 @@ export function createGame(db, now = () => Date.now(), rng = Math.random) {
     // ---- Video con recompensa ----
     // Revisa límites (y que la parcela esté creciendo si el video es para acelerar), sin acreditar
     anuncioPermitido: (id, name, { tipo, plot } = {}) => act(id, name, (p) => {
-      if (tipo !== "semillas" && tipo !== "acelerar") fail("Tipo de video inválido");
+      if (tipo !== "semillas" && tipo !== "acelerar" && tipo !== "agua") fail("Tipo de video inválido");
       adCheck(id);
       if (tipo === "acelerar") {
         const sl = Number.isInteger(plot) ? p.plots[plot] : null;
@@ -533,6 +569,9 @@ export function createGame(db, now = () => Date.now(), rng = Math.random) {
         const c = elegirPlantaVideo(rng());
         p.seeds[c] += CFG.adReward;
         lastAd.set(id, { crop: c, qty: CFG.adReward, ts: now() });
+      } else if (tipo === "agua") {
+        p.extra.ag = (p.extra.ag || 0) + RULES.adWater;
+        lastAd.set(id, { agua: RULES.adWater, ts: now() });
       } else if (tipo === "acelerar") {
         const sl = Number.isInteger(plot) ? p.plots[plot] : null;
         if (!creciendo(sl)) fail("Esa parcela ya no tiene un cultivo creciendo");
@@ -540,6 +579,24 @@ export function createGame(db, now = () => Date.now(), rng = Math.random) {
       } else fail("Tipo de video inválido");
       db.prepare("INSERT INTO ad_log VALUES (?,?)").run(id, now()); track(p, "video");
     }),
+    // Jugadores a los que hay que avisar ahora. Se marca como avisado antes de enviar (si falla el envío, no se repite)
+    avisosPendientes: () => {
+      const t = now(), out = [];
+      for (const r of db.prepare("SELECT id FROM players WHERE nt_at>0 AND nt_at<=? AND banned=0 LIMIT 300").all(t)) {
+        db.exec("BEGIN IMMEDIATE");
+        try {
+          const p = get(r.id), nl = p.extra.nl || 0;
+          const ev = p.extra.noav ? [] : eventosPlots(p).filter((e) => e.t > nl && e.t <= t);
+          if (ev.length) out.push({ id: p.id, text: textoAviso(p, ev) });
+          p.extra.nl = t;
+          db.prepare("UPDATE players SET extra=?,nt_at=? WHERE id=?").run(JSON.stringify(p.extra), proximoAviso(p), p.id);
+          db.exec("COMMIT");
+        } catch (e) { db.exec("ROLLBACK"); throw e; }
+      }
+      return out;
+    },
+    apagarAvisos: (id) => { const p = get(id); if (p) { p.extra.noav = true; db.prepare("UPDATE players SET extra=?,nt_at=0 WHERE id=?").run(JSON.stringify(p.extra), id); } },
+    configAvisos: (id, name, { on }) => act(id, name, (p) => { if (on) delete p.extra.noav; else p.extra.noav = true; }),
     // ---- Eventos (consola) ----
     // Devuelve los parámetros del evento activo de ese tipo (o null): sirve para que cada tipo futuro aplique su efecto
     eventoActivo: (type) => { evSync(); const e = db.prepare("SELECT * FROM events WHERE status='active' AND type=? ORDER BY id DESC LIMIT 1").get(type); return e ? evRow(e) : null; },
@@ -769,6 +826,25 @@ async function tg(method, body) {
 // ---- HTTP ----
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".png": "image/png", ".webmanifest": "application/manifest+json", ".json": "application/json" };
 
+// Cada minuto revisa a quién avisar y le escribe por el bot (si el jugador bloqueó el bot, se le apagan los avisos)
+export function iniciarAvisos(game, enviar = (id, text) => tg("sendMessage", {
+  chat_id: id, text, ...(CFG.publicUrl ? { reply_markup: { inline_keyboard: [[{ text: "🌱 Abrir mi granja", web_app: { url: CFG.publicUrl } }]] } } : {}),
+})) {
+  let corriendo = false;
+  const vuelta = async () => {
+    if (corriendo) return; corriendo = true;
+    try {
+      for (const a of game.avisosPendientes()) {
+        try { await enviar(a.id, a.text); }
+        catch (e) { if (/blocked|chat not found|deactivated|forbidden/i.test(e.message)) game.apagarAvisos(a.id); else console.error("Aviso:", e.message); }
+        await new Promise((r) => setTimeout(r, 60));
+      }
+    } catch (e) { console.error("Avisos:", e); } finally { corriendo = false; }
+  };
+  const h = setInterval(vuelta, 60e3); h.unref?.();
+  return vuelta;
+}
+
 export function createServer(db = openDb(), game = createGame(db)) {
   const json = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
   const readBody = (req) => new Promise((ok, no) => {
@@ -908,6 +984,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
           });
           return json(res, 200, { link });
         }
+        if (r === "avisos") return json(res, 200, game.configAvisos(id, name, { on: !!body.on }));
         if (r === "regar") return json(res, 200, game.regar(id, name, body));
         if (r === "regar-stars") {
           const hours = Number(body.hours), plot = body.plot === "todas" ? "todas" : Number(body.plot);
@@ -1015,8 +1092,10 @@ export function createServer(db = openDb(), game = createGame(db)) {
 // ---- Arranque ----
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (!CFG.botToken && !CFG.dev) { console.error("Falta BOT_TOKEN en .env"); process.exit(1); }
-  createServer().listen(CFG.port, async () => {
+  const db = openDb(), game = createGame(db);
+  createServer(db, game).listen(CFG.port, async () => {
     console.log(`Granja escuchando en el puerto ${CFG.port}${CFG.dev ? " (MODO DEV)" : ""}`);
+    if (CFG.botToken) { iniciarAvisos(game); console.log("Avisos por Telegram activados"); }
     if (CFG.botToken && CFG.publicUrl && CFG.webhookSecret) {
       try {
         await tg("setWebhook", { url: `${CFG.publicUrl}/telegram/webhook`, secret_token: CFG.webhookSecret, allowed_updates: ["message", "pre_checkout_query"] });
