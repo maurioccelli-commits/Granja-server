@@ -792,7 +792,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       return {
         id: p.id, name: p.name, creado: p.created, activo: p.stake_t, suspendido: !!p.banned, harv: Math.floor(p.harv), mgr: p.mgr_balance,
         semillas: p.seeds.map((x) => Math.floor(x + 1e-9)), stakes: p.stakes, ganancia: p.earned.map((x) => Math.round(x * 1e4) / 1e4),
-        parcelas: p.plots.length, plantadas: p.plots.filter(Boolean).length, animales: p.animals.map((a) => a.n), animalesInfo: ANIMALS.map((d) => ({ name: d.name, max: d.max })), aguas: p.extra.ag || 0, racha: p.extra.st || 0, pagos,
+        parcelas: p.plots.length, plantadas: p.plots.filter(Boolean).length, animales: p.animals.map((a) => a.n), animalesInfo: ANIMALS.map((d) => ({ name: d.name, max: d.max })), aguas: p.extra.ag || 0, granjero: { activo: fmActivo(p), hasta: (p.extra.fm && p.extra.fm.until) || 0 }, racha: p.extra.st || 0, pagos,
         cultivos: CROPS.map((c) => c.name),
       };
     },
@@ -818,6 +818,25 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       }, true);
       const det = [harv ? `${harv} 🌾` : "", qty ? `${qty} × ${CROPS[c].name}` : "", aguas ? `${aguas} 💧` : "", aqty ? `${aqty} × ${ANIMALS[animal].name}` : ""].filter(Boolean).join(" · ");
       db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(now(), "dar", id, `${det} ${String(nota).slice(0, 80)}`.trim());
+      return true;
+    },
+    // Granjero premium desde la consola: dias > 0 suma (si estaba vencido, cuenta desde hoy), dias < 0 resta, quitar = termina ya
+    adminGranjero: (id, { dias = 0, quitar = false } = {}) => {
+      if (!get(id)) fail("Jugador no encontrado");
+      if (!quitar && (!Number.isFinite(dias) || dias === 0 || Math.abs(dias) > 3650)) fail("Indicá una cantidad de días (máximo 3650)");
+      let det = "";
+      act(id, "", (p) => {
+        const f = p.extra.fm || (p.extra.fm = fmNuevo(now()));
+        if (quitar || dias < 0) {
+          if (f.until <= now()) fail("El jugador no tiene el granjero activo");
+          f.until = quitar ? now() : Math.max(now(), f.until + dias * 24 * HOUR); f.lt = Math.min(f.lt, f.until);
+          det = quitar ? "quitar granjero" : `${dias} días de granjero`;
+        } else {
+          if (f.until <= now()) { f.until = now(); f.lt = now(); }
+          f.until += dias * 24 * HOUR; det = `+${dias} días de granjero`;
+        }
+      }, true);
+      db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(now(), "granjero", id, det);
       return true;
     },
     adminSuspender: (id, suspender) => {
@@ -1208,6 +1227,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (req.method === "POST" && url.pathname === "/admin/evento") { const b = await readBody(req); return json(res, 200, { ok: true, id: game.adminEventoCrear({ ...b, durationH: Number(b.durationH) }) }); }
         if (req.method === "POST" && url.pathname === "/admin/evento/accion") { const b = await readBody(req); game.adminEventoAccion(Number(b.id), String(b.accion)); return json(res, 200, { ok: true }); }
         if (req.method === "POST" && url.pathname === "/admin/dar") { const b = await readBody(req); game.adminDar(Number(b.id), b); return json(res, 200, { ok: true }); }
+        if (req.method === "POST" && url.pathname === "/admin/granjero") { const b = await readBody(req); game.adminGranjero(Number(b.id), { dias: Number(b.dias), quitar: !!b.quitar }); return json(res, 200, { ok: true }); }
         if (req.method === "POST" && url.pathname === "/admin/suspender") { const b = await readBody(req); game.adminSuspender(Number(b.id), !!b.suspender); return json(res, 200, { ok: true }); }
         // Consultar wallets y retiros pendientes
         if (req.method === "GET" && url.pathname === "/admin/mgr/pendientes") {
