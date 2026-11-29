@@ -33,3 +33,21 @@ Sin dependencias: solo necesita **Node 22.5 o superior**. No hay `npm install`.
 ## Antes de tener usuarios reales
 - Las semillas valen `STARS_PRICE` Stars por 10 (50 por defecto): ajustalo.
 - Si va a haber premios en dinero real, consultá reglas de Telegram y la ley de tu país.
+
+## Video con recompensa y acelerador
+- **Acelerador:** el jugador paga `ACCEL_STARS` Stars y a un cultivo en crecimiento se le restan 1 hora. Se valida antes de cobrar (si el cultivo ya terminó, Telegram rechaza el pago) y un mismo pago no se aplica dos veces.
+- **Videos con recompensa (Adsgram):** dos botones independientes. Uno da `AD_REWARD` semillas (2) y el otro adelanta `AD_ACCEL_MINUTES` minutos (30) la parcela elegida. Límites por jugador: 30 segundos entre videos (fijo en código), `AD_HOURLY_LIMIT` por hora (30) y `AD_DAILY_LIMIT` por día (100), compartidos entre ambos tipos de video.
+  1. Creá una cuenta de publisher en Adsgram y un bloque de tipo *Reward*; copiá su Block ID a `ADSGRAM_BLOCK_ID`.
+  2. Recomendado: poné en `ADS_SECRET` un texto largo y, en el bloque de Adsgram, la Reward URL `https://TU-DIRECCION/ads/reward?userid=[userId]&secret=TU_SECRETO` (verificá en el panel de Adsgram el nombre exacto del parámetro del usuario). Así las semillas las acredita el proveedor y no se pueden falsificar.
+  3. Sin `ADS_SECRET` funciona igual, pero el servidor confía en el navegador (con espera mínima y tope diario): sirve para probar, no para producción.
+
+## Mini Token MGR (Testnet)
+- Archivos nuevos en `public/`: `tonconnect-manifest.json`, `mgr-icon.png`, `manifest.webmanifest`.
+- Variable obligatoria en Railway: `MGR_ADMIN_SECRET` (clave larga y privada). Sin ella el panel de administración queda cerrado.
+- Conversión por valor: se convierten semillas de UNA planta; 1 MGR = `MGR_VALUE_PER_TOKEN` 🌾 en semillas (por defecto 120.000; 10.000 de zanahoria, 400 de ananá).
+- Es un saldo interno: no hay Jetton on-chain ni verificación `ton_proof`. Aprobá wallets solo después de comprobar la titularidad por otro medio.
+- Administración (cabecera `x-mgr-admin-secret`): `GET /admin/mgr/pendientes`, `POST /admin/mgr-wallet/<id telegram>` con `x-mgr-wallet-status: approved|rejected`, `POST /admin/mgr/<id solicitud>` con `{"status":"paid","txHash":"..."}` o `{"status":"rejected"}`.
+
+## Misiones, racha, ranking y consola
+- Misiones diarias (2 fijas + 2 rotativas), racha de login de 7 días y ranking semanal (🌾 ganadas) con premios al podio de la semana anterior. Los valores están en `server.js` (`QUEST_*`, `STREAK`, `WEEKLY_PRIZES`). El día cambia a medianoche de Argentina.
+- Consola administrativa: abrí `https://TU-DOMINIO/admin` e ingresá `MGR_ADMIN_SECRET`. Muestra estadísticas, busca jugadores, da/quita 🌾 y semillas, suspende cuentas y gestiona wallets/retiros MGR.

@@ -31,7 +31,7 @@ export const CFG = {
   adAccelMin: Number(ENV.AD_ACCEL_MINUTES || 30), // minutos que adelanta un video a una parcela
   adHourlyLimit: Number(ENV.AD_HOURLY_LIMIT || 30), // videos por hora por jugador
   adDailyLimit: Number(ENV.AD_DAILY_LIMIT || 100),  // videos por día por jugador
-  adCooldownSec: Number(ENV.AD_COOLDOWN || 60),
+  adCooldownSec: 30, // segundos entre videos (fijo en código)
   adMinWatchSec: Number(ENV.AD_MIN_WATCH || 10),
   // Acelerador pagado
   accelStars: Number(ENV.ACCEL_STARS || 10),
@@ -315,14 +315,17 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   };
   const track = (p, k, n = 1) => { for (const q of p.extra.q || []) if (q.k === k) q.prog = Math.min(q.goal, q.prog + n); };
   const weekAdd = (p, pts) => {
-    if (pts > 0) db.prepare("INSERT INTO weekly(week,player_id,score) VALUES(?,?,?) ON CONFLICT(week,player_id) DO UPDATE SET score=score+excluded.score").run(weekOf(now()), p.id, pts);
+    if (pts > 0) db.prepare("INSERT INTO weekly(week,player_id,score) VALUES(?,?,?) ON CONFLICT(week,player_id) DO UPDATE SET score=score+excluded.score").run(weekOf(nowReal()), p.id, pts); // siempre la semana real: el trabajo del granjero no cambia semanas ya cerradas
   };
-  const premioSemana = (p) => { // premio pendiente por quedar en el podio de la semana anterior
-    const w = weekOf(now()) - 1;
-    if ((p.extra.pw || 0) >= w) return null;
-    const top = db.prepare("SELECT player_id FROM weekly WHERE week=? AND score>0 ORDER BY score DESC, player_id ASC LIMIT 3").all(w);
-    const i = top.findIndex((x) => x.player_id === p.id);
-    return i < 0 ? null : { week: w, rank: i + 1, harv: WEEKLY_PRIZES[i] };
+  // Premio pendiente por quedar en el podio de una semana ya cerrada. Se puede cobrar hasta 4 semanas después (de la más vieja a la más nueva)
+  const podio = (w) => db.prepare("SELECT w.player_id FROM weekly w JOIN players p ON p.id=w.player_id WHERE w.week=? AND w.score>0 AND p.banned=0 ORDER BY w.score DESC, w.player_id ASC LIMIT 3").all(w);
+  const premioSemana = (p) => {
+    const cur = weekOf(now());
+    for (let w = Math.max((p.extra.pw || 0) + 1, cur - 4); w < cur; w++) {
+      const i = podio(w).findIndex((x) => x.player_id === p.id);
+      if (i >= 0) return { week: w, rank: i + 1, harv: WEEKLY_PRIZES[i] };
+    }
+    return null;
   };
   const dar = (p, r) => { if (r.harv) p.harv += r.harv; if (r.q) p.seeds[r.c] += r.q; };
   // Riego: el cultivo guarda cuánto le falta (rem) y solo avanza mientras la parcela tiene agua (extra.wa[i] = hasta cuándo)
@@ -402,17 +405,19 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     });
     return T;
   };
+  // Lo que hace el granjero también cuenta para las misiones de HOY (solo si ocurrió hoy: lo de días pasados no suma)
+  const trackF = (p, k) => { if (dayOf(now()) === p.extra.d) track(p, k); };
   const fmTrabajar = (p, f) => {
     const t = now(); let hecho = false;
     p.plots.forEach((s, i) => {
       if (s && s.en && f.on.cu !== 0 && (p.extra.rm || 0) >= 1) { p.extra.rm -= 1; delete s.en; f.cnt.cu = (f.cnt.cu || 0) + 1; hecho = true; } // curar con remedios del jugador
       if (s && s.rem <= 0 && f.on.co) { // cosechar
         const gan = pago(s);
-        p.harv += gan; p.plots[i] = null; weekAdd(p, gan); f.cnt.co++; hecho = true;
+        p.harv += gan; p.plots[i] = null; weekAdd(p, gan); trackF(p, "cosechar"); f.cnt.co++; hecho = true;
       }
       if (!p.plots[i] && f.on.pl && (f.sd[f.crop] || 0) >= 1) { // sembrar con las semillas del granjero
         f.sd[f.crop] -= 1; f.cnt.si++; hecho = true;
-        p.plots[i] = sembrada(f.crop, t);
+        p.plots[i] = sembrada(f.crop, t); trackF(p, "sembrar");
       }
       const q = p.plots[i];
       if (q && q.rem > 0 && aguaHasta(p, i) <= t && f.on.re && (p.extra.ag || 0) >= 1) { // regar con las aguas del jugador
@@ -430,7 +435,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     if (f.on.al) p.animals.forEach((a, i) => { // alimentar con 🌾 del jugador (24 h si alcanza, si no 12 h)
       if (!(a.n > 0 && a.fu <= t) || a.en) return;
       const c12 = Math.round(a.n * ANIMALS[i].feed), h = p.harv >= c12 * 2 ? 24 : p.harv >= c12 ? 12 : 0;
-      if (h) { p.harv -= c12 * h / 12; a.fu = t + h * HOUR; f.cnt.al++; hecho = true; }
+      if (h) { p.harv -= c12 * h / 12; a.fu = t + h * HOUR; trackF(p, "alimentar"); f.cnt.al++; hecho = true; }
     });
     return hecho;
   };
@@ -438,6 +443,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     const f = p.extra.fm; if (!f || !f.until) return;
     const fin = Math.min(nowReal(), f.until);
     if (!(fin > f.lt)) return;
+    roll(p); // primero las misiones de hoy, así lo que el granjero hizo hoy cuenta
     try {
       reloj = f.lt;
       for (let n = 0; n < 20000; n++) {
@@ -642,7 +648,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     ranking: (id) => {
       const w = weekOf(now());
       const nom = (x) => (x || "Jugador").slice(0, 16);
-      const top = db.prepare("SELECT w.player_id id, w.score, p.name FROM weekly w JOIN players p ON p.id=w.player_id WHERE w.week=? AND w.score>0 ORDER BY w.score DESC, w.player_id ASC LIMIT 20").all(w)
+      const top = db.prepare("SELECT w.player_id id, w.score, p.name FROM weekly w JOIN players p ON p.id=w.player_id WHERE w.week=? AND w.score>0 AND p.banned=0 ORDER BY w.score DESC, w.player_id ASC LIMIT 20").all(w)
         .map((r, i) => ({ rank: i + 1, name: nom(r.name), score: Math.floor(r.score), me: r.id === id }));
       const mine = db.prepare("SELECT score FROM weekly WHERE week=? AND player_id=?").get(w, id);
       const meRank = mine && mine.score > 0
