@@ -266,7 +266,9 @@ body.v-quest{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
 .fmrow .bs button.no{background:#ffffff24;color:#ffffff88}
 .fmrow.sel{border-color:var(--gold);box-shadow:0 0 0 2px #ffd54f33}
 .fmwarn{background:#7a2a20;border:1px solid #d9604f;border-radius:12px;padding:8px 11px;margin:6px 0;font-size:13px}
-.seg.s3{grid-template-columns:repeat(3,1fr)}
+.seg.s3{grid-template-columns:repeat(3,1fr)}.seg.s4{grid-template-columns:repeat(4,1fr)}.seg.s4 button{font-size:12px}
+.plot.sick{outline:2px solid #c9a0ff;filter:saturate(.55)}.plot .sk{color:#e6c8ff;font-size:12px;font-weight:700;margin:2px 0}
+.anicard.sick{outline:2px solid #c9a0ff}.anib.b2{margin-top:6px}.anib.b2 button{background:linear-gradient(#a8dcff,#5aa8e8);color:#0a2a48;box-shadow:0 3px 0 #2b6a9e}.anib.b2 button.cure{background:linear-gradient(#e6c8ff,#b58cff);color:#2a0f4a;box-shadow:0 3px 0 #6b3fb0}
 .seg button.on{background:#2f6a3b;color:#fff;box-shadow:0 2px 0 #0c2a14}
 .racha{background:linear-gradient(135deg,#d9822b,#a3481a);border:1px solid #f0a35a;border-radius:18px;padding:14px;margin-top:10px;box-shadow:0 4px 0 #5a2a0c,inset 0 1px 0 #ffffff30}
 .racha h3{font-family:var(--display);font-size:20px;margin-bottom:2px}
@@ -353,6 +355,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 
   <h2 id="plotsTitle">Tu granja</h2>
   <button class="btn" id="bWaterAll" hidden style="margin:2px 0 8px"></button>
+  <button class="btn" id="bCureAll" hidden style="margin:2px 0 8px;background:linear-gradient(#e6c8ff,#b58cff);color:#2a0f4a"></button>
   <div class="grid" id="grid"></div>
   <p class="note">💧 El cultivo solo crece mientras la parcela tiene agua; sin agua se frena (no se pierde nada). Las parcelas nuevas vienen con un poco de agua. A veces, al sembrar, sale una ✨ cosecha doble.</p>
   <button class="btn gold" id="bFarmer" style="margin-top:4px"></button>
@@ -391,7 +394,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <div class="box" id="fmCnt" style="text-align:center;padding:12px"></div>
 </main>
 <main id="viewShop" hidden>
-  <div class="seg s3"><button id="shSegS" class="on">🌱 Semillas</button><button id="shSegA">🐔 Animales</button><button id="shSegW">💧 Agua</button></div>
+  <div class="seg s4"><button id="shSegS" class="on">🌱 Semillas</button><button id="shSegA">🐔 Animales</button><button id="shSegW">💧 Agua y 💊</button><button id="shSegD">🎨 Adornos</button></div>
   <div id="shS">
   <h2>Semillas</h2>
   <p class="note" style="margin-top:0">Cada planta tiene su propia semilla y su propio precio. Sembrar gasta 1 semilla de esa planta. Podés comprarlas con 🌾 o con ⭐ Stars (pack de <span id="packSize">10</span>).</p>
@@ -417,6 +420,17 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
     <p class="note">Cada agua riega una parcela 12 h. Comprala acá y usala cuando quieras desde el botón “💧 Regar” de cada parcela. El cultivo solo crece mientras tiene agua.</p>
     <div id="shWList"></div>
     <button class="btn gold" id="shVidW" style="margin-top:8px">📺 Ver video</button>
+    <h2 style="margin-top:22px">Remedios</h2>
+    <div class="box" style="text-align:center;padding:14px"><small style="color:var(--muted)">TUS REMEDIOS EN STOCK</small><div style="font-size:30px;font-weight:800;font-family:var(--display)">💊 <span id="shRStock">0</span></div></div>
+    <p class="note">A veces un cultivo o un grupo de animales se enferma: no muere, pero deja de crecer o de producir hasta que le des un remedio. Un remedio cura una parcela o un tipo de animal.</p>
+    <div id="shRList"></div>
+    <button class="btn gold" id="shVidR" style="margin-top:8px">📺 Ver video</button>
+  </div>
+  <div id="shD" hidden>
+    <h2>Adornos y temas</h2>
+    <p class="note">Acá vas a poder decorar tu granja con adornos y cambiar su tema. ¡Muy pronto!</p>
+    <div class="box" style="text-align:center;padding:18px"><div style="font-size:34px">🎨</div><b>Adornos</b><br><small style="color:var(--muted)">Cercas, flores, espantapájaros y más</small></div>
+    <div class="box" style="text-align:center;padding:18px;margin-top:8px"><div style="font-size:34px">🖼️</div><b>Temas</b><br><small style="color:var(--muted)">Primavera, otoño, noche y más</small></div>
   </div>
 </main>
 
@@ -758,6 +772,11 @@ function avisoVideo(tipo, empezo) {
     if (la && la.agua && la.ts >= empezo && la.ts !== avisado) { avisado = la.ts; toast(`+${la.agua} aguas 💧 (12 h cada una)`); }
     return;
   }
+  if (tipo === "remedio") {
+    const la = S.lastAd;
+    if (la && la.remedio && la.ts >= empezo && la.ts !== avisado) { avisado = la.ts; toast(`+${la.remedio} 💊 remedio${la.remedio > 1 ? "s" : ""}`); }
+    return;
+  }
   if (tipo !== "semillas") return toast(`Cultivo adelantado ${S.ads.accelMin} min ⏩`);
   const la = S.lastAd;
   if (la && la.crop !== undefined && la.ts >= empezo && la.ts !== avisado) { avisado = la.ts; toast(`+${la.qty} semillas de ${S.crops[la.crop].name} ${EMOJI[la.crop]}`); }
@@ -859,10 +878,11 @@ function fx(r, text, n = 10) { // texto flotante y chispas sobre una parcela (r 
 const fmtP = (x) => num(x, x < 10 ? 2 : 0);
 function aniLive(i, nowMs) { // estado calculado en vivo (el servidor lo confirma en cada acción)
   const d = S.animalDefs[i], a = S.animals[i];
-  const fedMs = Math.max(0, a.fu - nowMs), fed = a.n > 0 && fedMs > 0;
-  const prod = a.n * d.rate * Math.max(0, Math.min(nowMs, a.fu) - a.pt) / HOUR;
+  const fedMs = Math.max(0, a.fu - nowMs), waMs = Math.max(0, a.wa - nowMs), fed = a.n > 0 && fedMs > 0, wet = a.n > 0 && waMs > 0, sick = aniSick(i, nowMs);
+  let pm = a.en ? 0 : Math.max(0, Math.min(nowMs, a.fu, a.wa) - a.pt); if (a.sk && !a.en) pm = Math.min(pm, a.sk);
+  const prod = a.n * d.rate * pm / HOUR;
   const st = Math.min(a.n * d.rate * S.maxFeedH, a.st + prod);
-  return { d, a, fed, fedMs, units: Math.floor(st + 1e-9), st, cash: Math.round(Math.floor(st + 1e-9) * d.value * MD().ani) };
+  return { d, a, fed, fedMs, wet, waMs, sick, units: Math.floor(st + 1e-9), st, cash: Math.round(Math.floor(st + 1e-9) * d.value * MD().ani) };
 }
 function renderAni() {
   if (!S) return;
@@ -875,7 +895,10 @@ function renderAni() {
           <b>${d.name} <em></em></b><small class="st"></small>
           <small>${d.icon} ${d.product}: ${fmtP(d.rate)}/h por animal · 🌾${fmtP(d.value * MD().ani)} c/u</small>
           <small class="stock"></small><small class="cost"></small></div></div>
-        <div class="anib"><button class="f12"></button><button class="f24"></button><button class="rec gold"></button><button class="buy"></button></div>`;
+        <div class="anib"><button class="f12"></button><button class="f24"></button><button class="rec gold"></button><button class="buy"></button></div>
+        <div class="anib b2"><button class="wat"></button><button class="cure"></button></div>`;
+      c.querySelector(".wat").onclick = () => abrirRiegoAni(i);
+      c.querySelector(".cure").onclick = () => curar({ animal: i });
       c.querySelector(".f12").onclick = () => call("animal/alimentar", { animal: i, hours: 12 });
       c.querySelector(".f24").onclick = () => call("animal/alimentar", { animal: i, hours: 24 });
       c.querySelector(".rec").onclick = async () => {
@@ -887,6 +910,28 @@ function renderAni() {
     });
   }
   tickAni(Date.now() + offset, true);
+}
+function abrirRiegoAni(i) {
+  cerrarRiego();
+  const W = S.rules.water, d = document.createElement("div"), def = S.animalDefs[i]; d.id = "sheet";
+  const opts = [12, 24].map((h) => `<div class="opt"><button class="btn" data-h="${h}" data-m="harv">💧 ${h} h<br>${num(wp(h))} 🌾</button><button class="btn gold" data-h="${h}" data-m="stars">💧 ${h} h<br>${num(W[h].stars)} ⭐</button></div>`).join("");
+  const aguaOpt = `<div class="opt"><button class="btn ${S.aguas >= 1 ? "" : "off"}" data-h="12" data-m="aguas">💧 12 h<br>1 agua</button><button class="btn ${S.aguas >= 2 ? "" : "off"}" data-h="24" data-m="aguas">💧 24 h<br>2 aguas</button></div>`;
+  d.innerHTML = `<div class="in"><h3>💧 Agua para ${def.name.toLowerCase()}s</h3>
+    <p>Sin agua los animales no producen. Se acumula hasta ${S.rules.maxWaterH} h. El precio es por todo el grupo.</p>${opts}
+    <p style="margin:12px 0 0">📺 Aguas de videos: tenés <b>${S.aguas}</b> (cada una = 12 h)</p>${aguaOpt}
+    <button class="btn ghost" id="sheetNo" style="margin-top:12px">Cancelar</button></div>`;
+  d.onclick = (e) => { if (e.target === d) cerrarRiego(); };
+  document.body.appendChild(d);
+  $("sheetNo").onclick = cerrarRiego;
+  d.querySelectorAll("[data-h]").forEach((b) => b.onclick = async () => {
+    const hours = +b.dataset.h;
+    if (b.dataset.m === "aguas") {
+      if (b.classList.contains("off")) return toast("No te alcanzan las aguas", true);
+      if (await call("animal/regar", { animal: i, hours, via: "aguas" })) { cerrarRiego(); toast("💧 ¡Listo, con agua!"); } return;
+    }
+    if (b.dataset.m === "harv") { if (await call("animal/regar", { animal: i, hours })) { cerrarRiego(); toast("💧 ¡Listo, con agua!"); } return; }
+    try { const r = await api("animal/regar-stars", { animal: i, hours }); cerrarRiego(); openInvoice(r.link); } catch (e) { toast(e.message, true); }
+  });
 }
 function comprarAnimal(i) {
   const d = S.animalDefs[i];
@@ -903,12 +948,18 @@ function tickAni(nowMs, full) {
     const c = $("an" + i); if (!c) return;
     const L = aniLive(i, nowMs), a = L.a; total += L.cash;
     gasto12 += a.n * d.feed; gana12 += a.n * d.rate * 12 * d.value;
-    const art = c.querySelector(".ani-art"), key = `${i}${L.fed}${a.n > 0}`;
-    if (art.dataset.k !== key) { art.dataset.k = key; art.innerHTML = AART(i, L.fed) + (a.n > 0 && !L.fed ? '<span class="zz">💤</span>' : ""); art.style.opacity = a.n > 0 ? 1 : .55; }
+    const art = c.querySelector(".ani-art"), key = `${i}${L.fed}${L.wet}${L.sick}${a.n > 0}`;
+    if (art.dataset.k !== key) { art.dataset.k = key; art.innerHTML = AART(i, L.fed && L.wet && !L.sick) + (a.n > 0 && !(L.fed && L.wet && !L.sick) ? `<span class="zz">${L.sick ? "🤒" : L.fed ? "🥀" : "💤"}</span>` : ""); art.style.opacity = a.n > 0 ? 1 : .55; }
     c.querySelector("b em").textContent = a.n > 0 ? `×${a.n}` : "";
     const st = c.querySelector(".st");
     st.className = "st " + (a.n === 0 ? "" : L.fed ? "ok" : "no");
-    st.textContent = a.n === 0 ? `Máximo ${d.max} · todavía no tenés` : L.fed ? `🍽️ Con comida por ${fmt(L.fedMs)}` : "😴 Con hambre: dale de comer";
+    st.className = "st " + (a.n === 0 ? "" : L.fed && L.wet && !L.sick ? "ok" : "no");
+    st.textContent = a.n === 0 ? `Máximo ${d.max} · todavía no tenés` : L.sick ? "🤒 Enfermos: no producen hasta que los cures" : !L.fed ? "😴 Con hambre: dale de comer" : !L.wet ? "🥀 Sin agua: no producen, dales agua" : `🍽️ Comida ${fmt(L.fedMs)} · 💧 Agua ${fmt(L.waMs)}`;
+    c.classList.toggle("sick", L.sick);
+    const wb = c.querySelector(".wat"), cb = c.querySelector(".cure");
+    wb.textContent = a.n > 0 ? `💧 Dar agua${L.wet ? " · " + fmt(L.waMs) : ""}` : ""; cb.textContent = `💊 Curar`;
+    wb.style.display = a.n > 0 ? "" : "none"; cb.style.display = a.n > 0 && L.sick ? "" : "none"; c.querySelector(".b2").style.display = a.n > 0 ? "" : "none";
+    wb.style.gridColumn = L.sick ? "" : "1 / -1";
     c.querySelector(".stock").textContent = a.n > 0 ? `${d.icon} ${fmtP(L.st)} acumulados · valen 🌾${num(L.cash)}` : "";
     const f12 = Math.round(a.n * d.feed), f24 = f12 * 2;
     c.querySelector(".cost").textContent = a.n > 0 ? `Comida: 🌾${num(f12)} cada 12 h` : "";
@@ -968,6 +1019,7 @@ function renderFarm() {
   const secas = sinAguaIdx(now);
   $("bWaterAll").hidden = !secas.length;
   $("bWaterAll").textContent = `💧 Regar las ${secas.length} parcela${secas.length === 1 ? "" : "s"} sin agua`;
+  const ns = nSick(now); $("bCureAll").hidden = !ns; $("bCureAll").textContent = `💊 Curar todo lo enfermo (${ns})`;
   const g = $("grid"); g.innerHTML = "";
   S.plots.forEach((p, i) => {
     const d = document.createElement("div"); d.className = "plot";
@@ -989,6 +1041,11 @@ function renderFarm() {
           const r = d.getBoundingClientRect();
           if (await call("cosechar", { plot: i })) { fx(r, `+${num(pago(c, p))} 🌾${p.x ? " ✨" : ""}`); bump("harv"); if (p.x) toast("¡Cosecha doble! ✨"); }
         };
+      } else if (plotSick(i, now)) {
+        d.classList.add("sick");
+        d.innerHTML = `${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, stageOf(1 - left / (c.hours * HOUR)))}</div><div class="nm">${c.name}</div><div class="sk">🤒 Enferma: no crece</div><div class="tm">${fmt(left)}</div>
+          <div class="minis"><button class="mini cur">💊 Curar</button></div>`;
+        d.querySelector(".cur").onclick = () => curar({ plot: i });
       } else {
         d.classList.add("grow");
         d.dataset.i = i; d.dataset.total = c.hours * HOUR; d.dataset.c = c.id;
@@ -1054,7 +1111,7 @@ function renderFarmer() {
   $("fmStatus").textContent = F.active ? `Activo · quedan ${fmt(fmLeft(now))}` : F.until ? "Vencido: ya no trabaja" : "Todavía no lo contrataste";
   $("fmPlans").innerHTML = Object.entries(F.plans).map(([d, st]) => `<button class="btn gold" data-d="${d}">${d} días<br>${num(st)} ⭐</button>`).join("");
   $("fmPlans").querySelectorAll("button").forEach((b) => b.onclick = async () => { try { openInvoice((await api("granjero/alquilar", { days: +b.dataset.d })).link); } catch (e) { toast(e.message, true); } });
-  const T = [["pl", "🌱 Sembrar"], ["co", "🌾 Cosechar"], ["re", "💧 Regar"], ["al", "🐔 Alimentar"]];
+  const T = [["pl", "🌱 Sembrar"], ["co", "🌾 Cosechar"], ["re", "💧 Regar"], ["al", "🐔 Alimentar"], ["cu", "💊 Curar"]];
   $("fmOn").innerHTML = T.map(([k, t]) => `<button class="btn ${F.on[k] ? "" : "ghost"}" data-k="${k}">${t} ${F.on[k] ? "✅" : "⏸"}</button>`).join("");
   $("fmOn").querySelectorAll("button").forEach((b) => b.onclick = () => call("granjero/config", { on: { [b.dataset.k]: !F.on[b.dataset.k] } }));
   $("fmWarn").innerHTML = F.avisos.map((a) => `<div class="fmwarn">⚠️ ${a}</div>`).join("");
@@ -1069,17 +1126,18 @@ function renderFarmer() {
     r.querySelector(".a10").onclick = () => dar(10);
     r.querySelector(".back").onclick = () => { if (F.sd[c] < 1) return toast("El granjero no tiene de esas", true); call("granjero/semillas", { crop: c, qty: -F.sd[c] }); };
   });
-  $("fmCnt").innerHTML = `🌾 Cosechó <b>${F.cnt.co}</b> · 🌱 Sembró <b>${F.cnt.si}</b><br>💧 Regó <b>${F.cnt.re}</b> · 🐔 Alimentó <b>${F.cnt.al}</b> veces`;
+  $("fmCnt").innerHTML = `🌾 Cosechó <b>${F.cnt.co}</b> · 🌱 Sembró <b>${F.cnt.si}</b><br>💧 Regó <b>${F.cnt.re}</b> · 🐔 Alimentó <b>${F.cnt.al}</b> · 💊 Curó <b>${F.cnt.cu || 0}</b> veces`;
 }
 
 /* ---- tienda: pestañas Semillas / Animales / Agua ---- */
 let shTab = "s";
 function renderShopTabs() {
-  for (const [k, id] of [["s", "shS"], ["a", "shA"], ["w", "shW"]]) { $(id).hidden = shTab !== k; $("shSeg" + k.toUpperCase()).classList.toggle("on", shTab === k); }
+  for (const [k, id] of [["s", "shS"], ["a", "shA"], ["w", "shW"], ["d", "shD"]]) { $(id).hidden = shTab !== k; $("shSeg" + k.toUpperCase()).classList.toggle("on", shTab === k); }
 }
-["s", "a", "w"].forEach((k) => $("shSeg" + k.toUpperCase()).onclick = () => { shTab = k; renderShopTabs(); window.scrollTo(0, 0); });
+["s", "a", "w", "d"].forEach((k) => $("shSeg" + k.toUpperCase()).onclick = () => { shTab = k; renderShopTabs(); window.scrollTo(0, 0); });
 $("shVidS").onclick = () => verAnuncio("semillas");
 $("shVidW").onclick = () => verAnuncio("agua");
+$("shVidR").onclick = () => verAnuncio("remedio");
 function renderShopA() {
   const list = $("shAList");
   if (list.children.length !== S.animalDefs.length) {
@@ -1100,6 +1158,26 @@ function renderShopA() {
     b.classList.toggle("no", lleno || (!d.stars && S.harv < d.price));
     if (lleno) b.innerHTML = "Máximo";
   });
+}
+function renderShopR() {
+  const R = S.rules.remedy; $("shRStock").textContent = num(S.remedios);
+  $("shVidR").style.display = S.ads.enabled ? "" : "none";
+  $("shVidR").textContent = `📺 Ver video: +${Math.round(S.rules.adRemedy * MD().vid)} 💊 (quedan ${S.ads.left})`;
+  const list = $("shRList");
+  if (!list.children.length) {
+    [[1, R.harv, R.stars], [R.pack, R.harv * R.pack, R.packStars]].forEach(([q, h, st]) => {
+      const x = document.createElement("div"); x.className = "shopitem"; x.dataset.q = q;
+      x.innerHTML = `<div class="si-e">💊</div><div class="si-m"><b>${q === 1 ? "1 remedio" : `Pack de ${q} remedios`}</b><small>Cura ${q === 1 ? "una parcela o un grupo de animales" : q + " veces"}</small></div>
+        <div class="si-b"><button class="b1">+${q}<br>🌾${num(h)}</button><button class="star">+${q}<br>${num(st)} ⭐</button></div>`;
+      x.querySelector(".b1").onclick = () => {
+        if (S.harv < h) { toast(`Necesitás ${num(h)} 🌾`, true); return buzz("heavy"); }
+        call("remedio/comprar", { qty: q }).then((ok) => ok && toast(`+${q} 💊 al stock`));
+      };
+      x.querySelector(".star").onclick = async () => { try { openInvoice((await api("remedio/comprar-stars", { qty: q })).link); } catch (e) { toast(e.message, true); } };
+      list.appendChild(x);
+    });
+  }
+  list.querySelectorAll(".shopitem").forEach((x) => x.querySelector(".b1").classList.toggle("no", S.harv < R.harv * +x.dataset.q));
 }
 function renderShopW() {
   const W = S.rules.water, a = S.ads;
@@ -1138,9 +1216,18 @@ const sCost = (c, q) => Math.ceil(c.price * q * (1 - MD().sdisc) - 1e-9);
 const wp = (h) => Math.ceil(S.rules.water[h].harv * (1 - MD().wdisc) - 1e-9);
 
 /* ---- riego ---- */
-const plotLeft = (i, nowMs) => S.plots[i].rem - Math.max(0, Math.min(nowMs, S.water[i]) - S.now);
+const plotGrow = (i, nowMs) => { const p = S.plots[i]; if (p.en) return 0; let g = Math.max(0, Math.min(nowMs, S.water[i]) - S.now); if (p.sk) g = Math.min(g, Math.max(0, p.rem - p.sk)); return g; };
+const plotLeft = (i, nowMs) => S.plots[i].rem - plotGrow(i, nowMs);
+const plotSick = (i, nowMs) => { const p = S.plots[i]; return !!p && (p.en || (p.sk && plotLeft(i, nowMs) <= p.sk)); };
+const aniSick = (i, nowMs) => { const a = S.animals[i]; if (a.n < 1) return false; if (a.en) return true; if (!a.sk) return false; return Math.max(0, Math.min(nowMs, a.fu, a.wa) - a.pt) >= a.sk; };
+const nSick = (nowMs) => S.plots.filter((_, i) => plotSick(i, nowMs)).length + S.animals.filter((_, i) => aniSick(i, nowMs)).length;
+async function curar(body, n = 1) {
+  const via = S.remedios >= n ? "stock" : "harv";
+  if (via === "harv" && S.harv < S.rules.remedy.harv * n) { toast(`Necesitás ${n} remedio${n > 1 ? "s" : ""}: comprá en 🛒 Tienda › 💊`, true); return buzz("heavy"); }
+  if (await call("curar", { ...body, via })) toast("💊 ¡Curado!");
+}
 const waterLeft = (i, nowMs) => Math.max(0, S.water[i] - nowMs);
-const sinAguaIdx = (nowMs) => S.plots.map((p, i) => (p && plotLeft(i, nowMs) > 0 && S.water[i] <= nowMs ? i : -1)).filter((i) => i >= 0);
+const sinAguaIdx = (nowMs) => S.plots.map((p, i) => (p && plotLeft(i, nowMs) > 0 && !plotSick(i, nowMs) && S.water[i] <= nowMs ? i : -1)).filter((i) => i >= 0);
 function cerrarRiego() { const s = $("sheet"); if (s) s.remove(); }
 function abrirRiego(plot) {
   const now = Date.now() + offset, n = plot === "todas" ? sinAguaIdx(now).length : 1;
@@ -1167,6 +1254,7 @@ function abrirRiego(plot) {
   });
 }
 $("bWaterAll").onclick = () => abrirRiego("todas");
+$("bCureAll").onclick = () => curar({ todas: true }, nSick(Date.now() + offset));
 
 /* ---- dibujo: staking con semillas ---- */
 function renderStake() {
@@ -1307,6 +1395,7 @@ function render() {
   renderShop();
   renderShopA();
   renderShopW();
+  renderShopR();
   renderShopTabs();
   renderFarmer();
   renderAni();
@@ -1329,7 +1418,7 @@ function tick() {
   let terminado = false;
   document.querySelectorAll(".plot.grow").forEach((d) => {
     const i = +d.dataset.i, total = +d.dataset.total, left = plotLeft(i, now), agua = waterLeft(i, now);
-    if (left <= 0) { terminado = true; return; }
+    if (left <= 0 || plotSick(i, now)) { terminado = true; return; }
     d.querySelector(".tm").textContent = fmt(left);
     const wt = d.querySelector(".wt"); wt.textContent = agua > 0 ? `💧 agua ${fmt(agua)}` : "🥀 Sin agua: no crece"; wt.classList.toggle("dry", agua <= 0);
     d.querySelector(".bar i").style.width = Math.min(100, Math.max(0, (1 - left / total) * 100)) + "%";
