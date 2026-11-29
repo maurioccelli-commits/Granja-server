@@ -862,7 +862,7 @@ function aniLive(i, nowMs) { // estado calculado en vivo (el servidor lo confirm
   const fedMs = Math.max(0, a.fu - nowMs), fed = a.n > 0 && fedMs > 0;
   const prod = a.n * d.rate * Math.max(0, Math.min(nowMs, a.fu) - a.pt) / HOUR;
   const st = Math.min(a.n * d.rate * S.maxFeedH, a.st + prod);
-  return { d, a, fed, fedMs, units: Math.floor(st + 1e-9), st, cash: Math.floor(st + 1e-9) * d.value };
+  return { d, a, fed, fedMs, units: Math.floor(st + 1e-9), st, cash: Math.round(Math.floor(st + 1e-9) * d.value * MD().ani) };
 }
 function renderAni() {
   if (!S) return;
@@ -873,7 +873,7 @@ function renderAni() {
       const c = document.createElement("div"); c.className = "anicard"; c.id = "an" + i;
       c.innerHTML = `<div class="anitop"><div class="ani-art"></div><div class="ani-m">
           <b>${d.name} <em></em></b><small class="st"></small>
-          <small>${d.icon} ${d.product}: ${fmtP(d.rate)}/h por animal · 🌾${fmtP(d.value)} c/u</small>
+          <small>${d.icon} ${d.product}: ${fmtP(d.rate)}/h por animal · 🌾${fmtP(d.value * MD().ani)} c/u</small>
           <small class="stock"></small><small class="cost"></small></div></div>
         <div class="anib"><button class="f12"></button><button class="f24"></button><button class="rec gold"></button><button class="buy"></button></div>`;
       c.querySelector(".f12").onclick = () => call("animal/alimentar", { animal: i, hours: 12 });
@@ -960,10 +960,10 @@ function renderFarm() {
   ab.innerHTML = `<span>📺</span>Video +${a.reward} 🌱<small>planta al azar · quedan ${a.left}</small>`;
   const aw = $("adbtnW");
   aw.style.display = a.enabled ? "" : "none";
-  aw.innerHTML = `<span>📺</span>Video +${S.rules.adWater} 💧<small>quedan ${a.left}</small>`;
+  aw.innerHTML = `<span>📺</span>Video +${(S.rules.adWater * MD().vid)} 💧<small>quedan ${a.left}</small>`;
   $("dockRow").style.gridTemplateColumns = `repeat(${a.enabled ? 3 : 1},1fr)`;
   renderCrops("crops", sel, (id) => { sel = id; render(); },
-    (c) => `${c.hours} h · paga 🌾${num(c.reward)}<br><span class="own ${own(c.id) < 1 ? "zero" : ""}">🌱 ${own(c.id)}</span>`);
+    (c) => `${c.hours} h · paga 🌾${num(rw(c))}<br><span class="own ${own(c.id) < 1 ? "zero" : ""}">🌱 ${own(c.id)}</span>`);
 
   const secas = sinAguaIdx(now);
   $("bWaterAll").hidden = !secas.length;
@@ -984,10 +984,10 @@ function renderFarm() {
       const left = plotLeft(i, now), seco = S.water[i] <= now;
       if (left <= 0) {
         d.classList.add("ready");
-        d.innerHTML = `<i class="spk s1">✦</i><i class="spk s2">✦</i><i class="spk s3">✦</i>${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, 3)}</div><div class="nm">${c.name}</div><div class="tm">¡Listo!</div><button class="btn gold">Cosechar +${num(c.reward * (p.x ? 2 : 1))}</button>`;
+        d.innerHTML = `<i class="spk s1">✦</i><i class="spk s2">✦</i><i class="spk s3">✦</i>${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, 3)}</div><div class="nm">${c.name}</div><div class="tm">¡Listo!</div><button class="btn gold">Cosechar +${num(pago(c, p))}</button>`;
         d.querySelector("button").onclick = async () => {
           const r = d.getBoundingClientRect();
-          if (await call("cosechar", { plot: i })) { fx(r, `+${num(c.reward * (p.x ? 2 : 1))} 🌾${p.x ? " ✨" : ""}`); bump("harv"); if (p.x) toast("¡Cosecha doble! ✨"); }
+          if (await call("cosechar", { plot: i })) { fx(r, `+${num(pago(c, p))} 🌾${p.x ? " ✨" : ""}`); bump("harv"); if (p.x) toast("¡Cosecha doble! ✨"); }
         };
       } else {
         d.classList.add("grow");
@@ -1015,8 +1015,8 @@ function renderShop() {
     S.crops.forEach((c) => {
       const d = document.createElement("div"); d.className = "shopitem"; d.id = "si" + c.id;
       d.innerHTML = `<div class="si-e">${ART(c.id, 3, false)}</div>
-        <div class="si-m"><b>${c.name}</b><small class="a"></small><small>Semilla 🌾${num(c.price)} · paga 🌾${num(c.reward)} en ${c.hours} h</small></div>
-        <div class="si-b"><button class="b1">+1<br>🌾${num(c.price)}</button><button class="b10">+${R.packSize}<br>🌾${num(c.price * R.packSize)}</button><button class="star">${R.packSize}<br>${num(c.starsPack)} ⭐</button></div>`;
+        <div class="si-m"><b>${c.name}</b><small class="a"></small><small>Semilla 🌾${num(sCost(c, 1))} · paga 🌾${num(rw(c))} en ${c.hours} h</small></div>
+        <div class="si-b"><button class="b1">+1<br>🌾${num(sCost(c, 1))}</button><button class="b10">+${R.packSize}<br>🌾${num(sCost(c, R.packSize))}</button><button class="star">${R.packSize}<br>${num(c.starsPack)} ⭐</button></div>`;
       d.querySelector(".b1").onclick = () => comprarSemilla(c.id, 1);
       d.querySelector(".b10").onclick = () => comprarSemilla(c.id, R.packSize);
       d.querySelector(".star").onclick = () => comprarPack(c.id);
@@ -1026,8 +1026,9 @@ function renderShop() {
   S.crops.forEach((c) => {
     const d = $("si" + c.id);
     const n = own(c.id); d.querySelector(".a").textContent = `Tenés ${n} semilla${n === 1 ? "" : "s"}`;
-    d.querySelector(".b1").classList.toggle("no", S.harv < c.price);
-    d.querySelector(".b10").classList.toggle("no", S.harv < c.price * R.packSize);
+    d.querySelector(".b1").classList.toggle("no", S.harv < sCost(c, 1));
+    const l1 = d.querySelector(".b1"), l10 = d.querySelector(".b10"); l1.innerHTML = `+1<br>🌾${num(sCost(c, 1))}`; l10.innerHTML = `+${R.packSize}<br>🌾${num(sCost(c, R.packSize))}`;
+    d.querySelector(".b10").classList.toggle("no", S.harv < sCost(c, R.packSize));
   });
   // probabilidades del video: 50%, 25%, 12,5%...
   const odds = [];
@@ -1085,7 +1086,7 @@ function renderShopA() {
     list.innerHTML = "";
     S.animalDefs.forEach((d, i) => {
       const x = document.createElement("div"); x.className = "shopitem"; x.id = "sa" + i;
-      x.innerHTML = `<div class="si-e"></div><div class="si-m"><b>${d.name}</b><small class="a"></small><small>${d.icon} ${d.product}: ${fmtP(d.rate)}/h por animal · 🌾${fmtP(d.value)} c/u · come 🌾${fmtP(d.feed)} cada 12 h</small></div>
+      x.innerHTML = `<div class="si-e"></div><div class="si-m"><b>${d.name}</b><small class="a"></small><small>${d.icon} ${d.product}: ${fmtP(d.rate)}/h por animal · 🌾${fmtP(d.value * MD().ani)} c/u · come 🌾${fmtP(d.feed)} cada 12 h</small></div>
         <div class="si-b"><button class="${d.stars ? "star" : ""}">${d.stars ? `+1<br>${num(d.stars)} ⭐` : `+1<br>🌾${num(d.price)}`}</button></div>`;
       x.querySelector("button").onclick = () => comprarAnimal(i);
       list.appendChild(x);
@@ -1105,29 +1106,36 @@ function renderShopW() {
   $("shWStock").textContent = num(S.aguas);
   $("shWSub").textContent = `${num(S.aguas * 12)} horas de riego guardadas`;
   $("shVidW").style.display = a.enabled ? "" : "none";
-  $("shVidW").textContent = `📺 Ver video: +${S.rules.adWater} 💧 (quedan ${a.left})`;
+  $("shVidW").textContent = `📺 Ver video: +${(S.rules.adWater * MD().vid)} 💧 (quedan ${a.left})`;
   $("shVidS").style.display = a.enabled ? "" : "none";
   const list = $("shWList");
   if (!list.children.length) {
     [12, 24].forEach((h) => {
       const x = document.createElement("div"); x.className = "shopitem"; x.id = "sw" + h;
       x.innerHTML = `<div class="si-e">💧</div><div class="si-m"><b>Agua de ${h} h</b><small>${h / 12} agua${h === 12 ? "" : "s"} para tu stock</small></div>
-        <div class="si-b"><button class="b1">+${h / 12}<br>🌾${num(W[h].harv)}</button><button class="star">+${h / 12}<br>${num(W[h].stars)} ⭐</button></div>`;
+        <div class="si-b"><button class="b1">+${h / 12}<br>🌾${num(wp(h))}</button><button class="star">+${h / 12}<br>${num(W[h].stars)} ⭐</button></div>`;
       x.querySelector(".b1").onclick = () => {
-        if (S.harv < W[h].harv) { toast(`Necesitás ${num(W[h].harv)} 🌾`, true); return buzz("heavy"); }
+        if (S.harv < wp(h)) { toast(`Necesitás ${num(wp(h))} 🌾`, true); return buzz("heavy"); }
         call("agua/comprar", { hours: h }).then((ok) => ok && toast(`+${h / 12} 💧 al stock`));
       };
       x.querySelector(".star").onclick = async () => { try { openInvoice((await api("agua/comprar-stars", { hours: h })).link); } catch (e) { toast(e.message, true); } };
       list.appendChild(x);
     });
   }
-  [12, 24].forEach((h) => $("sw" + h).querySelector(".b1").classList.toggle("no", S.harv < W[h].harv));
+  [12, 24].forEach((h) => { const b = $("sw" + h).querySelector(".b1"); b.innerHTML = `+${h / 12}<br>🌾${num(wp(h))}`; b.classList.toggle("no", S.harv < wp(h)); });
 }
 async function comprarSemilla(crop, qty) {
   const c = S.crops[crop];
-  if (S.harv < c.price * qty) { toast(`Necesitás ${num(c.price * qty)} 🌾 para ${qty} de ${c.name}`, true); return buzz("heavy"); }
+  if (S.harv < sCost(c, qty)) { toast(`Necesitás ${num(sCost(c, qty))} 🌾 para ${qty} de ${c.name}`, true); return buzz("heavy"); }
   if (await call("comprar-semilla", { crop, qty })) toast(`+${qty} semillas de ${c.name} ${EMOJI[crop]}`);
 }
+
+/* ---- efectos de eventos (el servidor manda S.mods) ---- */
+const MD = () => S.mods || { rew: 1, grow: 1, dbl: 0, wdisc: 0, sdisc: 0, ani: 1, vid: 1 };
+const rw = (c) => Math.round(c.reward * MD().rew);
+const pago = (c, p) => Math.round(c.reward * (p.x ? 2 : 1) * MD().rew);
+const sCost = (c, q) => Math.ceil(c.price * q * (1 - MD().sdisc) - 1e-9);
+const wp = (h) => Math.ceil(S.rules.water[h].harv * (1 - MD().wdisc) - 1e-9);
 
 /* ---- riego ---- */
 const plotLeft = (i, nowMs) => S.plots[i].rem - Math.max(0, Math.min(nowMs, S.water[i]) - S.now);
@@ -1139,7 +1147,7 @@ function abrirRiego(plot) {
   if (!n) return toast("No hay parcelas sin agua", true);
   cerrarRiego();
   const W = S.rules.water, d = document.createElement("div"); d.id = "sheet";
-  const opts = [12, 24].map((h) => `<div class="opt"><button class="btn" data-h="${h}" data-m="harv">💧 ${h} h<br>${num(W[h].harv * n)} 🌾</button><button class="btn gold" data-h="${h}" data-m="stars">💧 ${h} h<br>${num(W[h].stars * n)} ⭐</button></div>`).join("");
+  const opts = [12, 24].map((h) => `<div class="opt"><button class="btn" data-h="${h}" data-m="harv">💧 ${h} h<br>${num(wp(h) * n)} 🌾</button><button class="btn gold" data-h="${h}" data-m="stars">💧 ${h} h<br>${num(W[h].stars * n)} ⭐</button></div>`).join("");
   const aguaOpt = `<div class="opt"><button class="btn ${S.aguas >= n ? "" : "off"}" data-h="12" data-m="aguas">💧 12 h<br>${n} agua${n === 1 ? "" : "s"}</button><button class="btn ${S.aguas >= 2 * n ? "" : "off"}" data-h="24" data-m="aguas">💧 24 h<br>${2 * n} aguas</button></div>`;
   d.innerHTML = `<div class="in"><h3>💧 ${plot === "todas" ? `Regar ${n} parcela${n === 1 ? "" : "s"} sin agua` : `Regar la parcela ${plot + 1}`}</h3>
     <p>El cultivo solo crece mientras tiene agua. El agua se acumula hasta ${S.rules.maxWaterH} h por parcela. ${n > 1 ? "El precio es por parcela." : ""}</p>${opts}
@@ -1151,7 +1159,7 @@ function abrirRiego(plot) {
   d.querySelectorAll("[data-h]").forEach((b) => b.onclick = async () => {
     const hours = +b.dataset.h;
     if (b.dataset.m === "aguas") {
-      if (b.classList.contains("off")) return toast(`No te alcanzan las aguas. Mirá un video para conseguir ${S.rules.adWater} 💧`, true);
+      if (b.classList.contains("off")) return toast(`No te alcanzan las aguas. Mirá un video para conseguir ${(S.rules.adWater * MD().vid)} 💧`, true);
       if (await call("regar", { plot, hours, via: "aguas" })) { cerrarRiego(); toast("💧 ¡Regado con tus aguas!"); } return;
     }
     if (b.dataset.m === "harv") { if (await call("regar", { plot, hours })) { cerrarRiego(); toast("💧 ¡Regado!"); } return; }
@@ -1275,9 +1283,20 @@ $("rcBtn").onclick = () => {
   call("racha/cobrar").then((ok) => ok && toast(`¡Racha! + ${p} 🔥`));
 };
 
+let evKey = "";
+const esc2 = (t) => String(t || "").replace(/[<>&]/g, "");
 function renderEventos(now) {
-  $("evBar").innerHTML = (S.events || []).map((e) => `<div class="ev">🎉 <b>${e.title.replace(/[<>&]/g, "")}</b> ${e.status === "paused" ? "· ⏸ en pausa" : `· termina en ${fmt(e.endsIn - (now - S.now))}`}${e.desc ? `<small>${e.desc.replace(/[<>&]/g, "")}</small>` : ""}</div>`).join("");
+  const evs = S.events || [], key = JSON.stringify(evs.map((e) => [e.id, e.status, e.fx, e.gift && e.gift.claimed]));
+  if (key !== evKey) { // solo se redibuja si cambió algo (así los botones no se pisan cada segundo)
+    evKey = key;
+    $("evBar").innerHTML = evs.map((e) => `<div class="ev">🎉 <b>${esc2(e.title)}</b> <span class="evt" data-i="${e.id}"></span>${e.fx ? `<small>⚙️ ${esc2(e.fx)}</small>` : ""}${e.desc ? `<small>${esc2(e.desc)}</small>` : ""}${e.gift && !e.gift.claimed ? `<button class="btn gold evgift" data-i="${e.id}" style="margin-top:6px">🎁 Reclamar regalo</button>` : e.gift ? "<small>🎁 Regalo ya reclamado</small>" : ""}</div>`).join("");
+  }
+  evs.forEach((e) => { const el = $("evBar").querySelector(`.evt[data-i="${e.id}"]`); if (el) el.textContent = e.status === "paused" ? "· ⏸ en pausa" : `· termina en ${fmt(e.endsIn - (now - S.now))}`; });
 }
+$("evBar").onclick = (ev) => {
+  const b = ev.target.closest(".evgift"); if (!b) return;
+  call("evento/reclamar", { id: +b.dataset.i }).then((ok) => ok && toast("¡Regalo reclamado! 🎁"));
+};
 $("bAvisos").onclick = () => call("avisos", { on: !S.avisos }).then((ok) => ok && toast(S.avisos ? "🔔 Avisos activados" : "🔕 Avisos desactivados"));
 function render() {
   if (!S) return;

@@ -86,20 +86,26 @@ async function wal(id,status){if(!confirm("Verificá la titularidad de la wallet
  const r=await fetch("/admin/mgr-wallet/"+id,{method:"POST",headers:{"x-mgr-admin-secret":KEY,"x-mgr-wallet-status":status,"content-type":"application/json"},body:"{}"});if(!r.ok)alert("Error");mgr()}
 async function ret(id,status){const txHash=($("tx-"+id)||{}).value;if(!confirm(status==="paid"?"¿Confirmás que ya enviaste los MGR?":"¿Rechazar y devolver el saldo al jugador?"))return;
  try{await api("mgr/"+encodeURIComponent(id),{status,txHash});mgr()}catch(e){alert(e.message)}}
-const EST={draft:"📝 Borrador",active:"🟢 Activo",paused:"⏸ Pausado",cancelled:"⛔ Cancelado",ended:"🏁 Terminado"};
+const EST={draft:"📝 Borrador",scheduled:"🗓 Programado",active:"🟢 Activo",paused:"⏸ Pausado",cancelled:"⛔ Cancelado",ended:"🏁 Terminado"};
 const dur=(ms)=>{const m=Math.round(ms/60000),h=Math.floor(m/60);return h?`${h} h ${m%60} min`:`${m} min`};
-async function eventos(){const r=await api("eventos"),el=$("p-ev");
- const act=(e)=>({draft:[["iniciar","Iniciar","g"],["cancelar","Cancelar","r"]],active:[["pausar","Pausar","s"],["cancelar","Cancelar","r"]],paused:[["reanudar","Reanudar","g"],["cancelar","Cancelar","r"]]}[e.status]||[]);
+let TIPOS={};
+function evCampos(){const T=TIPOS[$("et").value];$("etd").textContent=T.desc;
+ $("ef").innerHTML=T.fields.map((f)=>`<label class="mut" style="display:block;margin-top:6px">${esc(f.label)} (${f.min}–${f.max})<input class="ep" data-k="${f.k}" type="number" step="${f.int?1:0.1}" min="${f.min}" max="${f.max}" value="${f.def}"></label>`).join("")}
+async function eventos(){const r=await api("eventos"),el=$("p-ev");TIPOS=r.tipos;
+ const act=(e)=>({draft:[["iniciar","Iniciar","g"],["cancelar","Cancelar","r"]],scheduled:[["iniciar","Iniciar ya","g"],["cancelar","Cancelar","r"]],active:[["pausar","Pausar","s"],["cancelar","Cancelar","r"]],paused:[["reanudar","Reanudar","g"],["cancelar","Cancelar","r"]]}[e.status]||[]);
  el.innerHTML=`<h2>Nuevo evento</h2><div class="card"><select id="et">${Object.entries(r.tipos).map(([k,v])=>`<option value="${k}">${esc(v.name)}</option>`).join("")}</select>
- <p class="mut" id="etd" style="margin:6px 0">${esc(Object.values(r.tipos)[0].desc)}</p>
+ <p class="mut" id="etd" style="margin:6px 0"></p><div id="ef"></div>
  <input id="etit" maxlength="60" placeholder="Título (lo ven los jugadores)"><div class="row"><input id="edes" maxlength="200" placeholder="Descripción (opcional)"></div>
  <div class="row"><input id="edur" type="number" step="0.5" min="0.1" placeholder="Duración en horas (ej. 24)"></div>
- <div class="row"><button class="s" onclick="evCrear(false)">Guardar borrador</button><button class="g" onclick="evCrear(true)">Crear e iniciar</button></div></div>
+ <label class="mut" style="display:block;margin-top:6px">Inicio programado (opcional)<input id="est" type="datetime-local"></label>
+ <div class="row"><button class="s" onclick="evCrear(false)">Guardar / programar</button><button class="g" onclick="evCrear(true)">Crear e iniciar ya</button></div></div>
  <h2>Eventos</h2>${r.eventos.map((e)=>`<div class="card"><b>${esc(e.title)}</b> <span class="mut">#${e.id} · ${esc(r.tipos[e.type]?.name||e.type)}</span><br><span>${EST[e.status]}</span>
- <span class="mut"> · ${e.status==="active"?"termina en "+dur(e.endsIn):e.status==="paused"||e.status==="draft"?"quedan "+dur(e.remaining):"duración "+dur(e.durH*3600000)}</span>
- ${e.desc?`<p class="mut">${esc(e.desc)}</p>`:""}${act(e).length?`<div class="row">${act(e).map(([a,t,c])=>`<button class="${c}" onclick="evAccion(${e.id},'${a}')">${t}</button>`).join("")}</div>`:""}</div>`).join("")||'<p class="mut">Todavía no hay eventos.</p>'}`;
- $("et").onchange=()=>{$("etd").textContent=r.tipos[$("et").value].desc}}
-async function evCrear(iniciar){try{await api("evento",{type:$("et").value,title:$("etit").value,desc:$("edes").value,durationH:Number($("edur").value),iniciar});eventos()}catch(e){alert(e.message)}}
+ <span class="mut"> · ${e.status==="active"?"termina en "+dur(e.endsIn):e.status==="scheduled"?"empieza "+new Date(e.startsAt).toLocaleString("es-AR")+" · dura "+dur(e.durH*3600000):e.status==="paused"||e.status==="draft"?"quedan "+dur(e.remaining):"duración "+dur(e.durH*3600000)}</span>
+ ${e.fx?`<p>⚙️ ${esc(e.fx)}</p>`:""}${e.desc?`<p class="mut">${esc(e.desc)}</p>`:""}${act(e).length?`<div class="row">${act(e).map(([a,t,c])=>`<button class="${c}" onclick="evAccion(${e.id},'${a}')">${t}</button>`).join("")}</div>`:""}</div>`).join("")||'<p class="mut">Todavía no hay eventos.</p>'}`;
+ $("et").onchange=evCampos;evCampos()}
+async function evCrear(iniciar){try{const params={};document.querySelectorAll(".ep").forEach((i)=>params[i.dataset.k]=Number(i.value));
+ const st=$("est").value?new Date($("est").value).getTime():0;
+ await api("evento",{type:$("et").value,title:$("etit").value,desc:$("edes").value,durationH:Number($("edur").value),params,iniciar,startAt:st});eventos()}catch(e){alert(e.message)}}
 async function evAccion(id,accion){if(accion==="cancelar"&&!confirm("¿Cancelar el evento? No se puede deshacer."))return;try{await api("evento/accion",{id,accion});eventos()}catch(e){alert(e.message)}}
 async function log(){const r=await api("registro");
  $("p-log").innerHTML=`<h2>Acciones de administración</h2><div class="card">${r.log.map((x)=>`<div class="li"><span>${esc(x.action)} #${x.player_id??""} <span class="mut">${esc(x.detail)}</span></span><span class="mut">${fecha(x.ts)}</span></div>`).join("")||"Nada todavía"}</div>
