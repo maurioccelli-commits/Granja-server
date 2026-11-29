@@ -105,11 +105,21 @@ export const QUEST_BONUS = { c: 1, q: 2 };   // las 4 misiones completas: 2 semi
 export const STREAK = [
   { c: 0, q: 2 }, { harv: 150 }, { c: 1, q: 2 }, { harv: 250 }, { c: 2, q: 3 }, { harv: 400 }, { c: 9, q: 1, harv: 500 },
 ];
-// ---- Eventos: se crean, inician, pausan y cancelan desde la consola ----
-// Cada tipo se define acá en código. Hoy hay un solo tipo (anuncio, sin efecto en la economía: solo muestra un cartel).
-// Para sumar un tipo nuevo: agregarlo a EVENT_TYPES y, donde corresponda, consultar game.eventoActivo("tipo") para aplicar su efecto.
+// ---- Eventos: se crean, programan, inician, pausan y cancelan desde la consola ----
+// Cada tipo define sus parámetros (fields: k, label, min, max, def, int) y un texto con su efecto (fx).
+// Los efectos se aplican en el servidor con mods() (ver createGame); el cliente solo los muestra.
 export const EVENT_TYPES = {
-  anuncio: { name: "Anuncio", desc: "Muestra un cartel a todos los jugadores mientras está activo (sin efecto en el juego)" },
+  anuncio: { name: "Anuncio", desc: "Solo muestra un cartel (sin efecto en el juego)", fields: [], fx: () => "" },
+  cosecha_x: { name: "Cosecha multiplicada", desc: "Las cosechas pagan más 🌾", fields: [{ k: "mult", label: "Multiplicador", min: 1.1, max: 5, def: 2 }], fx: (p) => `Las cosechas pagan x${p.mult} 🌾` },
+  dobles: { name: "Más cosechas dobles", desc: "Sube la chance de cosecha doble al sembrar", fields: [{ k: "pct", label: "Chance %", min: 6, max: 100, def: 25 }], fx: (p) => `Chance de cosecha doble: ${p.pct}%` },
+  crecimiento: { name: "Crecimiento rápido", desc: "Lo que se siembra durante el evento crece más rápido", fields: [{ k: "mult", label: "Velocidad", min: 1.1, max: 4, def: 2 }], fx: (p) => `Lo que siembres crece x${p.mult} más rápido` },
+  agua_desc: { name: "Agua en oferta", desc: "Descuento al pagar agua con 🌾", fields: [{ k: "pct", label: "Descuento %", min: 5, max: 90, def: 50 }], fx: (p) => `Agua con ${p.pct}% de descuento (en 🌾)` },
+  semillas_desc: { name: "Semillas en oferta", desc: "Descuento al comprar semillas con 🌾", fields: [{ k: "pct", label: "Descuento %", min: 5, max: 90, def: 30 }], fx: (p) => `Semillas con ${p.pct}% de descuento (en 🌾)` },
+  animales_x: { name: "Corral generoso", desc: "Los productos de los animales valen más 🌾", fields: [{ k: "mult", label: "Multiplicador", min: 1.1, max: 5, def: 2 }], fx: (p) => `Productos de animales x${p.mult} 🌾` },
+  videos_x: { name: "Videos x más", desc: "Los videos dan más semillas y aguas", fields: [{ k: "mult", label: "Multiplicador", min: 2, max: 5, def: 2, int: true }], fx: (p) => `Los videos dan x${p.mult} semillas y aguas` },
+  regalo: { name: "Regalo para todos", desc: "Cada jugador puede reclamar un regalo una vez", fields: [
+    { k: "crop", label: "Planta (0=zanahoria…)", min: 0, max: 9, def: 0, int: true }, { k: "qty", label: "Semillas", min: 0, max: 100, def: 5, int: true }, { k: "harv", label: "🌾", min: 0, max: 100000, def: 0, int: true }],
+    fx: (p) => `Regalo: ${[p.qty > 0 ? p.qty + " semillas" : "", p.harv > 0 ? p.harv + " 🌾" : ""].filter(Boolean).join(" + ")}` },
 };
 export const WEEKLY_PRIZES = [5000, 3000, 1500]; // 🌾 para el 1º, 2º y 3º de la semana anterior
 const animalesVacios = () => ANIMALS.map(() => ({ n: 0, fu: 0, pt: 0, st: 0 })); // n animales, fu comida hasta, pt último cálculo, st productos acumulados
@@ -186,11 +196,12 @@ export function openDb(file = CFG.dbPath) {
     CREATE TABLE IF NOT EXISTS events (
       id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT NOT NULL, title TEXT NOT NULL, descr TEXT NOT NULL DEFAULT '',
       params TEXT NOT NULL DEFAULT '{}', status TEXT NOT NULL DEFAULT 'draft',  -- draft | active | paused | cancelled | ended
-      dur INTEGER NOT NULL, ends INTEGER NOT NULL DEFAULT 0, rem INTEGER NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL
+      dur INTEGER NOT NULL, ends INTEGER NOT NULL DEFAULT 0, rem INTEGER NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL, starts INTEGER NOT NULL DEFAULT 0
     );
     CREATE TABLE IF NOT EXISTS admin_log (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, action TEXT NOT NULL, player_id INTEGER, detail TEXT);
   `);
   try { db.exec("ALTER TABLE mgr_ledger ADD COLUMN detail TEXT"); } catch { /* ya existe */ }
+  try { db.exec("ALTER TABLE events ADD COLUMN starts INTEGER NOT NULL DEFAULT 0"); } catch { /* ya existe */ }
   // Jugadores de la versión con una sola semilla: sus semillas y su stake pasan a la zanahoria
   const viejos = db.prepare("SELECT id, seed, stake, stake_earned FROM players WHERE seeds IS NULL").all();
   const up = db.prepare("UPDATE players SET seeds=?, stakes=?, earned=?, seed=0, stake=0 WHERE id=?");
@@ -368,12 +379,12 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     const t = now(); let hecho = false;
     p.plots.forEach((s, i) => {
       if (s && s.rem <= 0 && f.on.co) { // cosechar
-        const gan = CROPS[s.c].reward * (s.x ? 2 : 1);
+        const gan = pago(s);
         p.harv += gan; p.plots[i] = null; weekAdd(p, gan); f.cnt.co++; hecho = true;
       }
       if (!p.plots[i] && f.on.pl && (f.sd[f.crop] || 0) >= 1) { // sembrar con las semillas del granjero
         f.sd[f.crop] -= 1; f.cnt.si++; hecho = true;
-        p.plots[i] = { c: f.crop, rem: CROPS[f.crop].hours * HOUR, lt: t, x: RULES.doubleChance > 0 && rng() < RULES.doubleChance };
+        p.plots[i] = sembrada(f.crop, t);
       }
       const q = p.plots[i];
       if (q && q.rem > 0 && aguaHasta(p, i) <= t && f.on.re && (p.extra.ag || 0) >= 1) { // regar con las aguas del jugador
@@ -441,11 +452,33 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     if (a.cool > 0) fail(`Esperá ${a.cool} s para ver otro video`);
   };
   const r4 = (x) => Math.round(x * 1e4) / 1e4;
-  // Los eventos activos que ya pasaron su hora de fin pasan a "ended"
-  const evSync = () => db.prepare("UPDATE events SET status='ended',updated=? WHERE status='active' AND ends<=?").run(now(), now());
-  const evRow = (e) => ({ id: e.id, type: e.type, title: e.title, desc: e.descr, params: JSON.parse(e.params || "{}"), status: e.status, durH: e.dur / HOUR,
-    endsIn: e.status === "active" ? Math.max(0, e.ends - now()) : null, remaining: e.status === "paused" || e.status === "draft" ? e.rem : null, created: e.created });
+  // Los programados que ya llegaron a su hora pasan a "active"; los activos que pasaron su fin, a "ended"
+  const evSync = () => {
+    const t = now();
+    db.prepare("UPDATE events SET status='active',ends=starts+rem,updated=? WHERE status='scheduled' AND starts<=?").run(t, t);
+    db.prepare("UPDATE events SET status='ended',updated=? WHERE status='active' AND ends<=?").run(t, t);
+  };
+  const evFx = (type, params) => (EVENT_TYPES[type] ? EVENT_TYPES[type].fx(params) : "");
+  const evRow = (e) => { const params = JSON.parse(e.params || "{}"); return { id: e.id, type: e.type, title: e.title, desc: e.descr, params, fx: evFx(e.type, params), status: e.status, durH: e.dur / HOUR,
+    endsIn: e.status === "active" ? Math.max(0, e.ends - now()) : null, remaining: e.status === "paused" || e.status === "draft" || e.status === "scheduled" ? e.rem : null,
+    startsIn: e.status === "scheduled" ? Math.max(0, e.starts - now()) : null, startsAt: e.status === "scheduled" ? e.starts : null, created: e.created }; };
   const eventosPublicos = () => { evSync(); return db.prepare("SELECT * FROM events WHERE status IN ('active','paused') ORDER BY id DESC LIMIT 5").all().map(evRow); };
+  // Efectos de los eventos activos (el más nuevo de cada tipo manda). Mientras el granjero "trabaja en el pasado" no hay efectos.
+  const mods = () => {
+    const m = { rew: 1, grow: 1, dbl: 0, wdisc: 0, sdisc: 0, ani: 1, vid: 1 };
+    if (reloj !== null) return m;
+    evSync();
+    for (const e of db.prepare("SELECT type,params FROM events WHERE status='active' ORDER BY id ASC").all()) {
+      const q = JSON.parse(e.params || "{}");
+      if (e.type === "cosecha_x") m.rew = q.mult; else if (e.type === "crecimiento") m.grow = q.mult; else if (e.type === "dobles") m.dbl = q.pct / 100;
+      else if (e.type === "agua_desc") m.wdisc = q.pct / 100; else if (e.type === "semillas_desc") m.sdisc = q.pct / 100;
+      else if (e.type === "animales_x") m.ani = q.mult; else if (e.type === "videos_x") m.vid = q.mult;
+    }
+    return m;
+  };
+  const pago = (s) => Math.round(CROPS[s.c].reward * (s.x ? 2 : 1) * mods().rew);
+  const sembrada = (c, t) => { const m = mods(); return { c, rem: Math.round(CROPS[c].hours * HOUR / m.grow), lt: t, x: Math.max(RULES.doubleChance, m.dbl) > 0 && rng() < Math.max(RULES.doubleChance, m.dbl) }; };
+  const precioAgua = (h) => Math.ceil(RULES.water[h].harv * (1 - mods().wdisc) - 1e-9);
   const dailyView = (p) => {
     const q = (p.extra.q || []).map((x) => ({ k: x.k, text: QUEST_DEFS[x.k].text, goal: x.goal, prog: x.prog, claimed: x.cl }));
     return { quests: q, reward: QUEST_REWARD, bonus: QUEST_BONUS, bonusClaimed: !!p.extra.bc, bonusReady: q.length > 0 && q.every((x) => x.claimed) && !p.extra.bc, endsIn: (dayOf(now()) + 1) * 24 * HOUR + TZ_OFFSET - now() };
@@ -459,11 +492,13 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       stakes: p.stakes, earned: p.earned.map(r4), stakeT: p.stake_t, collects: p.collects, stakeCd: CFG.stakeCooldownH * HOUR,
       animals: p.animals.map((a) => ({ n: a.n, fu: a.fu, pt: a.pt, st: r4(a.st) })), animalDefs: ANIMALS, maxFeedH: MAX_FEED_H,
       lastAd: la && now() - la.ts < 10 * 60e3 ? la : null,
-      ads: { enabled: !!CFG.adsBlockId, blockId: CFG.adsBlockId, reward: CFG.adReward, accelMin: CFG.adAccelMin, left: a.left, leftHour: a.leftHour, leftDay: a.leftDay, cooldown: a.cool },
+      ads: { enabled: !!CFG.adsBlockId, blockId: CFG.adsBlockId, reward: Math.round(CFG.adReward * mods().vid), accelMin: CFG.adAccelMin, left: a.left, leftHour: a.leftHour, leftDay: a.leftDay, cooldown: a.cool },
       accel: { stars: CFG.accelStars, hours: RULES.accelHours },
       avisos: !p.extra.noav, aguas: p.extra.ag || 0, farmer: fmView(p),
       daily: dailyView(p),
-      events: eventosPublicos().map((e) => ({ id: e.id, type: e.type, title: e.title, desc: e.desc, status: e.status, endsIn: e.endsIn, remaining: e.remaining })),
+      mods: mods(),
+      events: eventosPublicos().map((e) => ({ id: e.id, type: e.type, title: e.title, desc: e.desc, fx: e.fx, status: e.status, endsIn: e.endsIn, remaining: e.remaining,
+        gift: e.type === "regalo" && e.status === "active" ? { crop: e.params.crop, qty: e.params.qty, harv: e.params.harv, claimed: (p.extra.eg || []).includes(e.id) } : null })),
       racha: { streak: p.extra.st || 1, day: (((p.extra.st || 1) - 1) % 7) + 1, ready: p.extra.rc !== dayOf(now()), rewards: STREAK },
       prize: premioSemana(p),
       weekEnds: (weekOf(now()) * 7 - 3 + 7) * 24 * HOUR + TZ_OFFSET,
@@ -486,12 +521,12 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (!Number.isInteger(plot) || plot < 0 || plot >= p.plots.length) fail("Parcela inválida");
       if (p.plots[plot]) fail("La parcela está ocupada");
       if (p.seeds[c] < 1 - 1e-9) fail(`No tenés semillas de ${cr.name}`);
-      p.seeds[c] -= 1; p.plots[plot] = { c, rem: cr.hours * HOUR, lt: now(), x: RULES.doubleChance > 0 && rng() < RULES.doubleChance }; track(p, "sembrar");
+      p.seeds[c] -= 1; p.plots[plot] = sembrada(c, now()); track(p, "sembrar");
     }),
     cosechar: (id, name, { plot }) => act(id, name, (p) => {
       const s = p.plots[plot]; if (!s) fail("No hay nada plantado");
       if (s.rem > 0) fail(aguaHasta(p, plot) <= now() ? "Le falta agua para seguir creciendo" : "Todavía no está listo");
-      const gan = CROPS[s.c].reward * (s.x ? 2 : 1);
+      const gan = pago(s);
       p.harv += gan; p.plots[plot] = null; track(p, "cosechar"); weekAdd(p, gan);
     }),
     parcela: (id, name) => act(id, name, (p) => {
@@ -504,7 +539,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     comprarSemilla: (id, name, { crop: c, qty }) => act(id, name, (p) => {
       const cr = crop(c);
       if (!Number.isInteger(qty) || qty < 1 || qty > 1000) fail("Cantidad inválida");
-      const costo = cr.price * qty;
+      const costo = Math.ceil(cr.price * qty * (1 - mods().sdisc) - 1e-9);
       if (p.harv < costo) fail(`Necesitás ${costo} 🌾 para ${qty} semilla${qty > 1 ? "s" : ""} de ${cr.name}`);
       p.harv -= costo; p.seeds[c] += qty;
     }),
@@ -597,7 +632,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         if (tengo < cant) fail(`Necesitás ${cant} agua${cant === 1 ? "" : "s"} y tenés ${tengo}. Mirá un video para conseguir más`);
         p.extra.ag = tengo - cant;
       } else {
-        const costo = tarifa.harv * lista.length;
+        const costo = precioAgua(hours) * lista.length;
         if (p.harv < costo) fail(`Necesitás ${costo} 🌾 para regar ${lista.length === 1 ? "la parcela" : lista.length + " parcelas"}`);
         p.harv -= costo;
       }
@@ -646,8 +681,9 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     // Tienda de agua: se compra al stock (aguas de 12 h; la de 24 h son 2) y después se usa al regar
     comprarAgua: (id, name, { hours }) => act(id, name, (p) => {
       const t = RULES.water[hours]; if (!t) fail("Cantidad de horas inválida");
-      if (p.harv < t.harv) fail(`Necesitás ${t.harv} 🌾`);
-      p.harv -= t.harv; p.extra.ag = (p.extra.ag || 0) + hours / 12;
+      const pc = precioAgua(hours);
+      if (p.harv < pc) fail(`Necesitás ${pc} 🌾`);
+      p.harv -= pc; p.extra.ag = (p.extra.ag || 0) + hours / 12;
     }),
     acreditarAgua: (id, chargeId, stars, hours) => {
       db.exec("BEGIN IMMEDIATE");
@@ -698,11 +734,13 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       adCheck(id);
       if (tipo === "semillas") {
         const c = elegirPlantaVideo(rng());
-        p.seeds[c] += CFG.adReward;
-        lastAd.set(id, { crop: c, qty: CFG.adReward, ts: now() });
+        const q = Math.round(CFG.adReward * mods().vid);
+        p.seeds[c] += q;
+        lastAd.set(id, { crop: c, qty: q, ts: now() });
       } else if (tipo === "agua") {
-        p.extra.ag = (p.extra.ag || 0) + RULES.adWater;
-        lastAd.set(id, { agua: RULES.adWater, ts: now() });
+        const q = Math.round(RULES.adWater * mods().vid);
+        p.extra.ag = (p.extra.ag || 0) + q;
+        lastAd.set(id, { agua: q, ts: now() });
       } else if (tipo === "acelerar") {
         const sl = Number.isInteger(plot) ? p.plots[plot] : null;
         if (!creciendo(sl)) fail("Esa parcela ya no tiene un cultivo creciendo");
@@ -732,33 +770,58 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     // Devuelve los parámetros del evento activo de ese tipo (o null): sirve para que cada tipo futuro aplique su efecto
     eventoActivo: (type) => { evSync(); const e = db.prepare("SELECT * FROM events WHERE status='active' AND type=? ORDER BY id DESC LIMIT 1").get(type); return e ? evRow(e) : null; },
     adminEventos: () => { evSync(); return { tipos: EVENT_TYPES, eventos: db.prepare("SELECT * FROM events ORDER BY id DESC LIMIT 50").all().map(evRow) }; },
-    adminEventoCrear: ({ type, title, desc = "", durationH, params = {}, iniciar = false }) => {
-      if (!EVENT_TYPES[type]) fail("Tipo de evento inválido");
+    adminEventoCrear: ({ type, title, desc = "", durationH, params = {}, iniciar = false, startAt = 0 }) => {
+      const T = EVENT_TYPES[type];
+      if (!T) fail("Tipo de evento inválido");
       title = String(title || "").trim(); desc = String(desc || "").trim();
       if (!title || title.length > 60) fail("El título debe tener entre 1 y 60 caracteres");
       if (desc.length > 200) fail("La descripción es muy larga (máximo 200)");
       if (!Number.isFinite(durationH) || durationH < 0.1 || durationH > 24 * 30) fail("La duración debe ser entre 0,1 h y 720 h");
-      if (typeof params !== "object" || params === null || JSON.stringify(params).length > 2000) fail("Parámetros inválidos");
-      const dur = Math.round(durationH * HOUR);
-      const r = db.prepare("INSERT INTO events(type,title,descr,params,status,dur,ends,rem,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?)")
-        .run(type, title, desc, JSON.stringify(params), iniciar ? "active" : "draft", dur, iniciar ? now() + dur : 0, dur, now(), now());
-      db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(now(), iniciar ? "evento iniciar" : "evento crear", null, `#${r.lastInsertRowid} ${title}`);
+      if (typeof params !== "object" || params === null) fail("Parámetros inválidos");
+      const q = {};
+      for (const f of T.fields) {
+        let v = Number(params[f.k] ?? f.def);
+        if (!Number.isFinite(v) || v < f.min || v > f.max) fail(`${f.label}: debe estar entre ${f.min} y ${f.max}`);
+        if (f.int && !Number.isInteger(v)) fail(`${f.label}: debe ser un número entero`);
+        q[f.k] = v;
+      }
+      if (type === "regalo") { if (q.crop >= N) fail("Planta inválida"); if (q.qty <= 0 && q.harv <= 0) fail("El regalo está vacío"); }
+      startAt = Number(startAt) || 0;
+      if (startAt && (startAt > now() + 365 * 24 * HOUR)) fail("La fecha de inicio es demasiado lejana");
+      const dur = Math.round(durationH * HOUR), t = now();
+      const prog = !iniciar && startAt > t;
+      const st = iniciar ? "active" : prog ? "scheduled" : "draft";
+      const r = db.prepare("INSERT INTO events(type,title,descr,params,status,dur,ends,rem,created,updated,starts) VALUES(?,?,?,?,?,?,?,?,?,?,?)")
+        .run(type, title, desc, JSON.stringify(q), st, dur, iniciar ? t + dur : 0, dur, t, t, prog ? startAt : 0);
+      db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(t, iniciar ? "evento iniciar" : prog ? "evento programar" : "evento crear", null, `#${r.lastInsertRowid} ${title}`);
       return Number(r.lastInsertRowid);
     },
-    // accion: iniciar (borrador) · pausar (congela el tiempo que falta) · reanudar · cancelar (definitivo)
+    // accion: iniciar (borrador o programado) · pausar (congela el tiempo que falta) · reanudar · cancelar (definitivo)
     adminEventoAccion: (id, accion) => {
       evSync();
       const e = db.prepare("SELECT * FROM events WHERE id=?").get(id);
       if (!e) fail("Evento no encontrado");
-      const t = now(), set = (st, ends, rem) => db.prepare("UPDATE events SET status=?,ends=?,rem=?,updated=? WHERE id=?").run(st, ends, rem, t, id);
-      if (accion === "iniciar" && e.status === "draft") set("active", t + e.rem, e.rem);
+      const t = now(), set = (st, ends, rem) => db.prepare("UPDATE events SET status=?,ends=?,rem=?,starts=0,updated=? WHERE id=?").run(st, ends, rem, t, id);
+      if (accion === "iniciar" && (e.status === "draft" || e.status === "scheduled")) set("active", t + e.rem, e.rem);
       else if (accion === "pausar" && e.status === "active") set("paused", 0, Math.max(0, e.ends - t));
       else if (accion === "reanudar" && e.status === "paused") set("active", t + e.rem, e.rem);
-      else if (accion === "cancelar" && ["draft", "active", "paused"].includes(e.status)) set("cancelled", 0, 0);
-      else fail(`No se puede ${accion} un evento ${{ draft: "en borrador", active: "activo", paused: "pausado", cancelled: "cancelado", ended: "terminado" }[e.status]}`);
+      else if (accion === "cancelar" && ["draft", "scheduled", "active", "paused"].includes(e.status)) set("cancelled", 0, 0);
+      else fail(`No se puede ${accion} un evento ${{ draft: "en borrador", scheduled: "programado", active: "activo", paused: "pausado", cancelled: "cancelado", ended: "terminado" }[e.status]}`);
       db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(t, "evento " + accion, null, `#${id} ${e.title}`);
       return true;
     },
+    // Regalo de un evento: cada jugador lo reclama una sola vez
+    eventoReclamar: (id, name, { id: evId } = {}) => act(id, name, (p) => {
+      evSync();
+      const e = db.prepare("SELECT * FROM events WHERE id=? AND type='regalo' AND status='active'").get(Number(evId));
+      if (!e) fail("Ese regalo ya no está disponible");
+      const eg = p.extra.eg || (p.extra.eg = []);
+      if (eg.includes(e.id)) fail("Ya reclamaste este regalo");
+      const q = JSON.parse(e.params);
+      if (q.qty > 0) p.seeds[q.crop] += q.qty;
+      if (q.harv > 0) p.harv += q.harv;
+      eg.push(e.id); if (eg.length > 40) eg.shift();
+    }),
     // ---- Consola administrativa ----
     adminStats: () => {
       const t = now(), q = (sql, ...a) => db.prepare(sql).get(...a);
@@ -918,7 +981,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       p.animals.forEach((a, i) => {
         if (animal !== undefined && animal !== null && animal !== i) return;
         const u = Math.floor(a.st + 1e-9);
-        if (u > 0) { total += u * ANIMALS[i].value; a.st -= u; }
+        if (u > 0) { total += Math.round(u * ANIMALS[i].value * mods().ani); a.st -= u; }
       });
       if (total <= 0) fail("Todavía no hay nada para recoger");
       p.harv += total; track(p, "recoger"); weekAdd(p, total);
@@ -1125,6 +1188,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (r === "unstake") return json(res, 200, game.unstake(id, name, body));
         if (r === "cobrar") return json(res, 200, game.cobrar(id, name, body));
         if (r === "mision/cobrar") return json(res, 200, game.cobrarMision(id, name, body));
+        if (r === "evento/reclamar") return json(res, 200, game.eventoReclamar(id, name, body));
         if (r === "mision/bonus") return json(res, 200, game.cobrarBonus(id, name));
         if (r === "racha/cobrar") return json(res, 200, game.cobrarRacha(id, name));
         if (r === "ranking/premio") return json(res, 200, game.cobrarPremioSemana(id, name));
