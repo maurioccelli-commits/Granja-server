@@ -88,6 +88,7 @@ h2{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;le
 .si-m b{font-size:14px}
 .si-m small{display:block;color:var(--muted);font-size:11px;line-height:1.35}
 .si-b{display:flex;gap:5px}
+.shopitem .si-q{grid-column:1/-1}.qrow{display:flex;gap:6px;margin-top:4px}.qrow input{flex:1;min-width:0;text-align:center;font-weight:800;font-size:16px;border-radius:10px;border:1px solid #4c8f58;background:#0c2012;color:#fff;padding:6px}.qrow button{background:#ffffff24;color:#fff;font-weight:800;border-radius:10px;padding:6px 12px;font-size:15px}.qtot{font-size:12px;color:var(--muted);margin:6px 2px}.qtot b{color:#fff}.qbuy{display:grid;grid-template-columns:1fr 1fr;gap:6px}.qbuy button{background:var(--leaf);color:#0d2a12;font-weight:800;font-size:13px;border-radius:10px;padding:9px 4px}.qbuy button.star{background:var(--gold);color:#3b2a00}.qbuy button.no{background:#ffffff24;color:#ffffff88}
 .si-b button{background:var(--leaf);color:#0d2a12;font-weight:700;font-size:11.5px;line-height:1.25;border-radius:10px;padding:6px 7px;min-width:56px}
 .si-b button.star{background:var(--gold);color:#3b2a00}
 .si-b button.no{background:#ffffff24;color:#ffffff88}
@@ -397,7 +398,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <div class="seg s4"><button id="shSegS" class="on">🌱 Semillas</button><button id="shSegA">🐔 Animales</button><button id="shSegW">💧 Agua y 💊</button><button id="shSegD">🎨 Adornos</button></div>
   <div id="shS">
   <h2>Semillas</h2>
-  <p class="note" style="margin-top:0">Cada planta tiene su propia semilla y su propio precio. Sembrar gasta 1 semilla de esa planta. Podés comprarlas con 🌾 o con ⭐ Stars (pack de <span id="packSize">10</span>).</p>
+  <p class="note" style="margin-top:0">Cada planta tiene su propia semilla y su propio precio. Sembrar gasta 1 semilla de esa planta. Escribí cuántas querés y comprálas con 🌾 o con ⭐ Stars.<span id="packSize" hidden>10</span></p>
   <div id="shopList"></div>
 
   <h2>Videos</h2>
@@ -742,8 +743,10 @@ function openInvoice(link) {
   if (!tgw) return alert("Los pagos solo funcionan dentro de Telegram");
   tgw.openInvoice(link, (st) => { if (st === "paid") { toast("¡Pago recibido! 🎉"); setTimeout(() => call("estado"), 1500); } });
 }
-async function comprarPack(crop) {
-  try { openInvoice((await api("comprar-semillas", { crop })).link); } catch (e) { toast(e.message, true); }
+const qtyOf = (id) => { const v = Math.floor(Number(document.querySelector(`#si${id} .qi`)?.value)); return v > 0 ? Math.min(1000, v) : 0; };
+const starsDe = (c, q) => Math.max(1, Math.ceil(c.starsPack * q / S.rules.packSize - 1e-9));
+async function comprarPack(crop, qty) {
+  try { openInvoice((await api("comprar-semillas", { crop, qty })).link); } catch (e) { toast(e.message, true); }
 }
 async function acelerar(plot) {
   try { openInvoice((await api("acelerar", { plot })).link); } catch (e) { toast(e.message, true); }
@@ -1073,19 +1076,27 @@ function renderShop() {
       const d = document.createElement("div"); d.className = "shopitem"; d.id = "si" + c.id;
       d.innerHTML = `<div class="si-e">${ART(c.id, 3, false)}</div>
         <div class="si-m"><b>${c.name}</b><small class="a"></small><small>Semilla 🌾${num(sCost(c, 1))} · paga 🌾${num(rw(c))} en ${c.hours} h</small></div>
-        <div class="si-b"><button class="b1">+1<br>🌾${num(sCost(c, 1))}</button><button class="b10">+${R.packSize}<br>🌾${num(sCost(c, R.packSize))}</button><button class="star">${R.packSize}<br>${num(c.starsPack)} ⭐</button></div>`;
-      d.querySelector(".b1").onclick = () => comprarSemilla(c.id, 1);
-      d.querySelector(".b10").onclick = () => comprarSemilla(c.id, R.packSize);
-      d.querySelector(".star").onclick = () => comprarPack(c.id);
+        <div class="si-q"><div class="qrow"><button class="qm">−</button><input class="qi" type="number" inputmode="numeric" min="1" max="1000" step="1" placeholder="Cantidad"><button class="qp">+</button><button class="qx">Máx</button></div>
+          <div class="qtot"></div>
+          <div class="qbuy"><button class="b1"></button><button class="star"></button></div></div>`;
+      const qi = d.querySelector(".qi"), setQ = (v) => { qi.value = v > 0 ? String(Math.min(1000, Math.floor(v))) : ""; renderShop(); };
+      d.querySelector(".qm").onclick = () => setQ(Math.max(0, qtyOf(c.id) - 1));
+      d.querySelector(".qp").onclick = () => setQ(qtyOf(c.id) + 1);
+      d.querySelector(".qx").onclick = () => setQ(Math.max(1, Math.floor(S.harv / (sCost(c, 1) || 1))));
+      qi.oninput = () => renderShop();
+      d.querySelector(".b1").onclick = () => { const q = qtyOf(c.id); if (q < 1) return toast("Escribí cuántas semillas querés", true); comprarSemilla(c.id, q).then((ok) => { if (ok) { qi.value = ""; renderShop(); } }); };
+      d.querySelector(".star").onclick = () => { const q = qtyOf(c.id); if (q < 1) return toast("Escribí cuántas semillas querés", true); comprarPack(c.id, q); };
       list.appendChild(d);
     });
   }
   S.crops.forEach((c) => {
     const d = $("si" + c.id);
     const n = own(c.id); d.querySelector(".a").textContent = `Tenés ${n} semilla${n === 1 ? "" : "s"}`;
-    d.querySelector(".b1").classList.toggle("no", S.harv < sCost(c, 1));
-    const l1 = d.querySelector(".b1"), l10 = d.querySelector(".b10"); l1.innerHTML = `+1<br>🌾${num(sCost(c, 1))}`; l10.innerHTML = `+${R.packSize}<br>🌾${num(sCost(c, R.packSize))}`;
-    d.querySelector(".b10").classList.toggle("no", S.harv < sCost(c, R.packSize));
+    const q = qtyOf(c.id), tot = q > 0 ? sCost(c, q) : 0, st = q > 0 ? starsDe(c, q) : 0;
+    d.querySelector(".qtot").innerHTML = q > 0 ? `${q} semilla${q === 1 ? "" : "s"} · total <b>🌾${num(tot)}</b> o <b>${num(st)} ⭐</b>` : `Elegí cuántas querés (precio por semilla: 🌾${num(sCost(c, 1))} o ${num(starsDe(c, 1))} ⭐)`;
+    const b1 = d.querySelector(".b1"), bs = d.querySelector(".star");
+    b1.textContent = q > 0 ? `Comprar · 🌾${num(tot)}` : "Comprar con 🌾"; bs.textContent = q > 0 ? `Comprar · ${num(st)} ⭐` : "Comprar con ⭐";
+    b1.classList.toggle("no", q > 0 && S.harv < tot); bs.classList.toggle("no", q < 1);
   });
   // probabilidades del video: 50%, 25%, 12,5%...
   const odds = [];
@@ -1138,6 +1149,31 @@ function renderShopTabs() {
 $("shVidS").onclick = () => verAnuncio("semillas");
 $("shVidW").onclick = () => verAnuncio("agua");
 $("shVidR").onclick = () => verAnuncio("remedio");
+/* ---- compra por cantidad (animales, agua y remedios): el jugador escribe cuánto quiere y ve el total ---- */
+// o: { unit, limit(): máximo permitido, harv(q): total en 🌾 o null, stars(q): total en ⭐ o null, onHarv(q), onStars(q) }
+function qtyUI(x, o) {
+  x.insertAdjacentHTML("beforeend", `<div class="si-q"><div class="qrow"><button class="qm">−</button><input class="qi" type="number" inputmode="numeric" min="1" step="1" placeholder="Cantidad"><button class="qp">+</button><button class="qx">Máx</button></div>
+    <div class="qtot"></div><div class="qbuy"><button class="b1"></button><button class="star"></button></div></div>`);
+  const qi = x.querySelector(".qi"), b1 = x.querySelector(".b1"), bs = x.querySelector(".star");
+  const get = () => { const v = Math.floor(Number(qi.value)); return v > 0 ? v : 0; };
+  const set = (v) => { qi.value = v > 0 ? String(Math.min(o.limit(), v)) : ""; x.upd(); };
+  x.upd = () => {
+    const lim = o.limit(), q = Math.min(get(), lim);
+    if (get() > lim && lim > 0) qi.value = String(lim);
+    const th = q > 0 && o.harv ? o.harv(q) : 0, ts = q > 0 && o.stars ? o.stars(q) : 0;
+    x.querySelector(".qtot").innerHTML = lim < 1 ? "No podés sumar más" : q > 0 ? `${q} ${o.unit(q)} · total ${[o.harv ? `<b>🌾${num(th)}</b>` : "", o.stars ? `<b>${num(ts)} ⭐</b>` : ""].filter(Boolean).join(" o ")}` : "Escribí cuántas querés";
+    b1.style.display = o.harv ? "" : "none"; bs.style.display = o.stars ? "" : "none";
+    x.querySelector(".qbuy").style.gridTemplateColumns = o.harv && o.stars ? "1fr 1fr" : "1fr";
+    b1.textContent = q > 0 ? `Comprar · 🌾${num(th)}` : "Comprar con 🌾"; bs.textContent = q > 0 ? `Comprar · ${num(ts)} ⭐` : "Comprar con ⭐";
+    b1.classList.toggle("no", lim < 1 || (q > 0 && S.harv < th)); bs.classList.toggle("no", lim < 1 || q < 1);
+  };
+  x.querySelector(".qm").onclick = () => set(Math.max(0, get() - 1));
+  x.querySelector(".qp").onclick = () => set(get() + 1);
+  x.querySelector(".qx").onclick = () => { let m = 0; if (o.harv) { while (m < o.limit() && o.harv(m + 1) <= S.harv) m++; m = Math.max(1, m); } else m = o.limit(); set(m); };
+  qi.oninput = () => x.upd();
+  b1.onclick = () => { const q = get(); if (q < 1) return toast("Escribí cuántas querés", true); if (S.harv < o.harv(q)) { toast(`Necesitás ${num(o.harv(q))} 🌾`, true); return buzz("heavy"); } o.onHarv(q).then((ok) => { if (ok) { qi.value = ""; x.upd(); } }); };
+  bs.onclick = () => { const q = get(); if (q < 1) return toast("Escribí cuántas querés", true); o.onStars(q); };
+}
 function renderShopA() {
   const list = $("shAList");
   if (list.children.length !== S.animalDefs.length) {
@@ -1145,8 +1181,13 @@ function renderShopA() {
     S.animalDefs.forEach((d, i) => {
       const x = document.createElement("div"); x.className = "shopitem"; x.id = "sa" + i;
       x.innerHTML = `<div class="si-e"></div><div class="si-m"><b>${d.name}</b><small class="a"></small><small>${d.icon} ${d.product}: ${fmtP(d.rate)}/h por animal · 🌾${fmtP(d.value * MD().ani)} c/u · come 🌾${fmtP(d.feed)} cada 12 h</small></div>
-        <div class="si-b"><button class="${d.stars ? "star" : ""}">${d.stars ? `+1<br>${num(d.stars)} ⭐` : `+1<br>🌾${num(d.price)}`}</button></div>`;
-      x.querySelector("button").onclick = () => comprarAnimal(i);
+        `;
+      qtyUI(x, {
+        unit: (q) => (q === 1 ? "animal" : "animales"), limit: () => Math.max(0, d.max - S.animals[i].n),
+        harv: d.stars ? null : (q) => d.price * q, stars: d.stars ? (q) => d.stars * q : null,
+        onHarv: (q) => call("animal/comprar", { animal: i, qty: q }).then((ok) => { if (ok) toast(`¡Sumaste ${q} al corral: ${d.name}! ${d.icon}`); return !!ok; }),
+        onStars: async (q) => { try { openInvoice((await api("animal/comprar-stars", { animal: i, qty: q })).link); } catch (e) { toast(e.message, true); } },
+      });
       list.appendChild(x);
     });
   }
@@ -1154,9 +1195,7 @@ function renderShopA() {
     const a = S.animals[i], x = $("sa" + i), lleno = a.n >= d.max;
     if (!x.dataset.art) { x.dataset.art = 1; x.querySelector(".si-e").innerHTML = AART(i, true); }
     x.querySelector(".a").textContent = `Tenés ${a.n} de ${d.max}`;
-    const b = x.querySelector("button");
-    b.classList.toggle("no", lleno || (!d.stars && S.harv < d.price));
-    if (lleno) b.innerHTML = "Máximo";
+    x.upd();
   });
 }
 function renderShopR() {
@@ -1165,19 +1204,16 @@ function renderShopR() {
   $("shVidR").textContent = `📺 Ver video: +${Math.round(S.rules.adRemedy * MD().vid)} 💊 (quedan ${S.ads.left})`;
   const list = $("shRList");
   if (!list.children.length) {
-    [[1, R.harv, R.stars], [R.pack, R.harv * R.pack, R.packStars]].forEach(([q, h, st]) => {
-      const x = document.createElement("div"); x.className = "shopitem"; x.dataset.q = q;
-      x.innerHTML = `<div class="si-e">💊</div><div class="si-m"><b>${q === 1 ? "1 remedio" : `Pack de ${q} remedios`}</b><small>Cura ${q === 1 ? "una parcela o un grupo de animales" : q + " veces"}</small></div>
-        <div class="si-b"><button class="b1">+${q}<br>🌾${num(h)}</button><button class="star">+${q}<br>${num(st)} ⭐</button></div>`;
-      x.querySelector(".b1").onclick = () => {
-        if (S.harv < h) { toast(`Necesitás ${num(h)} 🌾`, true); return buzz("heavy"); }
-        call("remedio/comprar", { qty: q }).then((ok) => ok && toast(`+${q} 💊 al stock`));
-      };
-      x.querySelector(".star").onclick = async () => { try { openInvoice((await api("remedio/comprar-stars", { qty: q })).link); } catch (e) { toast(e.message, true); } };
-      list.appendChild(x);
+    const x = document.createElement("div"); x.className = "shopitem"; x.id = "sr";
+    x.innerHTML = `<div class="si-e">💊</div><div class="si-m"><b>Remedios</b><small>Cada uno cura una parcela o un grupo de animales · 🌾${num(R.harv)} c/u · pack de ${R.pack}: ${num(R.packStars)} ⭐ (1 solo: ${num(R.stars)} ⭐)</small></div>`;
+    qtyUI(x, {
+      unit: (q) => (q === 1 ? "remedio" : "remedios"), limit: () => 100, harv: (q) => R.harv * q, stars: (q) => Math.floor(q / R.pack) * R.packStars + (q % R.pack) * R.stars,
+      onHarv: (q) => call("remedio/comprar", { qty: q }).then((ok) => { if (ok) toast(`+${q} 💊 al stock`); return !!ok; }),
+      onStars: async (q) => { try { openInvoice((await api("remedio/comprar-stars", { qty: q })).link); } catch (e) { toast(e.message, true); } },
     });
+    list.appendChild(x);
   }
-  list.querySelectorAll(".shopitem").forEach((x) => x.querySelector(".b1").classList.toggle("no", S.harv < R.harv * +x.dataset.q));
+  $("sr").upd();
 }
 function renderShopW() {
   const W = S.rules.water, a = S.ads;
@@ -1188,24 +1224,25 @@ function renderShopW() {
   $("shVidS").style.display = a.enabled ? "" : "none";
   const list = $("shWList");
   if (!list.children.length) {
-    [12, 24].forEach((h) => {
-      const x = document.createElement("div"); x.className = "shopitem"; x.id = "sw" + h;
-      x.innerHTML = `<div class="si-e">💧</div><div class="si-m"><b>Agua de ${h} h</b><small>${h / 12} agua${h === 12 ? "" : "s"} para tu stock</small></div>
-        <div class="si-b"><button class="b1">+${h / 12}<br>🌾${num(wp(h))}</button><button class="star">+${h / 12}<br>${num(W[h].stars)} ⭐</button></div>`;
-      x.querySelector(".b1").onclick = () => {
-        if (S.harv < wp(h)) { toast(`Necesitás ${num(wp(h))} 🌾`, true); return buzz("heavy"); }
-        call("agua/comprar", { hours: h }).then((ok) => ok && toast(`+${h / 12} 💧 al stock`));
-      };
-      x.querySelector(".star").onclick = async () => { try { openInvoice((await api("agua/comprar-stars", { hours: h })).link); } catch (e) { toast(e.message, true); } };
-      list.appendChild(x);
+    const x = document.createElement("div"); x.className = "shopitem"; x.id = "sw";
+    x.innerHTML = `<div class="si-e">💧</div><div class="si-m"><b>Aguas</b><small>Cada agua = 12 h de riego · cada 2 aguas se cobra la tarifa de 24 h (🌾${num(W[24].harv)} o ${W[24].stars * 1} ⭐ por 2)</small></div>`;
+    qtyUI(x, {
+      unit: (q) => (q === 1 ? "agua" : "aguas"), limit: () => 100, harv: aguaHarv, stars: aguaStars,
+      onHarv: (q) => call("agua/comprar", { qty: q }).then((ok) => { if (ok) toast(`+${q} 💧 al stock`); return !!ok; }),
+      onStars: async (q) => { try { openInvoice((await api("agua/comprar-stars", { qty: q })).link); } catch (e) { toast(e.message, true); } },
     });
+    list.appendChild(x);
   }
-  [12, 24].forEach((h) => { const b = $("sw" + h).querySelector(".b1"); b.innerHTML = `+${h / 12}<br>🌾${num(wp(h))}`; b.classList.toggle("no", S.harv < wp(h)); });
+  $("sw").upd();
 }
+const aguaStars = (q) => Math.floor(q / 2) * S.rules.water[24].stars + (q % 2) * S.rules.water[12].stars;
+const aguaHarv = (q) => Math.ceil((Math.floor(q / 2) * S.rules.water[24].harv + (q % 2) * S.rules.water[12].harv) * (1 - MD().wdisc) - 1e-9);
 async function comprarSemilla(crop, qty) {
   const c = S.crops[crop];
-  if (S.harv < sCost(c, qty)) { toast(`Necesitás ${num(sCost(c, qty))} 🌾 para ${qty} de ${c.name}`, true); return buzz("heavy"); }
-  if (await call("comprar-semilla", { crop, qty })) toast(`+${qty} semillas de ${c.name} ${EMOJI[crop]}`);
+  if (S.harv < sCost(c, qty)) { toast(`Necesitás ${num(sCost(c, qty))} 🌾 para ${qty} de ${c.name}`, true); buzz("heavy"); return false; }
+  const ok = await call("comprar-semilla", { crop, qty });
+  if (ok) toast(`+${qty} semilla${qty === 1 ? "" : "s"} de ${c.name} ${EMOJI[crop]}`);
+  return !!ok;
 }
 
 /* ---- efectos de eventos (el servidor manda S.mods) ---- */
