@@ -242,6 +242,13 @@ body.v-ani,body.v-farmer{padding-bottom:calc(96px + env(safe-area-inset-bottom))
 #evBar{padding:0 12px;position:relative;z-index:4}
 .ev{background:linear-gradient(135deg,#7b4fd1,#4a2a9a);border:1px solid #a98af0;border-radius:13px;padding:8px 12px;margin-top:6px;font-size:13px;line-height:1.35;box-shadow:0 3px 0 #2a1566}
 .ev b{font-family:var(--display)}.ev small{display:block;color:#e4d8ff;font-size:11.5px}
+.thm .btn{width:auto;flex:none;min-width:104px;padding:10px 12px}.thm{display:flex;align-items:center;gap:12px;margin-top:8px}.thsw{width:46px;height:46px;border-radius:12px;border:2px solid #fff3;flex:none}
+.th-pradera{background:linear-gradient(#245c2f,#0b2614)}.th-otono{background:linear-gradient(#a8541c,#3a1a08)}.th-atardecer{background:linear-gradient(#e9774a,#3b1f4f)}.th-noche{background:linear-gradient(#1c2a6b,#05071a)}.th-nieve{background:linear-gradient(#cfe3f1,#6f8fa8)}
+body[data-theme=otono]{background:linear-gradient(#5a2f12,#3a1a08 60%,#26110a)!important;background-attachment:fixed}
+body[data-theme=atardecer]{background:linear-gradient(#b8553a,#5a2a55 60%,#2a1538)!important;background-attachment:fixed}
+body[data-theme=noche]{background:radial-gradient(2px 2px at 20% 15%,#fff9,#0000),radial-gradient(2px 2px at 70% 30%,#fff9,#0000),radial-gradient(1.5px 1.5px at 45% 60%,#fff8,#0000),linear-gradient(#142058,#070a24 60%,#03040f)!important;background-attachment:fixed}
+body[data-theme=nieve]{background:linear-gradient(#5d7f98,#3b556a 60%,#2a3f50)!important;background-attachment:fixed}
+.x2a{background:linear-gradient(#ffe789,#ffb92e);color:#4a3300;font-style:normal;font-weight:800;font-size:11px;border-radius:9px;padding:2px 6px;margin-left:4px}
 .plot .x2{position:absolute;top:10px;right:6px;background:linear-gradient(#ffe789,#ffb92e);color:#4a3300;font-style:normal;font-weight:800;font-size:11px;border-radius:9px;padding:2px 6px;z-index:2;box-shadow:0 2px 0 #b27a00}
 .plot .wt{font-size:12px;color:#bfe9ff;font-variant-numeric:tabular-nums}
 .plot .wt.dry{color:#ffb4a8;font-weight:700}
@@ -474,10 +481,10 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
     <button class="btn gold" id="shVidR" style="margin-top:8px">📺 Ver video</button>
   </div>
   <div id="shD" hidden>
-    <h2>Adornos y temas</h2>
-    <p class="note">Acá vas a poder decorar tu granja con adornos y cambiar su tema. ¡Muy pronto!</p>
-    <div class="box" style="text-align:center;padding:18px"><div style="font-size:34px">🎨</div><b>Adornos</b><br><small style="color:var(--muted)">Cercas, flores, espantapájaros y más</small></div>
-    <div class="box" style="text-align:center;padding:18px;margin-top:8px"><div style="font-size:34px">🖼️</div><b>Temas</b><br><small style="color:var(--muted)">Primavera, otoño, noche y más</small></div>
+    <h2>🖼️ Temas</h2>
+    <p class="note">Cambiá el aspecto de tu granja. Se pagan una sola vez con 🌾 y después los podés cambiar cuando quieras.</p>
+    <div id="themeList"></div>
+    <div class="box" style="text-align:center;padding:18px;margin-top:8px"><div style="font-size:34px">🎨</div><b>Adornos</b><br><small style="color:var(--muted)">Cercas, flores, espantapájaros… próximamente</small></div>
   </div>
 </main>
 
@@ -808,7 +815,7 @@ async function api(path, body) {
   if (!r.ok) throw new Error(j.error || "Error");
   return j;
 }
-function setState(s) { S = s; offset = s.now - Date.now(); render(); }
+function setState(s) { S = s; offset = s.now - Date.now(); document.body.dataset.theme = s.themes ? s.themes.active : "pradera"; render(); }
 async function call(path, body = {}) {
   if (busy) return;
   busy = true; buzz();
@@ -960,7 +967,8 @@ function aniLive(i, nowMs) { // estado calculado en vivo (el servidor lo confirm
   const d = S.animalDefs[i], a = S.animals[i];
   const fedMs = Math.max(0, a.fu - nowMs), waMs = Math.max(0, a.wa - nowMs), fed = a.n > 0 && fedMs > 0, wet = a.n > 0 && waMs > 0, sick = aniSick(i, nowMs);
   let pm = a.en ? 0 : Math.max(0, Math.min(nowMs, a.fu, a.wa) - a.pt); if (a.sk && !a.en) pm = Math.min(pm, a.sk);
-  const prod = a.n * d.rate * pm / HOUR;
+  const dblMs = a.dx ? Math.max(0, Math.min(a.pt + pm, a.dx) - a.pt) : 0;
+  const prod = a.n * d.rate * (pm + dblMs) / HOUR;
   const st = Math.min(a.n * d.rate * S.maxFeedH, a.st + prod);
   return { d, a, fed, fedMs, wet, waMs, sick, units: Math.floor(st + 1e-9), st, cash: Math.round(Math.floor(st + 1e-9) * d.value * MD().ani) };
 }
@@ -973,7 +981,7 @@ function renderAni() {
       const c = document.createElement("div"); c.className = "anicard"; c.id = "an" + i;
       c.innerHTML = `<div class="anitop"><div class="pen pen${i}"><div class="gr"></div><div class="fn"></div><div class="cs"></div>
           <div class="vs f"><small>🍽️</small><div class="v"><i></i></div></div><div class="vs w"><small>💧</small><div class="v"><i></i></div></div></div><div class="ani-m">
-          <b>${d.name} <em></em></b><small class="st"></small>
+          <b>${d.name} <em></em> <i class="x2a" hidden>✨ x2</i></b><small class="st"></small>
           <small>${d.icon} ${d.product}: ${fmtP(d.rate)}/h por animal · 🌾${fmtP(d.value * MD().ani)} c/u</small>
           <small class="stock"></small><small class="cost"></small></div></div>
         <div class="anib"><button class="f12"></button><button class="f24"></button><button class="rec gold"></button><button class="buy"></button></div>
@@ -1106,6 +1114,7 @@ function tickAni(nowMs, full) {
     gasto12 += a.n * d.feed; gana12 += a.n * d.rate * 12 * d.value;
     penUpdate(i, c, L, nowMs);
     c.querySelector("b em").textContent = a.n > 0 ? `×${a.n}` : "";
+    c.querySelector(".x2a").hidden = !(a.dx && a.dx > nowMs && a.n > 0);
     const st = c.querySelector(".st");
     st.className = "st " + (a.n === 0 ? "" : L.fed ? "ok" : "no");
     st.className = "st " + (a.n === 0 ? "" : L.fed && L.wet && !L.sick ? "ok" : "no");
@@ -1219,7 +1228,15 @@ function renderFarm() {
 }
 
 /* ---- dibujo: tienda de semillas ---- */
+function renderThemes() {
+  const T = S.themes, box = $("themeList"); if (!T) return;
+  box.innerHTML = T.defs.map((t) => { const own = T.owned.includes(t.id), on = T.active === t.id;
+    return `<div class="box thm" data-t="${t.id}"><div class="thsw th-${t.id}"></div><div style="flex:1"><b>${t.icon} ${t.name}</b><br><small style="color:var(--muted)">${t.price ? num(t.price) + " 🌾" : "Gratis"}</small></div>
+      <button class="btn ${on ? "" : own ? "" : "gold"}" ${on ? "disabled" : ""}>${on ? "✔ En uso" : own ? "Usar" : "Comprar"}</button></div>`; }).join("");
+  box.querySelectorAll(".thm").forEach((el) => el.querySelector("button").onclick = () => { const t = T.defs.find((x) => x.id === el.dataset.t); call(T.owned.includes(t.id) ? "tema/usar" : "tema/comprar", { theme: t.id }); });
+}
 function renderShop() {
+  renderThemes();
   const now = Date.now() + offset, R = S.rules;
   $("packSize").textContent = R.packSize;
   $("vidQty").textContent = S.ads.reward;
