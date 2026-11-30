@@ -20,6 +20,7 @@ export const CFG = {
   botToken: ENV.BOT_TOKEN || "",
   webhookSecret: ENV.WEBHOOK_SECRET || "",
   publicUrl: ENV.PUBLIC_URL || "",
+  appLink: ENV.APP_LINK || "",   // enlace directo de la Mini App (t.me/bot/app); si no está se usa el del bot
   botLink: ENV.BOT_LINK || "https://t.me/minigranjabot",   // enlace del bot que va en el botón del canal
   codesChat: ENV.CODES_CHAT || "",   // canal donde el bot publica los códigos (@usuario o -100…); el bot debe ser admin
   dbPath: ENV.DB_PATH || path.join(__dirname, "granja.db"),
@@ -83,6 +84,16 @@ const N = CROPS.length;
 // ---- Animales: se alimentan con 🌾 y producen productos que se venden por 🌾 ----
 // feed = 🌾 de comida por animal cada 12 h · rate = productos por hora (solo mientras están alimentados) · value = 🌾 por producto
 // Cada animal rinde ≈1,5× lo que come (la abeja premium 2×) y se compra con 🌾, salvo la abeja dorada que se compra con ⭐ Stars.
+// Temas visuales de la granja (cosméticos, se pagan una vez con 🌾)
+export const THEMES = [
+  { id: "pradera", name: "Pradera", icon: "🌿", price: 0 },
+  { id: "otono", name: "Otoño", icon: "🍂", price: 2000 },
+  { id: "atardecer", name: "Atardecer", icon: "🌇", price: 5000 },
+  { id: "noche", name: "Noche estrellada", icon: "🌌", price: 10000 },
+  { id: "nieve", name: "Nieve", icon: "❄️", price: 20000 },
+];
+// Códigos automáticos del canal: uno nuevo cada everyH horas con un premio de esta lista (se pueden pausar desde la consola)
+export const AUTOCODE = { everyH: 6, validH: 6, maxUses: 100, rewards: [{ aguas: 2 }, { harv: 300 }, { qty: 3, crop: 0 }, { remedios: 1 }, { aguas: 1, harv: 150 }, { qty: 2, crop: 1 }] };
 export const ANIMALS = [
   { id: 0, name: "Gallina", product: "Huevo", icon: "🥚", price: 600, feed: 30, rate: 0.5, value: 7.5, max: 10 },
   { id: 1, name: "Oveja", product: "Lana", icon: "🧶", price: 2400, feed: 120, rate: 0.25, value: 60, max: 10 },
@@ -296,10 +307,12 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         if (!a.en) { // enfermos no producen; sanos producen solo mientras tienen comida Y agua
           let prod = Math.max(0, Math.min(now(), a.fu, a.wa) - t0);
           if (a.sk != null && prod >= a.sk) { prod = a.sk; a.en = true; delete a.sk; } else if (a.sk != null) a.sk -= prod;
-          a.st = Math.min(a.n * d.rate * MAX_FEED_H, a.st + a.n * d.rate * prod / HOUR);
+          const dbl = a.dx ? Math.max(0, Math.min(t0 + prod, a.dx) - t0) : 0;   // tramo con producción doble
+          a.st = Math.min(a.n * d.rate * MAX_FEED_H, a.st + a.n * d.rate * (prod + dbl) / HOUR);
         }
       }
       a.pt = now();
+      if (a.dx && a.dx <= now()) delete a.dx;
     });
   };
   // al sumar un animal la comida que quedaba se reparte entre todos (no se puede alimentar a 1 y comprar 9 más)
@@ -356,7 +369,10 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   const regarUna = (p, i, hours) => {
     const wa = p.extra.wa || (p.extra.wa = []), t = now();
     wa[i] = Math.min(Math.max(t, wa[i] || 0) + hours * HOUR, t + RULES.maxWaterH * HOUR);
+    const s = p.plots[i]; if (s && s.rem > 0 && !s.x && tiraDoble()) s.x = true;   // regar también puede activar la cosecha doble (dura hasta cosechar)
   };
+  // Producción doble de animales: al alimentar o dar agua, con la misma chance que en las parcelas; dura hasta que se acabe esa comida/agua
+  const dobleAni = (a, hasta) => { if (tiraDoble()) a.dx = Math.max(a.dx || 0, hasta); };
   const creciendo = (s) => !!s && s.rem > 0;
   const sinAgua = (p) => p.plots.map((s, i) => (creciendo(s) && !s.en && aguaHasta(p, i) <= now() ? i : -1)).filter((i) => i >= 0);
   // ---- Avisos por Telegram: cultivo listo / se terminó el agua ----
@@ -438,13 +454,13 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (!(a.n > 0)) return;
       if (a.en && f.on.cu !== 0 && (p.extra.rm || 0) >= 1) { p.extra.rm -= 1; delete a.en; a.sk = sorteoAnimal(); a.pt = t; f.cnt.cu = (f.cnt.cu || 0) + 1; hecho = true; }
       if (!a.en && f.on.re && (a.wa || 0) <= t && (p.extra.ag || 0) >= 1) {
-        const u = (p.extra.ag || 0) >= 2 ? 2 : 1; p.extra.ag -= u; a.wa = t + 12 * u * HOUR; f.cnt.re++; hecho = true;
+        const u = (p.extra.ag || 0) >= 2 ? 2 : 1; p.extra.ag -= u; a.wa = t + 12 * u * HOUR; dobleAni(a, a.wa); f.cnt.re++; hecho = true;
       }
     });
     if (f.on.al) p.animals.forEach((a, i) => { // alimentar con 🌾 del jugador (24 h si alcanza, si no 12 h)
       if (!(a.n > 0 && a.fu <= t) || a.en) return;
       const c12 = Math.round(a.n * ANIMALS[i].feed), h = p.harv >= c12 * 2 ? 24 : p.harv >= c12 ? 12 : 0;
-      if (h) { p.harv -= c12 * h / 12; a.fu = t + h * HOUR; trackF(p, "alimentar"); f.cnt.al++; hecho = true; }
+      if (h) { p.harv -= c12 * h / 12; a.fu = t + h * HOUR; dobleAni(a, a.fu); trackF(p, "alimentar"); f.cnt.al++; hecho = true; }
     });
     return hecho;
   };
@@ -527,6 +543,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     return m;
   };
   const pago = (s) => Math.round(CROPS[s.c].reward * (s.x ? 2 : 1) * mods().rew);
+  const tiraDoble = () => { const c = Math.max(RULES.doubleChance, mods().dbl); return c > 0 && rng() < c; };
   const sembrada = (c, t) => {
     const m = mods(), rem = Math.round(CROPS[c].hours * HOUR / m.grow);
     const o = { c, rem, lt: t, x: Math.max(RULES.doubleChance, m.dbl) > 0 && rng() < Math.max(RULES.doubleChance, m.dbl) };
@@ -548,11 +565,11 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       harv: Math.floor(p.harv), now: now(), rules: RULES, crops: CROPS, plots: p.plots.map((s) => s && { c: s.c, rem: s.rem, x: !!s.x, en: !!s.en, sk: s.sk || 0 }), water: p.plots.map((_, i) => aguaHasta(p, i)),
       seeds: p.seeds.map((x) => Math.floor(x + 1e-9)), seedsF: p.seeds.map(r4),
       stakes: p.stakes, earned: p.earned.map(r4), stakeT: p.stake_t, collects: p.collects, stakeCd: CFG.stakeCooldownH * HOUR,
-      animals: p.animals.map((a) => ({ n: a.n, fu: a.fu, pt: a.pt, st: r4(a.st), wa: a.wa || 0, en: !!a.en, sk: a.sk || 0 })), remedios: p.extra.rm || 0, animalDefs: ANIMALS, maxFeedH: MAX_FEED_H,
+      animals: p.animals.map((a) => ({ n: a.n, fu: a.fu, pt: a.pt, st: r4(a.st), wa: a.wa || 0, en: !!a.en, sk: a.sk || 0, dx: a.dx && a.dx > now() ? a.dx : 0 })), remedios: p.extra.rm || 0, animalDefs: ANIMALS, maxFeedH: MAX_FEED_H,
       lastAd: la && now() - la.ts < 10 * 60e3 ? la : null,
       ads: { enabled: !!CFG.adsBlockId, blockId: CFG.adsBlockId, reward: Math.round(CFG.adReward * mods().vid), accelMin: CFG.adAccelMin, left: a.left, leftHour: a.leftHour, leftDay: a.leftDay, cooldown: a.cool },
       accel: { stars: CFG.accelStars, hours: RULES.accelHours },
-      avisos: !p.extra.noav, aguas: p.extra.ag || 0, farmer: fmView(p),
+      avisos: !p.extra.noav, aguas: p.extra.ag || 0, themes: { defs: THEMES, owned: ["pradera", ...(p.extra.th || [])], active: THEMES.some((t) => t.id === p.extra.ta) ? p.extra.ta : "pradera" }, farmer: fmView(p),
       daily: dailyView(p),
       mods: mods(),
       events: eventosPublicos().map((e) => ({ id: e.id, type: e.type, title: e.title, desc: e.desc, fx: e.fx, status: e.status, endsIn: e.endsIn, remaining: e.remaining,
@@ -887,6 +904,19 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (q.harv > 0) p.harv += q.harv;
       eg.push(e.id); if (eg.length > 40) eg.shift();
     }),
+    // ---- Temas ----
+    comprarTema: (id, name, { theme }) => act(id, name, (p) => {
+      const T = THEMES.find((t) => t.id === theme); if (!T) fail("Tema inválido");
+      const th = p.extra.th || (p.extra.th = []);
+      if (T.price === 0 || th.includes(T.id)) fail("Ya tenés este tema");
+      if (p.harv < T.price) fail(`Necesitás ${T.price} 🌾`);
+      p.harv -= T.price; th.push(T.id); p.extra.ta = T.id;
+    }),
+    usarTema: (id, name, { theme }) => act(id, name, (p) => {
+      const T = THEMES.find((t) => t.id === theme); if (!T) fail("Tema inválido");
+      if (T.price > 0 && !(p.extra.th || []).includes(T.id)) fail("Todavía no tenés este tema");
+      p.extra.ta = T.id;
+    }),
     // ---- Códigos promocionales ----
     // rewards: { harv, crop, qty, aguas, remedios, parcelas } · cada jugador lo canjea una vez · max_uses = canjes totales · ends = vencimiento (0 = sin vencer)
     canjear: (id, name, { code } = {}) => {
@@ -925,7 +955,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         throw e;
       }
     },
-    adminCodigos: () => ({ canal: !!CFG.codesChat, error: db.prepare("SELECT ts,detail FROM admin_log WHERE action='código error' ORDER BY id DESC LIMIT 1").get() || null, cultivos: CROPS.map((c) => c.name), codigos: db.prepare("SELECT * FROM codes ORDER BY created DESC LIMIT 100").all().map((c) => ({ ...c, rewards: JSON.parse(c.rewards) })) }),
+    adminCodigos: () => ({ canal: !!CFG.codesChat, auto: !db.prepare("SELECT value FROM mgr_meta WHERE key='auto_codes_off'").get()?.value, autoCfg: AUTOCODE, error: db.prepare("SELECT ts,detail FROM admin_log WHERE action='código error' ORDER BY id DESC LIMIT 1").get() || null, cultivos: CROPS.map((c) => c.name), codigos: db.prepare("SELECT * FROM codes ORDER BY created DESC LIMIT 100").all().map((c) => ({ ...c, rewards: JSON.parse(c.rewards) })) }),
     adminCodigoCrear: ({ code = "", harv = 0, crop = 0, qty = 0, aguas = 0, remedios = 0, parcelas = 0, maxUses, durationH = 0, startAt = 0, note = "", publicar = false }) => {
       code = String(code || "").trim().toUpperCase();
       if (!code) { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; code = Array.from(crypto.randomBytes(8), (b) => A[b % A.length]).join(""); }
@@ -949,6 +979,15 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     // Códigos que el bot todavía tiene que publicar en el canal (activos y ya empezados)
     codigosPorPublicar: () => db.prepare("SELECT * FROM codes WHERE posted=0 AND status='active' AND (starts=0 OR starts<=?) AND (ends=0 OR ends>?) ORDER BY created LIMIT 10").all(now(), now())
       .map((c) => ({ ...c, rewards: JSON.parse(c.rewards) })),
+    // Código automático del canal: crea uno nuevo si pasaron everyH horas desde el último automático (y no está pausado)
+    codigoAuto() {
+      if (db.prepare("SELECT value FROM mgr_meta WHERE key='auto_codes_off'").get()?.value) return null;
+      const t = now(), last = db.prepare("SELECT MAX(created) m FROM codes WHERE note='auto'").get().m || 0;
+      if (t - last < AUTOCODE.everyH * HOUR) return null;
+      const w = AUTOCODE.rewards[Math.floor(rng() * AUTOCODE.rewards.length)];
+      return this.adminCodigoCrear({ code: "GRANJA" + Array.from(crypto.randomBytes(5), (b) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 32]).join(""), ...w, maxUses: AUTOCODE.maxUses, durationH: AUTOCODE.validH, note: "auto", publicar: true });
+    },
+    adminCodigoAuto: (on) => { db.prepare("INSERT OR REPLACE INTO mgr_meta(key,value) VALUES('auto_codes_off',?)").run(on ? 0 : 1); return !!on; },
     codigoPublicado: (code, error) => {
       db.prepare("UPDATE codes SET posted=1 WHERE code=?").run(code);
       if (error) db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(now(), "código error", null, `${code}: ${String(error).slice(0, 150)}`);
@@ -1018,7 +1057,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
           if (a.n + aqty < 0) fail(`El jugador solo tiene ${a.n} ${d.name.toLowerCase()}`);
           if (a.n + aqty > d.max) fail(`El máximo de ${d.name.toLowerCase()} es ${d.max}`);
           if (aqty > 0) for (let k = 0; k < aqty; k++) sumarAnimal(a);
-          else { a.n += aqty; if (a.n === 0) { a.fu = 0; a.st = 0; a.wa = 0; delete a.en; delete a.sk; } }
+          else { a.n += aqty; if (a.n === 0) { a.fu = 0; a.st = 0; a.wa = 0; delete a.en; delete a.sk; delete a.dx; } }
         }
         p.harv = Math.max(0, p.harv + harv); if (qty) p.seeds[c] = Math.max(0, p.seeds[c] + qty);
         if (aguas) p.extra.ag = (p.extra.ag || 0) + aguas;
@@ -1119,7 +1158,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (nuevo > now() + MAX_FEED_H * HOUR) fail(`Ya tienen comida para ${Math.floor(resta / HOUR * 10) / 10} h. El máximo es ${MAX_FEED_H} h`);
       const cost = Math.round(a.n * d.feed * hours / 12);
       if (p.harv < cost) fail(`Necesitás ${cost} 🌾 de comida`);
-      p.harv -= cost; a.fu = nuevo; track(p, "alimentar");
+      p.harv -= cost; a.fu = nuevo; dobleAni(a, a.fu); track(p, "alimentar");
     }),
     // Agua para animales: igual que las parcelas (12 h o 24 h, máximo 24 h), por tipo de animal. Sin agua no producen.
     regarAnimal: (id, name, { animal, hours, via }) => act(id, name, (p) => {
@@ -1138,7 +1177,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         if (p.harv < costo) fail(`Necesitás ${costo} 🌾`);
         p.harv -= costo;
       }
-      a.wa = Math.max(now(), a.wa || 0) + hours * HOUR;
+      a.wa = Math.max(now(), a.wa || 0) + hours * HOUR; dobleAni(a, a.wa);
     }),
     puedeRegarAnimal: (id, animal, hours) => {
       const p = get(id); if (!p || !RULES.water[hours] || !ANIMALS[animal]) return false;
@@ -1152,7 +1191,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         if (!ya && RULES.water[hours] && ANIMALS[animal]) {
           db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
           const p = ensure(id); accrue(p); const a = p.animals[animal];
-          if (a.n > 0) a.wa = Math.min(Math.max(now(), a.wa || 0) + hours * HOUR, now() + RULES.maxWaterH * HOUR);
+          if (a.n > 0) { a.wa = Math.min(Math.max(now(), a.wa || 0) + hours * HOUR, now() + RULES.maxWaterH * HOUR); dobleAni(a, a.wa); }
           put(p);
         }
         db.exec("COMMIT"); return !ya;
@@ -1303,12 +1342,12 @@ export function textoCodigo(c) {
 // Cada 30 s publica en el canal los códigos pendientes (con botón para copiar y botón para abrir la granja)
 export function iniciarCodigos(game, enviar = (c) => tg("sendMessage", {
   chat_id: CFG.codesChat, text: textoCodigo(c), parse_mode: "HTML", disable_web_page_preview: true,
-  reply_markup: { inline_keyboard: [[{ text: "📋 Copiar código", copy_text: { text: c.code } }], [{ text: "🎁 ABRIR LA GRANJA", url: CFG.botLink }]] },
+  reply_markup: { inline_keyboard: [[{ text: "📋 Copiar código", copy_text: { text: c.code } }], [{ text: "🎁 ABRIR LA GRANJA", url: CFG.appLink || CFG.botLink }]] },
 })) {
   let corriendo = false;
   const vuelta = async () => {
     if (corriendo) return; corriendo = true;
-    try { for (const c of game.codigosPorPublicar()) { try { await enviar(c); game.codigoPublicado(c.code); } catch (e) { console.error("Código al canal:", e.message); game.codigoPublicado(c.code, e.message); } } }
+    try { game.codigoAuto(); for (const c of game.codigosPorPublicar()) { try { await enviar(c); game.codigoPublicado(c.code); } catch (e) { console.error("Código al canal:", e.message); game.codigoPublicado(c.code, e.message); } } }
     catch (e) { console.error("Códigos:", e); } finally { corriendo = false; }
   };
   const h = setInterval(vuelta, 30e3); h.unref?.();
@@ -1529,6 +1568,8 @@ export function createServer(db = openDb(), game = createGame(db)) {
           });
           return json(res, 200, { link });
         }
+        if (r === "tema/comprar") return json(res, 200, game.comprarTema(id, name, body));
+        if (r === "tema/usar") return json(res, 200, game.usarTema(id, name, body));
         if (r === "curar") return json(res, 200, game.curar(id, name, body));
         if (r === "remedio/comprar") return json(res, 200, game.comprarRemedio(id, name, body));
         if (r === "remedio/comprar-stars") {
@@ -1581,6 +1622,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (req.method === "POST" && url.pathname === "/admin/evento/accion") { const b = await readBody(req); game.adminEventoAccion(Number(b.id), String(b.accion)); return json(res, 200, { ok: true }); }
         if (req.method === "GET" && url.pathname === "/admin/codigos") return json(res, 200, game.adminCodigos());
         if (req.method === "POST" && url.pathname === "/admin/codigo") { const b = await readBody(req); return json(res, 200, { ok: true, code: game.adminCodigoCrear({ ...b, publicar: !!CFG.codesChat && !!CFG.botToken && b.publicar !== false }) }); }
+        if (req.method === "POST" && url.pathname === "/admin/codigo/auto") { const b = await readBody(req); return json(res, 200, { ok: true, auto: game.adminCodigoAuto(!!b.on) }); }
         if (req.method === "POST" && url.pathname === "/admin/codigo/accion") { const b = await readBody(req); game.adminCodigoAccion(String(b.code), String(b.accion)); return json(res, 200, { ok: true }); }
         if (req.method === "POST" && url.pathname === "/admin/dar") { const b = await readBody(req); game.adminDar(Number(b.id), b); return json(res, 200, { ok: true }); }
         if (req.method === "POST" && url.pathname === "/admin/granjero") { const b = await readBody(req); game.adminGranjero(Number(b.id), { dias: Number(b.dias), quitar: !!b.quitar }); return json(res, 200, { ok: true }); }

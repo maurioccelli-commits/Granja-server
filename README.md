@@ -57,3 +57,9 @@ Se crean en la consola admin → pestaña 🎟️ Códigos (🌾, aguas, remedio
 
 ### Publicación automática en el canal de códigos
 Creá el canal, agregá a `@minigranjabot` como **administrador** (con permiso de publicar) y en Railway sumá la variable `CODES_CHAT` = `@usuario_del_canal` (o el id `-100…`). Cada código nuevo (con la casilla "Publicar en el canal" tildada) se publica solo con botón **📋 Copiar código** y **🎁 ABRIR LA GRANJA**; los programados salen cuando empiezan. Requiere `PUBLIC_URL` y `BOT_TOKEN`.
+
+### Novedades
+- **Doble producción**: además de al sembrar, regar una planta puede activar la cosecha doble (dura hasta cosechar). En animales, alimentar o dar agua puede activarla (dura hasta que se acabe esa comida/agua). Misma chance que en parcelas (`RULES.doubleChance` y eventos "dobles").
+- **Temas** de la granja en Tienda → 🎨 Adornos (`THEMES` en server.js).
+- **Códigos automáticos** en el canal: `AUTOCODE` en server.js (cada 6 h, 100 canjes, vale 6 h); se pausan desde la consola → Códigos.
+- Variable opcional `APP_LINK` (ej. `https://t.me/minigranjabot/app`) para que el botón del canal abra directo la Mini App.
