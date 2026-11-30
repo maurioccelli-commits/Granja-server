@@ -66,7 +66,7 @@ export const CROPS = NAMES.map((name, i) => ({
   starsPack: Math.round(CFG.starsPrice * PRICES[i] / PRICES[0]), // Stars por un pack: mismo valor por ⭐ en todas las plantas
 }));
 export const RULES = {
-  maxPlots: 25, plotBaseCost: 500, packSize: 10, startSeeds: Number(ENV.START_SEEDS || 10), startPlots: 3, accelHours: 1,
+  weather: true, maxPlots: 25, plotBaseCost: 500, packSize: 10, startSeeds: Number(ENV.START_SEEDS || 10), startPlots: 3, accelHours: 1,
   sick: { plotChance: 0.15, animalH: 72 },             // enfermedad: 15% de los cultivos se enferman a mitad de crecer; los animales, en promedio cada 72 h de producción
   remedy: { harv: 20, stars: 1, pack: 5, packStars: 4 }, // remedio: precio en 🌾 y en ⭐ (pack de 5)
   doubleChance: 0.05,                                  // probabilidad de cosecha doble, se decide al sembrar
@@ -94,6 +94,57 @@ export const THEMES = [
 ];
 // Códigos automáticos del canal: uno nuevo cada everyH horas con un premio de esta lista (se pueden pausar desde la consola)
 export const AUTOCODE = { everyH: 6, validH: 6, maxUses: 100, rewards: [{ aguas: 2 }, { harv: 300 }, { qty: 3, crop: 0 }, { remedios: 1 }, { aguas: 1, harv: 150 }, { qty: 2, crop: 1 }] };
+// Premio de completar el tutorial
+export const TUTORIAL_REWARD = { harv: 100, aguas: 2 };
+// Hitos de la racha de ingreso (se cobran una sola vez cada uno)
+export const STREAK_MILESTONES = [
+  { d: 14, r: { aguas: 3, remedios: 1 } }, { d: 30, r: { harv: 3000, remedios: 3, aguas: 5 } }, { d: 60, r: { harv: 10000, parcelas: 1, remedios: 5 } },
+];
+// Logros: k = contador (h cosechas, s siembras, a alimentadas, c recogidas, v videos, r riegos) o dato calculado
+export const ACHIEVEMENTS = [
+  { id: "cos1", tier: 1, icon: "🌾", name: "Cosechador", desc: "Cosechá 10 cultivos", k: "h", goal: 10, r: { harv: 100 } },
+  { id: "cos2", tier: 2, icon: "🌾", name: "Gran cosechador", desc: "Cosechá 100 cultivos", k: "h", goal: 100, r: { harv: 600, aguas: 2 } },
+  { id: "cos3", tier: 3, icon: "👑", name: "Rey de la cosecha", desc: "Cosechá 1.000 cultivos", k: "h", goal: 1000, r: { harv: 4000, remedios: 2 } },
+  { id: "reg1", tier: 1, icon: "💧", name: "Regador", desc: "Regá 25 veces", k: "r", goal: 25, r: { aguas: 2 } },
+  { id: "reg2", tier: 2, icon: "🌊", name: "Maestro del riego", desc: "Regá 300 veces", k: "r", goal: 300, r: { aguas: 6, harv: 500 } },
+  { id: "ali1", tier: 1, icon: "🥣", name: "Buen pastor", desc: "Alimentá animales 25 veces", k: "a", goal: 25, r: { harv: 150 } },
+  { id: "ali2", tier: 2, icon: "🐑", name: "Gran pastor", desc: "Alimentá animales 250 veces", k: "a", goal: 250, r: { harv: 1200, remedios: 2 } },
+  { id: "par1", tier: 1, icon: "🟫", name: "Terrateniente", desc: "Tené 10 parcelas", k: "plots", goal: 10, r: { harv: 300 } },
+  { id: "par2", tier: 3, icon: "🏞️", name: "Gran hacendado", desc: "Tené 25 parcelas", k: "plots", goal: 25, r: { harv: 3000, remedios: 3 } },
+  { id: "ani1", tier: 1, icon: "🐔", name: "Corral lleno", desc: "Tené 10 animales", k: "animals", goal: 10, r: { harv: 300 } },
+  { id: "ani2", tier: 2, icon: "🐄", name: "Granja animal", desc: "Tené 50 animales", k: "animals", goal: 50, r: { harv: 2000, aguas: 4 } },
+  { id: "rac1", tier: 1, icon: "🔥", name: "Constante", desc: "Racha de 7 días", k: "streak", goal: 7, r: { aguas: 3 } },
+  { id: "rac2", tier: 2, icon: "🔥", name: "Imparable", desc: "Racha de 30 días", k: "streak", goal: 30, r: { harv: 2000, remedios: 2 } },
+  { id: "vid1", tier: 1, icon: "📺", name: "Espectador", desc: "Mirá 20 videos", k: "v", goal: 20, r: { aguas: 2 } },
+  { id: "cod1", tier: 1, icon: "🎟️", name: "Cazador de códigos", desc: "Canjeá 5 códigos", k: "codes", goal: 5, r: { aguas: 3, remedios: 1 } },
+  { id: "coo1", tier: 1, icon: "🤝", name: "Trabajo en equipo", desc: "Unite a una cooperativa", k: "coop", goal: 1, r: { aguas: 2, harv: 200 } },
+  { id: "dec1", tier: 2, icon: "🌻", name: "Decorador", desc: "Comprá un adorno", k: "decor", goal: 1, r: { harv: 500 } },
+];
+// Premios del ranking mensual (podio del mes cerrado)
+export const MONTHLY_PRIZES = [20000, 10000, 5000];
+// Cooperativas: meta semanal conjunta (suma de lo que cosechan y recogen los miembros); cada miembro cobra una vez por semana
+export const COOP = { maxMembers: 20, goal: 10000, reward: { harv: 500, aguas: 3, remedios: 1 }, minDays: 1 };
+// Límites diarios por jugador
+export const LIMITS = { codesPerDay: 10 };
+// Clima: cambia cada 6 horas, igual para todos. Algunos climas dan una ayuda
+export const WEATHER = [
+  { k: "sol", icon: "☀️", name: "Soleado", w: 45, desc: "Día tranquilo, sin efectos." },
+  { k: "nublado", icon: "⛅", name: "Nublado", w: 15, desc: "Cielo cubierto, sin efectos." },
+  { k: "lluvia", icon: "🌧️", name: "Lluvia", w: 20, desc: "El agua cuesta la mitad.", wdisc: 0.5 },
+  { k: "viento", icon: "🌬️", name: "Ventoso", w: 12, desc: "Los cultivos crecen 10 % más rápido.", grow: 1.1 },
+  { k: "arcoiris", icon: "🌈", name: "Arcoíris", w: 8, desc: "+5 % de chance de producción doble.", dbl: 0.05 },
+];
+// Adornos exclusivos: solo se compran con Stars
+export const DECOR = [
+  { id: "girasoles", name: "Girasoles", icon: "🌻", stars: 25 },
+  { id: "farol", name: "Farol", icon: "🏮", stars: 40 },
+  { id: "espantapajaros", name: "Espantapájaros", icon: "🧑‍🌾", stars: 60 },
+  { id: "fuente", name: "Fuente", icon: "⛲", stars: 90 },
+  { id: "cabana", name: "Cabaña", icon: "🏡", stars: 150 },
+  { id: "arcoiris", name: "Arcoíris dorado", icon: "🌈", stars: 250 },
+];
+// Pack de bienvenida: una sola compra por jugador
+export const WELCOME = { stars: 50, harv: 3000, aguas: 10, remedios: 3, parcelas: 1, crop: 1, qty: 5 };
 export const ANIMALS = [
   { id: 0, name: "Gallina", product: "Huevo", icon: "🥚", price: 600, feed: 30, rate: 0.5, value: 7.5, max: 10 },
   { id: 1, name: "Oveja", product: "Lana", icon: "🧶", price: 2400, feed: 120, rate: 0.25, value: 60, max: 10 },
@@ -108,6 +159,8 @@ const MAX_FEED_H = 24;
 const TZ_OFFSET = 3 * HOUR;
 const dayOf = (t) => Math.floor((t - TZ_OFFSET) / (24 * HOUR));
 const weekOf = (t) => Math.floor((dayOf(t) + 3) / 7);
+const monthOf = (t) => { const d = new Date(t - TZ_OFFSET); return d.getUTCFullYear() * 12 + d.getUTCMonth(); };
+const monthEnd = (m) => Date.UTC(Math.floor((m + 1) / 12), (m + 1) % 12, 1) + TZ_OFFSET;
 export const QUEST_DEFS = {
   cosechar: { goal: 5, text: "Cosechá 5 cultivos" },
   sembrar: { goal: 6, text: "Sembrá 6 semillas" },
@@ -224,6 +277,10 @@ export function openDb(file = CFG.dbPath) {
       code TEXT PRIMARY KEY, rewards TEXT NOT NULL, max_uses INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0,
       starts INTEGER NOT NULL DEFAULT 0, ends INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'active', note TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, posted INTEGER NOT NULL DEFAULT 1
     );
+    CREATE TABLE IF NOT EXISTS monthly (month INTEGER NOT NULL, player_id INTEGER NOT NULL, score REAL NOT NULL DEFAULT 0, PRIMARY KEY (month, player_id));
+    CREATE TABLE IF NOT EXISTS coops (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL COLLATE NOCASE UNIQUE, owner INTEGER NOT NULL, created INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS coop_members (player_id INTEGER PRIMARY KEY, coop_id INTEGER NOT NULL, joined INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS alerts (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, player_id INTEGER, kind TEXT NOT NULL, detail TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS redemptions (code TEXT NOT NULL, player_id INTEGER NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (code, player_id));
   `);
   try { db.exec("ALTER TABLE mgr_ledger ADD COLUMN detail TEXT"); } catch { /* ya existe */ }
@@ -335,8 +392,13 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     ex.d = d; ex.bc = false;
     ex.q = ks.map((k) => ({ k, goal: QUEST_DEFS[k].goal, prog: 0, cl: false }));
   };
-  const track = (p, k, n = 1) => { for (const q of p.extra.q || []) if (q.k === k) q.prog = Math.min(q.goal, q.prog + n); };
+  const LC = { cosechar: "h", sembrar: "s", alimentar: "a", recoger: "c", video: "v" };
+  const track = (p, k, n = 1) => {
+    if (LC[k]) { const lc = p.extra.lc || (p.extra.lc = {}); lc[LC[k]] = (lc[LC[k]] || 0) + n; }   // contadores de toda la vida (logros)
+    for (const q of p.extra.q || []) if (q.k === k) q.prog = Math.min(q.goal, q.prog + n);
+  };
   const weekAdd = (p, pts) => {
+    if (pts > 0) db.prepare("INSERT INTO monthly(month,player_id,score) VALUES(?,?,?) ON CONFLICT(month,player_id) DO UPDATE SET score=score+excluded.score").run(monthOf(nowReal()), p.id, pts);
     if (pts > 0) db.prepare("INSERT INTO weekly(week,player_id,score) VALUES(?,?,?) ON CONFLICT(week,player_id) DO UPDATE SET score=score+excluded.score").run(weekOf(nowReal()), p.id, pts); // siempre la semana real: el trabajo del granjero no cambia semanas ya cerradas
   };
   // Premio pendiente por quedar en el podio de una semana ya cerrada. Se puede cobrar hasta 4 semanas después (de la más vieja a la más nueva)
@@ -369,6 +431,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   const regarUna = (p, i, hours) => {
     const wa = p.extra.wa || (p.extra.wa = []), t = now();
     wa[i] = Math.min(Math.max(t, wa[i] || 0) + hours * HOUR, t + RULES.maxWaterH * HOUR);
+    { const lc = p.extra.lc || (p.extra.lc = {}); lc.r = (lc.r || 0) + 1; }
     const s = p.plots[i]; if (s && s.rem > 0 && !s.x && tiraDoble()) s.x = true;   // regar también puede activar la cosecha doble (dura hasta cosechar)
   };
   // Producción doble de animales: al alimentar o dar agua, con la misma chance que en las parcelas; dura hasta que se acabe esa comida/agua
@@ -377,6 +440,78 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   const sinAgua = (p) => p.plots.map((s, i) => (creciendo(s) && !s.en && aguaHasta(p, i) <= now() ? i : -1)).filter((i) => i >= 0);
   // ---- Avisos por Telegram: cultivo listo / se terminó el agua ----
   // Eventos futuros de las parcelas, proyectados desde el último cálculo guardado (s.lt)
+  // ---- Premios genéricos, logros, cooperativas, alertas ----
+  const darPremio = (p, r) => {
+    const det = [];
+    if (r.harv > 0) { p.harv += r.harv; det.push(`${r.harv} 🌾`); }
+    if (r.qty > 0) { p.seeds[r.crop] += r.qty; det.push(`${r.qty} × ${CROPS[r.crop].name}`); }
+    if (r.aguas > 0) { p.extra.ag = (p.extra.ag || 0) + r.aguas; det.push(`${r.aguas} 💧`); }
+    if (r.remedios > 0) { p.extra.rm = (p.extra.rm || 0) + r.remedios; det.push(`${r.remedios} 💊`); }
+    if (r.parcelas > 0) {
+      const k = Math.min(r.parcelas, RULES.maxPlots - p.plots.length);
+      for (let i = 0; i < k; i++) { p.plots.push(null); regarUna(p, p.plots.length - 1, RULES.newPlotWaterH); }
+      if (k > 0) det.push(`${k} parcela${k > 1 ? "s" : ""}`);
+    }
+    return det.join(" · ");
+  };
+  const alerta = (pid, kind, detail) => {
+    const t = now();
+    if (db.prepare("SELECT 1 FROM alerts WHERE player_id IS ? AND kind=? AND ts>?").get(pid, kind, t - HOUR)) return;
+    db.prepare("INSERT INTO alerts(ts,player_id,kind,detail) VALUES(?,?,?,?)").run(t, pid, kind, String(detail).slice(0, 160));
+  };
+  const coopDe = (pid) => db.prepare("SELECT m.coop_id id, m.joined, c.name, c.owner FROM coop_members m JOIN coops c ON c.id=m.coop_id WHERE m.player_id=?").get(pid);
+  const coopScore = (cid, w) => Math.floor(db.prepare("SELECT COALESCE(SUM(w.score),0) s FROM coop_members m JOIN weekly w ON w.player_id=m.player_id AND w.week=? WHERE m.coop_id=?").get(w, cid).s);
+  const achProg = (p, k) => {
+    const lc = p.extra.lc || {};
+    switch (k) {
+      case "plots": return p.plots.length;
+      case "animals": return p.animals.reduce((a, x) => a + (x.n || 0), 0);
+      case "streak": return p.extra.st || 0;
+      case "codes": return db.prepare("SELECT COUNT(*) n FROM redemptions WHERE player_id=?").get(p.id).n;
+      case "coop": return coopDe(p.id) ? 1 : 0;
+      case "decor": return (p.extra.dc || []).length;
+      default: return lc[k] || 0;
+    }
+  };
+  const badgeDe = (ex) => {
+    let b = null, bt = 0;
+    for (const id of (ex && ex.lg) || []) { const a = ACHIEVEMENTS.find((x) => x.id === id); if (a && a.tier >= bt) { b = a.icon; bt = a.tier; } }
+    return b;
+  };
+  const coopView = (p) => {
+    const c = coopDe(p.id); if (!c) return null;
+    const w = weekOf(now()), score = coopScore(c.id, w), n = db.prepare("SELECT COUNT(*) n FROM coop_members WHERE coop_id=?").get(c.id).n;
+    const miembros = db.prepare("SELECT m.player_id id, p.name, COALESCE(w.score,0) s FROM coop_members m JOIN players p ON p.id=m.player_id LEFT JOIN weekly w ON w.player_id=m.player_id AND w.week=? WHERE m.coop_id=? ORDER BY s DESC, m.joined ASC LIMIT 20").all(w, c.id)
+      .map((r) => ({ name: (r.name || "Jugador").slice(0, 16), score: Math.floor(r.s), me: r.id === p.id, owner: r.id === c.owner }));
+    return { id: c.id, name: c.name, owner: c.owner === p.id, members: n, max: COOP.maxMembers, score, goal: COOP.goal, reward: COOP.reward, claimed: p.extra.cw === w,
+      canClaim: score >= COOP.goal && p.extra.cw !== w && now() - c.joined >= COOP.minDays * 24 * HOUR, list: miembros, weekEnds: (w * 7 - 3 + 7) * 24 * HOUR + TZ_OFFSET };
+  };
+  const premioMes = (p) => {
+    const cur = monthOf(now());
+    for (let m = Math.max((p.extra.pm || 0) + 1, cur - 2); m < cur; m++) {
+      const i = db.prepare("SELECT w.player_id FROM monthly w JOIN players q ON q.id=w.player_id WHERE w.month=? AND w.score>0 AND q.banned=0 ORDER BY w.score DESC, w.player_id ASC LIMIT 3").all(m).findIndex((x) => x.player_id === p.id);
+      if (i >= 0) return { month: m, rank: i + 1, harv: MONTHLY_PRIZES[i] };
+    }
+    return null;
+  };
+  const extraView = (p) => ({
+    tutorial: { done: !!p.extra.tu, reward: TUTORIAL_REWARD },
+    achievements: ACHIEVEMENTS.map((a) => { const pr = Math.min(a.goal, achProg(p, a.k)); return { id: a.id, icon: a.icon, name: a.name, desc: a.desc, goal: a.goal, prog: pr, done: pr >= a.goal, claimed: (p.extra.lg || []).includes(a.id), r: a.r }; }),
+    milestones: STREAK_MILESTONES.map((m) => ({ d: m.d, r: m.r, ok: (p.extra.st || 0) >= m.d, claimed: (p.extra.sm || []).includes(m.d) })),
+    weather: climaView(),
+    decor: { defs: DECOR, owned: p.extra.dc || [] },
+    welcome: { available: !p.extra.wp, stars: WELCOME.stars, r: { harv: WELCOME.harv, aguas: WELCOME.aguas, remedios: WELCOME.remedios, parcelas: WELCOME.parcelas, qty: WELCOME.qty, crop: WELCOME.crop } },
+    coop: coopView(p), prizeM: premioMes(p), badge: badgeDe(p.extra),
+  });
+  // Pago único e idempotente con Stars
+  const pagoUnico = (id, chargeId, stars, fn) => {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const ya = db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId);
+      if (!ya) { const p = ensure(id); accrue(p); if (fn(p) !== false) { db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now()); } put(p); }
+      db.exec("COMMIT"); return !ya;
+    } catch (e) { db.exec("ROLLBACK"); throw e; }
+  };
   const eventosPlots = (p) => {
     const out = [];
     p.plots.forEach((s, i) => {
@@ -385,10 +520,13 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (seca >= need) out.push({ t: s.lt + need, k: s.sk ? "enferma" : "listo", i });
       else if (seca > 0) out.push({ t: w, k: "agua", i });
     });
+    p.animals.forEach((a, i) => {   // un corral sano produce hasta que se enferma: se avisa a esa hora si sigue con comida y agua
+      if (a.n > 0 && !a.en && a.sk > 0 && a.pt && a.pt + a.sk <= Math.min(a.fu || 0, a.wa || 0)) out.push({ t: a.pt + a.sk, k: "animalenf", i });
+    });
     return out;
   };
   // si el granjero se va a ocupar de eso, no se avisa
-  const fmCubre = (p, e) => { const f = p.extra.fm; return !!f && f.until > e.t && (e.k === "listo" ? !!f.on.co : e.k === "enferma" ? f.on.cu !== 0 && (p.extra.rm || 0) >= 1 : !!f.on.re && (p.extra.ag || 0) >= 1); };
+  const fmCubre = (p, e) => { const f = p.extra.fm; return !!f && f.until > e.t && (e.k === "listo" ? !!f.on.co : e.k === "enferma" || e.k === "animalenf" ? f.on.cu !== 0 && (p.extra.rm || 0) >= 1 : !!f.on.re && (p.extra.ag || 0) >= 1); };
   // Sin avisos de 23:00 a 08:00 (hora de Argentina): se juntan y salen a las 8
   const fueraDeSilencio = (t) => {
     const hora = (((t - TZ_OFFSET) % (24 * HOUR)) + 24 * HOUR) % (24 * HOUR) / HOUR, inicio = dayOf(t) * 24 * HOUR + TZ_OFFSET;
@@ -400,9 +538,9 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     return fut.length ? fueraDeSilencio(Math.min(...fut.map((e) => e.t))) : 0;
   }
   const textoAviso = (p, ev) => {
-    const lis = ev.filter((e) => e.k === "listo"), sec = ev.filter((e) => e.k === "agua"), enf = ev.filter((e) => e.k === "enferma");
+    const eni = ev.filter((e) => e.k === "animalenf"), lis = ev.filter((e) => e.k === "listo"), sec = ev.filter((e) => e.k === "agua"), enf = ev.filter((e) => e.k === "enferma");
     const nom = (l) => { const c = {}; l.forEach((e) => { const n = CROPS[p.plots[e.i].c].name; c[n] = (c[n] || 0) + 1; }); return Object.entries(c).map(([n, k]) => (k > 1 ? `${n} ×${k}` : n)).join(", "); };
-    return [enf.length ? `🤒 Se enfermó tu cultivo (${nom(enf)}): dejó de crecer hasta que le des un remedio.` : "", lis.length ? `🌾 ¡Tu cosecha está lista! (${nom(lis)})` : "", sec.length ? `💧 Se terminó el agua en ${sec.length === 1 ? "1 parcela" : sec.length + " parcelas"} (${nom(sec)}): el cultivo está frenado.` : ""].filter(Boolean).join("\n");
+    return [eni.length ? `🤒 Se enfermó un corral (${eni.map((e) => ANIMALS[e.i].name).join(", ")}): dejó de producir hasta que le des un remedio.` : "", enf.length ? `🤒 Se enfermó tu cultivo (${nom(enf)}): dejó de crecer hasta que le des un remedio.` : "", lis.length ? `🌾 ¡Tu cosecha está lista! (${nom(lis)})` : "", sec.length ? `💧 Se terminó el agua en ${sec.length === 1 ? "1 parcela" : sec.length + " parcelas"} (${nom(sec)}): el cultivo está frenado.` : ""].filter(Boolean).join("\n");
   };
   // ---- Granjero premium: siembra, cosecha, riega y alimenta animales con lo que el jugador le dejó ----
   // Trabaja "en diferido": al abrir el juego se reconstruye, evento por evento, lo que hizo desde la última vez
@@ -530,6 +668,14 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     startsIn: e.status === "scheduled" ? Math.max(0, e.starts - now()) : null, startsAt: e.status === "scheduled" ? e.starts : null, created: e.created }; };
   const eventosPublicos = () => { evSync(); return db.prepare("SELECT * FROM events WHERE status IN ('active','paused') ORDER BY id DESC LIMIT 5").all().map(evRow); };
   // Efectos de los eventos activos (el más nuevo de cada tipo manda). Mientras el granjero "trabaja en el pasado" no hay efectos.
+  const climaEn = (t) => {
+    let h = (Math.floor((t - TZ_OFFSET) / (6 * HOUR)) * 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 13;
+    let r = (h >>> 0) % WEATHER.reduce((a, w) => a + w.w, 0);
+    for (const w of WEATHER) { if (r < w.w) return w; r -= w.w; }
+    return WEATHER[0];
+  };
+  const climaView = () => { const t = now(), w = RULES.weather ? climaEn(t) : WEATHER[0], fin = (Math.floor((t - TZ_OFFSET) / (6 * HOUR)) + 1) * 6 * HOUR + TZ_OFFSET;
+    return { k: w.k, icon: w.icon, name: w.name, desc: w.desc, until: fin, next: RULES.weather ? climaEn(fin + 1).icon : w.icon }; };
   const mods = () => {
     const m = { rew: 1, grow: 1, dbl: 0, wdisc: 0, sdisc: 0, ani: 1, vid: 1 };
     if (reloj !== null) return m;
@@ -540,6 +686,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       else if (e.type === "agua_desc") m.wdisc = q.pct / 100; else if (e.type === "semillas_desc") m.sdisc = q.pct / 100;
       else if (e.type === "animales_x") m.ani = q.mult; else if (e.type === "videos_x") m.vid = q.mult;
     }
+    if (RULES.weather) { const W = climaEn(nowReal()); if (W.wdisc) m.wdisc = Math.max(m.wdisc, W.wdisc); if (W.grow) m.grow = Math.max(m.grow, W.grow); if (W.dbl) m.dbl = Math.max(m.dbl, W.dbl); }
     return m;
   };
   const pago = (s) => Math.round(CROPS[s.c].reward * (s.x ? 2 : 1) * mods().rew);
@@ -569,7 +716,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       lastAd: la && now() - la.ts < 10 * 60e3 ? la : null,
       ads: { enabled: !!CFG.adsBlockId, blockId: CFG.adsBlockId, reward: Math.round(CFG.adReward * mods().vid), accelMin: CFG.adAccelMin, left: a.left, leftHour: a.leftHour, leftDay: a.leftDay, cooldown: a.cool },
       accel: { stars: CFG.accelStars, hours: RULES.accelHours },
-      avisos: !p.extra.noav, aguas: p.extra.ag || 0, themes: { defs: THEMES, owned: ["pradera", ...(p.extra.th || [])], active: THEMES.some((t) => t.id === p.extra.ta) ? p.extra.ta : "pradera" }, farmer: fmView(p),
+      avisos: !p.extra.noav, aguas: p.extra.ag || 0, ...extraView(p), themes: { defs: THEMES, owned: ["pradera", ...(p.extra.th || [])], active: THEMES.some((t) => t.id === p.extra.ta) ? p.extra.ta : "pradera" }, farmer: fmView(p),
       daily: dailyView(p),
       mods: mods(),
       events: eventosPublicos().map((e) => ({ id: e.id, type: e.type, title: e.title, desc: e.desc, fx: e.fx, status: e.status, endsIn: e.endsIn, remaining: e.remaining,
@@ -674,8 +821,12 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     ranking: (id) => {
       const w = weekOf(now());
       const nom = (x) => (x || "Jugador").slice(0, 16);
-      const top = db.prepare("SELECT w.player_id id, w.score, p.name FROM weekly w JOIN players p ON p.id=w.player_id WHERE w.week=? AND w.score>0 AND p.banned=0 ORDER BY w.score DESC, w.player_id ASC LIMIT 20").all(w)
-        .map((r, i) => ({ rank: i + 1, name: nom(r.name), score: Math.floor(r.score), me: r.id === id }));
+      const top = db.prepare("SELECT w.player_id id, w.score, p.name, p.extra ex FROM weekly w JOIN players p ON p.id=w.player_id WHERE w.week=? AND w.score>0 AND p.banned=0 ORDER BY w.score DESC, w.player_id ASC LIMIT 20").all(w)
+        .map((r, i) => ({ rank: i + 1, name: nom(r.name), score: Math.floor(r.score), me: r.id === id, badge: badgeDe(JSON.parse(r.ex || "{}")) }));
+      const mon = monthOf(now()), mtop = db.prepare("SELECT w.player_id id, w.score, p.name, p.extra ex FROM monthly w JOIN players p ON p.id=w.player_id WHERE w.month=? AND w.score>0 AND p.banned=0 ORDER BY w.score DESC, w.player_id ASC LIMIT 20").all(mon)
+        .map((r, i) => ({ rank: i + 1, name: nom(r.name), score: Math.floor(r.score), me: r.id === id, badge: badgeDe(JSON.parse(r.ex || "{}")) }));
+      const mmine = db.prepare("SELECT score FROM monthly WHERE month=? AND player_id=?").get(mon, id);
+      const mmeRank = mmine && mmine.score > 0 ? 1 + db.prepare("SELECT COUNT(*) n FROM monthly WHERE month=? AND (score>? OR (score=? AND player_id<?))").get(mon, mmine.score, mmine.score, id).n : null;
       const mine = db.prepare("SELECT score FROM weekly WHERE week=? AND player_id=?").get(w, id);
       const meRank = mine && mine.score > 0
         ? 1 + db.prepare("SELECT COUNT(*) n FROM weekly WHERE week=? AND (score>? OR (score=? AND player_id<?))").get(w, mine.score, mine.score, id).n : null;
@@ -687,6 +838,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       const rows = cacheStk.rows, mi = rows.findIndex((r) => r.id === id);
       return {
         prizes: WEEKLY_PRIZES, weekEnds: (w * 7 - 3 + 7) * 24 * HOUR + TZ_OFFSET, now: now(),
+        monthly: { top: mtop, me: mmine && mmine.score > 0 ? { rank: mmeRank, score: Math.floor(mmine.score) } : null, prizes: MONTHLY_PRIZES, ends: monthEnd(mon) },
         weekly: { top, me: mine && mine.score > 0 ? { rank: meRank, score: Math.floor(mine.score) } : null },
         staked: { top: rows.slice(0, 20).map((r, i) => ({ rank: i + 1, name: nom(r.name), score: Math.round(r.v), me: r.id === id })), me: mi >= 0 ? { rank: mi + 1, score: Math.round(rows[mi].v) } : null },
       };
@@ -829,6 +981,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         sl.rem = Math.max(0, sl.rem - CFG.adAccelMin * 60e3); if (sl.sk && sl.rem <= sl.sk) delete sl.sk;
       } else fail("Tipo de video inválido");
       db.prepare("INSERT INTO ad_log VALUES (?,?)").run(id, now()); track(p, "video");
+      { const n = db.prepare("SELECT COUNT(*) n FROM ad_log WHERE player_id=? AND ts>?").get(id, now() - 24 * HOUR).n; if (n >= Math.floor(CFG.adDailyLimit * 0.9)) alerta(id, "videos", `${n} videos en 24 h (límite ${CFG.adDailyLimit})`); }
     }),
     // Jugadores a los que hay que avisar ahora. Se marca como avisado antes de enviar (si falla el envío, no se repite)
     avisosPendientes: () => {
@@ -904,6 +1057,61 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (q.harv > 0) p.harv += q.harv;
       eg.push(e.id); if (eg.length > 40) eg.shift();
     }),
+    // ---- Tutorial, hitos de racha, logros ----
+    tutorialFin: (id, name, { skip } = {}) => { let premio = ""; const v = act(id, name, (p) => { if (p.extra.tu) fail("Ya completaste el tutorial"); p.extra.tu = 1; if (!skip) premio = darPremio(p, TUTORIAL_REWARD); }); return { ...v, premio }; },
+    rachaHito: (id, name, { d }) => { let premio = ""; const v = act(id, name, (p) => {
+      const m = STREAK_MILESTONES.find((x) => x.d === d); if (!m) fail("Hito inválido");
+      const sm = p.extra.sm || (p.extra.sm = []); if (sm.includes(d)) fail("Ya cobraste este hito");
+      if ((p.extra.st || 0) < d) fail(`Necesitás una racha de ${d} días`);
+      sm.push(d); premio = darPremio(p, m.r);
+    }); return { ...v, premio }; },
+    logroReclamar: (id, name, { logro }) => { let premio = ""; const v = act(id, name, (p) => {
+      const a = ACHIEVEMENTS.find((x) => x.id === logro); if (!a) fail("Logro inválido");
+      const lg = p.extra.lg || (p.extra.lg = []); if (lg.includes(a.id)) fail("Ya cobraste este logro");
+      if (achProg(p, a.k) < a.goal) fail("Todavía no cumpliste este logro");
+      lg.push(a.id); premio = darPremio(p, a.r);
+    }); return { ...v, premio }; },
+    cobrarPremioMes: (id, name) => act(id, name, (p) => {
+      const pr = premioMes(p); if (!pr) fail("No tenés premio mensual para cobrar");
+      p.harv += pr.harv; p.extra.pm = pr.month;
+    }),
+    // ---- Cooperativas ----
+    coopCrear: (id, name, { nombre }) => act(id, name, (p) => {
+      nombre = String(nombre || "").trim().replace(/\s+/g, " ");
+      if (!/^[\p{L}\p{N} _.-]{3,20}$/u.test(nombre)) fail("El nombre debe tener entre 3 y 20 letras o números");
+      if (coopDe(p.id)) fail("Ya estás en una cooperativa");
+      if (db.prepare("SELECT 1 FROM coops WHERE name=?").get(nombre)) fail("Ese nombre ya existe");
+      const r = db.prepare("INSERT INTO coops(name,owner,created) VALUES(?,?,?)").run(nombre, p.id, now());
+      db.prepare("INSERT INTO coop_members VALUES(?,?,?)").run(p.id, Number(r.lastInsertRowid), now());
+    }),
+    coopUnirse: (id, name, { coop }) => act(id, name, (p) => {
+      if (coopDe(p.id)) fail("Ya estás en una cooperativa");
+      const c = db.prepare("SELECT id FROM coops WHERE id=?").get(Number(coop)); if (!c) fail("Esa cooperativa no existe");
+      if (db.prepare("SELECT COUNT(*) n FROM coop_members WHERE coop_id=?").get(c.id).n >= COOP.maxMembers) fail("La cooperativa está llena");
+      db.prepare("INSERT INTO coop_members VALUES(?,?,?)").run(p.id, c.id, now());
+    }),
+    coopSalir: (id, name) => act(id, name, (p) => {
+      const c = coopDe(p.id); if (!c) fail("No estás en una cooperativa");
+      db.prepare("DELETE FROM coop_members WHERE player_id=?").run(p.id);
+      if (c.owner === p.id) {
+        const nx = db.prepare("SELECT player_id FROM coop_members WHERE coop_id=? ORDER BY joined ASC LIMIT 1").get(c.id);
+        if (nx) db.prepare("UPDATE coops SET owner=? WHERE id=?").run(nx.player_id, c.id); else db.prepare("DELETE FROM coops WHERE id=?").run(c.id);
+      }
+    }),
+    coopLista: () => db.prepare("SELECT c.id, c.name, COUNT(m.player_id) n, COALESCE(SUM(wk.score),0) s FROM coops c JOIN coop_members m ON m.coop_id=c.id LEFT JOIN weekly wk ON wk.player_id=m.player_id AND wk.week=? GROUP BY c.id ORDER BY s DESC, n DESC, c.id ASC LIMIT 15").all(weekOf(now()))
+      .map((r) => ({ id: r.id, name: r.name, members: r.n, score: Math.floor(r.s), full: r.n >= COOP.maxMembers })),
+    coopReclamar: (id, name) => { let premio = ""; const v = act(id, name, (p) => {
+      const c = coopView(p); if (!c) fail("No estás en una cooperativa");
+      if (c.claimed) fail("Ya cobraste el premio de esta semana");
+      if (!c.canClaim) fail(c.score < COOP.goal ? "Todavía no alcanzaron la meta" : "Tenés que llevar al menos un día en la cooperativa");
+      p.extra.cw = weekOf(now()); premio = darPremio(p, COOP.reward);
+    }); return { ...v, premio }; },
+    // ---- Adornos y pack de bienvenida (Stars) ----
+    puedeAdorno: (id, did) => { const p = get(id); return !!DECOR.find((x) => x.id === did) && !((p && p.extra.dc) || []).includes(did); },
+    acreditarAdorno: (id, chargeId, stars, did) => { const d = DECOR.find((x) => x.id === did); if (!d || stars !== d.stars) return false; return pagoUnico(id, chargeId, stars, (p) => { const dc = p.extra.dc || (p.extra.dc = []); if (!dc.includes(did)) dc.push(did); }); },
+    puedeBienvenida: (id) => { const p = get(id); return !(p && p.extra.wp); },
+    acreditarBienvenida: (id, chargeId, stars) => stars === WELCOME.stars && pagoUnico(id, chargeId, stars, (p) => { if (p.extra.wp) return false; p.extra.wp = 1; darPremio(p, WELCOME); }),
+    adminAlertas: () => db.prepare("SELECT a.id, a.ts, a.player_id, a.kind, a.detail, p.name FROM alerts a LEFT JOIN players p ON p.id=a.player_id ORDER BY a.id DESC LIMIT 50").all(),
     // ---- Temas ----
     comprarTema: (id, name, { theme }) => act(id, name, (p) => {
       const T = THEMES.find((t) => t.id === theme); if (!T) fail("Tema inválido");
@@ -927,6 +1135,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       try {
         const v = act(id, name, (p) => {
           if (!/^[A-Z0-9_-]{3,24}$/.test(code)) fail("Código inválido");
+          if (db.prepare("SELECT COUNT(*) n FROM redemptions WHERE player_id=? AND ts>?").get(id, now() - 24 * HOUR).n >= LIMITS.codesPerDay) fail(`Llegaste al máximo de ${LIMITS.codesPerDay} códigos por día`);
           const c = db.prepare("SELECT * FROM codes WHERE code=?").get(code), t = now();
           if (!c || c.status !== "active") fail("Código inválido");
           if (c.starts && t < c.starts) fail("Ese código todavía no está activo");
@@ -951,7 +1160,11 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         codeFails.delete(id);
         return { ...v, premio };
       } catch (e) {
-        if (e.status === 400) codeFails.set(id, { n: (t0 - ft.t < 10 * 60e3 ? ft.n : 0) + 1, t: t0 });
+        if (e.status === 400) {
+          const n = (t0 - ft.t < 10 * 60e3 ? ft.n : 0) + 1; codeFails.set(id, { n, t: t0 });
+          if (n === 5) alerta(id, "códigos", "5 intentos fallidos de canje seguidos");
+          if (/máximo de \d+ códigos/.test(e.message)) alerta(id, "límite", e.message);
+        }
         throw e;
       }
     },
@@ -1388,7 +1601,10 @@ export function createServer(db = openDb(), game = createGame(db)) {
           const gr = /^grj:(\d+)$/.exec(pq.invoice_payload || "");
           const ra = /^ria:(12|24):(\d+)$/.exec(pq.invoice_payload || "");
           const rm = /^rmd:(\d+)$/.exec(pq.invoice_payload || "");
-          if (ra) { if (!game.puedeRegarAnimal(pq.from.id, Number(ra[2]), Number(ra[1])) || pq.total_amount !== RULES.water[ra[1]].stars) { ok = false; error_message = "No se puede regar ahora, probá de nuevo"; } }
+          const ad = /^adn:([a-z]+)$/.exec(pq.invoice_payload || "");
+          if (pq.invoice_payload === "wel") { if (!game.puedeBienvenida(pq.from.id) || pq.total_amount !== WELCOME.stars) { ok = false; error_message = "El pack ya no está disponible"; } }
+          else if (ad) { const d = DECOR.find((x) => x.id === ad[1]); if (!d || pq.total_amount !== d.stars || !game.puedeAdorno(pq.from.id, d.id)) { ok = false; error_message = "No se puede comprar este adorno"; } }
+          else if (ra) { if (!game.puedeRegarAnimal(pq.from.id, Number(ra[2]), Number(ra[1])) || pq.total_amount !== RULES.water[ra[1]].stars) { ok = false; error_message = "No se puede regar ahora, probá de nuevo"; } }
           else if (rm) { const q = Number(rm[1]); if (q < 1 || q > 100 || pq.total_amount !== remStars(q)) { ok = false; error_message = "El precio cambió, probá de nuevo"; } }
           else if (gr) { if (RULES.farmer.plans[gr[1]] !== pq.total_amount) { ok = false; error_message = "El precio cambió, probá de nuevo"; } }
           else if (ag) { if (pq.total_amount !== RULES.water[ag[1]].stars) { ok = false; error_message = "El precio cambió, probá de nuevo"; } }
@@ -1412,7 +1628,10 @@ export function createServer(db = openDb(), game = createGame(db)) {
           const gr = /^grj:(\d+)$/.exec(pay.invoice_payload || "");
           const ra = /^ria:(12|24):(\d+)$/.exec(pay.invoice_payload || "");
           const rm = /^rmd:(\d+)$/.exec(pay.invoice_payload || "");
-          if (ra) game.acreditarRiegoAnimal(from, charge, pay.total_amount, Number(ra[1]), Number(ra[2]));
+          const ad = /^adn:([a-z]+)$/.exec(pay.invoice_payload || "");
+          if (pay.invoice_payload === "wel") game.acreditarBienvenida(from, charge, pay.total_amount);
+          else if (ad) game.acreditarAdorno(from, charge, pay.total_amount, ad[1]);
+          else if (ra) game.acreditarRiegoAnimal(from, charge, pay.total_amount, Number(ra[1]), Number(ra[2]));
           else if (rm) game.acreditarRemedio(from, charge, pay.total_amount, Number(rm[1]));
           else if (gr) game.acreditarGranjero(from, charge, pay.total_amount, Number(gr[1]));
           else if (ag) game.acreditarAgua(from, charge, pay.total_amount, Number(ag[1]));
@@ -1568,6 +1787,26 @@ export function createServer(db = openDb(), game = createGame(db)) {
           });
           return json(res, 200, { link });
         }
+        if (r === "tutorial/fin") return json(res, 200, game.tutorialFin(id, name, body));
+        if (r === "racha/hito") return json(res, 200, game.rachaHito(id, name, body));
+        if (r === "logro/reclamar") return json(res, 200, game.logroReclamar(id, name, body));
+        if (r === "ranking/premio-mes") return json(res, 200, game.cobrarPremioMes(id, name));
+        if (r === "coop/crear") return json(res, 200, game.coopCrear(id, name, body));
+        if (r === "coop/unirse") return json(res, 200, game.coopUnirse(id, name, body));
+        if (r === "coop/salir") return json(res, 200, game.coopSalir(id, name));
+        if (r === "coop/lista") { game.estado(id, name); return json(res, 200, { lista: game.coopLista() }); }
+        if (r === "coop/reclamar") return json(res, 200, game.coopReclamar(id, name));
+        if (r === "adorno/comprar-stars") {
+          const d = DECOR.find((x) => x.id === body.id); if (!d) throw badReq("Adorno inválido");
+          if (!game.puedeAdorno(id, d.id)) throw badReq("Ya tenés este adorno");
+          const link = await tg("createInvoiceLink", { title: `${d.icon} ${d.name}`, description: "Adorno exclusivo para tu granja", payload: `adn:${d.id}`, provider_token: "", currency: "XTR", prices: [{ label: d.name, amount: d.stars }] });
+          return json(res, 200, { link });
+        }
+        if (r === "bienvenida/comprar-stars") {
+          if (!game.puedeBienvenida(id)) throw badReq("Ya compraste el pack de bienvenida");
+          const link = await tg("createInvoiceLink", { title: "🎁 Pack de bienvenida", description: `${WELCOME.harv} 🌾, ${WELCOME.aguas} aguas, ${WELCOME.remedios} remedios, ${WELCOME.qty} semillas y ${WELCOME.parcelas} parcela`, payload: "wel", provider_token: "", currency: "XTR", prices: [{ label: "Pack de bienvenida", amount: WELCOME.stars }] });
+          return json(res, 200, { link });
+        }
         if (r === "tema/comprar") return json(res, 200, game.comprarTema(id, name, body));
         if (r === "tema/usar") return json(res, 200, game.usarTema(id, name, body));
         if (r === "curar") return json(res, 200, game.curar(id, name, body));
@@ -1620,6 +1859,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (req.method === "GET" && url.pathname === "/admin/eventos") return json(res, 200, game.adminEventos());
         if (req.method === "POST" && url.pathname === "/admin/evento") { const b = await readBody(req); return json(res, 200, { ok: true, id: game.adminEventoCrear({ ...b, durationH: Number(b.durationH) }) }); }
         if (req.method === "POST" && url.pathname === "/admin/evento/accion") { const b = await readBody(req); game.adminEventoAccion(Number(b.id), String(b.accion)); return json(res, 200, { ok: true }); }
+        if (req.method === "GET" && url.pathname === "/admin/alertas") return json(res, 200, game.adminAlertas());
         if (req.method === "GET" && url.pathname === "/admin/codigos") return json(res, 200, game.adminCodigos());
         if (req.method === "POST" && url.pathname === "/admin/codigo") { const b = await readBody(req); return json(res, 200, { ok: true, code: game.adminCodigoCrear({ ...b, publicar: !!CFG.codesChat && !!CFG.botToken && b.publicar !== false }) }); }
         if (req.method === "POST" && url.pathname === "/admin/codigo/auto") { const b = await readBody(req); return json(res, 200, { ok: true, auto: game.adminCodigoAuto(!!b.on) }); }

@@ -63,3 +63,14 @@ Creá el canal, agregá a `@minigranjabot` como **administrador** (con permiso d
 - **Temas** de la granja en Tienda → 🎨 Adornos (`THEMES` en server.js).
 - **Códigos automáticos** en el canal: `AUTOCODE` en server.js (cada 6 h, 100 canjes, vale 6 h); se pausan desde la consola → Códigos.
 - Variable opcional `APP_LINK` (ej. `https://t.me/minigranjabot/app`) para que el botón del canal abra directo la Mini App.
+
+### Nuevas funciones (tutorial, logros, cooperativas, clima…)
+- **Tutorial** de 4 pasos para jugadores nuevos (premio: `TUTORIAL_REWARD`). Se puede omitir.
+- **Racha**: ya era un calendario de 7 días; se sumaron hitos a los 14, 30 y 60 días (`STREAK_MILESTONES`).
+- **Logros con insignia** (`ACHIEVEMENTS`): se cobran en Misiones y la insignia más alta aparece junto al nombre en el ranking.
+- **Ranking mensual** (pestaña "Mes", premios `MONTHLY_PRIZES`) además del semanal.
+- **Cooperativas** (`COOP`): hasta 20 miembros, meta semanal conjunta, premio para cada uno. Hay que llevar 1 día en la cooperativa para cobrar.
+- **Clima** (`WEATHER`): cambia cada 6 h para todos. Lluvia = agua −50 %, Ventoso = +10 % de crecimiento, Arcoíris = +5 % de doble producción. Se apaga con `RULES.weather = false`.
+- **Adornos exclusivos** (`DECOR`, solo Stars) que se ven en la granja, y **pack de bienvenida** de un solo uso (`WELCOME`).
+- **Límites y alertas**: máximo de códigos por día (`LIMITS.codesPerDay`); la consola muestra alertas (videos cerca del límite diario, intentos fallidos de códigos, límite de códigos).
+- **Aviso de animal enfermo** por Telegram, como en las plantas.
