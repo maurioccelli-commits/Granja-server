@@ -248,6 +248,7 @@ body[data-theme=otono]{background:linear-gradient(#5a2f12,#3a1a08 60%,#26110a)!i
 body[data-theme=atardecer]{background:linear-gradient(#b8553a,#5a2a55 60%,#2a1538)!important;background-attachment:fixed}
 body[data-theme=noche]{background:radial-gradient(2px 2px at 20% 15%,#fff9,#0000),radial-gradient(2px 2px at 70% 30%,#fff9,#0000),radial-gradient(1.5px 1.5px at 45% 60%,#fff8,#0000),linear-gradient(#142058,#070a24 60%,#03040f)!important;background-attachment:fixed}
 body[data-theme=nieve]{background:linear-gradient(#5d7f98,#3b556a 60%,#2a3f50)!important;background-attachment:fixed}
+@keyframes pul{50%{box-shadow:0 0 0 5px #ffd54f88}}#codeIn.pulse{animation:pul 1s 3;border-color:#ffb92e!important}
 .x2a{background:linear-gradient(#ffe789,#ffb92e);color:#4a3300;font-style:normal;font-weight:800;font-size:11px;border-radius:9px;padding:2px 6px;margin-left:4px}
 .plot .x2{position:absolute;top:10px;right:6px;background:linear-gradient(#ffe789,#ffb92e);color:#4a3300;font-style:normal;font-weight:800;font-size:11px;border-radius:9px;padding:2px 6px;z-index:2;box-shadow:0 2px 0 #b27a00}
 .plot .wt{font-size:12px;color:#bfe9ff;font-variant-numeric:tabular-nums}
@@ -1704,7 +1705,14 @@ async function refrescar() { // actualización silenciosa (sin vibración ni avi
   if (busy) return;
   try { setState(await api("estado", {})); } catch (e) {}
 }
-refrescar();
+// Enlace del canal de códigos (?startapp=c_CODIGO): abre directo en Misiones, en la caja de canje, con el código ya escrito
+refrescar().then(() => {
+  const sp = String(tgw?.initDataUnsafe?.start_param || "");
+  if (!/^c(_[A-Za-z0-9_-]{3,24})?$/.test(sp)) return;
+  show("quest");
+  if (sp.length > 2) $("codeIn").value = sp.slice(2).toUpperCase();
+  setTimeout(() => { $("codeBox").scrollIntoView({ block: "center" }); $("codeIn").classList.add("pulse"); }, 300);
+});
 setInterval(tick, 1000);
 setInterval(refrescar, 60000); // por si algo cambió afuera (video, pago)
 </script>
