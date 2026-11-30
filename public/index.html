@@ -249,6 +249,19 @@ body[data-theme=atardecer]{background:linear-gradient(#b8553a,#5a2a55 60%,#2a153
 body[data-theme=noche]{background:radial-gradient(2px 2px at 20% 15%,#fff9,#0000),radial-gradient(2px 2px at 70% 30%,#fff9,#0000),radial-gradient(1.5px 1.5px at 45% 60%,#fff8,#0000),linear-gradient(#142058,#070a24 60%,#03040f)!important;background-attachment:fixed}
 body[data-theme=nieve]{background:linear-gradient(#5d7f98,#3b556a 60%,#2a3f50)!important;background-attachment:fixed}
 @keyframes pul{50%{box-shadow:0 0 0 5px #ffd54f88}}#codeIn.pulse{animation:pul 1s 3;border-color:#ffb92e!important}
+.wx{display:flex;align-items:center;gap:8px;background:#0000002e;border:1px solid #ffffff22;border-radius:14px;padding:8px 12px;margin-bottom:8px;font-size:13px}.wx b{font-size:20px}.wx small{color:var(--muted);display:block;font-size:11.5px}.wx .nx{margin-left:auto;font-size:12px;color:var(--muted);text-align:right}
+body[data-wx=lluvia]::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:3;opacity:.28;background:repeating-linear-gradient(100deg,transparent 0 13px,#cfe8ff 13px 14px);background-size:46px 130px;animation:rain .45s linear infinite}
+@keyframes rain{to{background-position:-14px 130px}}
+.decor{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;font-size:34px;margin:14px 0 4px;min-height:0}.decor span{display:inline-block;transform-origin:50% 100%;animation:flut 4.5s ease-in-out infinite;filter:drop-shadow(0 3px 2px #0006)}
+.decor span:nth-child(2n){animation-delay:-1.3s}.decor span:nth-child(3n){animation-delay:-2.6s}
+.welcome{background:linear-gradient(135deg,#ffd45e,#f0902a);color:#3a2200;border-radius:16px;padding:12px 14px;margin-bottom:10px;box-shadow:0 4px 0 #8a4a00}.welcome b{font-family:var(--display);font-size:17px}.welcome p{font-size:12.5px;margin:4px 0 8px}
+.ach{display:flex;align-items:center;gap:10px;background:var(--card,#0000002e);border:1px solid #ffffff1c;border-radius:14px;padding:9px 12px;margin-top:7px}.ach.fin{opacity:.6}.ach .ic{font-size:26px;width:34px;text-align:center}.ach .tx{flex:1;min-width:0}.ach small{color:var(--muted);display:block;font-size:11.5px}
+.ach .bar{height:5px;border-radius:5px;background:#0004;margin-top:5px;overflow:hidden}.ach .bar i{display:block;height:100%;background:linear-gradient(90deg,#7ddc5a,#ffd45e)}.ach .btn{width:auto;min-width:84px;padding:8px 10px;flex:none}
+.coop{background:#0000002e;border:1px solid #ffffff1c;border-radius:16px;padding:12px}.coop input{display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:12px;border-radius:12px;border:2px solid #d9c9a0;background:#fff;color:#222;font:inherit}
+.coop .mem{display:flex;justify-content:space-between;font-size:13px;padding:5px 0;border-top:1px solid #ffffff14}.coop .bar{height:9px;border-radius:9px;background:#0005;margin:8px 0;overflow:hidden}.coop .bar i{display:block;height:100%;background:linear-gradient(90deg,#7ddc5a,#ffd45e)}
+.tut{position:fixed;inset:0;background:#000a;z-index:60;display:flex;align-items:center;justify-content:center;padding:20px}.tut .in{background:linear-gradient(#2d6a3a,#1b4426);border:2px solid #ffd45e;border-radius:20px;padding:20px;max-width:340px;width:100%;text-align:center;box-shadow:0 10px 40px #000a}
+.tut .em{font-size:54px}.tut h3{font-family:var(--display);font-size:22px;margin:6px 0}.tut p{font-size:14.5px;margin-bottom:14px;line-height:1.4}.tut .dots{display:flex;justify-content:center;gap:6px;margin-bottom:12px}.tut .dots i{width:8px;height:8px;border-radius:8px;background:#fff4}.tut .dots i.on{background:#ffd45e}.tut .skip{background:none;border:0;color:#cfe;margin-top:10px;font:inherit;font-size:13px;text-decoration:underline}
+.ms{display:flex;gap:6px;flex-wrap:wrap}.ms button{flex:1;min-width:84px;font-size:12px;padding:6px 4px;border-radius:10px;border:1px solid #ffffff44;background:#0003;color:inherit;font-family:inherit}.ms button.ok{background:linear-gradient(#ffe789,#ffb92e);color:#3a2200;font-weight:800}.ms button.done{opacity:.5}
 .x2a{background:linear-gradient(#ffe789,#ffb92e);color:#4a3300;font-style:normal;font-weight:800;font-size:11px;border-radius:9px;padding:2px 6px;margin-left:4px}
 .plot .x2{position:absolute;top:10px;right:6px;background:linear-gradient(#ffe789,#ffb92e);color:#4a3300;font-style:normal;font-weight:800;font-size:11px;border-radius:9px;padding:2px 6px;z-index:2;box-shadow:0 2px 0 #b27a00}
 .plot .wt{font-size:12px;color:#bfe9ff;font-variant-numeric:tabular-nums}
@@ -405,6 +418,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 
 <!-- ============ PANTALLA: GRANJA ============ -->
 <main id="viewFarm">
+  <div class="wx" id="wxBar"></div>
   <h2>¿Qué querés sembrar?</h2>
   <div class="crops" id="crops"></div>
 
@@ -416,6 +430,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <button class="btn gold" id="bFarmer" style="margin-top:4px"></button>
   <button class="btn ghost" id="bAvisos" style="margin-top:8px"></button>
   <p class="note" style="margin-top:6px">El bot te escribe por Telegram cuando un cultivo está listo o se termina el agua (no de 23 a 8 h). Para recibirlos tenés que haber iniciado el bot (/start).</p>
+<div class="decor" id="decorRow"></div>
 </main>
 
 <div class="dock" id="dock">
@@ -449,6 +464,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <div class="box" id="fmCnt" style="text-align:center;padding:12px"></div>
 </main>
 <main id="viewShop" hidden>
+  <div class="welcome" id="welBox" hidden></div>
   <div class="seg s4"><button id="shSegS" class="on">🌱 Semillas</button><button id="shSegA">🐔 Animales</button><button id="shSegW">💧 Agua y 💊</button><button id="shSegD">🎨 Adornos</button></div>
   <div id="shS">
   <h2>Semillas</h2>
@@ -485,6 +501,9 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
     <h2>🖼️ Temas</h2>
     <p class="note">Cambiá el aspecto de tu granja. Se pagan una sola vez con 🌾 y después los podés cambiar cuando quieras.</p>
     <div id="themeList"></div>
+    <h2 style="margin-top:18px">⭐ Adornos exclusivos</h2>
+    <p class="note">Se compran con Stars y quedan en tu granja para siempre.</p>
+    <div id="decorShop"></div>
     <div class="box" style="text-align:center;padding:18px;margin-top:8px"><div style="font-size:34px">🎨</div><b>Adornos</b><br><small style="color:var(--muted)">Cercas, flores, espantapájaros… próximamente</small></div>
   </div>
 </main>
@@ -603,6 +622,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
       <h3 id="rcTitle">🔥 Racha</h3>
       <p id="rcSub"></p>
       <div class="days" id="rcDays"></div>
+      <div id="rcMs" style="margin:8px 0 2px"></div>
       <button class="btn gold" id="rcBtn">Cobrar premio de hoy</button>
     </div>
     <h2 style="margin-top:16px">Misiones de hoy</h2>
@@ -610,11 +630,15 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
     <div id="qList"></div>
     <div class="qcard" id="qBonus"></div>
     <div class="qcard" id="codeBox"><b>🎟️ Canjear código</b><input id="codeIn" maxlength="24" autocapitalize="characters" autocomplete="off" placeholder="Escribí tu código" style="display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:12px;height:auto;border-radius:12px;border:2px solid #d9c9a0;background:#fff;color:#222;font:inherit;text-transform:uppercase"><button class="btn" id="codeBtn" style="width:100%">Canjear</button><p class="note" style="margin:6px 0 0">Los códigos se publican en nuestro canal de Telegram.</p></div>
+    <h2 style="margin-top:16px">🤝 Cooperativa</h2>
+    <div id="coopBox"></div>
+    <h2 style="margin-top:16px">🏅 Logros</h2>
+    <div id="achList"></div>
     <p class="note">Las misiones y el premio de la racha se renuevan todos los días a medianoche (hora de Argentina). Si faltás un día, la racha vuelve a 1.</p>
   </div>
   <div id="rMain" hidden>
     <div class="prize" id="rPrize" hidden></div>
-    <div class="seg" style="margin-top:10px"><button id="rSegW" class="on">Semana</button><button id="rSegS">Staking</button></div>
+    <div class="seg" style="margin-top:10px"><button id="rSegW" class="on">Semana</button><button id="rSegM">Mes</button><button id="rSegS">Staking</button></div>
     <p class="note" id="rInfo"></p>
     <div class="list rk" id="rList"></div>
     <p class="note" id="rNote"></p>
@@ -1546,12 +1570,14 @@ function renderQuest() {
     call("mision/cobrar", { i: +b.dataset.q }).then((ok) => ok && toast(`+ ${premio(d.reward)} 🎁`));
   });
   // punto rojo en la pestaña si hay algo para cobrar
-  const algo = rc.ready || d.bonusReady || d.quests.some((q) => q.prog >= q.goal && !q.claimed) || !!S.prize;
+  const algo = rc.ready || d.bonusReady || d.quests.some((q) => q.prog >= q.goal && !q.claimed) || !!S.prize || !!S.prizeM;
   $("tQuest").classList.toggle("dot", algo);
   const pz = $("rPrize");
-  pz.hidden = !S.prize;
-  if (S.prize) pz.innerHTML = `🏆 ¡Quedaste ${S.prize.rank}º en el ranking semanal!<br>Premio: ${num(S.prize.harv)} 🌾<button class="btn" id="rPrizeBtn">Cobrar premio</button>`;
+  pz.hidden = !S.prize && !S.prizeM;
+  pz.innerHTML = (S.prize ? `🏆 ¡Quedaste ${S.prize.rank}º en el ranking semanal!<br>Premio: ${num(S.prize.harv)} 🌾<button class="btn" id="rPrizeBtn">Cobrar premio</button>` : "")
+    + (S.prizeM ? `<div style="margin-top:${S.prize ? 10 : 0}px">🏆 ¡Quedaste ${S.prizeM.rank}º en el ranking mensual!<br>Premio: ${num(S.prizeM.harv)} 🌾<button class="btn" id="rPrizeMBtn">Cobrar premio</button></div>` : "");
   if (S.prize) $("rPrizeBtn").onclick = () => call("ranking/premio").then((ok) => ok && toast("¡Premio cobrado! 🏆"));
+  if (S.prizeM) $("rPrizeMBtn").onclick = () => call("ranking/premio-mes").then((ok) => ok && toast("¡Premio mensual cobrado! 🏆"));
 }
 $("codeBtn").onclick = () => {
   const v = $("codeIn").value.trim();
@@ -1563,14 +1589,15 @@ async function loadRanking() {
 }
 function renderRanking() {
   if (!R || !S) return;
-  $("rSegW").classList.toggle("on", rTab === "w"); $("rSegS").classList.toggle("on", rTab === "s");
-  const b = rTab === "w" ? R.weekly : R.staked;
+  $("rSegW").classList.toggle("on", rTab === "w"); $("rSegM").classList.toggle("on", rTab === "m"); $("rSegS").classList.toggle("on", rTab === "s");
+  const b = rTab === "w" ? R.weekly : rTab === "m" ? R.monthly : R.staked;
   $("rInfo").textContent = rTab === "w"
     ? `🌾 ganadas esta semana con cosechas y ventas del corral. Cierra en ${fmt(R.weekEnds - (Date.now() + offset))}. Premios: 1º ${num(R.prizes[0])} 🌾 · 2º ${num(R.prizes[1])} 🌾 · 3º ${num(R.prizes[2])} 🌾`
+    : rTab === "m" ? `🌾 ganadas este mes con cosechas y ventas del corral. Cierra en ${fmt(R.monthly.ends - (Date.now() + offset))}. Premios: 1º ${num(R.monthly.prizes[0])} 🌾 · 2º ${num(R.monthly.prizes[1])} 🌾 · 3º ${num(R.monthly.prizes[2])} 🌾`
     : "Ranking por el valor de tus semillas stakeadas (en 🌾). Se actualiza cada medio minuto.";
   const medal = (n) => (["🥇", "🥈", "🥉"][n - 1] || n);
   $("rList").innerHTML = b.top.length
-    ? b.top.map((r) => `<div class="li ${r.me ? "me" : ""}"><span class="pos">${medal(r.rank)}</span><span class="nm">${r.name.replace(/[<>&]/g, "")}${r.me ? " (vos)" : ""}</span><b>${num(r.score)} 🌾</b></div>`).join("")
+    ? b.top.map((r) => `<div class="li ${r.me ? "me" : ""}"><span class="pos">${medal(r.rank)}</span><span class="nm">${r.badge ? r.badge + " " : ""}${r.name.replace(/[<>&]/g, "")}${r.me ? " (vos)" : ""}</span><b>${num(r.score)} 🌾</b></div>`).join("")
     : `<div class="li">Todavía no hay nadie en el ranking. ¡Sé el primero!</div>`;
   $("rNote").textContent = b.me && !b.top.some((r) => r.me) ? `Tu posición: ${b.me.rank}º con ${num(b.me.score)} 🌾` : b.me ? "" : "Todavía no sumaste puntos.";
 }
@@ -1578,6 +1605,7 @@ $("qSegQ").onclick = () => { qTab = "q"; render(); };
 $("qSegR").onclick = () => { qTab = "r"; render(); loadRanking(); };
 $("rSegW").onclick = () => { rTab = "w"; renderRanking(); };
 $("rSegS").onclick = () => { rTab = "s"; renderRanking(); };
+$("rSegM").onclick = () => { rTab = "m"; renderRanking(); };
 $("rcBtn").onclick = () => {
   if (!S.racha.ready) return toast("Ya cobraste el premio de hoy", true);
   const p = premio(S.racha.rewards[S.racha.day - 1]);
@@ -1599,6 +1627,70 @@ $("evBar").onclick = (ev) => {
   call("evento/reclamar", { id: +b.dataset.i }).then((ok) => ok && toast("¡Regalo reclamado! 🎁"));
 };
 $("bAvisos").onclick = () => call("avisos", { on: !S.avisos }).then((ok) => ok && toast(S.avisos ? "🔔 Avisos activados" : "🔕 Avisos desactivados"));
+/* ---- tutorial, clima, adornos, pack, logros, cooperativas ---- */
+const rwTxt = (r) => [r.harv ? `${num(r.harv)} 🌾` : "", r.qty ? `${r.qty} ${EMOJI[r.crop]}` : "", r.aguas ? `${r.aguas} 💧` : "", r.remedios ? `${r.remedios} 💊` : "", r.parcelas ? `${r.parcelas} 🟫` : ""].filter(Boolean).join(" · ");
+const esc = (x) => String(x).replace(/[<>&"]/g, "");
+let tutShown = false, coopList = null;
+function renderExtras() {
+  const w = S.weather; document.body.dataset.wx = w.k;
+  $("wxBar").innerHTML = `<b>${w.icon}</b><span>${w.name}<small>${w.desc}</small></span><span class="nx">Cambia en ${fmt(w.until - (Date.now() + offset))}<br>Luego: ${w.next}</span>`;
+  $("decorRow").innerHTML = S.decor.owned.map((id) => { const d = S.decor.defs.find((x) => x.id === id); return d ? `<span title="${d.name}">${d.icon}</span>` : ""; }).join("");
+  const wl = S.welcome, wb = $("welBox"); wb.hidden = !wl.available;
+  if (wl.available) wb.innerHTML = `<b>🎁 Pack de bienvenida</b><p>${rwTxt(wl.r)} · ¡una sola vez!</p><button class="btn" id="welBtn">Comprar por ⭐ ${wl.stars}</button>`;
+  if (wl.available) $("welBtn").onclick = async () => { try { openInvoice((await api("bienvenida/comprar-stars", {})).link); } catch (e) { toast(e.message, true); } };
+  $("decorShop").innerHTML = S.decor.defs.map((d) => { const own = S.decor.owned.includes(d.id);
+    return `<div class="box thm"><div style="font-size:34px;width:46px;text-align:center">${d.icon}</div><div style="flex:1"><b>${d.name}</b><br><small style="color:var(--muted)">⭐ ${d.stars}</small></div><button class="btn ${own ? "" : "gold"}" data-d="${d.id}" ${own ? "disabled" : ""}>${own ? "✔ Tuyo" : "Comprar"}</button></div>`; }).join("");
+  $("decorShop").querySelectorAll("button[data-d]").forEach((b) => b.onclick = async () => { try { openInvoice((await api("adorno/comprar-stars", { id: b.dataset.d })).link); } catch (e) { toast(e.message, true); } });
+  // racha: hitos
+  $("rcMs").innerHTML = `<div class="ms">${S.milestones.map((m) => `<button data-d="${m.d}" class="${m.claimed ? "done" : m.ok ? "ok" : ""}">${m.claimed ? "✅" : m.ok ? "🎁 Cobrar" : "🔒"} ${m.d} días<br>${rwTxt(m.r)}</button>`).join("")}</div>`;
+  $("rcMs").querySelectorAll("button").forEach((b) => b.onclick = () => { const m = S.milestones.find((x) => x.d === +b.dataset.d); if (!m.ok || m.claimed) return toast(m.claimed ? "Ya lo cobraste" : `Necesitás ${m.d} días de racha`, true); call("racha/hito", { d: m.d }).then((ok) => ok && toast(`🔥 ¡Hito! + ${S.premio}`)); });
+  // logros
+  $("achList").innerHTML = S.achievements.map((a) => `<div class="ach ${a.claimed ? "fin" : ""}"><span class="ic">${a.icon}</span><div class="tx"><b>${a.name}</b><small>${a.desc} · 🎁 ${rwTxt(a.r)}</small><div class="bar"><i style="width:${Math.round(a.prog / a.goal * 100)}%"></i></div></div>${a.claimed ? "<span>✅</span>" : a.done ? `<button class="btn gold" data-a="${a.id}">Cobrar</button>` : `<small>${num(a.prog)}/${num(a.goal)}</small>`}</div>`).join("");
+  $("achList").querySelectorAll("button[data-a]").forEach((b) => b.onclick = () => call("logro/reclamar", { logro: b.dataset.a }).then((ok) => ok && toast(`🏅 ¡Logro! + ${S.premio}`)));
+  // cooperativa
+  const c = S.coop, cb = $("coopBox");
+  if (c) {
+    cb.innerHTML = `<div class="coop"><b style="font-size:17px">🤝 ${esc(c.name)}</b> <small style="color:var(--muted)">${c.members}/${c.max} miembros${c.owner ? " · sos la líder" : ""}</small>
+      <div class="bar"><i style="width:${Math.min(100, Math.round(c.score / c.goal * 100))}%"></i></div>
+      <small>Meta de la semana: ${num(c.score)} / ${num(c.goal)} 🌾 (cierra en ${fmt(c.weekEnds - (Date.now() + offset))}) · Premio para cada miembro: ${rwTxt(c.reward)}</small>
+      ${c.claimed ? '<p style="margin:8px 0">✅ Ya cobraste el premio de esta semana.</p>' : c.canClaim ? '<button class="btn gold" id="coopClaim" style="margin:8px 0">🎁 Cobrar premio de la cooperativa</button>' : ""}
+      ${c.list.map((m) => `<div class="mem"><span>${esc(m.name)}${m.owner ? " 👑" : ""}${m.me ? " (vos)" : ""}</span><b>${num(m.score)} 🌾</b></div>`).join("")}
+      <button class="btn" id="coopLeave" style="margin-top:10px;background:#0005;color:#fff">Salir de la cooperativa</button></div>`;
+    const cl = $("coopClaim"); if (cl) cl.onclick = () => call("coop/reclamar").then((ok) => ok && toast(`🤝 + ${S.premio}`));
+    $("coopLeave").onclick = () => { if (confirm("¿Salir de la cooperativa?")) call("coop/salir"); };
+  } else {
+    cb.innerHTML = `<div class="coop"><p class="note" style="margin:0 0 6px">Sumá 🌾 junto a otros jugadores: si entre todos llegan a la meta semanal, cada uno cobra premio.</p>
+      <input id="coopName" maxlength="20" placeholder="Nombre de tu cooperativa"><button class="btn" id="coopNew">Crear cooperativa</button>
+      <button class="btn" id="coopSee" style="margin-top:8px;background:#0005;color:#fff">Ver cooperativas para unirme</button><div id="coopRows"></div></div>`;
+    $("coopNew").onclick = () => call("coop/crear", { nombre: $("coopName").value }).then((ok) => ok && toast("🤝 ¡Cooperativa creada!"));
+    $("coopSee").onclick = async () => { try { coopList = (await api("coop/lista", {})).lista; pintaCoops(); } catch (e) { toast(e.message, true); } };
+    if (coopList) pintaCoops();
+  }
+  // punto rojo en Misiones
+  const algo = S.achievements.some((a) => a.done && !a.claimed) || S.milestones.some((m) => m.ok && !m.claimed) || (c && c.canClaim) || !!S.prizeM;
+  if (algo) $("tQuest").classList.add("dot");
+  if (!S.tutorial.done && !tutShown) { tutShown = true; tutorial(); }
+}
+function pintaCoops() {
+  const box = $("coopRows"); if (!box) return;
+  box.innerHTML = coopList.length ? coopList.map((c) => `<div class="mem"><span>${esc(c.name)} <small style="color:var(--muted)">${c.members} miembros · ${num(c.score)} 🌾</small></span>${c.full ? "<small>Llena</small>" : `<button class="btn" data-c="${c.id}" style="width:auto;padding:6px 12px">Unirme</button>`}</div>`).join("") : '<p class="note">Todavía no hay cooperativas. ¡Creá la primera!</p>';
+  box.querySelectorAll("button[data-c]").forEach((b) => b.onclick = () => call("coop/unirse", { coop: +b.dataset.c }).then((ok) => ok && toast("🤝 ¡Te uniste!")));
+}
+function tutorial() {
+  const T = [["🌱", "Sembrá", "Elegí una semilla y tocá una parcela vacía para sembrar. Cada cultivo tarda un tiempo en crecer."],
+    ["💧", "Regá", "Si una parcela se queda sin agua, el cultivo se frena. Regá con el botón “💧 Regar” de cada parcela."],
+    ["🌾", "Cosechá", "Cuando el cultivo está listo, tocá la parcela para cosechar y ganar 🌾. ¡A veces la cosecha sale doble!"],
+    ["🐔", "Corral, tienda y más", "En la Tienda comprás semillas, animales y agua. En el Corral recogés lo que producen. Y en Misiones tenés tareas diarias, racha, códigos, logros y cooperativas."]];
+  let i = 0; const el = document.createElement("div"); el.className = "tut"; document.body.appendChild(el);
+  const fin = (skip) => call("tutorial/fin", { skip }).then((ok) => { el.remove(); if (ok && !skip) toast(`🎁 ¡Tutorial completo! + ${S.premio}`); });
+  const paint = () => {
+    const [e, t, d] = T[i], last = i === T.length - 1;
+    el.innerHTML = `<div class="in"><div class="em">${e}</div><h3>${t}</h3><p>${d}</p><div class="dots">${T.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</div>
+      <button class="btn gold" id="tutNext">${last ? `¡Listo! Cobrar ${rwTxt(S.tutorial.reward)}` : "Siguiente"}</button><button class="skip" id="tutSkip">Omitir tutorial</button></div>`;
+    $("tutNext").onclick = () => (last ? fin(false) : (i++, paint())); $("tutSkip").onclick = () => fin(true);
+  };
+  paint();
+}
 function render() {
   if (!S) return;
   $("bAvisos").textContent = S.avisos ? "🔔 Avisos del bot: activados" : "🔕 Avisos del bot: desactivados";
@@ -1615,6 +1707,7 @@ function render() {
   renderStake();
   renderQuest();
   renderEventos(now);
+  try { renderExtras(); } catch (e) { console.error(e); }
   tick();
 }
 // Cada segundo: cuentas regresivas, barras y semillas del staking, sin redibujar botones ni el campo de texto
