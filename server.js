@@ -20,6 +20,7 @@ export const CFG = {
   botToken: ENV.BOT_TOKEN || "",
   webhookSecret: ENV.WEBHOOK_SECRET || "",
   publicUrl: ENV.PUBLIC_URL || "",
+  botLink: ENV.BOT_LINK || "https://t.me/minigranjabot",   // enlace del bot que va en el botón del canal
   codesChat: ENV.CODES_CHAT || "",   // canal donde el bot publica los códigos (@usuario o -100…); el bot debe ser admin
   dbPath: ENV.DB_PATH || path.join(__dirname, "granja.db"),
   port: Number(ENV.PORT || 3000),
@@ -924,7 +925,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         throw e;
       }
     },
-    adminCodigos: () => ({ canal: !!CFG.codesChat, cultivos: CROPS.map((c) => c.name), codigos: db.prepare("SELECT * FROM codes ORDER BY created DESC LIMIT 100").all().map((c) => ({ ...c, rewards: JSON.parse(c.rewards) })) }),
+    adminCodigos: () => ({ canal: !!CFG.codesChat, error: db.prepare("SELECT ts,detail FROM admin_log WHERE action='código error' ORDER BY id DESC LIMIT 1").get() || null, cultivos: CROPS.map((c) => c.name), codigos: db.prepare("SELECT * FROM codes ORDER BY created DESC LIMIT 100").all().map((c) => ({ ...c, rewards: JSON.parse(c.rewards) })) }),
     adminCodigoCrear: ({ code = "", harv = 0, crop = 0, qty = 0, aguas = 0, remedios = 0, parcelas = 0, maxUses, durationH = 0, startAt = 0, note = "", publicar = false }) => {
       code = String(code || "").trim().toUpperCase();
       if (!code) { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; code = Array.from(crypto.randomBytes(8), (b) => A[b % A.length]).join(""); }
@@ -948,7 +949,10 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     // Códigos que el bot todavía tiene que publicar en el canal (activos y ya empezados)
     codigosPorPublicar: () => db.prepare("SELECT * FROM codes WHERE posted=0 AND status='active' AND (starts=0 OR starts<=?) AND (ends=0 OR ends>?) ORDER BY created LIMIT 10").all(now(), now())
       .map((c) => ({ ...c, rewards: JSON.parse(c.rewards) })),
-    codigoPublicado: (code) => { db.prepare("UPDATE codes SET posted=1 WHERE code=?").run(code); },
+    codigoPublicado: (code, error) => {
+      db.prepare("UPDATE codes SET posted=1 WHERE code=?").run(code);
+      if (error) db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(now(), "código error", null, `${code}: ${String(error).slice(0, 150)}`);
+    },
     adminCodigoAccion: (code, accion) => {
       code = String(code).toUpperCase();
       const c = db.prepare("SELECT 1 FROM codes WHERE code=?").get(code);
@@ -1299,12 +1303,12 @@ export function textoCodigo(c) {
 // Cada 30 s publica en el canal los códigos pendientes (con botón para copiar y botón para abrir la granja)
 export function iniciarCodigos(game, enviar = (c) => tg("sendMessage", {
   chat_id: CFG.codesChat, text: textoCodigo(c), parse_mode: "HTML", disable_web_page_preview: true,
-  reply_markup: { inline_keyboard: [[{ text: "📋 Copiar código", copy_text: { text: c.code } }], ...(CFG.publicUrl ? [[{ text: "🎁 ABRIR LA GRANJA", web_app: { url: CFG.publicUrl } }]] : [])] },
+  reply_markup: { inline_keyboard: [[{ text: "📋 Copiar código", copy_text: { text: c.code } }], [{ text: "🎁 ABRIR LA GRANJA", url: CFG.botLink }]] },
 })) {
   let corriendo = false;
   const vuelta = async () => {
     if (corriendo) return; corriendo = true;
-    try { for (const c of game.codigosPorPublicar()) { try { await enviar(c); game.codigoPublicado(c.code); } catch (e) { console.error("Código al canal:", e.message); game.codigoPublicado(c.code); } } }
+    try { for (const c of game.codigosPorPublicar()) { try { await enviar(c); game.codigoPublicado(c.code); } catch (e) { console.error("Código al canal:", e.message); game.codigoPublicado(c.code, e.message); } } }
     catch (e) { console.error("Códigos:", e); } finally { corriendo = false; }
   };
   const h = setInterval(vuelta, 30e3); h.unref?.();
