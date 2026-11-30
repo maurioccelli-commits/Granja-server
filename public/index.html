@@ -601,6 +601,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
     <p class="note" id="qEnds" style="margin-top:2px"></p>
     <div id="qList"></div>
     <div class="qcard" id="qBonus"></div>
+    <div class="qcard" id="codeBox"><b>🎟️ Canjear código</b><input id="codeIn" maxlength="24" autocapitalize="characters" autocomplete="off" placeholder="Escribí tu código" style="display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:12px;height:auto;border-radius:12px;border:2px solid #d9c9a0;background:#fff;color:#222;font:inherit;text-transform:uppercase"><button class="btn" id="codeBtn" style="width:100%">Canjear</button><p class="note" style="margin:6px 0 0">Los códigos se publican en nuestro canal de Telegram.</p></div>
     <p class="note">Las misiones y el premio de la racha se renuevan todos los días a medianoche (hora de Argentina). Si faltás un día, la racha vuelve a 1.</p>
   </div>
   <div id="rMain" hidden>
@@ -1534,6 +1535,11 @@ function renderQuest() {
   if (S.prize) pz.innerHTML = `🏆 ¡Quedaste ${S.prize.rank}º en el ranking semanal!<br>Premio: ${num(S.prize.harv)} 🌾<button class="btn" id="rPrizeBtn">Cobrar premio</button>`;
   if (S.prize) $("rPrizeBtn").onclick = () => call("ranking/premio").then((ok) => ok && toast("¡Premio cobrado! 🏆"));
 }
+$("codeBtn").onclick = () => {
+  const v = $("codeIn").value.trim();
+  if (!v) return toast("Escribí un código", true);
+  call("codigo/canjear", { code: v }).then((ok) => { if (ok) { $("codeIn").value = ""; toast("🎟️ ¡Código canjeado! " + (S.premio || "")); } });
+};
 async function loadRanking() {
   try { R = await api("ranking", {}); renderRanking(); } catch (e) { toast(e.message, true); }
 }
