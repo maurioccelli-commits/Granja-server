@@ -1342,7 +1342,7 @@ export function textoCodigo(c) {
 // Cada 30 s publica en el canal los códigos pendientes (con botón para copiar y botón para abrir la granja)
 export function iniciarCodigos(game, enviar = (c) => tg("sendMessage", {
   chat_id: CFG.codesChat, text: textoCodigo(c), parse_mode: "HTML", disable_web_page_preview: true,
-  reply_markup: { inline_keyboard: [[{ text: "📋 Copiar código", copy_text: { text: c.code } }], [{ text: "🎁 ABRIR LA GRANJA", url: CFG.appLink || CFG.botLink }]] },
+  reply_markup: { inline_keyboard: [[{ text: "📋 Copiar código", copy_text: { text: c.code } }], [{ text: "🎁 CANJEAR EN LA GRANJA", url: CFG.appLink ? `${CFG.appLink}${CFG.appLink.includes("?") ? "&" : "?"}startapp=c_${c.code}` : CFG.botLink }]] },
 })) {
   let corriendo = false;
   const vuelta = async () => {
