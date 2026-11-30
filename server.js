@@ -20,6 +20,7 @@ export const CFG = {
   botToken: ENV.BOT_TOKEN || "",
   webhookSecret: ENV.WEBHOOK_SECRET || "",
   publicUrl: ENV.PUBLIC_URL || "",
+  codesChat: ENV.CODES_CHAT || "",   // canal donde el bot publica los códigos (@usuario o -100…); el bot debe ser admin
   dbPath: ENV.DB_PATH || path.join(__dirname, "granja.db"),
   port: Number(ENV.PORT || 3000),
   dev: ENV.DEV_MODE === "1",
@@ -207,8 +208,14 @@ export function openDb(file = CFG.dbPath) {
       dur INTEGER NOT NULL, ends INTEGER NOT NULL DEFAULT 0, rem INTEGER NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL, starts INTEGER NOT NULL DEFAULT 0
     );
     CREATE TABLE IF NOT EXISTS admin_log (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, action TEXT NOT NULL, player_id INTEGER, detail TEXT);
+    CREATE TABLE IF NOT EXISTS codes (
+      code TEXT PRIMARY KEY, rewards TEXT NOT NULL, max_uses INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0,
+      starts INTEGER NOT NULL DEFAULT 0, ends INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'active', note TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, posted INTEGER NOT NULL DEFAULT 1
+    );
+    CREATE TABLE IF NOT EXISTS redemptions (code TEXT NOT NULL, player_id INTEGER NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (code, player_id));
   `);
   try { db.exec("ALTER TABLE mgr_ledger ADD COLUMN detail TEXT"); } catch { /* ya existe */ }
+  try { db.exec("ALTER TABLE codes ADD COLUMN posted INTEGER NOT NULL DEFAULT 1"); } catch { /* ya existe */ }
   try { db.exec("ALTER TABLE events ADD COLUMN starts INTEGER NOT NULL DEFAULT 0"); } catch { /* ya existe */ }
   // Jugadores de la versión con una sola semilla: sus semillas y su stake pasan a la zanahoria
   const viejos = db.prepare("SELECT id, seed, stake, stake_earned FROM players WHERE seeds IS NULL").all();
@@ -253,6 +260,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   const now = () => (reloj ?? nowReal());
   const lastAd = new Map(); // id jugador -> { crop, qty, ts } del último video con semillas
   const fail = (msg) => { const e = new Error(msg); e.status = 400; throw e; };
+  const codeFails = new Map();   // intentos fallidos de canje por jugador (en memoria)
   const get = (id) => {
     const r = db.prepare("SELECT * FROM players WHERE id=?").get(id);
     if (!r) return r;
@@ -878,6 +886,79 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (q.harv > 0) p.harv += q.harv;
       eg.push(e.id); if (eg.length > 40) eg.shift();
     }),
+    // ---- Códigos promocionales ----
+    // rewards: { harv, crop, qty, aguas, remedios, parcelas } · cada jugador lo canjea una vez · max_uses = canjes totales · ends = vencimiento (0 = sin vencer)
+    canjear: (id, name, { code } = {}) => {
+      code = String(code || "").trim().toUpperCase();
+      const ft = codeFails.get(id) || { n: 0, t: 0 }, t0 = Date.now();
+      if (ft.n >= 5 && t0 - ft.t < 10 * 60e3) fail("Demasiados intentos fallidos. Probá de nuevo en unos minutos");
+      let premio = "";
+      try {
+        const v = act(id, name, (p) => {
+          if (!/^[A-Z0-9_-]{3,24}$/.test(code)) fail("Código inválido");
+          const c = db.prepare("SELECT * FROM codes WHERE code=?").get(code), t = now();
+          if (!c || c.status !== "active") fail("Código inválido");
+          if (c.starts && t < c.starts) fail("Ese código todavía no está activo");
+          if (c.ends && t >= c.ends) fail("Ese código ya venció");
+          if (c.used >= c.max_uses) fail("Ese código ya se agotó");
+          if (db.prepare("SELECT 1 FROM redemptions WHERE code=? AND player_id=?").get(code, id)) fail("Ya canjeaste este código");
+          const r = JSON.parse(c.rewards), det = [];
+          if (r.harv > 0) { p.harv += r.harv; det.push(`${r.harv} 🌾`); }
+          if (r.qty > 0) { p.seeds[r.crop] += r.qty; det.push(`${r.qty} × ${CROPS[r.crop].name}`); }
+          if (r.aguas > 0) { p.extra.ag = (p.extra.ag || 0) + r.aguas; det.push(`${r.aguas} 💧`); }
+          if (r.remedios > 0) { p.extra.rm = (p.extra.rm || 0) + r.remedios; det.push(`${r.remedios} 💊`); }
+          if (r.parcelas > 0) {
+            const k = Math.min(r.parcelas, RULES.maxPlots - p.plots.length);
+            if (k <= 0 && det.length === 0) fail("Ya tenés el máximo de parcelas");
+            for (let i = 0; i < k; i++) { p.plots.push(null); regarUna(p, p.plots.length - 1, RULES.newPlotWaterH); }
+            if (k > 0) det.push(`${k} parcela${k > 1 ? "s" : ""}`);
+          }
+          db.prepare("INSERT INTO redemptions VALUES(?,?,?)").run(code, id, t);
+          db.prepare("UPDATE codes SET used=used+1 WHERE code=?").run(code);
+          premio = det.join(" · ");
+        });
+        codeFails.delete(id);
+        return { ...v, premio };
+      } catch (e) {
+        if (e.status === 400) codeFails.set(id, { n: (t0 - ft.t < 10 * 60e3 ? ft.n : 0) + 1, t: t0 });
+        throw e;
+      }
+    },
+    adminCodigos: () => ({ canal: !!CFG.codesChat, cultivos: CROPS.map((c) => c.name), codigos: db.prepare("SELECT * FROM codes ORDER BY created DESC LIMIT 100").all().map((c) => ({ ...c, rewards: JSON.parse(c.rewards) })) }),
+    adminCodigoCrear: ({ code = "", harv = 0, crop = 0, qty = 0, aguas = 0, remedios = 0, parcelas = 0, maxUses, durationH = 0, startAt = 0, note = "", publicar = false }) => {
+      code = String(code || "").trim().toUpperCase();
+      if (!code) { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; code = Array.from(crypto.randomBytes(8), (b) => A[b % A.length]).join(""); }
+      if (!/^[A-Z0-9_-]{3,24}$/.test(code)) fail("El código usa 3 a 24 letras, números, - o _");
+      [harv, crop, qty, aguas, remedios, parcelas, maxUses, durationH, startAt] = [harv, crop, qty, aguas, remedios, parcelas, maxUses, durationH, startAt].map(Number);
+      if (![harv, crop, qty, aguas, remedios, parcelas, maxUses, durationH, startAt].every(Number.isFinite)) fail("Datos inválidos");
+      if (harv < 0 || harv > 1e7) fail("🌾 entre 0 y 10.000.000");
+      if (qty < 0 || qty > 1e5 || !Number.isInteger(qty)) fail("Semillas: entero entre 0 y 100.000");
+      if (qty && (!Number.isInteger(crop) || crop < 0 || crop >= N)) fail("Planta inválida");
+      if (![aguas, remedios, parcelas].every((x) => Number.isInteger(x) && x >= 0 && x <= 1000)) fail("Aguas, remedios y parcelas: enteros entre 0 y 1000");
+      if (!harv && !qty && !aguas && !remedios && !parcelas) fail("El código no da ningún premio");
+      if (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > 1e6) fail("Cantidad de canjes: entero entre 1 y 1.000.000");
+      if (durationH < 0 || durationH > 24 * 365) fail("Duración: de 0 (sin vencer) a 8760 h");
+      const t = now(), starts = startAt > t ? startAt : 0, ends = durationH > 0 ? (starts || t) + Math.round(durationH * HOUR) : 0;
+      if (db.prepare("SELECT 1 FROM codes WHERE code=?").get(code)) fail("Ese código ya existe");
+      db.prepare("INSERT INTO codes(code,rewards,max_uses,starts,ends,note,created,posted) VALUES(?,?,?,?,?,?,?,?)")
+        .run(code, JSON.stringify({ harv, crop, qty, aguas, remedios, parcelas }), maxUses, starts, ends, String(note).slice(0, 80), t, publicar ? 0 : 1);
+      db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(t, "código crear", null, `${code} · ${maxUses} canjes`);
+      return code;
+    },
+    // Códigos que el bot todavía tiene que publicar en el canal (activos y ya empezados)
+    codigosPorPublicar: () => db.prepare("SELECT * FROM codes WHERE posted=0 AND status='active' AND (starts=0 OR starts<=?) AND (ends=0 OR ends>?) ORDER BY created LIMIT 10").all(now(), now())
+      .map((c) => ({ ...c, rewards: JSON.parse(c.rewards) })),
+    codigoPublicado: (code) => { db.prepare("UPDATE codes SET posted=1 WHERE code=?").run(code); },
+    adminCodigoAccion: (code, accion) => {
+      code = String(code).toUpperCase();
+      const c = db.prepare("SELECT 1 FROM codes WHERE code=?").get(code);
+      if (!c) fail("Código no encontrado");
+      if (!["activo", "desactivado", "publicar"].includes(accion)) fail("Acción inválida");
+      if (accion === "publicar") db.prepare("UPDATE codes SET posted=0 WHERE code=?").run(code);
+      else db.prepare("UPDATE codes SET status=? WHERE code=?").run(accion === "activo" ? "active" : "off", code);
+      db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(now(), "código " + accion, null, code);
+      return true;
+    },
     // ---- Consola administrativa ----
     adminStats: () => {
       const t = now(), q = (sql, ...a) => db.prepare(sql).get(...a);
@@ -1205,6 +1286,31 @@ export function iniciarAvisos(game, enviar = (id, text) => tg("sendMessage", {
   return vuelta;
 }
 
+const esc = (x) => String(x).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const fechaAR = (ms) => new Date(ms).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
+// Mensaje del canal de códigos
+export function textoCodigo(c) {
+  const w = c.rewards, premio = [w.harv ? `${w.harv.toLocaleString("es-AR")} 🌾 cosechas` : "", w.qty ? `${w.qty} × semillas de ${CROPS[w.crop].name}` : "", w.aguas ? `${w.aguas} 💧 aguas` : "",
+    w.remedios ? `${w.remedios} 💊 remedios` : "", w.parcelas ? `${w.parcelas} 🟫 parcela${w.parcelas > 1 ? "s" : ""}` : ""].filter(Boolean).join(" + ");
+  return [`🎁 <b>CÓDIGO MINI GRANJA</b> 🎁`, ``, `👉 <code>${esc(c.code)}</code> 👈`, `Tocá el código para copiarlo`, ``,
+    `🏆 Premio: ${esc(premio)}`, `👥 Solo los primeros ${c.max_uses.toLocaleString("es-AR")} jugadores`,
+    `⏳ ${c.ends ? "Vale hasta el " + fechaAR(c.ends) + " (hora Argentina)" : "Sin vencimiento"}`, ``, `🎮 Juego → 🎯 Misiones → 🎟️ Canjear código`].join("\n");
+}
+// Cada 30 s publica en el canal los códigos pendientes (con botón para copiar y botón para abrir la granja)
+export function iniciarCodigos(game, enviar = (c) => tg("sendMessage", {
+  chat_id: CFG.codesChat, text: textoCodigo(c), parse_mode: "HTML", disable_web_page_preview: true,
+  reply_markup: { inline_keyboard: [[{ text: "📋 Copiar código", copy_text: { text: c.code } }], ...(CFG.publicUrl ? [[{ text: "🎁 ABRIR LA GRANJA", web_app: { url: CFG.publicUrl } }]] : [])] },
+})) {
+  let corriendo = false;
+  const vuelta = async () => {
+    if (corriendo) return; corriendo = true;
+    try { for (const c of game.codigosPorPublicar()) { try { await enviar(c); game.codigoPublicado(c.code); } catch (e) { console.error("Código al canal:", e.message); game.codigoPublicado(c.code); } } }
+    catch (e) { console.error("Códigos:", e); } finally { corriendo = false; }
+  };
+  const h = setInterval(vuelta, 30e3); h.unref?.();
+  return vuelta;
+}
+
 export function createServer(db = openDb(), game = createGame(db)) {
   const json = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
   const readBody = (req) => new Promise((ok, no) => {
@@ -1336,6 +1442,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (r === "cobrar") return json(res, 200, game.cobrar(id, name, body));
         if (r === "mision/cobrar") return json(res, 200, game.cobrarMision(id, name, body));
         if (r === "evento/reclamar") return json(res, 200, game.eventoReclamar(id, name, body));
+        if (r === "codigo/canjear") return json(res, 200, game.canjear(id, name, body));
         if (r === "mision/bonus") return json(res, 200, game.cobrarBonus(id, name));
         if (r === "racha/cobrar") return json(res, 200, game.cobrarRacha(id, name));
         if (r === "ranking/premio") return json(res, 200, game.cobrarPremioSemana(id, name));
@@ -1468,6 +1575,9 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (req.method === "GET" && url.pathname === "/admin/eventos") return json(res, 200, game.adminEventos());
         if (req.method === "POST" && url.pathname === "/admin/evento") { const b = await readBody(req); return json(res, 200, { ok: true, id: game.adminEventoCrear({ ...b, durationH: Number(b.durationH) }) }); }
         if (req.method === "POST" && url.pathname === "/admin/evento/accion") { const b = await readBody(req); game.adminEventoAccion(Number(b.id), String(b.accion)); return json(res, 200, { ok: true }); }
+        if (req.method === "GET" && url.pathname === "/admin/codigos") return json(res, 200, game.adminCodigos());
+        if (req.method === "POST" && url.pathname === "/admin/codigo") { const b = await readBody(req); return json(res, 200, { ok: true, code: game.adminCodigoCrear({ ...b, publicar: !!CFG.codesChat && !!CFG.botToken && b.publicar !== false }) }); }
+        if (req.method === "POST" && url.pathname === "/admin/codigo/accion") { const b = await readBody(req); game.adminCodigoAccion(String(b.code), String(b.accion)); return json(res, 200, { ok: true }); }
         if (req.method === "POST" && url.pathname === "/admin/dar") { const b = await readBody(req); game.adminDar(Number(b.id), b); return json(res, 200, { ok: true }); }
         if (req.method === "POST" && url.pathname === "/admin/granjero") { const b = await readBody(req); game.adminGranjero(Number(b.id), { dias: Number(b.dias), quitar: !!b.quitar }); return json(res, 200, { ok: true }); }
         if (req.method === "POST" && url.pathname === "/admin/suspender") { const b = await readBody(req); game.adminSuspender(Number(b.id), !!b.suspender); return json(res, 200, { ok: true }); }
@@ -1531,6 +1641,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   createServer(db, game).listen(CFG.port, async () => {
     console.log(`Granja escuchando en el puerto ${CFG.port}${CFG.dev ? " (MODO DEV)" : ""}`);
     if (CFG.botToken) { iniciarAvisos(game); console.log("Avisos por Telegram activados"); }
+    if (CFG.botToken && CFG.codesChat) { iniciarCodigos(game); console.log("Publicación de códigos en el canal activada"); }
     if (CFG.botToken && CFG.publicUrl && CFG.webhookSecret) {
       try {
         await tg("setWebhook", { url: `${CFG.publicUrl}/telegram/webhook`, secret_token: CFG.webhookSecret, allowed_updates: ["message", "pre_checkout_query"] });

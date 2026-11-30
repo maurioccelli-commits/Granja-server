@@ -51,3 +51,9 @@ Sin dependencias: solo necesita **Node 22.5 o superior**. No hay `npm install`.
 ## Misiones, racha, ranking y consola
 - Misiones diarias (2 fijas + 2 rotativas), racha de login de 7 días y ranking semanal (🌾 ganadas) con premios al podio de la semana anterior. Los valores están en `server.js` (`QUEST_*`, `STREAK`, `WEEKLY_PRIZES`). El día cambia a medianoche de Argentina.
 - Consola administrativa: abrí `https://TU-DOMINIO/admin` e ingresá `MGR_ADMIN_SECRET`. Muestra estadísticas, busca jugadores, da/quita 🌾 y semillas, suspende cuentas y gestiona wallets/retiros MGR.
+
+## Códigos promocionales
+Se crean en la consola admin → pestaña 🎟️ Códigos (🌾, aguas, remedios, parcelas, semillas; cantidad máxima de canjes; vigencia en horas; inicio programado). Cada jugador canjea un código una sola vez, en Misiones → "Canjear código". Tras 5 intentos fallidos se bloquea 10 minutos. Publicalos en el canal de Telegram de códigos.
+
+### Publicación automática en el canal de códigos
+Creá el canal, agregá a `@minigranjabot` como **administrador** (con permiso de publicar) y en Railway sumá la variable `CODES_CHAT` = `@usuario_del_canal` (o el id `-100…`). Cada código nuevo (con la casilla "Publicar en el canal" tildada) se publica solo con botón **📋 Copiar código** y **🎁 ABRIR LA GRANJA**; los programados salen cuando empiezan. Requiere `PUBLIC_URL` y `BOT_TOKEN`.
