@@ -20,5 +20,7 @@ jobs:
         run: npm install
       - name: Run tests
         run: npm test
-      - name: Compile MGR Jetton master
+      - name: Compile MGR Jetton master and wallet
         run: npm run build:jetton
+      - name: Test MGR Jetton in TON sandbox
+        run: npm run test:jetton
