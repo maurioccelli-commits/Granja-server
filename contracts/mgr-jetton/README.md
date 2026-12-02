@@ -31,7 +31,7 @@ Status: master and wallet contracts compile; emulator tests for genesis, transfe
 
 The successful GitHub Actions run `46932285266` (commit `7b2b82c`) verified server tests, contract compilation, initial supply, treasury wallet allocation, TEP-74 transfer, burn, replay protection, rollback after a genuine bounced genesis transfer, rejection of unauthorized genesis, a non-fixed amount, a recipient other than the treasury, a truncated genesis payload, and all six legacy mint/admin/upgrade/metadata opcodes. The workflow now also runs `npm audit`; it reports the Zod high-severity advisory through `@ton/ton` and `@ton/blueprint`. The audit is non-blocking so functional tests still execute, but the dependency finding remains an open security gate.
 
-The current sandbox suite also includes a forged-bounce test attempt: it injects a bounced `internal_transfer` from an attacker and asserts that the master rejects it without changing supply. This test was added in commit `ad15c476f602388d13c70932f650919b7359df84`, but no CI run has yet been returned for that commit, so it is pending verification. The previously CI-verified positive suite exercises a genuine bounced genesis transfer: it deliberately supplies incompatible executable wallet code, causing the calculated treasury Jetton wallet to abort its incoming transfer. The resulting bounce is authenticated by the master and the initial supply is rolled back to zero. It also verifies that a different sender, an incorrect initial amount, a destination other than the treasury, a truncated TL-B genesis payload, and the legacy mint/admin/upgrade/metadata opcodes cannot issue tokens or mutate the contract through supported handlers. These cases passed in CI run `46932285266` (commit `7b2b82c`). Forged-bounce messages remain untested and are still a release gate.
+The current sandbox suite also includes a forged-bounce negative test: it injects a bounced `internal_transfer` from an attacker, asserts that the master rejects the message, and verifies that total supply remains unchanged. This test and the full server/contract suite passed in GitHub Actions run `46932720460` (commit `d080e452316b0dec4ed3172bbda7c4e2ba01e194`). The suite also exercises a genuine bounced genesis transfer: deliberately incompatible executable wallet code causes the calculated treasury Jetton wallet to abort its incoming transfer; the authenticated bounce rolls the initial supply back to zero. Additional negative tests reject unauthorized genesis, a non-fixed amount, a destination other than the treasury, a truncated TL-B genesis payload, and legacy mint/admin/upgrade/metadata opcodes. These tests passed in the same run.
 
 CI workflow: install dependencies, report high-severity npm audit findings, run server tests, compile master/wallet with TON Blueprint / FunC 0.4.6, then run TON Sandbox tests.
 
@@ -39,11 +39,11 @@ CI workflow: install dependencies, report high-severity npm audit findings, run 
 
 `npm audit` currently reports GHSA-mrhx-c7xc-m3w5 (Zod resource-exhaustion advisory) as high severity through the `@ton/ton` dependency tree. The upstream `@ton/ton` package declares Zod 3 (`^3.21.4`), while the advisory fix is Zod 4.6.6+. A blind override to Zod 4 is not safe: TON's `TonClient4` source uses the Zod 3 single-argument `z.record()` form. The app/contract test workflow therefore records the audit failure but continues functional tests. Remediation requires a compatible upstream TON release or a separately tested patch to its Zod usage; do not claim this advisory is fixed.
 
-Latest CI run for the security-negative tests and contract suite: https://github.com/maurioccelli-commits/Granja-server/actions/runs/46932285266
+Latest CI run, including forged-bounce rejection, server tests, FunC compilation, and TON Sandbox: https://github.com/maurioccelli-commits/Granja-server/actions/runs/46932720460
 
 ## Remaining release gates
 
-- Forged-bounce negative test has been added to `test-mgr-jetton.mjs` using TON Sandbox `internal({ bounced: true })`; it is not yet CI-verified. Confirm that the injected message reaches the master and is rejected by the expected authentication check.
+- Complete an independent review of bounce handling and wallet/master message validation before deployment.
 - Resolve GHSA-mrhx-c7xc-m3w5 without breaking TON Blueprint or TonClient4, then make the dependency audit blocking again.
 - Review the generated master/wallet code and initialization data before signing.
 - Confirm the final metadata JSON and permanent icon URL.
