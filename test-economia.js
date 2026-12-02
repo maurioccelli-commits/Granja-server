@@ -410,29 +410,34 @@ test("el webhook devuelve Stars por una factura de semillas cobrada con precio i
 });
 
 
-test("la cosecha doble se sortea al sembrar y no vuelve a sortearse con riegos sucesivos", () => {
+test("cada riego de un cultivo sin X2 genera una nueva oportunidad; al activarse queda fijado", () => {
   const db = openDb(":memory:");
   let clock = 1_800_000_000_000;
   let draws = 0;
-  const values = [0.99, 0.99, 0.01, 0.01, 0.01, 0.01];
+  const values = [0.99, 0.99, 0.99, 0.01, 0.01];
   const rng = () => values[draws++] ?? 0.01;
   const game = createGame(db, () => clock, rng);
   try {
     game.estado(742);
     game.adminDar(742, { crop: 9, qty: 1, nota: "semilla para prueba de riego" });
     game.sembrar(742, "tester", { plot: 0, crop: 9 });
-    assert.equal(draws, 2, "solo se sortea doble y enfermedad al sembrar");
-    assert.equal(game.estado(742).plots[0].x, false, "la tirada inicial no dio cosecha doble");
+    assert.equal(game.estado(742).plots[0].x, false, "el cultivo empieza sin X2");
 
     game.adminDar(742, { aguas: 4, nota: "prueba de riego" });
     clock += 13 * 60 * 60 * 1000;
-    assert.doesNotThrow(() => game.regar(742, "tester", { plot: 0, hours: 12, via: "aguas" }));
-    assert.equal(game.estado(742).plots[0].x, false);
-    assert.equal(draws, 2, "el primer riego no debe generar otra oportunidad");
+    game.regar(742, "tester", { plot: 0, hours: 12, via: "aguas" });
+    assert.equal(game.estado(742).plots[0].x, false, "el primer riego puede fallar");
+    const afterFirst = draws;
 
     clock += 12 * 60 * 60 * 1000;
-    assert.doesNotThrow(() => game.regar(742, "tester", { plot: 0, hours: 12, via: "aguas" }));
-    assert.equal(game.estado(742).plots[0].x, false);
-    assert.equal(draws, 2, "los riegos sucesivos no deben acumular probabilidades");
+    game.regar(742, "tester", { plot: 0, hours: 12, via: "aguas" });
+    assert.equal(game.estado(742).plots[0].x, true, "el segundo riego puede activar X2");
+    const afterSecond = draws;
+    assert.equal(afterSecond, afterFirst + 1, "cada riego agrega una tirada");
+
+    clock += 12 * 60 * 60 * 1000;
+    game.regar(742, "tester", { plot: 0, hours: 12, via: "aguas" });
+    assert.equal(game.estado(742).plots[0].x, true);
+    assert.equal(draws, afterSecond, "una vez activado X2 no se vuelve a sortear ni se duplica");
   } finally { db.close(); }
 });
