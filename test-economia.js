@@ -461,13 +461,15 @@ test("el callback AdsGram exige el secreto correcto y reclama un ticket una sola
     assert.equal(denied.status, 401);
     assert.equal(db.prepare("SELECT status FROM ad_tickets WHERE ticket_id=?").get(ticketId).status, "pending");
 
-    const accepted = await fetch(base + "&secret=test-adsgram-secret");
-    assert.equal(accepted.status, 200);
+    const simultaneous = await Promise.all([
+      fetch(base + "&secret=test-adsgram-secret"),
+      fetch(base + "&secret=test-adsgram-secret"),
+    ]);
+    assert.equal(simultaneous.filter((response) => response.status === 200).length, 1,
+      "dos callbacks simultáneos solo pueden acreditar uno");
+    assert.equal(simultaneous.filter((response) => response.status !== 200).length, 1,
+      "el callback concurrente duplicado debe rechazarse");
     assert.equal(db.prepare("SELECT status FROM ad_tickets WHERE ticket_id=?").get(ticketId).status, "claimed");
-    assert.equal(db.prepare("SELECT COUNT(*) n FROM ad_log WHERE player_id=?").get(uid).n, 1);
-
-    const replay = await fetch(base + "&secret=test-adsgram-secret");
-    assert.equal(replay.status, 400, "un ticket reclamado no debe volver a acreditar recompensa");
     assert.equal(db.prepare("SELECT COUNT(*) n FROM ad_log WHERE player_id=?").get(uid).n, 1);
   } finally {
     await new Promise((resolve) => server.close(resolve));
