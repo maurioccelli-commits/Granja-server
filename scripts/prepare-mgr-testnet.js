@@ -12,6 +12,7 @@ import {
 const TREASURY = "0QCigPbBdC6DKWyun2v_29Zrh1ye5WdbuAXkTgqsyJXgbx_u";
 const METADATA_URI = "https://arweave.net/ouHQJ3pceFla9-Stzoa-44uI3TbKbtrs0Gw9TUHSSCU";
 const SUPPLY = 1_000_000_000n * 1_000_000_000n; // 1.000 millones con 9 decimales
+const NETWORK = "-3"; // TON Testnet global_id
 const OP_TOP_UP = 0xd372158c;
 const OP_GENESIS = 0x4d475247;
 const OP_INTERNAL_TRANSFER = 0x178d4519;
@@ -26,6 +27,7 @@ function compiledCode(path) {
 }
 
 const treasury = Address.parse(TREASURY);
+const treasuryAddress = treasury.toString({ bounceable: false, urlSafe: true, testOnly: true });
 const masterCode = compiledCode("build/MgrJetton.compiled.json");
 const walletCode = compiledCode("build/MgrJettonWallet.compiled.json");
 const metadata = beginCell().storeStringRefTail(METADATA_URI).endCell();
@@ -39,6 +41,7 @@ const data = beginCell()
   .endCell();
 const init = { code: masterCode, data };
 const masterAddress = contractAddress(0, init);
+const masterAddressText = masterAddress.toString({ bounceable: false, urlSafe: true, testOnly: true });
 const stateInitBoc = beginCell().store(storeStateInit(init)).endCell().toBoc().toString("base64");
 
 const deployPayload = beginCell()
@@ -69,12 +72,10 @@ const genesisPayload = beginCell()
   .toString("base64");
 
 const validUntil = Math.floor(Date.now() / 1000) + 600;
-const masterAddressText = masterAddress.toString({ bounceable: false, urlSafe: true, testOnly: true });
-
 const output = {
   network: "testnet",
   warning: "Preparación solamente. No se firma ni se envía ninguna transacción.",
-  treasury: treasury.toString({ bounceable: false, urlSafe: true, testOnly: true }),
+  treasury: treasuryAddress,
   masterAddress: masterAddressText,
   totalSupply: "1000000000",
   decimals: 9,
@@ -87,14 +88,24 @@ const output = {
       amountNano: DEPLOY_TON.toString(),
       stateInit: stateInitBoc,
       payload: deployPayload,
-      tonConnectRequest: { validUntil, messages: [{ address: masterAddressText, amount: DEPLOY_TON.toString(), stateInit: stateInitBoc, payload: deployPayload }] },
+      tonConnectRequest: {
+        validUntil,
+        network: NETWORK,
+        from: treasuryAddress,
+        messages: [{ address: masterAddressText, amount: DEPLOY_TON.toString(), stateInit: stateInitBoc, payload: deployPayload }],
+      },
       instruction: "Firmar y enviar primero desde la wallet de tesorería.",
     },
     genesis: {
       to: masterAddressText,
       amountNano: GENESIS_TON.toString(),
       payload: genesisPayload,
-      tonConnectRequest: { validUntil, messages: [{ address: masterAddressText, amount: GENESIS_TON.toString(), payload: genesisPayload }] },
+      tonConnectRequest: {
+        validUntil,
+        network: NETWORK,
+        from: treasuryAddress,
+        messages: [{ address: masterAddressText, amount: GENESIS_TON.toString(), payload: genesisPayload }],
+      },
       instruction: "Enviar solo después de verificar en Testnet que el master está desplegado y su dirección coincide.",
     },
   },
