@@ -99,8 +99,8 @@ test("el webhook devuelve Stars si la factura se cobró pero el pack ya fue recl
   try {
     const stars = h.game.estado(707).welcome.stars;
     assert.equal(h.game.acreditarBienvenida(707, "welcome-first", stars), true);
-    assert.equal((await h.send("welcome-duplicate")).status, 200);
-    assert.equal((await h.send("welcome-duplicate")).status, 200);
+    const responses = await Promise.all([h.send("welcome-duplicate"), h.send("welcome-duplicate")]);
+    assert.deepEqual(responses.map((r) => r.status), [200, 200]);
     assert.equal(h.calls.filter((x) => x.method === "refundStarPayment").length, 1);
     assert.equal(h.db.prepare("SELECT status FROM payment_refunds WHERE charge_id=?").get("welcome-duplicate").status, "refunded");
   } finally { await h.close(); }
