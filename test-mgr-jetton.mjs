@@ -57,6 +57,9 @@ const master = blockchain.openContract({
       .endCell();
     await provider.internal(via, { value: toNano('0.4'), body });
   },
+  async sendRaw(provider, via, body) {
+    await provider.internal(via, { value: toNano('0.4'), body });
+  },
   async getJettonData(provider) {
     const result = await provider.get('get_jetton_data', []);
     return {
@@ -79,6 +82,58 @@ let state = await master.getJettonData();
 assert.equal(state.totalSupply, 0n, 'supply starts at zero before genesis');
 assert.equal(state.mintable, false, 'master must report mintable=false before genesis');
 assert.equal(state.adminAddress, null, 'no continuing admin is exposed');
+
+const attacker = await blockchain.treasury('mgr-attacker');
+const masterProvider = blockchain.provider(address);
+async function assertRejectedWithoutSupplyChange(sender, body, label) {
+  await master.sendRaw(masterProvider, sender.getSender(), body);
+  const after = await master.getJettonData();
+  assert.equal(after.totalSupply, 0n, label + ': rejected message must not alter total supply');
+}
+
+// Genesis must be rejected unless it comes from the exact treasury.
+const validGenesisBody = (destination, amount = SUPPLY) => {
+  const internalTransfer = beginCell()
+    .storeUint(OP_INTERNAL_TRANSFER, 32).storeUint(0, 64)
+    .storeCoins(amount).storeAddress(null).storeAddress(null)
+    .storeCoins(0n).storeBit(0).endCell();
+  return beginCell().storeUint(OP_GENESIS, 32).storeUint(0, 64)
+    .storeAddress(destination).storeCoins(toNano('0.25'))
+    .storeRef(internalTransfer).endCell();
+};
+await assertRejectedWithoutSupplyChange(
+  attacker,
+  validGenesisBody(treasury.address),
+  'unauthorized genesis sender'
+);
+await assertRejectedWithoutSupplyChange(
+  treasury,
+  validGenesisBody(treasury.address, SUPPLY - 1n),
+  'wrong genesis amount'
+);
+await assertRejectedWithoutSupplyChange(
+  treasury,
+  validGenesisBody(attacker.address),
+  'genesis destination other than treasury'
+);
+await assertRejectedWithoutSupplyChange(
+  treasury,
+  beginCell().storeUint(OP_GENESIS, 32).storeUint(0, 64).endCell(),
+  'malformed genesis body'
+);
+
+// Legacy administration/mint opcodes are not supported by this fixed-supply master.
+for (const [opcode, label] of [
+  [0x642b7d07, 'legacy mint'],
+  [0x6501f354, 'legacy change_admin'],
+  [0xfb88e119, 'legacy claim_admin'],
+  [0x7431f221, 'legacy drop_admin'],
+  [0x2508d66a, 'legacy upgrade'],
+  [0xcb862902, 'legacy change_metadata_uri'],
+]) {
+  const body = beginCell().storeUint(opcode, 32).storeUint(0, 64).endCell();
+  await assertRejectedWithoutSupplyChange(treasury, body, label);
+}
 
 await master.sendGenesis(treasury.getSender());
 state = await master.getJettonData();
