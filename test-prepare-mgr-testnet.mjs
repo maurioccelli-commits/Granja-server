@@ -57,7 +57,7 @@ const dataSlice = stateInitData.beginParse();
 assert.equal(dataSlice.loadCoins(), 0n, 'initial total supply must be zero before genesis');
 assert.equal(dataSlice.loadBit(), false, 'genesis_done must start false');
 assert.equal(dataSlice.loadAddress().toRawString(), treasuryAddress.toRawString(), 'genesis authority must be the treasury');
-assert.equal(dataSlice.loadAddress(), null, 'no continuing administrator may be configured');
+assert.equal(dataSlice.loadMaybeAddress(), null, 'no continuing administrator may be configured');
 const walletCode = dataSlice.loadRef();
 const metadataCell = dataSlice.loadRef();
 assert.equal(dataSlice.remainingBits, 0);
