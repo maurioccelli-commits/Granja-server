@@ -99,7 +99,7 @@ assert.equal(state.adminAddress, null, 'no continuing admin is exposed');
 // permanent Arweave JSON, rather than a placeholder or mutable hosting URL.
 const contentSlice = state.content.beginParse();
 assert.equal(contentSlice.loadUint(8), 0, 'TEP-64 on-chain content must use the 0x00 prefix');
-const metadataDictionary = contentSlice.loadDictDirect(
+const metadataDictionary = contentSlice.loadDict(
   Dictionary.Keys.Buffer(32),
   Dictionary.Values.Cell(),
 );
