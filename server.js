@@ -251,8 +251,15 @@ export function openDb(file = CFG.dbPath) {
     );
     CREATE TABLE IF NOT EXISTS payment_refunds (
       charge_id TEXT PRIMARY KEY, player_id INTEGER NOT NULL, stars INTEGER NOT NULL,
-      status TEXT NOT NULL, created INTEGER NOT NULL, detail TEXT NOT NULL DEFAULT ''
+      status TEXT NOT NULL, created INTEGER NOT NULL, detail TEXT NOT NULL DEFAULT '',
+      invoice_payload TEXT NOT NULL DEFAULT ''
     );
+    CREATE TABLE IF NOT EXISTS payment_compensations (
+      charge_id TEXT PRIMARY KEY, player_id INTEGER NOT NULL, invoice_payload TEXT NOT NULL,
+      stars INTEGER NOT NULL, benefit TEXT NOT NULL, admin_label TEXT NOT NULL,
+      created INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS payment_compensations_player ON payment_compensations(player_id, created);
     CREATE TABLE IF NOT EXISTS ad_log (
       player_id INTEGER NOT NULL, ts INTEGER NOT NULL
     );
@@ -267,6 +274,7 @@ export function openDb(file = CFG.dbPath) {
     CREATE INDEX IF NOT EXISTS ad_ticket_lookup
       ON ad_tickets(player_id, prov, status, expires);
   `);
+  try { db.exec("ALTER TABLE payment_refunds ADD COLUMN invoice_payload TEXT NOT NULL DEFAULT ''"); } catch { /* ya existe */ }
   try { db.exec("ALTER TABLE ad_log ADD COLUMN prov TEXT"); } catch {}   // de qué proveedor fue cada video (adsgram / monetag)
   // Migraciones para bases ya creadas
   for (const col of ["stake_earned REAL NOT NULL DEFAULT 0", "seeds TEXT", "stakes TEXT", "earned TEXT", "collect_t INTEGER NOT NULL DEFAULT 0", "animals TEXT", "collects TEXT", "extra TEXT", "banned INTEGER NOT NULL DEFAULT 0", "nt_at INTEGER NOT NULL DEFAULT 0"]) {
@@ -1486,6 +1494,78 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       return db.prepare("SELECT id,name,harv,stake_t,created,banned,mgr_balance FROM players WHERE ?='' OR CAST(id AS TEXT) LIKE ? OR name LIKE ? ORDER BY stake_t DESC LIMIT 30").all(t, like, like)
         .map((r) => ({ id: r.id, name: r.name, harv: Math.floor(r.harv), activo: r.stake_t, creado: r.created, suspendido: !!r.banned, mgr: r.mgr_balance }));
     },
+    adminCompensaciones: () => db.prepare(`
+      SELECT r.charge_id,r.player_id,r.stars,r.created,r.detail,r.invoice_payload,p.name
+      FROM payment_refunds r LEFT JOIN players p ON p.id=r.player_id
+      LEFT JOIN payment_compensations c ON c.charge_id=r.charge_id
+      WHERE r.status='failed' AND c.charge_id IS NULL
+      ORDER BY r.created ASC LIMIT 100
+    `).all(),
+    adminCompensar: (chargeId) => {
+      chargeId = String(chargeId || "").trim();
+      if (!chargeId || chargeId.length > 200) fail("Identificador de pago inválido");
+      const refund = db.prepare("SELECT * FROM payment_refunds WHERE charge_id=? AND status='failed'").get(chargeId);
+      if (!refund) fail("No existe un reembolso fallido pendiente para ese pago");
+      if (db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId)) fail("Este pago ya figura acreditado");
+      if (db.prepare("SELECT 1 FROM payment_compensations WHERE charge_id=?").get(chargeId)) fail("Este pago ya fue compensado");
+      const payload = String(refund.invoice_payload || "");
+      let benefit = "";
+      act(refund.player_id, "", (p) => {
+        const m = (re) => re.exec(payload);
+        let x;
+        if ((x=m(/^sem:(\\d+)(?::(\\d+))?$/.exec(payload) || []))) {
+          const c=Number(x[1]), q=x[2]?Number(x[2]):RULES.packSize;
+          if (!Number.isInteger(c)||c<0||c>=N||!Number.isInteger(q)||q<1||q>1000) fail("Factura de semillas no reconocida");
+          p.seeds[c]+=q; benefit=`${q} semillas de ${CROPS[c].name}`;
+        } else if (payload==="semillas10") {
+          p.seeds[0]+=RULES.packSize; benefit=`${RULES.packSize} semillas de ${CROPS[0].name}`;
+        } else if ((x=/^rmd:(\\d+)$/.exec(payload))) {
+          const q=Number(x[1]); if(!Number.isInteger(q)||q<1||q>100) fail("Cantidad de remedios inválida");
+          p.extra.rm=(p.extra.rm||0)+q; benefit=`${q} remedios`;
+        } else if ((x=/^grj:(\\d+)$/.exec(payload))) {
+          const days=Number(x[1]); if(!RULES.farmer.plans[days]) fail("Plan de granjero no reconocido");
+          const f=p.extra.fm||(p.extra.fm=fmNuevo(now())); if(f.until<=now()){f.until=now();f.lt=now();}
+          f.until+=days*24*HOUR; benefit=`Granjero premium ${days} días`;
+        } else if ((x=/^agu:(12|24)$/.exec(payload))) {
+          const units=Number(x[1])/12; p.extra.ag=(p.extra.ag||0)+units; benefit=`${units} agua(s)`;
+        } else if ((x=/^agq:(\\d+)$/.exec(payload))) {
+          const units=Number(x[1]); if(!Number.isInteger(units)||units<1||units>100) fail("Cantidad de agua inválida");
+          p.extra.ag=(p.extra.ag||0)+units; benefit=`${units} agua(s)`;
+        } else if ((x=/^rie:(12|24):(\\d+|todas)$/.exec(payload))) {
+          const units=refund.stars/RULES.water[Number(x[1])].stars;
+          if(!Number.isInteger(units)||units<1||units>25) fail("Cantidad de riego no válida");
+          p.extra.ag=(p.extra.ag||0)+units; benefit=`${units} agua(s) equivalentes al riego pagado`;
+        } else if ((x=/^ria:(12|24):(\\d+)$/.exec(payload))) {
+          const animal=Number(x[2]); if(!ANIMALS[animal]) fail("Animal de riego no reconocido");
+          p.extra.ag=(p.extra.ag||0)+1; benefit="1 agua para animales (stock)";
+        } else if ((x=/^ani:(\\d+)(?::(\\d+))?$/.exec(payload))) {
+          const animal=Number(x[1]), qty=x[2]?Number(x[2]):1, d=ANIMALS[animal];
+          if(!d?.stars||!Number.isInteger(qty)||qty<1||qty>100||p.animals[animal].n+qty>d.max) fail("No se puede entregar esa cantidad de animales");
+          for(let i=0;i<qty;i++) sumarAnimal(p.animals[animal]);
+          benefit=`${qty} × ${d.name}`;
+        } else if ((x=/^adn:([a-z]+)$/.exec(payload))) {
+          const d=DECOR.find(v=>v.id===x[1]); if(!d) fail("Adorno no reconocido");
+          const owned=p.extra.dc||(p.extra.dc=[]); if(owned.includes(d.id)) fail("El jugador ya posee este adorno");
+          owned.push(d.id); benefit=`Adorno: ${d.name}`;
+        } else if (payload==="wel") {
+          if(p.extra.wp) fail("El pack de bienvenida ya figura como entregado");
+          if(p.plots.length+WELCOME.parcelas>RULES.maxPlots) fail("No hay espacio para la parcela del pack de bienvenida");
+          p.extra.wp=1; darPremio(p,WELCOME); benefit="Pack de bienvenida completo";
+        } else if ((x=/^acel:(\\d+)$/.exec(payload))) {
+          const plot=Number(x[1]); stepPlots(p); const cropPlot=p.plots[plot];
+          if(!Number.isInteger(plot)||!creciendo(cropPlot)) fail("La parcela ya no admite la aceleración; requiere revisión");
+          cropPlot.rem=Math.max(0,cropPlot.rem-RULES.accelHours*HOUR);
+          benefit=`Aceleración de parcela ${plot+1}`;
+        } else {
+          fail("Tipo de factura no compatible con compensación automática; requiere revisión");
+        }
+        db.prepare("INSERT INTO payment_compensations(charge_id,player_id,invoice_payload,stars,benefit,admin_label,created) VALUES(?,?,?,?,?,?,?)")
+          .run(chargeId,refund.player_id,payload,refund.stars,benefit,"admin autenticado",now());
+        db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)")
+          .run(now(),"compensación Stars",refund.player_id,`Pago ${chargeId} · ${refund.stars} ⭐ · ${benefit} · admin autenticado`);
+      }, true);
+      return {ok:true,playerId:refund.player_id,chargeId,benefit};
+    },
     adminJugador: (id) => {
       const p = get(id); if (!p) return null;
       const pagos = db.prepare("SELECT charge_id,stars,created FROM payments WHERE player_id=? ORDER BY created DESC LIMIT 20").all(id);
@@ -1929,7 +2009,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           if (rejectedPaidBenefit && !chargeAlreadyRecorded) {
             // La reserva INSERT OR IGNORE se realiza sin await: solo una entrega del webhook
             // puede reclamar este charge_id y llamar a Telegram para devolverlo.
-            const reservation = db.prepare("INSERT OR IGNORE INTO payment_refunds(charge_id,player_id,stars,status,created) VALUES(?,?,?,'pending',?)").run(charge, from, pay.total_amount, Date.now());
+            const reservation = db.prepare("INSERT OR IGNORE INTO payment_refunds(charge_id,player_id,stars,status,created,invoice_payload) VALUES(?,?,?,'pending',?,?)").run(charge, from, pay.total_amount, Date.now(), String(pay.invoice_payload || "").slice(0, 200));
             if (reservation.changes === 1) {
               try {
                 await telegram("refundStarPayment", { user_id: from, telegram_payment_charge_id: charge });
@@ -2198,6 +2278,8 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         const pid = () => { const n = Number(url.searchParams.get("id")); if (!Number.isSafeInteger(n) || n <= 0) throw badReq("Id inválido"); return n; };
         if (req.method === "GET" && url.pathname === "/admin/stats") return json(res, 200, game.adminStats());
         if (req.method === "GET" && url.pathname === "/admin/jugadores") return json(res, 200, game.adminJugadores(url.searchParams.get("q") || ""));
+        if (req.method === "GET" && url.pathname === "/admin/compensaciones") return json(res, 200, game.adminCompensaciones());
+        if (req.method === "POST" && url.pathname === "/admin/compensar") { const b = await readBody(req); return json(res, 200, game.adminCompensar(b.chargeId)); }
         if (req.method === "GET" && url.pathname === "/admin/jugador") { const j = game.adminJugador(pid()); return j ? json(res, 200, j) : json(res, 404, { error: "No existe" }); }
         if (req.method === "GET" && url.pathname === "/admin/registro") return json(res, 200, game.adminRegistro());
         if (req.method === "GET" && url.pathname === "/admin/eventos") return json(res, 200, game.adminEventos());
