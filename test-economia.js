@@ -10,11 +10,13 @@ const fresh = () => {
 };
 
 test("un pack de bienvenida no debe confirmar una segunda factura si ya fue reclamado", () => {
-  const { game } = fresh();
+  const { db, game } = fresh();
   const stars = game.estado(701).welcome.stars;
   assert.equal(game.acreditarBienvenida(701, "welcome-1", stars), true);
   assert.equal(game.acreditarBienvenida(701, "welcome-2", stars), false,
     "la segunda factura no debe informarse como premio entregado");
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM payments").get().n, 1,
+    "solo la primera factura puede quedar contabilizada");
 });
 
 test("un riego pagado sin parcelas regables no debe aceptarse como beneficio entregado", () => {
@@ -40,4 +42,14 @@ test("una factura Stars repetida no debe duplicar la acreditación", () => {
   assert.equal(game.acreditarPago(704, "seed-once", 50), true);
   assert.equal(game.acreditarPago(704, "seed-once", 50), false);
   assert.equal(game.estado(704).seeds[0], before + RULES.packSize);
+});
+
+test("una aceleración válida se acredita una sola vez y valida el precio", () => {
+  const { db, game } = fresh();
+  game.estado(705);
+  game.sembrar(705, "tester", { plot: 0, crop: 0 });
+  assert.equal(game.acelerar(705, 0, "accel-valid", CFG.accelStars), true);
+  assert.equal(game.acelerar(705, 0, "accel-valid", CFG.accelStars), false);
+  assert.equal(game.acelerar(705, 0, "accel-wrong-price", CFG.accelStars + 1), false);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM payments").get().n, 1);
 });
