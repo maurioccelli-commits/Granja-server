@@ -60,8 +60,8 @@ const master = blockchain.openContract({
   },
   async sendRaw(provider, from, body) {
     return await blockchain.sendMessage(internal({
-      from,
-      to: address,
+      from: from.toString(),
+      to: address.toString(),
       value: toNano('0.4'),
       body,
     }));
@@ -163,8 +163,8 @@ const forgedBounceBody = beginCell()
   .storeBit(0)
   .endCell();
 const forgedBounce = await blockchain.sendMessage(internal({
-  from: attacker.address,
-  to: address,
+  from: attacker.address.toString(),
+  to: address.toString(),
   value: toNano('0.1'),
   bounced: true,
   body: forgedBounceBody,
