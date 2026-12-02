@@ -1103,15 +1103,17 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       db.exec("BEGIN IMMEDIATE");
       try {
         const ya = db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId);
-        if (!ya && RULES.farmer.plans[days]) {
-          db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
+        let aplicado = false;
+        if (!ya && Number.isInteger(stars) && RULES.farmer.plans[days] === stars) {
           const p = ensure(id); granjeroTrabaja(p); accrue(p);
           const f = p.extra.fm || (p.extra.fm = fmNuevo(now()));
           if (f.until <= now()) { f.until = now(); f.lt = now(); } // si estaba vencido, arranca desde hoy
           f.until += days * 24 * HOUR; f.tr = true;
           put(p);
+          db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
+          aplicado = true;
         }
-        db.exec("COMMIT"); return !ya;
+        db.exec("COMMIT"); return aplicado;
       } catch (e) { db.exec("ROLLBACK"); throw e; }
     },
     // Tienda de agua: se compra al stock (aguas de 12 h; la de 24 h son 2) y después se usa al regar
@@ -1690,11 +1692,14 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       db.exec("BEGIN IMMEDIATE");
       try {
         const ya = db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId);
-        if (!ya && Number.isInteger(qty) && qty >= 1 && qty <= 100) {
-          db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
+        let aplicado = false;
+        if (!ya && Number.isInteger(qty) && qty >= 1 && qty <= 100 &&
+            Number.isInteger(stars) && stars === remStars(qty)) {
           const p = ensure(id); accrue(p); p.extra.rm = (p.extra.rm || 0) + qty; put(p);
+          db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
+          aplicado = true;
         }
-        db.exec("COMMIT"); return !ya;
+        db.exec("COMMIT"); return aplicado;
       } catch (e) { db.exec("ROLLBACK"); throw e; }
     },
     // Recoger: lo producido pasa al stock de productos (huevos, lana...). Desde el stock se vende por 🌾 o se entrega a un pedido (+10%)
@@ -1753,14 +1758,15 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     acreditarPago: (id, chargeId, stars, c = 0, qty = RULES.packSize) => {
       db.exec("BEGIN IMMEDIATE");
       try {
-        if (!Number.isInteger(c) || c < 0 || c >= N) c = 0;
-        if (!Number.isInteger(qty) || qty < 1 || qty > 1000) qty = RULES.packSize;
         const ya = db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId);
-        if (!ya) {
-          db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
+        let aplicado = false;
+        if (!ya && Number.isInteger(c) && c >= 0 && c < N && Number.isInteger(qty) && qty >= 1 && qty <= 1000 &&
+            Number.isInteger(stars) && stars === starsSemillas(c, qty)) {
           const p = ensure(id); accrue(p); p.seeds[c] += qty; put(p);
+          db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
+          aplicado = true;
         }
-        db.exec("COMMIT"); return !ya;
+        db.exec("COMMIT"); return aplicado;
       } catch (e) { db.exec("ROLLBACK"); throw e; }
     },
   };
@@ -1907,17 +1913,18 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           const chargeAlreadyRecorded = !!db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(charge);
           let rejectedPaidBenefit = false;
           if (pay.invoice_payload === "wel") rejectedPaidBenefit = !game.acreditarBienvenida(from, charge, pay.total_amount);
-          else if (ad) game.acreditarAdorno(from, charge, pay.total_amount, ad[1]);
+          else if (ad) rejectedPaidBenefit = !game.acreditarAdorno(from, charge, pay.total_amount, ad[1]);
           else if (ra) rejectedPaidBenefit = !game.acreditarRiegoAnimal(from, charge, pay.total_amount, Number(ra[1]), Number(ra[2]));
-          else if (rm) game.acreditarRemedio(from, charge, pay.total_amount, Number(rm[1]));
-          else if (gr) game.acreditarGranjero(from, charge, pay.total_amount, Number(gr[1]));
+          else if (rm) rejectedPaidBenefit = !game.acreditarRemedio(from, charge, pay.total_amount, Number(rm[1]));
+          else if (gr) rejectedPaidBenefit = !game.acreditarGranjero(from, charge, pay.total_amount, Number(gr[1]));
           else if (ag) rejectedPaidBenefit = !game.acreditarAgua(from, charge, pay.total_amount, Number(ag[1]));
           else if (ri) rejectedPaidBenefit = !game.acreditarRiego(from, charge, pay.total_amount, Number(ri[1]), ri[2] === "todas" ? "todas" : Number(ri[2]));
           else if (an) rejectedPaidBenefit = !game.acreditarAnimal(from, charge, pay.total_amount, Number(an[1]), an[2] ? Number(an[2]) : 1);
           else if (aq) rejectedPaidBenefit = !game.acreditarAgua(from, charge, pay.total_amount, 12, Number(aq[1]));
-          else if (sm) game.acreditarPago(from, charge, pay.total_amount, Number(sm[1]), sm[2] ? Number(sm[2]) : RULES.packSize);
-          else if (pay.invoice_payload === "semillas10") game.acreditarPago(from, charge, pay.total_amount, 0); // facturas viejas
+          else if (sm) rejectedPaidBenefit = !game.acreditarPago(from, charge, pay.total_amount, Number(sm[1]), sm[2] ? Number(sm[2]) : RULES.packSize);
+          else if (pay.invoice_payload === "semillas10") rejectedPaidBenefit = !game.acreditarPago(from, charge, pay.total_amount, 0); // facturas viejas
           else if (ac) rejectedPaidBenefit = !game.acelerar(from, Number(ac[1]), charge, pay.total_amount);
+          else rejectedPaidBenefit = true; // payload desconocido: no registrar un cobro sin beneficio
           // Si el estado cambió entre el pre-checkout y el cobro, devolver las Stars en vez de registrar un pago sin beneficio.
           if (rejectedPaidBenefit && !chargeAlreadyRecorded) {
             // La reserva INSERT OR IGNORE se realiza sin await: solo una entrega del webhook
