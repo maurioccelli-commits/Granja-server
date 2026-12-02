@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node --no-warnings server.js",
     "test": "node --no-warnings test.js",
-    "build:jetton": "blueprint build MgrJetton"
+    "build:jetton": "blueprint build MgrJetton && blueprint build MgrJettonWallet"
   },
   "dependencies": {
     "@ton/core": "^0.63.1",
