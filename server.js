@@ -6,6 +6,7 @@ import crypto from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { verifyTonProof } from "./ton-proof.js";
+import { verifyTestnetWallet } from "./ton-testnet.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -1883,6 +1884,8 @@ export function createServer(db = openDb(), game = createGame(db)) {
           if (!challenge || challenge.expires < Date.now() || challenge.payload !== body.proof?.payload) throw badReq("Desafío TON Proof vencido o incorrecto. Volvé a conectar.");
           const valid = await verifyTonProof(body, "granja-server-production.up.railway.app");
           if (!valid) throw badReq("Firma TON Proof inválida. Reconectá la wallet.");
+          const onTestnet = await verifyTestnetWallet(body);
+          if (!onTestnet) throw badReq("No se pudo confirmar en TON Testnet que esta wallet esté desplegada con el código presentado. Verificá la red Testnet y volvé a intentar.");
           db.exec("BEGIN IMMEDIATE");
           try {
             const consumed = db.prepare("DELETE FROM mgr_wallet_challenges WHERE player_id=? AND payload=? AND expires>=?").run(id, challenge.payload, Date.now()).changes;
