@@ -1,5 +1,7 @@
 import { Address, Cell, loadStateInit } from "@ton/core";
 
+const WALLET_TG_TRAMPOLINE_HASH = "9149ae51c1e4689710cebf7830297b16acfbadb363a920a537893e7ffeeca768";
+
 /**
  * Confirma en TON Testnet que la cuenta está desplegada y usa exactamente
  * el código de wallet presentado en el TON Proof. No acepta cuentas inexistentes
@@ -25,7 +27,13 @@ export async function verifyTestnetWallet(input, {
     if (payload?.ok !== true || account?.state !== "active" || typeof account.code !== "string") return false;
 
     const chainCode = Cell.fromBoc(Buffer.from(account.code, "base64"))[0];
-    return !!chainCode && chainCode.hash().equals(stateInit.code.hash());
+    if (!chainCode) return false;
+    const presentedHash = stateInit.code.hash().toString("hex");
+    const activeHash = chainCode.hash().toString("hex");
+    // WalletTg conserva el trampoline como código activo; la clave de firma actual se obtiene
+    // por get_public_key() en ton-proof.js, no del StateInit (que contiene la clave ancla).
+    if (presentedHash === WALLET_TG_TRAMPOLINE_HASH) return activeHash === WALLET_TG_TRAMPOLINE_HASH;
+    return activeHash === presentedHash;
   } catch {
     return false;
   }
