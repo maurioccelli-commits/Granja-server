@@ -419,8 +419,8 @@ test("cada riego de un cultivo sin X2 genera una nueva oportunidad; al activarse
   const game = createGame(db, () => clock, rng);
   try {
     game.estado(742);
-    game.adminDar(742, { crop: 9, qty: 1, nota: "semilla para prueba de riego" });
-    game.sembrar(742, "tester", { plot: 0, crop: 9 });
+    game.adminDar(742, { crop: 24, qty: 1, nota: "semilla para prueba de riego" });
+    game.sembrar(742, "tester", { plot: 0, crop: 24 });
     assert.equal(game.estado(742).plots[0].x, false, "el cultivo empieza sin X2");
 
     game.adminDar(742, { aguas: 4, nota: "prueba de riego" });
