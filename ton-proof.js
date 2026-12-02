@@ -55,6 +55,16 @@ async function getWalletTgPublicKey(address, stateInit, clientFactory = () => ne
   return publicKeyFromGetter(result.stack.readBigNumber());
 }
 
+export function isWalletTgStateInit(input) {
+  try {
+    if (!input?.proof?.state_init) return false;
+    const stateInit = loadStateInit(Cell.fromBase64(input.proof.state_init).beginParse());
+    return stateInit.code?.hash().toString("hex") === WALLET_TG_TRAMPOLINE_HASH;
+  } catch {
+    return false;
+  }
+}
+
 function extractPublicKey(stateInit) {
   if (!stateInit.code || !stateInit.data) return null;
   for (const item of knownWallets) {
