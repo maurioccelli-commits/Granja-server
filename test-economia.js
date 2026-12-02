@@ -53,3 +53,68 @@ test("una aceleración válida se acredita una sola vez y valida el precio", () 
   assert.equal(game.acelerar(705, 0, "accel-wrong-price", CFG.accelStars + 1), false);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM payments").get().n, 1);
 });
+
+
+test("un adorno no se registra como segundo pago si ya fue adquirido", () => {
+  const { db, game } = fresh();
+  const decor = game.estado(706).decor.defs[0];
+  assert.equal(game.acreditarAdorno(706, "decor-1", decor.stars, decor.id), true);
+  assert.equal(game.acreditarAdorno(706, "decor-2", decor.stars, decor.id), false);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM payments").get().n, 1);
+});
+
+async function webhookHarness(refund) {
+  const db = openDb(":memory:");
+  const game = createGame(db, () => 1_800_000_000_000, () => 0.99);
+  const calls = [];
+  const server = (await import("./server.js")).createServer(db, game, async (method, body) => {
+    calls.push({ method, body });
+    if (method === "refundStarPayment") return refund();
+    return true;
+  });
+  const secret = CFG.webhookSecret;
+  CFG.webhookSecret = "test-webhook-secret";
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const url = `http://127.0.0.1:${server.address().port}/telegram/webhook`;
+  return {
+    db, game, calls, url,
+    send: async (charge) => fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": "test-webhook-secret" },
+      body: JSON.stringify({ message: { from: { id: 707 }, successful_payment: {
+        currency: "XTR", total_amount: game.estado(707).welcome.stars,
+        invoice_payload: "wel", telegram_payment_charge_id: charge
+      } } })
+    }),
+    close: async () => {
+      await new Promise((resolve) => server.close(resolve));
+      CFG.webhookSecret = secret;
+      db.close();
+    }
+  };
+}
+
+test("el webhook devuelve Stars si la factura se cobró pero el pack ya fue reclamado; no reembolsa dos veces", async () => {
+  const h = await webhookHarness(async () => true);
+  try {
+    const stars = h.game.estado(707).welcome.stars;
+    assert.equal(h.game.acreditarBienvenida(707, "welcome-first", stars), true);
+    assert.equal((await h.send("welcome-duplicate")).status, 200);
+    assert.equal((await h.send("welcome-duplicate")).status, 200);
+    assert.equal(h.calls.filter((x) => x.method === "refundStarPayment").length, 1);
+    assert.equal(h.db.prepare("SELECT status FROM payment_refunds WHERE charge_id=?").get("welcome-duplicate").status, "refunded");
+  } finally { await h.close(); }
+});
+
+test("si Telegram rechaza el reembolso, queda alerta y el webhook repetido no duplica la solicitud", async () => {
+  const h = await webhookHarness(async () => { throw new Error("Telegram temporalmente no disponible"); });
+  try {
+    const stars = h.game.estado(707).welcome.stars;
+    assert.equal(h.game.acreditarBienvenida(707, "welcome-first-fail", stars), true);
+    await h.send("welcome-refund-fail");
+    await h.send("welcome-refund-fail");
+    assert.equal(h.calls.filter((x) => x.method === "refundStarPayment").length, 1);
+    assert.equal(h.db.prepare("SELECT status FROM payment_refunds WHERE charge_id=?").get("welcome-refund-fail").status, "failed");
+    assert.equal(h.db.prepare("SELECT COUNT(*) n FROM alerts WHERE kind='stars_refund_failed'").get().n, 1);
+  } finally { await h.close(); }
+});
