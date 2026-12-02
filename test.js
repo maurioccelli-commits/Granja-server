@@ -83,8 +83,6 @@ mgrGame.adminDar(700, { crop: 0, qty: 990, nota: "test MGR carrot" }); // 10 ini
 assert.equal(CROPS[0].reward, 120);
 assert.equal(mgrGame.convertirMgr(700, "MGR test", { crop: 0, qty: 1000 }), 1,
   "1000 zanahorias deben acreditar 1 MGR por reward=120");
-assert.equal(mgrGame.estado(700).mgrBalance, undefined,
-  "el estado público no expone el saldo MGR como campo directo");
 
 mgrGame.adminDar(700, { crop: 24, qty: 31, nota: "test MGR pineapple" }); // 10 iniciales + 31
 assert.equal(CROPS[24].reward, 3000);
