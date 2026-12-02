@@ -1,0 +1,28 @@
+name: Tests
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: npm install
+      - name: Audit dependency vulnerabilities
+        run: npm audit --audit-level=high
+        continue-on-error: true
+      - name: Run tests
+        run: npm test
+      - name: Compile MGR Jetton master and wallet
+        run: npm run build:jetton
+      - name: Test MGR Jetton in TON sandbox
+        run: npm run test:jetton
+      - name: Validate offline MGR Testnet deployment requests
+        run: npm run test:prepare:jetton
