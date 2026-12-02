@@ -297,3 +297,15 @@ test("un canje correcto limpia el contador persistente de intentos fallidos", ()
   assert.equal(result.premio, "25 🌾");
   assert.equal(db.prepare("SELECT COUNT(*) n FROM code_attempts WHERE player_id=721").get().n, 0);
 });
+
+test("un bloqueo vencido permite volver a intentar y reinicia la ventana", () => {
+  const { db, game } = fresh();
+  const old = Date.now() - 11 * 60e3;
+  db.prepare("INSERT INTO code_attempts(player_id,failures,window_started,blocked_until,updated) VALUES(?,?,?,?,?)")
+    .run(722, 5, old, old + 10 * 60e3, old);
+  assert.throws(() => game.canjear(722, "tester", { code: "NO-EXISTE" }), /Código inválido/i);
+  const row = db.prepare("SELECT failures,window_started,blocked_until FROM code_attempts WHERE player_id=722").get();
+  assert.equal(row.failures, 1);
+  assert.ok(row.window_started > old);
+  assert.equal(row.blocked_until, 0);
+});
