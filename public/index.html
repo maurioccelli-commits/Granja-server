@@ -295,6 +295,8 @@ body.v-quest{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
 .art.dry .sway{filter:saturate(.5) sepia(.3) brightness(.88);transform:rotate(4deg) scaleY(.95)!important;animation:none!important}
 .art.sick .sway{filter:hue-rotate(70deg) saturate(.65) brightness(.92);animation:none!important}
 .art{filter:drop-shadow(0 2px 2px #0004)}svg.ani{filter:drop-shadow(0 2px 2px #0004)}
+.plot.dead{outline:2px solid #8a6a3a;filter:grayscale(.8) sepia(.4)}.plot .dd{color:#ffcf9a;font-size:12px;font-weight:700;margin:2px 0}.plot .wt.wilt{color:#ffd27a;font-weight:700}
+.cr.dbl::after{content:'✨';position:absolute;top:-8px;right:-4px;font-size:12px}
 .plot.sick{outline:2px solid #c9a0ff;filter:saturate(.55)}.plot .sk{color:#e6c8ff;font-size:12px;font-weight:700;margin:2px 0}
 .anicard.sick{outline:2px solid #c9a0ff}.anib.b2{margin-top:6px}.anib.b2 button{background:linear-gradient(#a8dcff,#5aa8e8);color:#0a2a48;box-shadow:0 3px 0 #2b6a9e}.anib.b2 button.cure{background:linear-gradient(#e6c8ff,#b58cff);color:#2a0f4a;box-shadow:0 3px 0 #6b3fb0}
 .seg button.on{background:#2f6a3b;color:#fff;box-shadow:0 2px 0 #0c2a14}
@@ -305,6 +307,9 @@ body.v-quest{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
 .days div{background:#00000030;border-radius:9px;padding:5px 1px;text-align:center;font-size:10px;line-height:1.25;border:2px solid transparent}
 .days div b{display:block;font-size:15px}
 .days div.done{background:#ffffff2e}
+.days.dow div{background:none;font-weight:700;padding:0;margin-bottom:-6px}.days div.miss{opacity:.45}.days div.fut{opacity:.8}.days div.emp{background:none}
+.pm .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pm{background:#fffaf0;border:1px solid #e3d4a8;border-radius:14px;padding:12px;margin-top:10px;color:#3a2a10}.pm .tr{display:flex;gap:6px;margin-top:8px}.pm .tr button{flex:1;font-size:11px;padding:8px 2px;border-radius:10px;border:2px solid #d9c9a0;background:#fff;color:#444;line-height:1.3}.pm .tr button.ok{border-color:#e0a21b;background:#ffe9a8;font-weight:700}.pm .tr button.done{opacity:.55;background:#e8f5dc}
 .days div.now{border-color:#ffe789;background:#ffffff40}
 .qcard{background:linear-gradient(#335f3b,#244a2d);border:1px solid #5aa466;border-radius:16px;padding:11px 12px;margin-top:9px;box-shadow:0 3px 0 #0c2a14}
 .qcard .top{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:14px;font-weight:600}
@@ -424,6 +429,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 
   <h2 id="plotsTitle">Tu granja</h2>
   <button class="btn" id="bWaterAll" hidden style="margin:2px 0 8px"></button>
+  <button class="btn" id="bDeadAll" hidden style="margin:2px 0 8px;background:linear-gradient(#d9c2a0,#a8845a);color:#3a2410"></button>
   <button class="btn" id="bCureAll" hidden style="margin:2px 0 8px;background:linear-gradient(#e6c8ff,#b58cff);color:#2a0f4a"></button>
   <div class="grid" id="grid"></div>
   <p class="note">💧 El cultivo solo crece mientras la parcela tiene agua; sin agua se frena (no se pierde nada). Las parcelas nuevas vienen con un poco de agua. A veces, al sembrar, sale una ✨ cosecha doble.</p>
@@ -511,13 +517,17 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 <!-- ============ PANTALLA: CORRAL (animales) ============ -->
 <main id="viewAni" hidden>
   <div class="anihero">
-    <small>PRODUCCIÓN LISTA PARA VENDER</small>
-    <div class="big"><span id="aniTotal">0</span> 🌾</div>
+    <small>PRODUCCIÓN LISTA PARA RECOGER</small>
+    <div class="big"><span id="aniTotal">0</span> 🌾 <small style="font-size:12px">de valor</small></div>
     <div class="sub" id="aniSub"></div>
-    <button class="btn gold" id="aniAll">Recoger y vender todo</button>
+    <button class="btn gold" id="aniAll">📦 Recoger todo al stock</button>
   </div>
-  <p class="note">Los animales comen 🌾. Mientras están alimentados producen y lo que producen se vende por 🌾. Sin comida no producen (pero no les pasa nada). Podés dejarles comida para hasta 24 h; lo producido se acumula como máximo 24 h, así que conviene pasar una o dos veces por día.</p>
+  <div class="qcard" id="stockBox"></div>
+  <p class="note">Los animales comen 🌾 y beben. Lo que producen va a tu 📦 stock: lo vendés directo por 🌾 o lo entregás en un <b>pedido</b> y ganás un 10% más. Cada animal se cuida por separado: si pasa 12 h sin comida o agua se enferma, y enfermo más de 72 h se muere. Curalo, dale de comer y de beber a tiempo.</p>
   <div id="aniList"></div>
+  <h2 style="margin-top:16px">📋 Pedidos de la semana</h2>
+  <p class="note" id="ordInfo" style="margin-top:2px"></p>
+  <div id="ordList"></div>
 </main>
 
 <!-- ============ PANTALLA: STAKING ============ -->
@@ -569,9 +579,6 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <h2>Tus stakes</h2>
   <div class="wrap"><table class="tbl" id="stMine2"></table></div>
 
-  <h2>Todas las plantas</h2>
-  <div class="wrap"><table class="tbl" id="stTable"></table></div>
-  <p class="note">Las dos últimas columnas muestran cuántas semillas rinden 100 semillas stakeadas en cada planta.</p>
 </main>
 
 <!-- ============ PANTALLA: MINI TOKEN ============ -->
@@ -616,11 +623,13 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 
 <!-- ============ PANTALLA: MISIONES Y RANKING ============ -->
 <main id="viewQuest" hidden>
-  <div class="seg"><button id="qSegQ" class="on">🎯 Misiones</button><button id="qSegR">🏆 Ranking</button></div>
+  <div class="seg" style="flex-wrap:wrap"><button id="qSegQ" class="on">🎯 Hoy</button><button id="qSegW">📅 Semanal</button><button id="qSegB">🗓️ Quincenal</button><button id="qSegM">📆 Mensual</button><button id="qSegR">🏆 Ranking</button></div>
+  <div id="pMain" hidden></div>
   <div id="qMain">
     <div class="racha">
       <h3 id="rcTitle">🔥 Racha</h3>
       <p id="rcSub"></p>
+      <div class="days dow"><div>L</div><div>M</div><div>X</div><div>J</div><div>V</div><div>S</div><div>D</div></div>
       <div class="days" id="rcDays"></div>
       <div id="rcMs" style="margin:8px 0 2px"></div>
       <button class="btn gold" id="rcBtn">Cobrar premio de hoy</button>
@@ -634,11 +643,11 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
     <div id="coopBox"></div>
     <h2 style="margin-top:16px">🏅 Logros</h2>
     <div id="achList"></div>
-    <p class="note">Las misiones y el premio de la racha se renuevan todos los días a medianoche (hora de Argentina). Si faltás un día, la racha vuelve a 1.</p>
+    <p class="note">Las misiones y el premio de la racha se renuevan todos los días a medianoche (hora de Argentina). El calendario se reinicia cada mes y el día que no entrás se pierde.</p>
   </div>
   <div id="rMain" hidden>
     <div class="prize" id="rPrize" hidden></div>
-    <div class="seg" style="margin-top:10px"><button id="rSegW" class="on">Semana</button><button id="rSegM">Mes</button><button id="rSegS">Staking</button></div>
+    <div class="seg" style="margin-top:10px"><button id="rSegW" class="on">Semana</button><button id="rSegM">Mes</button></div>
     <p class="note" id="rInfo"></p>
     <div class="list rk" id="rList"></div>
     <p class="note" id="rNote"></p>
@@ -861,15 +870,41 @@ async function acelerar(plot) {
   try { openInvoice((await api("acelerar", { plot })).link); } catch (e) { toast(e.message, true); }
 }
 let adCtl = null;
-async function verAnuncio(tipo, plot) {
-  try {
-    if (!S.ads.enabled || !window.Adsgram) throw new Error("Los videos no están disponibles todavía");
-    await api("anuncio/inicio", { tipo, plot });
-    const empezo = Date.now() + offset;
+// Monetag se carga solo si está configurado; el SDK crea la función show_<zona>
+let monetagListo = null;
+function cargarMonetag() {
+  const m = S.ads.monetag; if (!m) return Promise.reject(new Error("sin Monetag"));
+  if (monetagListo) return monetagListo;
+  return (monetagListo = new Promise((ok, mal) => {
+    const sc = document.createElement("script"); sc.src = m.sdk; sc.dataset.zone = m.zone; sc.dataset.sdk = "show_" + m.zone;
+    sc.onload = () => (window["show_" + m.zone] ? ok() : mal(new Error("Monetag no cargó")));
+    sc.onerror = () => { monetagListo = null; mal(new Error("Monetag no cargó")); };
+    document.head.appendChild(sc);
+  }));
+}
+async function mostrarVideo(prov, ymid) {
+  if (prov === "adsgram") {
+    if (!window.Adsgram) throw new Error("Adsgram no cargó");
     if (!adCtl) adCtl = window.Adsgram.init({ blockId: S.ads.blockId });
     const r = await adCtl.show();
-    if (r && r.done === false) throw new Error("Viste el video incompleto");
-    setState(await api("anuncio/reclamar", {}));
+    if (r && r.done === false) { const e = new Error("Viste el video incompleto"); e.incompleto = true; throw e; }
+  } else {
+    await cargarMonetag();
+    const r = await window["show_" + S.ads.monetag.zone]({ type: "end", ymid, requestVar: "granja" });
+    if (r && r.reward_event_type && r.reward_event_type !== "valued") throw new Error("No hay videos disponibles ahora");
+  }
+}
+async function verAnuncio(tipo, plot) {
+  try {
+    if (!S.ads.enabled) throw new Error("Los videos no están disponibles todavía");
+    const ini = await api("anuncio/inicio", { tipo, plot });
+    const empezo = Date.now() + offset;
+    let usado = null, ultimo = null;
+    for (const prov of ini.orden || []) {   // alterna Adsgram / Monetag; si uno no tiene videos, prueba el otro
+      try { await mostrarVideo(prov, ini.ymid); usado = prov; break; } catch (e) { ultimo = e; if (e.incompleto) throw e; }
+    }
+    if (!usado) throw ultimo || new Error("No hay videos disponibles ahora, probá más tarde");
+    setState(await api("anuncio/reclamar", { prov: usado }));
     avisoVideo(tipo, empezo);
     // si el proveedor acredita desde el servidor, puede tardar unos segundos
     setTimeout(async () => { await refrescar(); avisoVideo(tipo, empezo); }, 3000);
@@ -988,12 +1023,11 @@ function fx(r, text, n = 10) { // texto flotante y chispas sobre una parcela (r 
 
 /* ---- corral: animales ---- */
 const fmtP = (x) => num(x, x < 10 ? 2 : 0);
-function aniLive(i, nowMs) { // estado calculado en vivo (el servidor lo confirma en cada acción)
+function aniLive(i, nowMs) { // estado calculado en vivo (el servidor lo confirma en cada acción); cada animal tiene su estado
   const d = S.animalDefs[i], a = S.animals[i];
-  const fedMs = Math.max(0, a.fu - nowMs), waMs = Math.max(0, a.wa - nowMs), fed = a.n > 0 && fedMs > 0, wet = a.n > 0 && waMs > 0, sick = aniSick(i, nowMs);
-  let pm = a.en ? 0 : Math.max(0, Math.min(nowMs, a.fu, a.wa) - a.pt); if (a.sk && !a.en) pm = Math.min(pm, a.sk);
-  const dblMs = a.dx ? Math.max(0, Math.min(a.pt + pm, a.dx) - a.pt) : 0;
-  const prod = a.n * d.rate * (pm + dblMs) / HOUR;
+  const fedMs = Math.max(0, a.fu - nowMs), waMs = Math.max(0, a.wa - nowMs), fed = a.n > 0 && fedMs > 0, wet = a.n > 0 && waMs > 0, sick = (a.sick || 0) > 0;
+  const pm = Math.max(0, Math.min(nowMs, a.fu, a.wa) - a.pt);
+  let prod = 0; (a.an || []).forEach((r) => { if (r.en) return; prod += d.rate * (pm + (r.dx ? Math.max(0, Math.min(a.pt + pm, r.dx) - a.pt) : 0)) / HOUR; });
   const st = Math.min(a.n * d.rate * S.maxFeedH, a.st + prod);
   return { d, a, fed, fedMs, wet, waMs, sick, units: Math.floor(st + 1e-9), st, cash: Math.round(Math.floor(st + 1e-9) * d.value * MD().ani) };
 }
@@ -1018,8 +1052,8 @@ function renderAni() {
       c.querySelector(".f12").onclick = () => call("animal/alimentar", { animal: i, hours: 12 });
       c.querySelector(".f24").onclick = () => call("animal/alimentar", { animal: i, hours: 24 });
       c.querySelector(".rec").onclick = async () => {
-        const r = c.getBoundingClientRect(), g = aniLive(i, Date.now() + offset).cash;
-        if (await call("animal/recoger", { animal: i })) { fx(r, `+${num(g)} 🌾`); bump("harv"); }
+        const r = c.getBoundingClientRect(), g = aniLive(i, Date.now() + offset).units;
+        if (g > 0 && await call("animal/recoger", { animal: i })) fx(r, `+${g} ${S.animalDefs[i].icon}`);
       };
       c.querySelector(".buy").onclick = () => comprarAnimal(i);
       list.appendChild(c);
@@ -1077,8 +1111,9 @@ function penUpdate(i, c, L, nowMs) {
     cs.appendChild(el); P.push({ el, x, y, next: 0, arrive: 0, ok: null });
   }
   while (P.length > n) P.pop().el.remove();
-  P.forEach((cr, k) => {
-    if (cr.ok !== ok || cr.sick !== L.sick) { cr.ok = ok; cr.sick = L.sick; cr.el.querySelector(".art-in").innerHTML = AART(i, ok); cr.el.classList.toggle("sick", L.sick); if (!ok) cr.el.classList.remove("mv"); }
+  P.forEach((cr, k) => {   // cada animal con su propio estado: enfermo y/o producción doble
+    const r = (a.an || [])[k] || {}, sk = !!r.en, dbl = !sk && !!r.dx && r.dx > nowMs, okk = a.n > 0 && L.fed && L.wet && !sk;
+    if (cr.ok !== okk || cr.sick !== sk || cr.dbl !== dbl) { cr.ok = okk; cr.sick = sk; cr.dbl = dbl; cr.el.querySelector(".art-in").innerHTML = AART(i, okk); cr.el.classList.toggle("sick", sk); cr.el.classList.toggle("dbl", dbl); if (!okk) cr.el.classList.remove("mv"); }
   });
   // niveles de comida y agua (24 h = lleno)
   const fp = Math.max(0, Math.min(1, L.fedMs / (S.maxFeedH * HOUR))), wp2 = Math.max(0, Math.min(1, L.waMs / (S.maxFeedH * HOUR)));
@@ -1139,24 +1174,24 @@ function tickAni(nowMs, full) {
     gasto12 += a.n * d.feed; gana12 += a.n * d.rate * 12 * d.value;
     penUpdate(i, c, L, nowMs);
     c.querySelector("b em").textContent = a.n > 0 ? `×${a.n}` : "";
-    c.querySelector(".x2a").hidden = !(a.dx && a.dx > nowMs && a.n > 0);
+    const nd = (a.an || []).filter((r) => !r.en && r.dx && r.dx > nowMs).length; c.querySelector(".x2a").hidden = !nd; c.querySelector(".x2a").textContent = `✨ x2 en ${nd}`;
     const st = c.querySelector(".st");
     st.className = "st " + (a.n === 0 ? "" : L.fed ? "ok" : "no");
     st.className = "st " + (a.n === 0 ? "" : L.fed && L.wet && !L.sick ? "ok" : "no");
-    st.textContent = a.n === 0 ? `Máximo ${d.max} · todavía no tenés` : L.sick ? "🤒 Enfermos: no producen hasta que los cures" : !L.fed ? "😴 Con hambre: dale de comer" : !L.wet ? "🥀 Sin agua: no producen, dales agua" : `🍽️ Comida ${fmt(L.fedMs)} · 💧 Agua ${fmt(L.waMs)}`;
+    st.textContent = a.n === 0 ? `Máximo ${d.max} · todavía no tenés` : L.sick ? `🤒 ${a.sick} enfermo${a.sick > 1 ? "s" : ""}${a.die ? " · mueren en " + fmt(Math.max(0, a.die - nowMs)) : ""}: curalos` : !L.fed ? "😴 Con hambre: si pasan 12 h sin comer se enferman" : !L.wet ? "🥀 Sin agua: si pasan 12 h sin beber se enferman" : `🍽️ Comida ${fmt(L.fedMs)} · 💧 Agua ${fmt(L.waMs)}`;
     c.classList.toggle("sick", L.sick);
     const wb = c.querySelector(".wat"), cb = c.querySelector(".cure");
     wb.textContent = a.n > 0 ? `💧 Dar agua${L.wet ? " · " + fmt(L.waMs) : ""}` : ""; cb.textContent = `💊 Curar`;
     wb.style.display = a.n > 0 ? "" : "none"; cb.style.display = a.n > 0 && L.sick ? "" : "none"; c.querySelector(".b2").style.display = a.n > 0 ? "" : "none";
     wb.style.gridColumn = L.sick ? "" : "1 / -1";
-    c.querySelector(".stock").textContent = a.n > 0 ? `${d.icon} ${fmtP(L.st)} acumulados · valen 🌾${num(L.cash)}` : "";
+    c.querySelector(".stock").textContent = a.n > 0 ? `${d.icon} ${fmtP(L.st)} para recoger · en tu stock: ${S.stock[i]}` : "";
     const f12 = Math.round(a.n * d.feed), f24 = f12 * 2;
     c.querySelector(".cost").textContent = a.n > 0 ? `Comida: 🌾${num(f12)} cada 12 h` : "";
     const b12 = c.querySelector(".f12"), b24 = c.querySelector(".f24"), rec = c.querySelector(".rec"), buy = c.querySelector(".buy");
     const lleno12 = L.fedMs + 12 * HOUR > S.maxFeedH * HOUR, lleno24 = L.fedMs + 24 * HOUR > S.maxFeedH * HOUR;
     b12.textContent = `🍽️ 12 h · 🌾${num(f12)}`; b24.textContent = `🍽️ 24 h · 🌾${num(f24)}`;
     b12.classList.toggle("no", a.n < 1 || lleno12 || S.harv < f12); b24.classList.toggle("no", a.n < 1 || lleno24 || S.harv < f24);
-    rec.textContent = `${d.icon} Vender +${num(L.cash)}`; rec.classList.toggle("no", L.cash <= 0);
+    rec.textContent = `📦 Recoger ${L.units} ${d.icon}`; rec.classList.toggle("no", L.units <= 0);
     const lleno = a.n >= d.max;
     buy.className = "buy" + (d.stars ? " gold" : "") + (lleno || (!d.stars && S.harv < d.price) ? " no" : "");
     buy.textContent = lleno ? "Corral lleno" : d.stars ? `➕ Comprar${a.n ? " otra" : ""} · ${d.stars} ⭐` : `➕ Comprar${a.n ? " otro" : ""} · 🌾${num(d.price)}`;
@@ -1166,13 +1201,30 @@ function tickAni(nowMs, full) {
   });
   $("aniTotal").textContent = num(total);
   $("aniAll").classList.toggle("off", total <= 0);
+  renderStock();
   $("aniSub").textContent = gasto12 > 0 ? `Alimentar a todos 12 h cuesta 🌾${num(gasto12)} y producen unos 🌾${num(Math.round(gana12))}` : "Comprá tu primer animal para empezar";
 }
 $("aniAll").onclick = async () => {
-  const r = $("aniAll").getBoundingClientRect(), tot = S.animalDefs.reduce((a, _, i) => a + aniLive(i, Date.now() + offset).cash, 0);
-  if (tot <= 0) return toast("Todavía no hay nada para vender", true);
-  if (await call("animal/recoger", {})) { fx(r, `+${num(tot)} 🌾`); bump("harv"); }
+  const r = $("aniAll").getBoundingClientRect(), tot = S.animalDefs.reduce((a, _, i) => a + aniLive(i, Date.now() + offset).units, 0);
+  if (tot <= 0) return toast("Todavía no hay nada para recoger", true);
+  if (await call("animal/recoger", {})) fx(r, `+${tot} 📦`);
 };
+/* ---- stock de productos y pedidos ---- */
+let stKey = ""; 
+function renderStock() {
+  const D = S.animalDefs, box = $("stockBox"), O = S.pedidos;
+  const key = JSON.stringify([S.stock, O.done, O.list.length, S.harv > 0]); if (key === stKey) return; stKey = key;
+  const val = S.stock.reduce((x, u, i) => x + Math.round(u * D[i].value * MD().ani), 0);
+  box.innerHTML = `<div class="top"><b>📦 Tu stock</b><span class="rw">vale 🌾${num(val)}</span></div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">${D.map((d, i) => `<span style="background:#fff;border:1px solid #e3d4a8;border-radius:10px;padding:4px 8px;font-size:13px;opacity:${S.stock[i] ? 1 : .45}">${d.icon} ${S.stock[i]} <small>${d.product}</small></span>`).join("")}</div>
+    <button class="btn ${val > 0 ? "gold" : "off"}" id="stSell">💰 Vender todo el stock por 🌾${num(val)}</button>`;
+  $("stSell").onclick = async () => { if (val <= 0) return toast("No tenés productos en el stock", true); if (await call("animal/vender", {})) { bump("harv"); toast(`+${num(val)} 🌾`); } };
+  const lst = O.list.map((o) => ({ ...o, ok: o.it.every((x) => S.stock[x.i] >= x.q) })).sort((a, b) => (b.ok - a.ok) || (b.pay - a.pay)), show = lst.slice(0, 12);
+  $("ordInfo").textContent = lst.length || O.done ? `Entregados ${O.done} de ${O.count} · pagan un ${Math.round((O.bonus - 1) * 100)}% más que vender directo · se renuevan en ${fmt(O.endsIn - (Date.now() + offset - S.now))}. Cada jugador tiene sus propios pedidos.` : "Comprá un animal para recibir pedidos.";
+  $("ordList").innerHTML = show.map((o) => `<div class="qcard ${o.ok ? "" : "fin"}"><div class="top"><span>${o.it.map((x) => `${D[x.i].icon} ${x.q} ${D[x.i].product.toLowerCase()} <small>(${S.stock[x.i]})</small>`).join(" + ")}</span><span class="rw">🌾${num(o.pay)}</span></div>
+    <div class="top"><span style="font-size:12px;color:var(--muted)">Vendido directo: 🌾${num(o.sell)} (+🌾${num(o.pay - o.sell)})</span><button class="btn ${o.ok ? "gold" : "off"}" style="width:auto;min-width:110px" data-o="${o.id}">${o.ok ? "Entregar" : "Te falta stock"}</button></div></div>`).join("") + (lst.length > show.length ? `<p class="note">…y ${lst.length - show.length} pedidos más (se muestran los que podés entregar primero).</p>` : "");
+  $("ordList").querySelectorAll("[data-o]").forEach((b) => b.onclick = async () => { const o = lst.find((x) => x.id === +b.dataset.o); if (!o.ok) return toast("Todavía no tenés ese stock", true); if (await call("pedido/entregar", { id: o.id })) { bump("harv"); toast(`¡Pedido entregado! +${num(o.pay)} 🌾`); } });
+}
 
 /* ---- dibujo: granja ---- */
 function renderCrops(boxId, selected, onPick, info) {
@@ -1208,6 +1260,7 @@ function renderFarm() {
   const secas = sinAguaIdx(now);
   $("bWaterAll").hidden = !secas.length;
   $("bWaterAll").textContent = `💧 Regar las ${secas.length} parcela${secas.length === 1 ? "" : "s"} sin agua`;
+  const nd = S.plots.filter((_, i) => plotDead(i, now)).length; $("bDeadAll").hidden = !nd; $("bDeadAll").textContent = `🗑️ Tirar las ${nd} planta${nd === 1 ? "" : "s"} seca${nd === 1 ? "" : "s"}`;
   const ns = nSick(now); $("bCureAll").hidden = !ns; $("bCureAll").textContent = `💊 Curar todo lo enfermo (${ns})`;
   const g = $("grid"); g.innerHTML = "";
   S.plots.forEach((p, i) => {
@@ -1223,7 +1276,11 @@ function renderFarm() {
     } else {
       const c = S.crops[p.c];
       const left = plotLeft(i, now), seco = S.water[i] <= now;
-      if (left <= 0) {
+      if (plotDead(i, now)) {
+        d.classList.add("dead");
+        d.innerHTML = `<div class="em">${ART(c.id, stageOf(1 - left / (c.hours * HOUR)), true, "dry")}</div><div class="nm">${c.name}</div><div class="dd">🥀 Se secó</div><div class="minis"><button class="mini tir">🗑️ Tirar</button></div>`;
+        d.querySelector(".tir").onclick = async () => { if (await call("tirar", { plot: i })) toast("Parcela libre: ya podés sembrar de nuevo"); };
+      } else if (left <= 0) {
         d.classList.add("ready");
         d.innerHTML = `<i class="spk s1">✦</i><i class="spk s2">✦</i><i class="spk s3">✦</i>${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, 3)}</div><div class="nm">${c.name}</div><div class="tm">¡Listo!</div><button class="btn gold">Cosechar +${num(pago(c, p))}</button>`;
         d.querySelector("button").onclick = async () => {
@@ -1448,18 +1505,18 @@ const sCost = (c, q) => Math.ceil(c.price * q * (1 - MD().sdisc) - 1e-9);
 const wp = (h) => Math.ceil(S.rules.water[h].harv * (1 - MD().wdisc) - 1e-9);
 
 /* ---- riego ---- */
-const plotGrow = (i, nowMs) => { const p = S.plots[i]; if (p.en) return 0; let g = Math.max(0, Math.min(nowMs, S.water[i]) - S.now); if (p.sk) g = Math.min(g, Math.max(0, p.rem - p.sk)); return g; };
+const plotGrow = (i, nowMs) => { const p = S.plots[i]; if (p.en || p.dead) return 0; let g = Math.max(0, Math.min(nowMs, S.water[i]) - S.now); if (p.sk) g = Math.min(g, Math.max(0, p.rem - p.sk)); return g; };
 const plotLeft = (i, nowMs) => S.plots[i].rem - plotGrow(i, nowMs);
+const plotDead = (i, nowMs) => { const p = S.plots[i]; return !!p && p.rem > 0 && (p.dead || (!p.en && p.die > 0 && nowMs >= p.die && S.water[i] <= nowMs)); };
 const plotSick = (i, nowMs) => { const p = S.plots[i]; return !!p && (p.en || (p.sk && plotLeft(i, nowMs) <= p.sk)); };
-const aniSick = (i, nowMs) => { const a = S.animals[i]; if (a.n < 1) return false; if (a.en) return true; if (!a.sk) return false; return Math.max(0, Math.min(nowMs, a.fu, a.wa) - a.pt) >= a.sk; };
-const nSick = (nowMs) => S.plots.filter((_, i) => plotSick(i, nowMs)).length + S.animals.filter((_, i) => aniSick(i, nowMs)).length;
+const nSick = (nowMs) => S.plots.filter((_, i) => plotSick(i, nowMs)).length + S.animals.reduce((x, a) => x + (a.sick || 0), 0);
 async function curar(body, n = 1) {
   const via = S.remedios >= n ? "stock" : "harv";
   if (via === "harv" && S.harv < S.rules.remedy.harv * n) { toast(`Necesitás ${n} remedio${n > 1 ? "s" : ""}: comprá en 🛒 Tienda › 💊`, true); return buzz("heavy"); }
   if (await call("curar", { ...body, via })) toast("💊 ¡Curado!");
 }
 const waterLeft = (i, nowMs) => Math.max(0, S.water[i] - nowMs);
-const sinAguaIdx = (nowMs) => S.plots.map((p, i) => (p && plotLeft(i, nowMs) > 0 && !plotSick(i, nowMs) && S.water[i] <= nowMs ? i : -1)).filter((i) => i >= 0);
+const sinAguaIdx = (nowMs) => S.plots.map((p, i) => (p && !plotDead(i, nowMs) && plotLeft(i, nowMs) > 0 && !plotSick(i, nowMs) && S.water[i] <= nowMs ? i : -1)).filter((i) => i >= 0);
 function cerrarRiego() { const s = $("sheet"); if (s) s.remove(); }
 function abrirRiego(plot) {
   const now = Date.now() + offset, n = plot === "todas" ? sinAguaIdx(now).length : 1;
@@ -1486,6 +1543,7 @@ function abrirRiego(plot) {
   });
 }
 $("bWaterAll").onclick = () => abrirRiego("todas");
+$("bDeadAll").onclick = () => call("tirar", { todas: true }).then((ok) => ok && toast("Plantas secas tiradas"));
 $("bCureAll").onclick = () => curar({ todas: true }, nSick(Date.now() + offset));
 
 /* ---- dibujo: staking con semillas ---- */
@@ -1517,10 +1575,6 @@ function renderStake() {
         return `<tr class="${x.id === stSel ? "me" : ""}"><td>${EMOJI[x.id]} ${x.name}</td><td>${num(S.stakes[x.id])}</td><td>${small(earnedNow(x.id, now))}</td><td>${espera(x.id, now) > 0 ? fmt(espera(x.id, now)) : "✅"}</td></tr>`;
       }).join("")
     : "<tr><td style='padding:14px;text-align:center;color:var(--muted)'>Todavía no tenés nada stakeado</td></tr>";
-
-  // todas las plantas (por cada 100 semillas)
-  $("stTable").innerHTML = "<tr><th>Planta</th><th>%/h</th><th>🌾 semilla</th><th>🌱/h</th><th>🌱/día</th></tr>" +
-    S.crops.map((x) => `<tr class="${x.id === stSel ? "me" : ""}"><td>${EMOJI[x.id]} ${x.name}</td><td>${num(x.rate * 100, 1)}</td><td>${num(x.price)}</td><td>${small(100 * x.rate)}</td><td>${small(100 * x.rate * 24)}</td></tr>`).join("");
 }
 // milisegundos que faltan para poder retirar o cobrar de nuevo (0 = ya se puede)
 const espera = (i, nowMs) => (S.stakeCd > 0 && S.collects[i] > 0) ? Math.max(0, S.collects[i] + S.stakeCd - nowMs) : 0;
@@ -1542,15 +1596,18 @@ let qTab = "q", rTab = "w", R = null;
 const premio = (r) => [r.harv ? `${num(r.harv)} 🌾` : "", r.q ? `${r.q} ${EMOJI[r.c]} ${S.crops[r.c].name}` : ""].filter(Boolean).join(" + ");
 function renderQuest() {
   const d = S.daily, rc = S.racha;
-  $("qMain").hidden = qTab !== "q"; $("rMain").hidden = qTab !== "r";
-  $("qSegQ").classList.toggle("on", qTab === "q"); $("qSegR").classList.toggle("on", qTab === "r");
+  $("qMain").hidden = qTab !== "q"; $("rMain").hidden = qTab !== "r"; $("pMain").hidden = !["w", "b", "m"].includes(qTab);
+  [["Q", "q"], ["W", "w"], ["B", "b"], ["M", "m"], ["R", "r"]].forEach(([a, b]) => $("qSeg" + a).classList.toggle("on", qTab === b));
+  renderPeriodicas();
   $("rcTitle").textContent = `🔥 Racha de ${rc.streak} día${rc.streak === 1 ? "" : "s"}`;
-  $("rcSub").textContent = rc.ready ? `Hoy es el día ${rc.day} del ciclo: ${premio(S.racha.rewards[rc.day - 1])}` : "¡Premio de hoy cobrado! Volvé mañana para seguir la racha.";
-  $("rcDays").innerHTML = rc.rewards.map((r, i) => {
-    const cls = i + 1 < rc.day || (i + 1 === rc.day && !rc.ready) ? "done" : i + 1 === rc.day ? "now" : "";
-    return `<div class="${cls}"><b>${i + 1 < rc.day || (i + 1 === rc.day && !rc.ready) ? "✅" : r.harv && !r.q ? "🌾" : EMOJI[r.c]}</b>Día ${i + 1}</div>`;
+  const hoyP = rc.rewards[rc.today - 1];
+  $("rcSub").textContent = rc.ready ? `Hoy es el día ${rc.today}: ${premio(hoyP)}` : "¡Premio de hoy cobrado! Volvé mañana. El día que no entrás se pierde.";
+  const lead = (rc.first + 6) % 7;
+  $("rcDays").innerHTML = "<div class='emp'></div>".repeat(lead) + rc.rewards.map((r, i) => {
+    const d = i + 1, got = rc.claimed.includes(d), cls = got ? "done" : d === rc.today ? "now" : d < rc.today ? "miss" : "fut";
+    return `<div class="${cls}"><b>${got ? "✅" : d < rc.today ? "✖️" : r.harv ? "🎁" : EMOJI[r.c]}</b>${d}<br>${r.q}${EMOJI[r.c]}${r.harv ? "+🌾" : ""}</div>`;
   }).join("");
-  $("rcBtn").textContent = rc.ready ? `🎁 Cobrar: ${premio(rc.rewards[rc.day - 1])}` : "✅ Cobrado hoy";
+  $("rcBtn").textContent = rc.ready ? `🎁 Cobrar: ${premio(hoyP)}` : "✅ Cobrado hoy";
   $("rcBtn").classList.toggle("off", !rc.ready);
   $("qEnds").textContent = `Se renuevan en ${fmt(d.endsIn - (Date.now() + offset - S.now))}`;
   $("qList").innerHTML = d.quests.map((q, i) => {
@@ -1570,7 +1627,7 @@ function renderQuest() {
     call("mision/cobrar", { i: +b.dataset.q }).then((ok) => ok && toast(`+ ${premio(d.reward)} 🎁`));
   });
   // punto rojo en la pestaña si hay algo para cobrar
-  const algo = rc.ready || d.bonusReady || d.quests.some((q) => q.prog >= q.goal && !q.claimed) || !!S.prize || !!S.prizeM;
+  const algo = Object.values(S.periodicas || {}).some((P) => P.list.some((q) => q.tiers.some((x) => !x.claimed && q.prog >= x.g))) || rc.ready || d.bonusReady || d.quests.some((q) => q.prog >= q.goal && !q.claimed) || !!S.prize || !!S.prizeM;
   $("tQuest").classList.toggle("dot", algo);
   const pz = $("rPrize");
   pz.hidden = !S.prize && !S.prizeM;
@@ -1589,8 +1646,8 @@ async function loadRanking() {
 }
 function renderRanking() {
   if (!R || !S) return;
-  $("rSegW").classList.toggle("on", rTab === "w"); $("rSegM").classList.toggle("on", rTab === "m"); $("rSegS").classList.toggle("on", rTab === "s");
-  const b = rTab === "w" ? R.weekly : rTab === "m" ? R.monthly : R.staked;
+  $("rSegW").classList.toggle("on", rTab === "w"); $("rSegM").classList.toggle("on", rTab === "m");
+  const b = rTab === "w" ? R.weekly : R.monthly;
   $("rInfo").textContent = rTab === "w"
     ? `🌾 ganadas esta semana con cosechas y ventas del corral. Cierra en ${fmt(R.weekEnds - (Date.now() + offset))}. Premios: 1º ${num(R.prizes[0])} 🌾 · 2º ${num(R.prizes[1])} 🌾 · 3º ${num(R.prizes[2])} 🌾`
     : rTab === "m" ? `🌾 ganadas este mes con cosechas y ventas del corral. Cierra en ${fmt(R.monthly.ends - (Date.now() + offset))}. Premios: 1º ${num(R.monthly.prizes[0])} 🌾 · 2º ${num(R.monthly.prizes[1])} 🌾 · 3º ${num(R.monthly.prizes[2])} 🌾`
@@ -1603,12 +1660,28 @@ function renderRanking() {
 }
 $("qSegQ").onclick = () => { qTab = "q"; render(); };
 $("qSegR").onclick = () => { qTab = "r"; render(); loadRanking(); };
+$("qSegW").onclick = () => { qTab = "w"; render(); }; $("qSegB").onclick = () => { qTab = "b"; render(); }; $("qSegM").onclick = () => { qTab = "m"; render(); };
+function renderPeriodicas() {
+  const pk = { w: "w", b: "q", m: "m" }[qTab]; if (!pk || !S.periodicas) return;
+  const P = S.periodicas[pk];
+  $("pMain").innerHTML = `<p class="note" style="margin-top:8px">Misiones ${P.name.toLowerCase()}es: suben de nivel y cada meta da su premio. Se reinician en ${fmt(P.endsIn - (Date.now() + offset - S.now))}.</p>` + P.list.map((q) => {
+    const sig = q.tiers.find((x) => q.prog < x.g) || q.tiers[q.tiers.length - 1];
+    return `<div class="pm"><div class="top"><b>${q.text}</b><span style="font-size:12px">${q.prog} / ${sig.g}</span></div>
+      <div class="qbar"><i style="width:${Math.min(100, q.prog / sig.g * 100)}%"></i></div>
+      <div class="tr">${q.tiers.map((x, i) => `<button data-k="${q.k}" data-t="${i}" class="${x.claimed ? "done" : q.prog >= x.g ? "ok" : ""}">${x.claimed ? "✅" : q.prog >= x.g ? "🎁 Cobrar" : "🔒"} ${x.g}<br>${premio(x.r)}</button>`).join("")}</div></div>`;
+  }).join("");
+  $("pMain").querySelectorAll("button[data-k]").forEach((b) => b.onclick = () => {
+    const q = P.list.find((x) => x.k === b.dataset.k), x = q.tiers[+b.dataset.t];
+    if (x.claimed) return toast("Ya lo cobraste", true);
+    if (q.prog < x.g) return toast(`Te faltan ${x.g - q.prog} para esta meta`, true);
+    call("mision/periodica", { p: pk, k: q.k, t: +b.dataset.t }).then((ok) => ok && toast(`+ ${premio(x.r)} 🎁`));
+  });
+}
 $("rSegW").onclick = () => { rTab = "w"; renderRanking(); };
-$("rSegS").onclick = () => { rTab = "s"; renderRanking(); };
 $("rSegM").onclick = () => { rTab = "m"; renderRanking(); };
 $("rcBtn").onclick = () => {
   if (!S.racha.ready) return toast("Ya cobraste el premio de hoy", true);
-  const p = premio(S.racha.rewards[S.racha.day - 1]);
+  const p = premio(S.racha.rewards[S.racha.today - 1]);
   call("racha/cobrar").then((ok) => ok && toast(`¡Racha! + ${p} 🔥`));
 };
 
@@ -1724,9 +1797,9 @@ function tick() {
   let terminado = false;
   document.querySelectorAll(".plot.grow").forEach((d) => {
     const i = +d.dataset.i, total = +d.dataset.total, left = plotLeft(i, now), agua = waterLeft(i, now);
-    if (left <= 0 || plotSick(i, now)) { terminado = true; return; }
+    if (left <= 0 || plotSick(i, now) || plotDead(i, now)) { terminado = true; return; }
     d.querySelector(".tm").textContent = fmt(left);
-    const wt = d.querySelector(".wt"); wt.textContent = agua > 0 ? `💧 agua ${fmt(agua)}` : "🥀 Sin agua: no crece"; wt.classList.toggle("dry", agua <= 0);
+    const wt = d.querySelector(".wt"); wt.textContent = agua > 0 ? `💧 agua ${fmt(agua)}` : `🥀 Marchita: regala antes de ${fmt(Math.max(0, S.plots[i].die - now))}`.replace("regala", "regá"); wt.classList.toggle("dry", agua <= 0);
     d.querySelector(".bar i").style.width = Math.min(100, Math.max(0, (1 - left / total) * 100)) + "%";
     // la planta crece por etapas
     const st = stageOf(1 - left / total);
