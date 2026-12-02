@@ -325,6 +325,11 @@ export function openDb(file = CFG.dbPath) {
     CREATE TABLE IF NOT EXISTS coop_members (player_id INTEGER PRIMARY KEY, coop_id INTEGER NOT NULL, joined INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS alerts (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, player_id INTEGER, kind TEXT NOT NULL, detail TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS redemptions (code TEXT NOT NULL, player_id INTEGER NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (code, player_id));
+    CREATE TABLE IF NOT EXISTS code_attempts (
+      player_id INTEGER PRIMARY KEY, failures INTEGER NOT NULL DEFAULT 0,
+      window_started INTEGER NOT NULL, blocked_until INTEGER NOT NULL DEFAULT 0,
+      updated INTEGER NOT NULL
+    );
   `);
   try { db.exec("ALTER TABLE mgr_ledger ADD COLUMN detail TEXT"); } catch { /* ya existe */ }
   try { db.exec("ALTER TABLE codes ADD COLUMN posted INTEGER NOT NULL DEFAULT 1"); } catch { /* ya existe */ }
@@ -372,7 +377,6 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   const now = () => (reloj ?? nowReal());
   const lastAd = new Map(); // id jugador -> { crop, qty, ts } del último video con semillas
   const fail = (msg) => { const e = new Error(msg); e.status = 400; throw e; };
-  const codeFails = new Map();   // intentos fallidos de canje por jugador (en memoria)
   const get = (id) => {
     const r = db.prepare("SELECT * FROM players WHERE id=?").get(id);
     if (!r) return r;
@@ -1342,8 +1346,9 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     // rewards: { harv, crop, qty, aguas, remedios, parcelas } · cada jugador lo canjea una vez · max_uses = canjes totales · ends = vencimiento (0 = sin vencer)
     canjear: (id, name, { code } = {}) => {
       code = String(code || "").trim().toUpperCase();
-      const ft = codeFails.get(id) || { n: 0, t: 0 }, t0 = Date.now();
-      if (ft.n >= 5 && t0 - ft.t < 10 * 60e3) fail("Demasiados intentos fallidos. Probá de nuevo en unos minutos");
+      const t0 = Date.now();
+      const intentos = db.prepare("SELECT failures,window_started,blocked_until FROM code_attempts WHERE player_id=?").get(id);
+      if (intentos?.blocked_until > t0) fail("Demasiados intentos fallidos. Probá de nuevo en unos minutos");
       let premio = "";
       try {
         const v = act(id, name, (p) => {
@@ -1370,12 +1375,21 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
           db.prepare("UPDATE codes SET used=used+1 WHERE code=?").run(code);
           premio = det.join(" · ");
         });
-        codeFails.delete(id);
+        db.prepare("DELETE FROM code_attempts WHERE player_id=?").run(id);
         return { ...v, premio };
       } catch (e) {
         if (e.status === 400) {
-          const n = (t0 - ft.t < 10 * 60e3 ? ft.n : 0) + 1; codeFails.set(id, { n, t: t0 });
-          if (n === 5) alerta(id, "códigos", "5 intentos fallidos de canje seguidos");
+          const actual = db.prepare("SELECT failures,window_started FROM code_attempts WHERE player_id=?").get(id);
+          const dentroVentana = actual && t0 - actual.window_started < 10 * 60e3;
+          const failures = (dentroVentana ? actual.failures : 0) + 1;
+          const windowStarted = dentroVentana ? actual.window_started : t0;
+          const blockedUntil = failures >= 5 ? t0 + 10 * 60e3 : 0;
+          db.prepare(`INSERT INTO code_attempts(player_id,failures,window_started,blocked_until,updated)
+            VALUES(?,?,?,?,?) ON CONFLICT(player_id) DO UPDATE SET
+            failures=excluded.failures,window_started=excluded.window_started,
+            blocked_until=excluded.blocked_until,updated=excluded.updated`)
+            .run(id, failures, windowStarted, blockedUntil, t0);
+          if (failures === 5) alerta(id, "códigos", "5 intentos fallidos de canje seguidos");
           if (/máximo de \d+ códigos/.test(e.message)) alerta(id, "límite", e.message);
         }
         throw e;
