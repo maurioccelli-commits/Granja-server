@@ -119,10 +119,11 @@ try {
   httpDb.prepare("UPDATE players SET mgr_balance=1.25 WHERE id=?").run(99);
 
   const withdrawRes = await fetch(base + "/api/ton/retirar", {
-    method: "POST", headers: userHeaders, body: JSON.stringify({ amount: 0.5 }),
+    method: "POST", headers: userHeaders, body: JSON.stringify({ amount: "0.123456789" }),
   });
   assert.equal(withdrawRes.status, 200);
   const withdrawal = (await withdrawRes.json()).withdrawals[0];
+  assert.equal(withdrawal.amount, 0.123456789, "el retiro conserva sus 9 decimales");
   const paidBody = JSON.stringify({ status: "paid", txHash: "0x" + "a".repeat(64) });
   const paidRes = await fetch(base + "/admin/mgr/" + withdrawal.id, { method: "POST", headers: adminHeaders, body: paidBody });
   assert.equal(paidRes.status, 200);
@@ -139,7 +140,7 @@ try {
   assert.equal(rejectRes.status, 200);
   const rejectAgain = await fetch(base + "/admin/mgr/" + rejectedWithdrawal.id, { method: "POST", headers: adminHeaders, body: rejectedBody });
   assert.equal(rejectAgain.status, 404, "un retiro rechazado no puede reembolsarse dos veces");
-  assert.equal(httpDb.prepare("SELECT mgr_balance FROM players WHERE id=?").get(99).mgr_balance, 0.75,
+  assert.ok(Math.abs(httpDb.prepare("SELECT mgr_balance FROM players WHERE id=?").get(99).mgr_balance - 1.126543211) < 1e-9,
     "el rechazo devuelve el saldo una sola vez");
 
 } finally {
