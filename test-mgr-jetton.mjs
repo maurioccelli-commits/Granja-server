@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Blockchain } from '@ton/sandbox';
+import { Blockchain, internal } from '@ton/sandbox';
 import { Cell, beginCell, contractAddress, toNano } from '@ton/core';
 
 const OP_TOP_UP = 0xd372158c;
@@ -177,6 +177,31 @@ state = await master.getJettonData();
 assert.equal(state.totalSupply, SUPPLY - burnAmount, 'master supply must decrease after a verified burn');
 const treasuryAfterBurn = await walletProvider.get('get_wallet_data', []);
 assert.equal(treasuryAfterBurn.stack.readBigNumber(), SUPPLY - transferAmount - burnAmount, 'treasury wallet balance must decrease after burn');
+
+// A forged bounced message from an attacker must not roll back the genesis supply.
+const forgedBounceBody = beginCell()
+  .storeUint(0xffffffff, 32) // bounced-message prefix
+  .storeUint(OP_INTERNAL_TRANSFER, 32)
+  .storeUint(77, 64)
+  .storeCoins(SUPPLY)
+  .storeAddress(null)
+  .storeAddress(null)
+  .storeCoins(0n)
+  .storeBit(0)
+  .endCell();
+const forgedBounceResult = await blockchain.sendMessage(internal({
+  from: attacker.address,
+  to: master.address,
+  value: toNano('0.05'),
+  body: forgedBounceBody,
+  bounced: true,
+}));
+state = await master.getJettonData();
+assert.equal(state.totalSupply, SUPPLY - burnAmount, 'a forged bounce from an attacker must not alter master supply');
+assert.ok(
+  forgedBounceResult.transactions.some((tx) => tx.address.equals(master.address) && tx.description.type === 'generic' && tx.description.computePhase.type === 'vm' && !tx.description.computePhase.success),
+  'the master must reject a bounced message from a sender other than the treasury Jetton wallet',
+);
 
 await master.sendGenesis(treasury.getSender());
 state = await master.getJettonData();
