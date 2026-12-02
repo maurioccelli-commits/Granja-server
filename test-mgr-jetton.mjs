@@ -63,6 +63,13 @@ const master = blockchain.openContract({
       adminAddress: result.stack.readAddressOpt(),
     };
   },
+  async getWalletAddress(provider, owner) {
+    const result = await provider.get('get_wallet_address', [{
+      type: 'slice',
+      cell: beginCell().storeAddress(owner).endCell(),
+    }]);
+    return result.stack.readAddress();
+  },
 });
 
 await master.sendDeploy(treasury.getSender());
@@ -76,6 +83,11 @@ state = await master.getJettonData();
 assert.equal(state.totalSupply, SUPPLY, 'genesis issues exactly 1,000,000,000 MGR at 9 decimals');
 assert.equal(state.mintable, false, 'master must remain non-mintable after genesis');
 assert.equal(state.adminAddress, null, 'master must expose no administrator after genesis');
+
+const jettonWalletAddress = await master.getWalletAddress(treasury.address);
+const walletProvider = blockchain.provider(jettonWalletAddress);
+const walletData = await walletProvider.get('get_wallet_data', []);
+assert.equal(walletData.stack.readBigNumber(), SUPPLY, 'the treasury Jetton wallet must actually receive the full initial supply');
 
 await master.sendGenesis(treasury.getSender());
 state = await master.getJettonData();
