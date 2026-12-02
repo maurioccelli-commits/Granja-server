@@ -619,7 +619,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 
   <div class="mgrbox">
     <h2>Solicitar retiro</h2>
-    <input id="mgrWithdrawAmount" type="number" inputmode="decimal" min="0.0001" step="0.0001" placeholder="Cantidad de MGR">
+    <input id="mgrWithdrawAmount" type="number" inputmode="decimal" min="0.000000001" step="0.000000001" placeholder="Cantidad de MGR">
     <button class="mgrbtn" id="mgrWithdraw">Solicitar retiro manual</button>
     <p class="note">Los retiros no son automáticos. La tesorería revisa la solicitud y registra el hash de la transferencia en Testnet.</p>
   </div>
@@ -959,14 +959,14 @@ function renderMgr() {
   const cv = M.conversion;
   $("mgrBalance").textContent = num(M.mgrBalance, 9);
   const w = M.wallet;
-  $("mgrWallet").textContent = w ? `${w.address} · ${w.network} · Estado: ${w.status === "approved" ? "Aprobada" : w.status === "rejected" ? "Rechazada" : "Pendiente de revisión"}` : "Todavía no conectaste una wallet.";
-  $("mgrWithdraw").disabled = !w || w.status !== "approved";
+  $("mgrWallet").textContent = w ? `${w.address} · ${w.network} · Verificación: ${w.proof_verified ? "TON Proof válida" : "pendiente"} · Estado: ${w.status === "approved" ? "Aprobada" : w.status === "rejected" ? "Rechazada" : "Pendiente de revisión"}` : "Todavía no conectaste una wallet.";
+  $("mgrWithdraw").disabled = !w || w.status !== "approved" || w.proof_verified !== 1;
   const sel$ = $("mgrCrop"), keep = sel$.value;
   sel$.innerHTML = S.crops.map((c) => `<option value="${c.id}">${EMOJI[c.id]} ${c.name} · tenés ${num(M.seeds[c.id])} · compra 🌾${num(c.price)} / cosecha 🌾${num(c.reward)}</option>`).join("");
   if (keep) sel$.value = keep;
   $("mgrRate").textContent = `Equivalencia: ${num(cv.valuePerToken)} 🌾 de cosecha = 1 MGR (mínimo ${num(cv.minMgr)} MGR por conversión).`;
   mgrPreview();
-  $("mgrWithdrawals").innerHTML = M.withdrawals.length ? M.withdrawals.map(x => `<div class="li"><span>${num(x.amount, 4)} MGR · ${new Date(x.created).toLocaleString("es-AR")}</span><b>${STATUS[x.status] || x.status}${x.tx_hash ? ` · ${x.tx_hash.slice(0, 10)}…` : ""}</b></div>`).join("") : '<div class="li">Todavía no hay solicitudes.</div>';
+  $("mgrWithdrawals").innerHTML = M.withdrawals.length ? M.withdrawals.map(x => `<div class="li"><span>${num(x.amount, 9)} MGR · ${new Date(x.created).toLocaleString("es-AR")}</span><b>${STATUS[x.status] || x.status}${x.tx_hash ? ` · ${x.tx_hash.slice(0, 10)}…` : ""}</b></div>`).join("") : '<div class="li">Todavía no hay solicitudes.</div>';
   $("mgrHistory").innerHTML = M.history.length ? M.history.map(x => `<div class="li"><span>${KIND[x.kind] || x.kind}${x.detail ? ` · ${x.detail}` : ""}<br><small style="color:var(--muted)">${new Date(x.created).toLocaleString("es-AR")}</small></span><b>${x.mgr_delta > 0 ? "+" : ""}${num(x.mgr_delta, 6)} MGR</b></div>`).join("") : '<div class="li">Todavía no hay movimientos.</div>';
 }
 async function initTonConnect() {
@@ -977,10 +977,22 @@ async function initTonConnect() {
     tonConnectUI.onStatusChange(async (wallet) => {
       if (!wallet?.account?.address) return;
       if (String(wallet.account.chain) !== "-3") return toast("Conectá una wallet configurada en TON Testnet", true);
-      try { M = await api("ton/wallet", { address: wallet.account.address, chain: String(wallet.account.chain) }); renderMgr(); toast("Wallet Testnet registrada: pendiente de aprobación manual"); }
-      catch (e) { toast(e.message, true); }
+      const item = wallet.connectItems?.tonProof;
+      if (!item || !item.proof) return toast("Esta wallet no entregó TON Proof. Desconectala e intentá con una wallet compatible.", true);
+      try {
+        const proof = { ...item.proof, state_init: wallet.account.walletStateInit };
+        M = await api("ton/wallet", {
+          address: wallet.account.address, network: String(wallet.account.chain),
+          public_key: wallet.account.publicKey, proof
+        });
+        renderMgr(); toast("Titularidad verificada. Tu wallet quedó pendiente de aprobación manual.");
+      } catch (e) { toast(e.message, true); }
     });
   }
+  tonConnectUI.setConnectRequestParameters({ state: "loading" });
+  const challenge = await api("ton/proof/payload", {});
+  tonConnectUI.setConnectRequestParameters({ state: "ready", value: { tonProof: challenge.payload } });
+  if (tonConnectUI.wallet) await tonConnectUI.disconnect();
   await tonConnectUI.openModal();
 }
 $("mgrConnect").onclick = async () => { try { await initTonConnect(); } catch (e) { toast(e.message, true); } };
@@ -1001,8 +1013,8 @@ $("mgrConvert").onclick = async () => {
   } catch (e) { toast(e.message, true); buzz("heavy"); }
 };
 $("mgrWithdraw").onclick = async () => {
-  const amount = Number($("mgrWithdrawAmount").value);
-  if (!(amount > 0)) return toast("Ingresá una cantidad de MGR", true);
+  const amount = $("mgrWithdrawAmount").value.trim();
+  if (!amount || !(Number(amount) > 0)) return toast("Ingresá una cantidad de MGR", true);
   try { M = await api("ton/retirar", { amount }); $("mgrWithdrawAmount").value = ""; renderMgr(); toast("Solicitud guardada para revisión manual"); }
   catch (e) { toast(e.message, true); }
 };

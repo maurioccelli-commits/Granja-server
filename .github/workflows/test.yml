@@ -2,9 +2,9 @@ name: Tests
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, mgr-jetton-development]
   push:
-    branches: [mgr-jetton-development]
+    branches: [mgr-jetton-development, mgr-withdrawal-hardening]
 
 jobs:
   test:
@@ -16,5 +16,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Install dependencies
+        run: npm install
       - name: Run tests
         run: npm test

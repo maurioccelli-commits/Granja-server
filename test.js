@@ -87,7 +87,10 @@ try {
 process.env.BOT_TOKEN = TOKEN;
 CFG.botToken = TOKEN;
 const httpDb = openDb(":memory:");
-const server = createServer(httpDb).listen(0);
+const httpGame = createGame(httpDb);
+const oldAdminSecret = CFG.mgrAdminSecret;
+CFG.mgrAdminSecret = "test-admin-secret";
+const server = createServer(httpDb, httpGame).listen(0);
 await new Promise((resolve) => server.once("listening", resolve));
 try {
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -101,9 +104,61 @@ try {
   assert.equal(payload.seeds[0], RULES.startSeeds);
   assert.equal((await fetch(base + "/telegram/webhook", { method: "POST", body: "{}" })).status, 401);
   assert.equal((await fetch(base + "/")).status, 200);
+
+  // TON Proof: rechaza el registro antiguo sin firma y bloquea aprobaciones sin verificación.
+  const userHeaders = { "x-init-data": firmar({ id: 99, first_name: "A" }), "content-type": "application/json" };
+  const legacyWallet = await fetch(base + "/api/ton/wallet", {
+    method: "POST", headers: userHeaders, body: JSON.stringify({ address: "A".repeat(48), chain: "-3" }),
+  });
+  assert.equal(legacyWallet.status, 400, "no se permite registrar una wallet solo con su dirección");
+  const challengeRes = await fetch(base + "/api/ton/proof/payload", { method: "POST", headers: userHeaders, body: "{}" });
+  assert.equal(challengeRes.status, 200);
+  const challenge = await challengeRes.json();
+  assert.equal(typeof challenge.payload, "string");
+  assert.equal(challenge.payload.length, 64);
+  const invalidProof = await fetch(base + "/api/ton/wallet", {
+    method: "POST", headers: userHeaders,
+    body: JSON.stringify({ address: "A".repeat(48), network: "-3", proof: { payload: challenge.payload, timestamp: Math.floor(Date.now()/1000), domain: { value: "granja-server-production.up.railway.app", lengthBytes: 39 }, signature: "A".repeat(88), state_init: "invalid" } }),
+  });
+  assert.equal(invalidProof.status, 400, "una firma TON Proof inválida no registra la wallet");
+  const adminHeaders = { "x-mgr-admin-secret": "test-admin-secret", "content-type": "application/json" };
+  const approveUnverified = await fetch(base + "/admin/mgr-wallet/99", {
+    method: "POST", headers: { ...adminHeaders, "x-mgr-wallet-status": "approved" },
+  });
+  assert.equal(approveUnverified.status, 403, "el administrador no puede aprobar wallets sin TON Proof");
+  // Fixture verificada para probar el circuito financiero de retiros sin claves privadas de prueba.
+  httpDb.prepare("INSERT INTO mgr_wallets(player_id,address,network,status,proof_verified,updated) VALUES(99,?,'testnet','approved',1,?)").run("A".repeat(48), Date.now());
+  httpDb.prepare("UPDATE players SET mgr_balance=1.25 WHERE id=?").run(99);
+
+  const withdrawRes = await fetch(base + "/api/ton/retirar", {
+    method: "POST", headers: userHeaders, body: JSON.stringify({ amount: "0.123456789" }),
+  });
+  assert.equal(withdrawRes.status, 200);
+  const withdrawal = (await withdrawRes.json()).withdrawals[0];
+  assert.equal(withdrawal.amount, 0.123456789, "el retiro conserva sus 9 decimales");
+  const paidBody = JSON.stringify({ status: "paid", txHash: "0x" + "a".repeat(64) });
+  const paidRes = await fetch(base + "/admin/mgr/" + withdrawal.id, { method: "POST", headers: adminHeaders, body: paidBody });
+  assert.equal(paidRes.status, 200);
+  const paidAgain = await fetch(base + "/admin/mgr/" + withdrawal.id, { method: "POST", headers: adminHeaders, body: paidBody });
+  assert.equal(paidAgain.status, 404, "un retiro pagado no puede procesarse dos veces");
+
+  const rejectRequest = await fetch(base + "/api/ton/retirar", {
+    method: "POST", headers: userHeaders, body: JSON.stringify({ amount: 0.25 }),
+  });
+  assert.equal(rejectRequest.status, 200);
+  const rejectedWithdrawal = (await rejectRequest.json()).withdrawals[0];
+  const rejectedBody = JSON.stringify({ status: "rejected" });
+  const rejectRes = await fetch(base + "/admin/mgr/" + rejectedWithdrawal.id, { method: "POST", headers: adminHeaders, body: rejectedBody });
+  assert.equal(rejectRes.status, 200);
+  const rejectAgain = await fetch(base + "/admin/mgr/" + rejectedWithdrawal.id, { method: "POST", headers: adminHeaders, body: rejectedBody });
+  assert.equal(rejectAgain.status, 404, "un retiro rechazado no puede reembolsarse dos veces");
+  assert.ok(Math.abs(httpDb.prepare("SELECT mgr_balance FROM players WHERE id=?").get(99).mgr_balance - 1.126543211) < 1e-9,
+    "el rechazo devuelve el saldo una sola vez");
+
 } finally {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   httpDb.close();
+  CFG.mgrAdminSecret = oldAdminSecret;
 }
 
 console.log("Todas las pruebas pasaron");
