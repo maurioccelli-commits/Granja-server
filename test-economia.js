@@ -369,6 +369,7 @@ test("el webhook devuelve Stars si el precio del agua ya no coincide al acredita
     assert.equal(h.calls.filter((x) => x.method === "refundStarPayment").length, 1);
     assert.equal(h.db.prepare("SELECT status FROM payment_refunds WHERE charge_id=?").get("water-price-changed").status, "refunded");
     assert.equal(h.db.prepare("SELECT COUNT(*) n FROM payments WHERE charge_id=?").get("water-price-changed").n, 0);
-    assert.equal(JSON.parse(h.db.prepare("SELECT extra FROM players WHERE id=707").get().extra).ag || 0, 0);
+    assert.equal(h.db.prepare("SELECT COUNT(*) n FROM players WHERE id=707").get().n, 0,
+      "un pago rechazado no debe crear ni modificar el estado del jugador");
   } finally { await h.close(); }
 });
