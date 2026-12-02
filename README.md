@@ -61,7 +61,7 @@ Requiere **Node 22.5 o superior**. Instalá las dependencias con `npm install` a
 5. Revisá la dirección, el suministro y la metadata. La dirección se deriva de los bytecodes compilados, la tesorería y la URI de metadata; debe coincidir exactamente con la cuenta que se verifique en Testnet.
 6. Después del despliegue, consultá `get_jetton_data()` y `get_wallet_address()` en Testnet. Ejecutá de nuevo el script para generar una solicitud de emisión con vigencia nueva y solo entonces considerá la emisión inicial.
 
-El script es offline: **no firma, no envía transacciones y no necesita frase semilla ni clave privada**. La interfaz TON Connect actual de la Mini App solo verifica la titularidad de la wallet; todavía no incorpora el botón `sendTransaction` para ejecutar estas solicitudes. Esa integración y su prueba en Keeper quedan pendientes. El despliegue y la emisión siguen pendientes de aprobación explícita. No usar estos datos en Mainnet.
+El script es offline: **no firma, no envía transacciones y no necesita frase semilla ni clave privada**. La interfaz TON Connect de la Mini App verifica la titularidad de la wallet y ahora muestra un diagnóstico de solo lectura de la red, TON Proof y la capacidad `SendTransaction` anunciada por la wallet (incluido `maxMessages` cuando está disponible). Este diagnóstico no firma ni transmite operaciones. Todavía no se habilita el envío de transacciones desde la Mini App; primero debe probarse la conexión real con la wallet de tesorería y revisar las dos solicitudes por separado. El despliegue y la emisión siguen pendientes de aprobación explícita. No usar estos datos en Mainnet.
 
 Pruebas:
 - npm run test:prepare:jetton
