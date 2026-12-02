@@ -1818,18 +1818,32 @@ export function createServer(db = openDb(), game = createGame(db)) {
           const ra = /^ria:(12|24):(\d+)$/.exec(pay.invoice_payload || "");
           const rm = /^rmd:(\d+)$/.exec(pay.invoice_payload || "");
           const ad = /^adn:([a-z]+)$/.exec(pay.invoice_payload || "");
-          if (pay.invoice_payload === "wel") game.acreditarBienvenida(from, charge, pay.total_amount);
+          const chargeAlreadyRecorded = !!db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(charge);
+          let rejectedPaidBenefit = false;
+          if (pay.invoice_payload === "wel") rejectedPaidBenefit = !game.acreditarBienvenida(from, charge, pay.total_amount);
           else if (ad) game.acreditarAdorno(from, charge, pay.total_amount, ad[1]);
           else if (ra) game.acreditarRiegoAnimal(from, charge, pay.total_amount, Number(ra[1]), Number(ra[2]));
           else if (rm) game.acreditarRemedio(from, charge, pay.total_amount, Number(rm[1]));
           else if (gr) game.acreditarGranjero(from, charge, pay.total_amount, Number(gr[1]));
           else if (ag) game.acreditarAgua(from, charge, pay.total_amount, Number(ag[1]));
-          else if (ri) game.acreditarRiego(from, charge, pay.total_amount, Number(ri[1]), ri[2] === "todas" ? "todas" : Number(ri[2]));
+          else if (ri) rejectedPaidBenefit = !game.acreditarRiego(from, charge, pay.total_amount, Number(ri[1]), ri[2] === "todas" ? "todas" : Number(ri[2]));
           else if (an) game.acreditarAnimal(from, charge, pay.total_amount, Number(an[1]), an[2] ? Number(an[2]) : 1);
           else if (aq) game.acreditarAgua(from, charge, pay.total_amount, 12, Number(aq[1]));
           else if (sm) game.acreditarPago(from, charge, pay.total_amount, Number(sm[1]), sm[2] ? Number(sm[2]) : RULES.packSize);
           else if (pay.invoice_payload === "semillas10") game.acreditarPago(from, charge, pay.total_amount, 0); // facturas viejas
-          else if (ac) game.acelerar(from, Number(ac[1]), charge, pay.total_amount);
+          else if (ac) rejectedPaidBenefit = !game.acelerar(from, Number(ac[1]), charge, pay.total_amount);
+          // Si el estado cambió entre el pre-checkout y el cobro, devolver las Stars en vez de registrar un pago sin beneficio.
+          if (rejectedPaidBenefit && !chargeAlreadyRecorded && !db.prepare("SELECT 1 FROM payment_refunds WHERE charge_id=?").get(charge)) {
+            db.prepare("INSERT INTO payment_refunds(charge_id,player_id,stars,status,created) VALUES(?,?,?,'pending',?)").run(charge, from, pay.total_amount, Date.now());
+            try {
+              await tg("refundStarPayment", { user_id: from, telegram_payment_charge_id: charge });
+              db.prepare("UPDATE payment_refunds SET status='refunded' WHERE charge_id=?").run(charge);
+            } catch (refundError) {
+              const detail = String(refundError?.message || refundError).slice(0, 300);
+              db.prepare("UPDATE payment_refunds SET status='failed',detail=? WHERE charge_id=?").run(detail, charge);
+              db.prepare("INSERT INTO alerts(ts,player_id,kind,detail) VALUES(?,?,?,?)").run(Date.now(), from, "stars_refund_failed", `No se pudo devolver el pago ${charge}: ${detail}`);
+            }
+          }
         }
         return json(res, 200, { ok: true });
       }
