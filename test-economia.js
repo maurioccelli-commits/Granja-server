@@ -441,3 +441,37 @@ test("cada riego de un cultivo sin X2 genera una nueva oportunidad; al activarse
     assert.equal(draws, afterSecond, "una vez activado X2 no se vuelve a sortear ni se duplica");
   } finally { db.close(); }
 });
+
+test("el callback AdsGram exige el secreto correcto y reclama un ticket una sola vez", async () => {
+  const db = openDb(":memory:");
+  const game = createGame(db);
+  const oldSecret = CFG.adsSecret;
+  CFG.adsSecret = "test-adsgram-secret";
+  const uid = 714;
+  const ticketId = "714_adsgram_once";
+  const now = Date.now();
+  game.estado(uid);
+  db.prepare("INSERT INTO ad_tickets(ticket_id,player_id,tipo,plot,prov,created,expires,status) VALUES(?,?,?,?,?,?,?,'pending')")
+    .run(ticketId, uid, "semillas", null, "adsgram", now, now + 10 * 60_000);
+  const server = createServer(db, game);
+  try {
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const base = `http://127.0.0.1:${server.address().port}/ads/reward?userid=${uid}`;
+    const denied = await fetch(base + "&secret=wrong-secret");
+    assert.equal(denied.status, 401);
+    assert.equal(db.prepare("SELECT status FROM ad_tickets WHERE ticket_id=?").get(ticketId).status, "pending");
+
+    const accepted = await fetch(base + "&secret=test-adsgram-secret");
+    assert.equal(accepted.status, 200);
+    assert.equal(db.prepare("SELECT status FROM ad_tickets WHERE ticket_id=?").get(ticketId).status, "claimed");
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM ad_log WHERE player_id=?").get(uid).n, 1);
+
+    const replay = await fetch(base + "&secret=test-adsgram-secret");
+    assert.equal(replay.status, 400, "un ticket reclamado no debe volver a acreditar recompensa");
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM ad_log WHERE player_id=?").get(uid).n, 1);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    CFG.adsSecret = oldSecret;
+    db.close();
+  }
+});
