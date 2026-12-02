@@ -608,7 +608,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 
   <div class="mgrbox">
     <h2>Convertir semillas a MGR</h2>
-    <p class="note" style="margin-top:0">Elegí una planta y cuántas semillas de esa planta querés convertir. El valor de cada semilla es su precio en 🌾, así que las caras valen más.</p>
+    <p class="note" style="margin-top:0">Elegí una planta y cuántas semillas querés convertir. MGR se calcula según el valor que produce cada semilla al cosechar; los cultivos de mayor rendimiento generan más MGR.</p>
     <select id="mgrCrop"></select>
     <input id="mgrQty" type="number" inputmode="numeric" min="1" step="1" placeholder="Cantidad de semillas">
     <div class="chips"><button data-q="min">Mínimo</button><button data-q="all">Todas</button></div>
@@ -951,7 +951,7 @@ async function loadMgr() {
 function mgrPreview() {
   if (!M || !S) return;
   const c = S.crops[+$("mgrCrop").value || 0], q = Math.floor(Number($("mgrQty").value));
-  const per = c.price / M.conversion.valuePerToken, min = Math.ceil(M.conversion.minMgr / per - 1e-9);
+  const per = c.reward / M.conversion.valuePerToken, min = Math.ceil(M.conversion.minMgr / per - 1e-9);
   $("mgrPrev").textContent = q > 0 ? `${num(q)} × ${c.name} ${EMOJI[c.id]} = ${num(q * per, 6)} MGR` : `1 semilla de ${c.name} = ${num(per, 6)} MGR · mínimo ${num(min)} semillas`;
 }
 function renderMgr() {
@@ -962,9 +962,9 @@ function renderMgr() {
   $("mgrWallet").textContent = w ? `${w.address} · ${w.network} · Estado: ${w.status === "approved" ? "Aprobada" : w.status === "rejected" ? "Rechazada" : "Pendiente de revisión"}` : "Todavía no conectaste una wallet.";
   $("mgrWithdraw").disabled = !w || w.status !== "approved";
   const sel$ = $("mgrCrop"), keep = sel$.value;
-  sel$.innerHTML = S.crops.map((c) => `<option value="${c.id}">${EMOJI[c.id]} ${c.name} · tenés ${num(M.seeds[c.id])} · 🌾${num(c.price)} c/u</option>`).join("");
+  sel$.innerHTML = S.crops.map((c) => `<option value="${c.id}">${EMOJI[c.id]} ${c.name} · tenés ${num(M.seeds[c.id])} · compra 🌾${num(c.price)} / cosecha 🌾${num(c.reward)}</option>`).join("");
   if (keep) sel$.value = keep;
-  $("mgrRate").textContent = `Equivalencia: ${num(cv.valuePerToken)} 🌾 en semillas = 1 MGR (mínimo ${num(cv.minMgr)} MGR por conversión).`;
+  $("mgrRate").textContent = `Equivalencia: ${num(cv.valuePerToken)} 🌾 de cosecha = 1 MGR (mínimo ${num(cv.minMgr)} MGR por conversión).`;
   mgrPreview();
   $("mgrWithdrawals").innerHTML = M.withdrawals.length ? M.withdrawals.map(x => `<div class="li"><span>${num(x.amount, 4)} MGR · ${new Date(x.created).toLocaleString("es-AR")}</span><b>${STATUS[x.status] || x.status}${x.tx_hash ? ` · ${x.tx_hash.slice(0, 10)}…` : ""}</b></div>`).join("") : '<div class="li">Todavía no hay solicitudes.</div>';
   $("mgrHistory").innerHTML = M.history.length ? M.history.map(x => `<div class="li"><span>${KIND[x.kind] || x.kind}${x.detail ? ` · ${x.detail}` : ""}<br><small style="color:var(--muted)">${new Date(x.created).toLocaleString("es-AR")}</small></span><b>${x.mgr_delta > 0 ? "+" : ""}${num(x.mgr_delta, 6)} MGR</b></div>`).join("") : '<div class="li">Todavía no hay movimientos.</div>';

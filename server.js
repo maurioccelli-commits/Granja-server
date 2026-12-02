@@ -1473,16 +1473,16 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       log: db.prepare("SELECT ts,action,player_id,detail FROM admin_log ORDER BY id DESC LIMIT 40").all(),
       pagos: db.prepare("SELECT charge_id,player_id,stars,created FROM payments ORDER BY created DESC LIMIT 30").all(),
     }),
-    // ---- Mini Token MGR: convierte semillas de UNA planta, por su valor en 🌾 ----
+    // ---- Mini Token MGR: convierte semillas de UNA planta, por su valor de cosecha (reward) en 🌾 ----
     convertirMgr: (id, name, { crop: c, qty }) => {
       let mgr = 0;
       act(id, name, (p) => {
         const cr = crop(c);
         if (!Number.isSafeInteger(qty) || qty < 1) fail("Cantidad inválida");
         if (p.seeds[c] < qty - 1e-9) fail(`No tenés ${qty} semillas de ${cr.name}`);
-        mgr = Math.round(qty * cr.price / CFG.mgrValuePerToken * 1e9) / 1e9;
+        mgr = Math.round(qty * cr.reward / CFG.mgrValuePerToken * 1e9) / 1e9;
         if (mgr < CFG.mgrMinConvert - 1e-12) {
-          const min = Math.ceil(CFG.mgrMinConvert * CFG.mgrValuePerToken / cr.price);
+          const min = Math.ceil(CFG.mgrMinConvert * CFG.mgrValuePerToken / cr.reward);
           fail(`Mínimo ${CFG.mgrMinConvert} MGR: necesitás al menos ${min} semillas de ${cr.name}`);
         }
         const allocated = db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0;
