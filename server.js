@@ -1163,8 +1163,10 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     ultimoProveedor: (id) => { const p = get(id); return (p && p.extra.vp) || ""; },
     acreditarAnuncio: (id, name, { tipo, plot, prov, ticketId } = {}) => act(id, name, (p) => {
       if (!ticketId) fail("Ticket de anuncio inválido");
-      const claim = db.prepare("UPDATE ad_tickets SET status='claimed' WHERE ticket_id=? AND player_id=? AND prov=? AND status='pending' AND expires>=?")
-        .run(ticketId, id, prov, now());
+      const claimSql = prov === "monetag"
+        ? "UPDATE ad_tickets SET status='claimed' WHERE ticket_id=? AND player_id=? AND prov=? AND status IN ('pending','expired') AND expires>=?"
+        : "UPDATE ad_tickets SET status='claimed' WHERE ticket_id=? AND player_id=? AND prov=? AND status='pending' AND expires>=?";
+      const claim = db.prepare(claimSql).run(ticketId, id, prov, now());
       if (claim.changes !== 1) fail("El ticket del anuncio ya fue utilizado o venció");
       adCheck(id, prov);
       if (prov) p.extra.vp = prov;   // para alternar Adsgram / Monetag
@@ -1924,7 +1926,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (url.searchParams.get("reward_event_type") !== "valued") return json(res, 200, { ok: true, ignorado: true });
         const uid = Number(ym[1]);
         const ymid = url.searchParams.get("ymid");
-        const tk = db.prepare("SELECT * FROM ad_tickets WHERE ticket_id=? AND player_id=? AND prov='monetag' AND status='pending' AND expires>=?")
+        const tk = db.prepare("SELECT * FROM ad_tickets WHERE ticket_id=? AND player_id=? AND prov='monetag' AND status IN ('pending','expired') AND expires>=?")
           .get(ymid, uid, Date.now());
         if (!tk) {
           // Monetag reintenta postbacks y puede enviar impresión + clic con el mismo ymid.
@@ -1994,8 +1996,12 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           const pedido = { tipo: body.tipo, plot: body.plot, prov };
           game.anuncioPermitido(id, name, pedido);
           const ymid = `${id}_${crypto.randomBytes(12).toString("hex")}`;
-          const created = Date.now(), expires = created + 10 * 60e3;
-          db.prepare("UPDATE ad_tickets SET status='expired' WHERE player_id=? AND status='pending' AND expires<?").run(id, created);
+          const created = Date.now();
+          // Monetag puede reintentar postbacks durante ~38 h; conservamos su ymid 48 h.
+          // A los 10 min liberamos el cupo para otro video, pero el callback tardío sigue siendo válido.
+          const ttl = prov === "monetag" && CFG.monetagSecret ? 48 * 60 * 60e3 : 10 * 60e3;
+          const expires = created + ttl;
+          db.prepare("UPDATE ad_tickets SET status='expired' WHERE player_id=? AND status='pending' AND created<?").run(id, created - 10 * 60e3);
           try {
             db.prepare("INSERT INTO ad_tickets(ticket_id,player_id,tipo,plot,prov,created,expires,status) VALUES(?,?,?,?,?,?,?,'pending')")
               .run(ymid, id, pedido.tipo, pedido.plot ?? null, prov, created, expires);
