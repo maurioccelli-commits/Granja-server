@@ -70,6 +70,11 @@ export const CROPS = NAMES.map((name, i) => ({
   rate: BASE_RATE + RATE_STEP * i,     // fracción por hora que rinde cada semilla stakeada, pagada en semillas de la misma planta
   starsPack: Math.round(CFG.starsPrice * PRICES[i] / PRICES[0]), // Stars por un pack: mismo valor por ⭐ en todas las plantas
 }));
+export const adsProviderStatus = (cfg = CFG) => ({
+  adsgram: !!(cfg.adsBlockId && cfg.adsSecret),
+  monetag: !!(cfg.monetagZone && cfg.monetagSecret),
+  enabledAny: !!((cfg.adsBlockId && cfg.adsSecret) || (cfg.monetagZone && cfg.monetagSecret)),
+});
 export const RULES = {
   weather: true, orders: { count: 100, bonus: 1.1, maxItems: 3, minV: 40, maxV: 220 }, dryH: 6, neglectH: 12, sickDieH: 72, maxPlots: 25, plotBaseCost: 500, packSize: 10, startSeeds: Number(ENV.START_SEEDS || 10), startPlots: 3, accelHours: 1,
   sick: { plotChance: 0.15, animalH: 72 },             // enfermedad: 15% de los cultivos se enferman a mitad de crecer; los animales, en promedio cada 72 h de producción
@@ -445,7 +450,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     const rot = ["stakear"];
     if (p.animals.some((a) => a.n > 0)) rot.push("alimentar", "recoger");
     if (p.stakes.some((x) => x > 0)) rot.push("cobrar");
-    if (CFG.adsBlockId || CFG.monetagZone) rot.push("video");
+    if (adsProviderStatus().enabledAny) rot.push("video");
     const ks = ["cosechar", "sembrar", rot[d % rot.length]];
     if (rot.length > 1) ks.push(rot[(d + 1) % rot.length]);
     ex.d = d; ex.bc = false;
@@ -887,7 +892,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       stakes: p.stakes, earned: p.earned.map(r4), stakeT: p.stake_t, collects: p.collects, stakeCd: CFG.stakeCooldownH * HOUR,
       animals: p.animals.map((a) => ({ n: a.n, fu: a.fu, pt: a.pt, st: r4(a.st), wa: a.wa || 0, sick: enfermos(a), die: (a.an || []).filter((r) => r.en).reduce((m, r) => Math.min(m, r.en + RULES.sickDieH * HOUR), Infinity) === Infinity ? 0 : (a.an || []).filter((r) => r.en).reduce((m, r) => Math.min(m, r.en + RULES.sickDieH * HOUR), Infinity), dbl: (a.an || []).filter((r) => r.dx && r.dx > now() && !r.en).length, an: (a.an || []).map((r) => ({ en: r.en || 0, dx: r.dx && r.dx > now() ? r.dx : 0 })) })), stock: p.animals.map((_, i) => Math.floor(((p.extra.pr || [])[i] || 0) + 1e-9)), remedios: p.extra.rm || 0, animalDefs: ANIMALS, maxFeedH: MAX_FEED_H,
       lastAd: la && now() - la.ts < 10 * 60e3 ? la : null,
-      ads: { enabled: !!CFG.adsBlockId, enabledAny: !!(CFG.adsBlockId || CFG.monetagZone), blockId: CFG.adsBlockId, monetag: CFG.monetagZone ? { zone: CFG.monetagZone, sdk: CFG.monetagSdk, left: am.left, leftHour: am.leftHour, leftDay: am.leftDay, cooldown: am.cool } : null, adsgram: !!CFG.adsBlockId, reward: Math.round(CFG.adReward * mods().vid), baseReward: CFG.adReward, accelMin: CFG.adAccelMin, left: a.left, leftHour: a.leftHour, leftDay: a.leftDay, cooldown: a.cool },
+      ads: { enabled: adsProviderStatus().adsgram, enabledAny: adsProviderStatus().enabledAny, blockId: adsProviderStatus().adsgram ? CFG.adsBlockId : "", monetag: adsProviderStatus().monetag ? { zone: CFG.monetagZone, sdk: CFG.monetagSdk, left: am.left, leftHour: am.leftHour, leftDay: am.leftDay, cooldown: am.cool } : null, adsgram: adsProviderStatus().adsgram, reward: Math.round(CFG.adReward * mods().vid), baseReward: CFG.adReward, accelMin: CFG.adAccelMin, left: a.left, leftHour: a.leftHour, leftDay: a.leftDay, cooldown: a.cool },
       accel: { stars: CFG.accelStars, hours: RULES.accelHours },
       avisos: !p.extra.noav, aguas: p.extra.ag || 0, ...extraView(p), themes: { defs: THEMES, owned: ["pradera", ...(p.extra.th || [])], active: THEMES.some((t) => t.id === p.extra.ta) ? p.extra.ta : "pradera" }, farmer: fmView(p),
       daily: dailyView(p),
@@ -1441,7 +1446,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         economia: { cosecha: Math.round(todos.reduce((a, r) => a + r.harv, 0)), semillas: Math.round(semillas), stakeadoEnCosecha: Math.round(stakeado), animales },
         stars: { pagos: q("SELECT COUNT(*) n FROM payments").n, total: q("SELECT COALESCE(SUM(stars),0) n FROM payments").n,
           total24h: q("SELECT COALESCE(SUM(stars),0) n FROM payments WHERE created>?", t - 24 * HOUR).n, total7d: q("SELECT COALESCE(SUM(stars),0) n FROM payments WHERE created>?", t - 7 * 24 * HOUR).n },
-        videos: { total: q("SELECT COUNT(*) n FROM ad_log").n, h24: q("SELECT COUNT(*) n FROM ad_log WHERE ts>?", t - 24 * HOUR).n, configurado: !!(CFG.adsBlockId || CFG.monetagZone), adsgram: !!CFG.adsBlockId, monetag: !!CFG.monetagZone },
+        videos: { total: q("SELECT COUNT(*) n FROM ad_log").n, h24: q("SELECT COUNT(*) n FROM ad_log WHERE ts>?", t - 24 * HOUR).n, configurado: adsProviderStatus().enabledAny, adsgram: adsProviderStatus().adsgram, monetag: adsProviderStatus().monetag },
         mgr: { asignado: Number(q("SELECT value FROM mgr_meta WHERE key='allocated_total'")?.value || 0), walletsPendientes: q("SELECT COUNT(*) n FROM mgr_wallets WHERE status='pending'").n, retirosPendientes: q("SELECT COUNT(*) n FROM mgr_withdrawals WHERE status='pending'").n },
       };
     },
@@ -1992,7 +1997,11 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (r === "ranking") { game.estado(id, name); return json(res, 200, game.ranking(id)); }
         if (r === "anuncio/inicio") { // chequea límites y entrega un "ticket" para este video
           const prov = body.prov === "monetag" ? "monetag" : "adsgram";
-          if (prov === "monetag" ? !CFG.monetagZone : !CFG.adsBlockId) throw badReq("Ese proveedor de videos no está configurado");
+          const seguro = adsProviderStatus();
+          if (prov === "monetag" ? !seguro.monetag : !seguro.adsgram) {
+            const e = new Error("Este proveedor no tiene confirmación segura configurada. Las recompensas por video están deshabilitadas temporalmente.");
+            e.status = 503; throw e;
+          }
           const pedido = { tipo: body.tipo, plot: body.plot, prov };
           game.anuncioPermitido(id, name, pedido);
           const ymid = `${id}_${crypto.randomBytes(12).toString("hex")}`;
@@ -2012,15 +2021,14 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           return json(res, 200, { ok: true, orden: [prov], ymid });
         }
         if (r === "anuncio/reclamar") {
-          const prov = body.prov === "monetag" && CFG.monetagZone ? "monetag" : body.prov === "adsgram" && CFG.adsBlockId ? "adsgram" : "";
-          if (prov === "monetag" ? CFG.monetagSecret : CFG.adsSecret) { // el proveedor acredita por su cuenta: solo devolvemos el estado actual
-            return json(res, 200, game.estado(id, name));
+          const seguro = adsProviderStatus();
+          const prov = body.prov === "monetag" && seguro.monetag ? "monetag" : body.prov === "adsgram" && seguro.adsgram ? "adsgram" : "";
+          if (!prov) {
+            const e = new Error("No se puede reclamar una recompensa desde el cliente. Se requiere confirmación segura del proveedor.");
+            e.status = 403; throw e;
           }
-          const t = db.prepare("SELECT * FROM ad_tickets WHERE player_id=? AND prov=? AND status='pending' AND expires>=? ORDER BY created DESC LIMIT 1")
-            .get(id, prov, Date.now());
-          if (!t) { const e = new Error("Primero tenés que ver el video"); e.status = 400; throw e; }
-          if (Date.now() - t.created < CFG.adMinWatchSec * 1000) { const e = new Error("El video no se vio completo"); e.status = 400; throw e; }
-          return json(res, 200, game.acreditarAnuncio(id, name, { tipo: t.tipo, plot: t.plot, prov, ticketId: t.ticket_id }));
+          // La recompensa solo puede acreditarla el callback autenticado del proveedor.
+          return json(res, 200, game.estado(id, name));
         }
         if (r === "acelerar") {
           if (!Number.isInteger(body.plot) || !game.puedeAcelerar(id, body.plot)) { const e = new Error("Ese cultivo no está creciendo"); e.status = 400; throw e; }
