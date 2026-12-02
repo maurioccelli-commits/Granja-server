@@ -233,3 +233,35 @@ test("un proveedor de anuncios solo se habilita con ID de zona y secreto de call
     Object.assign(CFG, saved);
   }
 });
+
+
+test("la API rechaza iniciar y reclamar videos si falta confirmación autenticada", async () => {
+  const db = openDb(":memory:");
+  const game = createGame(db);
+  const saved = {
+    dev: CFG.dev, adsBlockId: CFG.adsBlockId, adsSecret: CFG.adsSecret,
+    monetagZone: CFG.monetagZone, monetagSecret: CFG.monetagSecret,
+  };
+  const server = createServer(db, game);
+  try {
+    CFG.dev = true;
+    CFG.adsBlockId = "adsgram-block";
+    CFG.adsSecret = "";
+    CFG.monetagZone = "monetag-zone";
+    CFG.monetagSecret = "";
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const base = `http://127.0.0.1:${server.address().port}/api/`;
+    const headers = { "content-type": "application/json", "x-dev-user": "713" };
+    const startAdsgram = await fetch(base + "anuncio/inicio", { method: "POST", headers, body: JSON.stringify({ tipo: "semillas", prov: "adsgram" }) });
+    assert.equal(startAdsgram.status, 503);
+    const startMonetag = await fetch(base + "anuncio/inicio", { method: "POST", headers, body: JSON.stringify({ tipo: "semillas", prov: "monetag" }) });
+    assert.equal(startMonetag.status, 503);
+    const claim = await fetch(base + "anuncio/reclamar", { method: "POST", headers, body: JSON.stringify({ prov: "adsgram" }) });
+    assert.equal(claim.status, 403);
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM ad_tickets WHERE player_id=713").get().n, 0);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    Object.assign(CFG, saved);
+    db.close();
+  }
+});
