@@ -3,7 +3,7 @@ import nacl from "tweetnacl";
 import { beginCell, Cell, contractAddress, storeStateInit } from "@ton/core";
 import { WalletContractV4 } from "@ton/ton";
 import { sha256 } from "@ton/crypto";
-import { verifyTonProof } from "./ton-proof.js";
+import { verifyTonProof, isWalletTgStateInit } from "./ton-proof.js";
 import { verifyTestnetWallet } from "./ton-testnet.js";
 import crypto from "node:crypto";
 import { openDb, createGame, createServer, validarTelegram, CFG, CROPS, RULES } from "./server.js";
@@ -334,7 +334,7 @@ try {
       state_init: walletStateInit,
     },
   };
-  const walletClient = (getterKey = signer.publicKey, activeCode = code) => () => ({
+  assert.equal(isWalletTgStateInit(walletInput), true, "el StateInit WalletTg debe reconocerse");\n  assert.equal(isWalletTgStateInit({ ...walletInput, proof: { ...walletInput.proof, state_init: "" } }), false, "un StateInit ausente debe rechazarse");\n  const walletClient = (getterKey = signer.publicKey, activeCode = code) => () => ({
     provider: () => ({
       getState: async () => ({ state: { type: "active", code: activeCode.toBoc() } }),
       get: async (method) => {
