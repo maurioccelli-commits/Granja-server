@@ -977,10 +977,22 @@ async function initTonConnect() {
     tonConnectUI.onStatusChange(async (wallet) => {
       if (!wallet?.account?.address) return;
       if (String(wallet.account.chain) !== "-3") return toast("Conectá una wallet configurada en TON Testnet", true);
-      try { M = await api("ton/wallet", { address: wallet.account.address, chain: String(wallet.account.chain) }); renderMgr(); toast("Wallet Testnet registrada: pendiente de aprobación manual"); }
-      catch (e) { toast(e.message, true); }
+      const item = wallet.connectItems?.tonProof;
+      if (!item || !item.proof) return toast("Esta wallet no entregó TON Proof. Desconectala e intentá con una wallet compatible.", true);
+      try {
+        const proof = { ...item.proof, state_init: wallet.account.walletStateInit };
+        M = await api("ton/wallet", {
+          address: wallet.account.address, network: String(wallet.account.chain),
+          public_key: wallet.account.publicKey, proof
+        });
+        renderMgr(); toast("Titularidad verificada. Tu wallet quedó pendiente de aprobación manual.");
+      } catch (e) { toast(e.message, true); }
     });
   }
+  tonConnectUI.setConnectRequestParameters({ state: "loading" });
+  const challenge = await api("ton/proof/payload", {});
+  tonConnectUI.setConnectRequestParameters({ state: "ready", value: { tonProof: challenge.payload } });
+  if (tonConnectUI.wallet) await tonConnectUI.disconnect();
   await tonConnectUI.openModal();
 }
 $("mgrConnect").onclick = async () => { try { await initTonConnect(); } catch (e) { toast(e.message, true); } };
