@@ -166,43 +166,6 @@
         return ();
     }
 
-    if (op == op::change_admin) {
-        throw_unless(error::not_owner, equal_slices_bits(sender_address, admin_address));
-        next_admin_address = in_msg_body~load_msg_addr();
-        in_msg_body.end_parse();
-        save_data(total_supply, genesis_done, admin_address, next_admin_address, jetton_wallet_code, metadata_uri);
-        return ();
-    }
-
-    if (op == op::claim_admin) {
-        in_msg_body.end_parse();
-        throw_unless(error::not_owner, equal_slices_bits(sender_address, next_admin_address));
-        save_data(total_supply, genesis_done, next_admin_address, address_none(), jetton_wallet_code, metadata_uri);
-        return ();
-    }
-
-    if (op == op::drop_admin) {
-        throw_unless(error::not_owner, equal_slices_bits(sender_address, admin_address));
-        in_msg_body.end_parse();
-        save_data(total_supply, genesis_done, address_none(), address_none(), jetton_wallet_code, metadata_uri);
-        return ();
-    }
-
-    if (op == op::change_metadata_uri) {
-        throw_unless(error::not_owner, equal_slices_bits(sender_address, admin_address));
-        save_data(total_supply, genesis_done, admin_address, next_admin_address, jetton_wallet_code, begin_cell().store_slice(in_msg_body).end_cell());
-        return ();
-    }
-
-    if (op == op::upgrade) {
-        throw_unless(error::not_owner, equal_slices_bits(sender_address, admin_address));
-        (cell new_data, cell new_code) = (in_msg_body~load_ref(), in_msg_body~load_ref());
-        in_msg_body.end_parse();
-        set_data(new_data);
-        set_code(new_code);
-        return ();
-    }
-
     if (op == op::top_up) {
         return (); ;; just accept tons
     }
