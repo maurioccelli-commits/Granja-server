@@ -18,6 +18,9 @@ assert.equal(validarTelegram(ok, "otro:token"), null, "token distinto debe falla
 assert.equal(validarTelegram(ok.replace("42", "43"), TOKEN), null, "dato alterado debe fallar");
 assert.equal(validarTelegram(firmar({ id: 1 }, 1000), TOKEN), null, "datos viejos deben fallar");
 assert.equal(validarTelegram("", TOKEN), null);
+assert.equal(validarTelegram(firmar({ id: 42 }, Math.floor(Date.now() / 1000) + 120), TOKEN), null, "auth_date futuro debe fallar");
+assert.equal(validarTelegram(firmar({ id: "42" }), TOKEN), null, "id de Telegram debe ser entero");
+
 
 // 2. Lógica de juego con reloj controlado
 let t = 1_000_000_000_000;
