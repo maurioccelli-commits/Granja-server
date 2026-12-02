@@ -56,7 +56,7 @@ assert.equal(derivedMaster.toRawString(), master.toRawString(), 'master address 
 const dataSlice = stateInitData.beginParse();
 assert.equal(dataSlice.loadCoins(), 0n, 'initial total supply must be zero before genesis');
 assert.equal(dataSlice.loadBit(), false, 'genesis_done must start false');
-assert.equal(dataSlice.loadAddress().toRawString(), treasury.toRawString(), 'genesis authority must be the treasury');
+assert.equal(dataSlice.loadAddress().toRawString(), treasuryAddress.toRawString(), 'genesis authority must be the treasury');
 assert.equal(dataSlice.loadAddress(), null, 'no continuing administrator may be configured');
 const walletCode = dataSlice.loadRef();
 const metadataCell = dataSlice.loadRef();
@@ -67,7 +67,7 @@ assert.equal(metadataCell.hash().toString('hex'), expectedMetadata.hash().toStri
 const expectedData = beginCell()
   .storeCoins(0n)
   .storeBit(0)
-  .storeAddress(treasury)
+  .storeAddress(treasuryAddress)
   .storeAddress(null)
   .storeRef(walletCode)
   .storeRef(expectedMetadata)
