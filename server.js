@@ -2208,9 +2208,16 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (req.method === "POST" && url.pathname.startsWith("/admin/mgr-wallet/")) {
           const playerId = Number(url.pathname.slice("/admin/mgr-wallet/".length));
           const status = req.headers["x-mgr-wallet-status"];
-          if (!Number.isSafeInteger(playerId) || playerId <= 0 || !["approved", "rejected"].includes(status)) return json(res, 400, { error: "Datos inválidos" });
-          const changed = db.prepare("UPDATE mgr_wallets SET status=?,updated=? WHERE player_id=?").run(status, Date.now(), playerId).changes;
-          return json(res, changed ? 200 : 404, changed ? { ok: true, playerId, status } : { error: "Wallet no encontrada" });
+          const body = await readBody(req);
+          if (!Number.isSafeInteger(playerId) || playerId <= 0 || !["approved", "rejected"].includes(status) || typeof body.address !== "string") {
+            return json(res, 400, { error: "Datos inválidos" });
+          }
+          // El admin confirma la dirección exacta que revisó; una wallet reemplazada mientras tanto no puede quedar aprobada.
+          const changed = db.prepare("UPDATE mgr_wallets SET status=?,updated=? WHERE player_id=? AND address=? AND status='pending'")
+            .run(status, Date.now(), playerId, body.address).changes;
+          return json(res, changed ? 200 : 409, changed
+            ? { ok: true, playerId, status }
+            : { error: "La wallet cambió o ya no está pendiente; actualizá la lista y verificá nuevamente" });
         }
         // Resolver retiros con una transición atómica: solo una acción puede ganar pending -> paid/rejected.
         if (req.method === "POST" && url.pathname.startsWith("/admin/mgr/")) {
