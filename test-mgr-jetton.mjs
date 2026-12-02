@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Blockchain } from '@ton/sandbox';
-import { Cell, beginCell, contractAddress, toNano } from '@ton/core';
+import { Cell, beginCell, contractAddress, internal, toNano } from '@ton/core';
 
 const OP_TOP_UP = 0xd372158c;
 const OP_GENESIS = 0x4d475247;
@@ -144,6 +144,31 @@ state = await master.getJettonData();
 assert.equal(state.totalSupply, SUPPLY, 'genesis issues exactly 1,000,000,000 MGR at 9 decimals');
 assert.equal(state.mintable, false, 'master must remain non-mintable after genesis');
 assert.equal(state.adminAddress, null, 'master must expose no administrator after genesis');
+
+// A forged bounced internal_transfer must not reset the one-time genesis flag or supply.
+const forgedBounceBody = beginCell()
+  .storeUint(0xffffffff, 32) // bounced-message prefix
+  .storeUint(OP_INTERNAL_TRANSFER, 32)
+  .storeUint(0, 64)
+  .storeCoins(SUPPLY)
+  .storeAddress(null)
+  .storeAddress(null)
+  .storeCoins(0n)
+  .storeBit(0)
+  .endCell();
+const forgedBounce = await blockchain.sendMessage(internal({
+  from: attacker.address,
+  to: address,
+  value: toNano('0.1'),
+  bounced: true,
+  body: forgedBounceBody,
+}));
+const forgedBounceTx = forgedBounce.transactions.find((tx) => tx.address.toString() === address.toString());
+assert.ok(forgedBounceTx, 'forged bounce must reach master');
+assert.equal(forgedBounceTx.description.type, 'generic');
+assert.equal(forgedBounceTx.description.aborted, true, 'master must reject a bounce not sent by the treasury Jetton wallet');
+state = await master.getJettonData();
+assert.equal(state.totalSupply, SUPPLY, 'forged bounce must not reduce the fixed supply');
 
 const jettonWalletAddress = await master.getWalletAddress(treasury.address);
 const walletProvider = blockchain.provider(jettonWalletAddress);
