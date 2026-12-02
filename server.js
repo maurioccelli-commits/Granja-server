@@ -1301,7 +1301,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     }); return { ...v, premio }; },
     // ---- Adornos y pack de bienvenida (Stars) ----
     puedeAdorno: (id, did) => { const p = get(id); return !!DECOR.find((x) => x.id === did) && !((p && p.extra.dc) || []).includes(did); },
-    acreditarAdorno: (id, chargeId, stars, did) => { const d = DECOR.find((x) => x.id === did); if (!d || stars !== d.stars) return false; return pagoUnico(id, chargeId, stars, (p) => { const dc = p.extra.dc || (p.extra.dc = []); if (!dc.includes(did)) dc.push(did); }); },
+    acreditarAdorno: (id, chargeId, stars, did) => { const d = DECOR.find((x) => x.id === did); if (!d || stars !== d.stars) return false; return pagoUnico(id, chargeId, stars, (p) => { const dc = p.extra.dc || (p.extra.dc = []); if (dc.includes(did)) return false; dc.push(did); }); },
     puedeBienvenida: (id) => { const p = get(id); return !(p && p.extra.wp); },
     acreditarBienvenida: (id, chargeId, stars) => stars === WELCOME.stars && pagoUnico(id, chargeId, stars, (p) => { if (p.extra.wp) return false; p.extra.wp = 1; darPremio(p, WELCOME); }),
     adminAlertas: () => db.prepare("SELECT a.id, a.ts, a.player_id, a.kind, a.detail, p.name FROM alerts a LEFT JOIN players p ON p.id=a.player_id ORDER BY a.id DESC LIMIT 50").all(),
@@ -1781,7 +1781,7 @@ export function iniciarCodigos(game, enviar = (c) => tg("sendMessage", {
   return vuelta;
 }
 
-export function createServer(db = openDb(), game = createGame(db)) {
+export function createServer(db = openDb(), game = createGame(db), telegram = tg) {
   const json = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
   const readBody = (req) => new Promise((ok, no) => {
     let s = ""; req.on("data", (c) => { s += c; if (s.length > 1e5) { no(new Error("grande")); req.destroy(); } });
@@ -1828,7 +1828,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
           else if (aq) { const q = Number(aq[1]); if (q < 1 || q > 100 || pq.total_amount !== aguaStars(q)) { ok = false; error_message = "El precio cambió, probá de nuevo"; } }
           else if (sm) { const q = sm[2] ? Number(sm[2]) : RULES.packSize; if (Number(sm[1]) >= CROPS.length || q < 1 || q > 1000 || pq.total_amount !== starsSemillas(Number(sm[1]), q)) { ok = false; error_message = "El precio cambió, probá de nuevo"; } }
           else if (pq.invoice_payload !== "semillas10") { ok = false; error_message = "Compra no reconocida"; }
-          await tg("answerPreCheckoutQuery", { pre_checkout_query_id: pq.id, ok, ...(ok ? {} : { error_message }) });
+          await telegram("answerPreCheckoutQuery", { pre_checkout_query_id: pq.id, ok, ...(ok ? {} : { error_message }) });
         }
         const pay = up.message?.successful_payment;
         if (pay && pay.currency === "XTR") {
@@ -1858,15 +1858,19 @@ export function createServer(db = openDb(), game = createGame(db)) {
           else if (pay.invoice_payload === "semillas10") game.acreditarPago(from, charge, pay.total_amount, 0); // facturas viejas
           else if (ac) rejectedPaidBenefit = !game.acelerar(from, Number(ac[1]), charge, pay.total_amount);
           // Si el estado cambió entre el pre-checkout y el cobro, devolver las Stars en vez de registrar un pago sin beneficio.
-          if (rejectedPaidBenefit && !chargeAlreadyRecorded && !db.prepare("SELECT 1 FROM payment_refunds WHERE charge_id=?").get(charge)) {
-            db.prepare("INSERT INTO payment_refunds(charge_id,player_id,stars,status,created) VALUES(?,?,?,'pending',?)").run(charge, from, pay.total_amount, Date.now());
-            try {
-              await tg("refundStarPayment", { user_id: from, telegram_payment_charge_id: charge });
-              db.prepare("UPDATE payment_refunds SET status='refunded' WHERE charge_id=?").run(charge);
-            } catch (refundError) {
-              const detail = String(refundError?.message || refundError).slice(0, 300);
-              db.prepare("UPDATE payment_refunds SET status='failed',detail=? WHERE charge_id=?").run(detail, charge);
-              db.prepare("INSERT INTO alerts(ts,player_id,kind,detail) VALUES(?,?,?,?)").run(Date.now(), from, "stars_refund_failed", `No se pudo devolver el pago ${charge}: ${detail}`);
+          if (rejectedPaidBenefit && !chargeAlreadyRecorded) {
+            // La reserva INSERT OR IGNORE se realiza sin await: solo una entrega del webhook
+            // puede reclamar este charge_id y llamar a Telegram para devolverlo.
+            const reservation = db.prepare("INSERT OR IGNORE INTO payment_refunds(charge_id,player_id,stars,status,created) VALUES(?,?,?,'pending',?)").run(charge, from, pay.total_amount, Date.now());
+            if (reservation.changes === 1) {
+              try {
+                await telegram("refundStarPayment", { user_id: from, telegram_payment_charge_id: charge });
+                db.prepare("UPDATE payment_refunds SET status='refunded',detail='' WHERE charge_id=? AND status='pending'").run(charge);
+              } catch (refundError) {
+                const detail = String(refundError?.message || refundError).slice(0, 300);
+                db.prepare("UPDATE payment_refunds SET status='failed',detail=? WHERE charge_id=? AND status='pending'").run(detail, charge);
+                db.prepare("INSERT INTO alerts(ts,player_id,kind,detail) VALUES(?,?,?,?)").run(Date.now(), from, "stars_refund_failed", `No se pudo devolver el pago ${charge}: ${detail}`);
+              }
             }
           }
         }
