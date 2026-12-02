@@ -8,7 +8,7 @@ const output = JSON.parse(execFileSync(
   { encoding: 'utf8' },
 ));
 
-const treasury = '0QCigPbBdC6DKWyun2v_29Zrh1ye5WdbuAXkTgqsyJXgbx_u';
+const treasury = '0QCSPbzYDiZd-eRY9PHBbJJBNpbLZi8ehpWkyIHCn9moe0wJ';
 const network = '-3';
 const supply = 1_000_000_000n * 1_000_000_000n;
 const master = Address.parse(output.masterAddress);
