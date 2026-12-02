@@ -1,47 +1,53 @@
-# MGR Jetton — fixed-supply contract specification
+# MGR Jetton — fixed-supply contract
 
-Status: implementation specification; no contract has been compiled or deployed yet.
+Status: master and wallet contracts compile; initial-genesis emulator test passes. No on-chain deployment has occurred.
 
 ## Approved token parameters
 
 - Project: Mini Granja (not Seed Farm / Seed Farm Worldchain).
 - Token name: Mini Token.
 - Symbol: MGR.
-- Network for development: TON Testnet only.
-- Maximum initial supply: 1,000,000,000 MGR.
+- Development network: TON Testnet only.
+- Initial supply: 1,000,000,000 MGR.
 - Decimals: 9.
 - Smallest unit: 0.000000001 MGR.
-- Initial treasury / recipient: `0QCigPbBdC6DKWyun2v_29Zrh1ye5WdbuAXkTgqsyJXgbx_u`.
-- Initial issuance in smallest units: `1000000000000000000` (1e18).
-- Distribution: one initial mint to the treasury; future transfers/distributions are manual.
-- No scheduled minting, automatic airdrops, or reward issuance from the contract.
+- Treasury / initial recipient: `0QCigPbBdC6DKWyun2v_29Zrh1ye5WdbuAXkTgqsyJXgbx_u`.
+- Initial supply in smallest units: `1000000000000000000` (1e18).
+- Distribution after genesis: manual transfers from treasury.
+- No automatic minting, scheduled issuance, or airdrops.
 
-## Required contract properties
+## Implementation
 
-1. Implement TON Jetton interoperability (TEP-74) and metadata format (TEP-64).
-2. Wallet transfer, internal transfer, burn notification, excesses, and wallet-address discovery must follow the standard message formats.
-3. The initial supply is issued once to the configured treasury during deployment/initialization.
-4. After initialization, minting is permanently disabled in contract logic. It must not depend only on an administrator promising not to mint.
-5. The deployed master must report `mintable = 0` through `get_jetton_data()`.
-6. No admin-only upgrade path may permit replacing the contract with mintable code.
-7. Metadata must report `name=Mini Token`, `symbol=MGR`, and `decimals=9`. Do not invent an image URL; add it only after a permanent asset URL is chosen.
-8. Backend conversion and withdrawal accounting must use 9-decimal integer units and verify the canonical master address after deployment.
+- `master.fc`: TEP-74 master derived from the TON reference implementation.
+- `jetton-wallet.fc`: standard Jetton wallet implementation and message handling.
+- `genesis` is a project-specific one-time operation. It accepts exactly 1e18 units, only from the treasury recorded in initial contract data, and only sends the full supply to that same treasury.
+- The master stores a `genesis_done` flag. A second genesis operation is rejected.
+- The master getter returns `mintable = false` and no administrator.
+- Administrator transfer, metadata mutation, and code-upgrade handlers were removed from the master.
+- Metadata exposes `name=Mini Token`, `symbol=MGR`, and `decimals=9`. The metadata URI is supplied in initial data; a permanent public JSON asset URL must be selected before deployment.
+- `wrappers/MgrJetton.ts` constructs the initial state and genesis message. It does not contain or request private keys.
 
-## Reference implementation review
+## Verified in GitHub Actions
 
-The TON Core `ton-blockchain/jetton-contract` repository is a useful TEP-74 reference, but its current minter implementation is NOT safe to deploy unchanged for this project: it supports admin minting, admin upgrades, and metadata changes. A production candidate must remove those capabilities or prove they are permanently unreachable, and its getter must return non-mintable.
+The CI workflow:
+1. Runs the existing Mini Granja server tests.
+2. Compiles the MGR master and standard Jetton wallet with TON Blueprint / FunC 0.4.6.
+3. Runs a TON Sandbox test that confirms:
+   - master starts with zero supply;
+   - `get_jetton_data()` reports `mintable=false` and no admin;
+   - genesis issues exactly 1e18 units;
+   - the treasury Jetton wallet actually receives 1e18 units;
+   - a repeated genesis call cannot increase supply.
 
-TON's documentation confirms that `get_jetton_data()` exposes total supply, mintable status, admin address, metadata, and wallet code. The MGR release gate is `mintable = 0`, correct total supply, and successful standard wallet transfer tests.
+Latest verified CI run: https://github.com/maurioccelli-commits/Granja-server/actions/runs/46927557258
 
-## Release gates (all required)
+## Remaining release gates
 
-- Build the master and wallet contracts reproducibly.
-- Run local emulator tests for initial supply, exact 9-decimal precision, transfers, burns, wallet derivation, and rejection of any mint/upgrade/admin mutation attempt.
-- Verify `get_jetton_data()`: initial total supply equals 1e18, `mintable = 0`, metadata correct.
-- Deploy only to TON Testnet after a separate explicit user approval.
-- Verify the deployed master and treasury Jetton wallet on Testnet; send a small test transfer and verify both sides.
-- Do not merge into `main`, change Railway production, or deploy to TON Mainnet without separate explicit approval.
+- Add emulator coverage for standard wallet-to-wallet transfers, burn accounting, and rejected legacy mint/upgrade operations.
+- Review the generated master/wallet code and initialization data before signing.
+- Confirm the final metadata JSON and permanent icon URL.
+- Deploy only to TON Testnet after separate explicit approval.
+- Verify the deployed master, wallet address, supply, decimals, and a small test transfer on Testnet.
+- Do not merge into `main`, deploy Railway production, or deploy TON Mainnet without separate explicit approval.
 
-## Current state
-
-This document records the approved design only. The Testnet wallet address is the public destination address; never request or commit its seed phrase, private key, or wallet export. No signing secret belongs in GitHub, CI logs, or Railway environment variables unless a later reviewed deployment architecture explicitly requires a server signer (the current plan is manual treasury signing).
+Never request or commit the treasury seed phrase, private key, or wallet export. The selected treasury address is public; signing remains manual in the user's wallet.
