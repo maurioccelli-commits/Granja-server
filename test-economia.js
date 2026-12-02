@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openDb, createGame, RULES, CFG, ANIMALS } from "./server.js";
+import { openDb, createGame, createServer, RULES, CFG, ANIMALS } from "./server.js";
 
 const fresh = () => {
   const db = openDb(":memory:");
@@ -177,4 +177,32 @@ test("la base impide abrir dos tickets de anuncio pendientes para el mismo jugad
   assert.throws(() => insert.run("711_two", 711, "agua", null, "monetag", now, now + 600_000),
     /UNIQUE constraint failed/i);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM ad_tickets WHERE player_id=711 AND status='pending'").get().n, 1);
+});
+
+
+test("un postback Monetag repetido responde 200 sin volver a acreditar", async () => {
+  const db = openDb(":memory:");
+  const game = createGame(db);
+  const oldSecret = CFG.monetagSecret;
+  CFG.monetagSecret = "test-monetag-secret";
+  game.estado(712);
+  const ymid = "712_test123";
+  const now = Date.now();
+  db.prepare("INSERT INTO ad_tickets(ticket_id,player_id,tipo,plot,prov,created,expires,status) VALUES(?,?,?,?,?,?,?,'pending')")
+    .run(ymid, 712, "semillas", null, "monetag", now, now + 600_000);
+  const server = createServer(db, game);
+  try {
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const url = `http://127.0.0.1:${server.address().port}/ads/monetag?secret=test-monetag-secret&ymid=${ymid}&reward_event_type=valued`;
+    const first = await fetch(url);
+    const second = await fetch(url);
+    assert.equal(first.status, 200);
+    assert.equal(second.status, 200, "el duplicado debe confirmarse para detener reintentos del proveedor");
+    assert.equal((await second.json()).duplicado, true);
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM ad_log WHERE player_id=712 AND prov='monetag'").get().n, 1);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    CFG.monetagSecret = oldSecret;
+    db.close();
+  }
 });
