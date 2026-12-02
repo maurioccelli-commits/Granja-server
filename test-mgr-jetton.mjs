@@ -104,7 +104,16 @@ const transferBody = beginCell()
   .storeCoins(0n) // no forward TON notification
   .storeBit(0) // empty forward payload
   .endCell();
-const transferResult = await walletProvider.internal(treasury.getSender(), { value: toNano('0.2'), body: transferBody });
+const treasuryJettonWallet = blockchain.openContract({
+  address: jettonWalletAddress,
+  async sendTransfer(provider, via, body) {
+    await provider.internal(via, { value: toNano('0.2'), body });
+  },
+  async sendBurn(provider, via, body) {
+    await provider.internal(via, { value: toNano('0.1'), body });
+  },
+});
+const transferResult = await treasuryJettonWallet.sendTransfer(treasury.getSender(), transferBody);
 console.log('transfer trace', transferResult.transactions.map((tx) => ({ address: tx.address.toString(), aborted: tx.description.type === 'generic' ? tx.description.aborted : null, exitCode: tx.description.type === 'generic' ? tx.description.computePhase.exitCode : null, actionCode: tx.description.type === 'generic' ? tx.description.actionPhase?.resultCode : null })));
 
 const recipientWalletAddress = await master.getWalletAddress(recipient.address);
@@ -123,7 +132,7 @@ const burnBody = beginCell()
   .storeAddress(treasury.address)
   .storeBit(0) // no custom payload
   .endCell();
-await walletProvider.internal(treasury.getSender(), { value: toNano('0.1'), body: burnBody });
+await treasuryJettonWallet.sendBurn(treasury.getSender(), burnBody);
 
 state = await master.getJettonData();
 assert.equal(state.totalSupply, SUPPLY - burnAmount, 'master supply must decrease after a verified burn');
