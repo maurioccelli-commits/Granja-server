@@ -15,7 +15,8 @@ jobs:
         with:
           node-version: "22"
       - run: npm install
-      - name: Pruebas existentes
-        run: npm test
       - name: Regresiones economicas
         run: node --test test-economia.js
+      - name: Pruebas existentes
+        if: always()
+        run: npm test
