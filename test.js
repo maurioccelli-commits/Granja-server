@@ -105,17 +105,29 @@ try {
   assert.equal((await fetch(base + "/telegram/webhook", { method: "POST", body: "{}" })).status, 401);
   assert.equal((await fetch(base + "/")).status, 200);
 
-  // Registro y aprobación de wallet de prueba, luego retiro manual MGR.
+  // TON Proof: rechaza el registro antiguo sin firma y bloquea aprobaciones sin verificación.
   const userHeaders = { "x-init-data": firmar({ id: 99, first_name: "A" }), "content-type": "application/json" };
-  const walletRes = await fetch(base + "/api/ton/wallet", {
+  const legacyWallet = await fetch(base + "/api/ton/wallet", {
     method: "POST", headers: userHeaders, body: JSON.stringify({ address: "A".repeat(48), chain: "-3" }),
   });
-  assert.equal(walletRes.status, 200);
+  assert.equal(legacyWallet.status, 400, "no se permite registrar una wallet solo con su dirección");
+  const challengeRes = await fetch(base + "/api/ton/proof/payload", { method: "POST", headers: userHeaders, body: "{}" });
+  assert.equal(challengeRes.status, 200);
+  const challenge = await challengeRes.json();
+  assert.equal(typeof challenge.payload, "string");
+  assert.equal(challenge.payload.length, 64);
+  const invalidProof = await fetch(base + "/api/ton/wallet", {
+    method: "POST", headers: userHeaders,
+    body: JSON.stringify({ address: "A".repeat(48), network: "-3", proof: { payload: challenge.payload, timestamp: Math.floor(Date.now()/1000), domain: { value: "granja-server-production.up.railway.app", lengthBytes: 38 }, signature: "A".repeat(88), state_init: "invalid" } }),
+  });
+  assert.equal(invalidProof.status, 400, "una firma TON Proof inválida no registra la wallet");
   const adminHeaders = { "x-mgr-admin-secret": "test-admin-secret", "content-type": "application/json" };
-  const approveRes = await fetch(base + "/admin/mgr-wallet/99", {
+  const approveUnverified = await fetch(base + "/admin/mgr-wallet/99", {
     method: "POST", headers: { ...adminHeaders, "x-mgr-wallet-status": "approved" },
   });
-  assert.equal(approveRes.status, 200);
+  assert.equal(approveUnverified.status, 403, "el administrador no puede aprobar wallets sin TON Proof");
+  // Fixture verificada para probar el circuito financiero de retiros sin claves privadas de prueba.
+  httpDb.prepare("INSERT INTO mgr_wallets(player_id,address,network,status,proof_verified,updated) VALUES(99,?,'testnet','approved',1,?)").run("A".repeat(48), Date.now());
   httpDb.prepare("UPDATE players SET mgr_balance=1.25 WHERE id=?").run(99);
 
   const withdrawRes = await fetch(base + "/api/ton/retirar", {
