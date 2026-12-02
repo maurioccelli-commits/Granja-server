@@ -128,6 +128,16 @@ try {
   });
   assert.equal(invalidProof.status, 400, "una firma TON Proof inválida no registra la wallet");
   const adminHeaders = { "x-mgr-admin-secret": "test-admin-secret", "content-type": "application/json" };
+  const adminNoSecret = await fetch(base + "/admin/mgr/pendientes");
+  assert.equal(adminNoSecret.status, 401, "las rutas administrativas MGR rechazan solicitudes sin secreto");
+  const adminWrongSecret = await fetch(base + "/admin/mgr/pendientes", {
+    headers: { "x-mgr-admin-secret": "wrong-secret" },
+  });
+  assert.equal(adminWrongSecret.status, 401, "las rutas administrativas MGR rechazan secretos incorrectos");
+  const adminPending = await fetch(base + "/admin/mgr/pendientes", { headers: adminHeaders });
+  assert.equal(adminPending.status, 200, "el secreto administrativo correcto permite consultar pendientes");
+  const pendingPayload = await adminPending.json();
+  assert.ok(Array.isArray(pendingPayload.wallets) && Array.isArray(pendingPayload.withdrawals));
   const approveUnverified = await fetch(base + "/admin/mgr-wallet/99", {
     method: "POST", headers: { ...adminHeaders, "x-mgr-wallet-status": "approved" },
   });
