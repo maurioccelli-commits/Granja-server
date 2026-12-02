@@ -1004,7 +1004,7 @@ async function initTonConnect() {
   tonConnectUI.setConnectRequestParameters({ state: "loading" });
   const challenge = await api("ton/proof/payload", {});
   tonConnectUI.setConnectRequestParameters({ state: "ready", value: { tonProof: challenge.payload } });
-  if (tonConnectUI.wallet) await tonConnectUI.disconnect();
+  // No desconectar sesiones existentes: TON Connect debe conservar la wallet elegida por el usuario.
   await tonConnectUI.openModal();
 }
 $("mgrConnect").onclick = async () => { try { await initTonConnect(); } catch (e) { toast(e.message, true); } };
