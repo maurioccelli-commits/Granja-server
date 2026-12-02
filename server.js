@@ -1511,9 +1511,8 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       const payload = String(refund.invoice_payload || "");
       let benefit = "";
       act(refund.player_id, "", (p) => {
-        const m = (re) => re.exec(payload);
         let x;
-        if ((x=m(/^sem:(\\d+)(?::(\\d+))?$/.exec(payload) || []))) {
+        if ((x=/^sem:(\\d+)(?::(\\d+))?$/.exec(payload))) {
           const c=Number(x[1]), q=x[2]?Number(x[2]):RULES.packSize;
           if (!Number.isInteger(c)||c<0||c>=N||!Number.isInteger(q)||q<1||q>1000) fail("Factura de semillas no reconocida");
           p.seeds[c]+=q; benefit=`${q} semillas de ${CROPS[c].name}`;
