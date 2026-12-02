@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { Blockchain } from '@ton/sandbox';
-import { Address, beginCell, contractAddress, toNano } from '@ton/core';
-import { compile } from '@ton/blueprint';
+import { Cell, beginCell, contractAddress, toNano } from '@ton/core';
 
 const OP_TOP_UP = 0xd372158c;
 const OP_GENESIS = 0x4d475247;
 const OP_INTERNAL_TRANSFER = 0x178d4519;
 const SUPPLY = 1_000_000_000n * 1_000_000_000n;
 
-const masterCode = await compile('MgrJetton');
-const walletCode = await compile('MgrJettonWallet');
+const masterArtifact = JSON.parse(readFileSync('build/MgrJetton.compiled.json', 'utf8'));
+const walletArtifact = JSON.parse(readFileSync('build/MgrJettonWallet.compiled.json', 'utf8'));
+const masterCode = Cell.fromBoc(Buffer.from(masterArtifact.hex, 'hex'))[0];
+const walletCode = Cell.fromBoc(Buffer.from(walletArtifact.hex, 'hex'))[0];
 const blockchain = await Blockchain.create();
 const treasury = await blockchain.treasury('mgr-treasury');
 
