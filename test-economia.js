@@ -419,7 +419,8 @@ test("la cosecha doble se sortea al sembrar y no vuelve a sortearse con riegos s
   const game = createGame(db, () => clock, rng);
   try {
     game.estado(742);
-    game.sembrar(742, "tester", { plot: 0, crop: 0 });
+    game.adminDar(742, { crop: 9, qty: 1, nota: "semilla para prueba de riego" });
+    game.sembrar(742, "tester", { plot: 0, crop: 9 });
     assert.equal(draws, 2, "solo se sortea doble y enfermedad al sembrar");
     assert.equal(game.estado(742).plots[0].x, false, "la tirada inicial no dio cosecha doble");
 
