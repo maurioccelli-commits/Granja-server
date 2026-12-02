@@ -10,7 +10,8 @@
     "start": "node --no-warnings server.js",
     "test": "node --no-warnings test.js",
     "build:jetton": "blueprint build MgrJetton && blueprint build MgrJettonWallet",
-    "test:jetton": "node --no-warnings test-mgr-jetton.mjs"
+    "test:jetton": "node --no-warnings test-mgr-jetton.mjs",
+    "test:prepare:jetton": "node --no-warnings test-prepare-mgr-testnet.mjs"
   },
   "dependencies": {
     "@ton/core": "^0.63.1",
