@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import nacl from "tweetnacl";
-import { beginCell, storeStateInit } from "@ton/core";
+import { beginCell, Cell, contractAddress, storeStateInit } from "@ton/core";
 import { WalletContractV4 } from "@ton/ton";
 import { sha256 } from "@ton/crypto";
 import { verifyTonProof } from "./ton-proof.js";
@@ -286,6 +286,76 @@ try {
     await new Promise((resolve, reject) => proofServer.close((error) => error ? reject(error) : resolve()));
     proofDb.close();
   }
+}
+
+
+ 
+// 6. TON Proof de Gram Wallet / WalletTg: StateInit ancla y clave de firma actual rotada.
+{
+  const trampolineHash = "9149ae51c1e4689710cebf7830297b16acfbadb363a920a537893e7ffeeca768";
+  const trampolineBoc = "b5ee9c7241010101001a000030ff00209821d7498308b9f240df8085f833d0ed1e20ed53d969427e39";
+  const code = Cell.fromBoc(Buffer.from(trampolineBoc, "hex"))[0];
+  assert.equal(code.hash().toString("hex"), trampolineHash, "el fixture debe coincidir con el trampoline WalletTg oficial");
+
+  const anchor = nacl.sign.keyPair.fromSeed(Buffer.alloc(32, 11));
+  const signer = nacl.sign.keyPair.fromSeed(Buffer.alloc(32, 19));
+  const data = beginCell()
+    .storeUint(0, 8)
+    .storeUint(0, 32)
+    .storeUint(0x7FFF7F11, 32)
+    .storeBuffer(Buffer.from(anchor.publicKey))
+    .endCell();
+  const init = { code, data };
+  const walletAddress = contractAddress(0, init);
+  const walletStateInit = beginCell().store(storeStateInit(init)).endCell().toBoc().toString("base64");
+  const walletDomain = "proof.example.com";
+  const walletPayload = "mgr-gram-wallet-proof-fixture";
+  const walletTimestamp = Math.floor(Date.now() / 1000);
+  const walletDomainBytes = Buffer.from(walletDomain, "utf8");
+  const walletWc = Buffer.alloc(4); walletWc.writeInt32BE(walletAddress.workChain);
+  const walletDomainLength = Buffer.alloc(4); walletDomainLength.writeUInt32LE(walletDomainBytes.length);
+  const walletTs = Buffer.alloc(8); walletTs.writeBigUInt64LE(BigInt(walletTimestamp));
+  const walletMessage = Buffer.concat([
+    Buffer.from("ton-proof-item-v2/"), walletWc, walletAddress.hash,
+    walletDomainLength, walletDomainBytes, walletTs, Buffer.from(walletPayload, "utf8"),
+  ]);
+  const walletDigest = await sha256(Buffer.concat([
+    Buffer.from([0xff, 0xff]), Buffer.from("ton-connect"), await sha256(walletMessage),
+  ]));
+  const walletSignature = nacl.sign.detached(new Uint8Array(walletDigest), signer.secretKey);
+  const walletInput = {
+    address: walletAddress.toString({ bounceable: false, testOnly: true, urlSafe: true }),
+    network: "-3",
+    proof: {
+      timestamp: walletTimestamp,
+      domain: { value: walletDomain, lengthBytes: walletDomainBytes.length },
+      payload: walletPayload,
+      signature: Buffer.from(walletSignature).toString("base64"),
+      state_init: walletStateInit,
+    },
+  };
+  const walletClient = (getterKey = signer.publicKey, activeCode = code) => () => ({
+    provider: () => ({
+      getState: async () => ({ state: { type: "active", code: activeCode.toBoc() } }),
+      get: async (method) => {
+        assert.equal(method, "get_public_key");
+        return { stack: { readBigNumber: () => BigInt("0x" + Buffer.from(getterKey).toString("hex")) } };
+      },
+    }),
+  });
+  assert.equal(await verifyTonProof(walletInput, walletDomain, { clientFactory: walletClient() }), true,
+    "WalletTg debe validar usando la clave de firma actual obtenida on-chain, no la clave ancla del StateInit");
+  assert.equal(await verifyTonProof({ ...walletInput, public_key: Buffer.from(anchor.publicKey).toString("hex") }, walletDomain, { clientFactory: walletClient() }), false,
+    "una clave pública SDK discordante debe rechazarse");
+  assert.equal(await verifyTonProof(walletInput, walletDomain, { clientFactory: walletClient(anchor.publicKey) }), false,
+    "una firma de la clave ancla antigua debe rechazarse tras la rotación");
+  assert.equal(await verifyTonProof(walletInput, walletDomain, { clientFactory: walletClient(signer.publicKey, WalletContractV4.create({ workchain: 0, publicKey: Buffer.alloc(32, 1) }).init.code) }), false,
+    "un código activo que no sea el trampoline WalletTg debe rechazarse");
+
+  const activeCode = code.toBoc().toString("base64");
+  const tgRpc = async () => ({ ok: true, json: async () => ({ ok: true, result: { state: "active", code: activeCode } }) });
+  assert.equal(await verifyTestnetWallet(walletInput, { fetchImpl: tgRpc }), true,
+    "WalletTg activa con trampoline coincidente debe aceptarse en Testnet");
 }
 
 console.log("Todas las pruebas pasaron");
