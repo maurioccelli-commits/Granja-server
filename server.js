@@ -6,7 +6,7 @@ import crypto from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { verifyTonProof, isWalletTgStateInit } from "./ton-proof.js";
-import { verifyTestnetWallet } from "./ton-testnet.js";
+import { inspectTestnetWallet } from "./ton-testnet.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -1888,8 +1888,15 @@ export function createServer(db = openDb(), game = createGame(db)) {
           // WalletTg ya fue comprobada on-chain dentro de verifyTonProof: cuenta activa,
           // trampoline oficial y clave pública actual obtenida mediante get_public_key().
           // Evitamos una segunda consulta RPC que podría dar un estado distinto.
-          const onTestnet = isWalletTgStateInit(body) || await verifyTestnetWallet(body);
-          if (!onTestnet) throw badReq("No se pudo confirmar en TON Testnet que esta wallet esté desplegada con el código presentado. Verificá la red Testnet y volvé a intentar.");
+          const testnetCheck = isWalletTgStateInit(body)
+            ? { ok: true, provider: "TON v4 (validado durante TON Proof)", reason: "WalletTg ya fue validada on-chain durante la verificación de firma." }
+            : await inspectTestnetWallet(body);
+          if (!testnetCheck.ok) {
+            return json(res, 400, {
+              error: "No se pudo confirmar en TON Testnet que esta wallet esté desplegada.",
+              diagnostic: testnetCheck,
+            });
+          }
           db.exec("BEGIN IMMEDIATE");
           try {
             const consumed = db.prepare("DELETE FROM mgr_wallet_challenges WHERE player_id=? AND payload=? AND expires>=?").run(id, challenge.payload, Date.now()).changes;
