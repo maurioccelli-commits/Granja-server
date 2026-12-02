@@ -408,3 +408,30 @@ test("el webhook devuelve Stars por una factura de semillas cobrada con precio i
     assert.equal(h.db.prepare("SELECT COUNT(*) n FROM players WHERE id=707").get().n, 0);
   } finally { await h.close(); }
 });
+
+
+test("la cosecha doble se sortea al sembrar y no vuelve a sortearse con riegos sucesivos", () => {
+  const db = openDb(":memory:");
+  let clock = 1_800_000_000_000;
+  let draws = 0;
+  const values = [0.99, 0.99, 0.01, 0.01, 0.01, 0.01];
+  const rng = () => values[draws++] ?? 0.01;
+  const game = createGame(db, () => clock, rng);
+  try {
+    game.estado(742);
+    game.sembrar(742, "tester", { plot: 0, crop: 0 });
+    assert.equal(draws, 2, "solo se sortea doble y enfermedad al sembrar");
+    assert.equal(game.estado(742).plots[0].x, false, "la tirada inicial no dio cosecha doble");
+
+    game.adminDar(742, { aguas: 4, nota: "prueba de riego" });
+    clock += 13 * 60 * 60 * 1000;
+    assert.doesNotThrow(() => game.regar(742, "tester", { plot: 0, hours: 12, via: "aguas" }));
+    assert.equal(game.estado(742).plots[0].x, false);
+    assert.equal(draws, 2, "el primer riego no debe generar otra oportunidad");
+
+    clock += 12 * 60 * 60 * 1000;
+    assert.doesNotThrow(() => game.regar(742, "tester", { plot: 0, hours: 12, via: "aguas" }));
+    assert.equal(game.estado(742).plots[0].x, false);
+    assert.equal(draws, 2, "los riegos sucesivos no deben acumular probabilidades");
+  } finally { db.close(); }
+});
