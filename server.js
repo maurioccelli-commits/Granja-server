@@ -244,6 +244,10 @@ export function openDb(file = CFG.dbPath) {
       charge_id TEXT PRIMARY KEY,      -- evita acreditar dos veces el mismo pago
       player_id INTEGER NOT NULL, stars INTEGER NOT NULL, created INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS payment_refunds (
+      charge_id TEXT PRIMARY KEY, player_id INTEGER NOT NULL, stars INTEGER NOT NULL,
+      status TEXT NOT NULL, created INTEGER NOT NULL, detail TEXT NOT NULL DEFAULT ''
+    );
     CREATE TABLE IF NOT EXISTS ad_log (
       player_id INTEGER NOT NULL, ts INTEGER NOT NULL
     );
@@ -568,8 +572,16 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     db.exec("BEGIN IMMEDIATE");
     try {
       const ya = db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId);
-      if (!ya) { const p = ensure(id); accrue(p); if (fn(p) !== false) { db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now()); } put(p); }
-      db.exec("COMMIT"); return !ya;
+      let aplicado = false;
+      if (!ya) {
+        const p = ensure(id); accrue(p);
+        if (fn(p) !== false) {
+          db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
+          aplicado = true;
+        }
+        put(p);
+      }
+      db.exec("COMMIT"); return aplicado;
     } catch (e) { db.exec("ROLLBACK"); throw e; }
   };
   const eventosPlots = (p) => {
@@ -1107,15 +1119,25 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       db.exec("BEGIN IMMEDIATE");
       try {
         const ya = db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId);
-        if (!ya && RULES.water[hours]) {
-          db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
-          const p = ensure(id); accrue(p);
-          const n = Math.max(1, Math.floor(stars / RULES.water[hours].stars));
-          const lista = plot === "todas" ? sinAgua(p).slice(0, n) : creciendo(p.plots[plot]) ? [plot] : [];
-          for (const i of lista) regarUna(p, i, hours);
-          put(p);
+        let aplicado = false;
+        const tarifa = RULES.water[hours]?.stars;
+        if (!ya && Number.isInteger(stars) && tarifa > 0) {
+          const n = stars / tarifa;
+          if (Number.isInteger(n) && n >= 1) {
+            const p = ensure(id); accrue(p);
+            const lista = plot === "todas"
+              ? sinAgua(p).slice(0, n)
+              : (n === 1 && Number.isInteger(plot) && creciendo(p.plots[plot]) &&
+                Math.max(0, aguaHasta(p, plot) - now()) + hours * HOUR <= RULES.maxWaterH * HOUR + 1 ? [plot] : []);
+            if (lista.length === n) {
+              for (const i of lista) regarUna(p, i, hours);
+              db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
+              aplicado = true;
+            }
+            put(p);
+          }
         }
-        db.exec("COMMIT"); return !ya;
+        db.exec("COMMIT"); return aplicado;
       } catch (e) { db.exec("ROLLBACK"); throw e; }
     },
     // ---- Video con recompensa ----
@@ -1513,11 +1535,14 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       try {
         const ya = db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId);
         let aplicado = false;
-        if (!ya) {
-          db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
-          const p = get(id); if (p) stepPlots(p);
-          const s = p && p.plots[plot];
-          if (creciendo(s)) { s.rem = Math.max(0, s.rem - RULES.accelHours * HOUR); put(p); aplicado = true; }
+        if (!ya && stars === CFG.accelStars) {
+          const p = get(id); if (p) accrue(p);
+          const s = p && Number.isInteger(plot) ? p.plots[plot] : null;
+          if (creciendo(s)) {
+            s.rem = Math.max(0, s.rem - RULES.accelHours * HOUR);
+            db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
+            put(p); aplicado = true;
+          }
         }
         db.exec("COMMIT"); return aplicado;
       } catch (e) { db.exec("ROLLBACK"); throw e; }
@@ -1798,7 +1823,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
           else if (gr) { if (RULES.farmer.plans[gr[1]] !== pq.total_amount) { ok = false; error_message = "El precio cambió, probá de nuevo"; } }
           else if (ag) { if (pq.total_amount !== RULES.water[ag[1]].stars) { ok = false; error_message = "El precio cambió, probá de nuevo"; } }
           else if (ri) { const n = game.puedeRegar(pq.from.id, ri[2] === "todas" ? "todas" : Number(ri[2]), Number(ri[1])); if (!n || pq.total_amount !== n * RULES.water[ri[1]].stars) { ok = false; error_message = "Cambió el estado de tus parcelas, probá de nuevo"; } }
-          else if (ac) { if (!game.puedeAcelerar(pq.from.id, Number(ac[1]))) { ok = false; error_message = "Ese cultivo ya no está creciendo"; } }
+          else if (ac) { if (pq.total_amount !== CFG.accelStars || !game.puedeAcelerar(pq.from.id, Number(ac[1]))) { ok = false; error_message = "Ese cultivo ya no está creciendo o el precio cambió"; } }
           else if (an) { const q = an[2] ? Number(an[2]) : 1; if (!game.puedeComprarAnimal(pq.from.id, Number(an[1]), q) || pq.total_amount !== ANIMALS[Number(an[1])].stars * q) { ok = false; error_message = "No se puede comprar ese animal"; } }
           else if (aq) { const q = Number(aq[1]); if (q < 1 || q > 100 || pq.total_amount !== aguaStars(q)) { ok = false; error_message = "El precio cambió, probá de nuevo"; } }
           else if (sm) { const q = sm[2] ? Number(sm[2]) : RULES.packSize; if (Number(sm[1]) >= CROPS.length || q < 1 || q > 1000 || pq.total_amount !== starsSemillas(Number(sm[1]), q)) { ok = false; error_message = "El precio cambió, probá de nuevo"; } }
