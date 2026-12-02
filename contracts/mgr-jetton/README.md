@@ -24,7 +24,7 @@ Status: master and wallet contracts compile; emulator tests for genesis, transfe
 - The master stores a `genesis_done` flag. A second genesis operation is rejected.
 - The master getter returns `mintable = false` and no administrator.
 - Administrator transfer, metadata mutation, and code-upgrade handlers were removed from the master.
-- Metadata exposes `name=Mini Token`, `symbol=MGR`, and `decimals=9`. The metadata URI is supplied in initial data; a permanent public JSON asset URL must be selected before deployment.
+- Metadata exposes `name=Mini Token`, `symbol=MGR`, and `decimals=9`. A TEP-64 off-chain JSON file now exists at `public/mgr-token-metadata.json`; its immutable commit-pinned URL is `https://raw.githubusercontent.com/maurioccelli-commits/Granja-server/bd2ed361a72ad7c3bc009eaa728c24e0f52e9752/public/mgr-token-metadata.json`. The JSON points to the existing MGR icon pinned to commit `cd7d3df0c9a89a732b652279e1ff44876921caf2`. This is a public GitHub-hosted candidate, not IPFS/Arweave; confirm hosting choice before Testnet deployment.
 - `wrappers/MgrJetton.ts` constructs the initial state and genesis message. It does not contain or request private keys.
 
 ## Tests and verification status
@@ -46,7 +46,7 @@ Latest CI run, including forged-bounce rejection, server tests, FunC compilation
 - Complete an independent review of bounce handling and wallet/master message validation before deployment.
 - Resolve GHSA-mrhx-c7xc-m3w5 without breaking TON Blueprint or TonClient4, then make the dependency audit blocking again.
 - Review the generated master/wallet code and initialization data before signing.
-- Confirm the final metadata JSON and permanent icon URL.
+- Confirm whether the commit-pinned public GitHub metadata/icon URLs are acceptable or whether immutable decentralized hosting (IPFS/Arweave) is preferred.
 - Deploy only to TON Testnet after separate explicit approval.
 - Verify the deployed master, wallet address, supply, decimals, and a small test transfer on Testnet.
 - Do not merge into `main`, deploy Railway production, or deploy TON Mainnet without separate explicit approval.
