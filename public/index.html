@@ -296,7 +296,10 @@ body.v-quest{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
 .art.sick .sway{filter:hue-rotate(70deg) saturate(.65) brightness(.92);animation:none!important}
 .art{filter:drop-shadow(0 2px 2px #0004)}svg.ani{filter:drop-shadow(0 2px 2px #0004)}
 .plot.dead{outline:2px solid #8a6a3a;filter:grayscale(.8) sepia(.4)}.plot .dd{color:#ffcf9a;font-size:12px;font-weight:700;margin:2px 0}.plot .wt.wilt{color:#ffd27a;font-weight:700}
-.cr.dbl::after{content:'✨';position:absolute;top:-8px;right:-4px;font-size:12px}
+.cr.dbl svg{filter:drop-shadow(0 0 5px #ffd84a) drop-shadow(0 0 2px #fff6b0)}
+.cr.dbl::before,.cr.dbl::after{content:'✨';position:absolute;font-size:15px;pointer-events:none;z-index:2;animation:twinkle 1.4s ease-in-out infinite}
+.cr.dbl::before{top:-16px;left:-6px;animation-delay:.5s;font-size:12px}.cr.dbl::after{top:-12px;right:-6px}
+.cr.dbl .dtag{position:absolute;left:50%;bottom:-13px;transform:translateX(-50%);background:#ffd84a;color:#5a3a00;font-size:9px;font-weight:800;border-radius:6px;padding:0 4px;line-height:13px;white-space:nowrap}
 .plot.sick{outline:2px solid #c9a0ff;filter:saturate(.55)}.plot .sk{color:#e6c8ff;font-size:12px;font-weight:700;margin:2px 0}
 .anicard.sick{outline:2px solid #c9a0ff}.anib.b2{margin-top:6px}.anib.b2 button{background:linear-gradient(#a8dcff,#5aa8e8);color:#0a2a48;box-shadow:0 3px 0 #2b6a9e}.anib.b2 button.cure{background:linear-gradient(#e6c8ff,#b58cff);color:#2a0f4a;box-shadow:0 3px 0 #6b3fb0}
 .seg button.on{background:#2f6a3b;color:#fff;box-shadow:0 2px 0 #0c2a14}
@@ -1122,7 +1125,7 @@ function penUpdate(i, c, L, nowMs) {
   while (P.length > n) P.pop().el.remove();
   P.forEach((cr, k) => {   // cada animal con su propio estado: enfermo y/o producción doble
     const r = (a.an || [])[k] || {}, sk = !!r.en, dbl = !sk && !!r.dx && r.dx > nowMs, okk = a.n > 0 && L.fed && L.wet && !sk;
-    if (cr.ok !== okk || cr.sick !== sk || cr.dbl !== dbl) { cr.ok = okk; cr.sick = sk; cr.dbl = dbl; cr.el.querySelector(".art-in").innerHTML = AART(i, okk); cr.el.classList.toggle("sick", sk); cr.el.classList.toggle("dbl", dbl); if (!okk) cr.el.classList.remove("mv"); }
+    if (cr.ok !== okk || cr.sick !== sk || cr.dbl !== dbl) { cr.ok = okk; cr.sick = sk; cr.dbl = dbl; cr.el.querySelector(".art-in").innerHTML = AART(i, okk); cr.el.classList.toggle("sick", sk); cr.el.classList.toggle("dbl", dbl); { let tg = cr.el.querySelector(".dtag"); if (dbl && !tg) { tg = document.createElement("i"); tg.className = "dtag"; tg.textContent = "x2"; cr.el.appendChild(tg); } else if (!dbl && tg) tg.remove(); } if (!okk) cr.el.classList.remove("mv"); }
   });
   // niveles de comida y agua (24 h = lleno)
   const fp = Math.max(0, Math.min(1, L.fedMs / (S.maxFeedH * HOUR))), wp2 = Math.max(0, Math.min(1, L.waMs / (S.maxFeedH * HOUR)));
@@ -1270,7 +1273,7 @@ function renderFarm() {
     $("adbtnMW").innerHTML = `<span>📺</span>Video +${(S.rules.adWater * MD().vid)} 💧<small>Monetag · quedan ${mo.left}</small>`;
   }
   renderCrops("crops", sel, (id) => { sel = id; render(); },
-    (c) => `${c.hours} h · paga 🌾${num(rw(c))}<br><span class="own ${own(c.id) < 1 ? "zero" : ""}">🌱 ${own(c.id)}</span>`);
+    (c) => `${Math.round(c.hours / MD().grow * 10) / 10} h${MD().grow > 1 ? " ⚡" : ""} · paga 🌾${num(rw(c))}<br><span class="own ${own(c.id) < 1 ? "zero" : ""}">🌱 ${own(c.id)}</span>`);
 
   const secas = sinAguaIdx(now);
   $("bWaterAll").hidden = !secas.length;
@@ -1293,7 +1296,7 @@ function renderFarm() {
       const left = plotLeft(i, now), seco = S.water[i] <= now;
       if (plotDead(i, now)) {
         d.classList.add("dead");
-        d.innerHTML = `<div class="em">${ART(c.id, stageOf(1 - left / (c.hours * HOUR)), true, "dry")}</div><div class="nm">${c.name}</div><div class="dd">🥀 Se secó</div><div class="minis"><button class="mini tir">🗑️ Tirar</button></div>`;
+        d.innerHTML = `<div class="em">${ART(c.id, stageOf(1 - left / plotTot(i)), true, "dry")}</div><div class="nm">${c.name}</div><div class="dd">🥀 Se secó</div><div class="minis"><button class="mini tir">🗑️ Tirar</button></div>`;
         d.querySelector(".tir").onclick = async () => { if (await call("tirar", { plot: i })) toast("Parcela libre: ya podés sembrar de nuevo"); };
       } else if (left <= 0) {
         d.classList.add("ready");
@@ -1304,13 +1307,13 @@ function renderFarm() {
         };
       } else if (plotSick(i, now)) {
         d.classList.add("sick");
-        d.innerHTML = `${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, stageOf(1 - left / (c.hours * HOUR)), true, "sick")}</div><div class="nm">${c.name}</div><div class="sk">🤒 Enferma: no crece</div><div class="tm">${fmt(left)}</div>
+        d.innerHTML = `${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, stageOf(1 - left / plotTot(i)), true, "sick")}</div><div class="nm">${c.name}</div><div class="sk">🤒 Enferma: no crece</div><div class="tm">${fmt(left)}</div>
           <div class="minis"><button class="mini cur">💊 Curar</button></div>`;
         d.querySelector(".cur").onclick = () => curar({ plot: i });
       } else {
         d.classList.add("grow");
-        d.dataset.i = i; d.dataset.total = c.hours * HOUR; d.dataset.c = c.id;
-        d.dataset.stage = stageOf(1 - left / (c.hours * HOUR));
+        d.dataset.i = i; d.dataset.total = plotTot(i); d.dataset.c = c.id;
+        d.dataset.stage = stageOf(1 - left / plotTot(i));
         const agua0 = waterLeft(i, now);
         d.innerHTML = `${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, +d.dataset.stage, true, agua0 > 0 ? "wet" : "dry")}</div><div class="nm">${c.name}</div><div class="tm"></div><div class="wt"></div><div class="bar"><i></i></div>
           <div class="minis"><button class="mini w">💧 Regar</button><button class="mini v">📺 -${a.accelMin} min</button><button class="mini pay p">⚡ -${S.accel.hours} h · ${S.accel.stars} ⭐</button></div>`;
@@ -1342,7 +1345,7 @@ function renderShop() {
     S.crops.forEach((c) => {
       const d = document.createElement("div"); d.className = "shopitem"; d.id = "si" + c.id;
       d.innerHTML = `<div class="si-e">${ART(c.id, 3, false)}</div>
-        <div class="si-m"><b>${c.name}</b><small class="a"></small><small>Semilla 🌾${num(sCost(c, 1))} · paga 🌾${num(rw(c))} en ${c.hours} h</small></div>
+        <div class="si-m"><b>${c.name}</b><small class="a"></small><small class="sinfo"></small></div>
         <div class="si-q"><div class="qrow"><button class="qm">−</button><input class="qi" type="number" inputmode="numeric" min="1" max="1000" step="1" placeholder="Cantidad"><button class="qp">+</button><button class="qx">Máx</button></div>
           <div class="qtot"></div>
           <div class="qbuy"><button class="b1"></button><button class="star"></button></div></div>`;
@@ -1359,6 +1362,7 @@ function renderShop() {
   S.crops.forEach((c) => {
     const d = $("si" + c.id);
     const n = own(c.id); d.querySelector(".a").textContent = `Tenés ${n} semilla${n === 1 ? "" : "s"}`;
+    { const ds = MD().sdisc; d.querySelector(".sinfo").innerHTML = `Semilla ${ds > 0 ? `<s>🌾${num(c.price)}</s> ` : ""}🌾${num(sCost(c, 1))}${ds > 0 ? ` <b style="color:#ffd84a">-${Math.round(ds * 100)}%</b>` : ""} · paga 🌾${num(rw(c))} en ${Math.round(c.hours / MD().grow * 10) / 10} h${MD().grow > 1 ? " ⚡" : ""}`; }
     const q = qtyOf(c.id), tot = q > 0 ? sCost(c, q) : 0, st = q > 0 ? starsDe(c, q) : 0;
     d.querySelector(".qtot").innerHTML = q > 0 ? `${q} semilla${q === 1 ? "" : "s"} · total <b>🌾${num(tot)}</b> o <b>${num(st)} ⭐</b>` : `Elegí cuántas querés (precio por semilla: 🌾${num(sCost(c, 1))} o ${num(starsDe(c, 1))} ⭐)`;
     const b1 = d.querySelector(".b1"), bs = d.querySelector(".star");
@@ -1476,14 +1480,15 @@ function renderShopR() {
   const list = $("shRList");
   if (!list.children.length) {
     const x = document.createElement("div"); x.className = "shopitem"; x.id = "sr";
-    x.innerHTML = `<div class="si-e">💊</div><div class="si-m"><b>Remedios</b><small>Cada uno cura una parcela o un grupo de animales · 🌾${num(R.harv)} c/u · pack de ${R.pack}: ${num(R.packStars)} ⭐ (1 solo: ${num(R.stars)} ⭐)</small></div>`;
+    x.innerHTML = `<div class="si-e">💊</div><div class="si-m"><b>Remedios</b><small class="rtxt"></small></div>`;
     qtyUI(x, {
-      unit: (q) => (q === 1 ? "remedio" : "remedios"), limit: () => 100, harv: (q) => R.harv * q, stars: (q) => Math.floor(q / R.pack) * R.packStars + (q % R.pack) * R.stars,
+      unit: (q) => (q === 1 ? "remedio" : "remedios"), limit: () => 100, harv: (q) => rp(q), stars: (q) => Math.floor(q / R.pack) * R.packStars + (q % R.pack) * R.stars,
       onHarv: (q) => call("remedio/comprar", { qty: q }).then((ok) => { if (ok) toast(`+${q} 💊 al stock`); return !!ok; }),
       onStars: async (q) => { try { openInvoice((await api("remedio/comprar-stars", { qty: q })).link); } catch (e) { toast(e.message, true); } },
     });
     list.appendChild(x);
   }
+  { const dr = MD().rdisc; $("sr").querySelector(".rtxt").innerHTML = `Cada uno cura una planta o un animal · ${dr > 0 ? `<s>🌾${num(R.harv)}</s> ` : ""}🌾${num(rp(1))} c/u${dr > 0 ? ` <b style="color:#ffd84a">-${Math.round(dr * 100)}%</b>` : ""} · pack de ${R.pack}: ${num(R.packStars)} ⭐ (1 solo: ${num(R.stars)} ⭐)`; }
   $("sr").upd();
 }
 function renderShopW() {
@@ -1498,7 +1503,7 @@ function renderShopW() {
   const list = $("shWList");
   if (!list.children.length) {
     const x = document.createElement("div"); x.className = "shopitem"; x.id = "sw";
-    x.innerHTML = `<div class="si-e">💧</div><div class="si-m"><b>Aguas</b><small>Cada agua = 12 h de riego · cada 2 aguas se cobra la tarifa de 24 h (🌾${num(W[24].harv)} o ${W[24].stars * 1} ⭐ por 2)</small></div>`;
+    x.innerHTML = `<div class="si-e">💧</div><div class="si-m"><b>Aguas</b><small class="wtxt"></small></div>`;
     qtyUI(x, {
       unit: (q) => (q === 1 ? "agua" : "aguas"), limit: () => 100, harv: aguaHarv, stars: aguaStars,
       onHarv: (q) => call("agua/comprar", { qty: q }).then((ok) => { if (ok) toast(`+${q} 💧 al stock`); return !!ok; }),
@@ -1506,6 +1511,8 @@ function renderShopW() {
     });
     list.appendChild(x);
   }
+  { const dsc = MD().wdisc > 0 ? ` <b style="color:#ffd84a">· ${Math.round(MD().wdisc * 100)}% de descuento en 🌾</b>` : "", base = W[24].harv * 1;
+    $("sw").querySelector(".wtxt").innerHTML = `Cada agua = 12 h de riego · cada 2 aguas se cobra la tarifa de 24 h (${MD().wdisc > 0 ? `<s>🌾${num(base)}</s> ` : ""}🌾${num(wp(24))} o ${W[24].stars * 1} ⭐ por 2)${dsc}`; }
   $("sw").upd();
 }
 const aguaStars = (q) => Math.floor(q / 2) * S.rules.water[24].stars + (q % 2) * S.rules.water[12].stars;
@@ -1519,21 +1526,23 @@ async function comprarSemilla(crop, qty) {
 }
 
 /* ---- efectos de eventos (el servidor manda S.mods) ---- */
-const MD = () => S.mods || { rew: 1, grow: 1, dbl: 0, wdisc: 0, sdisc: 0, ani: 1, vid: 1 };
+const MD = () => S.mods || { rew: 1, grow: 1, dbl: 0, wdisc: 0, sdisc: 0, rdisc: 0, ani: 1, vid: 1 };
 const rw = (c) => Math.round(c.reward * MD().rew);
 const pago = (c, p) => Math.round(c.reward * (p.x ? 2 : 1) * MD().rew);
 const sCost = (c, q) => Math.ceil(c.price * q * (1 - MD().sdisc) - 1e-9);
-const wp = (h) => Math.ceil(S.rules.water[h].harv * (1 - MD().wdisc) - 1e-9);
+const rp = (n = 1) => Math.ceil(S.rules.remedy.harv * n * (1 - MD().rdisc) - 1e-9);
+const wp = (h, n = 1) => Math.ceil(S.rules.water[h].harv * n * (1 - MD().wdisc) - 1e-9);
 
 /* ---- riego ---- */
 const plotGrow = (i, nowMs) => { const p = S.plots[i]; if (p.en || p.dead) return 0; let g = Math.max(0, Math.min(nowMs, S.water[i]) - S.now); if (p.sk) g = Math.min(g, Math.max(0, p.rem - p.sk)); return g; };
+const plotTot = (i) => S.plots[i].tot || S.crops[S.plots[i].c].hours * HOUR;   // duración real (con eventos/clima)
 const plotLeft = (i, nowMs) => S.plots[i].rem - plotGrow(i, nowMs);
 const plotDead = (i, nowMs) => { const p = S.plots[i]; return !!p && p.rem > 0 && (p.dead || (!p.en && p.die > 0 && nowMs >= p.die && S.water[i] <= nowMs)); };
 const plotSick = (i, nowMs) => { const p = S.plots[i]; return !!p && (p.en || (p.sk && plotLeft(i, nowMs) <= p.sk)); };
 const nSick = (nowMs) => S.plots.filter((_, i) => plotSick(i, nowMs)).length + S.animals.reduce((x, a) => x + (a.sick || 0), 0);
 async function curar(body, n = 1) {
   const via = S.remedios >= n ? "stock" : "harv";
-  if (via === "harv" && S.harv < S.rules.remedy.harv * n) { toast(`Necesitás ${n} remedio${n > 1 ? "s" : ""}: comprá en 🛒 Tienda › 💊`, true); return buzz("heavy"); }
+  if (via === "harv" && S.harv < rp(n)) { toast(`Necesitás ${n} remedio${n > 1 ? "s" : ""}: comprá en 🛒 Tienda › 💊`, true); return buzz("heavy"); }
   if (await call("curar", { ...body, via })) toast("💊 ¡Curado!");
 }
 const waterLeft = (i, nowMs) => Math.max(0, S.water[i] - nowMs);
@@ -1544,7 +1553,7 @@ function abrirRiego(plot) {
   if (!n) return toast("No hay parcelas sin agua", true);
   cerrarRiego();
   const W = S.rules.water, d = document.createElement("div"); d.id = "sheet";
-  const opts = [12, 24].map((h) => `<div class="opt"><button class="btn" data-h="${h}" data-m="harv">💧 ${h} h<br>${num(wp(h) * n)} 🌾</button><button class="btn gold" data-h="${h}" data-m="stars">💧 ${h} h<br>${num(W[h].stars * n)} ⭐</button></div>`).join("");
+  const opts = [12, 24].map((h) => `<div class="opt"><button class="btn" data-h="${h}" data-m="harv">💧 ${h} h<br>${num(wp(h, n))} 🌾</button><button class="btn gold" data-h="${h}" data-m="stars">💧 ${h} h<br>${num(W[h].stars * n)} ⭐</button></div>`).join("");
   const aguaOpt = `<div class="opt"><button class="btn ${S.aguas >= n ? "" : "off"}" data-h="12" data-m="aguas">💧 12 h<br>${n} agua${n === 1 ? "" : "s"}</button><button class="btn ${S.aguas >= 2 * n ? "" : "off"}" data-h="24" data-m="aguas">💧 24 h<br>${2 * n} aguas</button></div>`;
   d.innerHTML = `<div class="in"><h3>💧 ${plot === "todas" ? `Regar ${n} parcela${n === 1 ? "" : "s"} sin agua` : `Regar la parcela ${plot + 1}`}</h3>
     <p>El cultivo solo crece mientras tiene agua. El agua se acumula hasta ${S.rules.maxWaterH} h por parcela. ${n > 1 ? "El precio es por parcela." : ""}</p>${opts}
@@ -1805,7 +1814,20 @@ function render() {
   tick();
 }
 // Cada segundo: cuentas regresivas, barras y semillas del staking, sin redibujar botones ni el campo de texto
+// El tiempo entre videos corre desde que el video terminó y se dio la recompensa (lo cuenta el servidor); acá solo se muestra
+const adCool = (prov) => { const a = prov === "monetag" ? S.ads.monetag : S.ads; if (!a || !a.cooldown) return 0; return Math.max(0, Math.ceil(a.cooldown - (Date.now() + offset - S.now) / 1000)); };
+function tickAds() {
+  [["adbtn", "adsgram"], ["adbtnW", "adsgram"], ["adbtnM", "monetag"], ["adbtnMW", "monetag"], ["shVidS", "adsgram"], ["shVidW", "adsgram"], ["shVidR", "adsgram"], ["shVidSM", "monetag"], ["shVidWM", "monetag"], ["shVidRM", "monetag"]].forEach(([id, prov]) => {
+    const b = $(id); if (!b || b.style.display === "none") return;
+    const c = adCool(prov), sm = b.querySelector("small");
+    if (sm) { if (sm.dataset.o === undefined || (c <= 0 && !sm.dataset.cd)) sm.dataset.o = sm.textContent; if (c > 0) { sm.dataset.cd = 1; sm.textContent = `⏳ próximo video en ${c} s`; } else if (sm.dataset.cd) { delete sm.dataset.cd; sm.textContent = sm.dataset.o; } }
+    else { if (b.dataset.cd && !b.textContent.startsWith("⏳")) delete b.dataset.cd;   // se volvió a dibujar: texto nuevo
+      if (c > 0) { if (!b.dataset.cd) { b.dataset.cd = 1; b.dataset.o = b.textContent; } b.textContent = `⏳ Próximo video en ${c} s`; } else if (b.dataset.cd) { delete b.dataset.cd; b.textContent = b.dataset.o; } }
+    b.classList.toggle("no", c > 0);
+  });
+}
 function tick() {
+  if (S && S.ads) tickAds();
   if (!S) return;
   const now = Date.now() + offset;
   $("seed").textContent = num(totalSeeds());
