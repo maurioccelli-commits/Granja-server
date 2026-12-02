@@ -1001,7 +1001,7 @@ $("mgrQty").oninput = mgrPreview;
 document.querySelectorAll("[data-q]").forEach((b) => b.onclick = () => {
   if (!M) return;
   const c = S.crops[+$("mgrCrop").value || 0];
-  $("mgrQty").value = b.dataset.q === "all" ? M.seeds[c.id] : Math.ceil(M.conversion.minMgr * M.conversion.valuePerToken / c.price - 1e-9);
+  $("mgrQty").value = b.dataset.q === "all" ? M.seeds[c.id] : Math.ceil(M.conversion.minMgr * M.conversion.valuePerToken / c.reward - 1e-9);
   mgrPreview(); buzz("light");
 });
 $("mgrConvert").onclick = async () => {

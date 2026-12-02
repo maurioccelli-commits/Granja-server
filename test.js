@@ -1,4 +1,9 @@
 import assert from "node:assert/strict";
+import nacl from "tweetnacl";
+import { beginCell, storeStateInit } from "@ton/core";
+import { WalletContractV4 } from "@ton/ton";
+import { sha256 } from "@ton/crypto";
+import { verifyTonProof } from "./ton-proof.js";
 import crypto from "node:crypto";
 import { openDb, createGame, createServer, validarTelegram, CFG, CROPS, RULES } from "./server.js";
 
@@ -159,6 +164,108 @@ try {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   httpDb.close();
   CFG.mgrAdminSecret = oldAdminSecret;
+}
+
+
+// 5. TON Proof: firma válida de una wallet Testnet estándar (fixture criptográfico real).
+{
+  const seed = Buffer.alloc(32, 7);
+  const keyPair = nacl.sign.keyPair.fromSeed(seed);
+  const wallet = WalletContractV4.create({ workchain: 0, publicKey: Buffer.from(keyPair.publicKey) });
+  const address = wallet.address.toString({ bounceable: false, testOnly: true, urlSafe: true });
+  const domain = "proof.example.com";
+  const payload = "mgr-ton-proof-valid-fixture";
+  const timestamp = Math.floor(Date.now() / 1000);
+  const stateInit = beginCell().store(storeStateInit(wallet.init)).endCell().toBoc().toString("base64");
+
+  const wc = Buffer.alloc(4); wc.writeInt32BE(wallet.address.workChain);
+  const domainBytes = Buffer.from(domain, "utf8");
+  const domainLength = Buffer.alloc(4); domainLength.writeUInt32LE(domainBytes.length);
+  const ts = Buffer.alloc(8); ts.writeBigUInt64LE(BigInt(timestamp));
+  const message = Buffer.concat([
+    Buffer.from("ton-proof-item-v2/"), wc, wallet.address.hash,
+    domainLength, domainBytes, ts, Buffer.from(payload, "utf8"),
+  ]);
+  const digest = await sha256(Buffer.concat([
+    Buffer.from([0xff, 0xff]), Buffer.from("ton-connect"), await sha256(message),
+  ]));
+  const signature = nacl.sign.detached(new Uint8Array(digest), keyPair.secretKey);
+
+  const validInput = {
+    address,
+    network: "-3",
+    public_key: Buffer.from(keyPair.publicKey).toString("hex"),
+    proof: {
+      timestamp,
+      domain: { value: domain, lengthBytes: domainBytes.length },
+      payload,
+      signature: Buffer.from(signature).toString("base64"),
+      state_init: stateInit,
+    },
+  };
+  assert.equal(await verifyTonProof(validInput, domain), true, "una TON Proof válida de Wallet V4 debe aceptarse");
+  assert.equal(await verifyTonProof({ ...validInput, network: "-239" }, domain), false, "Mainnet debe rechazarse");
+  assert.equal(await verifyTonProof(validInput, "otro.example.com"), false, "un dominio distinto debe rechazarse");
+  assert.equal(await verifyTonProof({
+    ...validInput,
+    proof: { ...validInput.proof, payload: "payload-alterado" },
+  }, domain), false, "un payload alterado debe invalidar la firma");
+  assert.equal(await verifyTonProof({
+    ...validInput,
+    proof: { ...validInput.proof, timestamp: timestamp - 601 },
+  }, domain), false, "una prueba vencida debe rechazarse");
+  assert.equal(await verifyTonProof({
+    ...validInput,
+    public_key: "00".repeat(32),
+  }, domain), false, "una clave pública discordante debe rechazarse");
+
+  // Integración HTTP: desafío real, TON Proof válida, registro y rechazo de replay.
+  const proofDb = openDb(":memory:");
+  const proofGame = createGame(proofDb);
+  const proofServer = createServer(proofDb, proofGame).listen(0);
+  await new Promise((resolve) => proofServer.once("listening", resolve));
+  try {
+    const base = `http://127.0.0.1:${proofServer.address().port}`;
+    const headers = { "x-init-data": firmar({ id: 314, first_name: "TON Proof" }), "content-type": "application/json" };
+    const challengeResponse = await fetch(base + "/api/ton/proof/payload", { method: "POST", headers, body: "{}" });
+    assert.equal(challengeResponse.status, 200);
+    const issued = await challengeResponse.json();
+    const appDomain = "granja-server-production.up.railway.app";
+    const appDomainBytes = Buffer.from(appDomain, "utf8");
+    const appDomainLength = Buffer.alloc(4); appDomainLength.writeUInt32LE(appDomainBytes.length);
+    const proofMessage = Buffer.concat([
+      Buffer.from("ton-proof-item-v2/"), wc, wallet.address.hash,
+      appDomainLength, appDomainBytes, ts, Buffer.from(issued.payload, "utf8"),
+    ]);
+    const proofDigest = await sha256(Buffer.concat([
+      Buffer.from([0xff, 0xff]), Buffer.from("ton-connect"), await sha256(proofMessage),
+    ]));
+    const proofSignature = nacl.sign.detached(new Uint8Array(proofDigest), keyPair.secretKey);
+    const registration = {
+      address,
+      network: "-3",
+      public_key: Buffer.from(keyPair.publicKey).toString("hex"),
+      proof: {
+        timestamp,
+        domain: { value: appDomain, lengthBytes: appDomainBytes.length },
+        payload: issued.payload,
+        signature: Buffer.from(proofSignature).toString("base64"),
+        state_init: stateInit,
+      },
+    };
+    const registered = await fetch(base + "/api/ton/wallet", {
+      method: "POST", headers, body: JSON.stringify(registration),
+    });
+    assert.equal(registered.status, 200, "el endpoint debe aceptar y registrar la wallet con TON Proof válida");
+    assert.equal(proofDb.prepare("SELECT proof_verified FROM mgr_wallets WHERE player_id=314").get().proof_verified, 1);
+    const replay = await fetch(base + "/api/ton/wallet", {
+      method: "POST", headers, body: JSON.stringify(registration),
+    });
+    assert.equal(replay.status, 400, "el desafío TON Proof consumido no puede reutilizarse");
+  } finally {
+    await new Promise((resolve, reject) => proofServer.close((error) => error ? reject(error) : resolve()));
+    proofDb.close();
+  }
 }
 
 console.log("Todas las pruebas pasaron");
