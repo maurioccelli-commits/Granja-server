@@ -57,7 +57,7 @@ assert.equal(g.estado(7).seed, antes + 10);
 
 // 4. HTTP: sin firma -> 401; con firma válida -> 200
 process.env.BOT_TOKEN = TOKEN;
-const { CFG } = await import("./server.js");
+const { CFG, CROPS } = await import("./server.js");
 CFG.botToken = TOKEN;
 const srv = createServer(openDb(":memory:")).listen(0);
 await new Promise((r) => srv.once("listening", r));
@@ -71,7 +71,6 @@ assert.equal((await fetch(base + "/../server.js")).status, 404, "no sale de /pub
 assert.equal((await fetch(base + "/")).status, 200);
 srv.close();
 // 5. Mini Token MGR: conversión basada en el valor de cosecha (reward)
-const { CFG, CROPS } = await import("./server.js");
 const oldMgrValue = CFG.mgrValuePerToken;
 const oldMgrMin = CFG.mgrMinConvert;
 CFG.mgrValuePerToken = 120000;
