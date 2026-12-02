@@ -357,18 +357,27 @@ export function openDb(file = CFG.dbPath) {
 
 // ---- Validación de Telegram initData ----
 export function validarTelegram(initData, botToken, maxAgeSec = 86400) {
-  if (!initData || !botToken) return null;
+  if (!initData || !botToken || !Number.isFinite(maxAgeSec) || maxAgeSec <= 0) return null;
   const params = new URLSearchParams(initData);
   const hash = params.get("hash");
-  if (!hash) return null;
+  if (!hash || !/^[a-f0-9]{64}$/i.test(hash)) return null;
+  const authDateRaw = params.get("auth_date");
+  if (!authDateRaw || !/^\\d+$/.test(authDateRaw)) return null;
+  const authDate = Number(authDateRaw);
+  const now = Date.now() / 1000;
+  // Rechaza fechas futuras (con 30 s de tolerancia por diferencias de reloj)
+  // y datos demasiado antiguos para limitar la reutilización de initData.
+  if (!Number.isSafeInteger(authDate) || authDate > now + 30 || now - authDate > maxAgeSec) return null;
   params.delete("hash");
-  const texto = [...params.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}=${v}`).join("\n");
+  const texto = [...params.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${k}=${v}`).join("\n");
   const clave = crypto.createHmac("sha256", "WebAppData").update(botToken).digest();
   const firma = crypto.createHmac("sha256", clave).update(texto).digest("hex");
   const a = Buffer.from(firma, "hex"), b = Buffer.from(hash, "hex");
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
-  if (Date.now() / 1000 - Number(params.get("auth_date")) > maxAgeSec) return null;
-  try { return JSON.parse(params.get("user")); } catch { return null; }
+  try {
+    const user = JSON.parse(params.get("user") || "null");
+    return user && Number.isSafeInteger(user.id) && user.id > 0 ? user : null;
+  } catch { return null; }
 }
 
 // ---- Lógica de juego ----
