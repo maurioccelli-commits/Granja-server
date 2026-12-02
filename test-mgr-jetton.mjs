@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Blockchain, internal } from '@ton/sandbox';
-import { Cell, beginCell, contractAddress, toNano } from '@ton/core';
+import { Cell, beginCell, contractAddress, toNano, Dictionary } from '@ton/core';
+import { createHash } from 'node:crypto';
 
 const OP_TOP_UP = 0xd372158c;
 const OP_GENESIS = 0x4d475247;
@@ -9,6 +10,7 @@ const OP_TRANSFER = 0xf8a7ea5;
 const OP_BURN = 0x595f07bc;
 const OP_INTERNAL_TRANSFER = 0x178d4519;
 const SUPPLY = 1_000_000_000n * 1_000_000_000n;
+const METADATA_URI = 'https://arweave.net/ouHQJ3pceFla9-Stzoa-44uI3TbKbtrs0Gw9TUHSSCU';
 
 const masterArtifact = JSON.parse(readFileSync('build/MgrJetton.compiled.json', 'utf8'));
 const walletArtifact = JSON.parse(readFileSync('build/MgrJettonWallet.compiled.json', 'utf8'));
@@ -17,7 +19,7 @@ const walletCode = Cell.fromBoc(Buffer.from(walletArtifact.hex, 'hex'))[0];
 const blockchain = await Blockchain.create();
 const treasury = await blockchain.treasury('mgr-treasury');
 
-const metadata = beginCell().storeStringRefTail('https://example.invalid/mgr/metadata.json').endCell();
+const metadata = beginCell().storeStringRefTail(METADATA_URI).endCell();
 const data = beginCell()
   .storeCoins(0n)
   .storeBit(0)
@@ -75,6 +77,7 @@ const master = blockchain.openContract({
       totalSupply: result.stack.readBigNumber(),
       mintable: result.stack.readBoolean(),
       adminAddress: result.stack.readAddressOpt(),
+      content: result.stack.readCell(),
     };
   },
   async getWalletAddress(provider, owner) {
@@ -91,6 +94,28 @@ let state = await master.getJettonData();
 assert.equal(state.totalSupply, 0n, 'supply starts at zero before genesis');
 assert.equal(state.mintable, false, 'master must report mintable=false before genesis');
 assert.equal(state.adminAddress, null, 'no continuing admin is exposed');
+
+// The master getter must expose TEP-64 on-chain content pointing to the
+// permanent Arweave JSON, rather than a placeholder or mutable hosting URL.
+const contentSlice = state.content.beginParse();
+assert.equal(contentSlice.loadUint(8), 0, 'TEP-64 on-chain content must use the 0x00 prefix');
+const metadataDictionary = contentSlice.loadDictDirect(
+  Dictionary.Keys.Buffer(32),
+  Dictionary.Values.Cell(),
+);
+const uriKey = createHash('sha256').update('uri').digest();
+const uriValueCell = metadataDictionary.get(uriKey);
+assert.ok(uriValueCell, 'TEP-64 metadata must contain a uri entry');
+function readSnake(cell) {
+  const slice = cell.beginParse();
+  const bytes = slice.loadBuffer(Math.floor(slice.remainingBits / 8));
+  const next = slice.remainingRefs > 0 ? slice.loadRef() : null;
+  return next ? Buffer.concat([bytes, readSnake(next)]) : bytes;
+}
+const uriValueSlice = uriValueCell.beginParse();
+assert.equal(uriValueSlice.loadUint(8), 0, 'TEP-64 uri value must use snake-data prefix');
+const storedMetadataUri = readSnake(beginCell().storeSlice(uriValueSlice).endCell());
+assert.equal(storedMetadataUri.toString('utf8'), METADATA_URI, 'master metadata URI must equal the permanent Arweave JSON URL');
 
 // Unauthorized genesis must leave supply untouched.
 const attacker = await blockchain.treasury('mgr-attacker');
