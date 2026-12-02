@@ -334,7 +334,9 @@ try {
       state_init: walletStateInit,
     },
   };
-  assert.equal(isWalletTgStateInit(walletInput), true, "el StateInit WalletTg debe reconocerse");\n  assert.equal(isWalletTgStateInit({ ...walletInput, proof: { ...walletInput.proof, state_init: "" } }), false, "un StateInit ausente debe rechazarse");\n  const walletClient = (getterKey = signer.publicKey, activeCode = code) => () => ({
+  assert.equal(isWalletTgStateInit(walletInput), true, "el StateInit WalletTg debe reconocerse");
+  assert.equal(isWalletTgStateInit({ ...walletInput, proof: { ...walletInput.proof, state_init: "" } }), false, "un StateInit ausente debe rechazarse");
+  const walletClient = (getterKey = signer.publicKey, activeCode = code) => () => ({
     provider: () => ({
       getState: async () => ({ state: { type: "active", code: activeCode.toBoc() } }),
       get: async (method) => {
