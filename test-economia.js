@@ -423,3 +423,35 @@ test("marcar como pagado exige que exista el asiento de solicitud y no deja una 
     assert.equal(h.db.prepare("SELECT status FROM mgr_withdrawals WHERE id=?").get("mgr_missing_ledger").status, "pending");
   } finally { await h.close(); }
 });
+
+
+test("la aprobación administrativa solo afecta la dirección exacta que se revisó", async () => {
+  const db = openDb(":memory:");
+  const game = createGame(db);
+  const playerId = 731;
+  game.estado(playerId, "Wallet test");
+  const oldAddress = "A".repeat(48), newAddress = "B".repeat(48);
+  db.prepare("INSERT INTO mgr_wallets(player_id,address,network,status,updated) VALUES(?,?,'testnet','pending',?)")
+    .run(playerId, oldAddress, Date.now());
+  const savedSecret = CFG.mgrAdminSecret;
+  CFG.mgrAdminSecret = "test-mgr-admin-secret";
+  const server = createServer(db, game);
+  try {
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    // El jugador reemplaza la wallet después de que el administrador cargó la lista.
+    db.prepare("UPDATE mgr_wallets SET address=?,status='pending' WHERE player_id=?").run(newAddress, playerId);
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/admin/mgr-wallet/${playerId}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-mgr-admin-secret": "test-mgr-admin-secret", "x-mgr-wallet-status": "approved" },
+      body: JSON.stringify({ address: oldAddress }),
+    });
+    assert.equal(response.status, 409);
+    const wallet = db.prepare("SELECT address,status FROM mgr_wallets WHERE player_id=?").get(playerId);
+    assert.equal(wallet.address, newAddress);
+    assert.equal(wallet.status, "pending");
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    CFG.mgrAdminSecret = savedSecret;
+    db.close();
+  }
+});
