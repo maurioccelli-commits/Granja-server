@@ -36,8 +36,9 @@ export const CFG = {
   adsSecret: ENV.ADS_SECRET || "",          // si está, las semillas las acredita el aviso del proveedor
   adReward: Number(ENV.AD_REWARD || 2),     // semillas por video
   adAccelMin: Number(ENV.AD_ACCEL_MINUTES || 30), // minutos que adelanta un video a una parcela
-  adHourlyLimit: Number(ENV.AD_HOURLY_LIMIT || 30), // videos por hora por jugador
+  adHourlyLimit: Number(ENV.AD_HOURLY_LIMIT || 40), // videos de Adsgram por hora por jugador
   adDailyLimit: Number(ENV.AD_DAILY_LIMIT || 100),  // videos por día por jugador
+  monetagHourlyLimit: 40, monetagDailyLimit: 100, // Monetag tiene sus propios límites (fijos en código)
   adCooldownSec: 30, // segundos entre videos (fijo en código)
   adMinWatchSec: Number(ENV.AD_MIN_WATCH || 10),
   // Acelerador pagado
@@ -247,6 +248,7 @@ export function openDb(file = CFG.dbPath) {
     );
     CREATE INDEX IF NOT EXISTS ad_log_player ON ad_log(player_id, ts);
   `);
+  try { db.exec("ALTER TABLE ad_log ADD COLUMN prov TEXT"); } catch {}   // de qué proveedor fue cada video (adsgram / monetag)
   // Migraciones para bases ya creadas
   for (const col of ["stake_earned REAL NOT NULL DEFAULT 0", "seeds TEXT", "stakes TEXT", "earned TEXT", "collect_t INTEGER NOT NULL DEFAULT 0", "animals TEXT", "collects TEXT", "extra TEXT", "banned INTEGER NOT NULL DEFAULT 0", "nt_at INTEGER NOT NULL DEFAULT 0"]) {
     try { db.exec(`ALTER TABLE players ADD COLUMN ${col}`); } catch { /* ya existe */ }
@@ -749,16 +751,18 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     }
     return get(id);
   };
-  const adState = (id) => {
-    const d = db.prepare("SELECT COUNT(*) n, MAX(ts) last FROM ad_log WHERE player_id=? AND ts>?").get(id, now() - 24 * HOUR);
-    const h = db.prepare("SELECT COUNT(*) n FROM ad_log WHERE player_id=? AND ts>?").get(id, now() - HOUR);
-    const leftDay = Math.max(0, CFG.adDailyLimit - d.n);
-    const leftHour = Math.max(0, CFG.adHourlyLimit - h.n);
+  // cada proveedor tiene sus propios contadores y límites
+  const adState = (id, prov = "adsgram") => {
+    const mon = prov === "monetag", f = mon ? "prov='monetag'" : "(prov IS NULL OR prov!='monetag')";
+    const d = db.prepare(`SELECT COUNT(*) n, MAX(ts) last FROM ad_log WHERE player_id=? AND ts>? AND ${f}`).get(id, now() - 24 * HOUR);
+    const h = db.prepare(`SELECT COUNT(*) n FROM ad_log WHERE player_id=? AND ts>? AND ${f}`).get(id, now() - HOUR);
+    const leftDay = Math.max(0, (mon ? CFG.monetagDailyLimit : CFG.adDailyLimit) - d.n);
+    const leftHour = Math.max(0, (mon ? CFG.monetagHourlyLimit : CFG.adHourlyLimit) - h.n);
     const cool = d.last ? Math.max(0, Math.ceil((d.last + CFG.adCooldownSec * 1000 - now()) / 1000)) : 0;
     return { leftDay, leftHour, left: Math.min(leftDay, leftHour), cool };
   };
-  const adCheck = (id) => {
-    const a = adState(id);
+  const adCheck = (id, prov) => {
+    const a = adState(id, prov);
     if (a.leftDay <= 0) fail("Llegaste al límite de videos de hoy");
     if (a.leftHour <= 0) fail("Llegaste al límite de videos por hora, probá más tarde");
     if (a.cool > 0) fail(`Esperá ${a.cool} s para ver otro video`);
@@ -843,7 +847,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     return { quests: q, reward: QUEST_REWARD, bonus: QUEST_BONUS, bonusClaimed: !!p.extra.bc, bonusReady: q.length > 0 && q.every((x) => x.claimed) && !p.extra.bc, endsIn: (dayOf(now()) + 1) * 24 * HOUR + TZ_OFFSET - now() };
   };
   const view = (p) => {
-    const a = adState(p.id);
+    const a = adState(p.id), am = adState(p.id, "monetag");
     const la = lastAd.get(p.id);
     return {
       harv: Math.floor(p.harv), now: now(), rules: RULES, crops: CROPS, plots: p.plots.map((s, i) => s && { c: s.c, rem: s.rem, x: !!s.x, en: !!s.en, sk: s.sk || 0, dead: !!s.dead, die: s.rem > 0 && !s.dead ? Math.max(aguaHasta(p, i), s.sa || 0) + RULES.dryH * HOUR : 0 }), water: p.plots.map((_, i) => aguaHasta(p, i)),
@@ -851,7 +855,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       stakes: p.stakes, earned: p.earned.map(r4), stakeT: p.stake_t, collects: p.collects, stakeCd: CFG.stakeCooldownH * HOUR,
       animals: p.animals.map((a) => ({ n: a.n, fu: a.fu, pt: a.pt, st: r4(a.st), wa: a.wa || 0, sick: enfermos(a), die: (a.an || []).filter((r) => r.en).reduce((m, r) => Math.min(m, r.en + RULES.sickDieH * HOUR), Infinity) === Infinity ? 0 : (a.an || []).filter((r) => r.en).reduce((m, r) => Math.min(m, r.en + RULES.sickDieH * HOUR), Infinity), dbl: (a.an || []).filter((r) => r.dx && r.dx > now() && !r.en).length, an: (a.an || []).map((r) => ({ en: r.en || 0, dx: r.dx && r.dx > now() ? r.dx : 0 })) })), stock: p.animals.map((_, i) => Math.floor(((p.extra.pr || [])[i] || 0) + 1e-9)), remedios: p.extra.rm || 0, animalDefs: ANIMALS, maxFeedH: MAX_FEED_H,
       lastAd: la && now() - la.ts < 10 * 60e3 ? la : null,
-      ads: { enabled: !!(CFG.adsBlockId || CFG.monetagZone), blockId: CFG.adsBlockId, monetag: CFG.monetagZone ? { zone: CFG.monetagZone, sdk: CFG.monetagSdk } : null, reward: Math.round(CFG.adReward * mods().vid), accelMin: CFG.adAccelMin, left: a.left, leftHour: a.leftHour, leftDay: a.leftDay, cooldown: a.cool },
+      ads: { enabled: !!CFG.adsBlockId, enabledAny: !!(CFG.adsBlockId || CFG.monetagZone), blockId: CFG.adsBlockId, monetag: CFG.monetagZone ? { zone: CFG.monetagZone, sdk: CFG.monetagSdk, left: am.left, leftHour: am.leftHour, leftDay: am.leftDay, cooldown: am.cool } : null, adsgram: !!CFG.adsBlockId, reward: Math.round(CFG.adReward * mods().vid), accelMin: CFG.adAccelMin, left: a.left, leftHour: a.leftHour, leftDay: a.leftDay, cooldown: a.cool },
       accel: { stars: CFG.accelStars, hours: RULES.accelHours },
       avisos: !p.extra.noav, aguas: p.extra.ag || 0, ...extraView(p), themes: { defs: THEMES, owned: ["pradera", ...(p.extra.th || [])], active: THEMES.some((t) => t.id === p.extra.ta) ? p.extra.ta : "pradera" }, farmer: fmView(p),
       daily: dailyView(p),
@@ -1105,9 +1109,9 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     },
     // ---- Video con recompensa ----
     // Revisa límites (y que la parcela esté creciendo si el video es para acelerar), sin acreditar
-    anuncioPermitido: (id, name, { tipo, plot } = {}) => act(id, name, (p) => {
+    anuncioPermitido: (id, name, { tipo, plot, prov } = {}) => act(id, name, (p) => {
       if (tipo !== "semillas" && tipo !== "acelerar" && tipo !== "agua" && tipo !== "remedio") fail("Tipo de video inválido");
-      adCheck(id);
+      adCheck(id, prov);
       if (tipo === "acelerar") {
         const sl = Number.isInteger(plot) ? p.plots[plot] : null;
         if (!creciendo(sl)) fail("Esa parcela no tiene un cultivo creciendo");
@@ -1116,7 +1120,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     // Entrega la recompensa: "semillas" (AD_REWARD de una planta al azar) o "acelerar" (-AD_ACCEL_MINUTES a una parcela)
     ultimoProveedor: (id) => { const p = get(id); return (p && p.extra.vp) || ""; },
     acreditarAnuncio: (id, name, { tipo, plot, prov } = {}) => act(id, name, (p) => {
-      adCheck(id);
+      adCheck(id, prov);
       if (prov) p.extra.vp = prov;   // para alternar Adsgram / Monetag
       if (tipo === "semillas") {
         const c = elegirPlantaVideo(rng());
@@ -1136,8 +1140,8 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         if (!creciendo(sl)) fail("Esa parcela ya no tiene un cultivo creciendo");
         sl.rem = Math.max(0, sl.rem - CFG.adAccelMin * 60e3); if (sl.sk && sl.rem <= sl.sk) delete sl.sk;
       } else fail("Tipo de video inválido");
-      db.prepare("INSERT INTO ad_log VALUES (?,?)").run(id, now()); track(p, "video");
-      { const n = db.prepare("SELECT COUNT(*) n FROM ad_log WHERE player_id=? AND ts>?").get(id, now() - 24 * HOUR).n; if (n >= Math.floor(CFG.adDailyLimit * 0.9)) alerta(id, "videos", `${n} videos en 24 h (límite ${CFG.adDailyLimit})`); }
+      db.prepare("INSERT INTO ad_log (player_id, ts, prov) VALUES (?,?,?)").run(id, now(), prov === "monetag" ? "monetag" : "adsgram"); track(p, "video");
+      { const lim = prov === "monetag" ? CFG.monetagDailyLimit : CFG.adDailyLimit, n = db.prepare("SELECT COUNT(*) n FROM ad_log WHERE player_id=? AND ts>? AND " + (prov === "monetag" ? "prov='monetag'" : "(prov IS NULL OR prov!='monetag')")).get(id, now() - 24 * HOUR).n; if (n >= Math.floor(lim * 0.9)) alerta(id, "videos", `${n} videos ${prov === "monetag" ? "de Monetag" : "de Adsgram"} en 24 h (límite ${lim})`); }
     }),
     // Jugadores a los que hay que avisar ahora. Se marca como avisado antes de enviar (si falla el envío, no se repite)
     avisosPendientes: () => {
@@ -1829,6 +1833,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
         const tk = tickets.get(uid);
         if (!tk || Date.now() - tk.ts > 10 * 60e3) return json(res, 400, { error: "sin solicitud de video pendiente" });
         tickets.delete(uid);
+        if (tk.prov === "monetag") return json(res, 400, { error: "el video pedido era de otro proveedor" });
         game.acreditarAnuncio(uid, "", { ...tk, prov: "adsgram" });
         return json(res, 200, { ok: true });
       }
@@ -1843,6 +1848,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
         const uid = Number(ym[1]), tk = tickets.get(uid);
         if (!tk || tk.ymid !== url.searchParams.get("ymid") || Date.now() - tk.ts > 10 * 60e3) return json(res, 400, { error: "sin solicitud de video pendiente" });
         tickets.delete(uid);
+        if (tk.prov !== "monetag") return json(res, 400, { error: "el video pedido era de otro proveedor" });
         game.acreditarAnuncio(uid, "", { ...tk, prov: "monetag" });
         return json(res, 200, { ok: true });
       }
@@ -1899,14 +1905,13 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (r === "ranking/premio") return json(res, 200, game.cobrarPremioSemana(id, name));
         if (r === "ranking") { game.estado(id, name); return json(res, 200, game.ranking(id)); }
         if (r === "anuncio/inicio") { // chequea límites y entrega un "ticket" para este video
-          const pedido = { tipo: body.tipo, plot: body.plot };
+          const prov = body.prov === "monetag" ? "monetag" : "adsgram";
+          if (prov === "monetag" ? !CFG.monetagZone : !CFG.adsBlockId) throw badReq("Ese proveedor de videos no está configurado");
+          const pedido = { tipo: body.tipo, plot: body.plot, prov };
           game.anuncioPermitido(id, name, pedido);
           const ymid = `${id}_${crypto.randomBytes(6).toString("hex")}`;
           tickets.set(id, { ...pedido, ts: Date.now(), ymid });
-          // se alterna: si el último video fue de uno, ahora toca el otro (el que no tenga videos pasa al siguiente en el navegador)
-          const provs = [CFG.adsBlockId && "adsgram", CFG.monetagZone && "monetag"].filter(Boolean), ult = game.ultimoProveedor(id);
-          const orden = provs.length === 2 && ult === "adsgram" ? ["monetag", "adsgram"] : provs;
-          return json(res, 200, { ok: true, orden, ymid });
+          return json(res, 200, { ok: true, orden: [prov], ymid });
         }
         if (r === "anuncio/reclamar") {
           const prov = body.prov === "monetag" && CFG.monetagZone ? "monetag" : body.prov === "adsgram" && CFG.adsBlockId ? "adsgram" : "";
