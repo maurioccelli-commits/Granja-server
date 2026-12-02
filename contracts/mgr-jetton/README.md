@@ -29,17 +29,22 @@ Status: master and wallet contracts compile; emulator tests for genesis, transfe
 
 ## Tests and verification status
 
-The last successful GitHub Actions run (`46928148073`) verified the positive flow: server tests, contract compilation, initial supply, treasury wallet allocation, TEP-74 transfer, burn, and replay protection. That run predates the newest negative-test additions, so it does not certify the current branch head.
+The successful GitHub Actions run `46930624945` (commit `ef28cd3`) verified server tests, contract compilation, initial supply, treasury wallet allocation, TEP-74 transfer, burn, and replay protection. A subsequent CI change adds an npm audit step; the audit currently reports the Zod high-severity advisory through `@ton/ton` and `@ton/blueprint`. The audit is non-blocking so functional tests still execute, but the dependency finding remains an open security gate.
 
 Negative tests for unauthorized/malformed messages and forged bounced messages were attempted but temporarily removed from the active test file because the TON Sandbox message-injection path was not behaving as expected. The master contract still contains the strengthened bounce-authentication checks, but that specific branch is not yet covered by a passing sandbox test.
 
-CI workflow: server tests, master/wallet compilation with TON Blueprint / FunC 0.4.6, then TON Sandbox tests.
+CI workflow: install dependencies, report high-severity npm audit findings, run server tests, compile master/wallet with TON Blueprint / FunC 0.4.6, then run TON Sandbox tests.
+
+### Dependency advisory
+
+`npm audit` currently reports GHSA-mrhx-c7xc-m3w5 (Zod resource-exhaustion advisory) as high severity through the `@ton/ton` dependency tree. The upstream `@ton/ton` package declares Zod 3 (`^3.21.4`), while the advisory fix is Zod 4.6.6+. A blind override to Zod 4 is not safe: TON's `TonClient4` source uses the Zod 3 single-argument `z.record()` form. The app/contract test workflow therefore records the audit failure but continues functional tests. Remediation requires a compatible upstream TON release or a separately tested patch to its Zod usage; do not claim this advisory is fixed.
 
 Last successful positive-flow CI run: https://github.com/maurioccelli-commits/Granja-server/actions/runs/46928148073
 
 ## Remaining release gates
 
-- Obtain a successful CI run for the current branch head, including the new negative tests and forged-bounce test.
+- Rebuild negative tests for unauthorized/malformed messages and forged bounced messages using a valid TON Sandbox message-injection path.
+- Resolve GHSA-mrhx-c7xc-m3w5 without breaking TON Blueprint or TonClient4, then make the dependency audit blocking again.
 - Review the generated master/wallet code and initialization data before signing.
 - Confirm the final metadata JSON and permanent icon URL.
 - Deploy only to TON Testnet after separate explicit approval.
