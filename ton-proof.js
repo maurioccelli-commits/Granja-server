@@ -5,11 +5,14 @@ import {
   WalletContractV3R2, WalletContractV4, WalletContractV5R1,
 } from "@ton/ton";
 import { sha256 } from "@ton/crypto";
+import { TonClient4 } from "@ton/ton";
 import nacl from "tweetnacl";
 
 const PREFIX = Buffer.from("ton-proof-item-v2/");
 const CONNECT = Buffer.from("ton-connect");
 const MAX_AGE_SECONDS = 10 * 60;
+const WALLET_TG_TRAMPOLINE_HASH = "9149ae51c1e4689710cebf7830297b16acfbadb363a920a537893e7ffeeca768";
+const TESTNET_V4_ENDPOINT = "https://testnet-v4.tonhubapi.com";
 
 function loadV1(s) { s.loadUint(32); return s.loadBuffer(32); }
 function loadV2(s) { s.loadUint(32); return s.loadBuffer(32); }
@@ -27,6 +30,31 @@ const knownWallets = [
   load,
 }));
 
+function publicKeyFromGetter(value) {
+  if (typeof value !== "bigint" || value < 0n || value >= (1n << 256n)) {
+    throw new Error("Clave pública inválida devuelta por get_public_key");
+  }
+  return Buffer.from(value.toString(16).padStart(64, "0"), "hex");
+}
+
+async function getWalletTgPublicKey(address, stateInit, clientFactory = () => new TonClient4({ endpoint: TESTNET_V4_ENDPOINT })) {
+  if (stateInit.code?.hash().toString("hex") !== WALLET_TG_TRAMPOLINE_HASH) {
+    throw new Error("StateInit no corresponde a WalletTg");
+  }
+  const client = clientFactory();
+  const provider = client.provider(address, null);
+  const account = await provider.getState();
+  if (account.state.type !== "active" || !account.state.code) {
+    throw new Error("WalletTg no está activa en TON Testnet");
+  }
+  const code = Cell.fromBoc(account.state.code);
+  if (code.length !== 1 || code[0].hash().toString("hex") !== WALLET_TG_TRAMPOLINE_HASH) {
+    throw new Error("El código activo no coincide con el trampoline oficial de WalletTg");
+  }
+  const result = await provider.get("get_public_key", []);
+  return publicKeyFromGetter(result.stack.readBigNumber());
+}
+
 function extractPublicKey(stateInit) {
   if (!stateInit.code || !stateInit.data) return null;
   for (const item of knownWallets) {
@@ -37,7 +65,7 @@ function extractPublicKey(stateInit) {
   return null;
 }
 
-export async function verifyTonProof(input, expectedDomain) {
+export async function verifyTonProof(input, expectedDomain, { clientFactory } = {}) {
   try {
     if (String(input.network) !== "-3") return false;
     if (!input.proof || typeof input.proof.payload !== "string" ||
@@ -60,7 +88,10 @@ export async function verifyTonProof(input, expectedDomain) {
     const stateInit = loadStateInit(Cell.fromBase64(input.proof.state_init).beginParse());
     if (!contractAddress(address.workChain, stateInit).equals(address)) return false;
 
-    const publicKey = extractPublicKey(stateInit);
+    let publicKey = extractPublicKey(stateInit);
+    if (!publicKey && stateInit.code?.hash().toString("hex") === WALLET_TG_TRAMPOLINE_HASH) {
+      publicKey = await getWalletTgPublicKey(address, stateInit, clientFactory);
+    }
     if (!publicKey || publicKey.length !== 32) return false;
     if (input.public_key !== undefined && input.public_key !== null && input.public_key !== "" &&
         (!/^[0-9a-f]{64}$/i.test(input.public_key) || !publicKey.equals(Buffer.from(input.public_key, "hex")))) return false;
