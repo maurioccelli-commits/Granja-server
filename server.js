@@ -1885,7 +1885,10 @@ export function createServer(db = openDb(), game = createGame(db)) {
           if (!challenge || challenge.expires < Date.now() || challenge.payload !== body.proof?.payload) throw badReq("Desafío TON Proof vencido o incorrecto. Volvé a conectar.");
           const valid = await verifyTonProof(body, CFG.tonProofDomain);
           if (!valid) throw badReq("Firma TON Proof inválida. Reconectá la wallet.");
-          // WalletTg ya fue comprobada on-chain dentro de verifyTonProof: cuenta activa,\n          // trampoline oficial y clave pública actual obtenida mediante get_public_key().\n          // Evitamos una segunda consulta RPC que podría dar un estado distinto.\n          const onTestnet = isWalletTgStateInit(body) || await verifyTestnetWallet(body);
+          // WalletTg ya fue comprobada on-chain dentro de verifyTonProof: cuenta activa,
+          // trampoline oficial y clave pública actual obtenida mediante get_public_key().
+          // Evitamos una segunda consulta RPC que podría dar un estado distinto.
+          const onTestnet = isWalletTgStateInit(body) || await verifyTestnetWallet(body);
           if (!onTestnet) throw badReq("No se pudo confirmar en TON Testnet que esta wallet esté desplegada con el código presentado. Verificá la red Testnet y volvé a intentar.");
           db.exec("BEGIN IMMEDIATE");
           try {
