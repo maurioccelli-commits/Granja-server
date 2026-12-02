@@ -5,6 +5,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
+import { verifyTonProof } from "./ton-proof.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -273,6 +274,7 @@ export function openDb(file = CFG.dbPath) {
       address TEXT NOT NULL,
       network TEXT NOT NULL DEFAULT 'testnet',
       status TEXT NOT NULL DEFAULT 'pending',
+      proof_verified INTEGER NOT NULL DEFAULT 0,
       updated INTEGER NOT NULL
     );
     CREATE TABLE IF NOT EXISTS mgr_withdrawals (
@@ -288,7 +290,9 @@ export function openDb(file = CFG.dbPath) {
     CREATE INDEX IF NOT EXISTS mgr_withdrawals_player ON mgr_withdrawals(player_id, created);
     CREATE TABLE IF NOT EXISTS mgr_meta (key TEXT PRIMARY KEY, value REAL NOT NULL);
     INSERT OR IGNORE INTO mgr_meta(key,value) VALUES ('allocated_total',0);
+    CREATE TABLE IF NOT EXISTS mgr_wallet_challenges (player_id INTEGER PRIMARY KEY, payload TEXT NOT NULL UNIQUE, expires INTEGER NOT NULL);
   `);
+  try { db.exec("ALTER TABLE mgr_wallets ADD COLUMN proof_verified INTEGER NOT NULL DEFAULT 0"); } catch { /* already exists */ }
   db.exec(`
     CREATE TABLE IF NOT EXISTS weekly (week INTEGER NOT NULL, player_id INTEGER NOT NULL, score REAL NOT NULL DEFAULT 0, PRIMARY KEY (week, player_id));
     CREATE INDEX IF NOT EXISTS weekly_score ON weekly(week, score DESC);
@@ -1676,7 +1680,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
 // ---- Mini Token MGR: resumen, wallet y retiros manuales ----
 function mgrSummary(db, playerId) {
   const p = db.prepare("SELECT seeds, mgr_balance FROM players WHERE id=?").get(playerId);
-  const wallet = db.prepare("SELECT address,status,network FROM mgr_wallets WHERE player_id=?").get(playerId) || null;
+  const wallet = db.prepare("SELECT address,status,network,proof_verified FROM mgr_wallets WHERE player_id=?").get(playerId) || null;
   const withdrawals = db.prepare("SELECT id,amount,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId);
   const allocated = db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0;
   const history = db.prepare("SELECT kind,detail,seeds_delta,mgr_delta,reference,tx_hash,created FROM mgr_ledger WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId);
@@ -1866,12 +1870,26 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (req.method !== "POST") return json(res, 405, { error: "Método no permitido" });
         const body = await readBody(req);
         if (r === "ton/status") { game.estado(id, name); return json(res, 200, mgrSummary(db, id)); }
+        if (r === "ton/proof/payload") {
+          game.estado(id, name);
+          const payload = crypto.randomBytes(32).toString("hex");
+          db.prepare("INSERT INTO mgr_wallet_challenges(player_id,payload,expires) VALUES(?,?,?) ON CONFLICT(player_id) DO UPDATE SET payload=excluded.payload,expires=excluded.expires").run(id, payload, Date.now() + 10 * 60 * 1000);
+          return json(res, 200, { payload });
+        }
         if (r === "ton/wallet") {
           if (!validTonAddress(body.address)) throw badReq("Dirección TON inválida");
-          if (String(body.chain) !== "-3") throw badReq("Solo se aceptan wallets de TON Testnet");
-          game.estado(id, name);
-          db.prepare(`INSERT INTO mgr_wallets(player_id,address,network,status,updated) VALUES(?,?,'testnet','pending',?)
-            ON CONFLICT(player_id) DO UPDATE SET address=excluded.address,network='testnet',status='pending',updated=excluded.updated`).run(id, body.address, Date.now());
+          if (String(body.network) !== "-3") throw badReq("Solo se aceptan wallets de TON Testnet");
+          const challenge = db.prepare("SELECT payload,expires FROM mgr_wallet_challenges WHERE player_id=?").get(id);
+          if (!challenge || challenge.expires < Date.now() || challenge.payload !== body.proof?.payload) throw badReq("Desafío TON Proof vencido o incorrecto. Volvé a conectar.");
+          const valid = await verifyTonProof(body, "granja-server-production.up.railway.app");
+          if (!valid) throw badReq("Firma TON Proof inválida. Reconectá la wallet.");
+          db.exec("BEGIN IMMEDIATE");
+          try {
+            const consumed = db.prepare("DELETE FROM mgr_wallet_challenges WHERE player_id=? AND payload=? AND expires>=?").run(id, challenge.payload, Date.now()).changes;
+            if (consumed !== 1) throw badReq("El desafío ya fue utilizado o venció.");
+            db.prepare("INSERT INTO mgr_wallets(player_id,address,network,status,proof_verified,updated) VALUES(?,?,'testnet','pending',1,?) ON CONFLICT(player_id) DO UPDATE SET address=excluded.address,network='testnet',status='pending',proof_verified=1,updated=excluded.updated").run(id, body.address, Date.now());
+            db.exec("COMMIT");
+          } catch (e) { db.exec("ROLLBACK"); throw e; }
           return json(res, 200, mgrSummary(db, id));
         }
         if (r === "ton/convertir") { game.convertirMgr(id, name, body); return json(res, 200, mgrSummary(db, id)); }
@@ -1882,8 +1900,8 @@ export function createServer(db = openDb(), game = createGame(db)) {
           const units = BigInt(`${whole}${fraction.padEnd(9, "0")}`);
           if (units <= 0n || units > BigInt(Number.MAX_SAFE_INTEGER)) throw badReq("La cantidad de retiro está fuera del rango permitido");
           const cant = Number(units) / 1e9;
-          const wallet = db.prepare("SELECT address,status FROM mgr_wallets WHERE player_id=?").get(id);
-          if (!wallet || wallet.status !== "approved") throw badReq("Primero tenés que registrar tu wallet y esperar su aprobación manual");
+          const wallet = db.prepare("SELECT address,status,proof_verified FROM mgr_wallets WHERE player_id=?").get(id);
+          if (!wallet || wallet.status !== "approved" || wallet.proof_verified !== 1) throw badReq("Primero verificá tu wallet con TON Proof y esperá su aprobación manual");
           const requestId = `mgr_${crypto.randomUUID()}`;
           db.exec("BEGIN IMMEDIATE");
           try {
@@ -2077,17 +2095,17 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (req.method === "POST" && url.pathname === "/admin/suspender") { const b = await readBody(req); game.adminSuspender(Number(b.id), !!b.suspender); return json(res, 200, { ok: true }); }
         // Consultar wallets y retiros pendientes
         if (req.method === "GET" && url.pathname === "/admin/mgr/pendientes") {
-          const wallets = db.prepare("SELECT player_id,address,network,updated FROM mgr_wallets WHERE status='pending' ORDER BY updated").all();
+          const wallets = db.prepare("SELECT player_id,address,network,proof_verified,updated FROM mgr_wallets WHERE status='pending' ORDER BY updated").all();
           const withdrawals = db.prepare("SELECT id,player_id,amount,wallet_address,created FROM mgr_withdrawals WHERE status='pending' ORDER BY created").all();
           return json(res, 200, { wallets, withdrawals });
         }
-        // Aprobar / rechazar una wallet (verificá su titularidad por fuera antes)
+        // Aprobar / rechazar solo wallets verificadas criptográficamente
         if (req.method === "POST" && url.pathname.startsWith("/admin/mgr-wallet/")) {
           const playerId = Number(url.pathname.slice("/admin/mgr-wallet/".length));
           const status = req.headers["x-mgr-wallet-status"];
           if (!Number.isSafeInteger(playerId) || playerId <= 0 || !["approved", "rejected"].includes(status)) return json(res, 400, { error: "Datos inválidos" });
-          const changed = db.prepare("UPDATE mgr_wallets SET status=?,updated=? WHERE player_id=?").run(status, Date.now(), playerId).changes;
-          return json(res, changed ? 200 : 404, changed ? { ok: true, playerId, status } : { error: "Wallet no encontrada" });
+          const changed = db.prepare("UPDATE mgr_wallets SET status=?,updated=? WHERE player_id=? AND proof_verified=1").run(status, Date.now(), playerId).changes;
+          return json(res, changed ? 200 : 403, changed ? { ok: true, playerId, status } : { error: "Wallet no encontrada o sin TON Proof válido" });
         }
         // Cierre atómico e idempotente de retiros: evita doble confirmación o reembolso concurrente.
         if (req.method === "POST" && url.pathname.startsWith("/admin/mgr/")) {
