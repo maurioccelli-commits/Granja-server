@@ -45,11 +45,11 @@ for (const [name, tx] of [['deploy', deploy], ['genesis', genesis]]) {
 const stateInitCells = Cell.fromBoc(Buffer.from(deploy.stateInit, 'base64'));
 assert.equal(stateInitCells.length, 1, 'deploy StateInit must be one valid BOC cell');
 const stateInitSlice = stateInitCells[0].beginParse();
-assert.equal(stateInitSlice.loadBit(), 0, 'StateInit must not set split_depth');
-assert.equal(stateInitSlice.loadBit(), 0, 'StateInit must not set special');
+assert.equal(stateInitSlice.loadBit(), false, 'StateInit must not set split_depth');
+assert.equal(stateInitSlice.loadBit(), false, 'StateInit must not set special');
 const stateInitCode = stateInitSlice.loadMaybeRef();
 const stateInitData = stateInitSlice.loadMaybeRef();
-assert.equal(stateInitSlice.loadBit(), 0, 'StateInit must not contain libraries');
+assert.equal(stateInitSlice.loadBit(), false, 'StateInit must not contain libraries');
 assert.ok(stateInitCode && stateInitData, 'StateInit must include both contract code and data');
 const derivedMaster = contractAddress(0, { code: stateInitCode, data: stateInitData });
 assert.equal(derivedMaster.toRawString(), master.toRawString(), 'master address must match the prepared StateInit');
