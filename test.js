@@ -22,7 +22,7 @@ assert.equal(validarTelegram("", TOKEN), null);
 // 2. Lógica de juego con reloj controlado
 let t = 1_000_000_000_000;
 const db = openDb(":memory:");
-const g = createGame(db, () => t);
+const g = createGame(db, () => t, () => 0.99); // sin cosecha doble ni eventos aleatorios
 let s = g.estado(7, "x");
 assert.equal(s.seeds[0], RULES.startSeeds); assert.equal(s.plots.length, 3);
 
