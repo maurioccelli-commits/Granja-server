@@ -1127,11 +1127,17 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       db.exec("BEGIN IMMEDIATE");
       try {
         const ya = db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId);
-        if (!ya && RULES.water[hours]) {
+        let aplicado = false;
+        // Validar de nuevo al acreditar: cubre facturas cuyo estado/precio cambió tras el pre-checkout.
+        if (!ya && RULES.water[hours] && Number.isInteger(units) && units >= 1 && units <= 100 &&
+            Number.isInteger(stars) && stars === aguaStars(units)) {
+          const p = ensure(id); accrue(p);
+          p.extra.ag = (p.extra.ag || 0) + units;
+          put(p);
           db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
-          const p = ensure(id); accrue(p); p.extra.ag = (p.extra.ag || 0) + units; put(p);
+          aplicado = true;
         }
-        db.exec("COMMIT"); return !ya;
+        db.exec("COMMIT"); return aplicado;
       } catch (e) { db.exec("ROLLBACK"); throw e; }
     },
     // Cantidad de parcelas que se pueden regar ahora (0 = nada para regar)
@@ -1905,10 +1911,10 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           else if (ra) rejectedPaidBenefit = !game.acreditarRiegoAnimal(from, charge, pay.total_amount, Number(ra[1]), Number(ra[2]));
           else if (rm) game.acreditarRemedio(from, charge, pay.total_amount, Number(rm[1]));
           else if (gr) game.acreditarGranjero(from, charge, pay.total_amount, Number(gr[1]));
-          else if (ag) game.acreditarAgua(from, charge, pay.total_amount, Number(ag[1]));
+          else if (ag) rejectedPaidBenefit = !game.acreditarAgua(from, charge, pay.total_amount, Number(ag[1]));
           else if (ri) rejectedPaidBenefit = !game.acreditarRiego(from, charge, pay.total_amount, Number(ri[1]), ri[2] === "todas" ? "todas" : Number(ri[2]));
           else if (an) rejectedPaidBenefit = !game.acreditarAnimal(from, charge, pay.total_amount, Number(an[1]), an[2] ? Number(an[2]) : 1);
-          else if (aq) game.acreditarAgua(from, charge, pay.total_amount, 12, Number(aq[1]));
+          else if (aq) rejectedPaidBenefit = !game.acreditarAgua(from, charge, pay.total_amount, 12, Number(aq[1]));
           else if (sm) game.acreditarPago(from, charge, pay.total_amount, Number(sm[1]), sm[2] ? Number(sm[2]) : RULES.packSize);
           else if (pay.invoice_payload === "semillas10") game.acreditarPago(from, charge, pay.total_amount, 0); // facturas viejas
           else if (ac) rejectedPaidBenefit = !game.acelerar(from, Number(ac[1]), charge, pay.total_amount);
