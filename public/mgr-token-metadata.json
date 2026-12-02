@@ -1,0 +1,7 @@
+{
+  "name": "Mini Token",
+  "symbol": "MGR",
+  "description": "Token de Mini Granja sobre TON. Suministro fijo de 1.000.000.000 MGR.",
+  "decimals": "9",
+  "image": "https://raw.githubusercontent.com/maurioccelli-commits/Granja-server/cd7d3df0c9a89a732b652279e1ff44876921caf2/public/mgr-icon.png"
+}
