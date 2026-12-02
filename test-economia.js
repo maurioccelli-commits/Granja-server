@@ -9,19 +9,19 @@ const fresh = () => {
   return { db, game, advance: (ms) => { clock += ms; } };
 };
 
-test("un pack de bienvenida no debe aceptar una segunda factura si ya fue reclamado", () => {
+test("un pack de bienvenida no debe confirmar una segunda factura si ya fue reclamado", () => {
   const { game } = fresh();
-  const stars = game.estado(701).extra.welcome.stars;
+  const stars = game.estado(701).welcome.stars;
   assert.equal(game.acreditarBienvenida(701, "welcome-1", stars), true);
   assert.equal(game.acreditarBienvenida(701, "welcome-2", stars), false,
-    "la segunda factura no debe confirmarse como premio entregado");
+    "la segunda factura no debe informarse como premio entregado");
 });
 
 test("un riego pagado sin parcelas regables no debe aceptarse como beneficio entregado", () => {
   const { game } = fresh();
-  game.estado(702); // crea jugador; ninguna parcela está plantada
+  game.estado(702);
   const ok = game.acreditarRiego(702, "water-empty", RULES.water[12].stars, 12, "todas");
-  assert.equal(ok, false, "no debe consumirse una factura si no se regó ninguna parcela");
+  assert.equal(ok, false, "no debe confirmarse el cobro si no se regó ninguna parcela");
 });
 
 test("una aceleración pagada sobre una parcela vacía no debe registrar un pago sin efecto", () => {
@@ -36,8 +36,8 @@ test("una aceleración pagada sobre una parcela vacía no debe registrar un pago
 
 test("una factura Stars repetida no debe duplicar la acreditación", () => {
   const { game } = fresh();
-  const before = game.estado(704).seed;
+  const before = game.estado(704).seeds[0];
   assert.equal(game.acreditarPago(704, "seed-once", 50), true);
   assert.equal(game.acreditarPago(704, "seed-once", 50), false);
-  assert.equal(game.estado(704).seed, before + RULES.packSize);
+  assert.equal(game.estado(704).seeds[0], before + RULES.packSize);
 });
