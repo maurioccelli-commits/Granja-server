@@ -252,6 +252,15 @@ export function openDb(file = CFG.dbPath) {
       player_id INTEGER NOT NULL, ts INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS ad_log_player ON ad_log(player_id, ts);
+    CREATE TABLE IF NOT EXISTS ad_tickets (
+      ticket_id TEXT PRIMARY KEY, player_id INTEGER NOT NULL, tipo TEXT NOT NULL,
+      plot INTEGER, prov TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending'
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS ad_ticket_one_pending_player
+      ON ad_tickets(player_id) WHERE status='pending';
+    CREATE INDEX IF NOT EXISTS ad_ticket_lookup
+      ON ad_tickets(player_id, prov, status, expires);
   `);
   try { db.exec("ALTER TABLE ad_log ADD COLUMN prov TEXT"); } catch {}   // de qué proveedor fue cada video (adsgram / monetag)
   // Migraciones para bases ya creadas
@@ -1152,7 +1161,11 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     }),
     // Entrega la recompensa: "semillas" (AD_REWARD de una planta al azar) o "acelerar" (-AD_ACCEL_MINUTES a una parcela)
     ultimoProveedor: (id) => { const p = get(id); return (p && p.extra.vp) || ""; },
-    acreditarAnuncio: (id, name, { tipo, plot, prov } = {}) => act(id, name, (p) => {
+    acreditarAnuncio: (id, name, { tipo, plot, prov, ticketId } = {}) => act(id, name, (p) => {
+      if (!ticketId) fail("Ticket de anuncio inválido");
+      const claim = db.prepare("UPDATE ad_tickets SET status='claimed' WHERE ticket_id=? AND player_id=? AND prov=? AND status='pending' AND expires>=?")
+        .run(ticketId, id, prov, now());
+      if (claim.changes !== 1) fail("El ticket del anuncio ya fue utilizado o venció");
       adCheck(id, prov);
       if (prov) p.extra.vp = prov;   // para alternar Adsgram / Monetag
       if (tipo === "semillas") {
@@ -1799,7 +1812,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
     let s = ""; req.on("data", (c) => { s += c; if (s.length > 1e5) { no(new Error("grande")); req.destroy(); } });
     req.on("end", () => { try { ok(s ? JSON.parse(s) : {}); } catch (e) { no(e); } });
   });
-  const tickets = new Map(); // id jugador -> { tipo, plot, ts } del video que está viendo
+  // Los tickets de anuncios se guardan en SQLite: sobreviven reinicios y no se pisan entre solicitudes.
   const auth = (req) => {
     const u = validarTelegram(req.headers["x-init-data"], CFG.botToken);
     if (u) return { id: u.id, name: u.first_name || "" };
@@ -1896,11 +1909,9 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (!CFG.adsSecret || dado.length !== esperado.length || !crypto.timingSafeEqual(dado, esperado)) return json(res, 401, { error: "no" });
         const uid = Number(url.searchParams.get("userid"));
         if (!Number.isInteger(uid) || uid <= 0) return json(res, 400, { error: "userid inválido" });
-        const tk = tickets.get(uid);
-        if (!tk || Date.now() - tk.ts > 10 * 60e3) return json(res, 400, { error: "sin solicitud de video pendiente" });
-        tickets.delete(uid);
-        if (tk.prov === "monetag") return json(res, 400, { error: "el video pedido era de otro proveedor" });
-        game.acreditarAnuncio(uid, "", { ...tk, prov: "adsgram" });
+        const tk = db.prepare("SELECT * FROM ad_tickets WHERE player_id=? AND prov='adsgram' AND status='pending' AND expires>=? ORDER BY created DESC LIMIT 1").get(uid, Date.now());
+        if (!tk) return json(res, 400, { error: "sin solicitud de video pendiente" });
+        game.acreditarAnuncio(uid, "", { tipo: tk.tipo, plot: tk.plot, prov: "adsgram", ticketId: tk.ticket_id });
         return json(res, 200, { ok: true });
       }
 
@@ -1911,11 +1922,11 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         const ym = /^(\d+)_([A-Za-z0-9]+)$/.exec(url.searchParams.get("ymid") || "");
         if (!ym) return json(res, 400, { error: "ymid inválido" });
         if (url.searchParams.get("reward_event_type") !== "valued") return json(res, 200, { ok: true, ignorado: true });
-        const uid = Number(ym[1]), tk = tickets.get(uid);
-        if (!tk || tk.ymid !== url.searchParams.get("ymid") || Date.now() - tk.ts > 10 * 60e3) return json(res, 400, { error: "sin solicitud de video pendiente" });
-        tickets.delete(uid);
-        if (tk.prov !== "monetag") return json(res, 400, { error: "el video pedido era de otro proveedor" });
-        game.acreditarAnuncio(uid, "", { ...tk, prov: "monetag" });
+        const uid = Number(ym[1]);
+        const tk = db.prepare("SELECT * FROM ad_tickets WHERE ticket_id=? AND player_id=? AND prov='monetag' AND status='pending' AND expires>=?")
+          .get(url.searchParams.get("ymid"), uid, Date.now());
+        if (!tk) return json(res, 400, { error: "sin solicitud de video pendiente" });
+        game.acreditarAnuncio(uid, "", { tipo: tk.tipo, plot: tk.plot, prov: "monetag", ticketId: tk.ticket_id });
         return json(res, 200, { ok: true });
       }
 
@@ -1975,8 +1986,16 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           if (prov === "monetag" ? !CFG.monetagZone : !CFG.adsBlockId) throw badReq("Ese proveedor de videos no está configurado");
           const pedido = { tipo: body.tipo, plot: body.plot, prov };
           game.anuncioPermitido(id, name, pedido);
-          const ymid = `${id}_${crypto.randomBytes(6).toString("hex")}`;
-          tickets.set(id, { ...pedido, ts: Date.now(), ymid });
+          const ymid = `${id}_${crypto.randomBytes(12).toString("hex")}`;
+          const created = Date.now(), expires = created + 10 * 60e3;
+          db.prepare("UPDATE ad_tickets SET status='expired' WHERE player_id=? AND status='pending' AND expires<?").run(id, created);
+          try {
+            db.prepare("INSERT INTO ad_tickets(ticket_id,player_id,tipo,plot,prov,created,expires,status) VALUES(?,?,?,?,?,?,?,'pending')")
+              .run(ymid, id, pedido.tipo, pedido.plot ?? null, prov, created, expires);
+          } catch (e) {
+            if (/UNIQUE constraint failed/.test(String(e.message))) throw badReq("Ya tenés un video pendiente; terminálo antes de iniciar otro");
+            throw e;
+          }
           return json(res, 200, { ok: true, orden: [prov], ymid });
         }
         if (r === "anuncio/reclamar") {
@@ -1984,11 +2003,11 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           if (prov === "monetag" ? CFG.monetagSecret : CFG.adsSecret) { // el proveedor acredita por su cuenta: solo devolvemos el estado actual
             return json(res, 200, game.estado(id, name));
           }
-          const t = tickets.get(id) && { ...tickets.get(id), prov };
+          const t = db.prepare("SELECT * FROM ad_tickets WHERE player_id=? AND prov=? AND status='pending' AND expires>=? ORDER BY created DESC LIMIT 1")
+            .get(id, prov, Date.now());
           if (!t) { const e = new Error("Primero tenés que ver el video"); e.status = 400; throw e; }
-          if (Date.now() - t.ts < CFG.adMinWatchSec * 1000) { const e = new Error("El video no se vio completo"); e.status = 400; throw e; }
-          tickets.delete(id);
-          return json(res, 200, game.acreditarAnuncio(id, name, t));
+          if (Date.now() - t.created < CFG.adMinWatchSec * 1000) { const e = new Error("El video no se vio completo"); e.status = 400; throw e; }
+          return json(res, 200, game.acreditarAnuncio(id, name, { tipo: t.tipo, plot: t.plot, prov, ticketId: t.ticket_id }));
         }
         if (r === "acelerar") {
           if (!Number.isInteger(body.plot) || !game.puedeAcelerar(id, body.plot)) { const e = new Error("Ese cultivo no está creciendo"); e.status = 400; throw e; }
