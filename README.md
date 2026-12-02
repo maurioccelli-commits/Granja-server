@@ -74,3 +74,20 @@ Creá el canal, agregá a `@minigranjabot` como **administrador** (con permiso d
 - **Adornos exclusivos** (`DECOR`, solo Stars) que se ven en la granja, y **pack de bienvenida** de un solo uso (`WELCOME`).
 - **Límites y alertas**: máximo de códigos por día (`LIMITS.codesPerDay`); la consola muestra alertas (videos cerca del límite diario, intentos fallidos de códigos, límite de códigos).
 - **Aviso de animal enfermo** por Telegram, como en las plantas.
+
+### Videos: Adsgram + Monetag (se alternan 1 y 1)
+Variables de Railway para Monetag (si no se cargan, el juego usa solo Adsgram):
+- `MONETAG_ZONE_ID`: ID de la zona "Rewarded Interstitial" (panel de Monetag → Telegram Mini App).
+- `MONETAG_SDK_URL`: la dirección `src` exacta del script que te da el panel (por defecto `https://libtl.com/sdk.js`).
+- `MONETAG_SECRET`: una clave larga inventada por vos. Con ella la recompensa la confirma el postback de Monetag (recomendado).
+Postback en el panel de Monetag: `https://TU-DOMINIO/ads/monetag?secret=TU_CLAVE&ymid={ymid}&event_type={event_type}&reward_event_type={reward_event_type}&zone_id={zone_id}`
+Si el video de un proveedor no está disponible, el juego prueba con el otro automáticamente.
+
+### Cambios de cuidado, pedidos y calendario
+- **Plantas**: sin agua 6 h se marchitan (frenadas; si las regás a tiempo siguen). Pasadas las 6 h se **secan** y hay que 🗑️ *Tirar* y volver a sembrar. Vale también con el granjero activo. Al curar una planta tiene 6 h de gracia (`RULES.dryH`).
+- **Animales**: cada uno tiene su propio estado. Sin comida o agua 12 h → enferma (`neglectH`); enfermo 72 h → muere (`sickDieH`). La producción doble y las enfermedades se sortean por animal.
+- **Granjero premium**: siembra cualquier semilla de su stock si falta la elegida y avisa por el bot de lo que no puede hacer (sin semillas, sin agua, sin remedios, sin 🌾).
+- **Stock y pedidos**: *Recoger* manda lo producido al 📦 stock; se vende por 🌾 o se entrega en un pedido (+10%). 100 pedidos por semana y por jugador (`RULES.orders`), que piden 1 a 3 productos de los animales que tenés.
+- **Racha**: calendario mensual; solo se cobra el día de hoy (el día que no entrás se pierde). Premio por semana: día 1 → 1, día 8 → 2, día 16 → 3, día 24 → 4 semillas de zanahoria (`calTier`/`calPremio`), con 🌾 extra los días 7, 14, 21 y 28.
+- **Misiones por período**: semanal, quincenal y mensual, con escalones que suben (`PERIODIC`).
+- **Staking**: enfriamiento de 6 h; se quitó el ranking de staking y la tabla "todas las plantas".

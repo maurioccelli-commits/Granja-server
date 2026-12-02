@@ -29,6 +29,10 @@ export const CFG = {
   starsPrice: Number(ENV.STARS_PRICE || 50),
   // Video con recompensa (Adsgram)
   adsBlockId: ENV.ADSGRAM_BLOCK_ID || "",
+  // Segundo proveedor de videos: Monetag (se alterna 1 y 1 con Adsgram)
+  monetagZone: ENV.MONETAG_ZONE_ID || "",
+  monetagSdk: ENV.MONETAG_SDK_URL || "https://libtl.com/sdk.js",   // copiá la dirección exacta que te da el panel de Monetag
+  monetagSecret: ENV.MONETAG_SECRET || "",                         // si está, la recompensa la confirma el postback de Monetag
   adsSecret: ENV.ADS_SECRET || "",          // si está, las semillas las acredita el aviso del proveedor
   adReward: Number(ENV.AD_REWARD || 2),     // semillas por video
   adAccelMin: Number(ENV.AD_ACCEL_MINUTES || 30), // minutos que adelanta un video a una parcela
@@ -66,7 +70,7 @@ export const CROPS = NAMES.map((name, i) => ({
   starsPack: Math.round(CFG.starsPrice * PRICES[i] / PRICES[0]), // Stars por un pack: mismo valor por ⭐ en todas las plantas
 }));
 export const RULES = {
-  weather: true, maxPlots: 25, plotBaseCost: 500, packSize: 10, startSeeds: Number(ENV.START_SEEDS || 10), startPlots: 3, accelHours: 1,
+  weather: true, orders: { count: 100, bonus: 1.1, maxItems: 3, minV: 40, maxV: 220 }, dryH: 6, neglectH: 12, sickDieH: 72, maxPlots: 25, plotBaseCost: 500, packSize: 10, startSeeds: Number(ENV.START_SEEDS || 10), startPlots: 3, accelHours: 1,
   sick: { plotChance: 0.15, animalH: 72 },             // enfermedad: 15% de los cultivos se enferman a mitad de crecer; los animales, en promedio cada 72 h de producción
   remedy: { harv: 20, stars: 1, pack: 5, packStars: 4 }, // remedio: precio en 🌾 y en ⭐ (pack de 5)
   doubleChance: 0.05,                                  // probabilidad de cosecha doble, se decide al sembrar
@@ -160,6 +164,11 @@ const TZ_OFFSET = 3 * HOUR;
 const dayOf = (t) => Math.floor((t - TZ_OFFSET) / (24 * HOUR));
 const weekOf = (t) => Math.floor((dayOf(t) + 3) / 7);
 const monthOf = (t) => { const d = new Date(t - TZ_OFFSET); return d.getUTCFullYear() * 12 + d.getUTCMonth(); };
+const domOf = (t) => new Date(t - TZ_OFFSET).getUTCDate();
+const daysIn = (t) => { const d = new Date(t - TZ_OFFSET); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); };
+const periodKey = (k, t) => (k === "w" ? weekOf(t) : k === "q" ? monthOf(t) * 2 + (domOf(t) > 15 ? 1 : 0) : monthOf(t));
+const periodEnd = (k, t) => { const d = new Date(t - TZ_OFFSET), y = d.getUTCFullYear(), m = d.getUTCMonth();
+  return k === "w" ? (weekOf(t) * 7 - 3 + 7) * 24 * HOUR + TZ_OFFSET : k === "q" ? (domOf(t) > 15 ? Date.UTC(y, m + 1, 1) : Date.UTC(y, m, 16)) + TZ_OFFSET : Date.UTC(y, m + 1, 1) + TZ_OFFSET; };
 const monthEnd = (m) => Date.UTC(Math.floor((m + 1) / 12), (m + 1) % 12, 1) + TZ_OFFSET;
 export const QUEST_DEFS = {
   cosechar: { goal: 5, text: "Cosechá 5 cultivos" },
@@ -176,6 +185,18 @@ export const QUEST_BONUS = { c: 1, q: 2 };   // las 4 misiones completas: 2 semi
 export const STREAK = [
   { c: 0, q: 2 }, { harv: 150 }, { c: 1, q: 2 }, { harv: 250 }, { c: 2, q: 3 }, { harv: 400 }, { c: 9, q: 1, harv: 500 },
 ];
+// Calendario mensual de la racha: cada día del mes tiene su premio y sube por semana (día 1: 1, día 8: 2, día 16: 3, día 24: 4 semillas de zanahoria).
+// Los días 7, 14, 21 y 28 suman además 🌾. Solo se cobra el día de hoy: el día que no entraste se pierde.
+export const calTier = (d) => (d >= 24 ? 4 : d >= 16 ? 3 : d >= 8 ? 2 : 1);
+export const calPremio = (d) => ({ c: 0, q: calTier(d), ...(d % 7 === 0 ? { harv: 100 * calTier(d) } : {}) });
+// Misiones por período (semanal, quincenal, mensual): una misión por objetivo con escalones que van subiendo
+const T = (a, m = 1) => a.map(([g, c, q, harv]) => ({ g: g * m, r: { c, q: q * m, ...(harv ? { harv: harv * m } : {}) } }));
+const PERIODIC_TEXT = { cosechar: "Cosechá cultivos", sembrar: "Sembrá semillas", alimentar: "Alimentá a tus animales", video: "Mirá videos", recoger: "Recogé productos del corral", cobrar: "Cobrá intereses del staking", stakear: "Stakeá semillas" };
+export const PERIODIC = {
+  w: { name: "Semanal", defs: { cosechar: T([[20, 0, 2], [60, 1, 2], [120, 2, 2]]), sembrar: T([[20, 0, 2], [60, 1, 2], [120, 2, 2]]), alimentar: T([[5, 0, 1], [15, 1, 1], [30, 2, 1]]), video: T([[3, 0, 2], [10, 1, 2], [20, 2, 2]]) } },
+  q: { name: "Quincenal", defs: { cosechar: T([[40, 1, 2], [120, 2, 2], [250, 3, 2]]), sembrar: T([[40, 1, 2], [120, 2, 2], [250, 3, 2]]), recoger: T([[8, 0, 3], [25, 1, 3], [50, 2, 3]]), cobrar: T([[4, 0, 3], [10, 1, 3], [20, 2, 3]]) } },
+  m: { name: "Mensual", defs: { cosechar: T([[80, 2, 2], [250, 3, 2], [500, 4, 2]]), sembrar: T([[80, 2, 2], [250, 3, 2], [500, 4, 2]]), alimentar: T([[30, 1, 3, 100], [90, 2, 3, 200], [180, 3, 3, 400]]), stakear: T([[10, 2, 2], [30, 3, 2], [60, 4, 2]]) } },
+};
 // ---- Eventos: se crean, programan, inician, pausan y cancelan desde la consola ----
 // Cada tipo define sus parámetros (fields: k, label, min, max, def, int) y un texto con su efecto (fx).
 // Los efectos se aplican en el servidor con mods() (ver createGame); el cliente solo los muestra.
@@ -198,6 +219,7 @@ export const remStars = (q) => Math.floor(q / RULES.remedy.pack) * RULES.remedy.
 export const WEEKLY_PRIZES = [5000, 3000, 1500]; // 🌾 para el 1º, 2º y 3º de la semana anterior
 const animalesVacios = () => ANIMALS.map(() => ({ n: 0, fu: 0, pt: 0, st: 0 })); // n animales, fu comida hasta, pt último cálculo, st productos acumulados
 const zeros = () => Array(N).fill(0);
+const FM_MSG = { fm_sd: "🌱 No sembraré porque no tengo semillas.", fm_ag: "💧 No regaré cultivos ni animales porque no tengo agua.", fm_rm: "💊 No curaré porque no tengo remedios.", fm_al: "🌾 No alimentaré a los animales porque no hay 🌾 suficientes." };
 
 // Planta que sale en un video: 50% la 1ª, 25% la 2ª, 12,5% la 3ª... hasta la más cara
 export function elegirPlantaVideo(r) {
@@ -354,29 +376,50 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     for (let c = 0; c < N; c++) if (p.stakes[c] > 0) p.earned[c] += p.stakes[c] * CROPS[c].rate * h;
     p.stake_t = now();
     stepPlots(p);
-    // animales: producen solo las horas en que estuvieron alimentados; lo acumulado tiene tope de 24 h de producción
+    // animales: cada uno tiene su propio estado (enfermedad, producción doble). Producen solo con comida Y agua.
+    // Sin comida o sin agua durante neglectH horas se enferman; enfermos sickDieH horas sin curarse se mueren.
     p.animals.forEach((a, i) => {
       const d = ANIMALS[i];
+      normAni(a);
       if (a.n > 0) {
-        if (a.wa === undefined) a.wa = now() + RULES.startWaterH * HOUR; // animales de antes del agua: quedan regados un día
-        if (a.sk === undefined && !a.en) a.sk = sorteoAnimal();
-        const t0 = a.pt || now();
-        if (!a.en) { // enfermos no producen; sanos producen solo mientras tienen comida Y agua
-          let prod = Math.max(0, Math.min(now(), a.fu, a.wa) - t0);
-          if (a.sk != null && prod >= a.sk) { prod = a.sk; a.en = true; delete a.sk; } else if (a.sk != null) a.sk -= prod;
-          const dbl = a.dx ? Math.max(0, Math.min(t0 + prod, a.dx) - t0) : 0;   // tramo con producción doble
-          a.st = Math.min(a.n * d.rate * MAX_FEED_H, a.st + a.n * d.rate * (prod + dbl) / HOUR);
-        }
+        const t = now();
+        if (a.wa === undefined) a.wa = t + RULES.startWaterH * HOUR; // animales de antes del agua: quedan regados un día
+        const t0 = a.pt || t, fin = Math.min(a.fu || 0, a.wa || 0), prod = Math.max(0, Math.min(t, fin) - t0);
+        let tot = 0;
+        a.an.forEach((r) => {
+          if (r.en) return;
+          if (r.sk === undefined) r.sk = sorteoAnimal();
+          let pr = prod;
+          if (r.sk != null && pr >= r.sk) { pr = r.sk; r.en = t0 + pr; delete r.sk; } else if (r.sk != null) r.sk -= pr;
+          tot += pr + (r.dx ? Math.max(0, Math.min(t0 + pr, r.dx) - t0) : 0);   // tramo con producción doble de ESTE animal
+          const ini = Math.max(fin, r.g || 0) + RULES.neglectH * HOUR;            // desde que se quedó sin comida o agua
+          if (!r.en && ini <= t) { r.en = ini; delete r.sk; }
+        });
+        a.st = Math.min(a.n * d.rate * MAX_FEED_H, a.st + d.rate * tot / HOUR);
+        a.an.forEach((r) => { if (r.dx && r.dx <= t) delete r.dx; });
+        const vivos = a.an.filter((r) => !(r.en && r.en + RULES.sickDieH * HOUR <= t));
+        if (vivos.length < a.an.length) { a.an = vivos; a.n = vivos.length; if (!a.n) { a.fu = 0; a.wa = 0; a.pt = 0; } }
       }
       a.pt = now();
-      if (a.dx && a.dx <= now()) delete a.dx;
     });
   };
+  // registros individuales de cada animal: { en: desde cuándo está enfermo, sk: producción sana hasta enfermar, dx: doble hasta, g: gracia al curarse/comprarse }
+  const normAni = (a) => {
+    if (!a.an) a.an = [];
+    while (a.an.length < a.n) a.an.push({});
+    if (a.an.length > a.n) a.an.length = a.n;
+    if (a.en) { a.an.forEach((r) => { if (!r.en) r.en = a.pt || now(); }); delete a.en; }     // datos de antes: el corral entero enfermo
+    if (a.dx) { a.an.forEach((r) => { r.dx = a.dx; }); delete a.dx; }
+    delete a.sk;
+  };
+  const enfermos = (a) => (a.an || []).filter((r) => r.en).length;
+  const curarAni = (a, now_) => { let c = 0; (a.an || []).forEach((r) => { if (r.en) { delete r.en; r.g = now_; r.sk = sorteoAnimal(); c++; } }); return c; };
   // al sumar un animal la comida que quedaba se reparte entre todos (no se puede alimentar a 1 y comprar 9 más)
   const sumarAnimal = (a) => {
     if (a.n > 0 && a.fu > now()) a.fu = now() + (a.fu - now()) * a.n / (a.n + 1);
-    if (a.n === 0) { a.wa = now() + RULES.newPlotWaterH * HOUR; delete a.en; delete a.sk; }
-    a.n += 1; a.pt = now();
+    normAni(a);
+    if (a.n === 0) { a.wa = now() + RULES.newPlotWaterH * HOUR; a.an = []; }
+    a.n += 1; a.an.push({ g: now() }); a.pt = now();
   };
   // Cambio de día: nueva racha y nuevas misiones (2 fijas + 2 rotativas que el jugador pueda cumplir)
   const roll = (p) => {
@@ -386,7 +429,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     const rot = ["stakear"];
     if (p.animals.some((a) => a.n > 0)) rot.push("alimentar", "recoger");
     if (p.stakes.some((x) => x > 0)) rot.push("cobrar");
-    if (CFG.adsBlockId) rot.push("video");
+    if (CFG.adsBlockId || CFG.monetagZone) rot.push("video");
     const ks = ["cosechar", "sembrar", rot[d % rot.length]];
     if (rot.length > 1) ks.push(rot[(d + 1) % rot.length]);
     ex.d = d; ex.bc = false;
@@ -396,7 +439,16 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   const track = (p, k, n = 1) => {
     if (LC[k]) { const lc = p.extra.lc || (p.extra.lc = {}); lc[LC[k]] = (lc[LC[k]] || 0) + n; }   // contadores de toda la vida (logros)
     for (const q of p.extra.q || []) if (q.k === k) q.prog = Math.min(q.goal, q.prog + n);
+    for (const pk of Object.keys(PERIODIC)) if (PERIODIC[pk].defs[k]) { const o = periodo(p, pk); o.c[k] = (o.c[k] || 0) + n; }
   };
+  // progreso del período actual (se reinicia solo cuando cambia la semana, quincena o mes)
+  const periodo = (p, pk) => {
+    const pm = p.extra.pm2 || (p.extra.pm2 = {}), key = periodKey(pk, now());
+    if (!pm[pk] || pm[pk].k !== key) pm[pk] = { k: key, c: {}, cl: [] };
+    return pm[pk];
+  };
+  const periodView = (p) => Object.fromEntries(Object.keys(PERIODIC).map((pk) => { const o = periodo(p, pk);
+    return [pk, { name: PERIODIC[pk].name, endsIn: periodEnd(pk, now()) - now(), list: Object.entries(PERIODIC[pk].defs).map(([k, tiers]) => ({ k, text: PERIODIC_TEXT[k], prog: o.c[k] || 0, tiers: tiers.map((x, i) => ({ g: x.g, r: x.r, claimed: o.cl.includes(k + i) })) })) }]; }));
   const weekAdd = (p, pts) => {
     if (pts > 0) db.prepare("INSERT INTO monthly(month,player_id,score) VALUES(?,?,?) ON CONFLICT(month,player_id) DO UPDATE SET score=score+excluded.score").run(monthOf(nowReal()), p.id, pts);
     if (pts > 0) db.prepare("INSERT INTO weekly(week,player_id,score) VALUES(?,?,?) ON CONFLICT(week,player_id) DO UPDATE SET score=score+excluded.score").run(weekOf(nowReal()), p.id, pts); // siempre la semana real: el trabajo del granjero no cambia semanas ya cerradas
@@ -420,10 +472,15 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (s.rem === undefined) { // cultivo de antes del riego: queda regado hasta que termine
         s.rem = Math.max(0, s.t - t); s.lt = t; delete s.t; wa[i] = Math.max(wa[i] || 0, t + s.rem); return;
       }
-      if (s.en) { s.lt = Math.max(s.lt, t); return; } // enferma: no crece hasta que se la cure
-      let wet = Math.max(0, Math.min(t, wa[i] || 0) - s.lt);
-      if (s.sk && s.rem - wet <= s.sk) { wet = Math.max(0, s.rem - s.sk); s.en = true; delete s.sk; } // llegó el momento de enfermarse
-      s.rem = Math.max(0, s.rem - wet); s.lt = Math.max(s.lt, t);
+      if (s.dead) { s.lt = Math.max(s.lt, t); return; } // seca: no vuelve a crecer, hay que tirarla
+      if (s.en) { s.lt = Math.max(s.lt, t); } // enferma: no crece hasta que se la cure
+      else {
+        let wet = Math.max(0, Math.min(t, wa[i] || 0) - s.lt);
+        if (s.sk && s.rem - wet <= s.sk) { wet = Math.max(0, s.rem - s.sk); s.en = true; delete s.sk; } // llegó el momento de enfermarse
+        s.rem = Math.max(0, s.rem - wet); s.lt = Math.max(s.lt, t);
+      }
+      // si se queda sin agua más de dryH horas (marchita), se seca para siempre
+      if (s.rem > 0 && !s.en && Math.max(wa[i] || 0, s.sa || 0) + RULES.dryH * HOUR <= t) { s.dead = true; delete s.sk; }   // (las enfermas no crecen, así que no se secan)
     });
   };
   const aguaHasta = (p, i) => (p.extra.wa && p.extra.wa[i]) || 0;
@@ -435,8 +492,8 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     const s = p.plots[i]; if (s && s.rem > 0 && !s.x && tiraDoble()) s.x = true;   // regar también puede activar la cosecha doble (dura hasta cosechar)
   };
   // Producción doble de animales: al alimentar o dar agua, con la misma chance que en las parcelas; dura hasta que se acabe esa comida/agua
-  const dobleAni = (a, hasta) => { if (tiraDoble()) a.dx = Math.max(a.dx || 0, hasta); };
-  const creciendo = (s) => !!s && s.rem > 0;
+  const dobleAni = (a, hasta) => { normAni(a); a.an.forEach((r) => { if (!r.en && tiraDoble()) r.dx = Math.max(r.dx || 0, hasta); }); };   // cada animal hace su propia tirada
+  const creciendo = (s) => !!s && s.rem > 0 && !s.dead;
   const sinAgua = (p) => p.plots.map((s, i) => (creciendo(s) && !s.en && aguaHasta(p, i) <= now() ? i : -1)).filter((i) => i >= 0);
   // ---- Avisos por Telegram: cultivo listo / se terminó el agua ----
   // Eventos futuros de las parcelas, proyectados desde el último cálculo guardado (s.lt)
@@ -520,13 +577,54 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (seca >= need) out.push({ t: s.lt + need, k: s.sk ? "enferma" : "listo", i });
       else if (seca > 0) out.push({ t: w, k: "agua", i });
     });
-    p.animals.forEach((a, i) => {   // un corral sano produce hasta que se enferma: se avisa a esa hora si sigue con comida y agua
-      if (a.n > 0 && !a.en && a.sk > 0 && a.pt && a.pt + a.sk <= Math.min(a.fu || 0, a.wa || 0)) out.push({ t: a.pt + a.sk, k: "animalenf", i });
+    p.animals.forEach((a, i) => {   // por animal: se enferma por sorteo (si sigue con comida y agua), por abandono, o se muere
+      if (!(a.n > 0)) return; normAni(a);
+      const fin = Math.min(a.fu || 0, a.wa || 0); let enf = Infinity, muere = Infinity, aband = Infinity;
+      a.an.forEach((r) => {
+        let desde = r.en;
+        if (!desde) {
+          const ini = Math.max(fin, r.g || 0) + RULES.neglectH * HOUR;
+          if (r.sk > 0 && a.pt && a.pt + r.sk <= fin && a.pt + r.sk < ini) { enf = Math.min(enf, a.pt + r.sk); desde = a.pt + r.sk; }
+          else { aband = Math.min(aband, ini); desde = ini; }
+        }
+        muere = Math.min(muere, desde + RULES.sickDieH * HOUR);
+      });
+      if (enf < Infinity) out.push({ t: enf, k: "animalenf", i });
+      if (aband < Infinity) out.push({ t: aband, k: "aneg", i });
+      if (muere < Infinity) out.push({ t: muere, k: "amuere", i });
     });
+    out.push(...eventosGranjero(p));
     return out;
   };
+  // Avisos del granjero cuando no puede hacer una tarea (una sola vez hasta que se arregle: f.mg)
+  const eventosGranjero = (p) => {
+    const f = p.extra.fm, out = [];
+    if (!f || !(f.until > now())) return out;
+    const mg = f.mg || {}, t = now(), add = (k, tt) => { if (!mg[k] && tt < f.until) out.push({ t: Math.max(t, tt), k }); };
+    if (f.on.pl && !f.sd.some((x) => x >= 1)) {
+      if (p.plots.some((s) => !s)) add("fm_sd", t);
+      else if (f.on.co) { const r = p.plots.filter((s) => s && !s.dead).map((s) => (s.lt || t) + Math.max(0, s.rem)); if (r.length) add("fm_sd", Math.min(...r)); }
+    }
+    if (f.on.re && (p.extra.ag || 0) < 1) {
+      const w = [];
+      p.plots.forEach((s, i) => { if (creciendo(s) && !s.en) w.push(aguaHasta(p, i)); });
+      p.animals.forEach((a) => { if (a.n > 0) w.push(a.wa || 0); });
+      if (w.length) add("fm_ag", Math.min(...w));
+    }
+    if (f.on.cu !== 0 && (p.extra.rm || 0) < 1 && (p.plots.some((s) => s && s.en) || p.animals.some((a) => enfermos(a) > 0))) add("fm_rm", t);
+    if (f.on.al) { const l = p.animals.filter((a, i) => a.n > 0 && p.harv < Math.round(a.n * ANIMALS[i].feed)).map((a) => a.fu || 0); if (l.length) add("fm_al", Math.min(...l)); }
+    return out;
+  };
+  // cuando algo se arregla, el granjero puede volver a avisar
+  const fmLimpiar = (p) => {
+    const f = p.extra.fm; if (!f || !f.mg) return;
+    if (f.sd.some((x) => x >= 1)) delete f.mg.fm_sd;
+    if ((p.extra.ag || 0) >= 1) delete f.mg.fm_ag;
+    if ((p.extra.rm || 0) >= 1) delete f.mg.fm_rm;
+    if (!p.animals.some((a, i) => a.n > 0 && p.harv < Math.round(a.n * ANIMALS[i].feed))) delete f.mg.fm_al;
+  };
   // si el granjero se va a ocupar de eso, no se avisa
-  const fmCubre = (p, e) => { const f = p.extra.fm; return !!f && f.until > e.t && (e.k === "listo" ? !!f.on.co : e.k === "enferma" || e.k === "animalenf" ? f.on.cu !== 0 && (p.extra.rm || 0) >= 1 : !!f.on.re && (p.extra.ag || 0) >= 1); };
+  const fmCubre = (p, e) => { const f = p.extra.fm; return !!f && f.until > e.t && (e.k === "listo" ? !!f.on.co : e.k === "enferma" || e.k === "animalenf" ? f.on.cu !== 0 && (p.extra.rm || 0) >= 1 : e.k === "amuere" || e.k.startsWith("fm_") ? false : e.k === "aneg" ? !!f.on.re && !!f.on.al && (p.extra.ag || 0) >= 1 && p.harv >= Math.round(p.animals[e.i].n * ANIMALS[e.i].feed) : !!f.on.re && (p.extra.ag || 0) >= 1); };
   // Sin avisos de 23:00 a 08:00 (hora de Argentina): se juntan y salen a las 8
   const fueraDeSilencio = (t) => {
     const hora = (((t - TZ_OFFSET) % (24 * HOUR)) + 24 * HOUR) % (24 * HOUR) / HOUR, inicio = dayOf(t) * 24 * HOUR + TZ_OFFSET;
@@ -534,22 +632,28 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   };
   function proximoAviso(p) {
     if (p.banned || p.extra.noav) return 0;
-    const fut = eventosPlots(p).filter((e) => e.t > (p.extra.nl || 0) && !fmCubre(p, e));
+    const fut = eventosPlots(p).filter((e) => (e.t > (p.extra.nl || 0) || e.k.startsWith("fm_")) && !fmCubre(p, e));
     return fut.length ? fueraDeSilencio(Math.min(...fut.map((e) => e.t))) : 0;
   }
   const textoAviso = (p, ev) => {
+    const fmx = ev.filter((e) => e.k.startsWith("fm_")).map((e) => FM_MSG[e.k]);
+    const aneg = ev.filter((e) => e.k === "aneg"), amue = ev.filter((e) => e.k === "amuere");
+    const nA = (l) => [...new Set(l.map((e) => ANIMALS[e.i].name))].join(", ");
     const eni = ev.filter((e) => e.k === "animalenf"), lis = ev.filter((e) => e.k === "listo"), sec = ev.filter((e) => e.k === "agua"), enf = ev.filter((e) => e.k === "enferma");
     const nom = (l) => { const c = {}; l.forEach((e) => { const n = CROPS[p.plots[e.i].c].name; c[n] = (c[n] || 0) + 1; }); return Object.entries(c).map(([n, k]) => (k > 1 ? `${n} ×${k}` : n)).join(", "); };
-    return [eni.length ? `🤒 Se enfermó un corral (${eni.map((e) => ANIMALS[e.i].name).join(", ")}): dejó de producir hasta que le des un remedio.` : "", enf.length ? `🤒 Se enfermó tu cultivo (${nom(enf)}): dejó de crecer hasta que le des un remedio.` : "", lis.length ? `🌾 ¡Tu cosecha está lista! (${nom(lis)})` : "", sec.length ? `💧 Se terminó el agua en ${sec.length === 1 ? "1 parcela" : sec.length + " parcelas"} (${nom(sec)}): el cultivo está frenado.` : ""].filter(Boolean).join("\n");
+    return [...fmx, aneg.length ? `🤒 Se enfermaron animales por falta de comida o agua (${nA(aneg)}). Dales de comer y beber, y curalos antes de 72 h.` : "", amue.length ? `💀 Se murieron animales enfermos (${nA(amue)}). Hay que curarlos antes de las 72 h.` : "", eni.length ? `🤒 Se enfermó un animal (${nA(eni)}): dejó de producir hasta que le des un remedio.` : "", enf.length ? `🤒 Se enfermó tu cultivo (${nom(enf)}): dejó de crecer hasta que le des un remedio.` : "", lis.length ? `🌾 ¡Tu cosecha está lista! (${nom(lis)})` : "", sec.length ? `💧 Se terminó el agua en ${sec.length === 1 ? "1 parcela" : sec.length + " parcelas"} (${nom(sec)}): el cultivo está frenado.` : ""].filter(Boolean).join("\n");
   };
   // ---- Granjero premium: siembra, cosecha, riega y alimenta animales con lo que el jugador le dejó ----
   // Trabaja "en diferido": al abrir el juego se reconstruye, evento por evento, lo que hizo desde la última vez
   const fmNuevo = (t) => ({ until: 0, lt: t, crop: 0, sd: zeros(), on: { pl: 1, co: 1, re: 1, al: 1, cu: 1 }, cnt: { co: 0, si: 0, re: 0, al: 0 }, tr: false });
   const fmActivo = (p) => !!(p.extra.fm && p.extra.fm.until > nowReal());
+  // semilla que va a sembrar: la elegida y, si no le queda, cualquiera que tenga en su stock (-1 = ninguna)
+  const fmSemilla = (f) => ((f.sd[f.crop] || 0) >= 1 ? f.crop : f.sd.findIndex((x) => x >= 1));
   const fmProximo = (p, f) => {
     const t = now(); let T = Infinity;
     p.plots.forEach((s, i) => {
-      if (!s) { if (f.on.pl && (f.sd[f.crop] || 0) >= 1) T = Math.min(T, t); return; }
+      if (!s) { if (f.on.pl && fmSemilla(f) >= 0) T = Math.min(T, t); return; }
+      if (s.dead) return;
       if (s.rem <= 0) { if (f.on.co) T = Math.min(T, t); return; }
       if (s.en) { if (f.on.cu !== 0 && (p.extra.rm || 0) >= 1) T = Math.min(T, t); return; }
       const w = aguaHasta(p, i), seca = Math.max(0, w - s.lt), need = s.sk ? s.rem - s.sk : s.rem;
@@ -558,13 +662,13 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     });
     p.animals.forEach((a, i) => {
       if (!(a.n > 0)) return;
-      if (a.en) { if (f.on.cu !== 0 && (p.extra.rm || 0) >= 1) T = Math.min(T, t); return; }
+      if (enfermos(a) > 0 && f.on.cu !== 0 && (p.extra.rm || 0) >= 1) T = Math.min(T, t);
       if (f.on.al && p.harv >= Math.round(a.n * ANIMALS[i].feed)) T = Math.min(T, Math.max(t, a.fu));
       if (f.on.re && (p.extra.ag || 0) >= 1) T = Math.min(T, Math.max(t, a.wa || 0));
-      if (f.on.cu !== 0 && (p.extra.rm || 0) >= 1 && a.sk != null && a.sk !== undefined) { // momento en que se enfermaría
+      if (f.on.cu !== 0 && (p.extra.rm || 0) >= 1) (a.an || []).forEach((r) => { // momento en que se enfermaría cada uno
         const fin = Math.min(a.fu, a.wa || 0), t0 = a.pt || t;
-        if (fin - t0 >= a.sk) T = Math.min(T, t0 + a.sk);
-      }
+        if (!r.en && r.sk != null && r.sk !== undefined && fin - t0 >= r.sk) T = Math.min(T, t0 + r.sk);
+      });
     });
     return T;
   };
@@ -573,14 +677,16 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   const fmTrabajar = (p, f) => {
     const t = now(); let hecho = false;
     p.plots.forEach((s, i) => {
-      if (s && s.en && f.on.cu !== 0 && (p.extra.rm || 0) >= 1) { p.extra.rm -= 1; delete s.en; f.cnt.cu = (f.cnt.cu || 0) + 1; hecho = true; } // curar con remedios del jugador
+      if (s && s.dead) return;
+      if (s && s.en && f.on.cu !== 0 && (p.extra.rm || 0) >= 1) { p.extra.rm -= 1; delete s.en; s.sa = t; f.cnt.cu = (f.cnt.cu || 0) + 1; hecho = true; } // curar con remedios del jugador
       if (s && s.rem <= 0 && f.on.co) { // cosechar
         const gan = pago(s);
         p.harv += gan; p.plots[i] = null; weekAdd(p, gan); trackF(p, "cosechar"); f.cnt.co++; hecho = true;
       }
-      if (!p.plots[i] && f.on.pl && (f.sd[f.crop] || 0) >= 1) { // sembrar con las semillas del granjero
-        f.sd[f.crop] -= 1; f.cnt.si++; hecho = true;
-        p.plots[i] = sembrada(f.crop, t); trackF(p, "sembrar");
+      const sc = !p.plots[i] && f.on.pl ? fmSemilla(f) : -1;
+      if (sc >= 0) { // sembrar con las semillas del granjero (la elegida o, si no queda, cualquier otra)
+        f.sd[sc] -= 1; f.cnt.si++; hecho = true;
+        p.plots[i] = sembrada(sc, t); trackF(p, "sembrar");
       }
       const q = p.plots[i];
       if (q && q.rem > 0 && aguaHasta(p, i) <= t && f.on.re && (p.extra.ag || 0) >= 1) { // regar con las aguas del jugador
@@ -590,13 +696,15 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     });
     p.animals.forEach((a, i) => { // curar y regar animales
       if (!(a.n > 0)) return;
-      if (a.en && f.on.cu !== 0 && (p.extra.rm || 0) >= 1) { p.extra.rm -= 1; delete a.en; a.sk = sorteoAnimal(); a.pt = t; f.cnt.cu = (f.cnt.cu || 0) + 1; hecho = true; }
-      if (!a.en && f.on.re && (a.wa || 0) <= t && (p.extra.ag || 0) >= 1) {
+      if (f.on.cu !== 0 && (p.extra.rm || 0) >= 1) (a.an || []).forEach((r) => { // un remedio por animal enfermo
+        if (r.en && (p.extra.rm || 0) >= 1) { p.extra.rm -= 1; delete r.en; r.g = t; r.sk = sorteoAnimal(); f.cnt.cu = (f.cnt.cu || 0) + 1; hecho = true; }
+      });
+      if (f.on.re && (a.wa || 0) <= t && (p.extra.ag || 0) >= 1) {
         const u = (p.extra.ag || 0) >= 2 ? 2 : 1; p.extra.ag -= u; a.wa = t + 12 * u * HOUR; dobleAni(a, a.wa); f.cnt.re++; hecho = true;
       }
     });
     if (f.on.al) p.animals.forEach((a, i) => { // alimentar con 🌾 del jugador (24 h si alcanza, si no 12 h)
-      if (!(a.n > 0 && a.fu <= t) || a.en) return;
+      if (!(a.n > 0 && a.fu <= t)) return;
       const c12 = Math.round(a.n * ANIMALS[i].feed), h = p.harv >= c12 * 2 ? 24 : p.harv >= c12 ? 12 : 0;
       if (h) { p.harv -= c12 * h / 12; a.fu = t + h * HOUR; dobleAni(a, a.fu); trackF(p, "alimentar"); f.cnt.al++; hecho = true; }
     });
@@ -622,7 +730,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   const fmAvisos = (p) => { // por qué se frenó algo (para mostrarlo en su pantalla)
     const f = p.extra.fm, out = [];
     if (!f || !fmActivo(p)) return out;
-    if (f.on.pl && (f.sd[f.crop] || 0) < 1) out.push(`Sin semillas de ${CROPS[f.crop].name}: dejale más en su stock`);
+    if (f.on.pl && fmSemilla(f) < 0) out.push("Sin semillas: dejale más en su stock");
     if (f.on.re && (p.extra.ag || 0) < 1 && p.plots.some((s, i) => creciendo(s) && aguaHasta(p, i) <= nowReal())) out.push("Sin aguas: no puede regar las parcelas secas");
     if (f.on.al && p.animals.some((a, i) => a.n > 0 && a.fu <= nowReal() && p.harv < Math.round(a.n * ANIMALS[i].feed))) out.push("Sin 🌾 para dar de comer a los animales");
     return out;
@@ -693,7 +801,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   const tiraDoble = () => { const c = Math.max(RULES.doubleChance, mods().dbl); return c > 0 && rng() < c; };
   const sembrada = (c, t) => {
     const m = mods(), rem = Math.round(CROPS[c].hours * HOUR / m.grow);
-    const o = { c, rem, lt: t, x: Math.max(RULES.doubleChance, m.dbl) > 0 && rng() < Math.max(RULES.doubleChance, m.dbl) };
+    const o = { c, rem, lt: t, sa: t, x: Math.max(RULES.doubleChance, m.dbl) > 0 && rng() < Math.max(RULES.doubleChance, m.dbl) };
     if (RULES.sick.plotChance > 0 && rng() < RULES.sick.plotChance) o.sk = Math.max(1, Math.round(rem * (0.15 + 0.7 * rng()))); // se enferma cuando le falte sk de crecimiento
     return o;
   };
@@ -701,6 +809,35 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   const sorteoAnimal = () => (RULES.sick.animalH > 0 ? Math.max(HOUR, Math.round(-Math.log(1 - rng()) * RULES.sick.animalH * HOUR)) : null);
   const aguaHarvQty = (q) => Math.ceil((Math.floor(q / 2) * RULES.water[24].harv + (q % 2) * RULES.water[12].harv) * (1 - mods().wdisc) - 1e-9);
   const precioAgua = (h) => Math.ceil(RULES.water[h].harv * (1 - mods().wdisc) - 1e-9);
+  // ---- Pedidos: 100 por semana y por jugador, piden productos de los animales que tiene ----
+  const valorItems = (it) => it.reduce((a, x) => a + x.q * ANIMALS[x.i].value, 0);
+  const pagoPedido = (o) => Math.round(valorItems(o.it) * mods().ani * RULES.orders.bonus);
+  const genPedido = (ty) => {
+    const k = 1 + Math.floor(rng() * Math.min(RULES.orders.maxItems, ty.length)), pool = [...ty], it = [];
+    for (let n = 0; n < k; n++) { const i = pool.splice(Math.floor(rng() * pool.length), 1)[0]; it.push({ i, q: Math.max(1, Math.round((RULES.orders.minV + rng() * (RULES.orders.maxV - RULES.orders.minV)) / ANIMALS[i].value)) }); }
+    return { it, dn: false };
+  };
+  const pedidosSemana = (p) => {
+    const w = weekOf(now()), ty = p.animals.map((a, i) => (a.n > 0 ? i : -1)).filter((i) => i >= 0);
+    let po = p.extra.po;
+    if (!po || po.w !== w) po = p.extra.po = { w, ty: [], l: [] };
+    if (po.ty.join() !== ty.join()) {   // cambió lo que cría: se rehacen los que faltan entregar
+      const hechos = po.l.filter((o) => o.dn), nuevos = [];
+      if (ty.length) for (let k = hechos.length; k < RULES.orders.count; k++) nuevos.push(genPedido(ty));
+      po.l = [...hechos, ...nuevos]; po.ty = ty;
+      po.l.forEach((o, i) => { o.id = i; });
+    }
+    return po;
+  };
+  const pedidosView = (p) => {
+    const po = pedidosSemana(p);
+    return { count: RULES.orders.count, done: po.l.filter((o) => o.dn).length, endsIn: (weekOf(now()) * 7 - 3 + 7) * 24 * HOUR + TZ_OFFSET - now(), bonus: RULES.orders.bonus,
+      list: po.l.filter((o) => !o.dn).map((o) => ({ id: o.id, it: o.it, pay: pagoPedido(o), sell: Math.round(valorItems(o.it) * mods().ani) })) };
+  };
+  const calView = (p) => {
+    const t = now(), mo = monthOf(t), cal = p.extra.cal && p.extra.cal.m === mo ? p.extra.cal : { m: mo, d: [] }, n = daysIn(t), hoy = domOf(t);
+    return { streak: p.extra.st || 1, month: mo, days: n, today: hoy, first: new Date(t - TZ_OFFSET - (hoy - 1) * 24 * HOUR).getUTCDay(), claimed: cal.d, ready: !cal.d.includes(hoy), rewards: Array.from({ length: n }, (_, i) => calPremio(i + 1)), endsIn: monthEnd(mo) - t };
+  };
   const dailyView = (p) => {
     const q = (p.extra.q || []).map((x) => ({ k: x.k, text: QUEST_DEFS[x.k].text, goal: x.goal, prog: x.prog, claimed: x.cl }));
     return { quests: q, reward: QUEST_REWARD, bonus: QUEST_BONUS, bonusClaimed: !!p.extra.bc, bonusReady: q.length > 0 && q.every((x) => x.claimed) && !p.extra.bc, endsIn: (dayOf(now()) + 1) * 24 * HOUR + TZ_OFFSET - now() };
@@ -709,19 +846,19 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     const a = adState(p.id);
     const la = lastAd.get(p.id);
     return {
-      harv: Math.floor(p.harv), now: now(), rules: RULES, crops: CROPS, plots: p.plots.map((s) => s && { c: s.c, rem: s.rem, x: !!s.x, en: !!s.en, sk: s.sk || 0 }), water: p.plots.map((_, i) => aguaHasta(p, i)),
+      harv: Math.floor(p.harv), now: now(), rules: RULES, crops: CROPS, plots: p.plots.map((s, i) => s && { c: s.c, rem: s.rem, x: !!s.x, en: !!s.en, sk: s.sk || 0, dead: !!s.dead, die: s.rem > 0 && !s.dead ? Math.max(aguaHasta(p, i), s.sa || 0) + RULES.dryH * HOUR : 0 }), water: p.plots.map((_, i) => aguaHasta(p, i)),
       seeds: p.seeds.map((x) => Math.floor(x + 1e-9)), seedsF: p.seeds.map(r4),
       stakes: p.stakes, earned: p.earned.map(r4), stakeT: p.stake_t, collects: p.collects, stakeCd: CFG.stakeCooldownH * HOUR,
-      animals: p.animals.map((a) => ({ n: a.n, fu: a.fu, pt: a.pt, st: r4(a.st), wa: a.wa || 0, en: !!a.en, sk: a.sk || 0, dx: a.dx && a.dx > now() ? a.dx : 0 })), remedios: p.extra.rm || 0, animalDefs: ANIMALS, maxFeedH: MAX_FEED_H,
+      animals: p.animals.map((a) => ({ n: a.n, fu: a.fu, pt: a.pt, st: r4(a.st), wa: a.wa || 0, sick: enfermos(a), die: (a.an || []).filter((r) => r.en).reduce((m, r) => Math.min(m, r.en + RULES.sickDieH * HOUR), Infinity) === Infinity ? 0 : (a.an || []).filter((r) => r.en).reduce((m, r) => Math.min(m, r.en + RULES.sickDieH * HOUR), Infinity), dbl: (a.an || []).filter((r) => r.dx && r.dx > now() && !r.en).length, an: (a.an || []).map((r) => ({ en: r.en || 0, dx: r.dx && r.dx > now() ? r.dx : 0 })) })), stock: p.animals.map((_, i) => Math.floor(((p.extra.pr || [])[i] || 0) + 1e-9)), remedios: p.extra.rm || 0, animalDefs: ANIMALS, maxFeedH: MAX_FEED_H,
       lastAd: la && now() - la.ts < 10 * 60e3 ? la : null,
-      ads: { enabled: !!CFG.adsBlockId, blockId: CFG.adsBlockId, reward: Math.round(CFG.adReward * mods().vid), accelMin: CFG.adAccelMin, left: a.left, leftHour: a.leftHour, leftDay: a.leftDay, cooldown: a.cool },
+      ads: { enabled: !!(CFG.adsBlockId || CFG.monetagZone), blockId: CFG.adsBlockId, monetag: CFG.monetagZone ? { zone: CFG.monetagZone, sdk: CFG.monetagSdk } : null, reward: Math.round(CFG.adReward * mods().vid), accelMin: CFG.adAccelMin, left: a.left, leftHour: a.leftHour, leftDay: a.leftDay, cooldown: a.cool },
       accel: { stars: CFG.accelStars, hours: RULES.accelHours },
       avisos: !p.extra.noav, aguas: p.extra.ag || 0, ...extraView(p), themes: { defs: THEMES, owned: ["pradera", ...(p.extra.th || [])], active: THEMES.some((t) => t.id === p.extra.ta) ? p.extra.ta : "pradera" }, farmer: fmView(p),
       daily: dailyView(p),
       mods: mods(),
       events: eventosPublicos().map((e) => ({ id: e.id, type: e.type, title: e.title, desc: e.desc, fx: e.fx, status: e.status, endsIn: e.endsIn, remaining: e.remaining,
         gift: e.type === "regalo" && e.status === "active" ? { crop: e.params.crop, qty: e.params.qty, harv: e.params.harv, claimed: (p.extra.eg || []).includes(e.id) } : null })),
-      racha: { streak: p.extra.st || 1, day: (((p.extra.st || 1) - 1) % 7) + 1, ready: p.extra.rc !== dayOf(now()), rewards: STREAK },
+      pedidos: pedidosView(p), periodicas: periodView(p), racha: calView(p),
       prize: premioSemana(p),
       weekEnds: (weekOf(now()) * 7 - 3 + 7) * 24 * HOUR + TZ_OFFSET,
     };
@@ -732,7 +869,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       const p = ensure(id, name);
       if (p.banned && !admin) fail("Tu cuenta está suspendida");
       if (name && name !== p.name && !admin) p.name = name;
-      granjeroTrabaja(p); accrue(p); roll(p); fn(p); p.extra.nl = now(); put(p); db.exec("COMMIT"); return view(p); }
+      granjeroTrabaja(p); accrue(p); roll(p); fmLimpiar(p); fn(p); pedidosSemana(p); p.extra.nl = now(); put(p); db.exec("COMMIT"); return view(p); }
     catch (e) { db.exec("ROLLBACK"); throw e; }
   };
   const crop = (c) => { if (!Number.isInteger(c) || c < 0 || c >= N) fail("Planta inválida"); return CROPS[c]; };
@@ -745,8 +882,15 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (p.seeds[c] < 1 - 1e-9) fail(`No tenés semillas de ${cr.name}`);
       p.seeds[c] -= 1; p.plots[plot] = sembrada(c, now()); track(p, "sembrar");
     }),
+    tirar: (id, name, { plot, todas } = {}) => act(id, name, (p) => {
+      const lista = todas ? p.plots.map((s, i) => (s && s.dead ? i : -1)).filter((i) => i >= 0) : [plot];
+      if (!todas && (!Number.isInteger(plot) || !p.plots[plot] || !p.plots[plot].dead)) fail("Esa parcela no tiene una planta seca");
+      if (!lista.length) fail("No tenés plantas secas");
+      for (const i of lista) { p.plots[i] = null; (p.extra.wa || (p.extra.wa = []))[i] = 0; }
+    }),
     cosechar: (id, name, { plot }) => act(id, name, (p) => {
       const s = p.plots[plot]; if (!s) fail("No hay nada plantado");
+      if (s.dead) fail("Se secó: tirala y volvé a sembrar");
       if (s.en) fail("Está enferma: aplicale un remedio para que siga creciendo");
       if (s.rem > 0) fail(aguaHasta(p, plot) <= now() ? "Le falta agua para seguir creciendo" : "Todavía no está listo");
       const gan = pago(s);
@@ -810,8 +954,18 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     }),
     cobrarRacha: (id, name) => act(id, name, (p) => {
       const d = dayOf(now());
-      if (p.extra.rc === d) fail("Ya cobraste el premio de hoy");
-      dar(p, STREAK[((p.extra.st || 1) - 1) % STREAK.length]); p.extra.rc = d;
+      const mo = monthOf(now()), hoy = domOf(now());
+      if (!p.extra.cal || p.extra.cal.m !== mo) p.extra.cal = { m: mo, d: [] };
+      if (p.extra.cal.d.includes(hoy)) fail("Ya cobraste el premio de hoy");
+      dar(p, calPremio(hoy)); p.extra.cal.d.push(hoy); p.extra.rc = d;
+    }),
+    cobrarPeriodica: (id, name, { p: pk, k, t: ti }) => act(id, name, (p) => {
+      const tiers = PERIODIC[pk] && PERIODIC[pk].defs[k];
+      if (!tiers || !tiers[ti]) fail("Misión inválida");
+      const o = periodo(p, pk);
+      if (o.cl.includes(k + ti)) fail("Ya cobraste este premio");
+      if ((o.c[k] || 0) < tiers[ti].g) fail("Todavía no llegaste a esa meta");
+      o.cl.push(k + ti); dar(p, tiers[ti].r);
     }),
     cobrarPremioSemana: (id, name) => act(id, name, (p) => {
       const pr = premioSemana(p);
@@ -960,8 +1114,10 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       }
     }),
     // Entrega la recompensa: "semillas" (AD_REWARD de una planta al azar) o "acelerar" (-AD_ACCEL_MINUTES a una parcela)
-    acreditarAnuncio: (id, name, { tipo, plot } = {}) => act(id, name, (p) => {
+    ultimoProveedor: (id) => { const p = get(id); return (p && p.extra.vp) || ""; },
+    acreditarAnuncio: (id, name, { tipo, plot, prov } = {}) => act(id, name, (p) => {
       adCheck(id);
+      if (prov) p.extra.vp = prov;   // para alternar Adsgram / Monetag
       if (tipo === "semillas") {
         const c = elegirPlantaVideo(rng());
         const q = Math.round(CFG.adReward * mods().vid);
@@ -990,8 +1146,8 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         db.exec("BEGIN IMMEDIATE");
         try {
           const p = get(r.id), nl = p.extra.nl || 0;
-          const ev = p.extra.noav ? [] : eventosPlots(p).filter((e) => e.t > nl && e.t <= t && !fmCubre(p, e));
-          if (ev.length) out.push({ id: p.id, text: textoAviso(p, ev) });
+          const ev = p.extra.noav ? [] : eventosPlots(p).filter((e) => (e.t > nl || e.k.startsWith("fm_")) && e.t <= t && !fmCubre(p, e));
+          if (ev.length) { out.push({ id: p.id, text: textoAviso(p, ev) }); ev.filter((e) => e.k.startsWith("fm_")).forEach((e) => { const f = p.extra.fm; (f.mg || (f.mg = {}))[e.k] = 1; }); }
           p.extra.nl = t;
           db.prepare("UPDATE players SET extra=?,nt_at=? WHERE id=?").run(JSON.stringify(p.extra), proximoAviso(p), p.id);
           db.exec("COMMIT");
@@ -1233,7 +1389,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         economia: { cosecha: Math.round(todos.reduce((a, r) => a + r.harv, 0)), semillas: Math.round(semillas), stakeadoEnCosecha: Math.round(stakeado), animales },
         stars: { pagos: q("SELECT COUNT(*) n FROM payments").n, total: q("SELECT COALESCE(SUM(stars),0) n FROM payments").n,
           total24h: q("SELECT COALESCE(SUM(stars),0) n FROM payments WHERE created>?", t - 24 * HOUR).n, total7d: q("SELECT COALESCE(SUM(stars),0) n FROM payments WHERE created>?", t - 7 * 24 * HOUR).n },
-        videos: { total: q("SELECT COUNT(*) n FROM ad_log").n, h24: q("SELECT COUNT(*) n FROM ad_log WHERE ts>?", t - 24 * HOUR).n, configurado: !!CFG.adsBlockId },
+        videos: { total: q("SELECT COUNT(*) n FROM ad_log").n, h24: q("SELECT COUNT(*) n FROM ad_log WHERE ts>?", t - 24 * HOUR).n, configurado: !!(CFG.adsBlockId || CFG.monetagZone), adsgram: !!CFG.adsBlockId, monetag: !!CFG.monetagZone },
         mgr: { asignado: Number(q("SELECT value FROM mgr_meta WHERE key='allocated_total'")?.value || 0), walletsPendientes: q("SELECT COUNT(*) n FROM mgr_wallets WHERE status='pending'").n, retirosPendientes: q("SELECT COUNT(*) n FROM mgr_withdrawals WHERE status='pending'").n },
       };
     },
@@ -1248,7 +1404,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       return {
         id: p.id, name: p.name, creado: p.created, activo: p.stake_t, suspendido: !!p.banned, harv: Math.floor(p.harv), mgr: p.mgr_balance,
         semillas: p.seeds.map((x) => Math.floor(x + 1e-9)), stakes: p.stakes, ganancia: p.earned.map((x) => Math.round(x * 1e4) / 1e4),
-        parcelas: p.plots.length, plantadas: p.plots.filter(Boolean).length, animales: p.animals.map((a) => a.n), animalesInfo: ANIMALS.map((d) => ({ name: d.name, max: d.max })), aguas: p.extra.ag || 0, remedios: p.extra.rm || 0, enfermos: { parcelas: p.plots.filter((x) => x && x.en).length, animales: p.animals.filter((a) => a.en).length }, granjero: { activo: fmActivo(p), hasta: (p.extra.fm && p.extra.fm.until) || 0 }, racha: p.extra.st || 0, pagos,
+        parcelas: p.plots.length, plantadas: p.plots.filter(Boolean).length, animales: p.animals.map((a) => a.n), animalesInfo: ANIMALS.map((d) => ({ name: d.name, max: d.max })), aguas: p.extra.ag || 0, remedios: p.extra.rm || 0, enfermos: { parcelas: p.plots.filter((x) => x && x.en).length, animales: p.animals.reduce((x, a) => x + enfermos(a), 0) }, secas: p.plots.filter((x) => x && x.dead).length, stock: ANIMALS.map((d, i) => ({ name: d.product, q: Math.floor(((p.extra.pr || [])[i] || 0) + 1e-9) })), pedidos: (() => { const o = pedidosSemana(p); return { hechos: o.l.filter((x) => x.dn).length, total: RULES.orders.count }; })(), calendario: (p.extra.cal && p.extra.cal.m === monthOf(now()) ? p.extra.cal.d.length : 0), diasMes: daysIn(now()), granjero: { activo: fmActivo(p), hasta: (p.extra.fm && p.extra.fm.until) || 0 }, racha: p.extra.st || 0, pagos,
         cultivos: CROPS.map((c) => c.name),
         videos: db.prepare("SELECT COUNT(*) total, SUM(ts>?) h24, SUM(ts>?) d7, MAX(ts) ultimo FROM ad_log WHERE player_id=?").get(now() - 24 * HOUR, now() - 7 * 24 * HOUR, id),
       };
@@ -1270,7 +1426,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
           if (a.n + aqty < 0) fail(`El jugador solo tiene ${a.n} ${d.name.toLowerCase()}`);
           if (a.n + aqty > d.max) fail(`El máximo de ${d.name.toLowerCase()} es ${d.max}`);
           if (aqty > 0) for (let k = 0; k < aqty; k++) sumarAnimal(a);
-          else { a.n += aqty; if (a.n === 0) { a.fu = 0; a.st = 0; a.wa = 0; delete a.en; delete a.sk; delete a.dx; } }
+          else { a.n += aqty; if (a.n === 0) { a.fu = 0; a.st = 0; a.wa = 0; a.an = []; } else { normAni(a); a.an.length = a.n; } }
         }
         p.harv = Math.max(0, p.harv + harv); if (qty) p.seeds[c] = Math.max(0, p.seeds[c] + qty);
         if (aguas) p.extra.ag = (p.extra.ag || 0) + aguas;
@@ -1414,11 +1570,11 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     // Curar: una parcela, un tipo de animal, o "todas" (todo lo enfermo). via "harv" paga con 🌾; si no, usa remedios del stock
     curar: (id, name, { plot, animal, todas, via } = {}) => act(id, name, (p) => {
       const pl = [], an = [];
-      if (todas) { p.plots.forEach((s, i) => s && s.en && pl.push(i)); p.animals.forEach((a, i) => a.n > 0 && a.en && an.push(i)); }
+      if (todas) { p.plots.forEach((s, i) => s && s.en && pl.push(i)); p.animals.forEach((a, i) => a.n > 0 && enfermos(a) > 0 && an.push(i)); }
       else if (Number.isInteger(plot)) { if (!p.plots[plot] || !p.plots[plot].en) fail("Esa parcela no está enferma"); pl.push(plot); }
-      else if (Number.isInteger(animal)) { if (!ANIMALS[animal] || !(p.animals[animal].n > 0 && p.animals[animal].en)) fail("Esos animales no están enfermos"); an.push(animal); }
+      else if (Number.isInteger(animal)) { if (!ANIMALS[animal] || !(p.animals[animal].n > 0 && enfermos(p.animals[animal]) > 0)) fail("Esos animales no están enfermos"); an.push(animal); }
       else fail("Indicá qué curar");
-      const n = pl.length + an.length; if (!n) fail("No hay nada enfermo");
+      const n = pl.length + an.reduce((x, i) => x + enfermos(p.animals[i]), 0); if (!n) fail("No hay nada enfermo");
       if (via === "harv") {
         const costo = RULES.remedy.harv * n; if (p.harv < costo) fail(`Necesitás ${costo} 🌾 para ${n} remedio${n > 1 ? "s" : ""}`);
         p.harv -= costo;
@@ -1426,8 +1582,8 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         const tengo = p.extra.rm || 0; if (tengo < n) fail(`Necesitás ${n} remedio${n > 1 ? "s" : ""} y tenés ${tengo}. Comprá en la Tienda`);
         p.extra.rm = tengo - n;
       }
-      for (const i of pl) delete p.plots[i].en;
-      for (const i of an) { const a = p.animals[i]; delete a.en; a.sk = sorteoAnimal(); a.pt = now(); }
+      for (const i of pl) { delete p.plots[i].en; p.plots[i].sa = now(); }   // al curarse tiene dryH horas de gracia para regarla
+      for (const i of an) curarAni(p.animals[i], now());   // un remedio por animal enfermo
     }),
     comprarRemedio: (id, name, { qty = 1 } = {}) => act(id, name, (p) => {
       if (!Number.isInteger(qty) || qty < 1 || qty > 100) fail("Cantidad inválida");
@@ -1445,17 +1601,35 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         db.exec("COMMIT"); return !ya;
       } catch (e) { db.exec("ROLLBACK"); throw e; }
     },
-    // Recoger y vender lo producido (un animal, o todos si no se indica)
+    // Recoger: lo producido pasa al stock de productos (huevos, lana...). Desde el stock se vende por 🌾 o se entrega a un pedido (+10%)
     recoger: (id, name, { animal } = {}) => act(id, name, (p) => {
       if (animal !== undefined && animal !== null && !ANIMALS[animal]) fail("Animal inválido");
-      let total = 0;
+      const pr = p.extra.pr || (p.extra.pr = ANIMALS.map(() => 0)); let n = 0;
       p.animals.forEach((a, i) => {
         if (animal !== undefined && animal !== null && animal !== i) return;
         const u = Math.floor(a.st + 1e-9);
-        if (u > 0) { total += Math.round(u * ANIMALS[i].value * mods().ani); a.st -= u; }
+        if (u > 0) { pr[i] = (pr[i] || 0) + u; a.st -= u; n += u; }
       });
-      if (total <= 0) fail("Todavía no hay nada para recoger");
-      p.harv += total; track(p, "recoger"); weekAdd(p, total);
+      if (n <= 0) fail("Todavía no hay nada para recoger");
+      track(p, "recoger");
+    }),
+    // Vender el stock directo (un producto, o todos si no se indica)
+    vender: (id, name, { animal } = {}) => act(id, name, (p) => {
+      if (animal !== undefined && animal !== null && !ANIMALS[animal]) fail("Producto inválido");
+      const pr = p.extra.pr || (p.extra.pr = ANIMALS.map(() => 0)); let total = 0;
+      pr.forEach((u, i) => { if (animal !== undefined && animal !== null && animal !== i) return; u = Math.floor(u + 1e-9); if (u > 0) { total += Math.round(u * ANIMALS[i].value * mods().ani); pr[i] -= u; } });
+      if (total <= 0) fail("No tenés productos en el stock");
+      p.harv += total; weekAdd(p, total);
+    }),
+    // Entregar un pedido: paga un 10% más que la venta directa
+    pedido: (id, name, { id: oid } = {}) => act(id, name, (p) => {
+      const po = pedidosSemana(p), o = po.l.find((x) => x.id === oid);
+      if (!o) fail("Ese pedido no existe");
+      if (o.dn) fail("Ese pedido ya fue entregado");
+      const pr = p.extra.pr || (p.extra.pr = ANIMALS.map(() => 0));
+      for (const x of o.it) if (Math.floor((pr[x.i] || 0) + 1e-9) < x.q) fail(`Te faltan ${x.q - Math.floor((pr[x.i] || 0) + 1e-9)} de ${ANIMALS[x.i].product.toLowerCase()} en el stock`);
+      for (const x of o.it) pr[x.i] -= x.q;
+      const gan = pagoPedido(o); o.dn = true; p.harv += gan; weekAdd(p, gan);
     }),
     puedeComprarAnimal: (id, animal, qty = 1) => {
       const d = ANIMALS[animal], p = get(id);
@@ -1655,7 +1829,21 @@ export function createServer(db = openDb(), game = createGame(db)) {
         const tk = tickets.get(uid);
         if (!tk || Date.now() - tk.ts > 10 * 60e3) return json(res, 400, { error: "sin solicitud de video pendiente" });
         tickets.delete(uid);
-        game.acreditarAnuncio(uid, "", tk);
+        game.acreditarAnuncio(uid, "", { ...tk, prov: "adsgram" });
+        return json(res, 200, { ok: true });
+      }
+
+      // Postback de Monetag: confirma que el video se vio (reward_event_type=valued) y acredita el premio una sola vez por ymid
+      if (req.method === "GET" && url.pathname === "/ads/monetag") {
+        const dado = Buffer.from(url.searchParams.get("secret") || ""), esperado = Buffer.from(CFG.monetagSecret);
+        if (!CFG.monetagSecret || dado.length !== esperado.length || !crypto.timingSafeEqual(dado, esperado)) return json(res, 401, { error: "no" });
+        const ym = /^(\d+)_([A-Za-z0-9]+)$/.exec(url.searchParams.get("ymid") || "");
+        if (!ym) return json(res, 400, { error: "ymid inválido" });
+        if (url.searchParams.get("reward_event_type") !== "valued") return json(res, 200, { ok: true, ignorado: true });
+        const uid = Number(ym[1]), tk = tickets.get(uid);
+        if (!tk || tk.ymid !== url.searchParams.get("ymid") || Date.now() - tk.ts > 10 * 60e3) return json(res, 400, { error: "sin solicitud de video pendiente" });
+        tickets.delete(uid);
+        game.acreditarAnuncio(uid, "", { ...tk, prov: "monetag" });
         return json(res, 200, { ok: true });
       }
 
@@ -1706,20 +1894,26 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (r === "evento/reclamar") return json(res, 200, game.eventoReclamar(id, name, body));
         if (r === "codigo/canjear") return json(res, 200, game.canjear(id, name, body));
         if (r === "mision/bonus") return json(res, 200, game.cobrarBonus(id, name));
+        if (r === "mision/periodica") return json(res, 200, game.cobrarPeriodica(id, name, body));
         if (r === "racha/cobrar") return json(res, 200, game.cobrarRacha(id, name));
         if (r === "ranking/premio") return json(res, 200, game.cobrarPremioSemana(id, name));
         if (r === "ranking") { game.estado(id, name); return json(res, 200, game.ranking(id)); }
         if (r === "anuncio/inicio") { // chequea límites y entrega un "ticket" para este video
           const pedido = { tipo: body.tipo, plot: body.plot };
           game.anuncioPermitido(id, name, pedido);
-          tickets.set(id, { ...pedido, ts: Date.now() });
-          return json(res, 200, { ok: true });
+          const ymid = `${id}_${crypto.randomBytes(6).toString("hex")}`;
+          tickets.set(id, { ...pedido, ts: Date.now(), ymid });
+          // se alterna: si el último video fue de uno, ahora toca el otro (el que no tenga videos pasa al siguiente en el navegador)
+          const provs = [CFG.adsBlockId && "adsgram", CFG.monetagZone && "monetag"].filter(Boolean), ult = game.ultimoProveedor(id);
+          const orden = provs.length === 2 && ult === "adsgram" ? ["monetag", "adsgram"] : provs;
+          return json(res, 200, { ok: true, orden, ymid });
         }
         if (r === "anuncio/reclamar") {
-          if (CFG.adsSecret) { // el proveedor acredita por su cuenta: solo devolvemos el estado actual
+          const prov = body.prov === "monetag" && CFG.monetagZone ? "monetag" : body.prov === "adsgram" && CFG.adsBlockId ? "adsgram" : "";
+          if (prov === "monetag" ? CFG.monetagSecret : CFG.adsSecret) { // el proveedor acredita por su cuenta: solo devolvemos el estado actual
             return json(res, 200, game.estado(id, name));
           }
-          const t = tickets.get(id);
+          const t = tickets.get(id) && { ...tickets.get(id), prov };
           if (!t) { const e = new Error("Primero tenés que ver el video"); e.status = 400; throw e; }
           if (Date.now() - t.ts < CFG.adMinWatchSec * 1000) { const e = new Error("El video no se vio completo"); e.status = 400; throw e; }
           tickets.delete(id);
@@ -1807,6 +2001,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
           const link = await tg("createInvoiceLink", { title: "🎁 Pack de bienvenida", description: `${WELCOME.harv} 🌾, ${WELCOME.aguas} aguas, ${WELCOME.remedios} remedios, ${WELCOME.qty} semillas y ${WELCOME.parcelas} parcela`, payload: "wel", provider_token: "", currency: "XTR", prices: [{ label: "Pack de bienvenida", amount: WELCOME.stars }] });
           return json(res, 200, { link });
         }
+        if (r === "tirar") return json(res, 200, game.tirar(id, name, body));
         if (r === "tema/comprar") return json(res, 200, game.comprarTema(id, name, body));
         if (r === "tema/usar") return json(res, 200, game.usarTema(id, name, body));
         if (r === "curar") return json(res, 200, game.curar(id, name, body));
@@ -1822,6 +2017,8 @@ export function createServer(db = openDb(), game = createGame(db)) {
         }
         if (r === "animal/alimentar") return json(res, 200, game.alimentar(id, name, body));
         if (r === "animal/recoger") return json(res, 200, game.recoger(id, name, body));
+        if (r === "animal/vender") return json(res, 200, game.vender(id, name, body));
+        if (r === "pedido/entregar") return json(res, 200, game.pedido(id, name, body));
         if (r === "animal/comprar-stars") {
           const qty = body.qty === undefined ? 1 : body.qty;
           if (!game.puedeComprarAnimal(id, body.animal, qty)) throw badReq("Ese animal no se puede comprar con Stars ahora");
