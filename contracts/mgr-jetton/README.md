@@ -29,9 +29,9 @@ Status: master and wallet contracts compile; emulator tests for genesis, transfe
 
 ## Tests and verification status
 
-The successful GitHub Actions run `46931410980` (commit `c70241f`) verified server tests, contract compilation, initial supply, treasury wallet allocation, TEP-74 transfer, burn, replay protection, and rollback after a genuine bounced genesis transfer. The workflow now also runs `npm audit`; it reports the Zod high-severity advisory through `@ton/ton` and `@ton/blueprint`. The audit is non-blocking so functional tests still execute, but the dependency finding remains an open security gate.
+The successful GitHub Actions run `46931735273` (commit `1241355`) verified server tests, contract compilation, initial supply, treasury wallet allocation, TEP-74 transfer, burn, replay protection, rollback after a genuine bounced genesis transfer, and rejection of unauthorized genesis, a non-fixed amount, and a recipient other than the treasury. The workflow now also runs `npm audit`; it reports the Zod high-severity advisory through `@ton/ton` and `@ton/blueprint`. The audit is non-blocking so functional tests still execute, but the dependency finding remains an open security gate.
 
-The current sandbox suite also exercises a genuine bounced genesis transfer: it deliberately supplies incompatible executable wallet code, causing the calculated treasury Jetton wallet to abort its incoming transfer. The resulting bounce is authenticated by the master and the initial supply is rolled back to zero. This passed in CI run `46931410980` (commit `c70241f`). Forged-bounce and unauthorized/malformed genesis negative cases remain untested; an earlier direct message-injection attempt was invalid and was removed rather than treated as evidence.
+The current sandbox suite exercises a genuine bounced genesis transfer: it deliberately supplies incompatible executable wallet code, causing the calculated treasury Jetton wallet to abort its incoming transfer. The resulting bounce is authenticated by the master and the initial supply is rolled back to zero. It also verifies that a different sender, an incorrect initial amount, and a destination other than the treasury cannot issue tokens. These cases passed in CI run `46931735273` (commit `1241355`). Forged-bounce messages and malformed TL-B payloads remain untested; they are still release gates.
 
 CI workflow: install dependencies, report high-severity npm audit findings, run server tests, compile master/wallet with TON Blueprint / FunC 0.4.6, then run TON Sandbox tests.
 
@@ -43,7 +43,7 @@ Last successful positive-flow CI run: https://github.com/maurioccelli-commits/Gr
 
 ## Remaining release gates
 
-- Add passing negative tests for unauthorized/malformed genesis messages and forged bounced messages using a valid TON Sandbox message-injection path.
+- Add passing negative tests for malformed TL-B genesis payloads and forged bounced messages using a valid TON Sandbox message-injection path.
 - Resolve GHSA-mrhx-c7xc-m3w5 without breaking TON Blueprint or TonClient4, then make the dependency audit blocking again.
 - Review the generated master/wallet code and initialization data before signing.
 - Confirm the final metadata JSON and permanent icon URL.
