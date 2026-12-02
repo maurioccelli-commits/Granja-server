@@ -1007,6 +1007,10 @@ async function initTonConnect(openModal = false) {
   // Esto también se ejecuta al volver desde Gram Wallet si Chrome recargó la dapp.
   await tonConnectUI.connectionRestored;
   if (!openModal) return;
+  // Una sesión restaurada no contiene el TON Proof de este nuevo intento.
+  // Al iniciar autenticación, cerrar esa sesión para que Gram Wallet reciba
+  // un ConnectRequest nuevo con el challenge recién generado.
+  if (tonConnectUI.connected) await tonConnectUI.disconnect();
   tonConnectUI.setConnectRequestParameters({ state: "loading" });
   const challenge = await api("ton/proof/payload", {});
   tonConnectUI.setConnectRequestParameters({ state: "ready", value: { tonProof: challenge.payload } });
