@@ -506,3 +506,34 @@ test("la compensación respeta la factura y no entrega beneficios a pagos no fal
   assert.throws(()=>game.adminCompensar("charge-inexistente"),/reembolso fallido pendiente/i);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM payment_compensations").get().n,0);
 });
+
+
+test("la consola protege las compensaciones y evita dos entregas concurrentes", async () => {
+  const { db, game } = fresh();
+  const id = 810, chargeId = "comp-concurrent-1", secret = CFG.mgrAdminSecret;
+  const server = createServer(db, game);
+  try {
+    game.estado(id);
+    db.prepare("INSERT INTO payment_refunds(charge_id,player_id,stars,status,created,detail,invoice_payload) VALUES(?,?,?,'failed',?,?,?)")
+      .run(chargeId,id,25,Date.now(),"falló el reembolso","sem:1:5");
+    CFG.mgrAdminSecret = "test-admin-secret";
+    await new Promise((resolve) => server.listen(0,"127.0.0.1",resolve));
+    const base = `http://127.0.0.1:${server.address().port}/admin`;
+    const denied = await fetch(base+"/compensaciones");
+    assert.equal(denied.status,401,"la lista no debe exponerse sin credencial");
+    const headers={"x-mgr-admin-secret":"test-admin-secret","content-type":"application/json"};
+    const visible=await fetch(base+"/compensaciones",{headers});
+    assert.equal(visible.status,200);
+    assert.equal((await visible.json()).length,1);
+    const requests=await Promise.all([1,2].map(()=>fetch(base+"/compensar",{method:"POST",headers,body:JSON.stringify({chargeId})})));
+    assert.equal(requests.filter(x=>x.status===200).length,1,"solo una solicitud concurrente puede entregar el objeto");
+    assert.equal(requests.filter(x=>x.status!==200).length,1);
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM payment_compensations WHERE charge_id=?").get(chargeId).n,1);
+    assert.equal(game.estado(id).seeds[1],5);
+    assert.equal(game.adminCompensaciones().length,0);
+  } finally {
+    await new Promise((resolve)=>server.close(resolve));
+    CFG.mgrAdminSecret=secret;
+    db.close();
+  }
+});
