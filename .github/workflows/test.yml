@@ -2,9 +2,9 @@ name: Tests
 
 on:
   pull_request:
-    branches: [main, mgr-jetton-development, mgr-withdrawal-hardening]
+    branches: [main, mgr-jetton-development, mgr-withdrawal-hardening, mgr-testnet-chain-verification]
   push:
-    branches: [mgr-jetton-development, mgr-withdrawal-hardening, mgr-ton-proof-valid-test]
+    branches: [mgr-jetton-development, mgr-withdrawal-hardening, mgr-ton-proof-valid-test, mgr-testnet-chain-verification]
 
 jobs:
   test:
