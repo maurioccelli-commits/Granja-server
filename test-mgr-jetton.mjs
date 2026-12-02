@@ -104,7 +104,8 @@ const transferBody = beginCell()
   .storeCoins(0n) // no forward TON notification
   .storeBit(0) // empty forward payload
   .endCell();
-await walletProvider.internal(treasury.getSender(), { value: toNano('0.2'), body: transferBody });
+const transferResult = await walletProvider.internal(treasury.getSender(), { value: toNano('0.2'), body: transferBody });
+console.log('transfer trace', transferResult.transactions.map((tx) => ({ address: tx.address.toString(), aborted: tx.description.type === 'generic' ? tx.description.aborted : null, exitCode: tx.description.type === 'generic' ? tx.description.computePhase.exitCode : null, actionCode: tx.description.type === 'generic' ? tx.description.actionPhase?.resultCode : null })));
 
 const recipientWalletAddress = await master.getWalletAddress(recipient.address);
 const recipientWalletProvider = blockchain.provider(recipientWalletAddress);
