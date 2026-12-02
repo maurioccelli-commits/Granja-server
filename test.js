@@ -118,7 +118,7 @@ try {
   assert.equal(challenge.payload.length, 64);
   const invalidProof = await fetch(base + "/api/ton/wallet", {
     method: "POST", headers: userHeaders,
-    body: JSON.stringify({ address: "A".repeat(48), network: "-3", proof: { payload: challenge.payload, timestamp: Math.floor(Date.now()/1000), domain: { value: "granja-server-production.up.railway.app", lengthBytes: 38 }, signature: "A".repeat(88), state_init: "invalid" } }),
+    body: JSON.stringify({ address: "A".repeat(48), network: "-3", proof: { payload: challenge.payload, timestamp: Math.floor(Date.now()/1000), domain: { value: "granja-server-production.up.railway.app", lengthBytes: 39 }, signature: "A".repeat(88), state_init: "invalid" } }),
   });
   assert.equal(invalidProof.status, 400, "una firma TON Proof inválida no registra la wallet");
   const adminHeaders = { "x-mgr-admin-secret": "test-admin-secret", "content-type": "application/json" };
