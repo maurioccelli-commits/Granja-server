@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Blockchain } from '@ton/sandbox';
-import { Cell, beginCell, contractAddress, internal, toNano } from '@ton/core';
+import { Cell, beginCell, contractAddress, toNano } from '@ton/core';
+import { internal } from '@ton/sandbox';
 
 const OP_TOP_UP = 0xd372158c;
 const OP_GENESIS = 0x4d475247;
