@@ -91,3 +91,12 @@ Si el video de un proveedor no está disponible, el juego prueba con el otro aut
 - **Racha**: calendario mensual; solo se cobra el día de hoy (el día que no entrás se pierde). Premio por semana: día 1 → 1, día 8 → 2, día 16 → 3, día 24 → 4 semillas de zanahoria (`calTier`/`calPremio`), con 🌾 extra los días 7, 14, 21 y 28.
 - **Misiones por período**: semanal, quincenal y mensual, con escalones que suben (`PERIODIC`).
 - **Staking**: enfriamiento de 6 h; se quitó el ranking de staking y la tabla "todas las plantas".
+
+## Ajustes recientes
+
+- **Efectos acumulables**: el clima y los eventos se combinan. Crecimiento, cosecha, animales y videos se multiplican (viento ×1,1 + evento ×2 = ×2,2); los descuentos (agua, semillas, remedios) y los dobles se combinan como 1−Π(1−x), con tope de 90 % de descuento. Se aplican siempre de menor a mayor beneficio.
+- **Evento `remedios_desc`**: descuento en remedios. Los valores originales se muestran tachados cuando hay evento o clima.
+- **Monetag**: segundo proveedor de videos, con límites propios (40/hora, 100/día) y 30 s de espera por proveedor. En la granja los 4 botones de video van en una sola línea, sin nombre de proveedor; la compra de parcelas está en Tienda → Agua.
+- **Staking**: la fracción de semilla (menos de 1) nunca se pierde; se ve en las tarjetas de planta ("+0,4") y en el panel de staking ("Fracción guardada · te falta X para 1") hasta completar una entera.
+- **Misiones**: cada pestaña (Hoy, Semanal, Quincenal, Mensual, Ranking) muestra un punto rojo si tiene un premio sin cobrar, y la tarjeta con premio se resalta con borde rojo.
+- **Admin**: se agregó margen inferior para que la barra de pestañas de dos filas no tape el último ítem.

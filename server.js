@@ -795,13 +795,20 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     let evs;
     if (reloj !== null) evs = db.prepare("SELECT type,params FROM events WHERE status IN ('active','ended') AND ends-dur<=? AND ends>=? ORDER BY id ASC").all(reloj, reloj);
     else { evSync(); evs = db.prepare("SELECT type,params FROM events WHERE status='active' ORDER BY id ASC").all(); }
+    // Los efectos se ACUMULAN (clima + eventos): se ordenan de menor a mayor beneficio y se combinan multiplicando.
+    // Ej.: ventoso (x1,1) + crecimiento x2 = x2,2. Los descuentos y chances se combinan como 1-(1-a)(1-b); el descuento máximo es 90 %.
+    const F = { rew: [], grow: [], ani: [], vid: [], dbl: [], wdisc: [], sdisc: [], rdisc: [] };
     for (const e of evs) {
       const q = JSON.parse(e.params || "{}");
-      if (e.type === "cosecha_x") m.rew = q.mult; else if (e.type === "crecimiento") m.grow = q.mult; else if (e.type === "dobles") m.dbl = q.pct / 100;
-      else if (e.type === "agua_desc") m.wdisc = q.pct / 100; else if (e.type === "semillas_desc") m.sdisc = q.pct / 100; else if (e.type === "remedios_desc") m.rdisc = q.pct / 100;
-      else if (e.type === "animales_x") m.ani = q.mult; else if (e.type === "videos_x") m.vid = q.mult;
+      if (e.type === "cosecha_x") F.rew.push(q.mult); else if (e.type === "crecimiento") F.grow.push(q.mult); else if (e.type === "dobles") F.dbl.push(q.pct / 100);
+      else if (e.type === "agua_desc") F.wdisc.push(q.pct / 100); else if (e.type === "semillas_desc") F.sdisc.push(q.pct / 100); else if (e.type === "remedios_desc") F.rdisc.push(q.pct / 100);
+      else if (e.type === "animales_x") F.ani.push(q.mult); else if (e.type === "videos_x") F.vid.push(q.mult);
     }
-    if (RULES.weather) { const W = climaEn(now()); if (W.wdisc) m.wdisc = Math.max(m.wdisc, W.wdisc); if (W.grow) m.grow = Math.max(m.grow, W.grow); if (W.dbl) m.dbl = Math.max(m.dbl, W.dbl); }
+    if (RULES.weather) { const W = climaEn(now()); if (W.wdisc) F.wdisc.push(W.wdisc); if (W.grow) F.grow.push(W.grow); if (W.dbl) F.dbl.push(W.dbl); }
+    const asc = (l) => l.slice().sort((x, y) => x - y);
+    for (const k of ["rew", "grow", "ani", "vid"]) m[k] = asc(F[k]).reduce((x, f) => x * f, 1);
+    for (const k of ["dbl", "wdisc", "sdisc", "rdisc"]) m[k] = 1 - asc(F[k]).reduce((x, f) => x * (1 - f), 1);
+    for (const k of ["wdisc", "sdisc", "rdisc"]) m[k] = Math.min(0.9, m[k]);
     return m;
   };
   const pago = (s) => Math.round(CROPS[s.c].reward * (s.x ? 2 : 1) * mods().rew);
@@ -859,7 +866,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       stakes: p.stakes, earned: p.earned.map(r4), stakeT: p.stake_t, collects: p.collects, stakeCd: CFG.stakeCooldownH * HOUR,
       animals: p.animals.map((a) => ({ n: a.n, fu: a.fu, pt: a.pt, st: r4(a.st), wa: a.wa || 0, sick: enfermos(a), die: (a.an || []).filter((r) => r.en).reduce((m, r) => Math.min(m, r.en + RULES.sickDieH * HOUR), Infinity) === Infinity ? 0 : (a.an || []).filter((r) => r.en).reduce((m, r) => Math.min(m, r.en + RULES.sickDieH * HOUR), Infinity), dbl: (a.an || []).filter((r) => r.dx && r.dx > now() && !r.en).length, an: (a.an || []).map((r) => ({ en: r.en || 0, dx: r.dx && r.dx > now() ? r.dx : 0 })) })), stock: p.animals.map((_, i) => Math.floor(((p.extra.pr || [])[i] || 0) + 1e-9)), remedios: p.extra.rm || 0, animalDefs: ANIMALS, maxFeedH: MAX_FEED_H,
       lastAd: la && now() - la.ts < 10 * 60e3 ? la : null,
-      ads: { enabled: !!CFG.adsBlockId, enabledAny: !!(CFG.adsBlockId || CFG.monetagZone), blockId: CFG.adsBlockId, monetag: CFG.monetagZone ? { zone: CFG.monetagZone, sdk: CFG.monetagSdk, left: am.left, leftHour: am.leftHour, leftDay: am.leftDay, cooldown: am.cool } : null, adsgram: !!CFG.adsBlockId, reward: Math.round(CFG.adReward * mods().vid), accelMin: CFG.adAccelMin, left: a.left, leftHour: a.leftHour, leftDay: a.leftDay, cooldown: a.cool },
+      ads: { enabled: !!CFG.adsBlockId, enabledAny: !!(CFG.adsBlockId || CFG.monetagZone), blockId: CFG.adsBlockId, monetag: CFG.monetagZone ? { zone: CFG.monetagZone, sdk: CFG.monetagSdk, left: am.left, leftHour: am.leftHour, leftDay: am.leftDay, cooldown: am.cool } : null, adsgram: !!CFG.adsBlockId, reward: Math.round(CFG.adReward * mods().vid), baseReward: CFG.adReward, accelMin: CFG.adAccelMin, left: a.left, leftHour: a.leftHour, leftDay: a.leftDay, cooldown: a.cool },
       accel: { stars: CFG.accelStars, hours: RULES.accelHours },
       avisos: !p.extra.noav, aguas: p.extra.ag || 0, ...extraView(p), themes: { defs: THEMES, owned: ["pradera", ...(p.extra.th || [])], active: THEMES.some((t) => t.id === p.extra.ta) ? p.extra.ta : "pradera" }, farmer: fmView(p),
       daily: dailyView(p),
