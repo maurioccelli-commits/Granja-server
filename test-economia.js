@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { openDb, createGame, RULES, CFG, ANIMALS } from "./server.js";
 
 const fresh = () => {
@@ -134,4 +137,44 @@ test("el riego Stars de animales no registra pago si el animal ya no existe o no
   game.estado(709);
   assert.equal(game.acreditarRiegoAnimal(709, "animal-water-empty", RULES.water[12].stars, 12, 0), false);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM payments").get().n, 0);
+});
+
+
+test("los tickets de anuncios sobreviven reinicios y solo acreditan una vez", () => {
+  const dir = mkdtempSync(join(tmpdir(), "granja-ads-"));
+  const file = join(dir, "test.db");
+  const now = 1_800_000_000_000;
+  try {
+    let db = openDb(file);
+    let game = createGame(db, () => now, () => 0.99);
+    game.estado(710);
+    const ticketId = "710_persistente_a1b2c3";
+    db.prepare("INSERT INTO ad_tickets(ticket_id,player_id,tipo,plot,prov,created,expires,status) VALUES(?,?,?,?,?,?,?,'pending')")
+      .run(ticketId, 710, "semillas", null, "adsgram", now, now + 600_000);
+    db.close();
+
+    db = openDb(file);
+    game = createGame(db, () => now, () => 0.99);
+    assert.equal(db.prepare("SELECT status FROM ad_tickets WHERE ticket_id=?").get(ticketId).status, "pending");
+    game.acreditarAnuncio(710, "tester", { tipo: "semillas", prov: "adsgram", ticketId });
+    assert.equal(db.prepare("SELECT status FROM ad_tickets WHERE ticket_id=?").get(ticketId).status, "claimed");
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM ad_log WHERE player_id=710").get().n, 1);
+    assert.throws(() => game.acreditarAnuncio(710, "tester", { tipo: "semillas", prov: "adsgram", ticketId }),
+      /ticket del anuncio ya fue utilizado o venció/i);
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM ad_log WHERE player_id=710").get().n, 1);
+    db.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("la base impide abrir dos tickets de anuncio pendientes para el mismo jugador", () => {
+  const { db, game } = fresh();
+  const now = 1_800_000_000_000;
+  game.estado(711);
+  const insert = db.prepare("INSERT INTO ad_tickets(ticket_id,player_id,tipo,plot,prov,created,expires,status) VALUES(?,?,?,?,?,?,?,'pending')");
+  insert.run("711_one", 711, "semillas", null, "adsgram", now, now + 600_000);
+  assert.throws(() => insert.run("711_two", 711, "agua", null, "monetag", now, now + 600_000),
+    /UNIQUE constraint failed/i);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM ad_tickets WHERE player_id=711 AND status='pending'").get().n, 1);
 });
