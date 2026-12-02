@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openDb, createGame, createServer, adsProviderStatus, validarTelegram, RULES, CFG, ANIMALS } from "./server.js";
+import { openDb, createGame, createServer, adsProviderStatus, validarTelegram, RULES, CFG, ANIMALS, starsSemillas, remStars } from "./server.js";
 
 const fresh = () => {
   const db = openDb(":memory:");
@@ -371,5 +371,40 @@ test("el webhook devuelve Stars si el precio del agua ya no coincide al acredita
     assert.equal(h.db.prepare("SELECT COUNT(*) n FROM payments WHERE charge_id=?").get("water-price-changed").n, 0);
     assert.equal(h.db.prepare("SELECT COUNT(*) n FROM players WHERE id=707").get().n, 0,
       "un pago rechazado no debe crear ni modificar el estado del jugador");
+  } finally { await h.close(); }
+});
+
+
+test("las compras Stars de semillas, remedios y granjero validan precio al acreditar", () => {
+  const { db, game } = fresh();
+  const id = 741;
+  const initial = game.estado(id);
+  const seedBefore = initial.seedsF[0];
+  assert.equal(game.acreditarPago(id, "seed-wrong-price", 1, 0, 10), false);
+  assert.equal(game.acreditarPago(id, "seed-valid", starsSemillas(0, 10), 0, 10), true);
+  assert.equal(game.acreditarPago(id, "seed-valid", starsSemillas(0, 10), 0, 10), false);
+  assert.equal(game.estado(id).seedsF[0], seedBefore + 10);
+
+  assert.equal(game.acreditarRemedio(id, "remedy-wrong-price", 99, 5), false);
+  assert.equal(game.acreditarRemedio(id, "remedy-valid", remStars(5), 5), true);
+  assert.equal(game.acreditarRemedio(id, "remedy-valid", remStars(5), 5), false);
+  assert.equal(game.estado(id).remedios, 5);
+
+  assert.equal(game.acreditarGranjero(id, "farmer-wrong-price", 1, 7), false);
+  assert.equal(game.acreditarGranjero(id, "farmer-valid", RULES.farmer.plans[7], 7), true);
+  assert.equal(game.acreditarGranjero(id, "farmer-valid", RULES.farmer.plans[7], 7), false);
+  assert.ok(game.estado(id).farmer.until > initial.now);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM payments").get().n, 3);
+});
+
+test("el webhook devuelve Stars por una factura de semillas cobrada con precio incorrecto", async () => {
+  const h = await webhookHarness(async () => true);
+  try {
+    const response = await h.send("seed-price-changed", { invoicePayload: "sem:0:10", totalAmount: 1 });
+    assert.equal(response.status, 200);
+    assert.equal(h.calls.filter((x) => x.method === "refundStarPayment").length, 1);
+    assert.equal(h.db.prepare("SELECT status FROM payment_refunds WHERE charge_id=?").get("seed-price-changed").status, "refunded");
+    assert.equal(h.db.prepare("SELECT COUNT(*) n FROM payments WHERE charge_id=?").get("seed-price-changed").n, 0);
+    assert.equal(h.db.prepare("SELECT COUNT(*) n FROM players WHERE id=707").get().n, 0);
   } finally { await h.close(); }
 });
