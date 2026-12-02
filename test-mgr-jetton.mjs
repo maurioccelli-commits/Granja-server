@@ -141,6 +141,6 @@ assert.equal(treasuryAfterBurn.stack.readBigNumber(), SUPPLY - transferAmount - 
 
 await master.sendGenesis(treasury.getSender());
 state = await master.getJettonData();
-assert.equal(state.totalSupply, SUPPLY, 'a repeated genesis call must not inflate supply');
+assert.equal(state.totalSupply, SUPPLY - burnAmount, 'a repeated genesis call must not inflate supply after the burn');
 
 console.log('MGR Jetton sandbox tests passed');
