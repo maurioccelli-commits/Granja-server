@@ -24,10 +24,10 @@ let t = 1_000_000_000_000;
 const db = openDb(":memory:");
 const g = createGame(db, () => t);
 let s = g.estado(7, "x");
-assert.equal(s.seed, RULES.startSeeds); assert.equal(s.plots.length, 3);
+assert.equal(s.seeds[0], RULES.startSeeds); assert.equal(s.plots.length, 3);
 
 s = g.sembrar(7, "x", { plot: 0, crop: 0 });
-assert.equal(s.seed, 100 - 12);
+assert.equal(s.seeds[0], RULES.startSeeds - 1);
 assert.throws(() => g.cosechar(7, "x", { plot: 0 }), /listo/, "no se puede cosechar antes de tiempo");
 assert.throws(() => g.sembrar(7, "x", { plot: 0, crop: 0 }), /ocupada/);
 assert.throws(() => g.sembrar(7, "x", { plot: 9, crop: 0 }), /inválida/);
@@ -37,25 +37,28 @@ t += 6 * 3600e3;
 s = g.cosechar(7, "x", { plot: 0 });
 assert.equal(s.harv, 120);
 assert.throws(() => g.cosechar(7, "x", { plot: 0 }), /nada/, "no se cosecha dos veces");
-
-// parcela cuesta 500 * cantidad actual (1500 con 3) -> no alcanza
 assert.throws(() => g.parcela(7, "x"), /Necesit/);
-assert.throws(() => g.stake(7, "x", { amount: 9999 }), /inválida/);
-assert.throws(() => g.stake(7, "x", { amount: -5 }), /inválida/);
-s = g.stake(7, "x", { amount: 100 });
-assert.equal(s.stake, 100); assert.equal(s.harv, 20);
-t += 10 * 3600e3; // 100 * 1% * 10h = 10 semillas
-s = g.estado(7, "x");
-assert.equal(s.seed, 88 + 10);
-s = g.unstake(7, "x"); assert.equal(s.stake, 0); assert.equal(s.harv, 120);
 
-// 3. Pagos: idempotentes
-const antes = g.estado(7).seed;
+// 3. Staking actual: capital en semillas por cultivo
+assert.throws(() => g.stake(7, "x", { crop: 0, qty: 9999 }), /No tenés/);
+assert.throws(() => g.stake(7, "x", { crop: 0, qty: -5 }), /Cantidad inválida/);
+s = g.stake(7, "x", { crop: 0, qty: 2 });
+assert.equal(s.stakes[0], 2);
+assert.equal(s.seeds[0], RULES.startSeeds - 3);
+t += 10 * 3600e3;
+s = g.estado(7, "x");
+assert.ok(Math.abs(s.earned[0] - 0.04) < 1e-8, "la ganancia pendiente debe acumularse según la tasa actual");
+s = g.unstake(7, "x", { crop: 0 });
+assert.equal(s.stakes[0], 0);
+assert.equal(s.seeds[0], RULES.startSeeds - 1);
+
+// 4. Pagos: idempotentes
+const antes = g.estado(7).seeds[0];
 assert.equal(g.acreditarPago(7, "charge-1", 50), true);
 assert.equal(g.acreditarPago(7, "charge-1", 50), false, "mismo pago no se acredita dos veces");
-assert.equal(g.estado(7).seed, antes + 10);
+assert.equal(g.estado(7).seeds[0], antes + RULES.packSize);
 
-// 4. HTTP: sin firma -> 401; con firma válida -> 200
+// 5. HTTP: sin firma -> 401; con firma válida -> 200
 process.env.BOT_TOKEN = TOKEN;
 const { CFG } = await import("./server.js");
 CFG.botToken = TOKEN;
@@ -65,7 +68,7 @@ const base = `http://127.0.0.1:${srv.address().port}`;
 assert.equal((await fetch(base + "/api/estado")).status, 401);
 assert.equal((await fetch(base + "/api/estado", { headers: { "x-dev-user": "5" } })).status, 401, "dev off => rechaza");
 const r = await fetch(base + "/api/estado", { headers: { "x-init-data": firmar({ id: 99, first_name: "A" }) } });
-assert.equal(r.status, 200); assert.equal((await r.json()).seed, 100);
+assert.equal(r.status, 200); assert.equal((await r.json()).seeds[0], RULES.startSeeds);
 assert.equal((await fetch(base + "/telegram/webhook", { method: "POST", body: "{}" })).status, 401);
 assert.equal((await fetch(base + "/../server.js")).status, 404, "no sale de /public");
 assert.equal((await fetch(base + "/")).status, 200);
