@@ -196,11 +196,13 @@ test("un postback Monetag tardío sigue siendo válido y sus reintentos responde
   try {
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     const url = `http://127.0.0.1:${server.address().port}/ads/monetag?secret=test-monetag-secret&ymid=${ymid}&reward_event_type=valued`;
-    const first = await fetch(url);
-    const second = await fetch(url);
-    assert.equal(first.status, 200);
-    assert.equal(second.status, 200, "el duplicado debe confirmarse para detener reintentos del proveedor");
-    assert.equal((await second.json()).duplicado, true);
+    const simultaneous = await Promise.all([fetch(url), fetch(url)]);
+    assert.equal(simultaneous[0].status, 200);
+    assert.equal(simultaneous[1].status, 200,
+      "el callback duplicado debe confirmarse para detener reintentos del proveedor");
+    const bodies = await Promise.all(simultaneous.map((response) => response.json()));
+    assert.equal(bodies.filter((body) => body.duplicado === true).length, 1,
+      "solo uno de los callbacks simultáneos debe marcarse como duplicado");
     assert.equal(db.prepare("SELECT COUNT(*) n FROM ad_log WHERE player_id=712 AND prov='monetag'").get().n, 1);
   } finally {
     await new Promise((resolve) => server.close(resolve));
