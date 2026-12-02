@@ -57,13 +57,8 @@ const master = blockchain.openContract({
       .endCell();
     await provider.internal(via, { value: toNano('0.4'), body });
   },
-  async sendRaw(provider, from, body) {
-    return await blockchain.sendMessage(internal({
-      from,
-      to: address,
-      value: toNano('0.4'),
-      body,
-    }));
+  async sendRaw(provider, via, body) {
+    await provider.internal(via, { value: toNano('0.4'), body });
   },
   async getJettonData(provider) {
     const result = await provider.get('get_jetton_data', []);
@@ -89,9 +84,8 @@ assert.equal(state.mintable, false, 'master must report mintable=false before ge
 assert.equal(state.adminAddress, null, 'no continuing admin is exposed');
 
 const attacker = await blockchain.treasury('mgr-attacker');
-const masterProvider = blockchain.provider(address);
 async function assertRejectedWithoutSupplyChange(sender, body, label) {
-  const trace = await master.sendRaw(masterProvider, sender.address, body);
+  const trace = await master.sendRaw(sender.getSender(), body);
   const masterTx = trace.transactions.find((tx) => tx.address.toString() === address.toString());
   assert.ok(masterTx, label + ': master transaction must be present in trace');
   assert.equal(masterTx.description.type, 'generic', label + ': master transaction must be a generic transaction');
