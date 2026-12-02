@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { Cell, Address } from '@ton/core';
+import { Cell, Address, beginCell, contractAddress } from '@ton/core';
 
 const output = JSON.parse(execFileSync(
   process.execPath,
@@ -38,10 +38,41 @@ for (const [name, tx] of [['deploy', deploy], ['genesis', genesis]]) {
   assert.equal(Address.parse(request.messages[0].address).toRawString(), master.toRawString());
   assert.equal(request.messages[0].amount, tx.amountNano);
   assert.equal(request.messages[0].payload, tx.payload);
+  if (name === 'deploy') assert.equal(request.messages[0].stateInit, deploy.stateInit);
+  else assert.equal(request.messages[0].stateInit, undefined);
 }
 
 const stateInitCells = Cell.fromBoc(Buffer.from(deploy.stateInit, 'base64'));
 assert.equal(stateInitCells.length, 1, 'deploy StateInit must be one valid BOC cell');
+const stateInitSlice = stateInitCells[0].beginParse();
+assert.equal(stateInitSlice.loadBit(), 0, 'StateInit must not set split_depth');
+assert.equal(stateInitSlice.loadBit(), 0, 'StateInit must not set special');
+const stateInitCode = stateInitSlice.loadMaybeRef();
+const stateInitData = stateInitSlice.loadMaybeRef();
+assert.equal(stateInitSlice.loadBit(), 0, 'StateInit must not contain libraries');
+assert.ok(stateInitCode && stateInitData, 'StateInit must include both contract code and data');
+const derivedMaster = contractAddress(0, { code: stateInitCode, data: stateInitData });
+assert.equal(derivedMaster.toRawString(), master.toRawString(), 'master address must match the prepared StateInit');
+const dataSlice = stateInitData.beginParse();
+assert.equal(dataSlice.loadCoins(), 0n, 'initial total supply must be zero before genesis');
+assert.equal(dataSlice.loadBit(), 0, 'genesis_done must start false');
+assert.equal(dataSlice.loadAddress().toRawString(), treasury.toRawString(), 'genesis authority must be the treasury');
+assert.equal(dataSlice.loadAddress(), null, 'no continuing administrator may be configured');
+const walletCode = dataSlice.loadRef();
+const metadataCell = dataSlice.loadRef();
+assert.equal(dataSlice.remainingBits, 0);
+assert.equal(dataSlice.remainingRefs, 0);
+const expectedMetadata = beginCell().storeStringRefTail(output.metadataUri).endCell();
+assert.equal(metadataCell.hash().toString('hex'), expectedMetadata.hash().toString('hex'), 'StateInit metadata URI cell must match the uploaded metadata JSON');
+const expectedData = beginCell()
+  .storeCoins(0n)
+  .storeBit(0)
+  .storeAddress(treasury)
+  .storeAddress(null)
+  .storeRef(walletCode)
+  .storeRef(expectedMetadata)
+  .endCell();
+assert.equal(stateInitData.hash().toString('hex'), expectedData.hash().toString('hex'), 'StateInit data layout must match the contract wrapper configuration');
 const deployPayload = Cell.fromBoc(Buffer.from(deploy.payload, 'base64'))[0].beginParse();
 assert.equal(deployPayload.loadUint(32), 0xd372158c, 'deploy payload must use the contract top_up opcode');
 
