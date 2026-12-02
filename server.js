@@ -1506,38 +1506,39 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (!chargeId || chargeId.length > 200) fail("Identificador de pago inválido");
       const refund = db.prepare("SELECT * FROM payment_refunds WHERE charge_id=? AND status='failed'").get(chargeId);
       if (!refund) fail("No existe un reembolso fallido pendiente para ese pago");
+      if (!get(refund.player_id)) fail("El jugador asociado al pago ya no existe");
       if (db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId)) fail("Este pago ya figura acreditado");
       if (db.prepare("SELECT 1 FROM payment_compensations WHERE charge_id=?").get(chargeId)) fail("Este pago ya fue compensado");
       const payload = String(refund.invoice_payload || "");
       let benefit = "";
       act(refund.player_id, "", (p) => {
         let x;
-        if ((x=/^sem:(\\d+)(?::(\\d+))?$/.exec(payload))) {
+        if ((x=/^sem:(\d+)(?::(\d+))?$/.exec(payload))) {
           const c=Number(x[1]), q=x[2]?Number(x[2]):RULES.packSize;
           if (!Number.isInteger(c)||c<0||c>=N||!Number.isInteger(q)||q<1||q>1000) fail("Factura de semillas no reconocida");
           p.seeds[c]+=q; benefit=`${q} semillas de ${CROPS[c].name}`;
         } else if (payload==="semillas10") {
           p.seeds[0]+=RULES.packSize; benefit=`${RULES.packSize} semillas de ${CROPS[0].name}`;
-        } else if ((x=/^rmd:(\\d+)$/.exec(payload))) {
+        } else if ((x=/^rmd:(\d+)$/.exec(payload))) {
           const q=Number(x[1]); if(!Number.isInteger(q)||q<1||q>100) fail("Cantidad de remedios inválida");
           p.extra.rm=(p.extra.rm||0)+q; benefit=`${q} remedios`;
-        } else if ((x=/^grj:(\\d+)$/.exec(payload))) {
+        } else if ((x=/^grj:(\d+)$/.exec(payload))) {
           const days=Number(x[1]); if(!RULES.farmer.plans[days]) fail("Plan de granjero no reconocido");
           const f=p.extra.fm||(p.extra.fm=fmNuevo(now())); if(f.until<=now()){f.until=now();f.lt=now();}
           f.until+=days*24*HOUR; benefit=`Granjero premium ${days} días`;
         } else if ((x=/^agu:(12|24)$/.exec(payload))) {
           const units=Number(x[1])/12; p.extra.ag=(p.extra.ag||0)+units; benefit=`${units} agua(s)`;
-        } else if ((x=/^agq:(\\d+)$/.exec(payload))) {
+        } else if ((x=/^agq:(\d+)$/.exec(payload))) {
           const units=Number(x[1]); if(!Number.isInteger(units)||units<1||units>100) fail("Cantidad de agua inválida");
           p.extra.ag=(p.extra.ag||0)+units; benefit=`${units} agua(s)`;
-        } else if ((x=/^rie:(12|24):(\\d+|todas)$/.exec(payload))) {
+        } else if ((x=/^rie:(12|24):(\d+|todas)$/.exec(payload))) {
           const units=refund.stars/RULES.water[Number(x[1])].stars;
           if(!Number.isInteger(units)||units<1||units>25) fail("Cantidad de riego no válida");
           p.extra.ag=(p.extra.ag||0)+units; benefit=`${units} agua(s) equivalentes al riego pagado`;
-        } else if ((x=/^ria:(12|24):(\\d+)$/.exec(payload))) {
+        } else if ((x=/^ria:(12|24):(\d+)$/.exec(payload))) {
           const animal=Number(x[2]); if(!ANIMALS[animal]) fail("Animal de riego no reconocido");
           p.extra.ag=(p.extra.ag||0)+1; benefit="1 agua para animales (stock)";
-        } else if ((x=/^ani:(\\d+)(?::(\\d+))?$/.exec(payload))) {
+        } else if ((x=/^ani:(\d+)(?::(\d+))?$/.exec(payload))) {
           const animal=Number(x[1]), qty=x[2]?Number(x[2]):1, d=ANIMALS[animal];
           if(!d?.stars||!Number.isInteger(qty)||qty<1||qty>100||p.animals[animal].n+qty>d.max) fail("No se puede entregar esa cantidad de animales");
           for(let i=0;i<qty;i++) sumarAnimal(p.animals[animal]);
@@ -1550,7 +1551,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
           if(p.extra.wp) fail("El pack de bienvenida ya figura como entregado");
           if(p.plots.length+WELCOME.parcelas>RULES.maxPlots) fail("No hay espacio para la parcela del pack de bienvenida");
           p.extra.wp=1; darPremio(p,WELCOME); benefit="Pack de bienvenida completo";
-        } else if ((x=/^acel:(\\d+)$/.exec(payload))) {
+        } else if ((x=/^acel:(\d+)$/.exec(payload))) {
           const plot=Number(x[1]); stepPlots(p); const cropPlot=p.plots[plot];
           if(!Number.isInteger(plot)||!creciendo(cropPlot)) fail("La parcela ya no admite la aceleración; requiere revisión");
           cropPlot.rem=Math.max(0,cropPlot.rem-RULES.accelHours*HOUR);
