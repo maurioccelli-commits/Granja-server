@@ -180,7 +180,7 @@ test("la base impide abrir dos tickets de anuncio pendientes para el mismo jugad
 });
 
 
-test("un postback Monetag repetido responde 200 sin volver a acreditar", async () => {
+test("un postback Monetag tardío sigue siendo válido y sus reintentos responden 200 sin duplicar", async () => {
   const db = openDb(":memory:");
   const game = createGame(db);
   const oldSecret = CFG.monetagSecret;
@@ -188,8 +188,9 @@ test("un postback Monetag repetido responde 200 sin volver a acreditar", async (
   game.estado(712);
   const ymid = "712_test123";
   const now = Date.now();
-  db.prepare("INSERT INTO ad_tickets(ticket_id,player_id,tipo,plot,prov,created,expires,status) VALUES(?,?,?,?,?,?,?,'pending')")
-    .run(ymid, 712, "semillas", null, "monetag", now, now + 600_000);
+  const created = now - 11 * 60_000; // el callback llegó después de la ventana de 10 minutos del cliente
+  db.prepare("INSERT INTO ad_tickets(ticket_id,player_id,tipo,plot,prov,created,expires,status) VALUES(?,?,?,?,?,?,?,'expired')")
+    .run(ymid, 712, "semillas", null, "monetag", created, created + 48 * 60 * 60_000);
   const server = createServer(db, game);
   try {
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
