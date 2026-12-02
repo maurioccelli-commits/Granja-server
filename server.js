@@ -1597,13 +1597,20 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       db.exec("BEGIN IMMEDIATE");
       try {
         const ya = db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId);
-        if (!ya && RULES.water[hours] && ANIMALS[animal]) {
-          db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
-          const p = ensure(id); accrue(p); const a = p.animals[animal];
-          if (a.n > 0) { a.wa = Math.min(Math.max(now(), a.wa || 0) + hours * HOUR, now() + RULES.maxWaterH * HOUR); dobleAni(a, a.wa); }
-          put(p);
+        let aplicado = false;
+        const tarifa = RULES.water[hours]?.stars;
+        const p = !ya && Number.isInteger(stars) && stars === tarifa && ANIMALS[animal] ? get(id) : null;
+        if (p) {
+          accrue(p);
+          const a = p.animals[animal];
+          if (a.n > 0 && Math.max(0, (a.wa || 0) - now()) + hours * HOUR <= RULES.maxWaterH * HOUR + 1) {
+            a.wa = Math.min(Math.max(now(), a.wa || 0) + hours * HOUR, now() + RULES.maxWaterH * HOUR);
+            dobleAni(a, a.wa);
+            db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
+            put(p); aplicado = true;
+          }
         }
-        db.exec("COMMIT"); return !ya;
+        db.exec("COMMIT"); return aplicado;
       } catch (e) { db.exec("ROLLBACK"); throw e; }
     },
     // ---- Enfermedades y remedios ----
@@ -1679,13 +1686,18 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       db.exec("BEGIN IMMEDIATE");
       try {
         const ya = db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId);
-        if (!ya) {
-          db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
+        let aplicado = false;
+        const d = ANIMALS[animal];
+        if (!ya && d?.stars && Number.isInteger(qty) && qty >= 1 && stars === d.stars * qty) {
           const p = ensure(id); accrue(p);
-          if (ANIMALS[animal]?.stars) for (let k = 0; k < qty && p.animals[animal].n < ANIMALS[animal].max; k++) sumarAnimal(p.animals[animal]);
-          put(p);
+          const a = p.animals[animal];
+          if (a.n + qty <= d.max) {
+            for (let k = 0; k < qty; k++) sumarAnimal(a);
+            db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
+            put(p); aplicado = true;
+          }
         }
-        db.exec("COMMIT"); return !ya;
+        db.exec("COMMIT"); return aplicado;
       } catch (e) { db.exec("ROLLBACK"); throw e; }
     },
     // Pago confirmado por Telegram → acredita un pack de semillas de la planta elegida, una sola vez
@@ -1847,12 +1859,12 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           let rejectedPaidBenefit = false;
           if (pay.invoice_payload === "wel") rejectedPaidBenefit = !game.acreditarBienvenida(from, charge, pay.total_amount);
           else if (ad) game.acreditarAdorno(from, charge, pay.total_amount, ad[1]);
-          else if (ra) game.acreditarRiegoAnimal(from, charge, pay.total_amount, Number(ra[1]), Number(ra[2]));
+          else if (ra) rejectedPaidBenefit = !game.acreditarRiegoAnimal(from, charge, pay.total_amount, Number(ra[1]), Number(ra[2]));
           else if (rm) game.acreditarRemedio(from, charge, pay.total_amount, Number(rm[1]));
           else if (gr) game.acreditarGranjero(from, charge, pay.total_amount, Number(gr[1]));
           else if (ag) game.acreditarAgua(from, charge, pay.total_amount, Number(ag[1]));
           else if (ri) rejectedPaidBenefit = !game.acreditarRiego(from, charge, pay.total_amount, Number(ri[1]), ri[2] === "todas" ? "todas" : Number(ri[2]));
-          else if (an) game.acreditarAnimal(from, charge, pay.total_amount, Number(an[1]), an[2] ? Number(an[2]) : 1);
+          else if (an) rejectedPaidBenefit = !game.acreditarAnimal(from, charge, pay.total_amount, Number(an[1]), an[2] ? Number(an[2]) : 1);
           else if (aq) game.acreditarAgua(from, charge, pay.total_amount, 12, Number(aq[1]));
           else if (sm) game.acreditarPago(from, charge, pay.total_amount, Number(sm[1]), sm[2] ? Number(sm[2]) : RULES.packSize);
           else if (pay.invoice_payload === "semillas10") game.acreditarPago(from, charge, pay.total_amount, 0); // facturas viejas
