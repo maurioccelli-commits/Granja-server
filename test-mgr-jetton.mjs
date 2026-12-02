@@ -65,6 +65,10 @@ const master = blockchain.openContract({
       .endCell();
     await provider.internal(via, { value: toNano('0.4'), body });
   },
+  async sendLegacyOpcode(provider, via, opcode) {
+    const body = beginCell().storeUint(opcode, 32).storeUint(0, 64).endCell();
+    await provider.internal(via, { value: toNano('0.05'), body });
+  },
   async getJettonData(provider) {
     const result = await provider.get('get_jetton_data', []);
     return {
@@ -108,6 +112,13 @@ assert.equal(state.totalSupply, 0n, 'genesis must reject a recipient other than 
 await master.sendMalformedGenesis(treasury.getSender());
 state = await master.getJettonData();
 assert.equal(state.totalSupply, 0n, 'a truncated genesis payload must not issue MGR');
+
+// Legacy mint/admin/upgrade/metadata mutation opcodes are no longer supported.
+for (const opcode of [0x642b7d07, 0x6501f354, 0xfb88e119, 0x7431f221, 0x2508d66a, 0xcb862902]) {
+  await master.sendLegacyOpcode(treasury.getSender(), opcode);
+  state = await master.getJettonData();
+  assert.equal(state.totalSupply, 0n, `legacy opcode 0x${opcode.toString(16)} must not issue tokens`);
+}
 
 await master.sendGenesis(treasury.getSender());
 state = await master.getJettonData();
