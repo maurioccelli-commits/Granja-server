@@ -523,7 +523,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     const wa = p.extra.wa || (p.extra.wa = []), t = now();
     wa[i] = Math.min(Math.max(t, wa[i] || 0) + hours * HOUR, t + RULES.maxWaterH * HOUR);
     { const lc = p.extra.lc || (p.extra.lc = {}); lc.r = (lc.r || 0) + 1; }
-    // La cosecha doble se decide una sola vez al sembrar; el riego no vuelve a sortearla.
+    if (p.plots[i] && p.plots[i].rem > 0 && !p.plots[i].x && tiraDoble()) p.plots[i].x = true; // cada riego puede activar X2 una vez por cultivo
   };
   // Producción doble de animales: al alimentar o dar agua, con la misma chance que en las parcelas; dura hasta que se acabe esa comida/agua
   const dobleAni = (a, hasta) => { normAni(a); a.an.forEach((r) => { if (!r.en && tiraDoble()) r.dx = Math.max(r.dx || 0, hasta); }); };   // cada animal hace su propia tirada
