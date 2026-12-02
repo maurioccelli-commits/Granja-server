@@ -5,6 +5,8 @@ import { Cell, beginCell, contractAddress, toNano } from '@ton/core';
 
 const OP_TOP_UP = 0xd372158c;
 const OP_GENESIS = 0x4d475247;
+const OP_TRANSFER = 0xf8a7ea5;
+const OP_BURN = 0x595f07bc;
 const OP_INTERNAL_TRANSFER = 0x178d4519;
 const SUPPLY = 1_000_000_000n * 1_000_000_000n;
 
@@ -88,6 +90,44 @@ const jettonWalletAddress = await master.getWalletAddress(treasury.address);
 const walletProvider = blockchain.provider(jettonWalletAddress);
 const walletData = await walletProvider.get('get_wallet_data', []);
 assert.equal(walletData.stack.readBigNumber(), SUPPLY, 'the treasury Jetton wallet must actually receive the full initial supply');
+
+// Standard TEP-74 wallet transfer: 100 MGR from treasury to a second owner.
+const recipient = await blockchain.treasury('mgr-recipient');
+const transferAmount = 100n * 1_000_000_000n;
+const transferBody = beginCell()
+  .storeUint(OP_TRANSFER, 32)
+  .storeUint(1, 64)
+  .storeCoins(transferAmount)
+  .storeAddress(recipient.address)
+  .storeAddress(treasury.address)
+  .storeBit(0) // no custom payload
+  .storeCoins(0n) // no forward TON notification
+  .storeBit(0) // empty forward payload
+  .endCell();
+await walletProvider.internal(treasury.getSender(), { value: toNano('0.2'), body: transferBody });
+
+const recipientWalletAddress = await master.getWalletAddress(recipient.address);
+const recipientWalletProvider = blockchain.provider(recipientWalletAddress);
+const recipientWalletData = await recipientWalletProvider.get('get_wallet_data', []);
+assert.equal(recipientWalletData.stack.readBigNumber(), transferAmount, 'recipient wallet must receive the transferred Jettons');
+const treasuryAfterTransfer = await walletProvider.get('get_wallet_data', []);
+assert.equal(treasuryAfterTransfer.stack.readBigNumber(), SUPPLY - transferAmount, 'sender wallet balance must decrease by the transfer amount');
+
+// Standard TEP-74 burn: burn 25 MGR from the treasury wallet.
+const burnAmount = 25n * 1_000_000_000n;
+const burnBody = beginCell()
+  .storeUint(OP_BURN, 32)
+  .storeUint(2, 64)
+  .storeCoins(burnAmount)
+  .storeAddress(treasury.address)
+  .storeBit(0) // no custom payload
+  .endCell();
+await walletProvider.internal(treasury.getSender(), { value: toNano('0.1'), body: burnBody });
+
+state = await master.getJettonData();
+assert.equal(state.totalSupply, SUPPLY - burnAmount, 'master supply must decrease after a verified burn');
+const treasuryAfterBurn = await walletProvider.get('get_wallet_data', []);
+assert.equal(treasuryAfterBurn.stack.readBigNumber(), SUPPLY - transferAmount - burnAmount, 'treasury wallet balance must decrease after burn');
 
 await master.sendGenesis(treasury.getSender());
 state = await master.getJettonData();
