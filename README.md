@@ -64,6 +64,7 @@ Requiere **Node 22.5 o superior**. Instalá las dependencias con `npm install` a
 El script es offline: **no firma, no envía transacciones y no necesita frase semilla ni clave privada**. La interfaz TON Connect actual de la Mini App solo verifica la titularidad de la wallet; todavía no incorpora el botón `sendTransaction` para ejecutar estas solicitudes. Esa integración y su prueba en Keeper quedan pendientes. El despliegue y la emisión siguen pendientes de aprobación explícita. No usar estos datos en Mainnet.
 
 Pruebas:
+- npm run test:prepare:jetton
 - `npm test`: pruebas del servidor, autenticación, TON Proof y flujo administrativo.
 - `npm run test:jetton`: pruebas de sandbox del contrato, suministro inicial, transferencias, quema, metadata y protecciones de emisión.
 
