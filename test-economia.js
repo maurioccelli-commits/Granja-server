@@ -82,12 +82,12 @@ async function webhookHarness(refund) {
   const url = `http://127.0.0.1:${server.address().port}/telegram/webhook`;
   return {
     db, game, calls, url,
-    send: async (charge) => fetch(url, {
+    send: async (charge, payment = {}) => fetch(url, {
       method: "POST",
       headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": "test-webhook-secret" },
-      body: JSON.stringify({ message: { from: { id: 707 }, successful_payment: {
-        currency: "XTR", total_amount: game.estado(707).welcome.stars,
-        invoice_payload: "wel", telegram_payment_charge_id: charge
+      body: JSON.stringify({ message: { from: { id: payment.userId || 707 }, successful_payment: {
+        currency: "XTR", total_amount: payment.totalAmount ?? game.estado(payment.userId || 707).welcome.stars,
+        invoice_payload: payment.invoicePayload || "wel", telegram_payment_charge_id: charge
       } } })
     }),
     close: async () => {
@@ -342,4 +342,33 @@ test("validarTelegram rechaza user sin id entero positivo y auth_date malformada
   };
   assert.equal(validarTelegram(make(String(Math.floor(Date.now()/1000)), { id: "123" }), token), null);
   assert.equal(validarTelegram(make("ayer", { id: 123 }), token), null);
+});
+
+
+test("la compra de agua solo acredita la cantidad e importe exactos y es idempotente", () => {
+  const { db, game } = fresh();
+  const playerId = 740;
+  game.estado(playerId);
+  const stockBefore = JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(playerId).extra).ag || 0;
+  assert.equal(game.acreditarAgua(playerId, "water-wrong-amount", RULES.water[12].stars + 1, 12, 1), false);
+  assert.equal(game.acreditarAgua(playerId, "water-invalid-qty", RULES.water[12].stars, 12, 0), false);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM payments").get().n, 0);
+  assert.equal(JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(playerId).extra).ag || 0, stockBefore);
+  assert.equal(game.acreditarAgua(playerId, "water-valid", RULES.water[24].stars, 24, 2), true);
+  assert.equal(game.acreditarAgua(playerId, "water-valid", RULES.water[24].stars, 24, 2), false);
+  assert.equal(JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(playerId).extra).ag, stockBefore + 2);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM payments").get().n, 1);
+});
+
+test("el webhook devuelve Stars si el precio del agua ya no coincide al acreditar", async () => {
+  const h = await webhookHarness(async () => true);
+  try {
+    const amount = RULES.water[12].stars + 1;
+    const response = await h.send("water-price-changed", { invoicePayload: "agu:12", totalAmount: amount });
+    assert.equal(response.status, 200);
+    assert.equal(h.calls.filter((x) => x.method === "refundStarPayment").length, 1);
+    assert.equal(h.db.prepare("SELECT status FROM payment_refunds WHERE charge_id=?").get("water-price-changed").status, "refunded");
+    assert.equal(h.db.prepare("SELECT COUNT(*) n FROM payments WHERE charge_id=?").get("water-price-changed").n, 0);
+    assert.equal(JSON.parse(h.db.prepare("SELECT extra FROM players WHERE id=707").get().extra).ag || 0, 0);
+  } finally { await h.close(); }
 });
