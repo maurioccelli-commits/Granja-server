@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openDb, createGame, createServer, RULES, CFG, ANIMALS } from "./server.js";
+import { openDb, createGame, createServer, adsProviderStatus, RULES, CFG, ANIMALS } from "./server.js";
 
 const fresh = () => {
   const db = openDb(":memory:");
@@ -205,5 +205,31 @@ test("un postback Monetag tardío sigue siendo válido y sus reintentos responde
     await new Promise((resolve) => server.close(resolve));
     CFG.monetagSecret = oldSecret;
     db.close();
+  }
+});
+
+
+test("un proveedor de anuncios solo se habilita con ID de zona y secreto de callback", () => {
+  const saved = {
+    adsBlockId: CFG.adsBlockId, adsSecret: CFG.adsSecret,
+    monetagZone: CFG.monetagZone, monetagSecret: CFG.monetagSecret,
+  };
+  try {
+    CFG.adsBlockId = "adsgram-block";
+    CFG.adsSecret = "";
+    CFG.monetagZone = "monetag-zone";
+    CFG.monetagSecret = "";
+    assert.deepEqual(adsProviderStatus(), { adsgram: false, monetag: false, enabledAny: false });
+
+    CFG.adsSecret = "adsgram-secret";
+    assert.deepEqual(adsProviderStatus(), { adsgram: true, monetag: false, enabledAny: true });
+
+    CFG.monetagSecret = "monetag-secret";
+    assert.deepEqual(adsProviderStatus(), { adsgram: true, monetag: true, enabledAny: true });
+
+    CFG.adsBlockId = "";
+    assert.deepEqual(adsProviderStatus(), { adsgram: false, monetag: true, enabledAny: true });
+  } finally {
+    Object.assign(CFG, saved);
   }
 });
