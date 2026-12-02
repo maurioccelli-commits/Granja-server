@@ -171,7 +171,7 @@ try {
 {
   const seed = Buffer.alloc(32, 7);
   const keyPair = nacl.sign.keyPair.fromSeed(seed);
-  const wallet = WalletContractV4.create({ workchain: 0, publicKey: keyPair.publicKey });
+  const wallet = WalletContractV4.create({ workchain: 0, publicKey: Buffer.from(keyPair.publicKey) });
   const address = wallet.address.toString({ bounceable: false, testOnly: true, urlSafe: true });
   const domain = "proof.example.com";
   const payload = "mgr-ton-proof-valid-fixture";
