@@ -1,6 +1,6 @@
 # MGR Jetton — fixed-supply contract
 
-Status: master and wallet contracts compile; initial-genesis emulator test passes. No on-chain deployment has occurred.
+Status: master and wallet contracts compile; emulator tests for genesis, transfers, burns, and replay protection pass. No on-chain deployment has occurred.
 
 ## Approved token parameters
 
@@ -32,18 +32,20 @@ Status: master and wallet contracts compile; initial-genesis emulator test passe
 The CI workflow:
 1. Runs the existing Mini Granja server tests.
 2. Compiles the MGR master and standard Jetton wallet with TON Blueprint / FunC 0.4.6.
-3. Runs a TON Sandbox test that confirms:
+3. Runs TON Sandbox tests confirming:
    - master starts with zero supply;
    - `get_jetton_data()` reports `mintable=false` and no admin;
    - genesis issues exactly 1e18 units;
-   - the treasury Jetton wallet actually receives 1e18 units;
-   - a repeated genesis call cannot increase supply.
+   - the treasury Jetton wallet receives the full 1e18 units;
+   - a standard TEP-74 transfer of 100 MGR credits a second wallet and debits the treasury wallet;
+   - a standard TEP-74 burn of 25 MGR reduces both wallet balance and master total supply correctly;
+   - a repeated genesis call cannot increase supply after transfer/burn.
 
-Latest verified CI run: https://github.com/maurioccelli-commits/Granja-server/actions/runs/46927557258
+Latest verified CI run: https://github.com/maurioccelli-commits/Granja-server/actions/runs/46928148073
 
 ## Remaining release gates
 
-- Add emulator coverage for standard wallet-to-wallet transfers, burn accounting, and rejected legacy mint/upgrade operations.
+- Add negative tests for unauthorized transfer attempts, malformed messages, and legacy mint/upgrade opcodes.
 - Review the generated master/wallet code and initialization data before signing.
 - Confirm the final metadata JSON and permanent icon URL.
 - Deploy only to TON Testnet after separate explicit approval.
