@@ -38,7 +38,7 @@ const master = blockchain.openContract({
       body: beginCell().storeUint(OP_TOP_UP, 32).storeUint(0, 64).endCell(),
     });
   },
-  async sendGenesis(provider, via, amount = SUPPLY) {
+  async sendGenesis(provider, via, amount = SUPPLY, recipientAddress = treasury.address) {
     const internalTransfer = beginCell()
       .storeUint(OP_INTERNAL_TRANSFER, 32)
       .storeUint(0, 64)
@@ -51,7 +51,7 @@ const master = blockchain.openContract({
     const body = beginCell()
       .storeUint(OP_GENESIS, 32)
       .storeUint(0, 64)
-      .storeAddress(treasury.address)
+      .storeAddress(recipientAddress)
       .storeCoins(toNano('0.25'))
       .storeRef(internalTransfer)
       .endCell();
@@ -79,6 +79,22 @@ let state = await master.getJettonData();
 assert.equal(state.totalSupply, 0n, 'supply starts at zero before genesis');
 assert.equal(state.mintable, false, 'master must report mintable=false before genesis');
 assert.equal(state.adminAddress, null, 'no continuing admin is exposed');
+
+// Unauthorized genesis must leave supply untouched.
+const attacker = await blockchain.treasury('mgr-attacker');
+await master.sendGenesis(attacker.getSender());
+state = await master.getJettonData();
+assert.equal(state.totalSupply, 0n, 'a non-treasury sender must not issue MGR');
+
+// A genesis payload with any amount other than the fixed 1e18 units is rejected.
+await master.sendGenesis(treasury.getSender(), 1n);
+state = await master.getJettonData();
+assert.equal(state.totalSupply, 0n, 'genesis must reject a non-fixed supply amount');
+
+// Even the treasury cannot direct the initial allocation to a different wallet.
+await master.sendGenesis(treasury.getSender(), SUPPLY, attacker.address);
+state = await master.getJettonData();
+assert.equal(state.totalSupply, 0n, 'genesis must reject a recipient other than the treasury');
 
 await master.sendGenesis(treasury.getSender());
 state = await master.getJettonData();
