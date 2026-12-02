@@ -29,9 +29,9 @@ Status: master and wallet contracts compile; emulator tests for genesis, transfe
 
 ## Tests and verification status
 
-The successful GitHub Actions run `46932024326` (commit `68961f0`) verified server tests, contract compilation, initial supply, treasury wallet allocation, TEP-74 transfer, burn, replay protection, rollback after a genuine bounced genesis transfer, rejection of unauthorized genesis, a non-fixed amount, a recipient other than the treasury, and a truncated genesis payload. The workflow now also runs `npm audit`; it reports the Zod high-severity advisory through `@ton/ton` and `@ton/blueprint`. The audit is non-blocking so functional tests still execute, but the dependency finding remains an open security gate.
+The successful GitHub Actions run `46932285266` (commit `7b2b82c`) verified server tests, contract compilation, initial supply, treasury wallet allocation, TEP-74 transfer, burn, replay protection, rollback after a genuine bounced genesis transfer, rejection of unauthorized genesis, a non-fixed amount, a recipient other than the treasury, a truncated genesis payload, and all six legacy mint/admin/upgrade/metadata opcodes. The workflow now also runs `npm audit`; it reports the Zod high-severity advisory through `@ton/ton` and `@ton/blueprint`. The audit is non-blocking so functional tests still execute, but the dependency finding remains an open security gate.
 
-The current sandbox suite exercises a genuine bounced genesis transfer: it deliberately supplies incompatible executable wallet code, causing the calculated treasury Jetton wallet to abort its incoming transfer. The resulting bounce is authenticated by the master and the initial supply is rolled back to zero. It also verifies that a different sender, an incorrect initial amount, a destination other than the treasury, and a truncated TL-B genesis payload cannot issue tokens. These cases passed in CI run `46932024326` (commit `68961f0`). Forged-bounce messages remain untested and are still a release gate.
+The current sandbox suite exercises a genuine bounced genesis transfer: it deliberately supplies incompatible executable wallet code, causing the calculated treasury Jetton wallet to abort its incoming transfer. The resulting bounce is authenticated by the master and the initial supply is rolled back to zero. It also verifies that a different sender, an incorrect initial amount, a destination other than the treasury, a truncated TL-B genesis payload, and the legacy mint/admin/upgrade/metadata opcodes cannot issue tokens or mutate the contract through supported handlers. These cases passed in CI run `46932285266` (commit `7b2b82c`). Forged-bounce messages remain untested and are still a release gate.
 
 CI workflow: install dependencies, report high-severity npm audit findings, run server tests, compile master/wallet with TON Blueprint / FunC 0.4.6, then run TON Sandbox tests.
 
@@ -39,7 +39,7 @@ CI workflow: install dependencies, report high-severity npm audit findings, run 
 
 `npm audit` currently reports GHSA-mrhx-c7xc-m3w5 (Zod resource-exhaustion advisory) as high severity through the `@ton/ton` dependency tree. The upstream `@ton/ton` package declares Zod 3 (`^3.21.4`), while the advisory fix is Zod 4.6.6+. A blind override to Zod 4 is not safe: TON's `TonClient4` source uses the Zod 3 single-argument `z.record()` form. The app/contract test workflow therefore records the audit failure but continues functional tests. Remediation requires a compatible upstream TON release or a separately tested patch to its Zod usage; do not claim this advisory is fixed.
 
-Latest CI run for the security-negative tests and contract suite: https://github.com/maurioccelli-commits/Granja-server/actions/runs/46932024326
+Latest CI run for the security-negative tests and contract suite: https://github.com/maurioccelli-commits/Granja-server/actions/runs/46932285266
 
 ## Remaining release gates
 
