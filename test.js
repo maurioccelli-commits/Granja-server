@@ -4,6 +4,7 @@ import { beginCell, storeStateInit } from "@ton/core";
 import { WalletContractV4 } from "@ton/ton";
 import { sha256 } from "@ton/crypto";
 import { verifyTonProof } from "./ton-proof.js";
+import { verifyTestnetWallet } from "./ton-testnet.js";
 import crypto from "node:crypto";
 import { openDb, createGame, createServer, validarTelegram, CFG, CROPS, RULES } from "./server.js";
 
@@ -204,6 +205,11 @@ try {
     },
   };
   assert.equal(await verifyTonProof(validInput, domain), true, "una TON Proof válida de Wallet V4 debe aceptarse");
+  const chainCode = wallet.init.code.toBoc().toString("base64");
+  const mockRpc = async () => ({ ok: true, json: async () => ({ ok: true, result: { state: "active", code: chainCode } }) });
+  assert.equal(await verifyTestnetWallet(validInput, { fetchImpl: mockRpc }), true, "la cuenta activa con el mismo código debe confirmarse en Testnet");
+  assert.equal(await verifyTestnetWallet(validInput, { fetchImpl: async () => ({ ok: true, json: async () => ({ ok: true, result: { state: "uninit" } }) }) }), false, "una cuenta no desplegada no debe aceptarse");
+  assert.equal(await verifyTestnetWallet(validInput, { fetchImpl: async () => ({ ok: true, json: async () => ({ ok: true, result: { state: "active", code: Buffer.from([1,2,3]).toString("base64") } }) }) }), false, "un código de contrato distinto debe rechazarse");
   assert.equal(await verifyTonProof({ ...validInput, network: "-239" }, domain), false, "Mainnet debe rechazarse");
   assert.equal(await verifyTonProof(validInput, "otro.example.com"), false, "un dominio distinto debe rechazarse");
   assert.equal(await verifyTonProof({
@@ -223,6 +229,10 @@ try {
   const proofDb = openDb(":memory:");
   const proofGame = createGame(proofDb);
   const proofServer = createServer(proofDb, proofGame).listen(0);
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => String(input).includes("testnet.toncenter.com")
+    ? mockRpc()
+    : originalFetch(input, init);
   await new Promise((resolve) => proofServer.once("listening", resolve));
   try {
     const base = `http://127.0.0.1:${proofServer.address().port}`;
