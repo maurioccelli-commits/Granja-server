@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Blockchain } from '@ton/sandbox';
-import { Cell, beginCell, contractAddress, internal, toNano } from '@ton/core';
+import { Cell, beginCell, contractAddress, toNano } from '@ton/core';
 
 const OP_TOP_UP = 0xd372158c;
 const OP_GENESIS = 0x4d475247;
@@ -57,9 +57,6 @@ const master = blockchain.openContract({
       .endCell();
     await provider.internal(via, { value: toNano('0.4'), body });
   },
-  async sendRaw(provider, via, body) {
-    return await provider.internal(via, { value: toNano('0.4'), body });
-  },
   async getJettonData(provider) {
     const result = await provider.get('get_jetton_data', []);
     return {
@@ -82,13 +79,6 @@ let state = await master.getJettonData();
 assert.equal(state.totalSupply, 0n, 'supply starts at zero before genesis');
 assert.equal(state.mintable, false, 'master must report mintable=false before genesis');
 assert.equal(state.adminAddress, null, 'no continuing admin is exposed');
-
-const attacker = await blockchain.treasury('mgr-attacker');
-async function assertRejectedWithoutSupplyChange(sender, body, label) {
-  await master.sendRaw(sender.getSender(), body);
-  const after = await master.getJettonData();
-  assert.equal(after.totalSupply, 0n, label + ': rejected message must not alter total supply');
-}
 
 await master.sendGenesis(treasury.getSender());
 state = await master.getJettonData();
@@ -124,7 +114,6 @@ const treasuryJettonWallet = blockchain.openContract({
   },
 });
 const transferResult = await treasuryJettonWallet.sendTransfer(treasury.getSender(), transferBody);
-console.log('transfer trace', transferResult.transactions.map((tx) => ({ address: tx.address.toString(), aborted: tx.description.type === 'generic' ? tx.description.aborted : null, exitCode: tx.description.type === 'generic' ? tx.description.computePhase.exitCode : null, actionCode: tx.description.type === 'generic' ? tx.description.actionPhase?.resultCode : null })));
 
 const recipientWalletAddress = await master.getWalletAddress(recipient.address);
 const recipientWalletProvider = blockchain.provider(recipientWalletAddress);
