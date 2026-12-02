@@ -57,6 +57,14 @@ const master = blockchain.openContract({
       .endCell();
     await provider.internal(via, { value: toNano('0.4'), body });
   },
+  async sendMalformedGenesis(provider, via) {
+    const body = beginCell()
+      .storeUint(OP_GENESIS, 32)
+      .storeUint(0, 64)
+      .storeAddress(treasury.address) // deliberately truncated: missing amount and ref
+      .endCell();
+    await provider.internal(via, { value: toNano('0.4'), body });
+  },
   async getJettonData(provider) {
     const result = await provider.get('get_jetton_data', []);
     return {
@@ -95,6 +103,11 @@ assert.equal(state.totalSupply, 0n, 'genesis must reject a non-fixed supply amou
 await master.sendGenesis(treasury.getSender(), SUPPLY, attacker.address);
 state = await master.getJettonData();
 assert.equal(state.totalSupply, 0n, 'genesis must reject a recipient other than the treasury');
+
+// Truncated TL-B payloads must abort without changing supply.
+await master.sendMalformedGenesis(treasury.getSender());
+state = await master.getJettonData();
+assert.equal(state.totalSupply, 0n, 'a truncated genesis payload must not issue MGR');
 
 await master.sendGenesis(treasury.getSender());
 state = await master.getJettonData();
