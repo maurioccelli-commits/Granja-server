@@ -4,7 +4,7 @@ import { beginCell, Cell, contractAddress, storeStateInit } from "@ton/core";
 import { WalletContractV4 } from "@ton/ton";
 import { sha256 } from "@ton/crypto";
 import { verifyTonProof, isWalletTgStateInit } from "./ton-proof.js";
-import { verifyTestnetWallet } from "./ton-testnet.js";
+import { verifyTestnetWallet, inspectTestnetWallet } from "./ton-testnet.js";
 import crypto from "node:crypto";
 import { openDb, createGame, createServer, validarTelegram, CFG, CROPS, RULES } from "./server.js";
 
@@ -218,6 +218,11 @@ try {
   const chainCode = wallet.init.code.toBoc().toString("base64");
   const mockRpc = async () => ({ ok: true, json: async () => ({ ok: true, result: { state: "active", code: chainCode } }) });
   assert.equal(await verifyTestnetWallet(validInput, { fetchImpl: mockRpc }), true, "la cuenta activa con el mismo código debe confirmarse en Testnet");
+  const detailedOk = await inspectTestnetWallet(validInput, { fetchImpl: mockRpc });
+  assert.equal(detailedOk.ok, true, "el diagnóstico debe aceptar una cuenta activa con el código correcto");
+  const detailedInactive = await inspectTestnetWallet(validInput, { fetchImpl: async () => ({ ok: true, json: async () => ({ ok: true, result: { state: "uninit" } }) }) });
+  assert.equal(detailedInactive.ok, false);
+  assert.match(detailedInactive.reason, /no está activa/);
   assert.equal(await verifyTestnetWallet(validInput, { fetchImpl: async () => ({ ok: true, json: async () => ({ ok: true, result: { state: "uninit" } }) }) }), false, "una cuenta no desplegada no debe aceptarse");
   assert.equal(await verifyTestnetWallet(validInput, { fetchImpl: async () => ({ ok: true, json: async () => ({ ok: true, result: { state: "active", code: Buffer.from([1,2,3]).toString("base64") } }) }) }), false, "un código de contrato distinto debe rechazarse");
   assert.equal(await verifyTonProof({ ...validInput, network: "-239" }, domain), false, "Mainnet debe rechazarse");
