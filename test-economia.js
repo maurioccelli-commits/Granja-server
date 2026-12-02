@@ -479,3 +479,30 @@ test("el callback AdsGram exige el secreto correcto y reclama un ticket una sola
     db.close();
   }
 });
+
+
+test("la compensación manual entrega el beneficio de la factura fallida una sola vez", async () => {
+  const h = await webhookHarness(async () => { throw new Error("refund no disponible"); });
+  try {
+    const id = 799, crop = 2, qty = 7;
+    h.game.estado(id);
+    const before = h.game.estado(id).seeds[crop];
+    await h.send("comp-seed-1", { userId:id, invoicePayload:`sem:${crop}:${qty}`, totalAmount:1 });
+    const refund = h.db.prepare("SELECT status,invoice_payload FROM payment_refunds WHERE charge_id=?").get("comp-seed-1");
+    assert.equal(refund.status,"failed");
+    assert.equal(refund.invoice_payload,`sem:${crop}:${qty}`);
+    assert.equal(h.game.adminCompensaciones().length,1);
+    const result=h.game.adminCompensar("comp-seed-1");
+    assert.equal(result.benefit,`${qty} semillas de ${(await import("./server.js")).CROPS[crop].name}`);
+    assert.equal(h.game.estado(id).seeds[crop],before+qty);
+    assert.equal(h.game.adminCompensaciones().length,0);
+    assert.throws(()=>h.game.adminCompensar("comp-seed-1"),/reembolso fallido pendiente|compensado/i);
+    assert.equal(h.db.prepare("SELECT COUNT(*) n FROM payment_compensations WHERE charge_id=?").get("comp-seed-1").n,1);
+  } finally { await h.close(); }
+});
+
+test("la compensación respeta la factura y no entrega beneficios a pagos no fallidos", () => {
+  const {db,game}=fresh();
+  assert.throws(()=>game.adminCompensar("charge-inexistente"),/reembolso fallido pendiente/i);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM payment_compensations").get().n,0);
+});
