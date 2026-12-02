@@ -1560,9 +1560,9 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
           fail("Tipo de factura no compatible con compensación automática; requiere revisión");
         }
         db.prepare("INSERT INTO payment_compensations(charge_id,player_id,invoice_payload,stars,benefit,admin_label,created) VALUES(?,?,?,?,?,?,?)")
-          .run(chargeId,refund.player_id,payload,refund.stars,benefit,"admin autenticado",now());
+          .run(chargeId,refund.player_id,payload,refund.stars,benefit,"administrador (credencial compartida)",now());
         db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)")
-          .run(now(),"compensación Stars",refund.player_id,`Pago ${chargeId} · ${refund.stars} ⭐ · ${benefit} · admin autenticado`);
+          .run(now(),"compensación Stars",refund.player_id,`Pago ${chargeId} · ${refund.stars} ⭐ · ${benefit} · administrador (credencial compartida)`);
       }, true);
       return {ok:true,playerId:refund.player_id,chargeId,benefit};
     },
