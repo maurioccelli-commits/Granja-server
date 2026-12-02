@@ -11,7 +11,7 @@ Status: master and wallet contracts compile; emulator tests for genesis, transfe
 - Initial supply: 1,000,000,000 MGR.
 - Decimals: 9.
 - Smallest unit: 0.000000001 MGR.
-- Treasury / initial recipient: `0QCigPbBdC6DKWyun2v_29Zrh1ye5WdbuAXkTgqsyJXgbx_u`.
+- Treasury / initial recipient: `0QCSPbzYDiZd-eRY9PHBbJJBNpbLZi8ehpWkyIHCn9moe0wJ`.
 - Initial supply in smallest units: `1000000000000000000` (1e18).
 - Distribution after genesis: manual transfers from treasury.
 - No automatic minting, scheduled issuance, or airdrops.

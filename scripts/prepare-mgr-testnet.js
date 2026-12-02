@@ -9,7 +9,7 @@ import {
 } from "@ton/core";
 
 // Preparación offline: no firma, no transmite y no necesita claves privadas.
-const TREASURY = "0QCigPbBdC6DKWyun2v_29Zrh1ye5WdbuAXkTgqsyJXgbx_u";
+const TREASURY = "0QCSPbzYDiZd-eRY9PHBbJJBNpbLZi8ehpWkyIHCn9moe0wJ";
 const METADATA_URI = "https://arweave.net/ouHQJ3pceFla9-Stzoa-44uI3TbKbtrs0Gw9TUHSSCU";
 const SUPPLY = 1_000_000_000n * 1_000_000_000n; // 1.000 millones con 9 decimales
 const NETWORK = "-3"; // TON Testnet global_id
