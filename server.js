@@ -2212,27 +2212,38 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           const changed = db.prepare("UPDATE mgr_wallets SET status=?,updated=? WHERE player_id=?").run(status, Date.now(), playerId).changes;
           return json(res, changed ? 200 : 404, changed ? { ok: true, playerId, status } : { error: "Wallet no encontrada" });
         }
-        // Marcar un retiro como pagado o rechazado (si se rechaza, el saldo vuelve al jugador)
+        // Resolver retiros con una transición atómica: solo una acción puede ganar pending -> paid/rejected.
         if (req.method === "POST" && url.pathname.startsWith("/admin/mgr/")) {
           const body = await readBody(req);
           const rid = decodeURIComponent(url.pathname.slice("/admin/mgr/".length));
-          const row = db.prepare("SELECT * FROM mgr_withdrawals WHERE id=?").get(rid);
-          if (!row || row.status !== "pending") return json(res, 404, { error: "Solicitud pendiente no encontrada" });
-          if (body.status === "paid") {
-            if (typeof body.txHash !== "string" || body.txHash.length < 20 || body.txHash.length > 200) return json(res, 400, { error: "Hash de transacción inválido" });
-            db.prepare("UPDATE mgr_withdrawals SET status='paid',tx_hash=?,updated=? WHERE id=? AND status='pending'").run(body.txHash, Date.now(), rid);
-            db.prepare("UPDATE mgr_ledger SET kind='withdrawal_paid',tx_hash=? WHERE reference=?").run(body.txHash, rid);
-          } else if (body.status === "rejected") {
-            db.exec("BEGIN IMMEDIATE");
-            try {
-              const changed = db.prepare("UPDATE mgr_withdrawals SET status='rejected',updated=? WHERE id=? AND status='pending'").run(Date.now(), rid).changes;
-              if (changed) {
-                db.prepare("UPDATE players SET mgr_balance=mgr_balance+? WHERE id=?").run(row.amount, row.player_id);
-                db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_refund',?,?,?)").run(row.player_id, row.amount, `refund_${rid}`, Date.now());
-              }
-              db.exec("COMMIT");
-            } catch (e) { db.exec("ROLLBACK"); throw e; }
-          } else return json(res, 400, { error: "Estado debe ser paid o rejected" });
+          if (!["paid", "rejected"].includes(body.status)) return json(res, 400, { error: "Estado debe ser paid o rejected" });
+          if (body.status === "paid" && (typeof body.txHash !== "string" || body.txHash.length < 20 || body.txHash.length > 200)) {
+            return json(res, 400, { error: "Hash de transacción inválido" });
+          }
+          db.exec("BEGIN IMMEDIATE");
+          try {
+            const row = db.prepare("SELECT * FROM mgr_withdrawals WHERE id=?").get(rid);
+            if (!row || row.status !== "pending") {
+              db.exec("ROLLBACK");
+              return json(res, 404, { error: "Solicitud pendiente no encontrada" });
+            }
+            const changed = body.status === "paid"
+              ? db.prepare("UPDATE mgr_withdrawals SET status='paid',tx_hash=?,updated=? WHERE id=? AND status='pending'").run(body.txHash, Date.now(), rid).changes
+              : db.prepare("UPDATE mgr_withdrawals SET status='rejected',updated=? WHERE id=? AND status='pending'").run(Date.now(), rid).changes;
+            if (changed !== 1) {
+              db.exec("ROLLBACK");
+              return json(res, 404, { error: "Solicitud pendiente no encontrada" });
+            }
+            if (body.status === "paid") {
+              const ledgerChanged = db.prepare("UPDATE mgr_ledger SET kind='withdrawal_paid',tx_hash=? WHERE reference=? AND kind='withdrawal_request'").run(body.txHash, rid).changes;
+              if (ledgerChanged !== 1) throw new Error("No se encontró el asiento contable del retiro");
+            } else {
+              const balanceChanged = db.prepare("UPDATE players SET mgr_balance=mgr_balance+? WHERE id=?").run(row.amount, row.player_id).changes;
+              if (balanceChanged !== 1) throw new Error("No se encontró el jugador para devolver el saldo MGR");
+              db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_refund',?,?,?)").run(row.player_id, row.amount, `refund_${rid}`, Date.now());
+            }
+            db.exec("COMMIT");
+          } catch (e) { db.exec("ROLLBACK"); throw e; }
           return json(res, 200, { ok: true, id: rid, status: body.status });
         }
         return json(res, 404, { error: "No existe" });
