@@ -28,3 +28,5 @@ jobs:
         run: npm run build:jetton
       - name: Test MGR Jetton in TON sandbox
         run: npm run test:jetton
+      - name: Validate offline MGR Testnet deployment requests
+        run: npm run test:prepare:jetton
