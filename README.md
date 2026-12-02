@@ -1,12 +1,12 @@
 # Granja — servidor (Telegram)
 
-Sin dependencias: solo necesita **Node 22.5 o superior**. No hay `npm install`.
+Requiere **Node 22.5 o superior**. Instalá las dependencias con `npm install` antes de ejecutar pruebas o compilar los contratos.
 
 ## Probar en tu PC (sin Telegram)
-1. Copiá `.env.example` a `.env` y poné `DEV_MODE=1`.
-2. `node --no-warnings server.js`
-3. Abrí http://localhost:3000 — vas a jugar con un usuario de prueba.
-4. `node --no-warnings test.js` corre las pruebas automáticas.
+1. Ejecutá `npm install`.
+2. Copiá `.env.example` a `.env` y poné `DEV_MODE=1`.
+3. Ejecutá `npm start` y abrí http://localhost:3000.
+4. Ejecutá `npm test` para las pruebas del servidor.
 
 ## Qué hace el servidor
 - Valida la firma de Telegram (`initData`) en cada petición.
@@ -41,12 +41,30 @@ Sin dependencias: solo necesita **Node 22.5 o superior**. No hay `npm install`.
   2. Recomendado: poné en `ADS_SECRET` un texto largo y, en el bloque de Adsgram, la Reward URL `https://TU-DIRECCION/ads/reward?userid=[userId]&secret=TU_SECRETO` (verificá en el panel de Adsgram el nombre exacto del parámetro del usuario). Así las semillas las acredita el proveedor y no se pueden falsificar.
   3. Sin `ADS_SECRET` funciona igual, pero el servidor confía en el navegador (con espera mínima y tope diario): sirve para probar, no para producción.
 
-## Mini Token MGR (Testnet)
-- Archivos nuevos en `public/`: `tonconnect-manifest.json`, `mgr-icon.png`, `manifest.webmanifest`.
-- Variable obligatoria en Railway: `MGR_ADMIN_SECRET` (clave larga y privada). Sin ella el panel de administración queda cerrado.
-- Conversión por valor: se convierten semillas de UNA planta; 1 MGR = `MGR_VALUE_PER_TOKEN` 🌾 en semillas (por defecto 120.000; 10.000 de zanahoria, 400 de ananá).
-- Es un saldo interno: no hay Jetton on-chain ni verificación `ton_proof`. Aprobá wallets solo después de comprobar la titularidad por otro medio.
-- Administración (cabecera `x-mgr-admin-secret`): `GET /admin/mgr/pendientes`, `POST /admin/mgr-wallet/<id telegram>` con `x-mgr-wallet-status: approved|rejected`, `POST /admin/mgr/<id solicitud>` con `{"status":"paid","txHash":"..."}` o `{"status":"rejected"}`.
+## Mini Token MGR (TON Testnet)
+
+- Nombre: **Mini Token**; símbolo: **MGR**; 9 decimales.
+- Suministro inicial y máximo emitido: **1.000.000.000 MGR**. El contrato Jetton no permite nuevas emisiones ni cambios de administrador; los holders pueden quemar tokens, lo que reduce el suministro circulante.
+- Estándares: Jetton TEP-74 y metadata TEP-64. Metadata permanente: `https://arweave.net/ouHQJ3pceFla9-Stzoa-44uI3TbKbtrs0Gw9TUHSSCU`.
+- Tesorería Testnet configurada: `0QCigPbBdC6DKWyun2v_29Zrh1ye5WdbuAXkTgqsyJXgbx_u`.
+- Conversión futura: se usa el rendimiento de cosecha (`CROPS.reward`), no el precio de compra. Fórmula: `MGR = cantidad de semillas × reward / MGR_VALUE_PER_TOKEN`; por defecto, 120.000 🌾 por MGR (1.000 semillas de zanahoria o 40 de ananá). Los saldos históricos no se recalculan.
+- La conexión de wallet exige TON Proof y una comprobación de cuenta activa/código en TON Testnet. La comprobación RPC confirma que la cuenta está activa en Testnet, pero no demuestra que la misma dirección no exista también en Mainnet. El verificador admite wallets estándar V1–V5; otras implementaciones deben validarse antes de usarse.
+- Variable obligatoria en Railway: `MGR_ADMIN_SECRET`. Todas las rutas `/admin/` requieren la cabecera `x-mgr-admin-secret`; nunca publiques esta clave.
+- El panel procesa wallets y retiros manualmente. No se guardan claves privadas en el servidor.
+
+### Preparación local del despliegue (no transmite transacciones)
+
+1. Instalá dependencias: `npm install`.
+2. Compilá ambos contratos: `npm run build:jetton`.
+3. Generá los datos de despliegue: `node scripts/prepare-mgr-testnet.js`.
+4. El script imprime la dirección del Jetton Master y dos transacciones TON Connect en formato BOC: primero despliegue del contrato y después emisión inicial a la tesorería.
+5. Revisá la dirección, el suministro y la metadata. La primera transacción debe firmarse desde la wallet de tesorería en Keeper. Solo después de confirmar el contrato en Testnet y verificar sus getters se debe considerar la transacción de emisión inicial.
+
+El script es offline: **no firma, no envía transacciones y no necesita frase semilla ni clave privada**. El despliegue y la emisión siguen pendientes de aprobación explícita. No usar estos datos en Mainnet.
+
+Pruebas:
+- `npm test`: pruebas del servidor, autenticación, TON Proof y flujo administrativo.
+- `npm run test:jetton`: pruebas de sandbox del contrato, suministro inicial, transferencias, quema, metadata y protecciones de emisión.
 
 ## Misiones, racha, ranking y consola
 - Misiones diarias (2 fijas + 2 rotativas), racha de login de 7 días y ranking semanal (🌾 ganadas) con premios al podio de la semana anterior. Los valores están en `server.js` (`QUEST_*`, `STREAK`, `WEEKLY_PRIZES`). El día cambia a medianoche de Argentina.
