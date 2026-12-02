@@ -39,7 +39,7 @@ CI workflow: install dependencies, report high-severity npm audit findings, run 
 
 `npm audit` currently reports GHSA-mrhx-c7xc-m3w5 (Zod resource-exhaustion advisory) as high severity through the `@ton/ton` dependency tree. The upstream `@ton/ton` package declares Zod 3 (`^3.21.4`), while the advisory fix is Zod 4.6.6+. A blind override to Zod 4 is not safe: TON's `TonClient4` source uses the Zod 3 single-argument `z.record()` form. The app/contract test workflow therefore records the audit failure but continues functional tests. Remediation requires a compatible upstream TON release or a separately tested patch to its Zod usage; do not claim this advisory is fixed.
 
-Last successful positive-flow CI run: https://github.com/maurioccelli-commits/Granja-server/actions/runs/46928148073
+Latest CI run for the security-negative tests and contract suite: https://github.com/maurioccelli-commits/Granja-server/actions/runs/46931735273
 
 ## Remaining release gates
 
