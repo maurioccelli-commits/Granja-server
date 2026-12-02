@@ -58,7 +58,7 @@ const master = blockchain.openContract({
     await provider.internal(via, { value: toNano('0.4'), body });
   },
   async sendRaw(provider, via, body) {
-    await provider.internal(via, { value: toNano('0.4'), body });
+    return await provider.internal(via, { value: toNano('0.4'), body });
   },
   async getJettonData(provider) {
     const result = await provider.get('get_jetton_data', []);
