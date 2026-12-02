@@ -265,3 +265,35 @@ test("la API rechaza iniciar y reclamar videos si falta confirmación autenticad
     db.close();
   }
 });
+
+test("el bloqueo por cinco códigos fallidos persiste al reiniciar SQLite", () => {
+  const dir = mkdtempSync(join(tmpdir(), "granja-code-lock-"));
+  const file = join(dir, "test.db");
+  try {
+    let db = openDb(file);
+    let game = createGame(db);
+    for (let i = 0; i < 5; i++) assert.throws(() => game.canjear(720, "tester", { code: "NO-EXISTE" }), /Código inválido/i);
+    const row = db.prepare("SELECT failures,blocked_until FROM code_attempts WHERE player_id=720").get();
+    assert.equal(row.failures, 5);
+    assert.ok(row.blocked_until > Date.now());
+    db.close();
+
+    db = openDb(file);
+    game = createGame(db);
+    assert.throws(() => game.canjear(720, "tester", { code: "OTRO" }), /Demasiados intentos fallidos/i);
+    assert.equal(db.prepare("SELECT failures FROM code_attempts WHERE player_id=720").get().failures, 5);
+    db.close();
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("un canje correcto limpia el contador persistente de intentos fallidos", () => {
+  const { db, game } = fresh();
+  const now = Date.now();
+  db.prepare("INSERT INTO codes(code,rewards,max_uses,used,starts,ends,status,note,created,posted) VALUES(?,?,?,?,?,?,?,?,?,?)")
+    .run("PREMIO-OK", JSON.stringify({ harv: 25, crop: 0, qty: 0, aguas: 0, remedios: 0, parcelas: 0 }), 10, 0, 0, 0, "active", "", now, 1);
+  for (let i = 0; i < 2; i++) assert.throws(() => game.canjear(721, "tester", { code: "INCORRECTO" }), /Código inválido/i);
+  assert.equal(db.prepare("SELECT failures FROM code_attempts WHERE player_id=721").get().failures, 2);
+  const result = game.canjear(721, "tester", { code: "PREMIO-OK" });
+  assert.equal(result.premio, "25 🌾");
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM code_attempts WHERE player_id=721").get().n, 0);
+});
