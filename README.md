@@ -57,10 +57,11 @@ Requiere **Node 22.5 o superior**. Instalá las dependencias con `npm install` a
 1. Instalá dependencias: `npm install`.
 2. Compilá ambos contratos: `npm run build:jetton`.
 3. Generá los datos de despliegue: `node scripts/prepare-mgr-testnet.js`.
-4. El script imprime la dirección del Jetton Master y dos transacciones TON Connect en formato BOC: primero despliegue del contrato y después emisión inicial a la tesorería.
-5. Revisá la dirección, el suministro y la metadata. La primera transacción debe firmarse desde la wallet de tesorería en Keeper. Solo después de confirmar el contrato en Testnet y verificar sus getters se debe considerar la transacción de emisión inicial.
+4. El script imprime la dirección del Jetton Master y dos solicitudes compatibles con TON Connect: primero despliegue del contrato y después emisión inicial a la tesorería. Cada solicitud incluye `validUntil` y `messages`.
+5. Revisá la dirección, el suministro y la metadata. La dirección se deriva de los bytecodes compilados, la tesorería y la URI de metadata; debe coincidir exactamente con la cuenta que se verifique en Testnet.
+6. Después del despliegue, consultá `get_jetton_data()` y `get_wallet_address()` en Testnet. Ejecutá de nuevo el script para generar una solicitud de emisión con vigencia nueva y solo entonces considerá la emisión inicial.
 
-El script es offline: **no firma, no envía transacciones y no necesita frase semilla ni clave privada**. El despliegue y la emisión siguen pendientes de aprobación explícita. No usar estos datos en Mainnet.
+El script es offline: **no firma, no envía transacciones y no necesita frase semilla ni clave privada**. La interfaz TON Connect actual de la Mini App solo verifica la titularidad de la wallet; todavía no incorpora el botón `sendTransaction` para ejecutar estas solicitudes. Esa integración y su prueba en Keeper quedan pendientes. El despliegue y la emisión siguen pendientes de aprobación explícita. No usar estos datos en Mainnet.
 
 Pruebas:
 - `npm test`: pruebas del servidor, autenticación, TON Proof y flujo administrativo.
