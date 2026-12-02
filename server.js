@@ -1876,10 +1876,11 @@ export function createServer(db = openDb(), game = createGame(db)) {
         }
         if (r === "ton/convertir") { game.convertirMgr(id, name, body); return json(res, 200, mgrSummary(db, id)); }
         if (r === "ton/retirar") {
-          const amount = Number(body.amount);
-          const x = amount * 1e4;
-          if (!Number.isFinite(amount) || amount <= 0 || Math.abs(x - Math.round(x)) > 1e-6) throw badReq("Ingresá una cantidad válida (hasta 4 decimales)");
-          const cant = Math.round(x) / 1e4;
+          const amountText = String(body.amount ?? "").trim();
+          if (!/^\d+(?:\.\d{1,9})?$/.test(amountText)) throw badReq("Ingresá una cantidad válida (hasta 9 decimales)");
+          const units = BigInt(amountText.replace(".", "").padEnd(amountText.includes(".") ? amountText.indexOf(".") + 10 : amountText.length + 9, "0"));
+          if (units <= 0n || units > BigInt(Number.MAX_SAFE_INTEGER)) throw badReq("La cantidad de retiro está fuera del rango permitido");
+          const cant = Number(units) / 1e9;
           const wallet = db.prepare("SELECT address,status FROM mgr_wallets WHERE player_id=?").get(id);
           if (!wallet || wallet.status !== "approved") throw badReq("Primero tenés que registrar tu wallet y esperar su aprobación manual");
           const requestId = `mgr_${crypto.randomUUID()}`;
