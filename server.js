@@ -362,7 +362,7 @@ export function validarTelegram(initData, botToken, maxAgeSec = 86400) {
   const hash = params.get("hash");
   if (!hash || !/^[a-f0-9]{64}$/i.test(hash)) return null;
   const authDateRaw = params.get("auth_date");
-  if (!authDateRaw || !/^\\d+$/.test(authDateRaw)) return null;
+  if (!authDateRaw || !/^\d+$/.test(authDateRaw)) return null;
   const authDate = Number(authDateRaw);
   const now = Date.now() / 1000;
   // Rechaza fechas futuras (con 30 s de tolerancia por diferencias de reloj)
