@@ -50,7 +50,7 @@ try {
     assert.equal(mgrGame.estado(700).seeds[0], 0);
 
     // Ananá: reward=3000. 41 semillas equivalen a 123000 🌾 = 1.025 MGR.
-    mgrGame.adminDar(700, { crop: 24, qty: 31, nota: "test MGR pineapple" });
+    mgrGame.adminDar(700, { crop: 24, qty: 41, nota: "test MGR pineapple" });
     assert.equal(CROPS[24].reward, 3000);
     assert.equal(mgrGame.convertirMgr(700, "MGR test", { crop: 24, qty: 41 }), 1.025);
 
