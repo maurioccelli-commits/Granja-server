@@ -42,7 +42,6 @@ export async function verifyTonProof(input, expectedDomain) {
     if (String(input.network) !== "-3") return false;
     if (!input.proof || typeof input.proof.payload !== "string" ||
         typeof input.proof.signature !== "string" || typeof input.proof.state_init !== "string") return false;
-    if (!/^[0-9a-f]{64}$/i.test(input.public_key || "")) return false;
 
     const timestamp = Number(input.proof.timestamp);
     const now = Math.floor(Date.now() / 1000);
@@ -62,8 +61,9 @@ export async function verifyTonProof(input, expectedDomain) {
     if (!contractAddress(address.workChain, stateInit).equals(address)) return false;
 
     const publicKey = extractPublicKey(stateInit);
-    if (!publicKey || publicKey.length !== 32 ||
-        !publicKey.equals(Buffer.from(input.public_key, "hex"))) return false;
+    if (!publicKey || publicKey.length !== 32) return false;
+    if (input.public_key !== undefined && input.public_key !== null && input.public_key !== "" &&
+        (!/^[0-9a-f]{64}$/i.test(input.public_key) || !publicKey.equals(Buffer.from(input.public_key, "hex")))) return false;
 
     const wc = Buffer.alloc(4); wc.writeInt32BE(address.workChain);
     const domainLength = Buffer.alloc(4); domainLength.writeUInt32LE(domainBytes.length);
