@@ -142,4 +142,58 @@ await master.sendGenesis(treasury.getSender());
 state = await master.getJettonData();
 assert.equal(state.totalSupply, SUPPLY - burnAmount, 'a repeated genesis call must not inflate supply after the burn');
 
+// Exercise the real bounce path: use executable but incompatible code as the
+// treasury Jetton wallet implementation so its first internal_transfer aborts.
+// The bounced message must come from the calculated treasury Jetton wallet
+// address and roll back the one-time genesis issuance.
+const bounceBlockchain = await Blockchain.create();
+const bounceTreasury = await bounceBlockchain.treasury('mgr-bounce-treasury');
+const bounceData = beginCell()
+  .storeCoins(0n)
+  .storeBit(0)
+  .storeAddress(bounceTreasury.address)
+  .storeAddress(null)
+  .storeRef(masterCode) // deliberately incompatible wallet code
+  .storeRef(metadata)
+  .endCell();
+const bounceInit = { code: masterCode, data: bounceData };
+const bounceAddress = contractAddress(0, bounceInit);
+const bounceMaster = bounceBlockchain.openContract({
+  address: bounceAddress,
+  init: bounceInit,
+  async sendDeploy(provider, via) {
+    await provider.internal(via, {
+      value: toNano('0.05'),
+      body: beginCell().storeUint(OP_TOP_UP, 32).storeUint(0, 64).endCell(),
+    });
+  },
+  async sendGenesis(provider, via) {
+    const internalTransfer = beginCell()
+      .storeUint(OP_INTERNAL_TRANSFER, 32)
+      .storeUint(0, 64)
+      .storeCoins(SUPPLY)
+      .storeAddress(null)
+      .storeAddress(null)
+      .storeCoins(0n)
+      .storeBit(0)
+      .endCell();
+    const body = beginCell()
+      .storeUint(OP_GENESIS, 32)
+      .storeUint(0, 64)
+      .storeAddress(bounceTreasury.address)
+      .storeCoins(toNano('0.25'))
+      .storeRef(internalTransfer)
+      .endCell();
+    return await provider.internal(via, { value: toNano('0.4'), body });
+  },
+  async getJettonData(provider) {
+    const result = await provider.get('get_jetton_data', []);
+    return { totalSupply: result.stack.readBigNumber() };
+  },
+});
+await bounceMaster.sendDeploy(bounceTreasury.getSender());
+await bounceMaster.sendGenesis(bounceTreasury.getSender());
+const afterWalletBounce = await bounceMaster.getJettonData();
+assert.equal(afterWalletBounce.totalSupply, 0n, 'a genuine bounce from the treasury Jetton wallet must roll back genesis supply');
+
 console.log('MGR Jetton sandbox tests passed');
