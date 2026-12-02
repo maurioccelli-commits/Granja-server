@@ -24,6 +24,8 @@ jobs:
         continue-on-error: true
       - name: Run tests
         run: npm test
+      - name: Check frontend JavaScript syntax
+        run: npm run test:frontend
       - name: Compile MGR Jetton master and wallet
         run: npm run build:jetton
       - name: Test MGR Jetton in TON sandbox
