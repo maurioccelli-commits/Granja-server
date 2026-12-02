@@ -1923,9 +1923,16 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (!ym) return json(res, 400, { error: "ymid inválido" });
         if (url.searchParams.get("reward_event_type") !== "valued") return json(res, 200, { ok: true, ignorado: true });
         const uid = Number(ym[1]);
+        const ymid = url.searchParams.get("ymid");
         const tk = db.prepare("SELECT * FROM ad_tickets WHERE ticket_id=? AND player_id=? AND prov='monetag' AND status='pending' AND expires>=?")
-          .get(url.searchParams.get("ymid"), uid, Date.now());
-        if (!tk) return json(res, 400, { error: "sin solicitud de video pendiente" });
+          .get(ymid, uid, Date.now());
+        if (!tk) {
+          // Monetag reintenta postbacks y puede enviar impresión + clic con el mismo ymid.
+          // Un ticket ya acreditado debe responder 2xx para detener reintentos sin duplicar premio.
+          const claimed = db.prepare("SELECT 1 ok FROM ad_tickets WHERE ticket_id=? AND player_id=? AND prov='monetag' AND status='claimed'").get(ymid, uid);
+          if (claimed) return json(res, 200, { ok: true, duplicado: true });
+          return json(res, 400, { error: "sin solicitud de video pendiente" });
+        }
         game.acreditarAnuncio(uid, "", { tipo: tk.tipo, plot: tk.plot, prov: "monetag", ticketId: tk.ticket_id });
         return json(res, 200, { ok: true });
       }
