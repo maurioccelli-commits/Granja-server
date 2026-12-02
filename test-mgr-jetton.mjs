@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import { Blockchain } from '@ton/sandbox';
+import { Address, beginCell, contractAddress, toNano } from '@ton/core';
+import { compile } from '@ton/blueprint';
+
+const OP_TOP_UP = 0xd372158c;
+const OP_GENESIS = 0x4d475247;
+const OP_INTERNAL_TRANSFER = 0x178d4519;
+const SUPPLY = 1_000_000_000n * 1_000_000_000n;
+
+const masterCode = await compile('MgrJetton');
+const walletCode = await compile('MgrJettonWallet');
+const blockchain = await Blockchain.create();
+const treasury = await blockchain.treasury('mgr-treasury');
+
+const metadata = beginCell().storeStringRefTail('https://example.invalid/mgr/metadata.json').endCell();
+const data = beginCell()
+  .storeCoins(0n)
+  .storeBit(0)
+  .storeAddress(treasury.address)
+  .storeAddress(null)
+  .storeRef(walletCode)
+  .storeRef(metadata)
+  .endCell();
+const init = { code: masterCode, data };
+const address = contractAddress(0, init);
+
+const master = blockchain.openContract({
+  address,
+  init,
+  async sendDeploy(provider, via, value = toNano('0.05')) {
+    await provider.internal(via, {
+      value,
+      body: beginCell().storeUint(OP_TOP_UP, 32).storeUint(0, 64).endCell(),
+    });
+  },
+  async sendGenesis(provider, via, amount = SUPPLY) {
+    const internalTransfer = beginCell()
+      .storeUint(OP_INTERNAL_TRANSFER, 32)
+      .storeUint(0, 64)
+      .storeCoins(amount)
+      .storeAddress(null)
+      .storeAddress(null)
+      .storeCoins(0n)
+      .storeBit(0)
+      .endCell();
+    const body = beginCell()
+      .storeUint(OP_GENESIS, 32)
+      .storeUint(0, 64)
+      .storeAddress(treasury.address)
+      .storeCoins(toNano('0.25'))
+      .storeRef(internalTransfer)
+      .endCell();
+    await provider.internal(via, { value: toNano('0.4'), body });
+  },
+  async getJettonData(provider) {
+    const result = await provider.get('get_jetton_data', []);
+    return {
+      totalSupply: result.stack.readBigNumber(),
+      mintable: result.stack.readBoolean(),
+      adminAddress: result.stack.readAddressOpt(),
+    };
+  },
+});
+
+await master.sendDeploy(treasury.getSender());
+let state = await master.getJettonData();
+assert.equal(state.totalSupply, 0n, 'supply starts at zero before genesis');
+assert.equal(state.mintable, false, 'master must report mintable=false before genesis');
+assert.equal(state.adminAddress, null, 'no continuing admin is exposed');
+
+await master.sendGenesis(treasury.getSender());
+state = await master.getJettonData();
+assert.equal(state.totalSupply, SUPPLY, 'genesis issues exactly 1,000,000,000 MGR at 9 decimals');
+assert.equal(state.mintable, false, 'master must remain non-mintable after genesis');
+assert.equal(state.adminAddress, null, 'master must expose no administrator after genesis');
+
+await master.sendGenesis(treasury.getSender());
+state = await master.getJettonData();
+assert.equal(state.totalSupply, SUPPLY, 'a repeated genesis call must not inflate supply');
+
+console.log('MGR Jetton sandbox tests passed');
