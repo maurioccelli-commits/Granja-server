@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { openDb, createGame, RULES, CFG } from "./server.js";
+import { openDb, createGame, RULES, CFG, ANIMALS } from "./server.js";
 
 const fresh = () => {
   const db = openDb(":memory:");
@@ -117,4 +117,21 @@ test("si Telegram rechaza el reembolso, queda alerta y el webhook repetido no du
     assert.equal(h.db.prepare("SELECT status FROM payment_refunds WHERE charge_id=?").get("welcome-refund-fail").status, "failed");
     assert.equal(h.db.prepare("SELECT COUNT(*) n FROM alerts WHERE kind='stars_refund_failed'").get().n, 1);
   } finally { await h.close(); }
+});
+
+
+test("la compra Stars de animales se rechaza completa si la capacidad cambió tras el pre-checkout", () => {
+  const { db, game } = fresh();
+  const qty = ANIMALS[4].max;
+  assert.equal(game.acreditarAnimal(708, "bees-fill", ANIMALS[4].stars * qty, 4, qty), true);
+  assert.equal(game.acreditarAnimal(708, "bees-overflow", ANIMALS[4].stars, 4, 1), false);
+  assert.equal(game.estado(708).animals[4].n, qty);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM payments").get().n, 1);
+});
+
+test("el riego Stars de animales no registra pago si el animal ya no existe o no puede recibir agua", () => {
+  const { db, game } = fresh();
+  game.estado(709);
+  assert.equal(game.acreditarRiegoAnimal(709, "animal-water-empty", RULES.water[12].stars, 12, 0), false);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM payments").get().n, 0);
 });
