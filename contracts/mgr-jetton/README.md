@@ -29,7 +29,7 @@ Status: master and wallet contracts compile; emulator tests for genesis, transfe
 
 ## Tests and verification status
 
-The successful GitHub Actions run `46930624945` (commit `ef28cd3`) verified server tests, contract compilation, initial supply, treasury wallet allocation, TEP-74 transfer, burn, and replay protection. A subsequent CI change adds an npm audit step; the audit currently reports the Zod high-severity advisory through `@ton/ton` and `@ton/blueprint`. The audit is non-blocking so functional tests still execute, but the dependency finding remains an open security gate.
+The successful GitHub Actions run `46931288999` (commit `a541dbb`) verified server tests, contract compilation, initial supply, treasury wallet allocation, TEP-74 transfer, burn, and replay protection. The workflow now also runs `npm audit`; it reports the Zod high-severity advisory through `@ton/ton` and `@ton/blueprint`. The audit is non-blocking so functional tests still execute, but the dependency finding remains an open security gate.
 
 Negative tests for unauthorized/malformed messages and forged bounced messages were attempted but temporarily removed from the active test file because the TON Sandbox message-injection path was not behaving as expected. The master contract still contains the strengthened bounce-authentication checks, but that specific branch is not yet covered by a passing sandbox test.
 
