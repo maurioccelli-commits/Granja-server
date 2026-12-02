@@ -1,9 +1,10 @@
 import test from "node:test";
+import crypto from "node:crypto";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openDb, createGame, createServer, adsProviderStatus, RULES, CFG, ANIMALS } from "./server.js";
+import { openDb, createGame, createServer, adsProviderStatus, validarTelegram, RULES, CFG, ANIMALS } from "./server.js";
 
 const fresh = () => {
   const db = openDb(":memory:");
@@ -308,4 +309,37 @@ test("un bloqueo vencido permite volver a intentar y reinicia la ventana", () =>
   assert.equal(row.failures, 1);
   assert.ok(row.window_started > old);
   assert.equal(row.blocked_until, 0);
+});
+
+test("validarTelegram rechaza auth_date futura aunque la firma sea válida", () => {
+  const token = "123456:TEST_TOKEN";
+  const authDate = Math.floor(Date.now() / 1000) + 120;
+  const fields = new URLSearchParams({ auth_date: String(authDate), user: JSON.stringify({ id: 123, first_name: "Test" }) });
+  const data = [...fields.entries()].sort(([a],[b]) => a.localeCompare(b)).map(([k,v]) => `${k}=${v}`).join("\n");
+  const secret = crypto.createHmac("sha256", "WebAppData").update(token).digest();
+  const hash = crypto.createHmac("sha256", secret).update(data).digest("hex");
+  fields.set("hash", hash);
+  assert.equal(validarTelegram(fields.toString(), token), null);
+});
+
+test("validarTelegram acepta initData firmado reciente con id válido", () => {
+  const token = "123456:TEST_TOKEN";
+  const fields = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id: 123, first_name: "Test" }) });
+  const data = [...fields.entries()].sort(([a],[b]) => a.localeCompare(b)).map(([k,v]) => `${k}=${v}`).join("\n");
+  const secret = crypto.createHmac("sha256", "WebAppData").update(token).digest();
+  fields.set("hash", crypto.createHmac("sha256", secret).update(data).digest("hex"));
+  assert.equal(validarTelegram(fields.toString(), token).id, 123);
+});
+
+test("validarTelegram rechaza user sin id entero positivo y auth_date malformada", () => {
+  const token = "123456:TEST_TOKEN";
+  const make = (authDate, user) => {
+    const fields = new URLSearchParams({ auth_date: authDate, user: JSON.stringify(user) });
+    const data = [...fields.entries()].sort(([a],[b]) => a.localeCompare(b)).map(([k,v]) => `${k}=${v}`).join("\n");
+    const secret = crypto.createHmac("sha256", "WebAppData").update(token).digest();
+    fields.set("hash", crypto.createHmac("sha256", secret).update(data).digest("hex"));
+    return fields.toString();
+  };
+  assert.equal(validarTelegram(make(String(Math.floor(Date.now()/1000)), { id: "123" }), token), null);
+  assert.equal(validarTelegram(make("ayer", { id: 123 }), token), null);
 });
