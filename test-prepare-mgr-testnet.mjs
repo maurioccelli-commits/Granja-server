@@ -32,7 +32,7 @@ assert.ok(!genesis.stateInit, 'genesis request must not redeploy StateInit');
 for (const [name, tx] of [['deploy', deploy], ['genesis', genesis]]) {
   const request = tx.tonConnectRequest;
   assert.equal(request.network, network, `${name} request must explicitly target TON Testnet`);
-  assert.equal(Address.parse(request.from).toRawString(), treasury.toRawString());
+  assert.equal(Address.parse(request.from).toRawString(), treasuryAddress.toRawString());
   assert.ok(Number.isInteger(request.validUntil) && request.validUntil > Math.floor(Date.now() / 1000));
   assert.equal(request.messages.length, 1);
   assert.equal(Address.parse(request.messages[0].address).toRawString(), master.toRawString());
