@@ -68,11 +68,14 @@ const genesisPayload = beginCell()
   .toBoc()
   .toString("base64");
 
+const validUntil = Math.floor(Date.now() / 1000) + 600;
+const masterAddressText = masterAddress.toString({ bounceable: false, urlSafe: true, testOnly: true });
+
 const output = {
   network: "testnet",
   warning: "Preparación solamente. No se firma ni se envía ninguna transacción.",
   treasury: treasury.toString({ bounceable: false, urlSafe: true, testOnly: true }),
-  masterAddress: masterAddress.toString({ bounceable: false, urlSafe: true, testOnly: true }),
+  masterAddress: masterAddressText,
   totalSupply: "1000000000",
   decimals: 9,
   totalSupplyNanoUnits: SUPPLY.toString(),
@@ -80,16 +83,18 @@ const output = {
   metadataUri: METADATA_URI,
   transactions: {
     deploy: {
-      to: masterAddress.toString({ bounceable: false, urlSafe: true, testOnly: true }),
+      to: masterAddressText,
       amountNano: DEPLOY_TON.toString(),
       stateInit: stateInitBoc,
       payload: deployPayload,
+      tonConnectRequest: { validUntil, messages: [{ address: masterAddressText, amount: DEPLOY_TON.toString(), stateInit: stateInitBoc, payload: deployPayload }] },
       instruction: "Firmar y enviar primero desde la wallet de tesorería.",
     },
     genesis: {
-      to: masterAddress.toString({ bounceable: false, urlSafe: true, testOnly: true }),
+      to: masterAddressText,
       amountNano: GENESIS_TON.toString(),
       payload: genesisPayload,
+      tonConnectRequest: { validUntil, messages: [{ address: masterAddressText, amount: GENESIS_TON.toString(), payload: genesisPayload }] },
       instruction: "Enviar solo después de verificar en Testnet que el master está desplegado y su dirección coincide.",
     },
   },
