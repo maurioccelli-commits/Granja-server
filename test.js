@@ -70,4 +70,32 @@ assert.equal((await fetch(base + "/telegram/webhook", { method: "POST", body: "{
 assert.equal((await fetch(base + "/../server.js")).status, 404, "no sale de /public");
 assert.equal((await fetch(base + "/")).status, 200);
 srv.close();
+// 5. Mini Token MGR: conversión basada en el valor de cosecha (reward)
+const { CFG, CROPS } = await import("./server.js");
+const oldMgrValue = CFG.mgrValuePerToken;
+const oldMgrMin = CFG.mgrMinConvert;
+CFG.mgrValuePerToken = 120000;
+CFG.mgrMinConvert = 1;
+const dbMgr = openDb(":memory:");
+const mgrGame = createGame(dbMgr, () => t);
+mgrGame.estado(700, "MGR test");
+mgrGame.adminDar(700, { crop: 0, qty: 990, nota: "test MGR carrot" }); // 10 iniciales + 990
+assert.equal(CROPS[0].reward, 120);
+assert.equal(mgrGame.convertirMgr(700, "MGR test", { crop: 0, qty: 1000 }), 1,
+  "1000 zanahorias deben acreditar 1 MGR por reward=120");
+assert.equal(mgrGame.estado(700).mgrBalance, undefined,
+  "el estado público no expone el saldo MGR como campo directo");
+
+mgrGame.adminDar(700, { crop: 24, qty: 31, nota: "test MGR pineapple" }); // 10 iniciales + 31
+assert.equal(CROPS[24].reward, 3000);
+assert.equal(mgrGame.convertirMgr(700, "MGR test", { crop: 24, qty: 41 }), 1.025,
+  "41 ananás deben acreditar 1.025 MGR por reward=3000");
+CFG.mgrMinConvert = 0.001;
+mgrGame.adminDar(700, { crop: 24, qty: 1, nota: "test MGR rounding" });
+assert.equal(mgrGame.convertirMgr(700, "MGR test", { crop: 24, qty: 1 }), 0.025,
+  "el redondeo conserva 9 decimales");
+CFG.mgrValuePerToken = oldMgrValue;
+CFG.mgrMinConvert = oldMgrMin;
+dbMgr.close();
+
 console.log("✅ Todas las pruebas pasaron");
