@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Blockchain } from '@ton/sandbox';
-import { Cell, beginCell, contractAddress, toNano } from '@ton/core';
-import { internal } from '@ton/sandbox';
+import { Cell, beginCell, contractAddress, internal, toNano } from '@ton/core';
 
 const OP_TOP_UP = 0xd372158c;
 const OP_GENESIS = 0x4d475247;
@@ -60,8 +59,8 @@ const master = blockchain.openContract({
   },
   async sendRaw(provider, from, body) {
     return await blockchain.sendMessage(internal({
-      from: from.toString(),
-      to: address.toString(),
+      from,
+      to: address,
       value: toNano('0.4'),
       body,
     }));
@@ -163,8 +162,8 @@ const forgedBounceBody = beginCell()
   .storeBit(0)
   .endCell();
 const forgedBounce = await blockchain.sendMessage(internal({
-  from: attacker.address.toString(),
-  to: address.toString(),
+  from: attacker.address,
+  to: address,
   value: toNano('0.1'),
   bounced: true,
   body: forgedBounceBody,
