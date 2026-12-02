@@ -21,7 +21,7 @@ assert.equal(validarTelegram("", TOKEN), null);
 // 2. Contrato actual del estado y operaciones básicas del juego
 let t = 1_000_000_000_000;
 const db = openDb(":memory:");
-const game = createGame(db, () => t);
+const game = createGame(db, () => t, () => 1);
 let state = game.estado(7, "Prueba");
 assert.equal(state.seeds[0], RULES.startSeeds, "el inventario actual usa seeds[]");
 assert.equal(state.plots.length, RULES.startPlots);
@@ -30,6 +30,13 @@ assert.equal(state.seeds[0], RULES.startSeeds - 1);
 assert.ok(state.plots[0]);
 assert.throws(() => game.sembrar(7, "Prueba", { plot: 0, crop: 0 }), /ocupada/);
 assert.throws(() => game.sembrar(7, "Prueba", { plot: 1, crop: 99 }), /inválida/);
+t += CROPS[0].hours * 3600e3;
+state = game.cosechar(7, "Prueba", { plot: 0 });
+assert.equal(state.harv, CROPS[0].reward, "la cosecha respeta el rendimiento base");
+const seedsBeforePayment = game.estado(7).seeds[0];
+assert.equal(game.acreditarPago(7, "charge-test-1", 50), true);
+assert.equal(game.acreditarPago(7, "charge-test-1", 50), false, "el mismo pago no se acredita dos veces");
+assert.equal(game.estado(7).seeds[0], seedsBeforePayment + RULES.packSize);
 db.close();
 
 // 3. Mini Token MGR: equivalencia basada en el valor de cosecha (reward)
@@ -49,9 +56,12 @@ try {
     assert.equal(mgrGame.convertirMgr(700, "MGR test", { crop: 0, qty: 1000 }), 1);
     assert.equal(mgrGame.estado(700).seeds[0], 0);
 
-    // Ananá: reward=3000. 41 semillas equivalen a 123000 🌾 = 1.025 MGR.
-    mgrGame.adminDar(700, { crop: 24, qty: 41, nota: "test MGR pineapple" });
+    // Ananá: 40 semillas alcanzan el mínimo de 1 MGR; 41 equivalen a 1.025 MGR.
+    mgrGame.adminDar(700, { crop: 24, qty: 1, nota: "test MGR minimum" });
     assert.equal(CROPS[24].reward, 3000);
+    assert.throws(() => mgrGame.convertirMgr(700, "MGR test", { crop: 24, qty: 1 }), /Mínimo/);
+    assert.equal(mgrGame.estado(700).seeds[24], 1, "un intento bajo el mínimo no consume semillas");
+    mgrGame.adminDar(700, { crop: 24, qty: 40, nota: "test MGR pineapple" });
     assert.equal(mgrGame.convertirMgr(700, "MGR test", { crop: 24, qty: 41 }), 1.025);
 
     // Precisión: una semilla de ananá equivale a 0.025 MGR.
@@ -62,6 +72,9 @@ try {
     // Validación de cantidad mínima y saldo insuficiente.
     assert.throws(() => mgrGame.convertirMgr(700, "MGR test", { crop: 24, qty: 0 }), /Cantidad inválida/);
     assert.throws(() => mgrGame.convertirMgr(700, "MGR test", { crop: 24, qty: 1 }), /No tenés/);
+    assert.equal(dbMgr.prepare("SELECT mgr_balance FROM players WHERE id=?").get(700).mgr_balance, 2.05);
+    assert.equal(dbMgr.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get().value, 2.05);
+    assert.equal(dbMgr.prepare("SELECT COUNT(*) n FROM mgr_ledger WHERE player_id=? AND kind='convert'").get(700).n, 3);
   } finally {
     dbMgr.close();
   }
