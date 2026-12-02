@@ -24,7 +24,9 @@ Status: master and wallet contracts compile; emulator tests for genesis, transfe
 - The master stores a `genesis_done` flag. A second genesis operation is rejected.
 - The master getter returns `mintable = false` and no administrator.
 - Administrator transfer, metadata mutation, and code-upgrade handlers were removed from the master.
-- Metadata exposes `name=Mini Token`, `symbol=MGR`, and `decimals=9`. The TEP-64 JSON is `public/mgr-token-metadata.json`; its current immutable commit-pinned URL is `https://raw.githubusercontent.com/maurioccelli-commits/Granja-server/59ca5433707bd089fd69931b03848c2246968773/public/mgr-token-metadata.json`. The selected official “Granja espacial” icon is now committed as `public/mgr-icon-official.jpg` in commit `5bbd1e055e56fbfb3922ca7f54e0ad4cafb6fd78`, and the metadata image URL is pinned to that commit. This is GitHub-hosted metadata and artwork, not IPFS/Arweave; confirm that this hosting choice is acceptable before Testnet deployment.
+- Official immutable TEP-64 metadata JSON: `https://arweave.net/ouHQJ3pceFla9-Stzoa-44uI3TbKbtrs0Gw9TUHSSCU`.
+- Official immutable “Granja espacial” icon: `https://arweave.net/q1PrB6-3uby8S3KfeIR8sylmj3U137X7LorLewuacNQ`. The JSON references this icon. A GitHub copy remains in `public/mgr-token-metadata.json` and `public/mgr-icon-official.jpg` as a development backup.
+- At deployment configuration time, pass the metadata URL above as `metadataUri` to `MgrJetton.createFromConfig`. The wrapper stores that URI in the Jetton master content cell; the contract does not fetch or validate the off-chain JSON itself.
 - `wrappers/MgrJetton.ts` constructs the initial state and genesis message. It does not contain or request private keys.
 
 ## Tests and verification status
@@ -48,7 +50,7 @@ Latest CI run, including forged-bounce rejection, server tests, FunC compilation
 - Complete an independent review of bounce handling and wallet/master message validation before deployment.
 - Resolve or formally assess the Zod advisory discrepancy and decide whether npm audit can become blocking again.
 - Review the generated master/wallet code and initialization data before signing.
-- Confirm whether commit-pinned GitHub hosting for the metadata and official icon is acceptable, or whether immutable decentralized hosting (IPFS/Arweave) is preferred.
+- Confirm that the Arweave metadata JSON and icon URLs are publicly retrievable before Testnet deployment.
 - Deploy only to TON Testnet after separate explicit approval.
 - Verify the deployed master, wallet address, supply, decimals, and a small test transfer on Testnet.
 - Do not merge into `main`, deploy Railway production, or deploy TON Mainnet without separate explicit approval.
