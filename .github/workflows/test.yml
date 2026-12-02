@@ -1,10 +1,11 @@
 name: Tests
 
 on:
+  workflow_dispatch:
   pull_request:
-    branches: [main, mgr-jetton-development, mgr-withdrawal-hardening, mgr-testnet-chain-verification]
+    branches: [main, mgr-jetton-development, mgr-withdrawal-hardening, mgr-testnet-chain-verification, mgr-fixed-supply-jetton]
   push:
-    branches: [mgr-jetton-development, mgr-withdrawal-hardening, mgr-ton-proof-valid-test, mgr-testnet-chain-verification]
+    branches: [mgr-jetton-development, mgr-withdrawal-hardening, mgr-ton-proof-valid-test, mgr-testnet-chain-verification, mgr-fixed-supply-jetton]
 
 jobs:
   test:
@@ -18,5 +19,16 @@ jobs:
           node-version: "22"
       - name: Install dependencies
         run: npm install
+      - name: Audit dependency vulnerabilities
+        run: npm audit --audit-level=high
+        continue-on-error: true
       - name: Run tests
         run: npm test
+      - name: Check frontend JavaScript syntax
+        run: npm run test:frontend
+      - name: Compile MGR Jetton master and wallet
+        run: npm run build:jetton
+      - name: Test MGR Jetton in TON sandbox
+        run: npm run test:jetton
+      - name: Validate offline MGR Testnet deployment requests
+        run: npm run test:prepare:jetton

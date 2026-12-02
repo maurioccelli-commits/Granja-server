@@ -1,5 +1,5 @@
 {
-  "url": "https://granja-server-production.up.railway.app",
-  "name": "Mini Granja - Mini Token",
-  "iconUrl": "https://granja-server-production.up.railway.app/mgr-icon.png"
+  "url": "https://granja-mgr-testnet-production.up.railway.app",
+  "name": "Mini Granja - Mini Token (Testnet)",
+  "iconUrl": "https://granja-mgr-testnet-production.up.railway.app/mgr-icon.png"
 }

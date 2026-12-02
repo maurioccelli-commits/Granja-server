@@ -53,6 +53,7 @@ export const CFG = {
   mgrMinConvert: Number(ENV.MGR_MIN_CONVERT || 1),             // mínimo de MGR por conversión
   mgrAdminSecret: ENV.MGR_ADMIN_SECRET || "",
   tonNetwork: "testnet",
+  tonProofDomain: ENV.TON_PROOF_DOMAIN || "granja-server-production.up.railway.app",
 };
 
 // ---- Reglas del juego (el servidor manda, el cliente solo muestra) ----
@@ -1882,7 +1883,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
           if (String(body.network) !== "-3") throw badReq("Solo se aceptan wallets de TON Testnet");
           const challenge = db.prepare("SELECT payload,expires FROM mgr_wallet_challenges WHERE player_id=?").get(id);
           if (!challenge || challenge.expires < Date.now() || challenge.payload !== body.proof?.payload) throw badReq("Desafío TON Proof vencido o incorrecto. Volvé a conectar.");
-          const valid = await verifyTonProof(body, "granja-server-production.up.railway.app");
+          const valid = await verifyTonProof(body, CFG.tonProofDomain);
           if (!valid) throw badReq("Firma TON Proof inválida. Reconectá la wallet.");
           const onTestnet = await verifyTestnetWallet(body);
           if (!onTestnet) throw badReq("No se pudo confirmar en TON Testnet que esta wallet esté desplegada con el código presentado. Verificá la red Testnet y volvé a intentar.");
