@@ -24,7 +24,7 @@ Status: master and wallet contracts compile; emulator tests for genesis, transfe
 - The master stores a `genesis_done` flag. A second genesis operation is rejected.
 - The master getter returns `mintable = false` and no administrator.
 - Administrator transfer, metadata mutation, and code-upgrade handlers were removed from the master.
-- Metadata exposes `name=Mini Token`, `symbol=MGR`, and `decimals=9`. A TEP-64 off-chain JSON file now exists at `public/mgr-token-metadata.json`; its immutable commit-pinned URL is `https://raw.githubusercontent.com/maurioccelli-commits/Granja-server/bd2ed361a72ad7c3bc009eaa728c24e0f52e9752/public/mgr-token-metadata.json`. The JSON still points to the existing repository icon, not the newly selected official “Granja espacial” artwork; that artwork has not yet been committed to this branch. This is a public GitHub-hosted candidate, not IPFS/Arweave; confirm hosting choice before Testnet deployment.
+- Metadata exposes `name=Mini Token`, `symbol=MGR`, and `decimals=9`. The TEP-64 JSON is `public/mgr-token-metadata.json`; its current immutable commit-pinned URL is `https://raw.githubusercontent.com/maurioccelli-commits/Granja-server/59ca5433707bd089fd69931b03848c2246968773/public/mgr-token-metadata.json`. The selected official “Granja espacial” icon is now committed as `public/mgr-icon-official.jpg` in commit `5bbd1e055e56fbfb3922ca7f54e0ad4cafb6fd78`, and the metadata image URL is pinned to that commit. This is GitHub-hosted metadata and artwork, not IPFS/Arweave; confirm that this hosting choice is acceptable before Testnet deployment.
 - `wrappers/MgrJetton.ts` constructs the initial state and genesis message. It does not contain or request private keys.
 
 ## Tests and verification status
@@ -48,7 +48,7 @@ Latest CI run, including forged-bounce rejection, server tests, FunC compilation
 - Complete an independent review of bounce handling and wallet/master message validation before deployment.
 - Resolve or formally assess the Zod advisory discrepancy and decide whether npm audit can become blocking again.
 - Review the generated master/wallet code and initialization data before signing.
-- Commit the selected official “Granja espacial” icon and update the metadata image URL; confirm whether commit-pinned GitHub hosting is acceptable or whether immutable decentralized hosting (IPFS/Arweave) is preferred.
+- Confirm whether commit-pinned GitHub hosting for the metadata and official icon is acceptable, or whether immutable decentralized hosting (IPFS/Arweave) is preferred.
 - Deploy only to TON Testnet after separate explicit approval.
 - Verify the deployed master, wallet address, supply, decimals, and a small test transfer on Testnet.
 - Do not merge into `main`, deploy Railway production, or deploy TON Mainnet without separate explicit approval.
