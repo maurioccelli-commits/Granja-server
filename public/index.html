@@ -982,7 +982,7 @@ function describeMgrTonWallet(wallet) {
   const network = String(wallet.account.chain) === "-3" ? "TON Testnet" : String(wallet.account.chain) === "-239" ? "TON Mainnet" : `red ${wallet.account.chain}`;
   return `Wallet: ${app} · Red: ${network} · TON Proof: ${proof ? "disponible" : "no disponible"} · sendTransaction: ${send ? "disponible" : "no anunciada"}${maxMessages}. Diagnóstico solamente: no se firma ni se envía ninguna transacción.`;
 }
-async function initTonConnect() {
+async function initTonConnect(openModal = false) {
   if (!window.TON_CONNECT_UI?.TonConnectUI) throw new Error("No se pudo cargar TON Connect. Recargá la aplicación.");
   if (!tonConnectUI) {
     tonConnectUI = new TON_CONNECT_UI.TonConnectUI({ manifestUrl: location.origin + "/tonconnect-manifest.json" });
@@ -993,7 +993,7 @@ async function initTonConnect() {
       if (!wallet?.account?.address) return;
       if (String(wallet.account.chain) !== "-3") return toast("Conectá una wallet configurada en TON Testnet", true);
       const item = wallet.connectItems?.tonProof;
-      if (!item || !item.proof) return toast("Esta wallet no entregó TON Proof. Desconectala e intentá con una wallet compatible.", true);
+      if (!item || !item.proof) return toast("La wallet está conectada, pero no entregó TON Proof. La titularidad todavía no puede verificarse.", true);
       try {
         const proof = { ...item.proof, state_init: wallet.account.walletStateInit };
         M = await api("ton/wallet", { address: wallet.account.address, network: String(wallet.account.chain), public_key: wallet.account.publicKey, proof });
@@ -1001,13 +1001,17 @@ async function initTonConnect() {
       } catch (e) { toast(e.message, true); }
     });
   }
+  // Esperar siempre a que TON Connect termine de recuperar una sesión guardada.
+  // Esto también se ejecuta al volver desde Gram Wallet si Chrome recargó la dapp.
+  await tonConnectUI.connectionRestored;
+  if (!openModal) return;
   tonConnectUI.setConnectRequestParameters({ state: "loading" });
   const challenge = await api("ton/proof/payload", {});
   tonConnectUI.setConnectRequestParameters({ state: "ready", value: { tonProof: challenge.payload } });
   // No desconectar sesiones existentes: TON Connect debe conservar la wallet elegida por el usuario.
   await tonConnectUI.openModal();
 }
-$("mgrConnect").onclick = async () => { try { await initTonConnect(); } catch (e) { toast(e.message, true); } };
+$("mgrConnect").onclick = async () => { try { await initTonConnect(true); } catch (e) { toast(e.message, true); } };
 $("mgrCrop").onchange = mgrPreview;
 $("mgrQty").oninput = mgrPreview;
 document.querySelectorAll("[data-q]").forEach((b) => b.onclick = () => {
@@ -1941,7 +1945,11 @@ async function refrescar() { // actualización silenciosa (sin vibración ni avi
   try { setState(await api("estado", {})); } catch (e) {}
 }
 // Enlace del canal de códigos (?startapp=c_CODIGO): abre directo en Misiones, en la caja de canje, con el código ya escrito
-refrescar().then(() => {
+refrescar().then(async () => {
+  // Inicializar TON Connect al cargar la dapp para restaurar la sesión guardada.
+  // La ventana de selección solo se abre si el usuario pulsa el botón.
+  try { await initTonConnect(false); }
+  catch (e) { $("mgrTonCapabilities").textContent = "No se pudo restaurar TON Connect: " + e.message; }
   const sp = String(tgw?.initDataUnsafe?.start_param || "");
   if (!/^c(_[A-Za-z0-9_-]{3,24})?$/.test(sp)) return;
   show("quest");
