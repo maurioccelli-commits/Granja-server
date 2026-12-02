@@ -3,6 +3,17 @@
   "version": "1.0.0",
   "type": "module",
   "private": true,
-  "engines": { "node": ">=22.5" },
-  "scripts": { "start": "node --no-warnings server.js", "test": "node --no-warnings test.js" }
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "start": "node --no-warnings server.js",
+    "test": "node --no-warnings test.js"
+  },
+  "dependencies": {
+    "@ton/core": "^0.63.1",
+    "@ton/crypto": "^3.3.0",
+    "@ton/ton": "^16.0.0",
+    "tweetnacl": "^1.0.3"
+  }
 }
