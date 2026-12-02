@@ -31,7 +31,7 @@ assert.equal(s.seeds[0], RULES.startSeeds - 1);
 assert.throws(() => g.cosechar(7, "x", { plot: 0 }), /listo/, "no se puede cosechar antes de tiempo");
 assert.throws(() => g.sembrar(7, "x", { plot: 0, crop: 0 }), /ocupada/);
 assert.throws(() => g.sembrar(7, "x", { plot: 9, crop: 0 }), /inválida/);
-assert.throws(() => g.sembrar(7, "x", { plot: 1, crop: 99 }), /inválido/);
+assert.throws(() => g.sembrar(7, "x", { plot: 1, crop: 99 }), /inválida/);
 
 t += 6 * 3600e3;
 s = g.cosechar(7, "x", { plot: 0 });
