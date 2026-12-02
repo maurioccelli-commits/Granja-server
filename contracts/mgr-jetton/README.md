@@ -27,25 +27,19 @@ Status: master and wallet contracts compile; emulator tests for genesis, transfe
 - Metadata exposes `name=Mini Token`, `symbol=MGR`, and `decimals=9`. The metadata URI is supplied in initial data; a permanent public JSON asset URL must be selected before deployment.
 - `wrappers/MgrJetton.ts` constructs the initial state and genesis message. It does not contain or request private keys.
 
-## Verified in GitHub Actions
+## Tests and verification status
 
-The CI workflow:
-1. Runs the existing Mini Granja server tests.
-2. Compiles the MGR master and standard Jetton wallet with TON Blueprint / FunC 0.4.6.
-3. Runs TON Sandbox tests confirming:
-   - master starts with zero supply;
-   - `get_jetton_data()` reports `mintable=false` and no admin;
-   - genesis issues exactly 1e18 units;
-   - the treasury Jetton wallet receives the full 1e18 units;
-   - a standard TEP-74 transfer of 100 MGR credits a second wallet and debits the treasury wallet;
-   - a standard TEP-74 burn of 25 MGR reduces both wallet balance and master total supply correctly;
-   - a repeated genesis call cannot increase supply after transfer/burn.
+The last successful GitHub Actions run (`46928148073`) verified the positive flow: server tests, contract compilation, initial supply, treasury wallet allocation, TEP-74 transfer, burn, and replay protection. That run predates the newest negative-test additions, so it does not certify the current branch head.
 
-Latest verified CI run: https://github.com/maurioccelli-commits/Granja-server/actions/runs/46928148073
+The current branch additionally contains negative tests for unauthorized genesis, wrong supply, wrong destination, malformed genesis, legacy mint/admin/upgrade/metadata opcodes, and a forged bounced message. The bounce test uses `internal()` from `@ton/sandbox`. These newest tests are awaiting a successful CI run and must not be treated as verified yet.
+
+CI workflow: server tests, master/wallet compilation with TON Blueprint / FunC 0.4.6, then TON Sandbox tests.
+
+Last successful positive-flow CI run: https://github.com/maurioccelli-commits/Granja-server/actions/runs/46928148073
 
 ## Remaining release gates
 
-- Add negative tests for unauthorized transfer attempts, malformed messages, and legacy mint/upgrade opcodes.
+- Obtain a successful CI run for the current branch head, including the new negative tests and forged-bounce test.
 - Review the generated master/wallet code and initialization data before signing.
 - Confirm the final metadata JSON and permanent icon URL.
 - Deploy only to TON Testnet after separate explicit approval.
