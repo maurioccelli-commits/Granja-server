@@ -352,10 +352,21 @@ try {
   assert.equal(await verifyTonProof(walletInput, walletDomain, { clientFactory: walletClient(signer.publicKey, WalletContractV4.create({ workchain: 0, publicKey: Buffer.alloc(32, 1) }).init.code) }), false,
     "un código activo que no sea el trampoline WalletTg debe rechazarse");
 
-  const activeCode = code.toBoc().toString("base64");
-  const tgRpc = async () => ({ ok: true, json: async () => ({ ok: true, result: { state: "active", code: activeCode } }) });
-  assert.equal(await verifyTestnetWallet(walletInput, { fetchImpl: tgRpc }), true,
+  const activeCode = code.toBoc();
+  const tgClient = () => ({
+    provider: () => ({
+      getState: async () => ({ state: { type: "active", code: activeCode } }),
+    }),
+  });
+  assert.equal(await verifyTestnetWallet(walletInput, { clientFactory: tgClient }), true,
     "WalletTg activa con trampoline coincidente debe aceptarse en Testnet");
+  const wrongTgClient = () => ({
+    provider: () => ({
+      getState: async () => ({ state: { type: "active", code: WalletContractV4.create({ workchain: 0, publicKey: Buffer.alloc(32, 2) }).init.code.toBoc() } }),
+    }),
+  });
+  assert.equal(await verifyTestnetWallet(walletInput, { clientFactory: wrongTgClient }), false,
+    "WalletTg debe rechazarse si el código activo de Testnet no coincide");
 }
 
 console.log("Todas las pruebas pasaron");
