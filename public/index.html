@@ -979,10 +979,13 @@ function describeMgrTonWallet(wallet) {
   const item = wallet.connectItems?.tonProof;
   const proof = Boolean(item?.proof);
   const proofError = item?.error ? ` · respuesta TON Proof: error ${item.error.code ?? "?"}${item.error.message ? " (" + item.error.message + ")" : ""}` : "";
+  const itemState = !item ? `ausente (connectItems: ${Object.keys(wallet.connectItems || {}).join(",") || "ninguno"})` : item.error ? "error devuelto por wallet" : proof ? "prueba recibida" : "elemento sin proof ni error";
   const maxMessages = send && typeof send === "object" && Number.isFinite(send.maxMessages) ? ` · mensajes por solicitud: ${send.maxMessages}` : "";
   const app = device.appName || device.name || "Wallet no identificada";
+  const version = device.appVersion ? ` v${device.appVersion}` : "";
+  const protocol = device.maxProtocolVersion ? ` · protocolo TON Connect ${device.maxProtocolVersion}` : "";
   const network = String(wallet.account.chain) === "-3" ? "TON Testnet" : String(wallet.account.chain) === "-239" ? "TON Mainnet" : `red ${wallet.account.chain}`;
-  return `Wallet: ${app} · Red: ${network} · TON Proof: ${proof ? "disponible" : "no disponible"}${proofError} · sendTransaction: ${send ? "disponible" : "no anunciada"}${maxMessages}. Diagnóstico solamente: no se firma ni se envía ninguna transacción.`;
+  return `Wallet: ${app}${version} · Red: ${network} · TON Proof: ${proof ? "disponible" : "no disponible"} (${itemState})${proofError}${protocol} · sendTransaction: ${send ? "disponible" : "no anunciada"}${maxMessages}. Diagnóstico solamente: no se firma ni se envía ninguna transacción.`;
 }
 async function initTonConnect(openModal = false) {
   if (!window.TON_CONNECT_UI?.TonConnectUI) throw new Error("No se pudo cargar TON Connect. Recargá la aplicación.");
