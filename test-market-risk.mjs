@@ -40,12 +40,13 @@ try {
   assert.equal(db.prepare("SELECT COUNT(*) n FROM market_ledger WHERE listing_id='cycle-ca' AND kind='purchase'").get().n,1);
   // Una cuenta que comercia con cinco contrapartes distintas genera señal de concentración.
   for (let i=0;i<4;i++) addPurchase("hub-"+i,700,710+i,now-4000+i*500);
+  // La compra ya está asentada en el ledger cuando se evalúa la señal.
+  addPurchase("hub-trigger",700,714);
   const hubFlags=monitor.inspectPurchase({listingId:"hub-trigger",buyerId:700,sellerId:714});
   assert.ok(hubFlags.some(x=>x.kind==="market_account_hub"));
   assert.equal(hubFlags.find(x=>x.kind==="market_account_hub").observedCount,5);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM market_risk_events WHERE kind='market_account_hub' AND buyer_id=700").get().n,1);
-  // La señal no impide el registro de compras.
-  addPurchase("hub-trigger",700,714);
+  // La señal no bloquea ni elimina la compra ya registrada.
   assert.equal(db.prepare("SELECT COUNT(*) n FROM market_ledger WHERE listing_id='hub-trigger'").get().n,1);
 
   // Dos jugadores en ambos sentidos no constituyen un circuito de grupo.
