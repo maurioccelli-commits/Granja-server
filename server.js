@@ -2045,12 +2045,59 @@ export function iniciarCodigos(game, enviar = (c) => tg("sendMessage", {
   return vuelta;
 }
 
+export function readJsonBody(req, maxBytes = 100 * 1024) {
+  const declared = req.headers?.["content-length"];
+  if (declared !== undefined && (!/^\\d+$/.test(String(declared)) || Number(declared) > maxBytes)) {
+    const error = new Error("El cuerpo de la solicitud supera el tamaño permitido");
+    error.status = 413;
+    req.resume?.();
+    return Promise.reject(error);
+  }
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0, settled = false;
+    const fail = (error) => {
+      if (settled) return;
+      settled = true;
+      req.resume?.();
+      reject(error);
+    };
+    req.on("data", chunk => {
+      if (settled) return;
+      const part = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      size += part.length;
+      if (size > maxBytes) {
+        const error = new Error("El cuerpo de la solicitud supera el tamaño permitido");
+        error.status = 413;
+        fail(error);
+        return;
+      }
+      chunks.push(part);
+    });
+    req.on("end", () => {
+      if (settled) return;
+      settled = true;
+      try {
+        const raw = Buffer.concat(chunks).toString("utf8");
+        resolve(raw ? JSON.parse(raw) : {});
+      } catch {
+        const error = new Error("JSON inválido");
+        error.status = 400;
+        reject(error);
+      }
+    });
+    req.on("error", error => fail(error));
+    req.on("aborted", () => {
+      const error = new Error("Solicitud interrumpida");
+      error.status = 400;
+      fail(error);
+    });
+  });
+}
+
 export function createServer(db = openDb(), game = createGame(db)) {
   const json = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
-  const readBody = (req) => new Promise((ok, no) => {
-    let s = ""; req.on("data", (c) => { s += c; if (s.length > 1e5) { no(new Error("grande")); req.destroy(); } });
-    req.on("end", () => { try { ok(s ? JSON.parse(s) : {}); } catch (e) { no(e); } });
-  });
+  const readBody = (req, maxBytes) => readJsonBody(req, maxBytes);
   const tickets = new Map(); // id jugador -> { tipo, plot, ts } del video que está viendo
   const marketRateLimiter = createMarketRateLimiter(db);
   const auth = (req) => {
@@ -2168,7 +2215,13 @@ export function createServer(db = openDb(), game = createGame(db)) {
         }
         if (r === "estado") return json(res, 200, game.estado(id, name));
         if (req.method !== "POST") return json(res, 405, { error: "Método no permitido" });
-        const body = await readBody(req);
+        if (r.startsWith("mercado/") && !/^application\\/json(?:\\s*;|\\s*$)/i.test(String(req.headers["content-type"] || ""))) {
+          return json(res, 415, { error: "El mercado requiere Content-Type application/json" });
+        }
+        const body = await readBody(req, r.startsWith("mercado/") ? 16 * 1024 : 100 * 1024);
+        if (r.startsWith("mercado/") && (!body || typeof body !== "object" || Array.isArray(body))) {
+          return json(res, 400, { error: "El cuerpo del mercado debe ser un objeto JSON" });
+        }
         if (r === "mercado/estado") { game.estado(id,name); return json(res,200,game.mercadoEstado(id)); }
         if (r === "mercado/publicar") return json(res,200,game.mercadoPublicar(id,name,body));
         if (r === "mercado/comprar") return json(res,200,game.mercadoComprar(id,name,body));
