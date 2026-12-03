@@ -81,11 +81,19 @@ async function grj(id,sg){const d=Math.abs(Number($("gd").value));if(!d)return a
 async function grjQuitar(id){if(!confirm("¿Quitar el granjero ya? Deja de trabajar."))return;try{await api("granjero",{id,quitar:true});det(id)}catch(e){alert(e.message)}}
 async function susp(id,v){if(!confirm(v?"¿Suspender esta cuenta? No podrá jugar.":"¿Reactivar la cuenta?"))return;await api("suspender",{id,suspender:v});det(id);lista()}
 async function mercadoRiesgo(){
- const r=await api("mercado/riesgo"),el=$("p-risk");
+ const r=await api("mercado/riesgo"),restr=await api("mercado/restricciones"),el=$("p-risk");
  const labels={rapid_repeat_pair:"Compras repetidas entre el mismo par",reciprocal_trading:"Intercambio en ambos sentidos",group_trade_cycle:"Circuito comercial entre varias cuentas",market_account_hub:"Concentración comercial en una cuenta"};
  const open=r.events.filter(x=>x.status==="open").length;
  el.innerHTML=`<h2>🛡️ Riesgo del mercado</h2><p class="mut">Alertas orientativas; no bloquean operaciones ni aplican sanciones. Revisá el contexto antes de tomar medidas.</p>
  <div class="grid">${k("Pendientes de revisión",n(open))}${k("Alertas registradas",n(r.events.length))}</div>
+ <h3>Restricciones preventivas manuales</h3>
+ <div class="card"><p class="mut">Solo después de revisar evidencia. Afecta únicamente publicar y comprar; no suspende la cuenta ni borra inventarios. El jugador puede cancelar sus ofertas propias.</p>
+ <div class="row"><input id="market-restrict-player" type="number" min="1" step="1" placeholder="ID del jugador"></div>
+ <div class="row"><select id="market-restrict-hours"><option value="1">1 hora</option><option value="6">6 horas</option><option value="12">12 horas</option><option value="24">24 horas</option><option value="72">3 días</option><option value="168">7 días</option></select><input id="market-restrict-reason" maxlength="500" placeholder="Motivo documentado (mín. 10 caracteres)"></div>
+ <div class="row"><button class="r" onclick="restringirMercado()">Aplicar restricción temporal</button></div>
+ <h4>Restricciones activas (${restr.active.length})</h4>
+ ${restr.active.map(x=>`<div class="li"><span><b>${esc(x.name||("Jugador #"+x.player_id))} · #${x.player_id}</b><br><small class="mut">${esc(x.reason)} · vence ${fecha(x.expires_at)}</small></span><button class="s" style="flex:0 0 110px" onclick="levantarRestriccionMercado(${x.player_id})">Levantar</button></div>`).join("")||'<p class="mut">No hay restricciones activas.</p>'}
+ <details><summary>Historial de medidas (${restr.history.length})</summary>${restr.history.map(x=>`<div class="li"><span>#${x.player_id} · ${esc(x.action)}<br><small class="mut">${esc(x.reason)}</small></span><span class="mut">${fecha(x.occurred)}</span></div>`).join("")||'<p class="mut">Sin medidas registradas.</p>'}</details></div>
  <h3>Ficha de investigación por jugador</h3>
   <div class="card"><p class="mut">Consulta de solo lectura: operaciones, reputación, alertas y bloqueos. No aplica sanciones.</p>
   <div class="row"><input id="risk-player-search" placeholder="Buscar jugador por nombre o ID"><button class="s" style="flex:0 0 105px" onclick="buscarJugadorRiesgo()">Buscar</button></div><div id="risk-player-search-results"></div><div class="row"><input id="risk-player-id" type="number" min="1" step="1" placeholder="ID del jugador"><button class="g" style="flex:0 0 105px" onclick="mercadoJugador()">Investigar</button></div><div id="risk-player-result"></div></div>
@@ -104,6 +112,17 @@ async function mercadoRiesgo(){
  <div class="row"><input id="risk-note-${x.id}" maxlength="500" placeholder="Nota interna (opcional)" value="${esc(x.review_note||"")}"></div>
  <div class="row"><button class="g" onclick="revisarRiesgo(${x.id},'reviewed')">Marcar revisada</button><button class="s" onclick="revisarRiesgo(${x.id},'dismissed')">Descartar alerta</button></div>
  ${x.status!=="open"?`<div class="row"><button class="s" onclick="revisarRiesgo(${x.id},'open')">Reabrir revisión</button></div>`:""}</div>`).join("")||'<p class="mut">Todavía no hay alertas de riesgo.</p>'}`;
+}
+async function restringirMercado(){
+ const playerId=Number($("market-restrict-player").value),durationHours=Number($("market-restrict-hours").value),reason=$("market-restrict-reason").value.trim();
+ if(!Number.isSafeInteger(playerId)||playerId<=0)return alert("Ingresá un ID de jugador válido");
+ if(reason.length<10)return alert("Escribí un motivo documentado de al menos 10 caracteres");
+ if(!confirm("¿Aplicar una restricción temporal de mercado al jugador #"+playerId+"? No se suspenderá su cuenta del juego."))return;
+ try{await api("mercado/restringir",{playerId,durationHours,reason});alert("Restricción temporal aplicada.");mercadoRiesgo()}catch(e){alert(e.message)}
+}
+async function levantarRestriccionMercado(playerId){
+ if(!confirm("¿Levantar la restricción de mercado del jugador #"+playerId+"?"))return;
+ try{await api("mercado/restriccion/levantar",{playerId});mercadoRiesgo()}catch(e){alert(e.message)}
 }
 async function buscarJugadorRiesgo(){
  const q=$("risk-player-search").value.trim(),out=$("risk-player-search-results");
