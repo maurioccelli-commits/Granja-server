@@ -537,3 +537,101 @@ test("la consola protege las compensaciones y evita dos entregas concurrentes", 
     db.close();
   }
 });
+
+
+// Cada formato de factura debe reconstruir el beneficio comprado y dejar auditoría del único administrador.
+test("la compensación manual cubre todos los formatos de factura Stars admitidos", async () => {
+  const { CROPS, DECOR, WELCOME } = await import("./server.js");
+  const cases = [
+    { payload:"sem:3:7", stars:1, check:(db,id,before) => {
+      const p=db.prepare("SELECT seeds FROM players WHERE id=?").get(id);
+      assert.equal(JSON.parse(p.seeds)[3],before.seeds[3]+7);
+    }},
+    { payload:"semillas10", stars:1, check:(db,id,before) => {
+      assert.equal(JSON.parse(db.prepare("SELECT seeds FROM players WHERE id=?").get(id).seeds)[0],before.seeds[0]+RULES.packSize);
+    }},
+    { payload:"rmd:4", stars:4, check:(db,id,before) => {
+      assert.equal(JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(id).extra).rm,before.rm+4);
+    }},
+    { payload:"grj:7", stars:RULES.farmer.plans[7], check:(db,id) => {
+      assert.ok(JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(id).extra).fm.until>0);
+    }},
+    { payload:"agu:24", stars:RULES.water[24].stars, check:(db,id,before) => {
+      assert.equal(JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(id).extra).ag,before.ag+2);
+    }},
+    { payload:"agq:3", stars:3, check:(db,id,before) => {
+      assert.equal(JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(id).extra).ag,before.ag+3);
+    }},
+    { payload:"rie:12:0", stars:RULES.water[12].stars, check:(db,id,before) => {
+      assert.equal(JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(id).extra).ag,before.ag+1);
+    }},
+    { payload:"ria:12:0", stars:RULES.water[12].stars, check:(db,id,before) => {
+      assert.equal(JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(id).extra).ag,before.ag+1);
+    }},
+    { payload:"ani:4:2", stars:ANIMALS[4].stars*2, check:(db,id) => {
+      assert.equal(JSON.parse(db.prepare("SELECT animals FROM players WHERE id=?").get(id).animals)[4].n,2);
+    }},
+    { payload:"adn:girasoles", stars:DECOR.find(x=>x.id==="girasoles").stars, check:(db,id) => {
+      assert.ok(JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(id).extra).dc.includes("girasoles"));
+    }},
+    { payload:"wel", stars:WELCOME.stars, check:(db,id) => {
+      const p=db.prepare("SELECT extra,plots FROM players WHERE id=?").get(id);
+      assert.equal(JSON.parse(p.extra).wp,1);
+      assert.equal(JSON.parse(p.plots).length,RULES.startPlots+WELCOME.parcelas);
+    }},
+    { payload:"acel:0", stars:CFG.accelStars, setup:(game,id) => {
+      assert.equal(game.sembrar(id,"tester",{plot:0,crop:0}),true);
+    }, check:(db,id,before) => {
+      const after=JSON.parse(db.prepare("SELECT plots FROM players WHERE id=?").get(id).plots)[0];
+      assert.ok(after.rem<=before.rem-RULES.accelHours*3600e3);
+    }},
+  ];
+
+  let id=820;
+  for (const item of cases) {
+    const {db,game}=fresh();
+    const playerId=id++, chargeId="comp-matrix-"+id;
+    try {
+      game.estado(playerId);
+      if(item.setup) item.setup(game,playerId);
+      const row=db.prepare("SELECT seeds,extra,plots FROM players WHERE id=?").get(playerId);
+      const before={
+        seeds:JSON.parse(row.seeds),
+        rm:JSON.parse(row.extra).rm||0,
+        ag:JSON.parse(row.extra).ag||0,
+        rem:JSON.parse(row.plots)[0]?.rem||0,
+      };
+      db.prepare("INSERT INTO payment_refunds(charge_id,player_id,stars,status,created,detail,invoice_payload) VALUES(?,?,?,'failed',?,?,?)")
+        .run(chargeId,playerId,item.stars,Date.now(),"falló el reembolso",item.payload);
+      const result=game.adminCompensar(chargeId);
+      assert.ok(result.benefit,item.payload+" debe describir el beneficio entregado");
+      const audit=db.prepare("SELECT invoice_payload,benefit,admin_label FROM payment_compensations WHERE charge_id=?").get(chargeId);
+      assert.equal(audit.invoice_payload,item.payload);
+      assert.equal(audit.benefit,result.benefit);
+      assert.equal(audit.admin_label,"administrador");
+      item.check(db,playerId,before);
+      assert.equal(game.adminCompensaciones().length,0);
+    } finally { db.close(); }
+  }
+});
+
+test("la compensación rechaza facturas inválidas y pagos ya acreditados sin alterar el saldo", () => {
+  const {db,game}=fresh();
+  const id=850;
+  game.estado(id);
+  const before=db.prepare("SELECT seeds,extra FROM players WHERE id=?").get(id);
+  const insert=db.prepare("INSERT INTO payment_refunds(charge_id,player_id,stars,status,created,detail,invoice_payload) VALUES(?,?,?,'failed',?,?,?)");
+  insert.run("comp-invalid",id,1,Date.now(),"falló","sem:999:5");
+  assert.throws(()=>game.adminCompensar("comp-invalid"),/semillas no reconocida/i);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM payment_compensations").get().n,0);
+  const after=db.prepare("SELECT seeds,extra FROM players WHERE id=?").get(id);
+  assert.deepEqual(JSON.parse(after.seeds),JSON.parse(before.seeds));
+  assert.deepEqual(JSON.parse(after.extra),JSON.parse(before.extra));
+
+  db.prepare("INSERT INTO payments(charge_id,player_id,stars,created) VALUES(?,?,?,?)")
+    .run("comp-already-paid",id,1,Date.now());
+  insert.run("comp-already-paid",id,1,Date.now(),"falló","sem:0:5");
+  assert.throws(()=>game.adminCompensar("comp-already-paid"),/ya figura acreditado/i);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM payment_compensations").get().n,0);
+  db.close();
+});
