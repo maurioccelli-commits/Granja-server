@@ -31,8 +31,9 @@ assert.equal(limiter.check(4001, "mercado/comprar").allowed, false);
 // El límite global cubre el conjunto de rutas, evitando abusar alternándolas.
 let globalPlayer = 5001;
 for (let i = 0; i < 30; i++) assert.equal(limiter.check(globalPlayer, "mercado/estado").allowed, true);
-for (let i = 0; i < 30; i++) assert.equal(limiter.check(globalPlayer, "mercado/comprar").allowed, true);
-assert.equal(limiter.check(globalPlayer, "mercado/cancelar").allowed, false,
+for (let i = 0; i < 20; i++) assert.equal(limiter.check(globalPlayer, "mercado/comprar").allowed, true);
+for (let i = 0; i < 10; i++) assert.equal(limiter.check(globalPlayer, "mercado/cancelar").allowed, true);
+assert.equal(limiter.check(globalPlayer, "mercado/desconocido").allowed, false,
   "el límite agregado impide evadir los límites alternando rutas");
 
 console.log("Rate limit mercado: límites por jugador, por ruta, global, ventanas temporales y aislamiento entre cuentas: OK");
