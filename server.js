@@ -2047,7 +2047,7 @@ export function iniciarCodigos(game, enviar = (c) => tg("sendMessage", {
 
 export function readJsonBody(req, maxBytes = 100 * 1024) {
   const declared = req.headers?.["content-length"];
-  if (declared !== undefined && (!/^\\d+$/.test(String(declared)) || Number(declared) > maxBytes)) {
+  if (declared !== undefined && (!/^[0-9]+$/.test(String(declared)) || Number(declared) > maxBytes)) {
     const error = new Error("El cuerpo de la solicitud supera el tamaño permitido");
     error.status = 413;
     req.resume?.();
