@@ -3,6 +3,11 @@
   "version": "1.0.0",
   "type": "module",
   "private": true,
-  "engines": { "node": ">=22.5" },
-  "scripts": { "start": "node --no-warnings server.js", "test": "node --no-warnings test.js" }
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "start": "node --no-warnings server.js",
+    "test": "node --no-warnings test.js && node --no-warnings test-main-preservation.mjs"
+  }
 }
