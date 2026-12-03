@@ -346,6 +346,7 @@ export function openDb(file = CFG.dbPath) {
     CREATE TABLE IF NOT EXISTS market_risk_events (
       id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, buyer_id INTEGER NOT NULL, seller_id INTEGER NOT NULL,
       listing_id TEXT NOT NULL, observed_count INTEGER NOT NULL, window_start INTEGER NOT NULL, occurred INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open', review_note TEXT NOT NULL DEFAULT '', reviewed_at INTEGER NOT NULL DEFAULT 0,
       UNIQUE(kind,buyer_id,seller_id,window_start)
     );
     CREATE INDEX IF NOT EXISTS market_risk_time ON market_risk_events(occurred DESC);
@@ -372,6 +373,9 @@ export function openDb(file = CFG.dbPath) {
   try { db.exec("ALTER TABLE mgr_ledger ADD COLUMN detail TEXT"); } catch { /* ya existe */ }
   try { db.exec("ALTER TABLE codes ADD COLUMN posted INTEGER NOT NULL DEFAULT 1"); } catch { /* ya existe */ }
   try { db.exec("ALTER TABLE events ADD COLUMN starts INTEGER NOT NULL DEFAULT 0"); } catch { /* ya existe */ }
+  for (const col of ["status TEXT NOT NULL DEFAULT 'open'", "review_note TEXT NOT NULL DEFAULT ''", "reviewed_at INTEGER NOT NULL DEFAULT 0"]) {
+    try { db.exec(`ALTER TABLE market_risk_events ADD COLUMN ${col}`); } catch { /* ya existe */ }
+  }
   // Jugadores de la versión con una sola semilla: sus semillas y su stake pasan a la zanahoria
   const viejos = db.prepare("SELECT id, seed, stake, stake_earned FROM players WHERE seeds IS NULL").all();
   const up = db.prepare("UPDATE players SET seeds=?, stakes=?, earned=?, seed=0, stake=0 WHERE id=?");
@@ -2481,9 +2485,28 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (req.method === "GET" && url.pathname === "/admin/mercado/riesgo") {
           const events = db.prepare(`SELECT r.*,b.name buyer_name,s.name seller_name FROM market_risk_events r
             LEFT JOIN players b ON b.id=r.buyer_id LEFT JOIN players s ON s.id=r.seller_id
-            ORDER BY r.occurred DESC LIMIT 100`).all();
+            ORDER BY CASE r.status WHEN 'open' THEN 0 ELSE 1 END, r.occurred DESC LIMIT 100`).all();
           const totals = db.prepare("SELECT kind,COUNT(*) AS total,COUNT(DISTINCT buyer_id || ':' || seller_id) AS pairs FROM market_risk_events WHERE occurred>=? GROUP BY kind ORDER BY total DESC").all(Date.now() - 30 * 24 * 60 * 60_000);
-          return json(res, 200, { events, totals, reviewOnly: true, windowDays: 30 });
+          const recent = db.prepare(`SELECT listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created
+            FROM market_ledger WHERE kind='purchase' AND ((actor_id=? AND counterparty_id=?) OR (actor_id=? AND counterparty_id=?))
+            ORDER BY created DESC LIMIT 20`);
+          return json(res, 200, { events: events.map(e=>({...e, related: recent.all(e.buyer_id,e.seller_id,e.seller_id,e.buyer_id)})), totals, reviewOnly: true, windowDays: 30 });
+        }
+        if (req.method === "POST" && url.pathname === "/admin/mercado/riesgo/revisar") {
+          const b = await readBody(req);
+          const id = Number(b.id), status = String(b.status || ""), note = String(b.note || "").trim().slice(0,500);
+          if (!Number.isSafeInteger(id) || id <= 0 || !["reviewed","dismissed","open"].includes(status)) throw badReq("Datos de revisión inválidos");
+          const row = db.prepare("SELECT id,status FROM market_risk_events WHERE id=?").get(id);
+          if (!row) return json(res, 404, { error: "Alerta inexistente" });
+          db.exec("BEGIN IMMEDIATE");
+          try {
+            db.prepare("UPDATE market_risk_events SET status=?,review_note=?,reviewed_at=? WHERE id=?")
+              .run(status,note,status==="open"?0:Date.now(),id);
+            db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)")
+              .run(Date.now(),"market_risk_review",null,`Alerta #${id}: ${status}${note? " · "+note:""}`);
+            db.exec("COMMIT");
+          } catch(e) { try { db.exec("ROLLBACK"); } catch {} throw e; }
+          return json(res, 200, { ok:true, id, status });
         }
         if (req.method === "GET" && url.pathname === "/admin/jugador") { const j = game.adminJugador(pid()); return j ? json(res, 200, j) : json(res, 404, { error: "No existe" }); }
         if (req.method === "GET" && url.pathname === "/admin/registro") return json(res, 200, game.adminRegistro());
