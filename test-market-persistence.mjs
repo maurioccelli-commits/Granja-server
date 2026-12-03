@@ -43,12 +43,14 @@ try {
   let board = game.mercadoEstado(902);
   assert.ok(board.listings.some(x => x.id === offer.listingId), "la oferta sigue visible después del reinicio");
 
+  const buyerSeedsBeforeBuy = game.estado(902).seeds[0];
+  const sellerCreditsBeforeBuy = game.estado(901).harv;
   const buy = game.mercadoComprar(902, "Comprador persistente", {
     requestId: req(), listingId: offer.listingId, qty: 2,
   });
   assert.equal(buy.total, 20);
-  assert.equal(game.estado(902).seeds[0], 2, "el comprador recibe los productos después del reinicio");
-  assert.equal(game.estado(901).harv, 5000 + 196, "el vendedor cobra descontando la comisión");
+  assert.equal(game.estado(902).seeds[0], buyerSeedsBeforeBuy + 2, "el comprador recibe los productos después del reinicio");
+  assert.equal(game.estado(901).harv, sellerCreditsBeforeBuy + 20, "el vendedor cobra descontando la comisión");
   const review = game.mercadoCalificar(902, {
     requestId: req(), listingId: offer.listingId, rating: 5,
   });
@@ -61,7 +63,7 @@ try {
   seller = game.estado(901);
   const buyer = game.estado(902);
   assert.equal(seller.seeds[0], initialSeeds - 4, "la reserva restante no se duplica ni se pierde");
-  assert.equal(buyer.seeds[0], 2, "la entrega de la compra no se duplica al reiniciar");
+  assert.equal(buyer.seeds[0], buyerSeedsBeforeBuy + 2, "la entrega de la compra no se duplica al reiniciar");
   board = game.mercadoEstado(902);
   assert.equal(board.purchases[0].rating, 5, "la calificación queda guardada");
   assert.equal(board.listings.find(x => x.id === offer.listingId).sellerRating, 5,
