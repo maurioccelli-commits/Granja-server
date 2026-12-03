@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { openDb, createMarketRiskMonitor } from "./server.js";
+import { openDb, createMarketRiskMonitor, reviewMarketRiskEvent } from "./server.js";
 
 let now = 1_800_700_000_000;
 const db = openDb(":memory:");
@@ -61,16 +61,20 @@ try {
   assert.equal("request_body" in row, false);
   assert.equal(row.status, "open");
   assert.equal(row.review_note, "");
-  // El panel administrativo puede revisar, descartar y reabrir sin borrar la auditoría.
-  db.prepare("UPDATE market_risk_events SET status=?,review_note=?,reviewed_at=? WHERE id=?")
-    .run("reviewed","Operación legítima verificada",now,row.id);
+  // La misma lógica usada por el endpoint valida, audita y permite reabrir alertas.
+  assert.deepEqual(reviewMarketRiskEvent(db,{id:row.id,status:"reviewed",note:"  Operación legítima verificada  "},now),
+    {ok:true,id:row.id,status:"reviewed"});
   let reviewed=db.prepare("SELECT status,review_note,reviewed_at FROM market_risk_events WHERE id=?").get(row.id);
   assert.deepEqual({...reviewed},{status:"reviewed",review_note:"Operación legítima verificada",reviewed_at:now});
-  db.prepare("UPDATE market_risk_events SET status=?,review_note=?,reviewed_at=? WHERE id=?")
-    .run("dismissed","Sin indicios adicionales",now+1,row.id);
+  reviewMarketRiskEvent(db,{id:row.id,status:"dismissed",note:"Sin indicios adicionales"},now+1);
   reviewed=db.prepare("SELECT status,review_note FROM market_risk_events WHERE id=?").get(row.id);
   assert.deepEqual({...reviewed},{status:"dismissed",review_note:"Sin indicios adicionales"});
-  db.prepare("UPDATE market_risk_events SET status='open',reviewed_at=0 WHERE id=?").run(row.id);
+  reviewMarketRiskEvent(db,{id:row.id,status:"open",note:""},now+2);
+  assert.deepEqual({...db.prepare("SELECT status,reviewed_at FROM market_risk_events WHERE id=?").get(row.id)},
+    {status:"open",reviewed_at:0});
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM admin_log WHERE action='market_risk_review'").get().n,3);
+  assert.throws(()=>reviewMarketRiskEvent(db,{id:row.id,status:"ban"},now),e=>e.status===400);
+  assert.throws(()=>reviewMarketRiskEvent(db,{id:99999,status:"reviewed"},now),e=>e.status===404);
   assert.equal(db.prepare("SELECT status FROM market_risk_events WHERE id=?").get(row.id).status,"open");
   assert.deepEqual(Object.keys(monitor).sort(), ["inspectPurchase"]);
   console.log("Market risk monitor: repetición, intercambio recíproco y circuitos de tres jugadores; deduplicación y revisión no bloqueante: OK");
