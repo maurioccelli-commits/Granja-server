@@ -41,6 +41,13 @@ try {
   assert.equal(sellerAfter.harv, sellerBefore.harv + 196, "vendedor recibe el precio menos la comisión");
   assert.deepEqual(game.mercadoComprar(502, "Comprador", { requestId: buyId, listingId: offer.listingId, qty: 2 }), bought, "reintento de compra es idempotente");
   assert.throws(() => game.mercadoComprar(502, "Comprador", { requestId: req(), listingId: offer.listingId, qty: 4 }), /cantidad disponible cambió/);
+  const review = game.mercadoCalificar(502, { requestId: req(), listingId: offer.listingId, rating: 5 });
+  assert.equal(review.rating, 5, "solo el comprador puede calificar al vendedor");
+  const buyerMarket = game.mercadoEstado(502);
+  assert.equal(buyerMarket.purchases[0].rating, 5, "la calificación aparece en las compras del jugador");
+  assert.equal(buyerMarket.listings.find(x => x.id === offer.listingId).sellerRating, 5, "la reputación se muestra en las ofertas activas");
+  assert.throws(() => game.mercadoCalificar(502, { requestId: req(), listingId: offer.listingId, rating: 1 }), /UNIQUE constraint/, "un comprador no puede calificar dos veces la misma oferta");
+  assert.throws(() => game.mercadoCalificar(501, { requestId: req(), listingId: offer.listingId, rating: 5 }), /Solo podés calificar/, "un vendedor no puede calificarse a sí mismo");
 
   const sellerAfterBuy = game.estado(501).seeds[0];
   const cancelled = game.mercadoCancelar(501, "Vendedor", { requestId: req(), listingId: offer.listingId });
@@ -114,5 +121,5 @@ try {
     assert.equal(expireDb.prepare("SELECT status FROM market_listings WHERE id=?").get(expOffer.listingId).status, "expired");
   } finally { expireDb.close(); }
 
-  console.log("Mercado P2P: reservas, compras parciales, comisión, idempotencia, cancelación, expiración y exclusión MGR: OK");
+  console.log("Mercado P2P: reservas, compras parciales, comisión, idempotencia, reputación, cancelación, expiración y exclusión MGR: OK");
 } finally { db.close(); }
