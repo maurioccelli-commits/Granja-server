@@ -105,6 +105,14 @@ try {
     }) });
     assert.equal(apiBuy.status, 200, "un segundo jugador puede comprar por la API");
     const apiBuyResult = await apiBuy.json();
+    // Simula una respuesta perdida: el cliente reenvía exactamente el mismo requestId.
+    const retryBuy = await fetch(base + "/api/mercado/comprar", { method: "POST", headers: headers(504), body: JSON.stringify({
+      requestId: apiBuyId, listingId: listing.listingId, qty: 1,
+    }) });
+    assert.equal(retryBuy.status, 200, "el reintento HTTP de una compra confirmada devuelve éxito");
+    assert.deepEqual(await retryBuy.json(), apiBuyResult, "el reintento devuelve el resultado original");
+    assert.equal(game.estado(504).harv, buyerApiBefore.harv - 10, "el reintento HTTP no vuelve a debitar el saldo");
+    assert.equal(game.estado(504).seeds[1], buyerApiBefore.seeds[1] + 1, "el reintento HTTP no duplica la entrega");
     assert.equal(apiBuyResult.total, 10);
     assert.equal(apiBuyResult.fee, 0, "la comisión del 2% se redondea hacia abajo");
     assert.equal(game.estado(504).seeds[1], buyerApiBefore.seeds[1] + 1, "la API entrega el artículo al comprador");
