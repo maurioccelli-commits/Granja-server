@@ -334,6 +334,15 @@ export function openDb(file = CFG.dbPath) {
       UNIQUE(listing_id, reviewer_id)
     );
     CREATE INDEX IF NOT EXISTS market_reviews_seller ON market_reviews(seller_id, created);
+    CREATE TABLE IF NOT EXISTS market_rate_limits (
+      player_id INTEGER NOT NULL, bucket TEXT NOT NULL, window_start INTEGER NOT NULL, request_count INTEGER NOT NULL,
+      PRIMARY KEY(player_id,bucket)
+    );
+    CREATE TABLE IF NOT EXISTS market_abuse_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, player_id INTEGER NOT NULL, route TEXT NOT NULL,
+      reason TEXT NOT NULL, occurred INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS market_abuse_time ON market_abuse_events(occurred DESC);
   `);
   db.exec(`
     CREATE TABLE IF NOT EXISTS weekly (week INTEGER NOT NULL, player_id INTEGER NOT NULL, score REAL NOT NULL DEFAULT 0, PRIMARY KEY (week, player_id));
@@ -1931,10 +1940,9 @@ function validTonAddress(a) {
 }
 const badReq = (msg) => { const e = new Error(msg); e.status = 400; return e; };
 
-// Rate limiting del mercado por jugador y ruta. Es una defensa adicional a los límites
-// persistentes de ofertas; no depende de la IP compartida de Telegram.
-export function createMarketRateLimiter(now = () => Date.now()) {
-  const buckets = new Map();
+// Rate limiting persistente del mercado. Los contadores y bloqueos sobreviven reinicios.
+export function createMarketRateLimiter(db, now = () => Date.now()) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Se requiere una base SQLite");
   const limits = {
     all: { max: 60, windowMs: 60_000 },
     "mercado/estado": { max: 30, windowMs: 60_000 },
@@ -1943,27 +1951,38 @@ export function createMarketRateLimiter(now = () => Date.now()) {
     "mercado/cancelar": { max: 10, windowMs: 60_000 },
     "mercado/calificar": { max: 10, windowMs: 60_000 },
   };
+  const read = db.prepare("SELECT window_start,request_count FROM market_rate_limits WHERE player_id=? AND bucket=?");
+  const write = db.prepare(`INSERT INTO market_rate_limits(player_id,bucket,window_start,request_count)
+    VALUES(?,?,?,?) ON CONFLICT(player_id,bucket) DO UPDATE SET
+    window_start=excluded.window_start,request_count=excluded.request_count`);
+  const audit = db.prepare("INSERT INTO market_abuse_events(player_id,route,reason,occurred) VALUES(?,?,?,?)");
   return {
     check(playerId, route) {
       const t = now();
-      // Limpieza oportunista para que el mapa no crezca sin límite.
-      for (const [key, entry] of buckets) {
-        if (t - entry.start >= entry.windowMs) buckets.delete(key);
-      }
-      const rules = [ ["all", limits.all], ...(limits[route] ? [[route, limits[route]]] : []) ];
-      let retryAfter = 0;
-      for (const [kind, rule] of rules) {
-        const key = playerId + ":" + kind;
-        let entry = buckets.get(key);
-        if (!entry || t - entry.start >= rule.windowMs) {
-          entry = { start: t, count: 0, windowMs: rule.windowMs };
-          buckets.set(key, entry);
+      const rules = [["all", limits.all], ...(limits[route] ? [[route, limits[route]]] : [])];
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        const states = rules.map(([bucket, rule]) => {
+          const row = read.get(playerId, bucket);
+          const active = row && t >= row.window_start && t - row.window_start < rule.windowMs;
+          return { bucket, rule, start: active ? row.window_start : t, count: active ? row.request_count : 0 };
+        });
+        const blocked = states.filter(x => x.count >= x.rule.max);
+        if (blocked.length) {
+          const retryAfter = Math.max(...blocked.map(x => Math.max(1, Math.ceil((x.start + x.rule.windowMs - t) / 1000))));
+          const reason = blocked.map(x => x.bucket).join(",");
+          audit.run(playerId, String(route).slice(0, 80), reason, t);
+          db.prepare("DELETE FROM market_abuse_events WHERE occurred < ?").run(t - 30 * 24 * 60 * 60_000);
+          db.exec("COMMIT");
+          return { allowed: false, retryAfter };
         }
-        if (entry.count >= rule.max) retryAfter = Math.max(retryAfter, Math.ceil((entry.start + rule.windowMs - t) / 1000));
+        for (const x of states) write.run(playerId, x.bucket, x.start, x.count + 1);
+        db.exec("COMMIT");
+        return { allowed: true, retryAfter: 0 };
+      } catch (e) {
+        try { db.exec("ROLLBACK"); } catch {}
+        throw e;
       }
-      if (retryAfter > 0) return { allowed: false, retryAfter };
-      for (const [kind] of rules) buckets.get(playerId + ":" + kind).count++;
-      return { allowed: true, retryAfter: 0 };
     },
   };
 }
@@ -2033,7 +2052,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
     req.on("end", () => { try { ok(s ? JSON.parse(s) : {}); } catch (e) { no(e); } });
   });
   const tickets = new Map(); // id jugador -> { tipo, plot, ts } del video que está viendo
-  const marketRateLimiter = createMarketRateLimiter();
+  const marketRateLimiter = createMarketRateLimiter(db);
   const auth = (req) => {
     const u = validarTelegram(req.headers["x-init-data"], CFG.botToken);
     if (u) return { id: u.id, name: u.first_name || "" };
@@ -2363,6 +2382,11 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (req.method === "GET" && url.pathname === "/admin/stats") return json(res, 200, game.adminStats());
         if (req.method === "GET" && url.pathname === "/admin/jugadores") return json(res, 200, game.adminJugadores(url.searchParams.get("q") || ""));
         if (req.method === "GET" && url.pathname === "/admin/mercado") return json(res, 200, game.adminMercado());
+        if (req.method === "GET" && url.pathname === "/admin/mercado/abuso") {
+          const events = db.prepare("SELECT player_id,route,reason,occurred FROM market_abuse_events ORDER BY occurred DESC LIMIT 100").all();
+          const totals = db.prepare("SELECT COUNT(*) AS total,COUNT(DISTINCT player_id) AS players FROM market_abuse_events WHERE occurred>=?").get(Date.now() - 30 * 24 * 60 * 60_000);
+          return json(res, 200, { events, totals, retentionDays: 30 });
+        }
         if (req.method === "GET" && url.pathname === "/admin/jugador") { const j = game.adminJugador(pid()); return j ? json(res, 200, j) : json(res, 404, { error: "No existe" }); }
         if (req.method === "GET" && url.pathname === "/admin/registro") return json(res, 200, game.adminRegistro());
         if (req.method === "GET" && url.pathname === "/admin/eventos") return json(res, 200, game.adminEventos());
