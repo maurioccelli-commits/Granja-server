@@ -2075,6 +2075,10 @@ export function createMarketRiskMonitor(db, now = () => Date.now()) {
       AND l1.created>=? AND l2.created>=? AND l3.created>=?
       AND l1.created<=? AND l2.created<=? AND l3.created<=?
     LIMIT 20`);
+  const hubStats = db.prepare(`SELECT COUNT(DISTINCT CASE WHEN actor_id=? THEN counterparty_id ELSE actor_id END) AS participants,
+    COUNT(*) AS operations FROM market_ledger
+    WHERE kind='purchase' AND (actor_id=? OR counterparty_id=?) AND created>=? AND created<=?`);
+
   const insert = db.prepare(`INSERT OR IGNORE INTO market_risk_events
     (kind,buyer_id,seller_id,listing_id,observed_count,window_start,occurred) VALUES(?,?,?,?,?,?,?)`);
   return {
@@ -2099,6 +2103,14 @@ export function createMarketRiskMonitor(db, now = () => Date.now()) {
         for (const cycle of cycles) { participants.add(cycle.a); participants.add(cycle.b); participants.add(cycle.c); }
         insert.run("group_trade_cycle", buyerId, sellerId, listingId, participants.size, reciprocalWindow, t);
         flags.push({ kind: "group_trade_cycle", observedCount: participants.size });
+      }
+      // Señala una cuenta central con al menos cinco contrapartes distintas en 24 horas.
+      for (const hubId of new Set([buyerId, sellerId])) {
+        const hub = hubStats.get(hubId, hubId, hubId, t - 86_400_000, t);
+        if (hub.participants >= 5) {
+          insert.run("market_account_hub", hubId, 0, listingId, hub.participants, reciprocalWindow, t);
+          flags.push({ kind: "market_account_hub", observedCount: hub.participants, operations: hub.operations });
+        }
       }
       return flags;
     },
@@ -2550,9 +2562,19 @@ export function createServer(db = openDb(), game = createGame(db)) {
               AND l1.actor_id=? AND l1.counterparty_id=? AND l2.counterparty_id<>l1.actor_id
               AND l2.counterparty_id<>l1.counterparty_id AND l1.created>=? AND l2.created>=? AND l3.created>=?
               AND l1.created<=? AND l2.created<=? AND l3.created<=? LIMIT 20`);
+          const hubParticipants = db.prepare(`SELECT DISTINCT CASE WHEN actor_id=? THEN counterparty_id ELSE actor_id END AS player_id
+            FROM market_ledger WHERE kind='purchase' AND (actor_id=? OR counterparty_id=?) AND created>=? AND created<=? ORDER BY player_id LIMIT 100`);
+          const hubRelated = db.prepare(`SELECT listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created
+            FROM market_ledger WHERE kind='purchase' AND (actor_id=? OR counterparty_id=?) AND created>=? AND created<=? ORDER BY created DESC LIMIT 20`);
           return json(res, 200, { events: events.map(e=>{
-            const clusterIds = e.kind==="group_trade_cycle" ? [...new Set(cycleRows.all(e.buyer_id,e.seller_id,e.occurred-86_400_000,e.occurred-86_400_000,e.occurred-86_400_000,e.occurred,e.occurred,e.occurred).flatMap(x=>[x.a,x.b,x.c]))] : [];
-            return {...e, clusterIds, related: recent.all(e.buyer_id,e.seller_id,e.seller_id,e.buyer_id)};
+            const isHub = e.kind==="market_account_hub";
+            const clusterIds = isHub
+              ? hubParticipants.all(e.buyer_id,e.buyer_id,e.buyer_id,e.occurred-86_400_000,e.occurred).map(x=>x.player_id)
+              : e.kind==="group_trade_cycle" ? [...new Set(cycleRows.all(e.buyer_id,e.seller_id,e.occurred-86_400_000,e.occurred-86_400_000,e.occurred-86_400_000,e.occurred,e.occurred,e.occurred).flatMap(x=>[x.a,x.b,x.c]))] : [];
+            const related = isHub
+              ? hubRelated.all(e.buyer_id,e.buyer_id,e.occurred-86_400_000,e.occurred)
+              : recent.all(e.buyer_id,e.seller_id,e.seller_id,e.buyer_id);
+            return {...e, clusterIds, related};
           }), totals, reviewOnly: true, windowDays: 30 });
         }
         if (req.method === "POST" && url.pathname === "/admin/mercado/riesgo/revisar") {
