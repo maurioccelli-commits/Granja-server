@@ -94,6 +94,28 @@ try {
     const board = await fetch(base + "/api/mercado/estado", { method: "POST", headers: headers(504), body: "{}" });
     assert.equal(board.status, 200);
     assert.ok((await board.json()).listings.some(x => x.id === listing.listingId));
+
+    // Prueba HTTP completa con dos identidades distintas: compra y reputación verificada.
+    const sellerApiBefore = game.estado(503);
+    const buyerApiBefore = game.estado(504);
+    const apiBuyId = req();
+    const apiBuy = await fetch(base + "/api/mercado/comprar", { method: "POST", headers: headers(504), body: JSON.stringify({
+      requestId: apiBuyId, listingId: listing.listingId, qty: 1,
+    }) });
+    assert.equal(apiBuy.status, 200, "un segundo jugador puede comprar por la API");
+    const apiBuyResult = await apiBuy.json();
+    assert.equal(apiBuyResult.total, 10);
+    assert.equal(apiBuyResult.fee, 0, "la comisión del 2% se redondea hacia abajo");
+    assert.equal(game.estado(504).seeds[1], buyerApiBefore.seeds[1] + 1, "la API entrega el artículo al comprador");
+    assert.equal(game.estado(504).harv, buyerApiBefore.harv - 10, "la API debita el pago al comprador");
+    assert.equal(game.estado(503).harv, sellerApiBefore.harv + 10, "la API acredita el pago al vendedor");
+
+    const apiReview = await fetch(base + "/api/mercado/calificar", { method: "POST", headers: headers(504), body: JSON.stringify({
+      requestId: req(), listingId: listing.listingId, rating: 4,
+    }) });
+    assert.equal(apiReview.status, 200, "el comprador puede calificar después de comprar");
+    assert.equal(game.mercadoEstado(503).listings.find(x => x.id === listing.listingId).sellerRating, 4,
+      "la reputación verificada se refleja para el vendedor");
     const auditNoSecret = await fetch(base + "/admin/mercado");
     assert.equal(auditNoSecret.status, 401, "la auditoría exige secreto admin");
     const audit = await fetch(base + "/admin/mercado", { headers: { "x-mgr-admin-secret": "market-test-secret" } });
