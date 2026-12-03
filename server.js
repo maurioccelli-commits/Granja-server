@@ -1972,6 +1972,12 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         db.exec("COMMIT");return out;
       }catch(e){db.exec("ROLLBACK");throw e;}
     },
+
+    adminMercado: () => ({
+      listings: db.prepare("SELECT l.id,l.seller_id,p.name seller,l.item_type,l.item_id,l.qty_total,l.qty_left,l.pay_type,l.pay_id,l.unit_price,l.status,l.created,l.expires FROM market_listings l LEFT JOIN players p ON p.id=l.seller_id ORDER BY l.created DESC LIMIT 100").all(),
+      ledger: db.prepare("SELECT m.*,a.name actor_name,c.name counterparty_name FROM market_ledger m LEFT JOIN players a ON a.id=m.actor_id LEFT JOIN players c ON c.id=m.counterparty_id ORDER BY m.id DESC LIMIT 200").all(),
+      active: db.prepare("SELECT COUNT(*) n FROM market_listings WHERE status='active' AND expires>?").get(now()).n,
+    }),
   };
 }
 
@@ -2434,6 +2440,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (req.method === "GET" && url.pathname === "/admin/stats") return json(res, 200, game.adminStats());
         if (req.method === "GET" && url.pathname === "/admin/jugadores") return json(res, 200, game.adminJugadores(url.searchParams.get("q") || ""));
         if (req.method === "GET" && url.pathname === "/admin/compensaciones") return json(res, 200, game.adminCompensaciones());
+        if (req.method === "GET" && url.pathname === "/admin/mercado") return json(res, 200, game.adminMercado());
         if (req.method === "POST" && url.pathname === "/admin/compensar") { const b = await readBody(req); return json(res, 200, game.adminCompensar(b.chargeId)); }
         if (req.method === "GET" && url.pathname === "/admin/jugador") { const j = game.adminJugador(pid()); return j ? json(res, 200, j) : json(res, 404, { error: "No existe" }); }
         if (req.method === "GET" && url.pathname === "/admin/registro") return json(res, 200, game.adminRegistro());
