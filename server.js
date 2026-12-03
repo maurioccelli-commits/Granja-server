@@ -1952,7 +1952,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         const up = await readBody(req);
         const pq = up.pre_checkout_query;
         if (pq) {
-          let ok = true, error_message;
+          let ok = pq.currency === "XTR", error_message = ok ? undefined : "Moneda de pago inválida";
           const ac = /^acel:(\d+)$/.exec(pq.invoice_payload || "");
           const sm = /^sem:(\d+)(?::(\d+))?$/.exec(pq.invoice_payload || "");
           const an = /^ani:(\d+)(?::(\d+))?$/.exec(pq.invoice_payload || "");
