@@ -1,0 +1,38 @@
+import assert from "node:assert/strict";
+import { openDb, createMarketRiskMonitor } from "./server.js";
+
+let now = 1_800_700_000_000;
+const db = openDb(":memory:");
+try {
+  const monitor = createMarketRiskMonitor(db, () => now);
+  const addPurchase = (listing, buyer, seller, at = now) => db.prepare(`INSERT INTO market_ledger
+    (listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created)
+    VALUES(?,?,?,'purchase','seed',0,1,'harv',0,10,0,?)`).run(listing,buyer,seller,at);
+
+  addPurchase("normal-1", 101, 202);
+  assert.deepEqual(monitor.inspectPurchase({ listingId:"normal-1", buyerId:101, sellerId:202 }), []);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM market_risk_events").get().n, 0);
+
+  for (let i=0;i<8;i++) addPurchase("repeat-"+i, 301, 402, now - (8-i)*1000);
+  const flags = monitor.inspectPurchase({ listingId:"repeat-trigger", buyerId:301, sellerId:402 });
+  assert.ok(flags.some(x=>x.kind==="rapid_repeat_pair"));
+  assert.equal(flags.find(x=>x.kind==="rapid_repeat_pair").observedCount, 8);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM market_risk_events WHERE kind='rapid_repeat_pair'").get().n, 1);
+
+  addPurchase("repeat-extra", 301, 402);
+  monitor.inspectPurchase({ listingId:"repeat-extra", buyerId:301, sellerId:402 });
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM market_risk_events WHERE kind='rapid_repeat_pair'").get().n, 1);
+
+  addPurchase("reverse", 402, 301);
+  const reciprocal = monitor.inspectPurchase({ listingId:"reverse-trigger", buyerId:402, sellerId:301 });
+  assert.ok(reciprocal.some(x=>x.kind==="reciprocal_trading"));
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM market_risk_events WHERE kind='reciprocal_trading'").get().n, 1);
+
+  const row = db.prepare("SELECT * FROM market_risk_events ORDER BY id DESC LIMIT 1").get();
+  assert.equal(row.buyer_id, 402);
+  assert.equal(row.seller_id, 301);
+  assert.equal("pay_qty" in row, false);
+  assert.equal("request_body" in row, false);
+  assert.deepEqual(Object.keys(monitor).sort(), ["inspectPurchase"]);
+  console.log("Market risk monitor: detección de repetición e intercambio recíproco, deduplicación y revisión no bloqueante: OK");
+} finally { db.close(); }
