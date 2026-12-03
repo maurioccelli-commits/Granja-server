@@ -335,6 +335,12 @@ export function openDb(file = CFG.dbPath) {
     CREATE TABLE IF NOT EXISTS market_requests (
       request_id TEXT PRIMARY KEY, actor_id INTEGER NOT NULL, action TEXT NOT NULL, result TEXT NOT NULL, created INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS market_reviews (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, listing_id TEXT NOT NULL, reviewer_id INTEGER NOT NULL, seller_id INTEGER NOT NULL,
+      rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5), created INTEGER NOT NULL,
+      UNIQUE(listing_id, reviewer_id)
+    );
+    CREATE INDEX IF NOT EXISTS market_reviews_seller ON market_reviews(seller_id, created);
   `);
   try { db.exec("ALTER TABLE mgr_wallets ADD COLUMN proof_verified INTEGER NOT NULL DEFAULT 0"); } catch { /* already exists */ }
   db.exec(`
@@ -1895,11 +1901,20 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
             .run(l.id,l.seller_id,l.seller_id,l.item_type,l.item_id,l.qty_left,l.pay_type,l.pay_id,0,t);}
         db.exec("COMMIT");
       }catch(e){db.exec("ROLLBACK");throw e;}
-      const rows=db.prepare("SELECT l.*,p.name seller_name FROM market_listings l JOIN players p ON p.id=l.seller_id WHERE l.status='active' AND l.expires>? ORDER BY l.created DESC LIMIT 100").all(t);
+      const rows=db.prepare(`SELECT l.*,p.name seller_name,
+        COALESCE((SELECT ROUND(AVG(r.rating),1) FROM market_reviews r WHERE r.seller_id=l.seller_id),0) seller_rating,
+        (SELECT COUNT(*) FROM market_reviews r WHERE r.seller_id=l.seller_id) seller_reviews,
+        (SELECT COUNT(*) FROM market_ledger m WHERE m.counterparty_id=l.seller_id AND m.kind='purchase') seller_sales
+        FROM market_listings l JOIN players p ON p.id=l.seller_id
+        WHERE l.status='active' AND l.expires>? ORDER BY l.created DESC LIMIT 100`).all(t);
       const label=(type,aid)=>type==="harv"?{name:"Cosecha",icon:"🌾"}:type==="seed"?{name:CROPS[aid]?.name||"Semilla",icon:"🌱"}:{name:ANIMALS[aid]?.product||"Producto",icon:ANIMALS[aid]?.icon||"📦"};
-      const listings=rows.map(l=>({id:l.id,seller:(l.seller_name||"Granjero").slice(0,24),mine:l.seller_id===id,itemType:l.item_type,itemId:l.item_id,item:label(l.item_type,l.item_id),qty:l.qty_left,payType:l.pay_type,payId:l.pay_id,payment:label(l.pay_type,l.pay_id),unitPrice:l.unit_price,created:l.created,expires:l.expires}));
+      const listings=rows.map(l=>({id:l.id,seller:(l.seller_name||"Granjero").slice(0,24),mine:l.seller_id===id,itemType:l.item_type,itemId:l.item_id,item:label(l.item_type,l.item_id),qty:l.qty_left,payType:l.pay_type,payId:l.pay_id,payment:label(l.pay_type,l.pay_id),unitPrice:l.unit_price,created:l.created,expires:l.expires,sellerRating:Number(l.seller_rating)||0,sellerReviews:l.seller_reviews,sellerSales:l.seller_sales}));
       const own=db.prepare("SELECT COUNT(*) n FROM market_listings WHERE seller_id=? AND status='active' AND expires>?").get(id,t).n;
-      return {listings,activeOwn:own,limits:{active:10,perListing:1000000,expiresHours:72,feePercent:2},serverNow:t};
+      const purchases=db.prepare(`SELECT m.listing_id,m.item_type,m.item_id,m.item_qty,m.pay_type,m.pay_id,m.pay_qty,m.created,
+        p.name seller,(SELECT r.rating FROM market_reviews r WHERE r.listing_id=m.listing_id AND r.reviewer_id=m.actor_id) rating
+        FROM market_ledger m JOIN players p ON p.id=m.counterparty_id
+        WHERE m.kind='purchase' AND m.actor_id=? ORDER BY m.created DESC LIMIT 30`).all(id).map(x=>({...x,seller:(x.seller||"Granjero").slice(0,24)}));
+      return {listings,purchases,activeOwn:own,limits:{active:10,perListing:1000000,expiresHours:72,feePercent:2},serverNow:t};
     },
     mercadoPublicar: (id,name,{requestId,itemType,itemId=0,qty,payType,payId=0,unitPrice}) => {
       requestId=String(requestId||"");if(requestId.length<16||requestId.length>100)fail("Solicitud inválida. Volvé a intentar");
@@ -1973,10 +1988,26 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       }catch(e){db.exec("ROLLBACK");throw e;}
     },
 
+    mercadoCalificar: (id,{requestId,listingId,rating}) => {
+      requestId=String(requestId||"");if(requestId.length<16||requestId.length>100)fail("Solicitud inválida. Volvé a intentar");
+      if(typeof listingId!=="string"||listingId.length>100||!Number.isInteger(rating)||rating<1||rating>5)fail("Calificación inválida");
+      db.exec("BEGIN IMMEDIATE");
+      try{
+        const prev=db.prepare("SELECT actor_id,action,result FROM market_requests WHERE request_id=?").get(requestId);
+        if(prev){if(prev.actor_id!==id||prev.action!=="review")fail("Identificador de solicitud ya utilizado");const out=JSON.parse(prev.result);db.exec("COMMIT");return out;}
+        const purchase=db.prepare("SELECT counterparty_id FROM market_ledger WHERE listing_id=? AND actor_id=? AND kind='purchase' ORDER BY id DESC LIMIT 1").get(listingId,id);
+        if(!purchase)fail("Solo podés calificar a un vendedor después de comprarle");
+        if(purchase.counterparty_id===id)fail("No podés calificarte a vos mismo");
+        db.prepare("INSERT INTO market_reviews(listing_id,reviewer_id,seller_id,rating,created) VALUES(?,?,?,?,?)").run(listingId,id,purchase.counterparty_id,rating,now());
+        const out={ok:true,listingId,rating};db.prepare("INSERT INTO market_requests(request_id,actor_id,action,result,created) VALUES(?,?, 'review',?,?)").run(requestId,id,JSON.stringify(out),now());
+        db.exec("COMMIT");return out;
+      }catch(e){db.exec("ROLLBACK");throw e;}
+    },
     adminMercado: () => ({
       listings: db.prepare("SELECT l.id,l.seller_id,p.name seller,l.item_type,l.item_id,l.qty_total,l.qty_left,l.pay_type,l.pay_id,l.unit_price,l.status,l.created,l.expires FROM market_listings l LEFT JOIN players p ON p.id=l.seller_id ORDER BY l.created DESC LIMIT 100").all(),
       ledger: db.prepare("SELECT m.*,a.name actor_name,c.name counterparty_name FROM market_ledger m LEFT JOIN players a ON a.id=m.actor_id LEFT JOIN players c ON c.id=m.counterparty_id ORDER BY m.id DESC LIMIT 200").all(),
       active: db.prepare("SELECT COUNT(*) n FROM market_listings WHERE status='active' AND expires>?").get(now()).n,
+      reviews: db.prepare("SELECT r.*,p.name reviewer_name,s.name seller_name FROM market_reviews r LEFT JOIN players p ON p.id=r.reviewer_id LEFT JOIN players s ON s.id=r.seller_id ORDER BY r.created DESC LIMIT 200").all(),
     }),
   };
 }
@@ -2201,6 +2232,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (r === "mercado/publicar") return json(res,200,game.mercadoPublicar(id,name,body));
         if (r === "mercado/comprar") return json(res,200,game.mercadoComprar(id,name,body));
         if (r === "mercado/cancelar") return json(res,200,game.mercadoCancelar(id,name,body));
+        if (r === "mercado/calificar") return json(res,200,game.mercadoCalificar(id,body));
         if (r === "ton/status") { game.estado(id, name); return json(res, 200, mgrSummary(db, id)); }
         if (r === "ton/proof/payload") {
           game.estado(id, name);
