@@ -96,6 +96,7 @@ try {
     assert.ok((await board.json()).listings.some(x => x.id === listing.listingId));
 
     // Prueba HTTP completa con dos identidades distintas: compra y reputación verificada.
+    game.adminDar(504, { harv: 100, nota: "api buyer fixture" });
     const sellerApiBefore = game.estado(503);
     const buyerApiBefore = game.estado(504);
     const apiBuyId = req();
