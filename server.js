@@ -160,6 +160,16 @@ export const ANIMALS = [
 const MAX_FEED_H = 24;
 // Niveles (rareza) de cada animal, solo en los que tienen lv:true. Cada nivel: +10 % de producción y de comida de ESE animal.
 // Se sube de a un nivel pagando 🌾: precio/8 × nivel que se alcanza (gallina: 75, 150, 225, 300).
+// ---- Mini Token MGR: visible pero DESHABILITADO. Poné activo: true cuando quieras habilitar wallet, conversión y retiros ----
+export const MGR = { activo: false };
+// ---- Referidos (APAGADO: poné on: true cuando quieras activarlos) ----
+// Un jugador nuevo entra con el enlace de otro. El invitado "califica" al cosechar `meta` cultivos; recién ahí le suma al que lo invitó.
+export const REFERIDOS = {
+  on: false, meta: 20, max: 100, nuevoH: 48,        // meta: cosechas del invitado · max: invitados que cuentan por jugador · nuevoH: solo cuenta quien recién empieza
+  invitado: { qty: 5, crop: 0, aguas: 2 },          // regalo inmediato al invitado
+  porAmigo: 500,                                     // 🌾 por cada invitado que califica (se cobran juntos)
+  hitos: [50, 100].map((n) => ({ n, r: { parcelas: 1 } })),   // 1 parcela cada 50 invitados calificados
+};
 export const NIVELES = ["Común", "Poco común", "Raro", "Épico", "Legendario"];
 export const LV_PCT = 0.1;
 export const costoNivel = (d, lv) => Math.round(d.price / 8 * lv);
@@ -257,6 +267,8 @@ export function openDb(file = CFG.dbPath) {
     );
     CREATE INDEX IF NOT EXISTS ad_log_player ON ad_log(player_id, ts);
   `);
+  db.exec(`CREATE TABLE IF NOT EXISTS referrals (invitee INTEGER PRIMARY KEY, inviter INTEGER NOT NULL, ts INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0);
+    CREATE INDEX IF NOT EXISTS referrals_inviter ON referrals(inviter);`);
   try { db.exec("ALTER TABLE ad_log ADD COLUMN prov TEXT"); } catch {}   // de qué proveedor fue cada video (adsgram / monetag)
   // Migraciones para bases ya creadas
   for (const col of ["stake_earned REAL NOT NULL DEFAULT 0", "seeds TEXT", "stakes TEXT", "earned TEXT", "collect_t INTEGER NOT NULL DEFAULT 0", "animals TEXT", "collects TEXT", "extra TEXT", "banned INTEGER NOT NULL DEFAULT 0", "nt_at INTEGER NOT NULL DEFAULT 0"]) {
@@ -872,7 +884,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       harv: Math.floor(p.harv), now: now(), rules: RULES, crops: CROPS, plots: p.plots.map((s, i) => s && { c: s.c, rem: s.rem, tot: s.tot || 0, x: !!s.x, en: !!s.en, sk: s.sk || 0, dead: !!s.dead, die: s.rem > 0 && !s.dead ? Math.max(aguaHasta(p, i), s.sa || 0) + RULES.dryH * HOUR : 0 }), water: p.plots.map((_, i) => aguaHasta(p, i)),
       seeds: p.seeds.map((x) => Math.floor(x + 1e-9)), seedsF: p.seeds.map(r4),
       stakes: p.stakes, earned: p.earned.map(r4), stakeT: p.stake_t, collects: p.collects, stakeCd: CFG.stakeCooldownH * HOUR,
-      animals: p.animals.map((a) => ({ n: a.n, fu: a.fu, pt: a.pt, st: r4(a.st), wa: a.wa || 0, sick: enfermos(a), die: (a.an || []).filter((r) => r.en).reduce((m, r) => Math.min(m, r.en + RULES.sickDieH * HOUR), Infinity) === Infinity ? 0 : (a.an || []).filter((r) => r.en).reduce((m, r) => Math.min(m, r.en + RULES.sickDieH * HOUR), Infinity), dbl: (a.an || []).filter((r) => r.dx && r.dx > now() && !r.en).length, an: (a.an || []).map((r) => ({ en: r.en || 0, dx: r.dx && r.dx > now() ? r.dx : 0, lv: r.lv || 0, nm: r.nm || "" })) })), stock: p.animals.map((_, i) => Math.floor(((p.extra.pr || [])[i] || 0) + 1e-9)), remedios: p.extra.rm || 0, animalDefs: ANIMALS.map((d) => (d.lv ? { ...d, lvCost: [1, 2, 3, 4].map((n) => costoNivel(d, n)) } : d)), niveles: NIVELES, lvPct: LV_PCT, maxFeedH: MAX_FEED_H,
+      animals: p.animals.map((a) => ({ n: a.n, fu: a.fu, pt: a.pt, st: r4(a.st), wa: a.wa || 0, sick: enfermos(a), die: (a.an || []).filter((r) => r.en).reduce((m, r) => Math.min(m, r.en + RULES.sickDieH * HOUR), Infinity) === Infinity ? 0 : (a.an || []).filter((r) => r.en).reduce((m, r) => Math.min(m, r.en + RULES.sickDieH * HOUR), Infinity), dbl: (a.an || []).filter((r) => r.dx && r.dx > now() && !r.en).length, an: (a.an || []).map((r) => ({ en: r.en || 0, dx: r.dx && r.dx > now() ? r.dx : 0, lv: r.lv || 0, nm: r.nm || "" })) })), stock: p.animals.map((_, i) => Math.floor(((p.extra.pr || [])[i] || 0) + 1e-9)), remedios: p.extra.rm || 0, referidos: refView(p), animalDefs: ANIMALS.map((d) => (d.lv ? { ...d, lvCost: [1, 2, 3, 4].map((n) => costoNivel(d, n)) } : d)), niveles: NIVELES, lvPct: LV_PCT, maxFeedH: MAX_FEED_H,
       lastAd: la && now() - la.ts < 10 * 60e3 ? la : null,
       ads: { enabled: !!CFG.adsBlockId, enabledAny: !!(CFG.adsBlockId || CFG.monetagZone), blockId: CFG.adsBlockId, monetag: CFG.monetagZone ? { zone: CFG.monetagZone, sdk: CFG.monetagSdk, left: am.left, leftHour: am.leftHour, leftDay: am.leftDay, cooldown: am.cool } : null, adsgram: !!CFG.adsBlockId, reward: Math.round(CFG.adReward * mods().vid), baseReward: CFG.adReward, accelMin: CFG.adAccelMin, left: a.left, leftHour: a.leftHour, leftDay: a.leftDay, cooldown: a.cool },
       accel: { stars: CFG.accelStars, hours: RULES.accelHours },
@@ -886,18 +898,59 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       weekEnds: (weekOf(now()) * 7 - 3 + 7) * 24 * HOUR + TZ_OFFSET,
     };
   };
+  // referidos: el invitado califica al llegar a la meta de cosechas
+  const refCheck = (p) => {
+    if (!REFERIDOS.on || (p.extra.lc && p.extra.lc.h || 0) < REFERIDOS.meta) return;
+    db.prepare("UPDATE referrals SET done=1 WHERE invitee=? AND done=0").run(p.id);
+  };
+  const refView = (p) => {
+    const q = db.prepare("SELECT COUNT(*) n, COALESCE(SUM(done),0) ok FROM referrals WHERE inviter=?").get(p.id);
+    const mio = db.prepare("SELECT inviter, done FROM referrals WHERE invitee=?").get(p.id), cl = p.extra.rfc || [];
+    return { on: REFERIDOS.on, link: CFG.appLink ? `${CFG.appLink}${CFG.appLink.includes("?") ? "&" : "?"}startapp=r_${p.id}` : "", meta: REFERIDOS.meta, max: REFERIDOS.max,
+      invitados: q.n, calificados: q.ok, porAmigo: REFERIDOS.porAmigo, pendientes: Math.max(0, q.ok - (p.extra.rfp || 0)), hitos: REFERIDOS.hitos.map((h) => ({ n: h.n, r: h.r, ok: q.ok >= h.n, claimed: cl.includes(h.n) })), invitado: REFERIDOS.invitado,
+      mio: mio ? { done: !!mio.done, prog: Math.min(REFERIDOS.meta, (p.extra.lc && p.extra.lc.h) || 0) } : null, puede: !mio && p.created > now() - REFERIDOS.nuevoH * HOUR };
+  };
   const act = (id, name, fn, admin = false) => {
     db.exec("BEGIN IMMEDIATE");
     try {
       const p = ensure(id, name);
       if (p.banned && !admin) fail("Tu cuenta está suspendida");
       if (name && name !== p.name && !admin) p.name = name;
-      granjeroTrabaja(p); accrue(p); roll(p); fmLimpiar(p); fn(p); pedidosSemana(p); p.extra.nl = now(); put(p); db.exec("COMMIT"); return view(p); }
+      granjeroTrabaja(p); accrue(p); roll(p); fmLimpiar(p); fn(p); pedidosSemana(p); refCheck(p); p.extra.nl = now(); put(p); db.exec("COMMIT"); return view(p); }
     catch (e) { db.exec("ROLLBACK"); throw e; }
   };
   const crop = (c) => { if (!Number.isInteger(c) || c < 0 || c >= N) fail("Planta inválida"); return CROPS[c]; };
   return {
     estado: (id, name) => act(id, name, () => {}),
+    // Vincular al jugador nuevo con quien lo invitó (viene del enlace ?startapp=r_ID)
+    vincularReferido: (id, name, { from }) => { let premio = ""; const v = act(id, name, (p) => {
+      if (!REFERIDOS.on) fail("Los referidos todavía no están activos");
+      const inv = Number(from);
+      if (!Number.isSafeInteger(inv) || inv === id) fail("Enlace inválido");
+      if (db.prepare("SELECT 1 FROM referrals WHERE invitee=?").get(id)) fail("Ya tenés quien te invitó");
+      if (p.created < now() - REFERIDOS.nuevoH * HOUR) fail("El enlace de invitación solo sirve para jugadores nuevos");
+      if (!get(inv)) fail("Enlace inválido");
+      if (db.prepare("SELECT COUNT(*) n FROM referrals WHERE inviter=?").get(inv).n >= REFERIDOS.max) fail("Esa persona ya llegó al máximo de invitados");
+      if (db.prepare("SELECT 1 FROM referrals WHERE invitee=? AND inviter=?").get(inv, id)) fail("Enlace inválido");   // no vale invitarse entre sí
+      db.prepare("INSERT INTO referrals (invitee, inviter, ts) VALUES (?,?,?)").run(id, inv, now());
+      const I = REFERIDOS.invitado; p.seeds[I.crop] += I.qty; p.extra.ag = (p.extra.ag || 0) + I.aguas;
+      premio = `${I.qty} ${CROPS[I.crop].name} · ${I.aguas} 💧`;
+    }); return { ...v, premio }; },
+    cobrarReferidoCosecha: (id, name) => { let premio = ""; const v = act(id, name, (p) => {
+      if (!REFERIDOS.on) fail("Los referidos todavía no están activos");
+      const ok = db.prepare("SELECT COALESCE(SUM(done),0) ok FROM referrals WHERE inviter=?").get(p.id).ok, pend = ok - (p.extra.rfp || 0);
+      if (pend <= 0) fail("Todavía no hay 🌾 para cobrar de tus invitados");
+      p.extra.rfp = ok; p.harv += pend * REFERIDOS.porAmigo; premio = `${(pend * REFERIDOS.porAmigo).toLocaleString("es-AR")} 🌾`;
+    }); return { ...v, premio }; },
+    cobrarReferido: (id, name, { n }) => { let premio = ""; const v = act(id, name, (p) => {
+      if (!REFERIDOS.on) fail("Los referidos todavía no están activos");
+      const h = REFERIDOS.hitos.find((x) => x.n === n); if (!h) fail("Premio inválido");
+      const ok = db.prepare("SELECT COALESCE(SUM(done),0) ok FROM referrals WHERE inviter=?").get(p.id).ok;
+      p.extra.rfc = p.extra.rfc || [];
+      if (p.extra.rfc.includes(n)) fail("Ya cobraste este premio");
+      if (ok < n) fail(`Te faltan ${n - ok} invitado${n - ok === 1 ? "" : "s"} que cosechen ${REFERIDOS.meta} cultivos`);
+      p.extra.rfc.push(n); premio = darPremio(p, h.r);
+    }); return { ...v, premio }; },
     sembrar: (id, name, { plot, crop: c }) => act(id, name, (p) => {
       const cr = crop(c);
       if (!Number.isInteger(plot) || plot < 0 || plot >= p.plots.length) fail("Parcela inválida");
@@ -1711,7 +1764,7 @@ function mgrSummary(db, playerId) {
   const history = db.prepare("SELECT kind,detail,seeds_delta,mgr_delta,reference,tx_hash,created FROM mgr_ledger WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId);
   const seeds = p ? JSON.parse(p.seeds).map((x) => Math.floor(x + 1e-9)) : zeros();
   return {
-    seeds, mgrBalance: Number((p?.mgr_balance || 0).toFixed(9)), wallet, withdrawals, history,
+    activo: MGR.activo, seeds, mgrBalance: Number((p?.mgr_balance || 0).toFixed(9)), wallet, withdrawals, history,
     conversion: { valuePerToken: CFG.mgrValuePerToken, minMgr: CFG.mgrMinConvert, maxSupply: CFG.mgrMaxSupply, allocated: Number(allocated), network: CFG.tonNetwork },
   };
 }
@@ -1895,6 +1948,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (req.method !== "POST") return json(res, 405, { error: "Método no permitido" });
         const body = await readBody(req);
         if (r === "ton/status") { game.estado(id, name); return json(res, 200, mgrSummary(db, id)); }
+        if (r.startsWith("ton/") && r !== "ton/status" && !MGR.activo) throw badReq("El Mini Token MGR todavía no está disponible");
         if (r === "ton/wallet") {
           if (!validTonAddress(body.address)) throw badReq("Dirección TON inválida");
           if (String(body.chain) !== "-3") throw badReq("Solo se aceptan wallets de TON Testnet");
@@ -2009,6 +2063,15 @@ export function createServer(db = openDb(), game = createGame(db)) {
           return json(res, 200, { link });
         }
         if (r === "animal/comprar") return json(res, 200, game.comprarAnimal(id, name, body));
+        if (r === "referido/vincular") {
+          // el start_param viaja firmado dentro de initData; solo en modo desarrollo (sin Telegram) se acepta en el cuerpo
+          const sp = req.headers["x-init-data"] ? new URLSearchParams(req.headers["x-init-data"]).get("start_param") || "" : CFG.dev ? String(body.sp || "") : "";
+          const m = /^r_(\d{1,15})$/.exec(sp);
+          if (!m) return json(res, 200, game.estado(id, name));
+          return json(res, 200, game.vincularReferido(id, name, { from: Number(m[1]) }));
+        }
+        if (r === "referido/cobrar-cosecha") return json(res, 200, game.cobrarReferidoCosecha(id, name));
+        if (r === "referido/cobrar") return json(res, 200, game.cobrarReferido(id, name, body));
         if (r === "animal/nivel") return json(res, 200, game.nivelAnimal(id, name, body));
         if (r === "animal/nombre") return json(res, 200, game.nombreAnimal(id, name, body));
         if (r === "animal/regar") return json(res, 200, game.regarAnimal(id, name, body));

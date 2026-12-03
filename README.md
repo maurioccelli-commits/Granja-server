@@ -107,3 +107,16 @@ Si el video de un proveedor no está disponible, el juego prueba con el otro aut
 - Cada nivel suma +10 % de producción y +10 % de comida de ESE animal (el margen no cambia).
 - Al tocar un animal del corral se abre su ficha: nombre (editable, 16 letras), tipo, nivel, comida y agua restantes, estado y botón para subir de nivel.
 - Rutas: `animal/nivel` ({animal, k}) y `animal/nombre` ({animal, k, nombre}). Para activar niveles en otro animal basta con ponerle `lv: true` en `ANIMALS`.
+
+## Referidos (apagados)
+
+- Están desactivados pero se ven en Misiones como "Próximamente", con los botones deshabilitados. Para activarlos poné `on: true` en `REFERIDOS` (arriba en `server.js`). Mientras estén apagados el enlace de invitación se ignora y no se puede cobrar nada.
+- Enlace de cada jugador: `APP_LINK?startapp=r_<id>`. Solo sirve para jugadores nuevos (primeras 48 h), una sola vez, y no se puede invitar a uno mismo ni cruzarse.
+- El invitado recibe 5 semillas de zanahoria y 2 aguas al entrar. Cuando cosecha 20 cultivos "califica" y le suma a quien lo invitó.
+- Premios del que invita: 500 🌾 por cada invitado que califica (se cobran juntos con un botón) y 1 parcela al llegar a 50 y a 100 invitados calificados. Máximo 100 invitados por jugador. Todo se cambia en `REFERIDOS`.
+- Se ve en Misiones → Hoy ("Invitá amigos"), con botones para compartir y copiar el enlace; si hay premio para cobrar, marca la pestaña.
+- Rutas: `referido/vincular` (usa el `start_param` firmado de Telegram), `referido/cobrar-cosecha` y `referido/cobrar` (parcelas).
+
+## Mini Token MGR (deshabilitado)
+
+- La pestaña MGR se ve (saldo, wallet, conversión, retiros) pero está deshabilitada con el cartel "Próximamente". El servidor rechaza wallet, conversión y retiros mientras `MGR.activo` sea `false` (arriba en `server.js`). Para habilitarla poné `MGR.activo = true`.
