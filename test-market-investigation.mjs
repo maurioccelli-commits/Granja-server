@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import {openDb,marketPlayerInvestigation} from "./server.js";
 const db=openDb(":memory:");
 try{
- const add=db.prepare("INSERT INTO players(id,name,created,stake_t,banned,harv,mgr_balance,seeds,stakes,earned,animals,extra,plots) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)"),z="[]";
- add.run(11,"Comprador",100,900,0,500,0,z,z,z,z,"{}","[]");add.run(22,"Vendedor",200,800,0,700,0,z,z,z,z,"{}","[]");
+ const add=db.prepare("INSERT INTO players(id,name,harv,seed,stake,stake_t,plots,created) VALUES(?,?,?,?,?,?,?,?)");
+ add.run(11,"Comprador",500,0,0,900,"[]",100);add.run(22,"Vendedor",700,0,0,800,"[]",200);
  db.prepare("INSERT INTO market_ledger(listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created) VALUES('L1',11,22,'purchase','seed',3,4,'harv',0,100,2,1000)").run();
  db.prepare("INSERT INTO market_reviews(listing_id,reviewer_id,seller_id,rating,created) VALUES('L1',11,22,5,1100)").run();
  db.prepare("INSERT INTO market_risk_events(kind,buyer_id,seller_id,listing_id,observed_count,window_start,occurred) VALUES('rapid_repeat_pair',11,22,'L1',8,0,1200)").run();
