@@ -251,6 +251,8 @@ export function elegirPlantaVideo(r) {
 // ---- Base de datos ----
 export function openDb(file = CFG.dbPath) {
   const db = new DatabaseSync(file);
+  // Serializa escritores concurrentes entre conexiones SQLite sin fallar por SQLITE_BUSY.
+  db.exec("PRAGMA busy_timeout = 5000;");
   db.exec(`
     PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS players (
