@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { openDb, createMarketRiskMonitor, reviewMarketRiskEvent } from "./server.js";
+import { openDb, createMarketRiskMonitor, reviewMarketRiskEvent, createDemoMarketRiskEvent, clearDemoMarketRiskEvents } from "./server.js";
 
 let now = 1_800_700_000_000;
 const db = openDb(":memory:");
