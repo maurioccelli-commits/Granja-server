@@ -48,7 +48,7 @@ try {
   assert.equal(game.estado(501).seeds[0], sellerAfterBuy + 3, "cancelar devuelve la cantidad restante");
   assert.equal(db.prepare("SELECT COUNT(*) n FROM market_ledger WHERE listing_id=?").get(offer.listingId).n, 3, "publicación, compra y cancelación quedan auditadas");
 
-  // Productos animales también se pueden vender por semillas; no intervienen MGR ni TON.
+  // Productos animales también se pueden vender por semillas; MGR y TON permanecen fuera del mercado.
   const raw = db.prepare("SELECT extra FROM players WHERE id=?").get(501);
   const extra = JSON.parse(raw.extra);
   extra.pr = [12, 0, 0, 0, 0];
