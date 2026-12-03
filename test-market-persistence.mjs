@@ -45,8 +45,9 @@ try {
 
   const buyerSeedsBeforeBuy = game.estado(902).seeds[0];
   const sellerCreditsBeforeBuy = game.estado(901).harv;
+  const durableBuyRequestId = req();
   const buy = game.mercadoComprar(902, "Comprador persistente", {
-    requestId: req(), listingId: offer.listingId, qty: 2,
+    requestId: durableBuyRequestId, listingId: offer.listingId, qty: 2,
   });
   assert.equal(buy.total, 20);
   assert.equal(game.estado(902).seeds[0], buyerSeedsBeforeBuy + 2, "el comprador recibe los productos después del reinicio");
@@ -64,6 +65,13 @@ try {
   const buyer = game.estado(902);
   assert.equal(seller.seeds[0], initialSeeds - 4, "la reserva restante no se duplica ni se pierde");
   assert.equal(buyer.seeds[0], buyerSeedsBeforeBuy + 2, "la entrega de la compra no se duplica al reiniciar");
+  // El cliente reintenta después de un reinicio del servidor/DB: se recupera el resultado persistido.
+  const replayAfterRestart = game.mercadoComprar(902, "Comprador persistente", {
+    requestId: durableBuyRequestId, listingId: offer.listingId, qty: 2,
+  });
+  assert.deepEqual(replayAfterRestart, buy, "el reintento tras reinicio devuelve el resultado original");
+  assert.equal(game.estado(902).seeds[0], buyerSeedsBeforeBuy + 2, "el reintento tras reinicio no duplica el artículo");
+  assert.equal(game.estado(902).harv, buyer.harv, "el reintento tras reinicio no vuelve a cobrar");
   board = game.mercadoEstado(902);
   assert.equal(board.purchases[0].rating, 5, "la calificación queda guardada");
   assert.equal(board.listings.find(x => x.id === offer.listingId).sellerRating, 5,
