@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { openDb, createMarketRiskMonitor, reviewMarketRiskEvent, createDemoMarketRiskEvent, clearDemoMarketRiskEvents } from "./server.js";
+import { openDb, createMarketRiskMonitor, reviewMarketRiskEvent, createDemoMarketRiskEvent, clearDemoMarketRiskEvents, simulateMarketRiskScenarios } from "./server.js";
 
 let now = 1_800_700_000_000;
 const db = openDb(":memory:");
@@ -61,6 +61,22 @@ try {
   assert.equal("request_body" in row, false);
   assert.equal(row.status, "open");
   assert.equal(row.review_note, "");
+  // El simulador usa bases SQLite en memoria y no modifica la DB de pruebas actual.
+  const ledgerBeforeSimulation = db.prepare("SELECT COUNT(*) n FROM market_ledger").get().n;
+  const risksBeforeSimulation = db.prepare("SELECT COUNT(*) n FROM market_risk_events").get().n;
+  const simulation = simulateMarketRiskScenarios(now + 5);
+  assert.equal(simulation.ok,true);
+  assert.equal(simulation.isolated,true);
+  assert.equal(simulation.storage,"sqlite-memory");
+  assert.equal(simulation.passed,true);
+  assert.deepEqual(simulation.summary,{total:5,passed:5,failed:0});
+  assert.deepEqual(simulation.scenarios.map(x=>x.id),[
+    "rapid_repeat_pair","reciprocal_trading","group_trade_cycle","market_account_hub","normal_trade"
+  ]);
+  assert.ok(simulation.scenarios.every(x=>x.passed && x.nonBlocking));
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM market_ledger").get().n,ledgerBeforeSimulation);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM market_risk_events").get().n,risksBeforeSimulation);
+
   // Las alertas demo son sintéticas y no generan operaciones ni tocan jugadores.
   const beforeLedger = db.prepare("SELECT COUNT(*) n FROM market_ledger").get().n;
   const demo = createDemoMarketRiskEvent(db, now + 10);
