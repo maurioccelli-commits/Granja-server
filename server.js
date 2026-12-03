@@ -1950,7 +1950,7 @@ export function createMarketRateLimiter(now = () => Date.now()) {
       for (const [key, entry] of buckets) {
         if (t - entry.start >= entry.windowMs) buckets.delete(key);
       }
-      const rules = [ ["all", limits.all], [route, limits[route]] ];
+      const rules = [ ["all", limits.all], ...(limits[route] ? [[route, limits[route]]] : []) ];
       let retryAfter = 0;
       for (const [kind, rule] of rules) {
         const key = playerId + ":" + kind;
