@@ -5,8 +5,8 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
-import { verifyTonProof } from "./ton-proof.js";
-import { verifyTestnetWallet } from "./ton-testnet.js";
+import { verifyTonProof, isWalletTgStateInit } from "./ton-proof.js";
+import { inspectTestnetWallet } from "./ton-testnet.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -73,6 +73,11 @@ export const CROPS = NAMES.map((name, i) => ({
   rate: BASE_RATE + RATE_STEP * i,     // fracción por hora que rinde cada semilla stakeada, pagada en semillas de la misma planta
   starsPack: Math.round(CFG.starsPrice * PRICES[i] / PRICES[0]), // Stars por un pack: mismo valor por ⭐ en todas las plantas
 }));
+export const adsProviderStatus = (cfg = CFG) => ({
+  adsgram: !!(cfg.adsBlockId && cfg.adsSecret),
+  monetag: !!(cfg.monetagZone && cfg.monetagSecret),
+  enabledAny: !!((cfg.adsBlockId && cfg.adsSecret) || (cfg.monetagZone && cfg.monetagSecret)),
+});
 export const RULES = {
   weather: true, orders: { count: 100, bonus: 1.1, maxItems: 3, minV: 40, maxV: 220 }, dryH: 6, neglectH: 12, sickDieH: 72, maxPlots: 25, plotBaseCost: 500, packSize: 10, startSeeds: Number(ENV.START_SEEDS || 10), startPlots: 3, accelHours: 1,
   sick: { plotChance: 0.15, animalH: 72 },             // enfermedad: 15% de los cultivos se enferman a mitad de crecer; los animales, en promedio cada 72 h de producción
@@ -247,11 +252,32 @@ export function openDb(file = CFG.dbPath) {
       charge_id TEXT PRIMARY KEY,      -- evita acreditar dos veces el mismo pago
       player_id INTEGER NOT NULL, stars INTEGER NOT NULL, created INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS payment_refunds (
+      charge_id TEXT PRIMARY KEY, player_id INTEGER NOT NULL, stars INTEGER NOT NULL,
+      status TEXT NOT NULL, created INTEGER NOT NULL, detail TEXT NOT NULL DEFAULT '',
+      invoice_payload TEXT NOT NULL DEFAULT ''
+    );
+    CREATE TABLE IF NOT EXISTS payment_compensations (
+      charge_id TEXT PRIMARY KEY, player_id INTEGER NOT NULL, invoice_payload TEXT NOT NULL,
+      stars INTEGER NOT NULL, benefit TEXT NOT NULL, admin_label TEXT NOT NULL,
+      created INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS payment_compensations_player ON payment_compensations(player_id, created);
     CREATE TABLE IF NOT EXISTS ad_log (
       player_id INTEGER NOT NULL, ts INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS ad_log_player ON ad_log(player_id, ts);
+    CREATE TABLE IF NOT EXISTS ad_tickets (
+      ticket_id TEXT PRIMARY KEY, player_id INTEGER NOT NULL, tipo TEXT NOT NULL,
+      plot INTEGER, prov TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending'
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS ad_ticket_one_pending_player
+      ON ad_tickets(player_id) WHERE status='pending';
+    CREATE INDEX IF NOT EXISTS ad_ticket_lookup
+      ON ad_tickets(player_id, prov, status, expires);
   `);
+  try { db.exec("ALTER TABLE payment_refunds ADD COLUMN invoice_payload TEXT NOT NULL DEFAULT ''"); } catch { /* ya existe */ }
   try { db.exec("ALTER TABLE ad_log ADD COLUMN prov TEXT"); } catch {}   // de qué proveedor fue cada video (adsgram / monetag)
   // Migraciones para bases ya creadas
   for (const col of ["stake_earned REAL NOT NULL DEFAULT 0", "seeds TEXT", "stakes TEXT", "earned TEXT", "collect_t INTEGER NOT NULL DEFAULT 0", "animals TEXT", "collects TEXT", "extra TEXT", "banned INTEGER NOT NULL DEFAULT 0", "nt_at INTEGER NOT NULL DEFAULT 0"]) {
@@ -293,6 +319,28 @@ export function openDb(file = CFG.dbPath) {
     CREATE TABLE IF NOT EXISTS mgr_meta (key TEXT PRIMARY KEY, value REAL NOT NULL);
     INSERT OR IGNORE INTO mgr_meta(key,value) VALUES ('allocated_total',0);
     CREATE TABLE IF NOT EXISTS mgr_wallet_challenges (player_id INTEGER PRIMARY KEY, payload TEXT NOT NULL UNIQUE, expires INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS market_listings (
+      id TEXT PRIMARY KEY, seller_id INTEGER NOT NULL, item_type TEXT NOT NULL, item_id INTEGER NOT NULL DEFAULT 0,
+      qty_total INTEGER NOT NULL, qty_left INTEGER NOT NULL, pay_type TEXT NOT NULL, pay_id INTEGER NOT NULL DEFAULT 0,
+      unit_price INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'active', created INTEGER NOT NULL, expires INTEGER NOT NULL, updated INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS market_active ON market_listings(status, expires, created);
+    CREATE INDEX IF NOT EXISTS market_seller ON market_listings(seller_id, status, created);
+    CREATE TABLE IF NOT EXISTS market_ledger (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, listing_id TEXT NOT NULL, actor_id INTEGER NOT NULL, counterparty_id INTEGER NOT NULL,
+      kind TEXT NOT NULL, item_type TEXT NOT NULL, item_id INTEGER NOT NULL, item_qty INTEGER NOT NULL,
+      pay_type TEXT NOT NULL, pay_id INTEGER NOT NULL, pay_qty INTEGER NOT NULL, fee INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS market_ledger_listing ON market_ledger(listing_id, created);
+    CREATE TABLE IF NOT EXISTS market_requests (
+      request_id TEXT PRIMARY KEY, actor_id INTEGER NOT NULL, action TEXT NOT NULL, result TEXT NOT NULL, created INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS market_reviews (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, listing_id TEXT NOT NULL, reviewer_id INTEGER NOT NULL, seller_id INTEGER NOT NULL,
+      rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5), created INTEGER NOT NULL,
+      UNIQUE(listing_id, reviewer_id)
+    );
+    CREATE INDEX IF NOT EXISTS market_reviews_seller ON market_reviews(seller_id, created);
   `);
   try { db.exec("ALTER TABLE mgr_wallets ADD COLUMN proof_verified INTEGER NOT NULL DEFAULT 0"); } catch { /* already exists */ }
   db.exec(`
@@ -313,6 +361,11 @@ export function openDb(file = CFG.dbPath) {
     CREATE TABLE IF NOT EXISTS coop_members (player_id INTEGER PRIMARY KEY, coop_id INTEGER NOT NULL, joined INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS alerts (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, player_id INTEGER, kind TEXT NOT NULL, detail TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS redemptions (code TEXT NOT NULL, player_id INTEGER NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (code, player_id));
+    CREATE TABLE IF NOT EXISTS code_attempts (
+      player_id INTEGER PRIMARY KEY, failures INTEGER NOT NULL DEFAULT 0,
+      window_started INTEGER NOT NULL, blocked_until INTEGER NOT NULL DEFAULT 0,
+      updated INTEGER NOT NULL
+    );
   `);
   try { db.exec("ALTER TABLE mgr_ledger ADD COLUMN detail TEXT"); } catch { /* ya existe */ }
   try { db.exec("ALTER TABLE codes ADD COLUMN posted INTEGER NOT NULL DEFAULT 1"); } catch { /* ya existe */ }
@@ -340,18 +393,27 @@ export function openDb(file = CFG.dbPath) {
 
 // ---- Validación de Telegram initData ----
 export function validarTelegram(initData, botToken, maxAgeSec = 86400) {
-  if (!initData || !botToken) return null;
+  if (!initData || !botToken || !Number.isFinite(maxAgeSec) || maxAgeSec <= 0) return null;
   const params = new URLSearchParams(initData);
   const hash = params.get("hash");
-  if (!hash) return null;
+  if (!hash || !/^[a-f0-9]{64}$/i.test(hash)) return null;
+  const authDateRaw = params.get("auth_date");
+  if (!authDateRaw || !/^\d+$/.test(authDateRaw)) return null;
+  const authDate = Number(authDateRaw);
+  const now = Date.now() / 1000;
+  // Rechaza fechas futuras (con 30 s de tolerancia por diferencias de reloj)
+  // y datos demasiado antiguos para limitar la reutilización de initData.
+  if (!Number.isSafeInteger(authDate) || authDate > now + 30 || now - authDate > maxAgeSec) return null;
   params.delete("hash");
-  const texto = [...params.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}=${v}`).join("\n");
+  const texto = [...params.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${k}=${v}`).join("\n");
   const clave = crypto.createHmac("sha256", "WebAppData").update(botToken).digest();
   const firma = crypto.createHmac("sha256", clave).update(texto).digest("hex");
   const a = Buffer.from(firma, "hex"), b = Buffer.from(hash, "hex");
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
-  if (Date.now() / 1000 - Number(params.get("auth_date")) > maxAgeSec) return null;
-  try { return JSON.parse(params.get("user")); } catch { return null; }
+  try {
+    const user = JSON.parse(params.get("user") || "null");
+    return user && Number.isSafeInteger(user.id) && user.id > 0 ? user : null;
+  } catch { return null; }
 }
 
 // ---- Lógica de juego ----
@@ -360,7 +422,6 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   const now = () => (reloj ?? nowReal());
   const lastAd = new Map(); // id jugador -> { crop, qty, ts } del último video con semillas
   const fail = (msg) => { const e = new Error(msg); e.status = 400; throw e; };
-  const codeFails = new Map();   // intentos fallidos de canje por jugador (en memoria)
   const get = (id) => {
     const r = db.prepare("SELECT * FROM players WHERE id=?").get(id);
     if (!r) return r;
@@ -438,7 +499,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     const rot = ["stakear"];
     if (p.animals.some((a) => a.n > 0)) rot.push("alimentar", "recoger");
     if (p.stakes.some((x) => x > 0)) rot.push("cobrar");
-    if (CFG.adsBlockId || CFG.monetagZone) rot.push("video");
+    if (adsProviderStatus().enabledAny) rot.push("video");
     const ks = ["cosechar", "sembrar", rot[d % rot.length]];
     if (rot.length > 1) ks.push(rot[(d + 1) % rot.length]);
     ex.d = d; ex.bc = false;
@@ -498,7 +559,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     const wa = p.extra.wa || (p.extra.wa = []), t = now();
     wa[i] = Math.min(Math.max(t, wa[i] || 0) + hours * HOUR, t + RULES.maxWaterH * HOUR);
     { const lc = p.extra.lc || (p.extra.lc = {}); lc.r = (lc.r || 0) + 1; }
-    const s = p.plots[i]; if (s && s.rem > 0 && !s.x && tiraDoble()) s.x = true;   // regar también puede activar la cosecha doble (dura hasta cosechar)
+    if (p.plots[i] && p.plots[i].rem > 0 && !p.plots[i].x && tiraDoble()) p.plots[i].x = true; // cada riego puede activar X2 una vez por cultivo
   };
   // Producción doble de animales: al alimentar o dar agua, con la misma chance que en las parcelas; dura hasta que se acabe esa comida/agua
   const dobleAni = (a, hasta) => { normAni(a); a.an.forEach((r) => { if (!r.en && tiraDoble()) r.dx = Math.max(r.dx || 0, hasta); }); };   // cada animal hace su propia tirada
@@ -574,8 +635,16 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     db.exec("BEGIN IMMEDIATE");
     try {
       const ya = db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId);
-      if (!ya) { const p = ensure(id); accrue(p); if (fn(p) !== false) { db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now()); } put(p); }
-      db.exec("COMMIT"); return !ya;
+      let aplicado = false;
+      if (!ya) {
+        const p = ensure(id); accrue(p);
+        if (fn(p) !== false) {
+          db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
+          aplicado = true;
+        }
+        put(p);
+      }
+      db.exec("COMMIT"); return aplicado;
     } catch (e) { db.exec("ROLLBACK"); throw e; }
   };
   const eventosPlots = (p) => {
@@ -801,13 +870,20 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     let evs;
     if (reloj !== null) evs = db.prepare("SELECT type,params FROM events WHERE status IN ('active','ended') AND ends-dur<=? AND ends>=? ORDER BY id ASC").all(reloj, reloj);
     else { evSync(); evs = db.prepare("SELECT type,params FROM events WHERE status='active' ORDER BY id ASC").all(); }
+    // Los efectos se ACUMULAN (clima + eventos): se ordenan de menor a mayor beneficio y se combinan multiplicando.
+    // Ej.: ventoso (x1,1) + crecimiento x2 = x2,2. Los descuentos y chances se combinan como 1-(1-a)(1-b); el descuento máximo es 90 %.
+    const F = { rew: [], grow: [], ani: [], vid: [], dbl: [], wdisc: [], sdisc: [], rdisc: [] };
     for (const e of evs) {
       const q = JSON.parse(e.params || "{}");
-      if (e.type === "cosecha_x") m.rew = q.mult; else if (e.type === "crecimiento") m.grow = q.mult; else if (e.type === "dobles") m.dbl = q.pct / 100;
-      else if (e.type === "agua_desc") m.wdisc = q.pct / 100; else if (e.type === "semillas_desc") m.sdisc = q.pct / 100; else if (e.type === "remedios_desc") m.rdisc = q.pct / 100;
-      else if (e.type === "animales_x") m.ani = q.mult; else if (e.type === "videos_x") m.vid = q.mult;
+      if (e.type === "cosecha_x") F.rew.push(q.mult); else if (e.type === "crecimiento") F.grow.push(q.mult); else if (e.type === "dobles") F.dbl.push(q.pct / 100);
+      else if (e.type === "agua_desc") F.wdisc.push(q.pct / 100); else if (e.type === "semillas_desc") F.sdisc.push(q.pct / 100); else if (e.type === "remedios_desc") F.rdisc.push(q.pct / 100);
+      else if (e.type === "animales_x") F.ani.push(q.mult); else if (e.type === "videos_x") F.vid.push(q.mult);
     }
-    if (RULES.weather) { const W = climaEn(now()); if (W.wdisc) m.wdisc = Math.max(m.wdisc, W.wdisc); if (W.grow) m.grow = Math.max(m.grow, W.grow); if (W.dbl) m.dbl = Math.max(m.dbl, W.dbl); }
+    if (RULES.weather) { const W = climaEn(now()); if (W.wdisc) F.wdisc.push(W.wdisc); if (W.grow) F.grow.push(W.grow); if (W.dbl) F.dbl.push(W.dbl); }
+    const asc = (l) => l.slice().sort((x, y) => x - y);
+    for (const k of ["rew", "grow", "ani", "vid"]) m[k] = asc(F[k]).reduce((x, f) => x * f, 1);
+    for (const k of ["dbl", "wdisc", "sdisc", "rdisc"]) m[k] = 1 - asc(F[k]).reduce((x, f) => x * (1 - f), 1);
+    for (const k of ["wdisc", "sdisc", "rdisc"]) m[k] = Math.min(0.9, m[k]);
     return m;
   };
   const pago = (s) => Math.round(CROPS[s.c].reward * (s.x ? 2 : 1) * mods().rew);
@@ -865,7 +941,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       stakes: p.stakes, earned: p.earned.map(r4), stakeT: p.stake_t, collects: p.collects, stakeCd: CFG.stakeCooldownH * HOUR,
       animals: p.animals.map((a) => ({ n: a.n, fu: a.fu, pt: a.pt, st: r4(a.st), wa: a.wa || 0, sick: enfermos(a), die: (a.an || []).filter((r) => r.en).reduce((m, r) => Math.min(m, r.en + RULES.sickDieH * HOUR), Infinity) === Infinity ? 0 : (a.an || []).filter((r) => r.en).reduce((m, r) => Math.min(m, r.en + RULES.sickDieH * HOUR), Infinity), dbl: (a.an || []).filter((r) => r.dx && r.dx > now() && !r.en).length, an: (a.an || []).map((r) => ({ en: r.en || 0, dx: r.dx && r.dx > now() ? r.dx : 0 })) })), stock: p.animals.map((_, i) => Math.floor(((p.extra.pr || [])[i] || 0) + 1e-9)), remedios: p.extra.rm || 0, animalDefs: ANIMALS, maxFeedH: MAX_FEED_H,
       lastAd: la && now() - la.ts < 10 * 60e3 ? la : null,
-      ads: { enabled: !!CFG.adsBlockId, enabledAny: !!(CFG.adsBlockId || CFG.monetagZone), blockId: CFG.adsBlockId, monetag: CFG.monetagZone ? { zone: CFG.monetagZone, sdk: CFG.monetagSdk, left: am.left, leftHour: am.leftHour, leftDay: am.leftDay, cooldown: am.cool } : null, adsgram: !!CFG.adsBlockId, reward: Math.round(CFG.adReward * mods().vid), accelMin: CFG.adAccelMin, left: a.left, leftHour: a.leftHour, leftDay: a.leftDay, cooldown: a.cool },
+      ads: { enabled: adsProviderStatus().adsgram, enabledAny: adsProviderStatus().enabledAny, blockId: adsProviderStatus().adsgram ? CFG.adsBlockId : "", monetag: adsProviderStatus().monetag ? { zone: CFG.monetagZone, sdk: CFG.monetagSdk, left: am.left, leftHour: am.leftHour, leftDay: am.leftDay, cooldown: am.cool } : null, adsgram: adsProviderStatus().adsgram, reward: Math.round(CFG.adReward * mods().vid), baseReward: CFG.adReward, accelMin: CFG.adAccelMin, left: a.left, leftHour: a.leftHour, leftDay: a.leftDay, cooldown: a.cool },
       accel: { stars: CFG.accelStars, hours: RULES.accelHours },
       avisos: !p.extra.noav, aguas: p.extra.ag || 0, ...extraView(p), themes: { defs: THEMES, owned: ["pradera", ...(p.extra.th || [])], active: THEMES.some((t) => t.id === p.extra.ta) ? p.extra.ta : "pradera" }, farmer: fmView(p),
       daily: dailyView(p),
@@ -885,6 +961,18 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (name && name !== p.name && !admin) p.name = name;
       granjeroTrabaja(p); accrue(p); roll(p); fmLimpiar(p); fn(p); pedidosSemana(p); p.extra.nl = now(); put(p); db.exec("COMMIT"); return view(p); }
     catch (e) { db.exec("ROLLBACK"); throw e; }
+  };
+  const marketTake=(p,type,aid,qty)=>{
+    if(type==="harv"){if(p.harv<qty)fail("No tenés suficiente 🌾 para esta operación");p.harv-=qty;}
+    else if(type==="seed"){if(Math.floor(p.seeds[aid]+1e-9)<qty)fail("No tenés suficientes semillas");p.seeds[aid]-=qty;}
+    else if(type==="product"){const pr=p.extra.pr||(p.extra.pr=ANIMALS.map(()=>0));if(Math.floor((pr[aid]||0)+1e-9)<qty)fail("No tenés suficientes productos en stock");pr[aid]-=qty;}
+    else fail("Recurso no permitido");
+  };
+  const marketGive=(p,type,aid,qty)=>{
+    if(type==="harv")p.harv+=qty;
+    else if(type==="seed")p.seeds[aid]+=qty;
+    else if(type==="product"){const pr=p.extra.pr||(p.extra.pr=ANIMALS.map(()=>0));pr[aid]=(pr[aid]||0)+qty;}
+    else fail("Recurso no permitido");
   };
   const crop = (c) => { if (!Number.isInteger(c) || c < 0 || c >= N) fail("Planta inválida"); return CROPS[c]; };
   return {
@@ -1063,15 +1151,17 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       db.exec("BEGIN IMMEDIATE");
       try {
         const ya = db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId);
-        if (!ya && RULES.farmer.plans[days]) {
-          db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
+        let aplicado = false;
+        if (!ya && Number.isInteger(stars) && RULES.farmer.plans[days] === stars) {
           const p = ensure(id); granjeroTrabaja(p); accrue(p);
           const f = p.extra.fm || (p.extra.fm = fmNuevo(now()));
           if (f.until <= now()) { f.until = now(); f.lt = now(); } // si estaba vencido, arranca desde hoy
           f.until += days * 24 * HOUR; f.tr = true;
           put(p);
+          db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
+          aplicado = true;
         }
-        db.exec("COMMIT"); return !ya;
+        db.exec("COMMIT"); return aplicado;
       } catch (e) { db.exec("ROLLBACK"); throw e; }
     },
     // Tienda de agua: se compra al stock (aguas de 12 h; la de 24 h son 2) y después se usa al regar
@@ -1087,11 +1177,17 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       db.exec("BEGIN IMMEDIATE");
       try {
         const ya = db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId);
-        if (!ya && RULES.water[hours]) {
+        let aplicado = false;
+        // Validar de nuevo al acreditar: cubre facturas cuyo estado/precio cambió tras el pre-checkout.
+        if (!ya && RULES.water[hours] && Number.isInteger(units) && units >= 1 && units <= 100 &&
+            Number.isInteger(stars) && stars === aguaStars(units)) {
+          const p = ensure(id); accrue(p);
+          p.extra.ag = (p.extra.ag || 0) + units;
+          put(p);
           db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
-          const p = ensure(id); accrue(p); p.extra.ag = (p.extra.ag || 0) + units; put(p);
+          aplicado = true;
         }
-        db.exec("COMMIT"); return !ya;
+        db.exec("COMMIT"); return aplicado;
       } catch (e) { db.exec("ROLLBACK"); throw e; }
     },
     // Cantidad de parcelas que se pueden regar ahora (0 = nada para regar)
@@ -1106,15 +1202,25 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       db.exec("BEGIN IMMEDIATE");
       try {
         const ya = db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId);
-        if (!ya && RULES.water[hours]) {
-          db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
-          const p = ensure(id); accrue(p);
-          const n = Math.max(1, Math.floor(stars / RULES.water[hours].stars));
-          const lista = plot === "todas" ? sinAgua(p).slice(0, n) : creciendo(p.plots[plot]) ? [plot] : [];
-          for (const i of lista) regarUna(p, i, hours);
-          put(p);
+        let aplicado = false;
+        const tarifa = RULES.water[hours]?.stars;
+        if (!ya && Number.isInteger(stars) && tarifa > 0) {
+          const n = stars / tarifa;
+          if (Number.isInteger(n) && n >= 1) {
+            const p = ensure(id); accrue(p);
+            const lista = plot === "todas"
+              ? sinAgua(p).slice(0, n)
+              : (n === 1 && Number.isInteger(plot) && creciendo(p.plots[plot]) &&
+                Math.max(0, aguaHasta(p, plot) - now()) + hours * HOUR <= RULES.maxWaterH * HOUR + 1 ? [plot] : []);
+            if (lista.length === n) {
+              for (const i of lista) regarUna(p, i, hours);
+              db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
+              aplicado = true;
+            }
+            put(p);
+          }
         }
-        db.exec("COMMIT"); return !ya;
+        db.exec("COMMIT"); return aplicado;
       } catch (e) { db.exec("ROLLBACK"); throw e; }
     },
     // ---- Video con recompensa ----
@@ -1129,7 +1235,13 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     }),
     // Entrega la recompensa: "semillas" (AD_REWARD de una planta al azar) o "acelerar" (-AD_ACCEL_MINUTES a una parcela)
     ultimoProveedor: (id) => { const p = get(id); return (p && p.extra.vp) || ""; },
-    acreditarAnuncio: (id, name, { tipo, plot, prov } = {}) => act(id, name, (p) => {
+    acreditarAnuncio: (id, name, { tipo, plot, prov, ticketId } = {}) => act(id, name, (p) => {
+      if (!ticketId) fail("Ticket de anuncio inválido");
+      const claimSql = prov === "monetag"
+        ? "UPDATE ad_tickets SET status='claimed' WHERE ticket_id=? AND player_id=? AND prov=? AND status IN ('pending','expired') AND expires>=?"
+        : "UPDATE ad_tickets SET status='claimed' WHERE ticket_id=? AND player_id=? AND prov=? AND status='pending' AND expires>=?";
+      const claim = db.prepare(claimSql).run(ticketId, id, prov, now());
+      if (claim.changes !== 1) fail("El ticket del anuncio ya fue utilizado o venció");
       adCheck(id, prov);
       if (prov) p.extra.vp = prov;   // para alternar Adsgram / Monetag
       if (tipo === "semillas") {
@@ -1278,7 +1390,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     }); return { ...v, premio }; },
     // ---- Adornos y pack de bienvenida (Stars) ----
     puedeAdorno: (id, did) => { const p = get(id); return !!DECOR.find((x) => x.id === did) && !((p && p.extra.dc) || []).includes(did); },
-    acreditarAdorno: (id, chargeId, stars, did) => { const d = DECOR.find((x) => x.id === did); if (!d || stars !== d.stars) return false; return pagoUnico(id, chargeId, stars, (p) => { const dc = p.extra.dc || (p.extra.dc = []); if (!dc.includes(did)) dc.push(did); }); },
+    acreditarAdorno: (id, chargeId, stars, did) => { const d = DECOR.find((x) => x.id === did); if (!d || stars !== d.stars) return false; return pagoUnico(id, chargeId, stars, (p) => { const dc = p.extra.dc || (p.extra.dc = []); if (dc.includes(did)) return false; dc.push(did); }); },
     puedeBienvenida: (id) => { const p = get(id); return !(p && p.extra.wp); },
     acreditarBienvenida: (id, chargeId, stars) => stars === WELCOME.stars && pagoUnico(id, chargeId, stars, (p) => { if (p.extra.wp) return false; p.extra.wp = 1; darPremio(p, WELCOME); }),
     adminAlertas: () => db.prepare("SELECT a.id, a.ts, a.player_id, a.kind, a.detail, p.name FROM alerts a LEFT JOIN players p ON p.id=a.player_id ORDER BY a.id DESC LIMIT 50").all(),
@@ -1299,8 +1411,9 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     // rewards: { harv, crop, qty, aguas, remedios, parcelas } · cada jugador lo canjea una vez · max_uses = canjes totales · ends = vencimiento (0 = sin vencer)
     canjear: (id, name, { code } = {}) => {
       code = String(code || "").trim().toUpperCase();
-      const ft = codeFails.get(id) || { n: 0, t: 0 }, t0 = Date.now();
-      if (ft.n >= 5 && t0 - ft.t < 10 * 60e3) fail("Demasiados intentos fallidos. Probá de nuevo en unos minutos");
+      const t0 = Date.now();
+      const intentos = db.prepare("SELECT failures,window_started,blocked_until FROM code_attempts WHERE player_id=?").get(id);
+      if (intentos?.blocked_until > t0) fail("Demasiados intentos fallidos. Probá de nuevo en unos minutos");
       let premio = "";
       try {
         const v = act(id, name, (p) => {
@@ -1327,12 +1440,21 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
           db.prepare("UPDATE codes SET used=used+1 WHERE code=?").run(code);
           premio = det.join(" · ");
         });
-        codeFails.delete(id);
+        db.prepare("DELETE FROM code_attempts WHERE player_id=?").run(id);
         return { ...v, premio };
       } catch (e) {
         if (e.status === 400) {
-          const n = (t0 - ft.t < 10 * 60e3 ? ft.n : 0) + 1; codeFails.set(id, { n, t: t0 });
-          if (n === 5) alerta(id, "códigos", "5 intentos fallidos de canje seguidos");
+          const actual = db.prepare("SELECT failures,window_started FROM code_attempts WHERE player_id=?").get(id);
+          const dentroVentana = actual && t0 - actual.window_started < 10 * 60e3;
+          const failures = (dentroVentana ? actual.failures : 0) + 1;
+          const windowStarted = dentroVentana ? actual.window_started : t0;
+          const blockedUntil = failures >= 5 ? t0 + 10 * 60e3 : 0;
+          db.prepare(`INSERT INTO code_attempts(player_id,failures,window_started,blocked_until,updated)
+            VALUES(?,?,?,?,?) ON CONFLICT(player_id) DO UPDATE SET
+            failures=excluded.failures,window_started=excluded.window_started,
+            blocked_until=excluded.blocked_until,updated=excluded.updated`)
+            .run(id, failures, windowStarted, blockedUntil, t0);
+          if (failures === 5) alerta(id, "códigos", "5 intentos fallidos de canje seguidos");
           if (/máximo de \d+ códigos/.test(e.message)) alerta(id, "límite", e.message);
         }
         throw e;
@@ -1403,7 +1525,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         economia: { cosecha: Math.round(todos.reduce((a, r) => a + r.harv, 0)), semillas: Math.round(semillas), stakeadoEnCosecha: Math.round(stakeado), animales },
         stars: { pagos: q("SELECT COUNT(*) n FROM payments").n, total: q("SELECT COALESCE(SUM(stars),0) n FROM payments").n,
           total24h: q("SELECT COALESCE(SUM(stars),0) n FROM payments WHERE created>?", t - 24 * HOUR).n, total7d: q("SELECT COALESCE(SUM(stars),0) n FROM payments WHERE created>?", t - 7 * 24 * HOUR).n },
-        videos: { total: q("SELECT COUNT(*) n FROM ad_log").n, h24: q("SELECT COUNT(*) n FROM ad_log WHERE ts>?", t - 24 * HOUR).n, configurado: !!(CFG.adsBlockId || CFG.monetagZone), adsgram: !!CFG.adsBlockId, monetag: !!CFG.monetagZone },
+        videos: { total: q("SELECT COUNT(*) n FROM ad_log").n, h24: q("SELECT COUNT(*) n FROM ad_log WHERE ts>?", t - 24 * HOUR).n, configurado: adsProviderStatus().enabledAny, adsgram: adsProviderStatus().adsgram, monetag: adsProviderStatus().monetag },
         mgr: { asignado: Number(q("SELECT value FROM mgr_meta WHERE key='allocated_total'")?.value || 0), walletsPendientes: q("SELECT COUNT(*) n FROM mgr_wallets WHERE status='pending'").n, retirosPendientes: q("SELECT COUNT(*) n FROM mgr_withdrawals WHERE status='pending'").n },
       };
     },
@@ -1411,6 +1533,78 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       const t = String(texto).trim().slice(0, 40), like = `%${t}%`;
       return db.prepare("SELECT id,name,harv,stake_t,created,banned,mgr_balance FROM players WHERE ?='' OR CAST(id AS TEXT) LIKE ? OR name LIKE ? ORDER BY stake_t DESC LIMIT 30").all(t, like, like)
         .map((r) => ({ id: r.id, name: r.name, harv: Math.floor(r.harv), activo: r.stake_t, creado: r.created, suspendido: !!r.banned, mgr: r.mgr_balance }));
+    },
+    adminCompensaciones: () => db.prepare(`
+      SELECT r.charge_id,r.player_id,r.stars,r.created,r.detail,r.invoice_payload,p.name
+      FROM payment_refunds r LEFT JOIN players p ON p.id=r.player_id
+      LEFT JOIN payment_compensations c ON c.charge_id=r.charge_id
+      WHERE r.status='failed' AND c.charge_id IS NULL
+      ORDER BY r.created ASC LIMIT 100
+    `).all(),
+    adminCompensar: (chargeId) => {
+      chargeId = String(chargeId || "").trim();
+      if (!chargeId || chargeId.length > 200) fail("Identificador de pago inválido");
+      const refund = db.prepare("SELECT * FROM payment_refunds WHERE charge_id=? AND status='failed'").get(chargeId);
+      if (!refund) fail("No existe un reembolso fallido pendiente para ese pago");
+      if (!get(refund.player_id)) fail("El jugador asociado al pago ya no existe");
+      if (db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId)) fail("Este pago ya figura acreditado");
+      if (db.prepare("SELECT 1 FROM payment_compensations WHERE charge_id=?").get(chargeId)) fail("Este pago ya fue compensado");
+      const payload = String(refund.invoice_payload || "");
+      let benefit = "";
+      act(refund.player_id, "", (p) => {
+        let x;
+        if ((x=/^sem:(\d+)(?::(\d+))?$/.exec(payload))) {
+          const c=Number(x[1]), q=x[2]?Number(x[2]):RULES.packSize;
+          if (!Number.isInteger(c)||c<0||c>=N||!Number.isInteger(q)||q<1||q>1000) fail("Factura de semillas no reconocida");
+          p.seeds[c]+=q; benefit=`${q} semillas de ${CROPS[c].name}`;
+        } else if (payload==="semillas10") {
+          p.seeds[0]+=RULES.packSize; benefit=`${RULES.packSize} semillas de ${CROPS[0].name}`;
+        } else if ((x=/^rmd:(\d+)$/.exec(payload))) {
+          const q=Number(x[1]); if(!Number.isInteger(q)||q<1||q>100) fail("Cantidad de remedios inválida");
+          p.extra.rm=(p.extra.rm||0)+q; benefit=`${q} remedios`;
+        } else if ((x=/^grj:(\d+)$/.exec(payload))) {
+          const days=Number(x[1]); if(!RULES.farmer.plans[days]) fail("Plan de granjero no reconocido");
+          const f=p.extra.fm||(p.extra.fm=fmNuevo(now())); if(f.until<=now()){f.until=now();f.lt=now();}
+          f.until+=days*24*HOUR; f.tr=true; benefit=`Granjero premium ${days} días`;
+        } else if ((x=/^agu:(12|24)$/.exec(payload))) {
+          const units=Number(x[1])/12; p.extra.ag=(p.extra.ag||0)+units; benefit=`${units} agua(s)`;
+        } else if ((x=/^agq:(\d+)$/.exec(payload))) {
+          const units=Number(x[1]); if(!Number.isInteger(units)||units<1||units>100) fail("Cantidad de agua inválida");
+          p.extra.ag=(p.extra.ag||0)+units; benefit=`${units} agua(s)`;
+        } else if ((x=/^rie:(12|24):(\d+|todas)$/.exec(payload))) {
+          const units=refund.stars/RULES.water[Number(x[1])].stars;
+          if(!Number.isInteger(units)||units<1||units>25) fail("Cantidad de riego no válida");
+          p.extra.ag=(p.extra.ag||0)+units; benefit=`${units} agua(s) equivalentes al riego pagado`;
+        } else if ((x=/^ria:(12|24):(\d+)$/.exec(payload))) {
+          const animal=Number(x[2]), units=Number(x[1])/12; if(!ANIMALS[animal]) fail("Animal de riego no reconocido");
+          p.extra.ag=(p.extra.ag||0)+units; benefit=`${units} agua(s) para animales (stock)`;
+        } else if ((x=/^ani:(\d+)(?::(\d+))?$/.exec(payload))) {
+          const animal=Number(x[1]), qty=x[2]?Number(x[2]):1, d=ANIMALS[animal];
+          if(!d?.stars||!Number.isInteger(qty)||qty<1||qty>100||p.animals[animal].n+qty>d.max) fail("No se puede entregar esa cantidad de animales");
+          for(let i=0;i<qty;i++) sumarAnimal(p.animals[animal]);
+          benefit=`${qty} × ${d.name}`;
+        } else if ((x=/^adn:([a-z]+)$/.exec(payload))) {
+          const d=DECOR.find(v=>v.id===x[1]); if(!d) fail("Adorno no reconocido");
+          const owned=p.extra.dc||(p.extra.dc=[]); if(owned.includes(d.id)) fail("El jugador ya posee este adorno");
+          owned.push(d.id); benefit=`Adorno: ${d.name}`;
+        } else if (payload==="wel") {
+          if(p.extra.wp) fail("El pack de bienvenida ya figura como entregado");
+          if(p.plots.length+WELCOME.parcelas>RULES.maxPlots) fail("No hay espacio para la parcela del pack de bienvenida");
+          p.extra.wp=1; darPremio(p,WELCOME); benefit="Pack de bienvenida completo";
+        } else if ((x=/^acel:(\d+)$/.exec(payload))) {
+          const plot=Number(x[1]); stepPlots(p); const cropPlot=p.plots[plot];
+          if(!Number.isInteger(plot)||!creciendo(cropPlot)) fail("La parcela ya no admite la aceleración; requiere revisión");
+          cropPlot.rem=Math.max(0,cropPlot.rem-RULES.accelHours*HOUR);
+          benefit=`Aceleración de parcela ${plot+1}`;
+        } else {
+          fail("Tipo de factura no compatible con compensación automática; requiere revisión");
+        }
+        db.prepare("INSERT INTO payment_compensations(charge_id,player_id,invoice_payload,stars,benefit,admin_label,created) VALUES(?,?,?,?,?,?,?)")
+          .run(chargeId,refund.player_id,payload,refund.stars,benefit,"administrador",now());
+        db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)")
+          .run(now(),"compensación Stars",refund.player_id,`Pago ${chargeId} · ${refund.stars} ⭐ · ${benefit} · administrador`);
+      }, true);
+      return {ok:true,playerId:refund.player_id,chargeId,benefit};
     },
     adminJugador: (id) => {
       const p = get(id); if (!p) return null;
@@ -1512,11 +1706,14 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       try {
         const ya = db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId);
         let aplicado = false;
-        if (!ya) {
-          db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
-          const p = get(id); if (p) stepPlots(p);
-          const s = p && p.plots[plot];
-          if (creciendo(s)) { s.rem = Math.max(0, s.rem - RULES.accelHours * HOUR); put(p); aplicado = true; }
+        if (!ya && stars === CFG.accelStars) {
+          const p = get(id); if (p) accrue(p);
+          const s = p && Number.isInteger(plot) ? p.plots[plot] : null;
+          if (creciendo(s)) {
+            s.rem = Math.max(0, s.rem - RULES.accelHours * HOUR);
+            db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
+            put(p); aplicado = true;
+          }
         }
         db.exec("COMMIT"); return aplicado;
       } catch (e) { db.exec("ROLLBACK"); throw e; }
@@ -1571,13 +1768,20 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       db.exec("BEGIN IMMEDIATE");
       try {
         const ya = db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId);
-        if (!ya && RULES.water[hours] && ANIMALS[animal]) {
-          db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
-          const p = ensure(id); accrue(p); const a = p.animals[animal];
-          if (a.n > 0) { a.wa = Math.min(Math.max(now(), a.wa || 0) + hours * HOUR, now() + RULES.maxWaterH * HOUR); dobleAni(a, a.wa); }
-          put(p);
+        let aplicado = false;
+        const tarifa = RULES.water[hours]?.stars;
+        const p = !ya && Number.isInteger(stars) && stars === tarifa && ANIMALS[animal] ? get(id) : null;
+        if (p) {
+          accrue(p);
+          const a = p.animals[animal];
+          if (a.n > 0 && Math.max(0, (a.wa || 0) - now()) + hours * HOUR <= RULES.maxWaterH * HOUR + 1) {
+            a.wa = Math.min(Math.max(now(), a.wa || 0) + hours * HOUR, now() + RULES.maxWaterH * HOUR);
+            dobleAni(a, a.wa);
+            db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
+            put(p); aplicado = true;
+          }
         }
-        db.exec("COMMIT"); return !ya;
+        db.exec("COMMIT"); return aplicado;
       } catch (e) { db.exec("ROLLBACK"); throw e; }
     },
     // ---- Enfermedades y remedios ----
@@ -1608,11 +1812,14 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       db.exec("BEGIN IMMEDIATE");
       try {
         const ya = db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId);
-        if (!ya && Number.isInteger(qty) && qty >= 1 && qty <= 100) {
-          db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
+        let aplicado = false;
+        if (!ya && Number.isInteger(qty) && qty >= 1 && qty <= 100 &&
+            Number.isInteger(stars) && stars === remStars(qty)) {
           const p = ensure(id); accrue(p); p.extra.rm = (p.extra.rm || 0) + qty; put(p);
+          db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
+          aplicado = true;
         }
-        db.exec("COMMIT"); return !ya;
+        db.exec("COMMIT"); return aplicado;
       } catch (e) { db.exec("ROLLBACK"); throw e; }
     },
     // Recoger: lo producido pasa al stock de productos (huevos, lana...). Desde el stock se vende por 🌾 o se entrega a un pedido (+10%)
@@ -1653,29 +1860,155 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       db.exec("BEGIN IMMEDIATE");
       try {
         const ya = db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId);
-        if (!ya) {
-          db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
+        let aplicado = false;
+        const d = ANIMALS[animal];
+        if (!ya && d?.stars && Number.isInteger(qty) && qty >= 1 && stars === d.stars * qty) {
           const p = ensure(id); accrue(p);
-          if (ANIMALS[animal]?.stars) for (let k = 0; k < qty && p.animals[animal].n < ANIMALS[animal].max; k++) sumarAnimal(p.animals[animal]);
-          put(p);
+          const a = p.animals[animal];
+          if (a.n + qty <= d.max) {
+            for (let k = 0; k < qty; k++) sumarAnimal(a);
+            db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
+            put(p); aplicado = true;
+          }
         }
-        db.exec("COMMIT"); return !ya;
+        db.exec("COMMIT"); return aplicado;
       } catch (e) { db.exec("ROLLBACK"); throw e; }
     },
     // Pago confirmado por Telegram → acredita un pack de semillas de la planta elegida, una sola vez
     acreditarPago: (id, chargeId, stars, c = 0, qty = RULES.packSize) => {
       db.exec("BEGIN IMMEDIATE");
       try {
-        if (!Number.isInteger(c) || c < 0 || c >= N) c = 0;
-        if (!Number.isInteger(qty) || qty < 1 || qty > 1000) qty = RULES.packSize;
         const ya = db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId);
-        if (!ya) {
-          db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
+        let aplicado = false;
+        if (!ya && Number.isInteger(c) && c >= 0 && c < N && Number.isInteger(qty) && qty >= 1 && qty <= 1000 &&
+            Number.isInteger(stars) && stars === starsSemillas(c, qty)) {
           const p = ensure(id); accrue(p); p.seeds[c] += qty; put(p);
+          db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
+          aplicado = true;
         }
-        db.exec("COMMIT"); return !ya;
+        db.exec("COMMIT"); return aplicado;
       } catch (e) { db.exec("ROLLBACK"); throw e; }
     },
+
+    // ---- Mercado entre jugadores: solo cosecha, semillas y productos animales; MGR/TON no participan ----
+    mercadoEstado: (id) => {
+      const t=now(); db.exec("BEGIN IMMEDIATE");
+      try {
+        const vencidas=db.prepare("SELECT * FROM market_listings WHERE status='active' AND expires<=?").all(t);
+        for(const l of vencidas){const seller=get(l.seller_id);if(seller){marketGive(seller,l.item_type,l.item_id,l.qty_left);put(seller);}
+          db.prepare("UPDATE market_listings SET status='expired',updated=? WHERE id=? AND status='active'").run(t,l.id);
+          db.prepare("INSERT INTO market_ledger(listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created) VALUES(?,?,?,'expired',?,?,?,?,?,?,0,?)")
+            .run(l.id,l.seller_id,l.seller_id,l.item_type,l.item_id,l.qty_left,l.pay_type,l.pay_id,0,t);}
+        db.exec("COMMIT");
+      }catch(e){db.exec("ROLLBACK");throw e;}
+      const rows=db.prepare(`SELECT l.*,p.name seller_name,
+        COALESCE((SELECT ROUND(AVG(r.rating),1) FROM market_reviews r WHERE r.seller_id=l.seller_id),0) seller_rating,
+        (SELECT COUNT(*) FROM market_reviews r WHERE r.seller_id=l.seller_id) seller_reviews,
+        (SELECT COUNT(*) FROM market_ledger m WHERE m.counterparty_id=l.seller_id AND m.kind='purchase') seller_sales
+        FROM market_listings l JOIN players p ON p.id=l.seller_id
+        WHERE l.status='active' AND l.expires>? ORDER BY l.created DESC LIMIT 100`).all(t);
+      const label=(type,aid)=>type==="harv"?{name:"Cosecha",icon:"🌾"}:type==="seed"?{name:CROPS[aid]?.name||"Semilla",icon:"🌱"}:{name:ANIMALS[aid]?.product||"Producto",icon:ANIMALS[aid]?.icon||"📦"};
+      const listings=rows.map(l=>({id:l.id,seller:(l.seller_name||"Granjero").slice(0,24),mine:l.seller_id===id,itemType:l.item_type,itemId:l.item_id,item:label(l.item_type,l.item_id),qty:l.qty_left,payType:l.pay_type,payId:l.pay_id,payment:label(l.pay_type,l.pay_id),unitPrice:l.unit_price,created:l.created,expires:l.expires,sellerRating:Number(l.seller_rating)||0,sellerReviews:l.seller_reviews,sellerSales:l.seller_sales}));
+      const own=db.prepare("SELECT COUNT(*) n FROM market_listings WHERE seller_id=? AND status='active' AND expires>?").get(id,t).n;
+      const purchases=db.prepare(`SELECT m.listing_id,m.item_type,m.item_id,m.item_qty,m.pay_type,m.pay_id,m.pay_qty,m.created,
+        p.name seller,(SELECT r.rating FROM market_reviews r WHERE r.listing_id=m.listing_id AND r.reviewer_id=m.actor_id) rating
+        FROM market_ledger m JOIN players p ON p.id=m.counterparty_id
+        WHERE m.kind='purchase' AND m.actor_id=? ORDER BY m.created DESC LIMIT 30`).all(id).map(x=>({...x,seller:(x.seller||"Granjero").slice(0,24)}));
+      return {listings,purchases,activeOwn:own,limits:{active:10,perListing:1000000,expiresHours:72,feePercent:2},serverNow:t};
+    },
+    mercadoPublicar: (id,name,{requestId,itemType,itemId=0,qty,payType,payId=0,unitPrice}) => {
+      requestId=String(requestId||"");if(requestId.length<16||requestId.length>100)fail("Solicitud inválida. Volvé a intentar");
+      db.exec("BEGIN IMMEDIATE");
+      try{
+        const prev=db.prepare("SELECT actor_id,action,result FROM market_requests WHERE request_id=?").get(requestId);
+        if(prev){if(prev.actor_id!==id||prev.action!=="publish")fail("Identificador de solicitud ya utilizado");const out=JSON.parse(prev.result);db.exec("COMMIT");return out;}
+        const allowed=t=>["harv","seed","product"].includes(t);
+        if(!allowed(itemType)||!allowed(payType))fail("Tipo de recurso no permitido");
+        if(itemType==="seed"&&(!Number.isInteger(itemId)||itemId<0||itemId>=N))fail("Semilla inválida");
+        if(itemType==="product"&&(!Number.isInteger(itemId)||!ANIMALS[itemId]))fail("Producto inválido");
+        if(payType==="seed"&&(!Number.isInteger(payId)||payId<0||payId>=N)||payType==="product"&&(!Number.isInteger(payId)||!ANIMALS[payId]))fail("Recurso de pago inválido");
+        if(itemType==="harv")itemId=0;if(payType==="harv")payId=0;
+        if(itemType===payType&&itemId===payId)fail("No podés ofrecer y cobrar el mismo recurso");
+        if(!Number.isSafeInteger(qty)||qty<1||qty>1000000||!Number.isSafeInteger(unitPrice)||unitPrice<1||unitPrice>1000000000)fail("Cantidad o precio inválido");
+        const p=ensure(id,name);if(p.banned)fail("Tu cuenta está suspendida");
+        granjeroTrabaja(p);accrue(p);roll(p);fmLimpiar(p);pedidosSemana(p);
+        const n=db.prepare("SELECT COUNT(*) n FROM market_listings WHERE seller_id=? AND status='active' AND expires>?").get(id,now()).n;
+        if(n>=10)fail("Ya tenés 10 ofertas activas. Cancelá una antes de publicar");
+        const recent=db.prepare("SELECT COUNT(*) n FROM market_listings WHERE seller_id=? AND created>?").get(id,now()-10*60e3).n;
+        if(recent>=5)fail("Límite de publicaciones: esperá unos minutos");
+        marketTake(p,itemType,itemId,qty);put(p);
+        const listingId=crypto.randomUUID(),t=now(),expires=t+72*HOUR;
+        db.prepare("INSERT INTO market_listings(id,seller_id,item_type,item_id,qty_total,qty_left,pay_type,pay_id,unit_price,status,created,expires,updated) VALUES(?,?,?,?,?,?,?, ?,?,'active',?,?,?)")
+          .run(listingId,id,itemType,itemId,qty,qty,payType,payId,unitPrice,t,expires,t);
+        db.prepare("INSERT INTO market_ledger(listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created) VALUES(?,?,?,'published',?,?,?,?,?,?,0,?)")
+          .run(listingId,id,id,itemType,itemId,qty,payType,payId,0,t);
+        const out={ok:true,listingId};db.prepare("INSERT INTO market_requests(request_id,actor_id,action,result,created) VALUES(?,?, 'publish',?,?)").run(requestId,id,JSON.stringify(out),t);
+        db.exec("COMMIT");return out;
+      }catch(e){db.exec("ROLLBACK");throw e;}
+    },
+    mercadoComprar: (id,name,{requestId,listingId,qty}) => {
+      requestId=String(requestId||"");if(requestId.length<16||requestId.length>100)fail("Solicitud inválida. Volvé a intentar");
+      db.exec("BEGIN IMMEDIATE");
+      try{
+        const prev=db.prepare("SELECT actor_id,action,result FROM market_requests WHERE request_id=?").get(requestId);
+        if(prev){if(prev.actor_id!==id||prev.action!=="buy")fail("Identificador de solicitud ya utilizado");const out=JSON.parse(prev.result);db.exec("COMMIT");return out;}
+        if(typeof listingId!=="string"||listingId.length>100||!Number.isSafeInteger(qty)||qty<1||qty>1000000)fail("Compra inválida");
+        const l=db.prepare("SELECT * FROM market_listings WHERE id=? AND status='active' AND expires>?").get(listingId,now());
+        if(!l)fail("La oferta ya no está disponible");if(l.seller_id===id)fail("No podés comprar tu propia oferta");if(qty>l.qty_left)fail("La cantidad disponible cambió. Actualizá el mercado");
+        const buyer=ensure(id,name),seller=get(l.seller_id);if(!seller)fail("El vendedor ya no existe");if(buyer.banned||seller.banned)fail("Una de las cuentas no puede operar en el mercado");
+        for(const p of [buyer,seller]){granjeroTrabaja(p);accrue(p);roll(p);fmLimpiar(p);pedidosSemana(p);}
+        const total=qty*l.unit_price;if(!Number.isSafeInteger(total)||total>1e12)fail("El total de la compra supera el límite");
+        marketTake(buyer,l.pay_type,l.pay_id,total);marketGive(buyer,l.item_type,l.item_id,qty);
+        const fee=Math.floor(total*0.02),net=total-fee;if(net>0)marketGive(seller,l.pay_type,l.pay_id,net);
+        put(buyer);put(seller);
+        const left=l.qty_left-qty,status=left===0?"filled":"active";
+        const changed=db.prepare("UPDATE market_listings SET qty_left=?,status=?,updated=? WHERE id=? AND status='active' AND qty_left>=?").run(left,status,now(),l.id,qty).changes;
+        if(changed!==1)fail("La oferta cambió durante la compra. Actualizá el mercado");
+        db.prepare("INSERT INTO market_ledger(listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created) VALUES(?,?,?,'purchase',?,?,?,?,?,?,?,?)")
+          .run(l.id,id,l.seller_id,l.item_type,l.item_id,qty,l.pay_type,l.pay_id,total,fee,now());
+        const out={ok:true,listingId:l.id,qty,total,fee,sellerReceives:net};
+        db.prepare("INSERT INTO market_requests(request_id,actor_id,action,result,created) VALUES(?,?, 'buy',?,?)").run(requestId,id,JSON.stringify(out),now());
+        db.exec("COMMIT");return out;
+      }catch(e){db.exec("ROLLBACK");throw e;}
+    },
+    mercadoCancelar: (id,name,{requestId,listingId}) => {
+      requestId=String(requestId||"");if(requestId.length<16||requestId.length>100)fail("Solicitud inválida. Volvé a intentar");
+      db.exec("BEGIN IMMEDIATE");
+      try{
+        const prev=db.prepare("SELECT actor_id,action,result FROM market_requests WHERE request_id=?").get(requestId);
+        if(prev){if(prev.actor_id!==id||prev.action!=="cancel")fail("Identificador de solicitud ya utilizado");const out=JSON.parse(prev.result);db.exec("COMMIT");return out;}
+        const l=db.prepare("SELECT * FROM market_listings WHERE id=? AND seller_id=? AND status='active' AND expires>?").get(String(listingId||""),id,now());
+        if(!l)fail("No se encontró tu oferta activa");const p=get(id);if(!p)fail("Jugador no encontrado");
+        marketGive(p,l.item_type,l.item_id,l.qty_left);put(p);
+        db.prepare("UPDATE market_listings SET status='cancelled',qty_left=0,updated=? WHERE id=? AND status='active'").run(now(),l.id);
+        db.prepare("INSERT INTO market_ledger(listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created) VALUES(?,?,?,'cancelled',?,?,?,?,?,?,0,?)")
+          .run(l.id,id,id,l.item_type,l.item_id,l.qty_left,l.pay_type,l.pay_id,0,now());
+        const out={ok:true,listingId:l.id,returned:l.qty_left};db.prepare("INSERT INTO market_requests(request_id,actor_id,action,result,created) VALUES(?,?, 'cancel',?,?)").run(requestId,id,JSON.stringify(out),now());
+        db.exec("COMMIT");return out;
+      }catch(e){db.exec("ROLLBACK");throw e;}
+    },
+
+    mercadoCalificar: (id,{requestId,listingId,rating}) => {
+      requestId=String(requestId||"");if(requestId.length<16||requestId.length>100)fail("Solicitud inválida. Volvé a intentar");
+      if(typeof listingId!=="string"||listingId.length>100||!Number.isInteger(rating)||rating<1||rating>5)fail("Calificación inválida");
+      db.exec("BEGIN IMMEDIATE");
+      try{
+        const prev=db.prepare("SELECT actor_id,action,result FROM market_requests WHERE request_id=?").get(requestId);
+        if(prev){if(prev.actor_id!==id||prev.action!=="review")fail("Identificador de solicitud ya utilizado");const out=JSON.parse(prev.result);db.exec("COMMIT");return out;}
+        const purchase=db.prepare("SELECT counterparty_id FROM market_ledger WHERE listing_id=? AND actor_id=? AND kind='purchase' ORDER BY id DESC LIMIT 1").get(listingId,id);
+        if(!purchase)fail("Solo podés calificar a un vendedor después de comprarle");
+        if(purchase.counterparty_id===id)fail("No podés calificarte a vos mismo");
+        db.prepare("INSERT INTO market_reviews(listing_id,reviewer_id,seller_id,rating,created) VALUES(?,?,?,?,?)").run(listingId,id,purchase.counterparty_id,rating,now());
+        const out={ok:true,listingId,rating};db.prepare("INSERT INTO market_requests(request_id,actor_id,action,result,created) VALUES(?,?, 'review',?,?)").run(requestId,id,JSON.stringify(out),now());
+        db.exec("COMMIT");return out;
+      }catch(e){db.exec("ROLLBACK");throw e;}
+    },
+    adminMercado: () => ({
+      listings: db.prepare("SELECT l.id,l.seller_id,p.name seller,l.item_type,l.item_id,l.qty_total,l.qty_left,l.pay_type,l.pay_id,l.unit_price,l.status,l.created,l.expires FROM market_listings l LEFT JOIN players p ON p.id=l.seller_id ORDER BY l.created DESC LIMIT 100").all(),
+      ledger: db.prepare("SELECT m.*,a.name actor_name,c.name counterparty_name FROM market_ledger m LEFT JOIN players a ON a.id=m.actor_id LEFT JOIN players c ON c.id=m.counterparty_id ORDER BY m.id DESC LIMIT 200").all(),
+      active: db.prepare("SELECT COUNT(*) n FROM market_listings WHERE status='active' AND expires>?").get(now()).n,
+      reviews: db.prepare("SELECT r.*,p.name reviewer_name,s.name seller_name FROM market_reviews r LEFT JOIN players p ON p.id=r.reviewer_id LEFT JOIN players s ON s.id=r.seller_id ORDER BY r.created DESC LIMIT 200").all(),
+    }),
   };
 }
 
@@ -1755,13 +2088,13 @@ export function iniciarCodigos(game, enviar = (c) => tg("sendMessage", {
   return vuelta;
 }
 
-export function createServer(db = openDb(), game = createGame(db)) {
+export function createServer(db = openDb(), game = createGame(db), telegram = tg) {
   const json = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
   const readBody = (req) => new Promise((ok, no) => {
     let s = ""; req.on("data", (c) => { s += c; if (s.length > 1e5) { no(new Error("grande")); req.destroy(); } });
     req.on("end", () => { try { ok(s ? JSON.parse(s) : {}); } catch (e) { no(e); } });
   });
-  const tickets = new Map(); // id jugador -> { tipo, plot, ts } del video que está viendo
+  // Los tickets de anuncios se guardan en SQLite: sobreviven reinicios y no se pisan entre solicitudes.
   const auth = (req) => {
     const u = validarTelegram(req.headers["x-init-data"], CFG.botToken);
     if (u) return { id: u.id, name: u.first_name || "" };
@@ -1779,7 +2112,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
         const up = await readBody(req);
         const pq = up.pre_checkout_query;
         if (pq) {
-          let ok = true, error_message;
+          let ok = pq.currency === "XTR", error_message = ok ? undefined : "Moneda de pago inválida";
           const ac = /^acel:(\d+)$/.exec(pq.invoice_payload || "");
           const sm = /^sem:(\d+)(?::(\d+))?$/.exec(pq.invoice_payload || "");
           const an = /^ani:(\d+)(?::(\d+))?$/.exec(pq.invoice_payload || "");
@@ -1797,12 +2130,12 @@ export function createServer(db = openDb(), game = createGame(db)) {
           else if (gr) { if (RULES.farmer.plans[gr[1]] !== pq.total_amount) { ok = false; error_message = "El precio cambió, probá de nuevo"; } }
           else if (ag) { if (pq.total_amount !== RULES.water[ag[1]].stars) { ok = false; error_message = "El precio cambió, probá de nuevo"; } }
           else if (ri) { const n = game.puedeRegar(pq.from.id, ri[2] === "todas" ? "todas" : Number(ri[2]), Number(ri[1])); if (!n || pq.total_amount !== n * RULES.water[ri[1]].stars) { ok = false; error_message = "Cambió el estado de tus parcelas, probá de nuevo"; } }
-          else if (ac) { if (!game.puedeAcelerar(pq.from.id, Number(ac[1]))) { ok = false; error_message = "Ese cultivo ya no está creciendo"; } }
+          else if (ac) { if (pq.total_amount !== CFG.accelStars || !game.puedeAcelerar(pq.from.id, Number(ac[1]))) { ok = false; error_message = "Ese cultivo ya no está creciendo o el precio cambió"; } }
           else if (an) { const q = an[2] ? Number(an[2]) : 1; if (!game.puedeComprarAnimal(pq.from.id, Number(an[1]), q) || pq.total_amount !== ANIMALS[Number(an[1])].stars * q) { ok = false; error_message = "No se puede comprar ese animal"; } }
           else if (aq) { const q = Number(aq[1]); if (q < 1 || q > 100 || pq.total_amount !== aguaStars(q)) { ok = false; error_message = "El precio cambió, probá de nuevo"; } }
           else if (sm) { const q = sm[2] ? Number(sm[2]) : RULES.packSize; if (Number(sm[1]) >= CROPS.length || q < 1 || q > 1000 || pq.total_amount !== starsSemillas(Number(sm[1]), q)) { ok = false; error_message = "El precio cambió, probá de nuevo"; } }
           else if (pq.invoice_payload !== "semillas10") { ok = false; error_message = "Compra no reconocida"; }
-          await tg("answerPreCheckoutQuery", { pre_checkout_query_id: pq.id, ok, ...(ok ? {} : { error_message }) });
+          await telegram("answerPreCheckoutQuery", { pre_checkout_query_id: pq.id, ok, ...(ok ? {} : { error_message }) });
         }
         const pay = up.message?.successful_payment;
         if (pay && pay.currency === "XTR") {
@@ -1817,18 +2150,37 @@ export function createServer(db = openDb(), game = createGame(db)) {
           const ra = /^ria:(12|24):(\d+)$/.exec(pay.invoice_payload || "");
           const rm = /^rmd:(\d+)$/.exec(pay.invoice_payload || "");
           const ad = /^adn:([a-z]+)$/.exec(pay.invoice_payload || "");
-          if (pay.invoice_payload === "wel") game.acreditarBienvenida(from, charge, pay.total_amount);
-          else if (ad) game.acreditarAdorno(from, charge, pay.total_amount, ad[1]);
-          else if (ra) game.acreditarRiegoAnimal(from, charge, pay.total_amount, Number(ra[1]), Number(ra[2]));
-          else if (rm) game.acreditarRemedio(from, charge, pay.total_amount, Number(rm[1]));
-          else if (gr) game.acreditarGranjero(from, charge, pay.total_amount, Number(gr[1]));
-          else if (ag) game.acreditarAgua(from, charge, pay.total_amount, Number(ag[1]));
-          else if (ri) game.acreditarRiego(from, charge, pay.total_amount, Number(ri[1]), ri[2] === "todas" ? "todas" : Number(ri[2]));
-          else if (an) game.acreditarAnimal(from, charge, pay.total_amount, Number(an[1]), an[2] ? Number(an[2]) : 1);
-          else if (aq) game.acreditarAgua(from, charge, pay.total_amount, 12, Number(aq[1]));
-          else if (sm) game.acreditarPago(from, charge, pay.total_amount, Number(sm[1]), sm[2] ? Number(sm[2]) : RULES.packSize);
-          else if (pay.invoice_payload === "semillas10") game.acreditarPago(from, charge, pay.total_amount, 0); // facturas viejas
-          else if (ac) game.acelerar(from, Number(ac[1]), charge, pay.total_amount);
+          const chargeAlreadyRecorded = !!db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(charge);
+          let rejectedPaidBenefit = false;
+          if (pay.invoice_payload === "wel") rejectedPaidBenefit = !game.acreditarBienvenida(from, charge, pay.total_amount);
+          else if (ad) rejectedPaidBenefit = !game.acreditarAdorno(from, charge, pay.total_amount, ad[1]);
+          else if (ra) rejectedPaidBenefit = !game.acreditarRiegoAnimal(from, charge, pay.total_amount, Number(ra[1]), Number(ra[2]));
+          else if (rm) rejectedPaidBenefit = !game.acreditarRemedio(from, charge, pay.total_amount, Number(rm[1]));
+          else if (gr) rejectedPaidBenefit = !game.acreditarGranjero(from, charge, pay.total_amount, Number(gr[1]));
+          else if (ag) rejectedPaidBenefit = !game.acreditarAgua(from, charge, pay.total_amount, Number(ag[1]));
+          else if (ri) rejectedPaidBenefit = !game.acreditarRiego(from, charge, pay.total_amount, Number(ri[1]), ri[2] === "todas" ? "todas" : Number(ri[2]));
+          else if (an) rejectedPaidBenefit = !game.acreditarAnimal(from, charge, pay.total_amount, Number(an[1]), an[2] ? Number(an[2]) : 1);
+          else if (aq) rejectedPaidBenefit = !game.acreditarAgua(from, charge, pay.total_amount, 12, Number(aq[1]));
+          else if (sm) rejectedPaidBenefit = !game.acreditarPago(from, charge, pay.total_amount, Number(sm[1]), sm[2] ? Number(sm[2]) : RULES.packSize);
+          else if (pay.invoice_payload === "semillas10") rejectedPaidBenefit = !game.acreditarPago(from, charge, pay.total_amount, 0); // facturas viejas
+          else if (ac) rejectedPaidBenefit = !game.acelerar(from, Number(ac[1]), charge, pay.total_amount);
+          else rejectedPaidBenefit = true; // payload desconocido: no registrar un cobro sin beneficio
+          // Si el estado cambió entre el pre-checkout y el cobro, devolver las Stars en vez de registrar un pago sin beneficio.
+          if (rejectedPaidBenefit && !chargeAlreadyRecorded) {
+            // La reserva INSERT OR IGNORE se realiza sin await: solo una entrega del webhook
+            // puede reclamar este charge_id y llamar a Telegram para devolverlo.
+            const reservation = db.prepare("INSERT OR IGNORE INTO payment_refunds(charge_id,player_id,stars,status,created,invoice_payload) VALUES(?,?,?,'pending',?,?)").run(charge, from, pay.total_amount, Date.now(), String(pay.invoice_payload || "").slice(0, 200));
+            if (reservation.changes === 1) {
+              try {
+                await telegram("refundStarPayment", { user_id: from, telegram_payment_charge_id: charge });
+                db.prepare("UPDATE payment_refunds SET status='refunded',detail='' WHERE charge_id=? AND status='pending'").run(charge);
+              } catch (refundError) {
+                const detail = String(refundError?.message || refundError).slice(0, 300);
+                db.prepare("UPDATE payment_refunds SET status='failed',detail=? WHERE charge_id=? AND status='pending'").run(detail, charge);
+                db.prepare("INSERT INTO alerts(ts,player_id,kind,detail) VALUES(?,?,?,?)").run(Date.now(), from, "stars_refund_failed", `No se pudo devolver el pago ${charge}: ${detail}`);
+              }
+            }
+          }
         }
         return json(res, 200, { ok: true });
       }
@@ -1840,11 +2192,9 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (!CFG.adsSecret || dado.length !== esperado.length || !crypto.timingSafeEqual(dado, esperado)) return json(res, 401, { error: "no" });
         const uid = Number(url.searchParams.get("userid"));
         if (!Number.isInteger(uid) || uid <= 0) return json(res, 400, { error: "userid inválido" });
-        const tk = tickets.get(uid);
-        if (!tk || Date.now() - tk.ts > 10 * 60e3) return json(res, 400, { error: "sin solicitud de video pendiente" });
-        tickets.delete(uid);
-        if (tk.prov === "monetag") return json(res, 400, { error: "el video pedido era de otro proveedor" });
-        game.acreditarAnuncio(uid, "", { ...tk, prov: "adsgram" });
+        const tk = db.prepare("SELECT * FROM ad_tickets WHERE player_id=? AND prov='adsgram' AND status='pending' AND expires>=? ORDER BY created DESC LIMIT 1").get(uid, Date.now());
+        if (!tk) return json(res, 400, { error: "sin solicitud de video pendiente" });
+        game.acreditarAnuncio(uid, "", { tipo: tk.tipo, plot: tk.plot, prov: "adsgram", ticketId: tk.ticket_id });
         return json(res, 200, { ok: true });
       }
 
@@ -1855,11 +2205,18 @@ export function createServer(db = openDb(), game = createGame(db)) {
         const ym = /^(\d+)_([A-Za-z0-9]+)$/.exec(url.searchParams.get("ymid") || "");
         if (!ym) return json(res, 400, { error: "ymid inválido" });
         if (url.searchParams.get("reward_event_type") !== "valued") return json(res, 200, { ok: true, ignorado: true });
-        const uid = Number(ym[1]), tk = tickets.get(uid);
-        if (!tk || tk.ymid !== url.searchParams.get("ymid") || Date.now() - tk.ts > 10 * 60e3) return json(res, 400, { error: "sin solicitud de video pendiente" });
-        tickets.delete(uid);
-        if (tk.prov !== "monetag") return json(res, 400, { error: "el video pedido era de otro proveedor" });
-        game.acreditarAnuncio(uid, "", { ...tk, prov: "monetag" });
+        const uid = Number(ym[1]);
+        const ymid = url.searchParams.get("ymid");
+        const tk = db.prepare("SELECT * FROM ad_tickets WHERE ticket_id=? AND player_id=? AND prov='monetag' AND status IN ('pending','expired') AND expires>=?")
+          .get(ymid, uid, Date.now());
+        if (!tk) {
+          // Monetag reintenta postbacks y puede enviar impresión + clic con el mismo ymid.
+          // Un ticket ya acreditado debe responder 2xx para detener reintentos sin duplicar premio.
+          const claimed = db.prepare("SELECT 1 ok FROM ad_tickets WHERE ticket_id=? AND player_id=? AND prov='monetag' AND status='claimed'").get(ymid, uid);
+          if (claimed) return json(res, 200, { ok: true, duplicado: true });
+          return json(res, 400, { error: "sin solicitud de video pendiente" });
+        }
+        game.acreditarAnuncio(uid, "", { tipo: tk.tipo, plot: tk.plot, prov: "monetag", ticketId: tk.ticket_id });
         return json(res, 200, { ok: true });
       }
 
@@ -1871,6 +2228,11 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (r === "estado") return json(res, 200, game.estado(id, name));
         if (req.method !== "POST") return json(res, 405, { error: "Método no permitido" });
         const body = await readBody(req);
+        if (r === "mercado/estado") { game.estado(id,name); return json(res,200,game.mercadoEstado(id)); }
+        if (r === "mercado/publicar") return json(res,200,game.mercadoPublicar(id,name,body));
+        if (r === "mercado/comprar") return json(res,200,game.mercadoComprar(id,name,body));
+        if (r === "mercado/cancelar") return json(res,200,game.mercadoCancelar(id,name,body));
+        if (r === "mercado/calificar") return json(res,200,game.mercadoCalificar(id,body));
         if (r === "ton/status") { game.estado(id, name); return json(res, 200, mgrSummary(db, id)); }
         if (r === "ton/proof/payload") {
           game.estado(id, name);
@@ -1885,8 +2247,18 @@ export function createServer(db = openDb(), game = createGame(db)) {
           if (!challenge || challenge.expires < Date.now() || challenge.payload !== body.proof?.payload) throw badReq("Desafío TON Proof vencido o incorrecto. Volvé a conectar.");
           const valid = await verifyTonProof(body, CFG.tonProofDomain);
           if (!valid) throw badReq("Firma TON Proof inválida. Reconectá la wallet.");
-          const onTestnet = await verifyTestnetWallet(body);
-          if (!onTestnet) throw badReq("No se pudo confirmar en TON Testnet que esta wallet esté desplegada con el código presentado. Verificá la red Testnet y volvé a intentar.");
+          // WalletTg ya fue comprobada on-chain dentro de verifyTonProof: cuenta activa,
+          // trampoline oficial y clave pública actual obtenida mediante get_public_key().
+          // Evitamos una segunda consulta RPC que podría dar un estado distinto.
+          const testnetCheck = isWalletTgStateInit(body)
+            ? { ok: true, provider: "TON v4 (validado durante TON Proof)", reason: "WalletTg ya fue validada on-chain durante la verificación de firma." }
+            : await inspectTestnetWallet(body);
+          if (!testnetCheck.ok) {
+            return json(res, 400, {
+              error: "No se pudo confirmar en TON Testnet que esta wallet esté desplegada.",
+              diagnostic: testnetCheck,
+            });
+          }
           db.exec("BEGIN IMMEDIATE");
           try {
             const consumed = db.prepare("DELETE FROM mgr_wallet_challenges WHERE player_id=? AND payload=? AND expires>=?").run(id, challenge.payload, Date.now()).changes;
@@ -1934,23 +2306,38 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (r === "ranking") { game.estado(id, name); return json(res, 200, game.ranking(id)); }
         if (r === "anuncio/inicio") { // chequea límites y entrega un "ticket" para este video
           const prov = body.prov === "monetag" ? "monetag" : "adsgram";
-          if (prov === "monetag" ? !CFG.monetagZone : !CFG.adsBlockId) throw badReq("Ese proveedor de videos no está configurado");
+          const seguro = adsProviderStatus();
+          if (prov === "monetag" ? !seguro.monetag : !seguro.adsgram) {
+            const e = new Error("Este proveedor no tiene confirmación segura configurada. Las recompensas por video están deshabilitadas temporalmente.");
+            e.status = 503; throw e;
+          }
           const pedido = { tipo: body.tipo, plot: body.plot, prov };
           game.anuncioPermitido(id, name, pedido);
-          const ymid = `${id}_${crypto.randomBytes(6).toString("hex")}`;
-          tickets.set(id, { ...pedido, ts: Date.now(), ymid });
+          const ymid = `${id}_${crypto.randomBytes(12).toString("hex")}`;
+          const created = Date.now();
+          // Monetag puede reintentar postbacks durante ~38 h; conservamos su ymid 48 h.
+          // A los 10 min liberamos el cupo para otro video, pero el callback tardío sigue siendo válido.
+          const ttl = prov === "monetag" && CFG.monetagSecret ? 48 * 60 * 60e3 : 10 * 60e3;
+          const expires = created + ttl;
+          db.prepare("UPDATE ad_tickets SET status='expired' WHERE player_id=? AND status='pending' AND created<?").run(id, created - 10 * 60e3);
+          try {
+            db.prepare("INSERT INTO ad_tickets(ticket_id,player_id,tipo,plot,prov,created,expires,status) VALUES(?,?,?,?,?,?,?,'pending')")
+              .run(ymid, id, pedido.tipo, pedido.plot ?? null, prov, created, expires);
+          } catch (e) {
+            if (/UNIQUE constraint failed/.test(String(e.message))) throw badReq("Ya tenés un video pendiente; terminálo antes de iniciar otro");
+            throw e;
+          }
           return json(res, 200, { ok: true, orden: [prov], ymid });
         }
         if (r === "anuncio/reclamar") {
-          const prov = body.prov === "monetag" && CFG.monetagZone ? "monetag" : body.prov === "adsgram" && CFG.adsBlockId ? "adsgram" : "";
-          if (prov === "monetag" ? CFG.monetagSecret : CFG.adsSecret) { // el proveedor acredita por su cuenta: solo devolvemos el estado actual
-            return json(res, 200, game.estado(id, name));
+          const seguro = adsProviderStatus();
+          const prov = body.prov === "monetag" && seguro.monetag ? "monetag" : body.prov === "adsgram" && seguro.adsgram ? "adsgram" : "";
+          if (!prov) {
+            const e = new Error("No se puede reclamar una recompensa desde el cliente. Se requiere confirmación segura del proveedor.");
+            e.status = 403; throw e;
           }
-          const t = tickets.get(id) && { ...tickets.get(id), prov };
-          if (!t) { const e = new Error("Primero tenés que ver el video"); e.status = 400; throw e; }
-          if (Date.now() - t.ts < CFG.adMinWatchSec * 1000) { const e = new Error("El video no se vio completo"); e.status = 400; throw e; }
-          tickets.delete(id);
-          return json(res, 200, game.acreditarAnuncio(id, name, t));
+          // La recompensa solo puede acreditarla el callback autenticado del proveedor.
+          return json(res, 200, game.estado(id, name));
         }
         if (r === "acelerar") {
           if (!Number.isInteger(body.plot) || !game.puedeAcelerar(id, body.plot)) { const e = new Error("Ese cultivo no está creciendo"); e.status = 400; throw e; }
@@ -2084,6 +2471,9 @@ export function createServer(db = openDb(), game = createGame(db)) {
         const pid = () => { const n = Number(url.searchParams.get("id")); if (!Number.isSafeInteger(n) || n <= 0) throw badReq("Id inválido"); return n; };
         if (req.method === "GET" && url.pathname === "/admin/stats") return json(res, 200, game.adminStats());
         if (req.method === "GET" && url.pathname === "/admin/jugadores") return json(res, 200, game.adminJugadores(url.searchParams.get("q") || ""));
+        if (req.method === "GET" && url.pathname === "/admin/compensaciones") return json(res, 200, game.adminCompensaciones());
+        if (req.method === "GET" && url.pathname === "/admin/mercado") return json(res, 200, game.adminMercado());
+        if (req.method === "POST" && url.pathname === "/admin/compensar") { const b = await readBody(req); return json(res, 200, game.adminCompensar(b.chargeId)); }
         if (req.method === "GET" && url.pathname === "/admin/jugador") { const j = game.adminJugador(pid()); return j ? json(res, 200, j) : json(res, 404, { error: "No existe" }); }
         if (req.method === "GET" && url.pathname === "/admin/registro") return json(res, 200, game.adminRegistro());
         if (req.method === "GET" && url.pathname === "/admin/eventos") return json(res, 200, game.adminEventos());

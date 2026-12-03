@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "node --no-warnings server.js",
-    "test": "node --no-warnings test.js",
+    "test": "node --no-warnings test.js && node --no-warnings test-market.mjs",
     "build:jetton": "blueprint build MgrJetton && blueprint build MgrJettonWallet",
     "test:jetton": "node --no-warnings test-mgr-jetton.mjs",
     "test:prepare:jetton": "node --no-warnings test-prepare-mgr-testnet.mjs",
@@ -25,5 +25,8 @@
     "ts-node": "^10.9.2",
     "typescript": "^4.9.5",
     "@ton/sandbox": "^0.45.0"
+  },
+  "overrides": {
+    "zod": "^4.6.7"
   }
 }

@@ -4,7 +4,7 @@
 <style>
 :root{--bg:#10231a;--card:#1b3a29;--line:#2f5c40;--txt:#eef8ee;--mut:#9cc3a6;--gold:#ffd54f;--red:#ff6b5e;--ok:#6fe38a}
 *{box-sizing:border-box;margin:0;font-family:system-ui,sans-serif}
-body{background:var(--bg);color:var(--txt);padding:12px 12px 80px;max-width:720px;margin:auto}
+body{background:var(--bg);color:var(--txt);padding:12px 12px calc(130px + env(safe-area-inset-bottom));max-width:720px;margin:auto}
 h1{font-size:19px;margin:6px 0 10px}h2{font-size:15px;margin:18px 0 8px;color:var(--gold)}
 input,select,button,textarea{font-size:15px;border-radius:10px;border:1px solid var(--line);background:#0e2017;color:var(--txt);padding:10px;width:100%}
 button{background:#2f6a3b;border:0;font-weight:700;cursor:pointer}button.g{background:var(--gold);color:#3b2a00}button.r{background:#a8352b}button.s{background:#ffffff1f}
@@ -14,7 +14,7 @@ button{background:#2f6a3b;border:0;font-weight:700;cursor:pointer}button.g{backg
 .k{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}.k small{color:var(--mut);display:block;font-size:11px}.k b{font-size:19px}
 .li{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid #ffffff14;font-size:13.5px}.li:first-child{border:0}
 .mut{color:var(--mut);font-size:12px}.bad{color:var(--red)}.ok{color:var(--ok)}
-.tabs{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(6,1fr);background:#0a1a12;border-top:1px solid var(--line)}
+.tabs{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(6,1fr);background:#0a1a12;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 .tabs button{background:none;border-radius:0;padding:12px 0;font-size:12px;color:var(--mut)}.tabs button.on{color:var(--gold)}
 code{font-size:11px;word-break:break-all}[hidden]{display:none!important}
 </style></head><body>
@@ -49,7 +49,7 @@ async function stats(){const s=await api("stats"),j=s.jugadores,e=s.economia;
  const al=await api("alertas");$("alerts").innerHTML=al.length?al.map((x)=>`<div class="card"><b>${esc(x.kind)}</b> · ${esc(x.name||"Jugador")} <span class="mut">(ID ${x.player_id})</span><br>${esc(x.detail)}<br><span class="mut">${new Date(x.ts).toLocaleString("es-AR")}</span></div>`).join(""):'<p class="mut">Sin alertas. Acá aparecen jugadores con demasiados videos, intentos fallidos de códigos o que chocan con el límite diario.</p>'}
 async function players(){const el=$("p-players");
  if(!el.dataset.ok){el.dataset.ok=1;el.innerHTML=`<h2>Jugadores</h2><div class="row"><input id="q" placeholder="Buscar por nombre o ID de Telegram"><button id="qb" style="flex:0 0 90px">Buscar</button></div><div id="plist"></div><div id="pdet"></div>`;
-  $("qb").onclick=lista;$("q").onkeydown=(e)=>e.key==="Enter"&&lista()}lista()}
+  $("qb").onclick=lista;$("q").onkeydown=(e)=>e.key==="Enter"&&lista();el.insertAdjacentHTML("afterbegin","<h2>Compensaciones pendientes de Stars</h2><div class=\"card\"><p class=\"mut\">Pagos cuyo reembolso de Telegram falló. La entrega usa el contenido original de la factura y solo puede ejecutarse una vez.</p><div class=\"row\"><button class=\"s\" onclick=\"cargarCompensaciones()\">↻ Actualizar pendientes</button></div><div id=\"comp-list\"></div></div>")}lista();cargarCompensaciones()}
 async function lista(){const l=await api("jugadores?q="+encodeURIComponent($("q").value));
  $("plist").innerHTML=`<div class="card">${l.map((p)=>`<div class="li" style="cursor:pointer" onclick="det(${p.id})"><span>${esc(p.name||"(sin nombre)")} <span class="mut">#${p.id}</span> ${p.suspendido?'<span class="bad">· suspendido</span>':""}</span><span class="mut">${fecha(p.activo)}</span></div>`).join("")||"Sin resultados"}</div>`}
 async function det(id){const p=await api("jugador?id="+id);
@@ -72,6 +72,8 @@ async function det(id){const p=await api("jugador?id="+id);
  <div class="row"><button class="r" onclick="grjQuitar(${p.id})">Quitar el granjero ya</button></div>
  <h2>Cuenta</h2><div class="row"><button class="${p.suspendido?"":"r"}" onclick="susp(${p.id},${!p.suspendido})">${p.suspendido?"Reactivar cuenta":"Suspender cuenta"}</button></div></div>`;
  $("pdet").scrollIntoView({behavior:"smooth"})}
+async function cargarCompensaciones(){try{const rows=await api("compensaciones");const el=$("comp-list");if(!el)return;el.innerHTML=rows.map(x=>`<div class="li" style="display:block"><b>${esc(x.name||"Jugador")} #${x.player_id}</b> · ${n(x.stars)} ⭐<br><span class="mut">${esc(x.invoice_payload||"factura sin detalle")} · ${fecha(x.created)}</span><br><code>${esc(x.charge_id)}</code><br><span class="mut">${esc(x.detail||"Reembolso fallido")}</span><div class="row"><button class="g" onclick="compensar('${esc(x.charge_id)}',${x.player_id})">Entregar compra pendiente</button></div></div>`).join("")||'<p class="mut">No hay compensaciones pendientes.</p>'}catch(e){$("comp-list").innerHTML='<p class="bad">'+esc(e.message)+'</p>'}}
+async function compensar(chargeId,playerId){if(!confirm("Se entregará al jugador #"+playerId+" el beneficio exacto de la factura original. Esta operación no se puede repetir. ¿Confirmar?"))return;try{const r=await api("compensar",{chargeId});alert("Compensación entregada: "+r.benefit);await cargarCompensaciones();if($("q")&&$("q").value)lista()}catch(e){alert(e.message)}}
 async function dar(id){const harv=Number($("gh").value)||0,qty=Number($("gq").value)||0,aguas=Number($("gw").value)||0,remedios=Number($("gr").value)||0,aqty=Number($("gaq").value)||0;if(!harv&&!qty&&!aguas&&!aqty&&!remedios)return alert("Escribí una cantidad");
  if(!confirm("¿Aplicar el cambio al jugador #"+id+"?"))return;
  try{await api("dar",{id,harv,crop:Number($("gc").value),qty,aguas,remedios,animal:Number($("ga").value),aqty,nota:$("gn").value});alert("Listo");det(id)}catch(e){alert(e.message)}}
