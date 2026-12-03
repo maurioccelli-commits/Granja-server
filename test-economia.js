@@ -124,6 +124,23 @@ test("el pre-checkout rechaza monedas distintas de Stars y acepta XTR", async ()
   } finally { await h.close(); }
 });
 
+test("un successful_payment repetido con el mismo charge_id no duplica el beneficio ni genera reembolso", async () => {
+  const h = await webhookHarness(async () => true);
+  try {
+    const stars = h.game.estado(707).welcome.stars;
+    const [first, duplicate] = await Promise.all([
+      h.send("same-valid-charge"),
+      h.send("same-valid-charge")
+    ]);
+    assert.equal(first.status, 200);
+    assert.equal(duplicate.status, 200);
+    assert.equal(h.db.prepare("SELECT COUNT(*) n FROM payments WHERE charge_id=?").get("same-valid-charge").n, 1);
+    assert.equal(h.db.prepare("SELECT COUNT(*) n FROM payment_refunds WHERE charge_id=?").get("same-valid-charge").n, 0);
+    assert.equal(h.db.prepare("SELECT COUNT(*) n FROM payments WHERE player_id=707").get().n, 1);
+    assert.equal(h.calls.filter((x) => x.method === "refundStarPayment").length, 0);
+  } finally { await h.close(); }
+});
+
 test("el webhook devuelve Stars si la factura se cobró pero el pack ya fue reclamado; no reembolsa dos veces", async () => {
   const h = await webhookHarness(async () => true);
   try {
