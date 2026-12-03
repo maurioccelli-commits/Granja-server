@@ -61,6 +61,18 @@ try {
   assert.equal("request_body" in row, false);
   assert.equal(row.status, "open");
   assert.equal(row.review_note, "");
+  // Las alertas demo son sintéticas y no generan operaciones ni tocan jugadores.
+  const beforeLedger = db.prepare("SELECT COUNT(*) n FROM market_ledger").get().n;
+  const demo = createDemoMarketRiskEvent(db, now + 10);
+  assert.equal(demo.ok, true);
+  assert.equal(demo.existing, false);
+  assert.equal(db.prepare("SELECT listing_id,buyer_id,seller_id,status FROM market_risk_events WHERE id=?").get(demo.id).listing_id,"DEMO-SYNTHETIC-RISK");
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM market_ledger").get().n,beforeLedger);
+  assert.deepEqual(createDemoMarketRiskEvent(db, now + 11),{ok:true,id:demo.id,existing:true});
+  assert.equal(clearDemoMarketRiskEvents(db).removed,1);
+  assert.equal(clearDemoMarketRiskEvents(db).removed,0);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM market_risk_events WHERE listing_id='DEMO-SYNTHETIC-RISK'").get().n,0);
+
   // La misma lógica usada por el endpoint valida, audita y permite reabrir alertas.
   assert.deepEqual(reviewMarketRiskEvent(db,{id:row.id,status:"reviewed",note:"  Operación legítima verificada  "},now),
     {ok:true,id:row.id,status:"reviewed"});
