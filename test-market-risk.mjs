@@ -33,6 +33,19 @@ try {
   assert.equal(row.seller_id, 301);
   assert.equal("pay_qty" in row, false);
   assert.equal("request_body" in row, false);
+  assert.equal(row.status, "open");
+  assert.equal(row.review_note, "");
+  // El panel administrativo puede revisar, descartar y reabrir sin borrar la auditoría.
+  db.prepare("UPDATE market_risk_events SET status=?,review_note=?,reviewed_at=? WHERE id=?")
+    .run("reviewed","Operación legítima verificada",now,row.id);
+  let reviewed=db.prepare("SELECT status,review_note,reviewed_at FROM market_risk_events WHERE id=?").get(row.id);
+  assert.deepEqual(reviewed,{status:"reviewed",review_note:"Operación legítima verificada",reviewed_at:now});
+  db.prepare("UPDATE market_risk_events SET status=?,review_note=?,reviewed_at=? WHERE id=?")
+    .run("dismissed","Sin indicios adicionales",now+1,row.id);
+  reviewed=db.prepare("SELECT status,review_note FROM market_risk_events WHERE id=?").get(row.id);
+  assert.deepEqual(reviewed,{status:"dismissed",review_note:"Sin indicios adicionales"});
+  db.prepare("UPDATE market_risk_events SET status='open',reviewed_at=0 WHERE id=?").run(row.id);
+  assert.equal(db.prepare("SELECT status FROM market_risk_events WHERE id=?").get(row.id).status,"open");
   assert.deepEqual(Object.keys(monitor).sort(), ["inspectPurchase"]);
   console.log("Market risk monitor: detección de repetición e intercambio recíproco, deduplicación y revisión no bloqueante: OK");
 } finally { db.close(); }
