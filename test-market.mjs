@@ -117,6 +117,19 @@ try {
     assert.equal(apiReview.status, 200, "el comprador puede calificar después de comprar");
     assert.equal(game.mercadoEstado(503).listings.find(x => x.id === listing.listingId).sellerRating, 4,
       "la reputación verificada se refleja para el vendedor");
+
+    // La cancelación HTTP devuelve únicamente el remanente y repetirla no duplica la devolución.
+    const sellerSeedsBeforeCancel = game.estado(503).seeds[1];
+    const cancelId = req();
+    const cancelBody = JSON.stringify({ requestId: cancelId, listingId: listing.listingId });
+    const cancel = await fetch(base + "/api/mercado/cancelar", { method: "POST", headers: headers(503), body: cancelBody });
+    assert.equal(cancel.status, 200, "el vendedor puede cancelar su oferta por la API");
+    const cancelResult = await cancel.json();
+    assert.equal(cancelResult.returned, 1, "la API devuelve solo la cantidad que quedó sin vender");
+    assert.equal(game.estado(503).seeds[1], sellerSeedsBeforeCancel + 1, "la cancelación restituye el inventario reservado");
+    const cancelReplay = await fetch(base + "/api/mercado/cancelar", { method: "POST", headers: headers(503), body: cancelBody });
+    assert.equal(cancelReplay.status, 200, "repetir una cancelación idempotente responde correctamente");
+    assert.deepEqual(await cancelReplay.json(), cancelResult, "repetir la cancelación no genera una segunda devolución");
     const auditNoSecret = await fetch(base + "/admin/mercado");
     assert.equal(auditNoSecret.status, 401, "la auditoría exige secreto admin");
     const audit = await fetch(base + "/admin/mercado", { headers: { "x-mgr-admin-secret": "market-test-secret" } });
