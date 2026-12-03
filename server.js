@@ -413,6 +413,7 @@ export function validarTelegram(initData, botToken, maxAgeSec = 86400) {
 export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   let reloj = null; // mientras el granjero "trabaja en el pasado" el juego usa la hora de cada tarea
   const now = () => (reloj ?? nowReal());
+  const marketRisk = createMarketRiskMonitor(db, now);
   const lastAd = new Map(); // id jugador -> { crop, qty, ts } del último video con semillas
   const fail = (msg) => { const e = new Error(msg); e.status = 400; throw e; };
   const codeFails = new Map();   // intentos fallidos de canje por jugador (en memoria)
@@ -2137,7 +2138,6 @@ export function createServer(db = openDb(), game = createGame(db)) {
   const readBody = (req, maxBytes) => readJsonBody(req, maxBytes);
   const tickets = new Map(); // id jugador -> { tipo, plot, ts } del video que está viendo
   const marketRateLimiter = createMarketRateLimiter(db);
-  const marketRisk = createMarketRiskMonitor(db);
   const auth = (req) => {
     const u = validarTelegram(req.headers["x-init-data"], CFG.botToken);
     if (u) return { id: u.id, name: u.first_name || "" };
