@@ -2215,7 +2215,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
         }
         if (r === "estado") return json(res, 200, game.estado(id, name));
         if (req.method !== "POST") return json(res, 405, { error: "Método no permitido" });
-        if (r.startsWith("mercado/") && !/^application\\/json(?:\\s*;|\\s*$)/i.test(String(req.headers["content-type"] || ""))) {
+        if (r.startsWith("mercado/") && String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase() !== "application/json") {
           return json(res, 415, { error: "El mercado requiere Content-Type application/json" });
         }
         const body = await readBody(req, r.startsWith("mercado/") ? 16 * 1024 : 100 * 1024);
