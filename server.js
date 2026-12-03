@@ -350,6 +350,15 @@ export function openDb(file = CFG.dbPath) {
       UNIQUE(kind,buyer_id,seller_id,window_start)
     );
     CREATE INDEX IF NOT EXISTS market_risk_time ON market_risk_events(occurred DESC);
+    CREATE TABLE IF NOT EXISTS market_restrictions (
+      player_id INTEGER PRIMARY KEY, expires_at INTEGER NOT NULL, reason TEXT NOT NULL,
+      created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS market_restriction_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, player_id INTEGER NOT NULL, action TEXT NOT NULL,
+      expires_at INTEGER NOT NULL, reason TEXT NOT NULL, occurred INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS market_restriction_log_time ON market_restriction_log(occurred DESC);
   `);
   db.exec(`
     CREATE TABLE IF NOT EXISTS weekly (week INTEGER NOT NULL, player_id INTEGER NOT NULL, score REAL NOT NULL DEFAULT 0, PRIMARY KEY (week, player_id));
@@ -1012,6 +1021,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       try{
         const prev=db.prepare("SELECT actor_id,action,result FROM market_requests WHERE request_id=?").get(requestId);
         if(prev){if(prev.actor_id!==id||prev.action!=="publish")fail("Identificador de solicitud ya utilizado");const out=JSON.parse(prev.result);db.exec("COMMIT");return out;}
+        assertMarketNotRestricted(db,id,now());
         const allowed=t=>["harv","seed","product"].includes(t);
         if(!allowed(itemType)||!allowed(payType))fail("Tipo de recurso no permitido");
         if(itemType==="seed"&&(!Number.isInteger(itemId)||itemId<0||itemId>=N))fail("Semilla inválida");
@@ -1042,9 +1052,11 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       try{
         const prev=db.prepare("SELECT actor_id,action,result FROM market_requests WHERE request_id=?").get(requestId);
         if(prev){if(prev.actor_id!==id||prev.action!=="buy")fail("Identificador de solicitud ya utilizado");const out=JSON.parse(prev.result);db.exec("COMMIT");return out;}
+        assertMarketNotRestricted(db,id,now());
         if(typeof listingId!=="string"||listingId.length>100||!Number.isSafeInteger(qty)||qty<1||qty>1000000)fail("Compra inválida");
         const l=db.prepare("SELECT * FROM market_listings WHERE id=? AND status='active' AND expires>?").get(listingId,now());
         if(!l)fail("La oferta ya no está disponible");if(l.seller_id===id)fail("No podés comprar tu propia oferta");if(qty>l.qty_left)fail("La cantidad disponible cambió. Actualizá el mercado");
+        assertMarketNotRestricted(db,l.seller_id,now());
         const buyer=ensure(id,name),seller=get(l.seller_id);if(!seller)fail("El vendedor ya no existe");if(buyer.banned||seller.banned)fail("Una de las cuentas no puede operar en el mercado");
         for(const p of [buyer,seller]){granjeroTrabaja(p);accrue(p);roll(p);fmLimpiar(p);pedidosSemana(p);}
         const total=qty*l.unit_price;if(!Number.isSafeInteger(total)||total>1e12)fail("El total de la compra supera el límite");
@@ -2148,6 +2160,57 @@ export function marketPlayerInvestigation(db, playerId, now = Date.now()) {
 
 
 
+// Restricciones temporales del mercado: siempre manuales, reversibles y separadas de la suspensión del juego.
+export function getMarketRestriction(db, playerId, now = Date.now()) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Se requiere una base SQLite");
+  if (!Number.isSafeInteger(playerId) || playerId <= 0) return null;
+  const row = db.prepare("SELECT player_id,expires_at,reason,created_at FROM market_restrictions WHERE player_id=? AND expires_at>?").get(playerId, now);
+  return row ? { ...row, remainingMs: Math.max(0, row.expires_at - now) } : null;
+}
+export function assertMarketNotRestricted(db, playerId, now = Date.now()) {
+  const restriction = getMarketRestriction(db, playerId, now);
+  if (restriction) { const error = new Error("Tu cuenta tiene una restricción temporal del mercado. Podés seguir jugando y cancelar tus ofertas; vence " + new Date(restriction.expires_at).toLocaleString("es-AR")); error.status = 403; throw error; }
+  return true;
+}
+export function setMarketRestriction(db, { playerId, durationHours, reason }, now = Date.now()) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Se requiere una base SQLite");
+  const allowedHours = [1,6,12,24,72,168];
+  if (!Number.isSafeInteger(playerId) || playerId <= 0 || !allowedHours.includes(durationHours)) { const error = new Error("Jugador o duración inválidos"); error.status = 400; throw error; }
+  if (!db.prepare("SELECT id FROM players WHERE id=?").get(playerId)) { const error = new Error("Jugador no encontrado"); error.status = 404; throw error; }
+  const cleanReason = String(reason || "").trim().slice(0,500);
+  if (cleanReason.length < 10) { const error = new Error("Indicá un motivo de al menos 10 caracteres"); error.status = 400; throw error; }
+  const expiresAt = now + durationHours * HOUR;
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.prepare(`INSERT INTO market_restrictions(player_id,expires_at,reason,created_at,updated_at) VALUES(?,?,?,?,?)
+      ON CONFLICT(player_id) DO UPDATE SET expires_at=excluded.expires_at,reason=excluded.reason,updated_at=excluded.updated_at`)
+      .run(playerId,expiresAt,cleanReason,now,now);
+    db.prepare("INSERT INTO market_restriction_log(player_id,action,expires_at,reason,occurred) VALUES(?, 'restricted',?,?,?)").run(playerId,expiresAt,cleanReason,now);
+    db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(now,"market_restriction_set",playerId,`Restricción de mercado por ${durationHours} h: ${cleanReason}`);
+    db.exec("COMMIT");
+  } catch (error) { try { db.exec("ROLLBACK"); } catch {} throw error; }
+  return { ok:true, restriction:getMarketRestriction(db,playerId,now) };
+}
+export function clearMarketRestriction(db, playerId, now = Date.now()) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Se requiere una base SQLite");
+  if (!Number.isSafeInteger(playerId) || playerId <= 0) { const error = new Error("Jugador inválido"); error.status = 400; throw error; }
+  const current = db.prepare("SELECT expires_at,reason FROM market_restrictions WHERE player_id=? AND expires_at>?").get(playerId,now);
+  if (!current) return { ok:true, cleared:false };
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.prepare("UPDATE market_restrictions SET expires_at=?,updated_at=? WHERE player_id=?").run(now,now,playerId);
+    db.prepare("INSERT INTO market_restriction_log(player_id,action,expires_at,reason,occurred) VALUES(?, 'lifted',?,?,?)").run(playerId,current.expires_at,current.reason,now);
+    db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(now,"market_restriction_lifted",playerId,"Restricción de mercado levantada manualmente");
+    db.exec("COMMIT");
+  } catch (error) { try { db.exec("ROLLBACK"); } catch {} throw error; }
+  return { ok:true, cleared:true };
+}
+export function listMarketRestrictions(db, now = Date.now()) {
+  const active = db.prepare(`SELECT r.player_id,p.name,r.expires_at,r.reason,r.created_at FROM market_restrictions r LEFT JOIN players p ON p.id=r.player_id WHERE r.expires_at>? ORDER BY r.expires_at ASC LIMIT 100`).all(now);
+  const history = db.prepare(`SELECT l.player_id,p.name,l.action,l.expires_at,l.reason,l.occurred FROM market_restriction_log l LEFT JOIN players p ON p.id=l.player_id ORDER BY l.occurred DESC LIMIT 50`).all();
+  return { active, history };
+}
+
 const DEMO_RISK_BUYER = -91001, DEMO_RISK_SELLER = -91002;
 export function createDemoMarketRiskEvent(db, now = Date.now()) {
   if (!db || typeof db.prepare !== "function") throw new TypeError("Se requiere una base SQLite");
@@ -2675,6 +2738,15 @@ export function createServer(db = openDb(), game = createGame(db)) {
           const b = await readBody(req);
           const result = reviewMarketRiskEvent(db, { id: Number(b.id), status: String(b.status || ""), note: b.note }, Date.now());
           return json(res, 200, result);
+        }
+        if (req.method === "GET" && url.pathname === "/admin/mercado/restricciones") return json(res,200,listMarketRestrictions(db,Date.now()));
+        if (req.method === "POST" && url.pathname === "/admin/mercado/restringir") {
+          const b=await readBody(req);
+          return json(res,200,setMarketRestriction(db,{playerId:Number(b.playerId),durationHours:Number(b.durationHours),reason:b.reason},Date.now()));
+        }
+        if (req.method === "POST" && url.pathname === "/admin/mercado/restriccion/levantar") {
+          const b=await readBody(req);
+          return json(res,200,clearMarketRestriction(db,Number(b.playerId),Date.now()));
         }
         if (req.method === "GET" && url.pathname === "/admin/jugador") { const j = game.adminJugador(pid()); return j ? json(res, 200, j) : json(res, 404, { error: "No existe" }); }
         if (req.method === "GET" && url.pathname === "/admin/registro") return json(res, 200, game.adminRegistro());
