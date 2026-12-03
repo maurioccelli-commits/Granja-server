@@ -27,3 +27,6 @@ jobs:
       - name: Pruebas existentes
         if: always()
         run: npm test
+      - name: Sintaxis del frontend
+        if: always()
+        run: npm run test:frontend
