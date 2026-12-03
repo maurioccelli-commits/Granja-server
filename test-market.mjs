@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import httpModule from "node:http";
 import { openDb, createGame, createServer, CFG } from "./server.js";
 
 let now = 1_800_000_000_000;
@@ -100,15 +101,33 @@ try {
     const sellerApiBefore = game.estado(503);
     const buyerApiBefore = game.estado(504);
     const apiBuyId = req();
-    const apiBuy = await fetch(base + "/api/mercado/comprar", { method: "POST", headers: headers(504), body: JSON.stringify({
-      requestId: apiBuyId, listingId: listing.listingId, qty: 1,
-    }) });
-    assert.equal(apiBuy.status, 200, "un segundo jugador puede comprar por la API");
+    const buyBody = JSON.stringify({ requestId: apiBuyId, listingId: listing.listingId, qty: 1 });
+    // Proxy de prueba que deja llegar la compra al servidor, pero corta la conexión
+    // del cliente después de que el backend confirmó y devolvió internamente la respuesta.
+    const dropProxy = httpModule.createServer((incoming, outgoing) => {
+      const upstream = httpModule.request(new URL(base + incoming.url), {
+        method: incoming.method, headers: incoming.headers,
+      }, upstreamResponse => {
+        upstreamResponse.resume();
+        upstreamResponse.once("end", () => outgoing.destroy());
+      });
+      upstream.on("error", () => outgoing.destroy());
+      incoming.pipe(upstream);
+    }).listen(0);
+    await new Promise(resolve => dropProxy.once("listening", resolve));
+    let connectionDropped = false;
+    try {
+      await fetch(`http://127.0.0.1:${dropProxy.address().port}/api/mercado/comprar`, {
+        method: "POST", headers: headers(504), body: buyBody,
+      });
+    } catch { connectionDropped = true; }
+    await new Promise(resolve => dropProxy.close(resolve));
+    assert.equal(connectionDropped, true, "el cliente debe experimentar una desconexión tras la compra confirmada");
+    const apiBuy = await fetch(base + "/api/mercado/comprar", { method: "POST", headers: headers(504), body: buyBody });
+    assert.equal(apiBuy.status, 200, "un segundo jugador puede recuperar el resultado por la API");
     const apiBuyResult = await apiBuy.json();
-    // Simula una respuesta perdida: el cliente reenvía exactamente el mismo requestId.
-    const retryBuy = await fetch(base + "/api/mercado/comprar", { method: "POST", headers: headers(504), body: JSON.stringify({
-      requestId: apiBuyId, listingId: listing.listingId, qty: 1,
-    }) });
+    // El mismo requestId recupera el resultado de la compra que el cliente no llegó a recibir.
+    const retryBuy = await fetch(base + "/api/mercado/comprar", { method: "POST", headers: headers(504), body: buyBody });
     assert.equal(retryBuy.status, 200, "el reintento HTTP de una compra confirmada devuelve éxito");
     assert.deepEqual(await retryBuy.json(), apiBuyResult, "el reintento devuelve el resultado original");
     assert.equal(game.estado(504).harv, buyerApiBefore.harv - 10, "el reintento HTTP no vuelve a debitar el saldo");
