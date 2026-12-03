@@ -88,7 +88,7 @@ async function mercadoRiesgo(){
  <div class="grid">${k("Pendientes de revisión",n(open))}${k("Alertas registradas",n(r.events.length))}</div>
  <h3>Ficha de investigación por jugador</h3>
   <div class="card"><p class="mut">Consulta de solo lectura: operaciones, reputación, alertas y bloqueos. No aplica sanciones.</p>
-  <div class="row"><input id="risk-player-id" type="number" min="1" step="1" placeholder="ID del jugador"><button class="g" style="flex:0 0 105px" onclick="mercadoJugador()">Investigar</button></div><div id="risk-player-result"></div></div>
+  <div class="row"><input id="risk-player-search" placeholder="Buscar jugador por nombre o ID"><button class="s" style="flex:0 0 105px" onclick="buscarJugadorRiesgo()">Buscar</button></div><div id="risk-player-search-results"></div><div class="row"><input id="risk-player-id" type="number" min="1" step="1" placeholder="ID del jugador"><button class="g" style="flex:0 0 105px" onclick="mercadoJugador()">Investigar</button></div><div id="risk-player-result"></div></div>
   <h3>Señales últimos 30 días</h3><div class="card">${r.totals.map(x=>`<div class="li"><span>${esc(labels[x.kind]||x.kind)}</span><b>${n(x.total)} · ${n(x.pairs)} pares</b></div>`).join("")||'<p class="mut">Sin señales registradas.</p>'}</div>
  <div class="row"><button class="s" onclick="mercadoRiesgo()">↻ Actualizar alertas</button></div>
  <h3>Alertas y operaciones relacionadas</h3>
@@ -101,6 +101,16 @@ async function mercadoRiesgo(){
  <div class="row"><button class="g" onclick="revisarRiesgo(${x.id},'reviewed')">Marcar revisada</button><button class="s" onclick="revisarRiesgo(${x.id},'dismissed')">Descartar alerta</button></div>
  ${x.status!=="open"?`<div class="row"><button class="s" onclick="revisarRiesgo(${x.id},'open')">Reabrir revisión</button></div>`:""}</div>`).join("")||'<p class="mut">Todavía no hay alertas de riesgo.</p>'}`;
 }
+async function buscarJugadorRiesgo(){
+ const q=$("risk-player-search").value.trim(),out=$("risk-player-search-results");
+ if(!q){out.innerHTML='<p class="mut">Ingresá un nombre o ID para buscar.</p>';return}
+ out.innerHTML='<p class="mut">Buscando…</p>';
+ try{
+  const players=await api("jugadores?q="+encodeURIComponent(q));
+  out.innerHTML=players.length?'<div class="card">'+players.map(p=>`<div class="li"><span>${esc(p.name||"(sin nombre)")} · #${p.id} ${p.suspendido?'<small class="bad">Suspendido</small>':""}</span><button class="g" style="flex:0 0 100px" onclick="seleccionarJugadorRiesgo(${p.id})">Abrir ficha</button></div>`).join("")+'</div>':'<p class="mut">No se encontraron jugadores.</p>';
+ }catch(e){out.innerHTML='<p class="bad">'+esc(e.message)+'</p>'}
+}
+function seleccionarJugadorRiesgo(id){$("risk-player-id").value=id;mercadoJugador()}
 async function mercadoJugador(){
  const id=Number($("risk-player-id").value),out=$("risk-player-result");
  if(!Number.isSafeInteger(id)||id<=0){out.innerHTML='<p class="bad">Ingresá un ID válido.</p>';return}
@@ -111,7 +121,7 @@ async function mercadoJugador(){
   const item=(type,id)=>type==="harv"?"Cosecha":type==="seed"?"Semilla #"+id:"Producto animal #"+id;
   out.innerHTML=`<div class="card"><h3>${esc(p.player.name||"Jugador")} · #${p.player.id}</h3>
   <p class="mut">Alta: ${fecha(p.player.created)} · Actividad: ${fecha(p.player.lastActivity)} · ${p.player.suspended?'<b class="bad">Suspendido</b>':'<b class="ok">Activo</b>'}</p>
-  <div class="grid">${k("Compras",n(t.purchases))}${k("Ventas",n(t.sales))}${k("Unidades compradas",n(t.itemsBought))}${k("Unidades vendidas",n(t.itemsSold))}${k("Pago total",n(t.paid))}${k("Cobrado neto",n(t.received))}${k("Comisiones",n(t.fees))}${k("Reputación",r.reviews?n(r.average,2)+" / 5":"Sin reseñas")}</div>
+  <div class="grid">${k("Compras",n(t.purchases))}${k("Ventas",n(t.sales))}${k("Unidades compradas",n(t.itemsBought))}${k("Unidades vendidas",n(t.itemsSold))}${k("Contraprestación entregada",n(t.paid))}${k("Contraprestación neta recibida",n(t.received))}${k("Comisiones",n(t.fees))}${k("Reputación",r.reviews?n(r.average,2)+" / 5":"Sin reseñas")}</div>
   <p class="mut">Reseñas: ★1 ${n(r.oneStar||0)} · ★2 ${n(r.twoStar||0)} · ★3 ${n(r.threeStar||0)} · ★4 ${n(r.fourStar||0)} · ★5 ${n(r.fiveStar||0)}</p>
   <h3>Alertas asociadas (${p.risks.length})</h3>${p.risks.map(x=>`<div class="li"><span>${esc(labels[x.kind]||x.kind)} · #${x.id}<br><small class="mut">Como ${x.buyer_id===id?"comprador":"vendedor"} · ${esc(x.status)} · ${n(x.observed_count)} operaciones</small></span><span class="mut">${fecha(x.occurred)}</span></div>`).join("")||'<p class="mut">Sin alertas.</p>'}
   <h3>Últimas operaciones (${p.transactions.length})</h3>${p.transactions.map(x=>`<div class="li"><span>${x.actor_id===id?"Compró":"Vendió"} ${esc(item(x.item_type,x.item_id))} × ${n(x.item_qty)}<br><small class="mut">${esc(x.actor_name||("#"+x.actor_id))} → ${esc(x.counterparty_name||("#"+x.counterparty_id))} · Pago ${esc(item(x.pay_type,x.pay_id))}: ${n(x.pay_qty)} · Comisión ${n(x.fee)}</small></span><span class="mut">${fecha(x.created)}</span></div>`).join("")||'<p class="mut">Sin compras registradas.</p>'}
