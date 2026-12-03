@@ -43,7 +43,7 @@ try {
   addPurchase("two-way-ba",602,601,now-500);
   const twoWay=monitor.inspectPurchase({listingId:"two-way-ba",buyerId:602,sellerId:601});
   assert.ok(!twoWay.some(x=>x.kind==="group_trade_cycle"));
-  const row = db.prepare("SELECT * FROM market_risk_events ORDER BY id DESC LIMIT 1").get();
+  const row = db.prepare("SELECT * FROM market_risk_events WHERE kind='reciprocal_trading' AND buyer_id=402 AND seller_id=301 ORDER BY id DESC LIMIT 1").get();
   assert.equal(row.buyer_id, 402);
   assert.equal(row.seller_id, 301);
   assert.equal("pay_qty" in row, false);
@@ -62,5 +62,5 @@ try {
   db.prepare("UPDATE market_risk_events SET status='open',reviewed_at=0 WHERE id=?").run(row.id);
   assert.equal(db.prepare("SELECT status FROM market_risk_events WHERE id=?").get(row.id).status,"open");
   assert.deepEqual(Object.keys(monitor).sort(), ["inspectPurchase"]);
-  console.log("Market risk monitor: detección de repetición e intercambio recíproco, deduplicación y revisión no bloqueante: OK");
+  console.log("Market risk monitor: repetición, intercambio recíproco y circuitos de tres jugadores; deduplicación y revisión no bloqueante: OK");
 } finally { db.close(); }
