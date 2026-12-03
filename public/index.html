@@ -136,8 +136,8 @@ h2{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;le
 /* --- mensajes --- */
 #toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:#1a1a1ae6;color:#fff;border:1px solid #ffffff30;padding:10px 14px;border-radius:12px;font-size:13.5px;max-width:88vw;text-align:center;opacity:0;pointer-events:none;transition:.25s;z-index:10}
 #toast.show{opacity:1;transform:translate(-50%,0)}
-#toast{z-index:100!important}
-body:has(#sheet) #toast{bottom:auto;top:calc(18px + env(safe-area-inset-top))}
+#toast{z-index:100!important;transition:opacity .25s,transform .25s}
+body:has(#sheet) #toast{bottom:auto!important;top:calc(18px + env(safe-area-inset-top));transition:opacity .25s,transform .25s;height:auto}
 #toast.err{border-color:var(--bad);color:#ffe3dc}
 
 @keyframes sway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
@@ -298,6 +298,8 @@ body.v-quest{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
 .plot.dead{outline:2px solid #8a6a3a;filter:grayscale(.8) sepia(.4)}.plot .dd{color:#ffcf9a;font-size:12px;font-weight:700;margin:2px 0}.plot .wt.wilt{color:#ffd27a;font-weight:700}
 .cr .aura{position:absolute;left:50%;bottom:-3px;width:66px;height:22px;margin-left:-33px;border-radius:50%;pointer-events:none;z-index:-1;background:radial-gradient(closest-side,var(--ac) 0 45%,#0000 100%);box-shadow:0 0 10px var(--ac);opacity:1;animation:aur 2.2s ease-in-out infinite}
 @keyframes aur{50%{opacity:.6;transform:scale(1.1)}}
+.anNav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}.anNav h3{margin:0;text-align:center;flex:1}.anNav h3 small{opacity:.6;font-size:12px}
+.anNav button,.anNav i{width:44px;height:44px;flex:none}.anNav button{border:0;border-radius:12px;background:#ffffff26;color:inherit;font-size:20px}.anNav button:active{background:#ffffff4d}
 #sheet input{background:#fff;color:#3a2a10;border:0;border-radius:8px;padding:6px 8px;font-size:14px}
 .cr{cursor:pointer}
 .cr.dbl svg{filter:drop-shadow(0 0 5px #ffd84a) drop-shadow(0 0 2px #fff6b0)}
@@ -308,6 +310,9 @@ body.v-quest{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
 .anicard.sick{outline:2px solid #c9a0ff}.anib.b2{margin-top:6px}.anib.b2 button{background:linear-gradient(#a8dcff,#5aa8e8);color:#0a2a48;box-shadow:0 3px 0 #2b6a9e}.anib.b2 button.cure{background:linear-gradient(#e6c8ff,#b58cff);color:#2a0f4a;box-shadow:0 3px 0 #6b3fb0}
 .seg button.dot{position:relative}.seg button.dot::after{content:"";position:absolute;top:3px;right:6px;width:10px;height:10px;border-radius:50%;background:#ff5a4d;border:2px solid #0c2012}
 .lista{outline:2px solid #ff5a4d;outline-offset:1px;animation:lst 1.6s ease-in-out infinite}@keyframes lst{50%{outline-color:#ffb3ab}}
+.soon{background:#0004;border:1px dashed #fff5;border-radius:10px;padding:6px 10px;text-align:center;font-size:13px;margin-bottom:8px}
+#refBox.off .ms,#refBox.off #refHarv{opacity:.55}
+.mgrdis .mgrbox{opacity:.55}.mgrdis button,.mgrdis input,.mgrdis select{pointer-events:none}
 .ptRow{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}.ptRow{margin-bottom:8px}.ptRow h2{margin-bottom:0}#bPlot2{padding:6px 10px;font-size:12px;white-space:nowrap;line-height:1.2}
 .seg button.on{background:#2f6a3b;color:#fff;box-shadow:0 2px 0 #0c2a14}
 .racha{background:linear-gradient(135deg,#d9822b,#a3481a);border:1px solid #f0a35a;border-radius:18px;padding:14px;margin-top:10px;box-shadow:0 4px 0 #5a2a0c,inset 0 1px 0 #ffffff30}
@@ -658,6 +663,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
     <div id="qList"></div>
     <div class="qcard" id="qBonus"></div>
     <div class="qcard" id="codeBox"><b>🎟️ Canjear código</b><input id="codeIn" maxlength="24" autocapitalize="characters" autocomplete="off" placeholder="Escribí tu código" style="display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:12px;height:auto;border-radius:12px;border:2px solid #d9c9a0;background:#fff;color:#222;font:inherit;text-transform:uppercase"><button class="btn" id="codeBtn" style="width:100%">Canjear</button><p class="note" style="margin:6px 0 0">Los códigos se publican en nuestro canal de Telegram.</p></div>
+    <div id="refBox" hidden></div>
     <h2 style="margin-top:16px">🤝 Cooperativa</h2>
     <div id="coopBox"></div>
     <h2 style="margin-top:16px">🏅 Logros</h2>
@@ -967,11 +973,15 @@ function mgrPreview() {
 }
 function renderMgr() {
   if (!M) return;
+  $("viewMgr").classList.toggle("mgrdis", !M.activo);
+  if (!$("mgrSoon")) $("viewMgr").insertAdjacentHTML("afterbegin", '<div class="soon" id="mgrSoon">🔒 Próximamente · el Mini Token MGR todavía no está disponible. Podés ver cómo va a funcionar.</div>');
+  $("mgrSoon").hidden = !!M.activo;
   const cv = M.conversion;
   $("mgrBalance").textContent = num(M.mgrBalance, 9);
   const w = M.wallet;
   $("mgrWallet").textContent = w ? `${w.address} · ${w.network} · Estado: ${w.status === "approved" ? "Aprobada" : w.status === "rejected" ? "Rechazada" : "Pendiente de revisión"}` : "Todavía no conectaste una wallet.";
-  $("mgrWithdraw").disabled = !w || w.status !== "approved";
+  $("mgrWithdraw").disabled = !M.activo || !w || w.status !== "approved";
+  $("mgrConnect").disabled = $("mgrConvert").disabled = !M.activo;
   const sel$ = $("mgrCrop"), keep = sel$.value;
   sel$.innerHTML = S.crops.map((c) => `<option value="${c.id}">${EMOJI[c.id]} ${c.name} · tenés ${num(M.seeds[c.id])} · 🌾${num(c.price)} c/u</option>`).join("");
   if (keep) sel$.value = keep;
@@ -1094,7 +1104,8 @@ function abrirAnimal(i, k) {
   const nowMs = Date.now() + offset, L = aniLive(i, nowMs), lv = r.lv || 0, m = mAni(r, def);
   const estado = r.en ? "🤒 Enfermo" : r.dx && r.dx > nowMs ? "✨ Producción doble" : !L.fed ? "🍽️ Con hambre" : !L.wet ? "💧 Con sed" : "✅ Sano";
   const sig = def.lv && lv < 4 ? def.lvCost[lv] : 0;
-  d.innerHTML = `<div class="in"><h3>${def.icon} ${esc(r.nm || def.name + " " + (k + 1))}</h3>
+  const tot = (a.an || []).length;
+  d.innerHTML = `<div class="in"><div class="anNav">${tot > 1 ? `<button id="anPrev" aria-label="Anterior">◀</button>` : "<i></i>"}<h3>${def.icon} ${esc(r.nm || def.name + " " + (k + 1))}<small> ${k + 1}/${tot}</small></h3>${tot > 1 ? `<button id="anNext" aria-label="Siguiente">▶</button>` : "<i></i>"}</div>
     <div class="li"><span>Nombre</span><input id="anNm" maxlength="16" value="${esc(r.nm || "")}" placeholder="${esc(def.name)} ${k + 1}" style="width:60%;text-align:right"></div>
     <div class="li"><span>Tipo</span><b>${def.name}</b></div>
     ${def.lv ? `<div class="li"><span>Nivel</span><b style="color:${LVC[lv]}">● ${S.niveles[lv]} (${lv + 1}/5)</b></div>
@@ -1109,6 +1120,7 @@ function abrirAnimal(i, k) {
     <button class="btn ghost" id="sheetNo" style="margin-top:8px">Cerrar</button></div>`;
   d.onclick = (e) => { if (e.target === d) cerrarRiego(); };
   document.body.appendChild(d); $("sheetNo").onclick = cerrarRiego;
+  if (tot > 1) { $("anPrev").onclick = () => abrirAnimal(i, (k - 1 + tot) % tot); $("anNext").onclick = () => abrirAnimal(i, (k + 1) % tot); }
   $("anSave").onclick = async () => { if (await call("animal/nombre", { animal: i, k, nombre: $("anNm").value })) { toast("✏️ Nombre guardado"); abrirAnimal(i, k); } };
   if ($("anUp")) $("anUp").onclick = async () => {
     if ($("anUp").classList.contains("off")) return toast("No te alcanzan las 🌾", true);
@@ -1714,7 +1726,7 @@ function marcasMisiones() {
   if (!S || !S.daily) return;
   const d = S.daily, rc = S.racha, c = S.coop;
   const per = (pk) => !!S.periodicas && !!S.periodicas[pk] && S.periodicas[pk].list.some((q) => q.tiers.some((x) => !x.claimed && q.prog >= x.g));
-  const hoy = rc.ready || d.bonusReady || d.quests.some((q) => q.prog >= q.goal && !q.claimed)
+  const hoy = (S.referidos && S.referidos.on && (S.referidos.pendientes > 0 || S.referidos.hitos.some((h) => h.ok && !h.claimed))) || rc.ready || d.bonusReady || d.quests.some((q) => q.prog >= q.goal && !q.claimed)
     || (S.achievements || []).some((a) => a.done && !a.claimed) || (S.milestones || []).some((m) => m.ok && !m.claimed) || !!(c && c.canClaim);
   const f = { Q: hoy, W: per("w"), B: per("q"), M: per("m"), R: !!S.prize || !!S.prizeM };
   Object.keys(f).forEach((k) => $("qSeg" + k).classList.toggle("dot", f[k]));
@@ -1830,9 +1842,35 @@ function renderExtras() {
     $("coopSee").onclick = async () => { try { coopList = (await api("coop/lista", {})).lista; pintaCoops(); } catch (e) { toast(e.message, true); } };
     if (coopList) pintaCoops();
   }
-  // punto rojo en Misiones
+  renderRef();
   marcasMisiones();
   if (!S.tutorial.done && !tutShown) { tutShown = true; tutorial(); }
+}
+// referidos (solo se ve cuando el servidor los tiene activados)
+function renderRef() {
+  const R2 = S.referidos, box = $("refBox"); if (!box) return;
+  box.hidden = !R2; if (box.hidden) return;
+  const off = !R2.on; box.classList.toggle("off", off);
+  const key = JSON.stringify(R2) + off; if (box.dataset.k === key) return; box.dataset.k = key;
+  const inv = R2.invitado;
+  box.innerHTML = `<h2 style="margin-top:16px">👥 Invitá amigos</h2><div class="qcard" style="margin-top:6px">
+    ${off ? `<div class="soon">🔒 Próximamente · todavía no está activo</div>` : ""}
+    <small style="color:var(--muted)">Cuando un amigo nuevo entre con tu enlace y coseche ${R2.meta} cultivos, ganás ${num(R2.porAmigo)} 🌾 por cada uno y una parcela cada 50. Tu amigo recibe ${rwTxt({ qty: inv.qty, crop: inv.crop, aguas: inv.aguas })} apenas entra.</small>
+    <div class="top" style="margin-top:8px"><span>Invitados: <b>${R2.invitados}</b>/${R2.max}</span><span>Calificados: <b>${R2.calificados}</b></span></div>
+    <button class="btn ${R2.pendientes && !off ? "gold" : "off"}" id="refHarv" style="margin-top:8px">${R2.pendientes ? `🌾 Cobrar ${num(R2.pendientes * R2.porAmigo)} (${R2.pendientes} amigo${R2.pendientes > 1 ? "s" : ""})` : `🌾 ${num(R2.porAmigo)} por cada amigo que califique`}</button>
+    <div class="ms" style="margin-top:8px">${R2.hitos.map((h) => `<button data-n="${h.n}" class="${h.claimed ? "done" : h.ok ? "ok" : ""}">${h.claimed ? "✅" : h.ok ? "🎁 Cobrar" : "🔒"} ${h.n} amigo${h.n > 1 ? "s" : ""}<br>${rwTxt(h.r)}</button>`).join("")}</div>
+    ${R2.link && !off ? `<button class="btn gold" id="refShare" style="margin-top:8px">📨 Invitar por Telegram</button><button class="btn" id="refCopy" style="margin-top:6px">📋 Copiar mi enlace</button>` : ""}
+    ${R2.mio && !R2.mio.done ? `<p class="note" style="margin-top:8px">Te invitó un amigo: cosechá ${R2.mio.prog}/${R2.meta} cultivos para que le sume.</p>` : ""}</div>`;
+  box.querySelectorAll("button[data-n]").forEach((b) => b.onclick = () => {
+    const h = R2.hitos.find((x) => x.n === +b.dataset.n);
+    if (off) return toast("Los referidos todavía no están activos", true);
+    if (h.claimed) return toast("Ya lo cobraste", true);
+    if (!h.ok) return toast(`Te faltan ${h.n - R2.calificados} amigo${h.n - R2.calificados === 1 ? "" : "s"} que coseche${h.n - R2.calificados === 1 ? "" : "n"} ${R2.meta} cultivos`, true);
+    call("referido/cobrar", { n: h.n }).then((ok) => ok && toast(`+ ${S.premio || rwTxt(h.r)} 🎁`));
+  });
+  $("refHarv").onclick = () => off ? toast("Los referidos todavía no están activos", true) : R2.pendientes ? call("referido/cobrar-cosecha").then((ok) => ok && toast(`+ ${S.premio} 🎁`)) : toast("Todavía no hay 🌾 para cobrar", true);
+  if ($("refShare")) $("refShare").onclick = () => { const u = `https://t.me/share/url?url=${encodeURIComponent(R2.link)}&text=${encodeURIComponent("🌾 ¡Vení a mi granja en Telegram!")}`; tgw?.openTelegramLink ? tgw.openTelegramLink(u) : window.open(u, "_blank"); };
+  if ($("refCopy")) $("refCopy").onclick = () => { try { navigator.clipboard.writeText(R2.link).then(() => toast("📋 Enlace copiado")); } catch { toast(R2.link); } };
 }
 function pintaCoops() {
   const box = $("coopRows"); if (!box) return;
@@ -1984,6 +2022,9 @@ refrescar().then(() => {
   if (sp.length > 2) $("codeIn").value = sp.slice(2).toUpperCase();
   setTimeout(() => { $("codeBox").scrollIntoView({ block: "center" }); $("codeIn").classList.add("pulse"); }, 300);
 });
+// Enlace de invitación (?startapp=r_ID): vincula al jugador nuevo con quien lo invitó (el servidor ignora el enlace si los referidos están apagados)
+{ const sp = String(tgw?.initDataUnsafe?.start_param || new URLSearchParams(location.search).get("sp") || "");
+  if (/^r_\d{1,15}$/.test(sp)) api("referido/vincular", { sp }).then((v) => { setState(v); if (v.premio) toast(`🎁 ¡Bienvenido! Recibiste ${v.premio}`); }).catch(() => {}); }
 setInterval(tick, 1000);
 setInterval(refrescar, 60000); // por si algo cambió afuera (video, pago)
 </script>
