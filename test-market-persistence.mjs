@@ -10,7 +10,7 @@ const file = path.join(dir, "game.sqlite");
 const req = () => crypto.randomUUID();
 let now = 1_800_200_000_000;
 let db = openDb(file);
-let game = createGame(db, () => now, () => 1);
+let game = createGame(db, () => now, () => 0.5);
 
 try {
   game.estado(901, "Vendedor persistente");
