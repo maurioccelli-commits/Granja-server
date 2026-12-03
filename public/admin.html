@@ -90,7 +90,8 @@ async function mercadoRiesgo(){
   <div class="card"><p class="mut">Consulta de solo lectura: operaciones, reputación, alertas y bloqueos. No aplica sanciones.</p>
   <div class="row"><input id="risk-player-search" placeholder="Buscar jugador por nombre o ID"><button class="s" style="flex:0 0 105px" onclick="buscarJugadorRiesgo()">Buscar</button></div><div id="risk-player-search-results"></div><div class="row"><input id="risk-player-id" type="number" min="1" step="1" placeholder="ID del jugador"><button class="g" style="flex:0 0 105px" onclick="mercadoJugador()">Investigar</button></div><div id="risk-player-result"></div></div>
   <h3>Señales últimos 30 días</h3><div class="card">${r.totals.map(x=>`<div class="li"><span>${esc(labels[x.kind]||x.kind)}</span><b>${n(x.total)} · ${n(x.pairs)} pares</b></div>`).join("")||'<p class="mut">Sin señales registradas.</p>'}</div>
- ${r.demoEnabled?'<div class="card"><b>Entorno de pruebas</b><p class="mut">Alerta ficticia aislada para probar acciones. No crea jugadores, compras ni modifica inventarios.</p><div class="row"><button class="g" onclick="crearAlertaDemo()">＋ Crear alerta ficticia</button><button class="s" onclick="limpiarAlertasDemo()">Limpiar alerta ficticia</button></div></div>':''}
+ ${r.demoEnabled?'<div class="card"><b>Entorno de pruebas</b><p class="mut">Alerta ficticia aislada para probar acciones. No crea jugadores, compras ni modifica inventarios.</p><div class="row"><button class="g" onclick="crearAlertaDemo()">＋ Crear alerta ficticia</button><button class="s" onclick="limpiarAlertasDemo()">Limpiar alerta ficticia</button></div>
+ <div class="row"><button class="g" onclick="simularRiesgo()">▶ Ejecutar simulación completa</button></div><div id="risk-sim-result"></div></div>':''}
  <div class="row"><button class="s" onclick="mercadoRiesgo()">↻ Actualizar alertas</button></div>
  <h3>Alertas y operaciones relacionadas</h3>
  ${r.events.map(x=>`<div class="card"><div class="row" style="align-items:center"><b>${esc(labels[x.kind]||x.kind)}</b><span class="mut">${x.status==="open"?"🟠 Pendiente":x.status==="reviewed"?"✅ Revisada":"⚪ Descartada"}</span></div>
@@ -142,6 +143,19 @@ async function crearAlertaDemo(){
 async function limpiarAlertasDemo(){
  if(!confirm("Eliminar únicamente la alerta ficticia de prueba?"))return;
  try{await api("mercado/riesgo/demo",{}, "DELETE");mercadoRiesgo()}catch(e){alert(e.message)}
+}
+async function simularRiesgo(){
+ if(!confirm("Ejecutar cinco escenarios sintéticos en una base temporal en memoria? No se crearán jugadores ni operaciones reales."))return;
+ try{
+  const r=await api("mercado/riesgo/simular",{});
+  await mercadoRiesgo();
+  const el=$("risk-sim-result");
+  const names={rapid_repeat_pair:"Compras repetidas",reciprocal_trading:"Intercambio recíproco",group_trade_cycle:"Circuito entre tres cuentas",market_account_hub:"Cuenta central"};
+  el.innerHTML=`<div class="card"><b>${r.passed?"✅ Simulación superada":"⚠️ Simulación con fallos"}</b>
+   <p class="mut">${n(r.summary.passed)} de ${n(r.summary.total)} escenarios correctos · ${esc(r.storage)} · aislado del mercado real</p>
+   ${r.scenarios.map(x=>`<div class="li"><span>${esc(x.label)}<br><small class="mut">Detectado: ${x.detected.length?x.detected.map(v=>esc(names[v]||v)).join(", "):"Ninguna señal"} · ${n(x.syntheticOperations)} operaciones sintéticas</small></span><b>${x.passed?"OK":"FALLO"}</b></div>`).join("")}
+   <p class="mut">No se guardaron compras, alertas ni movimientos en la base del juego.</p></div>`;
+ }catch(e){alert(e.message)}
 }
 async function revisarRiesgo(id,status){
  const note=($("risk-note-"+id)||{}).value||"";
