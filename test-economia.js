@@ -554,7 +554,9 @@ test("la compensación manual cubre todos los formatos de factura Stars admitido
       assert.equal(JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(id).extra).rm,before.rm+4);
     }},
     { payload:"grj:7", stars:RULES.farmer.plans[7], check:(db,id) => {
-      assert.ok(JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(id).extra).fm.until>0);
+      const fm=JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(id).extra).fm;
+      assert.ok(fm.until>0);
+      assert.equal(fm.tr,true,"la compensación debe consumir la prueba gratis como lo hace la compra original");
     }},
     { payload:"agu:24", stars:RULES.water[24].stars, check:(db,id,before) => {
       assert.equal(JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(id).extra).ag,before.ag+2);
@@ -565,8 +567,14 @@ test("la compensación manual cubre todos los formatos de factura Stars admitido
     { payload:"rie:12:0", stars:RULES.water[12].stars, check:(db,id,before) => {
       assert.equal(JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(id).extra).ag,before.ag+1);
     }},
+    { payload:"rie:24:todas", stars:RULES.water[24].stars*2, check:(db,id,before) => {
+      assert.equal(JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(id).extra).ag,before.ag+2);
+    }},
     { payload:"ria:12:0", stars:RULES.water[12].stars, check:(db,id,before) => {
       assert.equal(JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(id).extra).ag,before.ag+1);
+    }},
+    { payload:"ria:24:0", stars:RULES.water[24].stars, check:(db,id,before) => {
+      assert.equal(JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(id).extra).ag,before.ag+2);
     }},
     { payload:"ani:4:2", stars:ANIMALS[4].stars*2, check:(db,id) => {
       assert.equal(JSON.parse(db.prepare("SELECT animals FROM players WHERE id=?").get(id).animals)[4].n,2);
