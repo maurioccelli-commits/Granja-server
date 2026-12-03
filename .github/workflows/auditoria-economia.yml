@@ -1,0 +1,29 @@
+name: Auditoria economica
+
+on:
+  push:
+    branches:
+      - auditoria/pruebas-economia
+      - mgr-gramwallet-tonproof-final
+      - desarrollo/mgr-seguridad-integrada
+  pull_request:
+    branches:
+      - main
+      - mgr-gramwallet-tonproof-final
+      - desarrollo/mgr-seguridad-integrada
+  workflow_dispatch:
+
+jobs:
+  economy-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install
+      - name: Regresiones economicas
+        run: node --test test-economia.js
+      - name: Pruebas existentes
+        if: always()
+        run: npm test

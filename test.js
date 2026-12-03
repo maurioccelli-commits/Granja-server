@@ -23,6 +23,8 @@ assert.equal(validarTelegram(initData, TOKEN).id, 42);
 assert.equal(validarTelegram(initData, "otro:token"), null, "un token distinto debe fallar");
 assert.equal(validarTelegram(firmar({ id: 1 }, 1000), TOKEN), null, "los datos antiguos deben fallar");
 assert.equal(validarTelegram("", TOKEN), null);
+assert.equal(validarTelegram(firmar({ id: 42 }, Math.floor(Date.now() / 1000) + 120), TOKEN), null, "auth_date futuro debe fallar");
+assert.equal(validarTelegram(firmar({ id: "42" }), TOKEN), null, "id de Telegram debe ser entero");
 
 // 2. Contrato actual del estado y operaciones básicas del juego
 let t = 1_000_000_000_000;

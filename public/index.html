@@ -233,7 +233,7 @@ h2{font-family:var(--display);font-weight:600;font-size:14px;letter-spacing:.6px
 @media (prefers-reduced-motion:reduce){.art .lw,.cr .bob{animation:none!important}#scene .rays,#scene .cl,#scene .wm,#scene .birds,.plot .sway,.spk{animation:none!important}}
 
 /* espacio al final de la granja para que la última parcela no quede bajo la barra de acciones y el menú */
-body.v-farm{padding-bottom:calc(200px + env(safe-area-inset-bottom))}body.v-farm.mon{padding-bottom:calc(290px + env(safe-area-inset-bottom))}
+body.v-farm{padding-bottom:calc(200px + env(safe-area-inset-bottom))}
 /* ---- corral ---- */
 body.v-ani,body.v-farmer{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .tabs{grid-template-columns:repeat(6,1fr)}
@@ -302,6 +302,9 @@ body.v-quest{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
 .cr.dbl .dtag{position:absolute;left:50%;bottom:-13px;transform:translateX(-50%);background:#ffd84a;color:#5a3a00;font-size:9px;font-weight:800;border-radius:6px;padding:0 4px;line-height:13px;white-space:nowrap}
 .plot.sick{outline:2px solid #c9a0ff;filter:saturate(.55)}.plot .sk{color:#e6c8ff;font-size:12px;font-weight:700;margin:2px 0}
 .anicard.sick{outline:2px solid #c9a0ff}.anib.b2{margin-top:6px}.anib.b2 button{background:linear-gradient(#a8dcff,#5aa8e8);color:#0a2a48;box-shadow:0 3px 0 #2b6a9e}.anib.b2 button.cure{background:linear-gradient(#e6c8ff,#b58cff);color:#2a0f4a;box-shadow:0 3px 0 #6b3fb0}
+.seg button.dot{position:relative}.seg button.dot::after{content:"";position:absolute;top:3px;right:6px;width:10px;height:10px;border-radius:50%;background:#ff5a4d;border:2px solid #0c2012}
+.lista{outline:2px solid #ff5a4d;outline-offset:1px;animation:lst 1.6s ease-in-out infinite}@keyframes lst{50%{outline-color:#ffb3ab}}
+.ptRow{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}.ptRow{margin-bottom:8px}.ptRow h2{margin-bottom:0}#bPlot2{padding:6px 10px;font-size:12px;white-space:nowrap;line-height:1.2}
 .seg button.on{background:#2f6a3b;color:#fff;box-shadow:0 2px 0 #0c2a14}
 .racha{background:linear-gradient(135deg,#d9822b,#a3481a);border:1px solid #f0a35a;border-radius:18px;padding:14px;margin-top:10px;box-shadow:0 4px 0 #5a2a0c,inset 0 1px 0 #ffffff30}
 .racha h3{font-family:var(--display);font-size:20px;margin-bottom:2px}
@@ -430,7 +433,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <h2>¿Qué querés sembrar?</h2>
   <div class="crops" id="crops"></div>
 
-  <h2 id="plotsTitle">Tu granja</h2>
+  <div class="ptRow"><h2 id="plotsTitle">Tu granja</h2><button class="act hot" id="bPlot2">Nueva parcela</button></div>
   <button class="btn" id="bWaterAll" hidden style="margin:2px 0 8px"></button>
   <button class="btn" id="bDeadAll" hidden style="margin:2px 0 8px;background:linear-gradient(#d9c2a0,#a8845a);color:#3a2410"></button>
   <button class="btn" id="bCureAll" hidden style="margin:2px 0 8px;background:linear-gradient(#e6c8ff,#b58cff);color:#2a0f4a"></button>
@@ -443,14 +446,11 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 </main>
 
 <div class="dock" id="dock">
-  <div class="row" id="dockRowM" style="margin-bottom:6px;display:none">
-    <button class="act hot" id="adbtnM"><span>📺</span>Video</button>
-    <button class="act hot" id="adbtnMW"><span>📺</span>Video</button>
-  </div>
   <div class="row" id="dockRow">
-    <button class="act" id="bPlot"><span>🟫</span>Parcela</button>
     <button class="act hot" id="adbtn" style="display:none"><span>📺</span>Video</button>
     <button class="act hot" id="adbtnW" style="display:none"><span>📺</span>Video</button>
+    <button class="act hot" id="adbtnM" style="display:none"><span>📺</span>Video</button>
+    <button class="act hot" id="adbtnMW" style="display:none"><span>📺</span>Video</button>
   </div>
 </div>
 
@@ -506,6 +506,10 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
     <div id="shWList"></div>
     <button class="btn gold" id="shVidW" style="margin-top:8px">📺 Ver video</button>
     <button class="btn gold" id="shVidWM" style="margin-top:8px;display:none">📺 Ver video</button>
+    <h2 style="margin-top:22px">Parcelas</h2>
+    <div class="box" style="text-align:center;padding:14px"><small style="color:var(--muted)">TUS PARCELAS</small><div style="font-size:30px;font-weight:800;font-family:var(--display)">🟫 <span id="shPlotN">0</span></div></div>
+    <p class="note">Más parcelas, más cultivos al mismo tiempo. Cada parcela nueva cuesta más que la anterior.</p>
+    <button class="btn gold" id="bPlot">Comprar parcela</button>
     <h2 style="margin-top:22px">Remedios</h2>
     <div class="box" style="text-align:center;padding:14px"><small style="color:var(--muted)">TUS REMEDIOS EN STOCK</small><div style="font-size:30px;font-weight:800;font-family:var(--display)">💊 <span id="shRStock">0</span></div></div>
     <p class="note">A veces un cultivo o un grupo de animales se enferma: no muere, pero deja de crecer o de producir hasta que le des un remedio. Un remedio cura una parcela o un tipo de animal.</p>
@@ -566,6 +570,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <div class="list">
     <div class="li"><span>🔒 Stakeadas en esta planta</span><b id="stMine">0</b></div>
     <div class="li"><span>🌱 Semillas que tenés para stakear</span><b id="stOwn">0</b></div>
+    <div class="li" id="stFracRow" hidden><span>🧩 Fracción guardada</span><b id="stFrac">0</b></div>
     <div class="li"><span>💰 Ganancia para cobrar</span><b id="stEarned">0</b></div>
     <div class="li"><span>⏱️ Una semilla nueva cada</span><b id="stEach">—</b></div>
     <div class="li"><span>🔒 Cada 100 stakeadas dan</span><b id="stPerUnit">0</b></div>
@@ -637,7 +642,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <div class="seg" style="flex-wrap:wrap"><button id="qSegQ" class="on">🎯 Hoy</button><button id="qSegW">📅 Semanal</button><button id="qSegB">🗓️ Quincenal</button><button id="qSegM">📆 Mensual</button><button id="qSegR">🏆 Ranking</button></div>
   <div id="pMain" hidden></div>
   <div id="qMain">
-    <div class="racha">
+    <div class="racha" id="rcBox">
       <h3 id="rcTitle">🔥 Racha</h3>
       <p id="rcSub"></p>
       <div class="days dow"><div>L</div><div>M</div><div>X</div><div>J</div><div>V</div><div>S</div><div>D</div></div>
@@ -841,6 +846,8 @@ function fmt(ms) {
 // número legible: separador de miles y hasta d decimales
 function num(x, d = 0) { return Number(x).toLocaleString("es-AR", { maximumFractionDigits: d, minimumFractionDigits: 0 }); }
 // cantidades chicas con los decimales justos
+const frac = (c) => { const f = (S.seedsF[c] || 0) - Math.floor((S.seedsF[c] || 0) + 1e-9); return f > 0.0005 ? f : 0; };
+const fracTag = (c) => frac(c) > 0 ? ` <span class="own" title="Fracción de semilla guardada">+${small(frac(c))}</span>` : "";
 function small(x) { return num(x, x >= 100 ? 0 : x >= 10 ? 1 : x >= 1 ? 2 : 3); }
 function dur(hours) {
   if (!isFinite(hours)) return "—";
@@ -1090,7 +1097,7 @@ function renderAni() {
       c.innerHTML = `<div class="anitop"><div class="pen pen${i}"><div class="gr"></div><div class="fn"></div><div class="cs"></div>
           <div class="vs f"><small>🍽️</small><div class="v"><i></i></div></div><div class="vs w"><small>💧</small><div class="v"><i></i></div></div></div><div class="ani-m">
           <b>${d.name} <em></em> <i class="x2a" hidden>✨ x2</i></b><small class="st"></small>
-          <small>${d.icon} ${d.product}: ${fmtP(d.rate)}/h por animal · 🌾${fmtP(d.value * MD().ani)} c/u</small>
+          <small>${d.icon} ${d.product}: ${fmtP(d.rate)}/h por animal · 🌾${was(d.value, d.value * MD().ani, fmtP)} c/u</small>
           <small class="stock"></small><small class="cost"></small></div></div>
         <div class="anib"><button class="f12"></button><button class="f24"></button><button class="rec gold"></button><button class="buy"></button></div>
         <div class="anib b2"><button class="wat"></button><button class="cure"></button></div>`;
@@ -1264,7 +1271,7 @@ function renderStock() {
   const D = S.animalDefs, box = $("stockBox"), O = S.pedidos;
   const key = JSON.stringify([S.stock, O.done, O.list.length, S.harv > 0]); if (key === stKey) return; stKey = key;
   const val = S.stock.reduce((x, u, i) => x + Math.round(u * D[i].value * MD().ani), 0);
-  box.innerHTML = `<div class="top"><b>📦 Tu stock</b><span class="rw">vale 🌾${num(val)}</span></div>
+  box.innerHTML = `<div class="top"><b>📦 Tu stock</b><span class="rw">vale 🌾${was(S.stock.reduce((x, u, i) => x + Math.round(u * D[i].value), 0), val)}</span></div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">${D.map((d, i) => `<span style="background:#fff;color:#3a2a10;border:1px solid #e3d4a8;border-radius:10px;padding:4px 8px;font-size:13px;font-weight:700;opacity:${S.stock[i] ? 1 : .5}">${d.icon} ${S.stock[i]} <small>${d.product}</small></span>`).join("")}</div>
     <button class="btn ${val > 0 ? "gold" : "off"}" id="stSell">💰 Vender todo el stock por 🌾${num(val)}</button>`;
   $("stSell").onclick = async () => { if (val <= 0) return toast("No tenés productos en el stock", true); if (await call("animal/vender", {})) { bump("harv"); toast(`+${num(val)} 🌾`); } };
@@ -1293,24 +1300,16 @@ function renderCrops(boxId, selected, onPick, info) {
 }
 function renderFarm() {
   const a = S.ads, now = Date.now() + offset;
-  const cost = S.rules.plotBaseCost * S.plots.length;
-  $("bPlot").innerHTML = S.plots.length >= S.rules.maxPlots ? "<span>🟫</span>Máximo" : `<span>🟫</span>Parcela<small>${num(cost)} 🌾</small>`;
-  $("plotsTitle").textContent = `Tu granja · ${S.plots.length}/${S.rules.maxPlots} parcelas`;
-  const ab = $("adbtn");
-  ab.style.display = a.enabled ? "" : "none";
-  ab.innerHTML = `<span>📺</span>Video +${a.reward} 🌱<small>Adsgram · quedan ${a.left}</small>`;
-  const aw = $("adbtnW");
-  aw.style.display = a.enabled ? "" : "none";
-  aw.innerHTML = `<span>📺</span>Video +${(S.rules.adWater * MD().vid)} 💧<small>Adsgram · quedan ${a.left}</small>`;
-  $("dockRow").style.gridTemplateColumns = `repeat(${a.enabled ? 3 : 1},1fr)`;
-  const mo = a.monetag;   // fila de videos de Monetag (con sus propios límites)
-  $("dockRowM").style.display = mo ? "grid" : "none"; $("dockRowM").style.gridTemplateColumns = "repeat(2,1fr)"; document.body.classList.toggle("mon", !!mo);
-  if (mo) {
-    $("adbtnM").innerHTML = `<span>📺</span>Video +${a.reward} 🌱<small>Monetag · quedan ${mo.left}</small>`;
-    $("adbtnMW").innerHTML = `<span>📺</span>Video +${(S.rules.adWater * MD().vid)} 💧<small>Monetag · quedan ${mo.left}</small>`;
-  }
+  { const mx = S.plots.length >= S.rules.maxPlots; $("bPlot2").textContent = mx ? "Máximo" : `＋ Parcela · ${num(S.rules.plotBaseCost * S.plots.length)} 🌾`; $("bPlot2").classList.toggle("off", mx); }
+  $("plotsTitle").textContent = `Tu granja · ${S.plots.length}/${S.rules.maxPlots}`;
+  const mo = a.monetag;   // Monetag tiene sus propios límites
+  const vb = (id, on, txt, left) => { const b = $(id); b.style.display = on ? "" : "none"; if (on) b.innerHTML = `<span>📺</span>${txt}<small>quedan ${left}</small>`; return on ? 1 : 0; };
+  const nv = vb("adbtn", a.enabled, `+${was(a.baseReward, a.reward)} 🌱`, a.left) + vb("adbtnW", a.enabled, `+${was(S.rules.adWater, S.rules.adWater * MD().vid)} 💧`, a.left)
+    + vb("adbtnM", mo, `+${was(a.baseReward, a.reward)} 🌱`, mo && mo.left) + vb("adbtnMW", mo, `+${was(S.rules.adWater, S.rules.adWater * MD().vid)} 💧`, mo && mo.left);
+  $("dockRow").style.gridTemplateColumns = `repeat(${Math.max(1, nv)},1fr)`;
+  $("dock").style.display = nv ? "" : "none";
   renderCrops("crops", sel, (id) => { sel = id; render(); },
-    (c) => `${Math.round(c.hours / MD().grow * 10) / 10} h${MD().grow > 1 ? " ⚡" : ""} · paga 🌾${num(rw(c))}<br><span class="own ${own(c.id) < 1 ? "zero" : ""}">🌱 ${own(c.id)}</span>`);
+    (c) => `${hrsT(c)} · paga 🌾${was(c.reward, rw(c))}<br><span class="own ${own(c.id) < 1 ? "zero" : ""}">🌱 ${own(c.id)}${fracTag(c.id)}</span>`);
 
   const secas = sinAguaIdx(now);
   $("bWaterAll").hidden = !secas.length;
@@ -1376,7 +1375,7 @@ function renderShop() {
   renderThemes();
   const now = Date.now() + offset, R = S.rules;
   $("packSize").textContent = R.packSize;
-  $("vidQty").textContent = S.ads.reward;
+  $("vidQty").innerHTML = was(S.ads.baseReward, S.ads.reward);
   const list = $("shopList");
   if (!list.children.length) {
     S.crops.forEach((c) => {
@@ -1399,7 +1398,7 @@ function renderShop() {
   S.crops.forEach((c) => {
     const d = $("si" + c.id);
     const n = own(c.id); d.querySelector(".a").textContent = `Tenés ${n} semilla${n === 1 ? "" : "s"}`;
-    { const ds = MD().sdisc; d.querySelector(".sinfo").innerHTML = `Semilla ${ds > 0 ? `<s>🌾${num(c.price)}</s> ` : ""}🌾${num(sCost(c, 1))}${ds > 0 ? ` <b style="color:#ffd84a">-${Math.round(ds * 100)}%</b>` : ""} · paga 🌾${num(rw(c))} en ${Math.round(c.hours / MD().grow * 10) / 10} h${MD().grow > 1 ? " ⚡" : ""}`; }
+    { const ds = MD().sdisc; d.querySelector(".sinfo").innerHTML = `Semilla ${ds > 0 ? `<s>🌾${num(c.price)}</s> ` : ""}🌾${num(sCost(c, 1))}${ds > 0 ? ` <b style="color:#ffd84a">-${Math.round(ds * 100)}%</b>` : ""} · paga 🌾${was(c.reward, rw(c))} en ${hrsT(c)}`; }
     const q = qtyOf(c.id), tot = q > 0 ? sCost(c, q) : 0, st = q > 0 ? starsDe(c, q) : 0;
     d.querySelector(".qtot").innerHTML = q > 0 ? `${q} semilla${q === 1 ? "" : "s"} · total <b>🌾${num(tot)}</b> o <b>${num(st)} ⭐</b>` : `Elegí cuántas querés (precio por semilla: 🌾${num(sCost(c, 1))} o ${num(starsDe(c, 1))} ⭐)`;
     const b1 = d.querySelector(".b1"), bs = d.querySelector(".star");
@@ -1491,7 +1490,7 @@ function renderShopA() {
     list.innerHTML = "";
     S.animalDefs.forEach((d, i) => {
       const x = document.createElement("div"); x.className = "shopitem"; x.id = "sa" + i;
-      x.innerHTML = `<div class="si-e"></div><div class="si-m"><b>${d.name}</b><small class="a"></small><small>${d.icon} ${d.product}: ${fmtP(d.rate)}/h por animal · 🌾${fmtP(d.value * MD().ani)} c/u · come 🌾${fmtP(d.feed)} cada 12 h</small></div>
+      x.innerHTML = `<div class="si-e"></div><div class="si-m"><b>${d.name}</b><small class="a"></small><small>${d.icon} ${d.product}: ${fmtP(d.rate)}/h por animal · 🌾${was(d.value, d.value * MD().ani, fmtP)} c/u · come 🌾${fmtP(d.feed)} cada 12 h</small></div>
         `;
       qtyUI(x, {
         unit: (q) => (q === 1 ? "animal" : "animales"), limit: () => Math.max(0, d.max - S.animals[i].n),
@@ -1512,8 +1511,8 @@ function renderShopA() {
 function renderShopR() {
   const R = S.rules.remedy; $("shRStock").textContent = num(S.remedios);
   $("shVidR").style.display = S.ads.enabled ? "" : "none";
-  $("shVidR").textContent = `📺 Adsgram: +${Math.round(S.rules.adRemedy * MD().vid)} 💊 (quedan ${S.ads.left})`;
-  $("shVidRM").style.display = S.ads.monetag ? "" : "none"; if (S.ads.monetag) $("shVidRM").textContent = `📺 Monetag: +${Math.round(S.rules.adRemedy * MD().vid)} 💊 (quedan ${S.ads.monetag.left})`;
+  $("shVidR").innerHTML = `📺 Ver video: +${was(S.rules.adRemedy, Math.round(S.rules.adRemedy * MD().vid))} 💊 (quedan ${S.ads.left})`;
+  $("shVidRM").style.display = S.ads.monetag ? "" : "none"; if (S.ads.monetag) $("shVidRM").innerHTML = `📺 Ver video: +${was(S.rules.adRemedy, Math.round(S.rules.adRemedy * MD().vid))} 💊 (quedan ${S.ads.monetag.left})`;
   const list = $("shRList");
   if (!list.children.length) {
     const x = document.createElement("div"); x.className = "shopitem"; x.id = "sr";
@@ -1530,12 +1529,15 @@ function renderShopR() {
 }
 function renderShopW() {
   const W = S.rules.water, a = S.ads;
+  $("shPlotN").textContent = `${S.plots.length} / ${S.rules.maxPlots}`;
+  $("bPlot").textContent = S.plots.length >= S.rules.maxPlots ? "🟫 Máximo de parcelas" : `🟫 Comprar parcela · ${num(S.rules.plotBaseCost * S.plots.length)} 🌾`;
+  $("bPlot").classList.toggle("off", S.plots.length >= S.rules.maxPlots);
   $("shWStock").textContent = num(S.aguas);
   $("shWSub").textContent = `${num(S.aguas * 12)} horas de riego guardadas`;
   $("shVidW").style.display = a.enabled ? "" : "none";
-  $("shVidW").textContent = `📺 Adsgram: +${(S.rules.adWater * MD().vid)} 💧 (quedan ${a.left})`;
-  $("shVidWM").style.display = a.monetag ? "" : "none"; if (a.monetag) $("shVidWM").textContent = `📺 Monetag: +${(S.rules.adWater * MD().vid)} 💧 (quedan ${a.monetag.left})`;
-  $("shVidSM").style.display = a.monetag ? "" : "none"; if (a.monetag) $("shVidSM").textContent = `📺 Monetag: +${a.reward} 🌱 (quedan ${a.monetag.left})`;
+  $("shVidW").innerHTML = `📺 Ver video: +${was(S.rules.adWater, S.rules.adWater * MD().vid)} 💧 (quedan ${a.left})`;
+  $("shVidWM").style.display = a.monetag ? "" : "none"; if (a.monetag) $("shVidWM").innerHTML = `📺 Ver video: +${was(S.rules.adWater, S.rules.adWater * MD().vid)} 💧 (quedan ${a.monetag.left})`;
+  $("shVidSM").style.display = a.monetag ? "" : "none"; if (a.monetag) $("shVidSM").innerHTML = `📺 Ver video: +${was(a.baseReward, a.reward)} 🌱 (quedan ${a.monetag.left})`;
   $("shVidS").style.display = a.enabled ? "" : "none";
   const list = $("shWList");
   if (!list.children.length) {
@@ -1565,6 +1567,9 @@ async function comprarSemilla(crop, qty) {
 /* ---- efectos de eventos (el servidor manda S.mods) ---- */
 const MD = () => S.mods || { rew: 1, grow: 1, dbl: 0, wdisc: 0, sdisc: 0, rdisc: 0, ani: 1, vid: 1 };
 const rw = (c) => Math.round(c.reward * MD().rew);
+// muestra el valor original tachado cuando un evento o el clima lo cambia (para evitar confusiones)
+const was = (base, cur, f = num) => (base !== cur ? `<s style="opacity:.65">${f(base)}</s> ${f(cur)}` : f(cur));
+const hrs = (c) => Math.round(c.hours / MD().grow * 10) / 10, hrsT = (c) => `${was(c.hours, hrs(c), (x) => x)} h${MD().grow > 1 ? " ⚡" : ""}`;
 const pago = (c, p) => Math.round(c.reward * (p.x ? 2 : 1) * MD().rew);
 const sCost = (c, q) => Math.ceil(c.price * q * (1 - MD().sdisc) - 1e-9);
 const rp = (n = 1) => Math.ceil(S.rules.remedy.harv * n * (1 - MD().rdisc) - 1e-9);
@@ -1620,7 +1625,7 @@ function renderStake() {
   $("stTotal").textContent = num(totalStake());
   $("stTotalSub").textContent = totalStake() > 0 ? `Generan ≈ ${small(porHora)} semillas por hora` : "Todavía no stakeaste nada";
   renderCrops("stCrops", stSel, (id) => { stSel = id; render(); },
-    (x) => `<b style="color:var(--gold)">${num(x.rate * 100, 1)}%</b>/h<br>${S.stakes[x.id] > 0 || S.earned[x.id] > 0 ? `<span class="own">🔒 ${num(S.stakes[x.id])}</span>` : `<span class="own">🌱 ${own(x.id)}</span>`}`);
+    (x) => `<b style="color:var(--gold)">${num(x.rate * 100, 1)}%</b>/h<br>${S.stakes[x.id] > 0 || S.earned[x.id] > 0 ? `<span class="own">🔒 ${num(S.stakes[x.id])}</span>` : `<span class="own">🌱 ${own(x.id)}${fracTag(x.id)}</span>`}`);
 
   $("stTitle").textContent = `${EMOJI[c.id]} ${c.name}`;
   $("stPct").textContent = num(c.rate * 100, 1) + "%";
@@ -1630,6 +1635,9 @@ function renderStake() {
   ["stU1", "stU2", "stU3"].forEach((id) => $(id).textContent = `${EMOJI[c.id]} semillas`);
   $("stMine").textContent = num(mine);
   $("stOwn").textContent = num(own(stSel));
+  const fr = frac(stSel);
+  $("stFracRow").hidden = !(fr > 0);
+  $("stFrac").textContent = fr > 0 ? `${small(fr)} · te falta ${small(1 - fr)} para 1 🌱` : "0";
   $("stEach").textContent = mine > 0 ? dur(1 / sph) : "— (stakeá para ganar)";
   $("stPerUnit").textContent = `${small(100 * c.rate)} 🌱/h · ${small(100 * c.rate * 24)} 🌱/día`;
   tickStake(now);
@@ -1693,15 +1701,31 @@ function renderQuest() {
     if (q.prog < q.goal) return toast("Todavía no completaste esta misión", true);
     call("mision/cobrar", { i: +b.dataset.q }).then((ok) => ok && toast(`+ ${premio(d.reward)} 🎁`));
   });
-  // punto rojo en la pestaña si hay algo para cobrar
-  const algo = Object.values(S.periodicas || {}).some((P) => P.list.some((q) => q.tiers.some((x) => !x.claimed && q.prog >= x.g))) || rc.ready || d.bonusReady || d.quests.some((q) => q.prog >= q.goal && !q.claimed) || !!S.prize || !!S.prizeM;
-  $("tQuest").classList.toggle("dot", algo);
+  marcasMisiones();
   const pz = $("rPrize");
   pz.hidden = !S.prize && !S.prizeM;
   pz.innerHTML = (S.prize ? `🏆 ¡Quedaste ${S.prize.rank}º en el ranking semanal!<br>Premio: ${num(S.prize.harv)} 🌾<button class="btn" id="rPrizeBtn">Cobrar premio</button>` : "")
     + (S.prizeM ? `<div style="margin-top:${S.prize ? 10 : 0}px">🏆 ¡Quedaste ${S.prizeM.rank}º en el ranking mensual!<br>Premio: ${num(S.prizeM.harv)} 🌾<button class="btn" id="rPrizeMBtn">Cobrar premio</button></div>` : "");
   if (S.prize) $("rPrizeBtn").onclick = () => call("ranking/premio").then((ok) => ok && toast("¡Premio cobrado! 🏆"));
   if (S.prizeM) $("rPrizeMBtn").onclick = () => call("ranking/premio-mes").then((ok) => ok && toast("¡Premio mensual cobrado! 🏆"));
+}
+// marca en cada pestaña de Misiones (y en la barra de abajo) dónde hay un premio sin cobrar
+function marcasMisiones() {
+  if (!S || !S.daily) return;
+  const d = S.daily, rc = S.racha, c = S.coop;
+  const per = (pk) => !!S.periodicas && !!S.periodicas[pk] && S.periodicas[pk].list.some((q) => q.tiers.some((x) => !x.claimed && q.prog >= x.g));
+  const hoy = rc.ready || d.bonusReady || d.quests.some((q) => q.prog >= q.goal && !q.claimed)
+    || (S.achievements || []).some((a) => a.done && !a.claimed) || (S.milestones || []).some((m) => m.ok && !m.claimed) || !!(c && c.canClaim);
+  const f = { Q: hoy, W: per("w"), B: per("q"), M: per("m"), R: !!S.prize || !!S.prizeM };
+  Object.keys(f).forEach((k) => $("qSeg" + k).classList.toggle("dot", f[k]));
+  $("tQuest").classList.toggle("dot", Object.values(f).some(Boolean));
+  const mk = (id, on) => { const el = $(id); if (el) el.classList.toggle("lista", !!on); };
+  mk("rcBox", rc.ready);
+  mk("qBonus", d.bonusReady);
+  document.querySelectorAll("#qList .qcard").forEach((el, i) => el.classList.toggle("lista", d.quests[i] && d.quests[i].prog >= d.quests[i].goal && !d.quests[i].claimed));
+  document.querySelectorAll("#achList .ach").forEach((el, i) => el.classList.toggle("lista", !!S.achievements[i] && S.achievements[i].done && !S.achievements[i].claimed));
+  mk("coopBox", c && c.canClaim);
+  mk("rPrize", S.prize || S.prizeM);
 }
 $("codeBtn").onclick = () => {
   const v = $("codeIn").value.trim();
@@ -1733,7 +1757,7 @@ function renderPeriodicas() {
   const P = S.periodicas[pk];
   $("pMain").innerHTML = `<p class="note" style="margin-top:8px">Misiones ${P.name.toLowerCase()}es: suben de nivel y cada meta da su premio. Se reinician en ${fmt(P.endsIn - (Date.now() + offset - S.now))}.</p>` + P.list.map((q) => {
     const sig = q.tiers.find((x) => q.prog < x.g) || q.tiers[q.tiers.length - 1];
-    return `<div class="pm"><div class="top"><b>${q.text}</b><span style="font-size:12px">${q.prog} / ${sig.g}</span></div>
+    return `<div class="pm ${q.tiers.some((x) => !x.claimed && q.prog >= x.g) ? "lista" : ""}"><div class="top"><b>${q.text}</b><span style="font-size:12px">${q.prog} / ${sig.g}</span></div>
       <div class="qbar"><i style="width:${Math.min(100, q.prog / sig.g * 100)}%"></i></div>
       <div class="tr">${q.tiers.map((x, i) => `<button data-k="${q.k}" data-t="${i}" class="${x.claimed ? "done" : q.prog >= x.g ? "ok" : ""}">${x.claimed ? "✅" : q.prog >= x.g ? "🎁 Cobrar" : "🔒"} ${x.g}<br>${premio(x.r)}</button>`).join("")}</div></div>`;
   }).join("");
@@ -1807,8 +1831,7 @@ function renderExtras() {
     if (coopList) pintaCoops();
   }
   // punto rojo en Misiones
-  const algo = S.achievements.some((a) => a.done && !a.claimed) || S.milestones.some((m) => m.ok && !m.claimed) || (c && c.canClaim) || !!S.prizeM;
-  if (algo) $("tQuest").classList.add("dot");
+  marcasMisiones();
   if (!S.tutorial.done && !tutShown) { tutShown = true; tutorial(); }
 }
 function pintaCoops() {
@@ -1857,9 +1880,9 @@ function tickAds() {
   [["adbtn", "adsgram"], ["adbtnW", "adsgram"], ["adbtnM", "monetag"], ["adbtnMW", "monetag"], ["shVidS", "adsgram"], ["shVidW", "adsgram"], ["shVidR", "adsgram"], ["shVidSM", "monetag"], ["shVidWM", "monetag"], ["shVidRM", "monetag"]].forEach(([id, prov]) => {
     const b = $(id); if (!b || b.style.display === "none") return;
     const c = adCool(prov), sm = b.querySelector("small");
-    if (sm) { if (sm.dataset.o === undefined || (c <= 0 && !sm.dataset.cd)) sm.dataset.o = sm.textContent; if (c > 0) { sm.dataset.cd = 1; sm.textContent = `⏳ próximo video en ${c} s`; } else if (sm.dataset.cd) { delete sm.dataset.cd; sm.textContent = sm.dataset.o; } }
+    if (sm) { if (sm.dataset.o === undefined || (c <= 0 && !sm.dataset.cd)) sm.dataset.o = sm.textContent; if (c > 0) { sm.dataset.cd = 1; sm.textContent = `⏳ ${c} s`; } else if (sm.dataset.cd) { delete sm.dataset.cd; sm.textContent = sm.dataset.o; } }
     else { if (b.dataset.cd && !b.textContent.startsWith("⏳")) delete b.dataset.cd;   // se volvió a dibujar: texto nuevo
-      if (c > 0) { if (!b.dataset.cd) { b.dataset.cd = 1; b.dataset.o = b.textContent; } b.textContent = `⏳ Próximo video en ${c} s`; } else if (b.dataset.cd) { delete b.dataset.cd; b.textContent = b.dataset.o; } }
+      if (c > 0) { if (!b.dataset.cd) { b.dataset.cd = 1; b.dataset.o = b.innerHTML; } b.textContent = `⏳ Próximo video en ${c} s`; } else if (b.dataset.cd) { delete b.dataset.cd; b.innerHTML = b.dataset.o; } }
     b.classList.toggle("no", c > 0);
   });
 }
@@ -1912,7 +1935,7 @@ $("tQuest").onclick = () => show("quest");
 $("tMgr").onclick = () => show("mgr");
 
 /* ---- acciones ---- */
-$("bPlot").onclick = () => call("parcela");
+$("bPlot").onclick = $("bPlot2").onclick = () => call("parcela");
 $("adbtn").onclick = () => verAnuncio("semillas", undefined, "adsgram");
 $("adbtnW").onclick = () => verAnuncio("agua", undefined, "adsgram");
 $("adbtnM").onclick = () => verAnuncio("semillas", undefined, "monetag");
