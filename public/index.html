@@ -296,6 +296,10 @@ body.v-quest{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
 .art.sick .sway{filter:hue-rotate(70deg) saturate(.65) brightness(.92);animation:none!important}
 .art{filter:drop-shadow(0 2px 2px #0004)}svg.ani{filter:drop-shadow(0 2px 2px #0004)}
 .plot.dead{outline:2px solid #8a6a3a;filter:grayscale(.8) sepia(.4)}.plot .dd{color:#ffcf9a;font-size:12px;font-weight:700;margin:2px 0}.plot .wt.wilt{color:#ffd27a;font-weight:700}
+.cr .aura{position:absolute;left:50%;bottom:-3px;width:66px;height:22px;margin-left:-33px;border-radius:50%;pointer-events:none;z-index:-1;background:radial-gradient(closest-side,var(--ac) 0 45%,#0000 100%);box-shadow:0 0 10px var(--ac);opacity:1;animation:aur 2.2s ease-in-out infinite}
+@keyframes aur{50%{opacity:.6;transform:scale(1.1)}}
+#sheet input{background:#fff;color:#3a2a10;border:0;border-radius:8px;padding:6px 8px;font-size:14px}
+.cr{cursor:pointer}
 .cr.dbl svg{filter:drop-shadow(0 0 5px #ffd84a) drop-shadow(0 0 2px #fff6b0)}
 .cr.dbl::before,.cr.dbl::after{content:'✨';position:absolute;font-size:15px;pointer-events:none;z-index:2;animation:twinkle 1.4s ease-in-out infinite}
 .cr.dbl::before{top:-16px;left:-6px;animation-delay:.5s;font-size:12px}.cr.dbl::after{top:-12px;right:-6px}
@@ -1042,12 +1046,15 @@ function fx(r, text, n = 10) { // texto flotante y chispas sobre una parcela (r 
 
 /* ---- corral: animales ---- */
 const fmtP = (x) => num(x, x < 10 ? 2 : 0);
+const LVC = ["#9aa0a6", "#4cd964", "#3fa7ff", "#a855f7", "#ffc531"];
+const mAni = (r, d) => (d.lv ? 1 + S.lvPct * (r.lv || 0) : 1);
+const sumM = (a, d) => (d.lv && (a.an || []).length === a.n ? a.an.reduce((t, r) => t + mAni(r, d), 0) : a.n);
 function aniLive(i, nowMs) { // estado calculado en vivo (el servidor lo confirma en cada acción); cada animal tiene su estado
   const d = S.animalDefs[i], a = S.animals[i];
   const fedMs = Math.max(0, a.fu - nowMs), waMs = Math.max(0, a.wa - nowMs), fed = a.n > 0 && fedMs > 0, wet = a.n > 0 && waMs > 0, sick = (a.sick || 0) > 0;
   const pm = Math.max(0, Math.min(nowMs, a.fu, a.wa) - a.pt);
-  let prod = 0; (a.an || []).forEach((r) => { if (r.en) return; prod += d.rate * (pm + (r.dx ? Math.max(0, Math.min(a.pt + pm, r.dx) - a.pt) : 0)) / HOUR; });
-  const st = Math.min(a.n * d.rate * S.maxFeedH, a.st + prod);
+  let prod = 0; (a.an || []).forEach((r) => { if (r.en) return; prod += d.rate * mAni(r, d) * (pm + (r.dx ? Math.max(0, Math.min(a.pt + pm, r.dx) - a.pt) : 0)) / HOUR; });
+  const st = Math.min(sumM(a, d) * d.rate * S.maxFeedH, a.st + prod);
   return { d, a, fed, fedMs, wet, waMs, sick, units: Math.floor(st + 1e-9), st, cash: Math.round(Math.floor(st + 1e-9) * d.value * MD().ani) };
 }
 function renderAni() {
@@ -1080,6 +1087,34 @@ function renderAni() {
   }
   tickAni(Date.now() + offset, true);
 }
+function abrirAnimal(i, k) {
+  cerrarRiego();
+  const def = S.animalDefs[i], a = S.animals[i], r = (a.an || [])[k]; if (!r) return;
+  const d = document.createElement("div"); d.id = "sheet";
+  const nowMs = Date.now() + offset, L = aniLive(i, nowMs), lv = r.lv || 0, m = mAni(r, def);
+  const estado = r.en ? "🤒 Enfermo" : r.dx && r.dx > nowMs ? "✨ Producción doble" : !L.fed ? "🍽️ Con hambre" : !L.wet ? "💧 Con sed" : "✅ Sano";
+  const sig = def.lv && lv < 4 ? def.lvCost[lv] : 0;
+  d.innerHTML = `<div class="in"><h3>${def.icon} ${esc(r.nm || def.name + " " + (k + 1))}</h3>
+    <div class="li"><span>Nombre</span><input id="anNm" maxlength="16" value="${esc(r.nm || "")}" placeholder="${esc(def.name)} ${k + 1}" style="width:60%;text-align:right"></div>
+    <div class="li"><span>Tipo</span><b>${def.name}</b></div>
+    ${def.lv ? `<div class="li"><span>Nivel</span><b style="color:${LVC[lv]}">● ${S.niveles[lv]} (${lv + 1}/5)</b></div>
+    <div class="li"><span>Producción</span><b>${fmtP(def.rate * m)} ${def.icon}/h${lv ? ` (+${Math.round(lv * S.lvPct * 100)}%)` : ""}</b></div>
+    <div class="li"><span>Comida que gasta</span><b>🌾${num(def.feed * m / 12, 2)}/h</b></div>` : ""}
+    <div class="li"><span>🍽️ Comida restante</span><b>${L.fedMs > 0 ? fmt(L.fedMs) : "vacío"}</b></div>
+    <div class="li"><span>💧 Agua restante</span><b>${L.waMs > 0 ? fmt(L.waMs) : "vacío"}</b></div>
+    <div class="li"><span>Estado</span><b>${estado}</b></div>
+    <p style="margin:8px 0 0">La comida y el agua son del grupo de ${def.name.toLowerCase()}s.</p>
+    ${def.lv ? (sig ? `<button class="btn gold ${S.harv >= sig ? "" : "off"}" id="anUp" style="margin-top:8px">⬆️ Subir a ${S.niveles[lv + 1]} · ${num(sig)} 🌾</button>` : `<p style="margin:8px 0 0;color:${LVC[4]}"><b>🏆 Nivel máximo</b></p>`) : ""}
+    <button class="btn" id="anSave" style="margin-top:8px">💾 Guardar nombre</button>
+    <button class="btn ghost" id="sheetNo" style="margin-top:8px">Cerrar</button></div>`;
+  d.onclick = (e) => { if (e.target === d) cerrarRiego(); };
+  document.body.appendChild(d); $("sheetNo").onclick = cerrarRiego;
+  $("anSave").onclick = async () => { if (await call("animal/nombre", { animal: i, k, nombre: $("anNm").value })) { toast("✏️ Nombre guardado"); abrirAnimal(i, k); } };
+  if ($("anUp")) $("anUp").onclick = async () => {
+    if ($("anUp").classList.contains("off")) return toast("No te alcanzan las 🌾", true);
+    if (await call("animal/nivel", { animal: i, k })) { toast(`⬆️ ¡Ahora es ${S.niveles[(S.animals[i].an[k] || {}).lv || 0]}!`); abrirAnimal(i, k); }
+  };
+}
 function abrirRiegoAni(i) {
   cerrarRiego();
   const W = S.rules.water, d = document.createElement("div"), def = S.animalDefs[i]; d.id = "sheet";
@@ -1106,7 +1141,7 @@ function abrirComidaAni(i) {
   cerrarRiego();
   const d = document.createElement("div"), def = S.animalDefs[i], a = S.animals[i]; d.id = "sheet";
   if (a.n < 1) return toast(`Todavía no tenés ${def.name.toLowerCase()}s`, true);
-  const f12 = Math.round(a.n * def.feed), L = aniLive(i, Date.now() + offset);
+  const f12 = Math.round(sumM(a, def) * def.feed), L = aniLive(i, Date.now() + offset);
   const op = (h) => { const c = f12 * h / 12, lleno = L.fedMs + h * HOUR > S.maxFeedH * HOUR; return `<button class="btn ${lleno || S.harv < c ? "off" : ""}" data-h="${h}">🍽️ ${h} h<br>🌾${num(c)}</button>`; };
   d.innerHTML = `<div class="in"><h3>🍽️ Comida para ${def.name.toLowerCase()}s</h3><p>La comida se acumula hasta ${S.maxFeedH} h. El precio es por todo el grupo (${a.n}).</p><div class="opt">${op(12)}${op(24)}</div><button class="btn ghost" id="sheetNo" style="margin-top:12px">Cancelar</button></div>`;
   d.onclick = (e) => { if (e.target === d) cerrarRiego(); };
@@ -1126,12 +1161,14 @@ function penUpdate(i, c, L, nowMs) {
     const el = document.createElement("div"); el.className = "cr" + (bee ? " bee" : "");
     const x = 12 + Math.random() * 74, y = bee ? 40 + Math.random() * 40 : 60 + Math.random() * 30;
     el.style.left = x + "%"; el.style.top = y + "%"; el.style.zIndex = Math.round(y);
-    el.innerHTML = '<div class="flip"><div class="art-in"></div></div>';
+    el.innerHTML = '<div class="aura"></div><div class="flip"><div class="art-in"></div></div>';
+    const kk = P.length; el.onclick = () => abrirAnimal(i, kk);
     cs.appendChild(el); P.push({ el, x, y, next: 0, arrive: 0, ok: null });
   }
   while (P.length > n) P.pop().el.remove();
   P.forEach((cr, k) => {   // cada animal con su propio estado: enfermo y/o producción doble
-    const r = (a.an || [])[k] || {}, sk = !!r.en, dbl = !sk && !!r.dx && r.dx > nowMs, okk = a.n > 0 && L.fed && L.wet && !sk;
+    const r = (a.an || [])[k] || {}; { const au = cr.el.querySelector(".aura"); if (au) { au.style.setProperty("--ac", LVC[r.lv || 0]); au.style.display = S.animalDefs[i].lv ? "" : "none"; } }
+    const sk = !!r.en, dbl = !sk && !!r.dx && r.dx > nowMs, okk = a.n > 0 && L.fed && L.wet && !sk;
     if (cr.ok !== okk || cr.sick !== sk || cr.dbl !== dbl) { cr.ok = okk; cr.sick = sk; cr.dbl = dbl; cr.el.querySelector(".art-in").innerHTML = AART(i, okk); cr.el.classList.toggle("sick", sk); cr.el.classList.toggle("dbl", dbl); { let tg = cr.el.querySelector(".dtag"); if (dbl && !tg) { tg = document.createElement("i"); tg.className = "dtag"; tg.textContent = "x2"; cr.el.appendChild(tg); } else if (!dbl && tg) tg.remove(); } if (!okk) cr.el.classList.remove("mv"); }
   });
   // niveles de comida y agua (24 h = lleno)
@@ -1190,7 +1227,7 @@ function tickAni(nowMs, full) {
   S.animalDefs.forEach((d, i) => {
     const c = $("an" + i); if (!c) return;
     const L = aniLive(i, nowMs), a = L.a; total += L.cash;
-    gasto12 += a.n * d.feed; gana12 += a.n * d.rate * 12 * d.value;
+    gasto12 += sumM(a, d) * d.feed; gana12 += sumM(a, d) * d.rate * 12 * d.value;
     penUpdate(i, c, L, nowMs);
     c.querySelector("b em").textContent = a.n > 0 ? `×${a.n}` : "";
     const nd = (a.an || []).filter((r) => !r.en && r.dx && r.dx > nowMs).length; c.querySelector(".x2a").hidden = !nd; c.querySelector(".x2a").textContent = `✨ x2 en ${nd}`;
@@ -1204,7 +1241,7 @@ function tickAni(nowMs, full) {
     wb.style.display = a.n > 0 ? "" : "none"; cb.style.display = a.n > 0 && L.sick ? "" : "none"; c.querySelector(".b2").style.display = a.n > 0 ? "" : "none";
     wb.style.gridColumn = L.sick ? "" : "1 / -1";
     c.querySelector(".stock").textContent = a.n > 0 ? `${d.icon} ${fmtP(L.st)} para recoger · en tu stock: ${S.stock[i]}` : "";
-    const f12 = Math.round(a.n * d.feed), f24 = f12 * 2;
+    const f12 = Math.round(sumM(a, d) * d.feed), f24 = f12 * 2;
     c.querySelector(".cost").textContent = a.n > 0 ? `Comida: 🌾${num(f12)} cada 12 h` : "";
     const b12 = c.querySelector(".f12"), b24 = c.querySelector(".f24"), rec = c.querySelector(".rec"), buy = c.querySelector(".buy");
     const lleno12 = L.fedMs + 12 * HOUR > S.maxFeedH * HOUR, lleno24 = L.fedMs + 24 * HOUR > S.maxFeedH * HOUR;
