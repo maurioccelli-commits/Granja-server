@@ -1931,6 +1931,44 @@ function validTonAddress(a) {
 }
 const badReq = (msg) => { const e = new Error(msg); e.status = 400; return e; };
 
+// Rate limiting del mercado por jugador y ruta. Es una defensa adicional a los límites
+// persistentes de ofertas; no depende de la IP compartida de Telegram.
+export function createMarketRateLimiter(now = () => Date.now()) {
+  const buckets = new Map();
+  const limits = {
+    all: { max: 60, windowMs: 60_000 },
+    "mercado/estado": { max: 30, windowMs: 60_000 },
+    "mercado/publicar": { max: 5, windowMs: 10 * 60_000 },
+    "mercado/comprar": { max: 20, windowMs: 60_000 },
+    "mercado/cancelar": { max: 10, windowMs: 60_000 },
+    "mercado/calificar": { max: 10, windowMs: 60_000 },
+  };
+  return {
+    check(playerId, route) {
+      const t = now();
+      // Limpieza oportunista para que el mapa no crezca sin límite.
+      for (const [key, entry] of buckets) {
+        if (t - entry.start >= entry.windowMs) buckets.delete(key);
+      }
+      const rules = [ ["all", limits.all], [route, limits[route]] ];
+      let retryAfter = 0;
+      for (const [kind, rule] of rules) {
+        const key = playerId + ":" + kind;
+        let entry = buckets.get(key);
+        if (!entry || t - entry.start >= rule.windowMs) {
+          entry = { start: t, count: 0, windowMs: rule.windowMs };
+          buckets.set(key, entry);
+        }
+        if (entry.count >= rule.max) retryAfter = Math.max(retryAfter, Math.ceil((entry.start + rule.windowMs - t) / 1000));
+      }
+      if (retryAfter > 0) return { allowed: false, retryAfter };
+      for (const [kind] of rules) buckets.get(playerId + ":" + kind).count++;
+      return { allowed: true, retryAfter: 0 };
+    },
+  };
+}
+
+
 // ---- Telegram API ----
 async function tg(method, body) {
   const r = await fetch(`https://api.telegram.org/bot${CFG.botToken}/${method}`, {
@@ -1995,6 +2033,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
     req.on("end", () => { try { ok(s ? JSON.parse(s) : {}); } catch (e) { no(e); } });
   });
   const tickets = new Map(); // id jugador -> { tipo, plot, ts } del video que está viendo
+  const marketRateLimiter = createMarketRateLimiter();
   const auth = (req) => {
     const u = validarTelegram(req.headers["x-init-data"], CFG.botToken);
     if (u) return { id: u.id, name: u.first_name || "" };
@@ -2101,6 +2140,13 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (!user) return json(res, 401, { error: "No autorizado" });
         const { id, name } = user;
         const r = url.pathname.slice(5);
+        if (r.startsWith("mercado/")) {
+          const limit = marketRateLimiter.check(id, r);
+          if (!limit.allowed) {
+            res.setHeader("retry-after", String(limit.retryAfter));
+            return json(res, 429, { error: "Demasiadas solicitudes al mercado. Esperá un momento antes de volver a intentar.", retryAfter: limit.retryAfter });
+          }
+        }
         if (r === "estado") return json(res, 200, game.estado(id, name));
         if (req.method !== "POST") return json(res, 405, { error: "Método no permitido" });
         const body = await readBody(req);
