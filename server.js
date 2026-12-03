@@ -2166,6 +2166,47 @@ export function clearDemoMarketRiskEvents(db) {
   return { ok: true, removed };
 }
 
+/**
+ * Ejecuta escenarios sintéticos contra SQLite en memoria. Nunca usa la DB del juego.
+ * No crea jugadores ni modifica inventarios, publicaciones o el ledger persistente.
+ */
+export function simulateMarketRiskScenarios(now = Date.now()) {
+  const scenarios = [
+    { id:"rapid_repeat_pair", label:"Compras repetidas", buyer:301, seller:402,
+      seed:(add)=>{ for(let i=0;i<8;i++) add("sim-repeat-"+i,301,402,now-(8-i)*1000); } },
+    { id:"reciprocal_trading", label:"Intercambio recíproco", buyer:301, seller:402,
+      seed:(add)=>add("sim-reverse",402,301,now-1000) },
+    { id:"group_trade_cycle", label:"Circuito entre tres cuentas", buyer:503, seller:501,
+      seed:(add)=>{ add("sim-cycle-ab",501,502,now-3000); add("sim-cycle-bc",502,503,now-2000); add("sim-cycle-ca",503,501,now-1000); } },
+    { id:"market_account_hub", label:"Cuenta central", buyer:700, seller:714,
+      seed:(add)=>{ for(let i=0;i<5;i++) add("sim-hub-"+i,700,710+i,now-5000+i*500); } },
+    { id:"normal_trade", label:"Comercio normal (control)", buyer:901, seller:902, seed:()=>{} },
+  ];
+  const results = [];
+  for (const scenario of scenarios) {
+    const simDb = openDb(":memory:");
+    try {
+      const add = (listing,buyer,seller,created) => simDb.prepare(`INSERT INTO market_ledger
+        (listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created)
+        VALUES(?,?,?,'purchase','seed',0,1,'harv',0,10,0,?)`).run(listing,buyer,seller,created);
+      scenario.seed(add);
+      const before = simDb.prepare("SELECT COUNT(*) AS n FROM market_ledger").get().n;
+      const monitor = createMarketRiskMonitor(simDb,()=>now);
+      const flags = monitor.inspectPurchase({listingId:"sim-trigger-"+scenario.id,buyerId:scenario.buyer,sellerId:scenario.seller});
+      const detected = flags.map(x=>x.kind);
+      const expected = scenario.id==="normal_trade" ? [] : [scenario.id];
+      results.push({
+        id:scenario.id,label:scenario.label,expected,detected,
+        syntheticOperations:before,
+        passed:expected.every(x=>detected.includes(x)) && detected.every(x=>expected.includes(x)),
+        nonBlocking:true,
+      });
+    } finally { simDb.close(); }
+  }
+  return {ok:true,isolated:true,storage:"sqlite-memory",scenarios:results,
+    passed:results.every(x=>x.passed),summary:{total:results.length,passed:results.filter(x=>x.passed).length,failed:results.filter(x=>!x.passed).length}};
+}
+
 export function reviewMarketRiskEvent(db, { id, status, note = "" }, now = Date.now()) {
   if (!db || typeof db.prepare !== "function") throw new TypeError("Se requiere una base SQLite");
   if (!Number.isSafeInteger(id) || id <= 0 || !["reviewed", "dismissed", "open"].includes(status)) {
@@ -2594,6 +2635,11 @@ export function createServer(db = openDb(), game = createGame(db)) {
           if (req.method === "POST") return json(res, 200, createDemoMarketRiskEvent(db));
           if (req.method === "DELETE") return json(res, 200, clearDemoMarketRiskEvents(db));
           return json(res, 405, { error: "Método no permitido" });
+        }
+        if (url.pathname === "/admin/mercado/riesgo/simular") {
+          if (!CFG.dev) return json(res, 404, { error: "No existe" });
+          if (req.method !== "POST") return json(res, 405, { error: "Método no permitido" });
+          return json(res, 200, simulateMarketRiskScenarios());
         }
         if (req.method === "GET" && url.pathname === "/admin/mercado/riesgo") {
           const events = db.prepare(`SELECT r.*,b.name buyer_name,s.name seller_name FROM market_risk_events r
