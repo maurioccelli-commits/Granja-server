@@ -76,14 +76,16 @@ try {
     const file = path.join(dir, "partial-race.sqlite");
     const { db, game, listing } = setup(file, 2);
     try {
+      const buyerSeedsBefore = game.estado(1002).seeds[0] + game.estado(1003).seeds[0];
+      const sellerCreditsBefore = game.estado(1001).harv;
       const results = await race(file, [1002,1003].map(id => ({
         action:"buy", playerId:id, name:"Comprador "+id, requestId:req(), listingId:listing.listingId, qty:1,
       })));
       assert.equal(results.filter(x=>x.ok).length, 2, "ambas compras parciales deben completarse");
       assert.equal(db.prepare("SELECT COALESCE(SUM(item_qty),0) n FROM market_ledger WHERE listing_id=? AND kind='purchase'").get(listing.listingId).n, 2);
       assert.equal(db.prepare("SELECT qty_left FROM market_listings WHERE id=?").get(listing.listingId).qty_left, 0);
-      assert.equal(game.estado(1001).harv, 20, "el vendedor recibe ambos pagos exactamente una vez");
-      assert.equal(game.estado(1002).seeds[0] + game.estado(1003).seeds[0], 2, "cada comprador recibe una unidad");
+      assert.equal(game.estado(1001).harv, sellerCreditsBefore + 20, "el vendedor recibe ambos pagos exactamente una vez");
+      assert.equal(game.estado(1002).seeds[0] + game.estado(1003).seeds[0] - buyerSeedsBefore, 2, "cada comprador recibe una unidad");
     } finally { db.close(); }
   }
 
@@ -92,6 +94,8 @@ try {
     const file = path.join(dir, "cancel-race.sqlite");
     const { db, game, listing } = setup(file, 1, [1002]);
     try {
+      const buyerSeedsBefore = game.estado(1002).seeds[0];
+      const sellerSeedsBefore = game.estado(1001).seeds[0];
       const results = await race(file, [
         { action:"buy", playerId:1002, name:"Comprador 1002", requestId:req(), listingId:listing.listingId, qty:1 },
         { action:"cancel", playerId:1001, name:"Vendedor concurrente", requestId:req(), listingId:listing.listingId },
@@ -101,7 +105,7 @@ try {
       const sellerSeeds = game.estado(1001).seeds[0];
       const ledger = db.prepare("SELECT kind,item_qty FROM market_ledger WHERE listing_id=? AND kind IN ('purchase','cancelled')").all(listing.listingId);
       assert.equal(ledger.length, 1, "el ledger registra un único desenlace");
-      assert.equal(buyerSeeds + (sellerSeeds - 10), 1, "la unidad reservada termina en comprador o vendedor, sin duplicarse");
+      assert.equal((buyerSeeds - buyerSeedsBefore) + (sellerSeeds - sellerSeedsBefore), 1, "la unidad reservada termina en comprador o vendedor, sin duplicarse");
       assert.equal(db.prepare("SELECT qty_left FROM market_listings WHERE id=?").get(listing.listingId).qty_left, 0);
     } finally { db.close(); }
   }
