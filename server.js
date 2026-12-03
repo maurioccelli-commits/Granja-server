@@ -1056,7 +1056,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         if(typeof listingId!=="string"||listingId.length>100||!Number.isSafeInteger(qty)||qty<1||qty>1000000)fail("Compra inválida");
         const l=db.prepare("SELECT * FROM market_listings WHERE id=? AND status='active' AND expires>?").get(listingId,now());
         if(!l)fail("La oferta ya no está disponible");if(l.seller_id===id)fail("No podés comprar tu propia oferta");if(qty>l.qty_left)fail("La cantidad disponible cambió. Actualizá el mercado");
-        assertMarketNotRestricted(db,l.seller_id,now());
+        assertMarketNotRestricted(db,l.seller_id,now(),"El vendedor");
         const buyer=ensure(id,name),seller=get(l.seller_id);if(!seller)fail("El vendedor ya no existe");if(buyer.banned||seller.banned)fail("Una de las cuentas no puede operar en el mercado");
         for(const p of [buyer,seller]){granjeroTrabaja(p);accrue(p);roll(p);fmLimpiar(p);pedidosSemana(p);}
         const total=qty*l.unit_price;if(!Number.isSafeInteger(total)||total>1e12)fail("El total de la compra supera el límite");
@@ -2167,9 +2167,9 @@ export function getMarketRestriction(db, playerId, now = Date.now()) {
   const row = db.prepare("SELECT player_id,expires_at,reason,created_at FROM market_restrictions WHERE player_id=? AND expires_at>?").get(playerId, now);
   return row ? { ...row, remainingMs: Math.max(0, row.expires_at - now) } : null;
 }
-export function assertMarketNotRestricted(db, playerId, now = Date.now()) {
+export function assertMarketNotRestricted(db, playerId, now = Date.now(), subject = "Tu cuenta") {
   const restriction = getMarketRestriction(db, playerId, now);
-  if (restriction) { const error = new Error("Tu cuenta tiene una restricción temporal del mercado. Podés seguir jugando y cancelar tus ofertas; vence " + new Date(restriction.expires_at).toLocaleString("es-AR")); error.status = 403; throw error; }
+  if (restriction) { const error = new Error(subject + " tiene una restricción temporal del mercado. Podés seguir jugando y cancelar tus ofertas; vence " + new Date(restriction.expires_at).toLocaleString("es-AR")); error.status = 403; throw error; }
   return true;
 }
 export function setMarketRestriction(db, { playerId, durationHours, reason }, now = Date.now()) {
