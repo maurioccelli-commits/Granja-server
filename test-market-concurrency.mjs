@@ -115,6 +115,8 @@ try {
     const file = path.join(dir, "idempotency-race.sqlite");
     const { db, game, listing } = setup(file, 1, [1002]);
     try {
+      const buyerSeedsBefore = game.estado(1002).seeds[0];
+      const buyerCreditsBefore = game.estado(1002).harv;
       const requestId = req();
       const results = await race(file, [0,1].map(() => ({
         action:"buy", playerId:1002, name:"Comprador 1002", requestId, listingId:listing.listingId, qty:1,
@@ -122,8 +124,8 @@ try {
       assert.equal(results.filter(x=>x.ok).length, 2, "el reintento simultáneo debe devolver el mismo resultado");
       assert.deepEqual(results[0].result, results[1].result);
       assert.equal(db.prepare("SELECT COUNT(*) n FROM market_ledger WHERE listing_id=? AND kind='purchase'").get(listing.listingId).n, 1);
-      assert.equal(game.estado(1002).harv, 9990, "el pago se debita una sola vez");
-      assert.equal(game.estado(1002).seeds[0], 1, "el artículo se acredita una sola vez");
+      assert.equal(game.estado(1002).harv, buyerCreditsBefore - 10, "el pago se debita una sola vez");
+      assert.equal(game.estado(1002).seeds[0] - buyerSeedsBefore, 1, "el artículo se acredita una sola vez");
     } finally { db.close(); }
   }
 
