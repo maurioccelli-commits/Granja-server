@@ -30,7 +30,7 @@ const $=(i)=>document.getElementById(i);let KEY=sessionStorage.getItem("k")||"";
 const esc=(x)=>String(x??"").replace(/[&<>"]/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const n=(x,d=0)=>Number(x).toLocaleString("es-AR",{maximumFractionDigits:d});
 const fecha=(t)=>t?new Date(t).toLocaleString("es-AR",{dateStyle:"short",timeStyle:"short"}):"—";
-async function api(path,body){const r=await fetch("/admin/"+path,{method:body?"POST":"GET",headers:{"x-mgr-admin-secret":KEY,"content-type":"application/json"},body:body?JSON.stringify(body):undefined});
+async function api(path,body,method){const r=await fetch("/admin/"+path,{method:method||(body?"POST":"GET"),headers:{"x-mgr-admin-secret":KEY,"content-type":"application/json"},body:body?JSON.stringify(body):undefined});
  const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||"Error"),{status:r.status});return j}
 function entrar(){KEY=$("key").value||KEY;api("stats").then(()=>{sessionStorage.setItem("k",KEY);$("login").hidden=true;$("app").hidden=false;go("stats")}).catch((e)=>{$("lerr").textContent=e.status===401?"Clave incorrecta (o MGR_ADMIN_SECRET no está configurada en Railway)":e.message})}
 $("enter").onclick=entrar;$("out").onclick=()=>{sessionStorage.removeItem("k");location.reload()};if(KEY)entrar();
@@ -90,6 +90,7 @@ async function mercadoRiesgo(){
   <div class="card"><p class="mut">Consulta de solo lectura: operaciones, reputación, alertas y bloqueos. No aplica sanciones.</p>
   <div class="row"><input id="risk-player-search" placeholder="Buscar jugador por nombre o ID"><button class="s" style="flex:0 0 105px" onclick="buscarJugadorRiesgo()">Buscar</button></div><div id="risk-player-search-results"></div><div class="row"><input id="risk-player-id" type="number" min="1" step="1" placeholder="ID del jugador"><button class="g" style="flex:0 0 105px" onclick="mercadoJugador()">Investigar</button></div><div id="risk-player-result"></div></div>
   <h3>Señales últimos 30 días</h3><div class="card">${r.totals.map(x=>`<div class="li"><span>${esc(labels[x.kind]||x.kind)}</span><b>${n(x.total)} · ${n(x.pairs)} pares</b></div>`).join("")||'<p class="mut">Sin señales registradas.</p>'}</div>
+ ${r.demoEnabled?'<div class="card"><b>Entorno de pruebas</b><p class="mut">Alerta ficticia aislada para probar acciones. No crea jugadores, compras ni modifica inventarios.</p><div class="row"><button class="g" onclick="crearAlertaDemo()">＋ Crear alerta ficticia</button><button class="s" onclick="limpiarAlertasDemo()">Limpiar alerta ficticia</button></div></div>':''}
  <div class="row"><button class="s" onclick="mercadoRiesgo()">↻ Actualizar alertas</button></div>
  <h3>Alertas y operaciones relacionadas</h3>
  ${r.events.map(x=>`<div class="card"><div class="row" style="align-items:center"><b>${esc(labels[x.kind]||x.kind)}</b><span class="mut">${x.status==="open"?"🟠 Pendiente":x.status==="reviewed"?"✅ Revisada":"⚪ Descartada"}</span></div>
@@ -133,6 +134,14 @@ async function mercadoJugador(){
   <h3>Intentos limitados (${p.abuse.length})</h3>${p.abuse.map(x=>`<div class="li"><span>${esc(x.route)} · ${esc(x.reason)}</span><span class="mut">${fecha(x.occurred)}</span></div>`).join("")||'<p class="mut">Sin bloqueos registrados.</p>'}
   </div>`;
  }catch(e){out.innerHTML='<p class="bad">'+esc(e.message)+'</p>'}
+}
+async function crearAlertaDemo(){
+ if(!confirm("Crear una alerta ficticia aislada? No se crearán compras ni se modificarán jugadores."))return;
+ try{await api("mercado/riesgo/demo",{});mercadoRiesgo()}catch(e){alert(e.message)}
+}
+async function limpiarAlertasDemo(){
+ if(!confirm("Eliminar únicamente la alerta ficticia de prueba?"))return;
+ try{await api("mercado/riesgo/demo",{}, "DELETE");mercadoRiesgo()}catch(e){alert(e.message)}
 }
 async function revisarRiesgo(id,status){
  const note=($("risk-note-"+id)||{}).value||"";
