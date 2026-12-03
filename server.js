@@ -2146,6 +2146,29 @@ export function marketPlayerInvestigation(db, playerId, now = Date.now()) {
     reputation:{...reputation,average:Number(reputation.average)||0},transactions,listings,reviewsReceived,reviewsGiven,risks,abuse,generatedAt:now};
 }
 
+
+export function reviewMarketRiskEvent(db, { id, status, note = "" }, now = Date.now()) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Se requiere una base SQLite");
+  if (!Number.isSafeInteger(id) || id <= 0 || !["reviewed", "dismissed", "open"].includes(status)) {
+    const error = new Error("Datos de revisión inválidos"); error.status = 400; throw error;
+  }
+  const row = db.prepare("SELECT id FROM market_risk_events WHERE id=?").get(id);
+  if (!row) { const error = new Error("Alerta inexistente"); error.status = 404; throw error; }
+  const cleanNote = String(note || "").trim().slice(0, 500);
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.prepare("UPDATE market_risk_events SET status=?,review_note=?,reviewed_at=? WHERE id=?")
+      .run(status, cleanNote, status === "open" ? 0 : now, id);
+    db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)")
+      .run(now, "market_risk_review", null, `Alerta #${id}: ${status}${cleanNote ? " · " + cleanNote : ""}`);
+    db.exec("COMMIT");
+  } catch (error) {
+    try { db.exec("ROLLBACK"); } catch {}
+    throw error;
+  }
+  return { ok: true, id, status };
+}
+
 export function readJsonBody(req, maxBytes = 100 * 1024) {
   const declared = req.headers?.["content-length"];
   if (declared !== undefined && (!/^[0-9]+$/.test(String(declared)) || Number(declared) > maxBytes)) {
@@ -2579,19 +2602,8 @@ export function createServer(db = openDb(), game = createGame(db)) {
         }
         if (req.method === "POST" && url.pathname === "/admin/mercado/riesgo/revisar") {
           const b = await readBody(req);
-          const id = Number(b.id), status = String(b.status || ""), note = String(b.note || "").trim().slice(0,500);
-          if (!Number.isSafeInteger(id) || id <= 0 || !["reviewed","dismissed","open"].includes(status)) throw badReq("Datos de revisión inválidos");
-          const row = db.prepare("SELECT id,status FROM market_risk_events WHERE id=?").get(id);
-          if (!row) return json(res, 404, { error: "Alerta inexistente" });
-          db.exec("BEGIN IMMEDIATE");
-          try {
-            db.prepare("UPDATE market_risk_events SET status=?,review_note=?,reviewed_at=? WHERE id=?")
-              .run(status,note,status==="open"?0:Date.now(),id);
-            db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)")
-              .run(Date.now(),"market_risk_review",null,`Alerta #${id}: ${status}${note? " · "+note:""}`);
-            db.exec("COMMIT");
-          } catch(e) { try { db.exec("ROLLBACK"); } catch {} throw e; }
-          return json(res, 200, { ok:true, id, status });
+          const result = reviewMarketRiskEvent(db, { id: Number(b.id), status: String(b.status || ""), note: b.note }, Date.now());
+          return json(res, 200, result);
         }
         if (req.method === "GET" && url.pathname === "/admin/jugador") { const j = game.adminJugador(pid()); return j ? json(res, 200, j) : json(res, 404, { error: "No existe" }); }
         if (req.method === "GET" && url.pathname === "/admin/registro") return json(res, 200, game.adminRegistro());
