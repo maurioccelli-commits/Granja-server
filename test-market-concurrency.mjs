@@ -110,6 +110,25 @@ try {
     } finally { db.close(); }
   }
 
+  // Ráfaga de doce compradores simultáneos contra ocho unidades: no se sobrevende ni se duplica el cobro.
+  {
+    const file = path.join(dir, "burst-12-buyers.sqlite");
+    const buyers = Array.from({ length: 12 }, (_, i) => 2000 + i);
+    const { db, game, listing } = setup(file, 8, buyers);
+    try {
+      const sellerCreditsBefore = game.estado(1001).harv;
+      const results = await race(file, buyers.map(id => ({
+        action: "buy", playerId: id, name: "Comprador " + id, requestId: req(), listingId: listing.listingId, qty: 1,
+      })));
+      assert.equal(results.filter(x => x.ok).length, 8, "solo se venden las ocho unidades disponibles");
+      assert.equal(results.filter(x => !x.ok).length, 4, "las cuatro solicitudes excedentes se rechazan");
+      assert.equal(db.prepare("SELECT COALESCE(SUM(item_qty),0) n FROM market_ledger WHERE listing_id=? AND kind='purchase'").get(listing.listingId).n, 8);
+      assert.equal(db.prepare("SELECT qty_left FROM market_listings WHERE id=?").get(listing.listingId).qty_left, 0);
+      assert.equal(game.estado(1001).harv, sellerCreditsBefore + 80, "el vendedor cobra exactamente ocho unidades");
+      assert.equal(buyers.reduce((sum, id) => sum + game.estado(id).seeds[0], 0), 8, "se acreditan exactamente ocho unidades entre compradores");
+    } finally { db.close(); }
+  }
+
   // Dos reintentos simultáneos con el mismo requestId no duplican débito, entrega ni ledger.
   {
     const file = path.join(dir, "idempotency-race.sqlite");
