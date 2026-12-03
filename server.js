@@ -2087,6 +2087,35 @@ export function createMarketRiskMonitor(db, now = () => Date.now()) {
   };
 }
 
+
+/** Ficha comercial de solo lectura para investigar un jugador. */
+export function marketPlayerInvestigation(db, playerId, now = Date.now()) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Se requiere una base SQLite");
+  if (!Number.isSafeInteger(playerId) || playerId <= 0) throw new TypeError("Id de jugador inválido");
+  const player=db.prepare("SELECT id,name,created,stake_t,banned,harv,mgr_balance FROM players WHERE id=?").get(playerId);
+  if(!player)return null;
+  const trade=db.prepare(`SELECT SUM(actor_id=?) purchases,SUM(counterparty_id=?) sales,
+    SUM(CASE WHEN actor_id=? THEN item_qty ELSE 0 END) itemsBought,
+    SUM(CASE WHEN counterparty_id=? THEN item_qty ELSE 0 END) itemsSold,
+    SUM(CASE WHEN actor_id=? THEN pay_qty ELSE 0 END) paid,
+    SUM(CASE WHEN counterparty_id=? THEN pay_qty-fee ELSE 0 END) received,
+    SUM(CASE WHEN counterparty_id=? THEN fee ELSE 0 END) fees
+    FROM market_ledger WHERE kind='purchase' AND (actor_id=? OR counterparty_id=?)`).get(playerId,playerId,playerId,playerId,playerId,playerId,playerId,playerId,playerId);
+  const transactions=db.prepare(`SELECT m.id,m.listing_id,m.actor_id,m.counterparty_id,m.item_type,m.item_id,m.item_qty,m.pay_type,m.pay_id,m.pay_qty,m.fee,m.created,b.name actor_name,s.name counterparty_name
+    FROM market_ledger m LEFT JOIN players b ON b.id=m.actor_id LEFT JOIN players s ON s.id=m.counterparty_id
+    WHERE m.kind='purchase' AND (m.actor_id=? OR m.counterparty_id=?) ORDER BY m.created DESC LIMIT 50`).all(playerId,playerId);
+  const listings=db.prepare("SELECT id,item_type,item_id,qty_total,qty_left,pay_type,pay_id,unit_price,status,created,expires,updated FROM market_listings WHERE seller_id=? ORDER BY created DESC LIMIT 30").all(playerId);
+  const reputation=db.prepare(`SELECT COUNT(*) reviews,ROUND(AVG(rating),2) average,
+    SUM(rating=1) oneStar,SUM(rating=2) twoStar,SUM(rating=3) threeStar,SUM(rating=4) fourStar,SUM(rating=5) fiveStar FROM market_reviews WHERE seller_id=?`).get(playerId);
+  const reviewsReceived=db.prepare("SELECT r.listing_id,r.reviewer_id,p.name reviewer_name,r.rating,r.created FROM market_reviews r LEFT JOIN players p ON p.id=r.reviewer_id WHERE r.seller_id=? ORDER BY r.created DESC LIMIT 30").all(playerId);
+  const reviewsGiven=db.prepare("SELECT r.listing_id,r.seller_id,p.name seller_name,r.rating,r.created FROM market_reviews r LEFT JOIN players p ON p.id=r.seller_id WHERE r.reviewer_id=? ORDER BY r.created DESC LIMIT 30").all(playerId);
+  const risks=db.prepare("SELECT id,kind,buyer_id,seller_id,listing_id,observed_count,occurred,status,review_note FROM market_risk_events WHERE buyer_id=? OR seller_id=? ORDER BY occurred DESC LIMIT 50").all(playerId,playerId);
+  const abuse=db.prepare("SELECT route,reason,occurred FROM market_abuse_events WHERE player_id=? ORDER BY occurred DESC LIMIT 30").all(playerId);
+  return {player:{id:player.id,name:player.name,created:player.created,lastActivity:player.stake_t,suspended:!!player.banned,harv:Math.floor(player.harv),mgr:player.mgr_balance},
+    trade:{purchases:trade.purchases||0,sales:trade.sales||0,itemsBought:trade.itemsBought||0,itemsSold:trade.itemsSold||0,paid:trade.paid||0,received:trade.received||0,fees:trade.fees||0},
+    reputation:{...reputation,average:Number(reputation.average)||0},transactions,listings,reviewsReceived,reviewsGiven,risks,abuse,generatedAt:now};
+}
+
 export function readJsonBody(req, maxBytes = 100 * 1024) {
   const declared = req.headers?.["content-length"];
   if (declared !== undefined && (!/^[0-9]+$/.test(String(declared)) || Number(declared) > maxBytes)) {
@@ -2481,6 +2510,12 @@ export function createServer(db = openDb(), game = createGame(db)) {
           const events = db.prepare("SELECT player_id,route,reason,occurred FROM market_abuse_events ORDER BY occurred DESC LIMIT 100").all();
           const totals = db.prepare("SELECT COUNT(*) AS total,COUNT(DISTINCT player_id) AS players FROM market_abuse_events WHERE occurred>=?").get(Date.now() - 30 * 24 * 60 * 60_000);
           return json(res, 200, { events, totals, retentionDays: 30 });
+        }
+        if (req.method === "GET" && url.pathname === "/admin/mercado/jugador") {
+          const raw=url.searchParams.get("id")||"";
+          if(!/^[1-9][0-9]{0,14}$/.test(raw))throw badReq("Id de jugador inválido");
+          const result=marketPlayerInvestigation(db,Number(raw));
+          return result?json(res,200,result):json(res,404,{error:"Jugador no encontrado"});
         }
         if (req.method === "GET" && url.pathname === "/admin/mercado/riesgo") {
           const events = db.prepare(`SELECT r.*,b.name buyer_name,s.name seller_name FROM market_risk_events r
