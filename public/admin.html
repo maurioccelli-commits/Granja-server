@@ -82,7 +82,7 @@ async function grjQuitar(id){if(!confirm("¿Quitar el granjero ya? Deja de traba
 async function susp(id,v){if(!confirm(v?"¿Suspender esta cuenta? No podrá jugar.":"¿Reactivar la cuenta?"))return;await api("suspender",{id,suspender:v});det(id);lista()}
 async function mercadoRiesgo(){
  const r=await api("mercado/riesgo"),el=$("p-risk");
- const labels={rapid_repeat_pair:"Compras repetidas entre el mismo par",reciprocal_trading:"Intercambio en ambos sentidos"};
+ const labels={rapid_repeat_pair:"Compras repetidas entre el mismo par",reciprocal_trading:"Intercambio en ambos sentidos",group_trade_cycle:"Circuito comercial entre varias cuentas"};
  const open=r.events.filter(x=>x.status==="open").length;
  el.innerHTML=`<h2>🛡️ Riesgo del mercado</h2><p class="mut">Alertas orientativas; no bloquean operaciones ni aplican sanciones. Revisá el contexto antes de tomar medidas.</p>
  <div class="grid">${k("Pendientes de revisión",n(open))}${k("Alertas registradas",n(r.events.length))}</div>
@@ -94,7 +94,7 @@ async function mercadoRiesgo(){
  <h3>Alertas y operaciones relacionadas</h3>
  ${r.events.map(x=>`<div class="card"><div class="row" style="align-items:center"><b>${esc(labels[x.kind]||x.kind)}</b><span class="mut">${x.status==="open"?"🟠 Pendiente":x.status==="reviewed"?"✅ Revisada":"⚪ Descartada"}</span></div>
  <p>Comprador: <b>${esc(x.buyer_name||("#"+x.buyer_id))}</b> (#${x.buyer_id})<br>Vendedor: <b>${esc(x.seller_name||("#"+x.seller_id))}</b> (#${x.seller_id})</p>
- <p class="mut">Alerta #${x.id} · ${fecha(x.occurred)} · ${n(x.observed_count)} operaciones observadas · Publicación ${esc(x.listing_id)}</p>
+ <p class="mut">Alerta #${x.id} · ${fecha(x.occurred)} · ${n(x.observed_count)} operaciones observadas · Publicación ${esc(x.listing_id)}</p>\n  ${x.kind==="group_trade_cycle"&&x.clusterIds?.length?`<p class="mut">Cuentas participantes detectadas: ${x.clusterIds.map(id=>`#${id}`).join(" · ")}</p>`:""}
  <details><summary>Ver historial de operaciones (${x.related.length})</summary><div>${x.related.map(t=>`<div class="li"><span>${esc(t.actor_id===x.buyer_id?"Comprador → vendedor":"Vendedor → comprador")} · ${esc(t.item_type)} #${t.item_id} × ${n(t.item_qty)}<br><small class="mut">Pago: ${esc(t.pay_type)} #${t.pay_id} · ${n(t.pay_qty)} · Comisión ${n(t.fee)}</small></span><span class="mut">${fecha(t.created)}</span></div>`).join("")||'<p class="mut">No hay operaciones relacionadas.</p>'}</div></details>
  <p class="mut">Nota de revisión: ${esc(x.review_note||"—")}${x.reviewed_at?" · "+fecha(x.reviewed_at):""}</p>
  <div class="row"><input id="risk-note-${x.id}" maxlength="500" placeholder="Nota interna (opcional)" value="${esc(x.review_note||"")}"></div>
@@ -117,7 +117,7 @@ async function mercadoJugador(){
  out.innerHTML='<p class="mut">Consultando ficha…</p>';
  try{
   const p=await api("mercado/jugador?id="+encodeURIComponent(id)),t=p.trade,r=p.reputation;
-  const labels={rapid_repeat_pair:"Compras repetidas",reciprocal_trading:"Intercambio recíproco"};
+  const labels={rapid_repeat_pair:"Compras repetidas",reciprocal_trading:"Intercambio recíproco",group_trade_cycle:"Circuito comercial entre varias cuentas"};
   const item=(type,id)=>type==="harv"?"Cosecha":type==="seed"?"Semilla #"+id:"Producto animal #"+id;
   out.innerHTML=`<div class="card"><h3>${esc(p.player.name||"Jugador")} · #${p.player.id}</h3>
   <p class="mut">Alta: ${fecha(p.player.created)} · Actividad: ${fecha(p.player.lastActivity)} · ${p.player.suspended?'<b class="bad">Suspendido</b>':'<b class="ok">Activo</b>'}</p>
