@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "node --no-warnings server.js",
-    "test": "node --no-warnings test-main-preservation.mjs && node --no-warnings test-market.mjs && node --no-warnings test-market-guards.mjs && node --no-warnings test-market-security.mjs && node --no-warnings test-market-persistence.mjs && node --no-warnings scripts/check-inline-js.mjs && node --no-warnings test-market-concurrency.mjs",
+    "test": "node --no-warnings test-main-preservation.mjs && node --no-warnings test-market.mjs && node --no-warnings test-market-guards.mjs && node --no-warnings test-market-security.mjs && node --no-warnings test-market-rate-limit.mjs && node --no-warnings test-market-persistence.mjs && node --no-warnings scripts/check-inline-js.mjs && node --no-warnings test-market-concurrency.mjs",
     "test:frontend": "node --no-warnings scripts/check-inline-js.mjs",
     "test:legacy": "node --no-warnings test.js"
   }
