@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import { openDb, createGame, CROPS } from "./server.js";
+import { openDb, createGame, createServer, CFG } from "./server.js";
 
 let now = 1_800_000_000_000;
 const db = openDb(":memory:");
@@ -68,6 +68,34 @@ try {
   assert.throws(() => game.mercadoPublicar(501, "Vendedor", {
     requestId: req(), itemType: "seed", itemId: 0, qty: 1, payType: "seed", payId: 0, unitPrice: 1,
   }), /mismo recurso/, "no se puede ofrecer y cobrar el mismo recurso");
+
+  // Las rutas HTTP quedan protegidas por la autenticación del Mini App y el panel de auditoría por secreto admin.
+  const oldDev = CFG.dev, oldSecret = CFG.mgrAdminSecret;
+  CFG.dev = true; CFG.mgrAdminSecret = "market-test-secret";
+  const http = createServer(db, game).listen(0);
+  await new Promise(resolve => http.once("listening", resolve));
+  try {
+    const base = `http://127.0.0.1:${http.address().port}`;
+    const headers = (id) => ({ "x-dev-user": String(id), "content-type": "application/json" });
+    game.estado(503, "API seller"); game.estado(504, "API buyer");
+    game.adminDar(503, { crop: 1, qty: 5, nota: "api fixture" });
+    const pub = await fetch(base + "/api/mercado/publicar", { method: "POST", headers: headers(503), body: JSON.stringify({
+      requestId: req(), itemType: "seed", itemId: 1, qty: 2, payType: "harv", payId: 0, unitPrice: 10,
+    }) });
+    assert.equal(pub.status, 200, "la API permite publicar una oferta autenticada");
+    const listing = await pub.json();
+    const board = await fetch(base + "/api/mercado/estado", { method: "POST", headers: headers(504), body: "{}" });
+    assert.equal(board.status, 200);
+    assert.ok((await board.json()).listings.some(x => x.id === listing.listingId));
+    const auditNoSecret = await fetch(base + "/admin/mercado");
+    assert.equal(auditNoSecret.status, 401, "la auditoría exige secreto admin");
+    const audit = await fetch(base + "/admin/mercado", { headers: { "x-mgr-admin-secret": "market-test-secret" } });
+    assert.equal(audit.status, 200);
+    assert.ok(Array.isArray((await audit.json()).ledger));
+  } finally {
+    await new Promise(resolve => http.close(resolve));
+    CFG.dev = oldDev; CFG.mgrAdminSecret = oldSecret;
+  }
 
   // Una oferta vencida devuelve automáticamente la reserva al abrir el mercado.
   const expireDb = openDb(":memory:");
