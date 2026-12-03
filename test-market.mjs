@@ -1,0 +1,90 @@
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import { openDb, createGame, CROPS } from "./server.js";
+
+let now = 1_800_000_000_000;
+const db = openDb(":memory:");
+const game = createGame(db, () => now, () => 1);
+const req = () => crypto.randomUUID();
+try {
+  game.estado(501, "Vendedor");
+  game.estado(502, "Comprador");
+  game.adminDar(501, { harv: 1000, crop: 0, qty: 30, nota: "market fixture" });
+  game.adminDar(502, { harv: 1000, crop: 0, qty: 50, nota: "market fixture" });
+  const beforeSeller = game.estado(501).seeds[0];
+
+  const publishId = req();
+  const offer = game.mercadoPublicar(501, "Vendedor", {
+    requestId: publishId, itemType: "seed", itemId: 0, qty: 5,
+    payType: "harv", payId: 0, unitPrice: 100,
+  });
+  assert.ok(offer.listingId);
+  assert.equal(game.estado(501).seeds[0], beforeSeller - 5, "publicar reserva las semillas");
+  const replayPublish = game.mercadoPublicar(501, "Vendedor", {
+    requestId: publishId, itemType: "seed", itemId: 0, qty: 5,
+    payType: "harv", payId: 0, unitPrice: 100,
+  });
+  assert.deepEqual(replayPublish, offer, "repetir la misma solicitud no crea otra oferta ni vuelve a reservar");
+
+  assert.throws(() => game.mercadoComprar(501, "Vendedor", { requestId: req(), listingId: offer.listingId, qty: 1 }), /propia oferta/);
+  const buyerBefore = game.estado(502);
+  const sellerBefore = game.estado(501);
+  const buyId = req();
+  const bought = game.mercadoComprar(502, "Comprador", { requestId: buyId, listingId: offer.listingId, qty: 2 });
+  assert.equal(bought.total, 200);
+  assert.equal(bought.fee, 4);
+  assert.equal(bought.sellerReceives, 196);
+  const buyerAfter = game.estado(502);
+  const sellerAfter = game.estado(501);
+  assert.equal(buyerAfter.seeds[0], buyerBefore.seeds[0] + 2, "comprador recibe el artículo reservado");
+  assert.equal(buyerAfter.harv, buyerBefore.harv - 200, "comprador paga el precio exacto");
+  assert.equal(sellerAfter.harv, sellerBefore.harv + 196, "vendedor recibe el precio menos la comisión");
+  assert.deepEqual(game.mercadoComprar(502, "Comprador", { requestId: buyId, listingId: offer.listingId, qty: 2 }), bought, "reintento de compra es idempotente");
+  assert.throws(() => game.mercadoComprar(502, "Comprador", { requestId: req(), listingId: offer.listingId, qty: 4 }), /cantidad disponible cambió/);
+
+  const sellerAfterBuy = game.estado(501).seeds[0];
+  const cancelled = game.mercadoCancelar(501, "Vendedor", { requestId: req(), listingId: offer.listingId });
+  assert.equal(cancelled.returned, 3);
+  assert.equal(game.estado(501).seeds[0], sellerAfterBuy + 3, "cancelar devuelve la cantidad restante");
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM market_ledger WHERE listing_id=?").get(offer.listingId).n, 3, "publicación, compra y cancelación quedan auditadas");
+
+  // Productos animales también se pueden vender por semillas; no intervienen MGR ni TON.
+  const raw = db.prepare("SELECT extra FROM players WHERE id=?").get(501);
+  const extra = JSON.parse(raw.extra);
+  extra.pr = [12, 0, 0, 0, 0];
+  db.prepare("UPDATE players SET extra=? WHERE id=?").run(JSON.stringify(extra), 501);
+  const productOffer = game.mercadoPublicar(501, "Vendedor", {
+    requestId: req(), itemType: "product", itemId: 0, qty: 3,
+    payType: "seed", payId: 0, unitPrice: 2,
+  });
+  const stockBefore = game.estado(502).stock[0];
+  const seedBuyerBefore = game.estado(502).seeds[0];
+  game.mercadoComprar(502, "Comprador", { requestId: req(), listingId: productOffer.listingId, qty: 2 });
+  assert.equal(game.estado(502).stock[0], stockBefore + 2, "el comprador recibe productos animales");
+  assert.equal(game.estado(502).seeds[0], seedBuyerBefore - 4, "la contraprestación puede ser otra semilla");
+  assert.throws(() => game.mercadoPublicar(501, "Vendedor", {
+    requestId: req(), itemType: "mgr", itemId: 0, qty: 1, payType: "harv", payId: 0, unitPrice: 1,
+  }), /Tipo de recurso no permitido/, "MGR no está admitido como producto");
+  assert.throws(() => game.mercadoPublicar(501, "Vendedor", {
+    requestId: req(), itemType: "seed", itemId: 0, qty: 1, payType: "seed", payId: 0, unitPrice: 1,
+  }), /mismo recurso/, "no se puede ofrecer y cobrar el mismo recurso");
+
+  // Una oferta vencida devuelve automáticamente la reserva al abrir el mercado.
+  const expireDb = openDb(":memory:");
+  try {
+    const expGame = createGame(expireDb, () => now, () => 1);
+    expGame.estado(601, "Expira");
+    expGame.adminDar(601, { crop: 0, qty: 8, nota: "expiry fixture" });
+    const initial = expGame.estado(601).seeds[0];
+    const expOffer = expGame.mercadoPublicar(601, "Expira", {
+      requestId: req(), itemType: "seed", itemId: 0, qty: 4, payType: "harv", payId: 0, unitPrice: 10,
+    });
+    assert.equal(expGame.estado(601).seeds[0], initial - 4);
+    now += 73 * 60 * 60 * 1000;
+    expGame.mercadoEstado(601);
+    assert.equal(expGame.estado(601).seeds[0], initial, "la oferta vencida devuelve la reserva");
+    assert.equal(expireDb.prepare("SELECT status FROM market_listings WHERE id=?").get(expOffer.listingId).status, "expired");
+  } finally { expireDb.close(); }
+
+  console.log("Mercado P2P: reservas, compras parciales, comisión, idempotencia, cancelación, expiración y exclusión MGR: OK");
+} finally { db.close(); }
