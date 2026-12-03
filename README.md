@@ -100,3 +100,10 @@ Si el video de un proveedor no está disponible, el juego prueba con el otro aut
 - **Staking**: la fracción de semilla (menos de 1) nunca se pierde; se ve en las tarjetas de planta ("+0,4") y en el panel de staking ("Fracción guardada · te falta X para 1") hasta completar una entera.
 - **Misiones**: cada pestaña (Hoy, Semanal, Quincenal, Mensual, Ranking) muestra un punto rojo si tiene un premio sin cobrar, y la tarjeta con premio se resalta con borde rojo.
 - **Admin**: se agregó margen inferior para que la barra de pestañas de dos filas no tape el último ítem.
+
+## Niveles de animales (gallina)
+
+- Cada gallina tiene su propio nivel: Común (aura gris), Poco común (verde), Raro (azul), Épico (violeta) y Legendario (dorada). Se sube de a un nivel, sin saltear, pagando 🌾: 75, 150, 225 y 300 (precio del animal ÷ 8 × nivel).
+- Cada nivel suma +10 % de producción y +10 % de comida de ESE animal (el margen no cambia).
+- Al tocar un animal del corral se abre su ficha: nombre (editable, 16 letras), tipo, nivel, comida y agua restantes, estado y botón para subir de nivel.
+- Rutas: `animal/nivel` ({animal, k}) y `animal/nombre` ({animal, k, nombre}). Para activar niveles en otro animal basta con ponerle `lv: true` en `ANIMALS`.

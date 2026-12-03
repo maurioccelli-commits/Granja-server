@@ -151,13 +151,21 @@ export const DECOR = [
 // Pack de bienvenida: una sola compra por jugador
 export const WELCOME = { stars: 50, harv: 3000, aguas: 10, remedios: 3, parcelas: 1, crop: 1, qty: 5 };
 export const ANIMALS = [
-  { id: 0, name: "Gallina", product: "Huevo", icon: "🥚", price: 600, feed: 30, rate: 0.5, value: 7.5, max: 10 },
+  { id: 0, name: "Gallina", lv: true, product: "Huevo", icon: "🥚", price: 600, feed: 30, rate: 0.5, value: 7.5, max: 10 },
   { id: 1, name: "Oveja", product: "Lana", icon: "🧶", price: 2400, feed: 120, rate: 0.25, value: 60, max: 10 },
   { id: 2, name: "Vaca", product: "Leche", icon: "🥛", price: 6000, feed: 300, rate: 0.5, value: 75, max: 10 },
   { id: 3, name: "Cerdo", product: "Trufa", icon: "🍄", price: 15000, feed: 750, rate: 0.25, value: 375, max: 10 },
   { id: 4, name: "Abeja dorada", product: "Miel", icon: "🍯", price: 0, stars: Number(ENV.BEE_STARS || 150), feed: 60, rate: 0.5, value: 20, max: 5 },
 ];
 const MAX_FEED_H = 24;
+// Niveles (rareza) de cada animal, solo en los que tienen lv:true. Cada nivel: +10 % de producción y de comida de ESE animal.
+// Se sube de a un nivel pagando 🌾: precio/8 × nivel que se alcanza (gallina: 75, 150, 225, 300).
+export const NIVELES = ["Común", "Poco común", "Raro", "Épico", "Legendario"];
+export const LV_PCT = 0.1;
+export const costoNivel = (d, lv) => Math.round(d.price / 8 * lv);
+const multAni = (r, d) => (d.lv ? 1 + LV_PCT * Math.min(4, (r && r.lv) || 0) : 1);
+const sumMult = (a, d) => (a.an || []).length === a.n && d.lv ? a.an.reduce((t, r) => t + multAni(r, d), 0) : a.n;
+const cuotaAni = (a, d) => Math.round(sumMult(a, d) * d.feed);
 
 // ---- Misiones diarias, racha de login y ranking semanal (todo fijo en código) ----
 // El día y la semana cambian a medianoche de Argentina (UTC-3); la semana va de lunes a domingo
@@ -394,11 +402,11 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
           if (r.sk === undefined) r.sk = sorteoAnimal();
           let pr = prod;
           if (r.sk != null && pr >= r.sk) { pr = r.sk; r.en = t0 + pr; delete r.sk; } else if (r.sk != null) r.sk -= pr;
-          tot += pr + (r.dx ? Math.max(0, Math.min(t0 + pr, r.dx) - t0) : 0);   // tramo con producción doble de ESTE animal
+          tot += (pr + (r.dx ? Math.max(0, Math.min(t0 + pr, r.dx) - t0) : 0)) * multAni(r, d);   // tramo con producción doble de ESTE animal
           const ini = Math.max(fin, r.g || 0) + RULES.neglectH * HOUR;            // desde que se quedó sin comida o agua
           if (!r.en && ini <= t) { r.en = ini; delete r.sk; }
         });
-        a.st = Math.min(a.n * d.rate * MAX_FEED_H, a.st + d.rate * tot / HOUR);
+        a.st = Math.min(sumMult(a, d) * d.rate * MAX_FEED_H, a.st + d.rate * tot / HOUR);
         a.an.forEach((r) => { if (r.dx && r.dx <= t) delete r.dx; });
         const vivos = a.an.filter((r) => !(r.en && r.en + RULES.sickDieH * HOUR <= t));
         if (vivos.length < a.an.length) { a.an = vivos; a.n = vivos.length; if (!a.n) { a.fu = 0; a.wa = 0; a.pt = 0; } }
@@ -615,7 +623,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (w.length) add("fm_ag", Math.min(...w));
     }
     if (f.on.cu !== 0 && (p.extra.rm || 0) < 1 && (p.plots.some((s) => s && s.en) || p.animals.some((a) => enfermos(a) > 0))) add("fm_rm", t);
-    if (f.on.al) { const l = p.animals.filter((a, i) => a.n > 0 && p.harv < Math.round(a.n * ANIMALS[i].feed)).map((a) => a.fu || 0); if (l.length) add("fm_al", Math.min(...l)); }
+    if (f.on.al) { const l = p.animals.filter((a, i) => a.n > 0 && p.harv < cuotaAni(a, ANIMALS[i])).map((a) => a.fu || 0); if (l.length) add("fm_al", Math.min(...l)); }
     return out;
   };
   // cuando algo se arregla, el granjero puede volver a avisar
@@ -624,7 +632,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     if (f.sd.some((x) => x >= 1)) delete f.mg.fm_sd;
     if ((p.extra.ag || 0) >= 1) delete f.mg.fm_ag;
     if ((p.extra.rm || 0) >= 1) delete f.mg.fm_rm;
-    if (!p.animals.some((a, i) => a.n > 0 && p.harv < Math.round(a.n * ANIMALS[i].feed))) delete f.mg.fm_al;
+    if (!p.animals.some((a, i) => a.n > 0 && p.harv < cuotaAni(a, ANIMALS[i]))) delete f.mg.fm_al;
   };
   // si el granjero se va a ocupar de eso, no se avisa
   const fmCubre = (p, e) => { const f = p.extra.fm; return !!f && f.until > e.t && (e.k === "listo" ? !!f.on.co : e.k === "enferma" || e.k === "animalenf" ? f.on.cu !== 0 && (p.extra.rm || 0) >= 1 : e.k === "amuere" || e.k.startsWith("fm_") ? false : e.k === "aneg" ? !!f.on.re && !!f.on.al && (p.extra.ag || 0) >= 1 && p.harv >= Math.round(p.animals[e.i].n * ANIMALS[e.i].feed) : !!f.on.re && (p.extra.ag || 0) >= 1); };
@@ -666,7 +674,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     p.animals.forEach((a, i) => {
       if (!(a.n > 0)) return;
       if (enfermos(a) > 0 && f.on.cu !== 0 && (p.extra.rm || 0) >= 1) T = Math.min(T, t);
-      if (f.on.al && p.harv >= Math.round(a.n * ANIMALS[i].feed)) T = Math.min(T, Math.max(t, a.fu));
+      if (f.on.al && p.harv >= cuotaAni(a, ANIMALS[i])) T = Math.min(T, Math.max(t, a.fu));
       if (f.on.re && (p.extra.ag || 0) >= 1) T = Math.min(T, Math.max(t, a.wa || 0));
       if (f.on.cu !== 0 && (p.extra.rm || 0) >= 1) (a.an || []).forEach((r) => { // momento en que se enfermaría cada uno
         const fin = Math.min(a.fu, a.wa || 0), t0 = a.pt || t;
@@ -708,7 +716,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     });
     if (f.on.al) p.animals.forEach((a, i) => { // alimentar con 🌾 del jugador (24 h si alcanza, si no 12 h)
       if (!(a.n > 0 && a.fu <= t)) return;
-      const c12 = Math.round(a.n * ANIMALS[i].feed), h = p.harv >= c12 * 2 ? 24 : p.harv >= c12 ? 12 : 0;
+      const c12 = cuotaAni(a, ANIMALS[i]), h = p.harv >= c12 * 2 ? 24 : p.harv >= c12 ? 12 : 0;
       if (h) { p.harv -= c12 * h / 12; a.fu = t + h * HOUR; dobleAni(a, a.fu); trackF(p, "alimentar"); f.cnt.al++; hecho = true; }
     });
     return hecho;
@@ -735,7 +743,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     if (!f || !fmActivo(p)) return out;
     if (f.on.pl && fmSemilla(f) < 0) out.push("Sin semillas: dejale más en su stock");
     if (f.on.re && (p.extra.ag || 0) < 1 && p.plots.some((s, i) => creciendo(s) && aguaHasta(p, i) <= nowReal())) out.push("Sin aguas: no puede regar las parcelas secas");
-    if (f.on.al && p.animals.some((a, i) => a.n > 0 && a.fu <= nowReal() && p.harv < Math.round(a.n * ANIMALS[i].feed))) out.push("Sin 🌾 para dar de comer a los animales");
+    if (f.on.al && p.animals.some((a, i) => a.n > 0 && a.fu <= nowReal() && p.harv < cuotaAni(a, ANIMALS[i]))) out.push("Sin 🌾 para dar de comer a los animales");
     return out;
   };
   const fmView = (p) => {
@@ -864,7 +872,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       harv: Math.floor(p.harv), now: now(), rules: RULES, crops: CROPS, plots: p.plots.map((s, i) => s && { c: s.c, rem: s.rem, tot: s.tot || 0, x: !!s.x, en: !!s.en, sk: s.sk || 0, dead: !!s.dead, die: s.rem > 0 && !s.dead ? Math.max(aguaHasta(p, i), s.sa || 0) + RULES.dryH * HOUR : 0 }), water: p.plots.map((_, i) => aguaHasta(p, i)),
       seeds: p.seeds.map((x) => Math.floor(x + 1e-9)), seedsF: p.seeds.map(r4),
       stakes: p.stakes, earned: p.earned.map(r4), stakeT: p.stake_t, collects: p.collects, stakeCd: CFG.stakeCooldownH * HOUR,
-      animals: p.animals.map((a) => ({ n: a.n, fu: a.fu, pt: a.pt, st: r4(a.st), wa: a.wa || 0, sick: enfermos(a), die: (a.an || []).filter((r) => r.en).reduce((m, r) => Math.min(m, r.en + RULES.sickDieH * HOUR), Infinity) === Infinity ? 0 : (a.an || []).filter((r) => r.en).reduce((m, r) => Math.min(m, r.en + RULES.sickDieH * HOUR), Infinity), dbl: (a.an || []).filter((r) => r.dx && r.dx > now() && !r.en).length, an: (a.an || []).map((r) => ({ en: r.en || 0, dx: r.dx && r.dx > now() ? r.dx : 0 })) })), stock: p.animals.map((_, i) => Math.floor(((p.extra.pr || [])[i] || 0) + 1e-9)), remedios: p.extra.rm || 0, animalDefs: ANIMALS, maxFeedH: MAX_FEED_H,
+      animals: p.animals.map((a) => ({ n: a.n, fu: a.fu, pt: a.pt, st: r4(a.st), wa: a.wa || 0, sick: enfermos(a), die: (a.an || []).filter((r) => r.en).reduce((m, r) => Math.min(m, r.en + RULES.sickDieH * HOUR), Infinity) === Infinity ? 0 : (a.an || []).filter((r) => r.en).reduce((m, r) => Math.min(m, r.en + RULES.sickDieH * HOUR), Infinity), dbl: (a.an || []).filter((r) => r.dx && r.dx > now() && !r.en).length, an: (a.an || []).map((r) => ({ en: r.en || 0, dx: r.dx && r.dx > now() ? r.dx : 0, lv: r.lv || 0, nm: r.nm || "" })) })), stock: p.animals.map((_, i) => Math.floor(((p.extra.pr || [])[i] || 0) + 1e-9)), remedios: p.extra.rm || 0, animalDefs: ANIMALS.map((d) => (d.lv ? { ...d, lvCost: [1, 2, 3, 4].map((n) => costoNivel(d, n)) } : d)), niveles: NIVELES, lvPct: LV_PCT, maxFeedH: MAX_FEED_H,
       lastAd: la && now() - la.ts < 10 * 60e3 ? la : null,
       ads: { enabled: !!CFG.adsBlockId, enabledAny: !!(CFG.adsBlockId || CFG.monetagZone), blockId: CFG.adsBlockId, monetag: CFG.monetagZone ? { zone: CFG.monetagZone, sdk: CFG.monetagSdk, left: am.left, leftHour: am.leftHour, leftDay: am.leftDay, cooldown: am.cool } : null, adsgram: !!CFG.adsBlockId, reward: Math.round(CFG.adReward * mods().vid), baseReward: CFG.adReward, accelMin: CFG.adAccelMin, left: a.left, leftHour: a.leftHour, leftDay: a.leftDay, cooldown: a.cool },
       accel: { stars: CFG.accelStars, hours: RULES.accelHours },
@@ -1404,7 +1412,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         economia: { cosecha: Math.round(todos.reduce((a, r) => a + r.harv, 0)), semillas: Math.round(semillas), stakeadoEnCosecha: Math.round(stakeado), animales },
         stars: { pagos: q("SELECT COUNT(*) n FROM payments").n, total: q("SELECT COALESCE(SUM(stars),0) n FROM payments").n,
           total24h: q("SELECT COALESCE(SUM(stars),0) n FROM payments WHERE created>?", t - 24 * HOUR).n, total7d: q("SELECT COALESCE(SUM(stars),0) n FROM payments WHERE created>?", t - 7 * 24 * HOUR).n },
-        videos: { total: q("SELECT COUNT(*) n FROM ad_log").n, h24: q("SELECT COUNT(*) n FROM ad_log WHERE ts>?", t - 24 * HOUR).n, configurado: !!(CFG.adsBlockId || CFG.monetagZone), adsgram: !!CFG.adsBlockId, monetag: !!CFG.monetagZone },
+        videos: { total: q("SELECT COUNT(*) n FROM ad_log").n, h24: q("SELECT COUNT(*) n FROM ad_log WHERE ts>?", t - 24 * HOUR).n, ads: { total: q("SELECT COUNT(*) n FROM ad_log WHERE COALESCE(prov,'adsgram')='adsgram'").n, h24: q("SELECT COUNT(*) n FROM ad_log WHERE COALESCE(prov,'adsgram')='adsgram' AND ts>?", t - 24 * HOUR).n }, mon: { total: q("SELECT COUNT(*) n FROM ad_log WHERE prov='monetag'").n, h24: q("SELECT COUNT(*) n FROM ad_log WHERE prov='monetag' AND ts>?", t - 24 * HOUR).n }, configurado: !!(CFG.adsBlockId || CFG.monetagZone), adsgram: !!CFG.adsBlockId, monetag: !!CFG.monetagZone },
         mgr: { asignado: Number(q("SELECT value FROM mgr_meta WHERE key='allocated_total'")?.value || 0), walletsPendientes: q("SELECT COUNT(*) n FROM mgr_wallets WHERE status='pending'").n, retirosPendientes: q("SELECT COUNT(*) n FROM mgr_withdrawals WHERE status='pending'").n },
       };
     },
@@ -1421,7 +1429,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         semillas: p.seeds.map((x) => Math.floor(x + 1e-9)), stakes: p.stakes, ganancia: p.earned.map((x) => Math.round(x * 1e4) / 1e4),
         parcelas: p.plots.length, plantadas: p.plots.filter(Boolean).length, animales: p.animals.map((a) => a.n), animalesInfo: ANIMALS.map((d) => ({ name: d.name, max: d.max })), aguas: p.extra.ag || 0, remedios: p.extra.rm || 0, enfermos: { parcelas: p.plots.filter((x) => x && x.en).length, animales: p.animals.reduce((x, a) => x + enfermos(a), 0) }, secas: p.plots.filter((x) => x && x.dead).length, stock: ANIMALS.map((d, i) => ({ name: d.product, q: Math.floor(((p.extra.pr || [])[i] || 0) + 1e-9) })), pedidos: (() => { const o = pedidosSemana(p); return { hechos: o.l.filter((x) => x.dn).length, total: RULES.orders.count }; })(), calendario: (p.extra.cal && p.extra.cal.m === monthOf(now()) ? p.extra.cal.d.length : 0), diasMes: daysIn(now()), granjero: { activo: fmActivo(p), hasta: (p.extra.fm && p.extra.fm.until) || 0 }, racha: p.extra.st || 0, pagos,
         cultivos: CROPS.map((c) => c.name),
-        videos: db.prepare("SELECT COUNT(*) total, SUM(ts>?) h24, SUM(ts>?) d7, MAX(ts) ultimo FROM ad_log WHERE player_id=?").get(now() - 24 * HOUR, now() - 7 * 24 * HOUR, id),
+        videos: db.prepare("SELECT COUNT(*) total, SUM(ts>?) h24, SUM(ts>?) d7, MAX(ts) ultimo, SUM(prov='monetag') mon, SUM(prov='monetag' AND ts>?) mon24 FROM ad_log WHERE player_id=?").get(now() - 24 * HOUR, now() - 7 * 24 * HOUR, now() - 24 * HOUR, id),
       };
     },
     adminDar: (id, { harv = 0, crop: c, qty = 0, aguas = 0, animal, aqty = 0, remedios = 0, nota = "" } = {}) => {
@@ -1540,9 +1548,23 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (hours !== 12 && hours !== 24) fail("Cantidad de horas inválida");
       const resta = Math.max(0, a.fu - now()), nuevo = Math.max(now(), a.fu) + hours * HOUR;
       if (nuevo > now() + MAX_FEED_H * HOUR) fail(`Ya tienen comida para ${Math.floor(resta / HOUR * 10) / 10} h. El máximo es ${MAX_FEED_H} h`);
-      const cost = Math.round(a.n * d.feed * hours / 12);
+      const cost = Math.round(sumMult(a, d) * d.feed * hours / 12);
       if (p.harv < cost) fail(`Necesitás ${cost} 🌾 de comida`);
       p.harv -= cost; a.fu = nuevo; dobleAni(a, a.fu); track(p, "alimentar");
+    }),
+    // Subir de nivel un animal (de a uno, pagando 🌾) y ponerle nombre
+    nivelAnimal: (id, name, { animal, k }) => act(id, name, (p) => {
+      const d = ANIMALS[animal]; if (!d || !d.lv) fail("Este animal no tiene niveles");
+      const a = p.animals[animal]; normAni(a); const r = a.an[k]; if (!r) fail("Animal inválido");
+      const lv = r.lv || 0; if (lv >= 4) fail("Ya está en el nivel máximo");
+      const c = costoNivel(d, lv + 1); if (p.harv < c) fail(`Necesitás ${c} 🌾`);
+      p.harv -= c; r.lv = lv + 1;
+    }),
+    nombreAnimal: (id, name, { animal, k, nombre }) => act(id, name, (p) => {
+      const d = ANIMALS[animal]; if (!d) fail("Animal inválido");
+      const a = p.animals[animal]; normAni(a); const r = a.an[k]; if (!r) fail("Animal inválido");
+      const n = String(nombre || "").replace(/[<>&"]/g, "").trim().slice(0, 16);
+      if (n) r.nm = n; else delete r.nm;
     }),
     // Agua para animales: igual que las parcelas (12 h o 24 h, máximo 24 h), por tipo de animal. Sin agua no producen.
     regarAnimal: (id, name, { animal, hours, via }) => act(id, name, (p) => {
@@ -1987,6 +2009,8 @@ export function createServer(db = openDb(), game = createGame(db)) {
           return json(res, 200, { link });
         }
         if (r === "animal/comprar") return json(res, 200, game.comprarAnimal(id, name, body));
+        if (r === "animal/nivel") return json(res, 200, game.nivelAnimal(id, name, body));
+        if (r === "animal/nombre") return json(res, 200, game.nombreAnimal(id, name, body));
         if (r === "animal/regar") return json(res, 200, game.regarAnimal(id, name, body));
         if (r === "animal/regar-stars") {
           const hours = Number(body.hours), animal = Number(body.animal);
