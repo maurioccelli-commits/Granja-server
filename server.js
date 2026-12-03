@@ -2058,18 +2058,28 @@ export function iniciarCodigos(game, enviar = (c) => tg("sendMessage", {
 }
 
 // Señales de riesgo del mercado: generan alertas para revisión, nunca bloquean compras por sí solas.
+// Las señales son orientativas: detectan patrones, nunca bloquean operaciones.
 export function createMarketRiskMonitor(db, now = () => Date.now()) {
   if (!db || typeof db.prepare !== "function") throw new TypeError("Se requiere una base SQLite");
   const recentPair = db.prepare(`SELECT COUNT(*) AS n FROM market_ledger
     WHERE kind='purchase' AND actor_id=? AND counterparty_id=? AND created>=?`);
   const reversePair = db.prepare(`SELECT COUNT(*) AS n FROM market_ledger
     WHERE kind='purchase' AND actor_id=? AND counterparty_id=? AND created>=?`);
+  const cycleRows = db.prepare(`SELECT DISTINCT l1.actor_id AS a,l1.counterparty_id AS b,l2.counterparty_id AS c
+    FROM market_ledger l1
+    JOIN market_ledger l2 ON l2.actor_id=l1.counterparty_id
+    JOIN market_ledger l3 ON l3.actor_id=l2.counterparty_id AND l3.counterparty_id=l1.actor_id
+    WHERE l1.kind='purchase' AND l2.kind='purchase' AND l3.kind='purchase'
+      AND l1.actor_id=? AND l1.counterparty_id=?
+      AND l2.counterparty_id<>l1.actor_id AND l2.counterparty_id<>l1.counterparty_id
+      AND l1.created>=? AND l2.created>=? AND l3.created>=?
+      AND l1.created<=? AND l2.created<=? AND l3.created<=?
+    LIMIT 20`);
   const insert = db.prepare(`INSERT OR IGNORE INTO market_risk_events
     (kind,buyer_id,seller_id,listing_id,observed_count,window_start,occurred) VALUES(?,?,?,?,?,?,?)`);
   return {
     inspectPurchase({ listingId, buyerId, sellerId }) {
-      const t = now();
-      const flags = [];
+      const t = now(), flags = [];
       const pairWindow = Math.floor(t / 600_000) * 600_000;
       const pairCount = recentPair.get(buyerId, sellerId, t - 600_000).n;
       if (pairCount >= 8) {
@@ -2081,6 +2091,14 @@ export function createMarketRiskMonitor(db, now = () => Date.now()) {
       if (reverseCount > 0) {
         insert.run("reciprocal_trading", buyerId, sellerId, listingId, reverseCount, reciprocalWindow, t);
         flags.push({ kind: "reciprocal_trading", observedCount: reverseCount });
+      }
+      const since = t - 86_400_000;
+      const cycles = cycleRows.all(buyerId,sellerId,since,since,since,t,t,t);
+      if (cycles.length) {
+        const participants = new Set();
+        for (const cycle of cycles) { participants.add(cycle.a); participants.add(cycle.b); participants.add(cycle.c); }
+        insert.run("group_trade_cycle", buyerId, sellerId, listingId, participants.size, reciprocalWindow, t);
+        flags.push({ kind: "group_trade_cycle", observedCount: participants.size });
       }
       return flags;
     },
@@ -2525,7 +2543,17 @@ export function createServer(db = openDb(), game = createGame(db)) {
           const recent = db.prepare(`SELECT listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created
             FROM market_ledger WHERE kind='purchase' AND ((actor_id=? AND counterparty_id=?) OR (actor_id=? AND counterparty_id=?))
             ORDER BY created DESC LIMIT 20`);
-          return json(res, 200, { events: events.map(e=>({...e, related: recent.all(e.buyer_id,e.seller_id,e.seller_id,e.buyer_id)})), totals, reviewOnly: true, windowDays: 30 });
+          const cycleRows = db.prepare(`SELECT DISTINCT l1.actor_id AS a,l1.counterparty_id AS b,l2.counterparty_id AS c
+            FROM market_ledger l1 JOIN market_ledger l2 ON l2.actor_id=l1.counterparty_id
+            JOIN market_ledger l3 ON l3.actor_id=l2.counterparty_id AND l3.counterparty_id=l1.actor_id
+            WHERE l1.kind='purchase' AND l2.kind='purchase' AND l3.kind='purchase'
+              AND l1.actor_id=? AND l1.counterparty_id=? AND l2.counterparty_id<>l1.actor_id
+              AND l2.counterparty_id<>l1.counterparty_id AND l1.created>=? AND l2.created>=? AND l3.created>=?
+              AND l1.created<=? AND l2.created<=? AND l3.created<=? LIMIT 20`);
+          return json(res, 200, { events: events.map(e=>{
+            const clusterIds = e.kind==="group_trade_cycle" ? [...new Set(cycleRows.all(e.buyer_id,e.seller_id,e.occurred-86_400_000,e.occurred-86_400_000,e.occurred-86_400_000,e.occurred,e.occurred,e.occurred).flatMap(x=>[x.a,x.b,x.c]))] : [];
+            return {...e, clusterIds, related: recent.all(e.buyer_id,e.seller_id,e.seller_id,e.buyer_id)};
+          }), totals, reviewOnly: true, windowDays: 30 });
         }
         if (req.method === "POST" && url.pathname === "/admin/mercado/riesgo/revisar") {
           const b = await readBody(req);
