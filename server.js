@@ -1525,7 +1525,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         } else if ((x=/^grj:(\d+)$/.exec(payload))) {
           const days=Number(x[1]); if(!RULES.farmer.plans[days]) fail("Plan de granjero no reconocido");
           const f=p.extra.fm||(p.extra.fm=fmNuevo(now())); if(f.until<=now()){f.until=now();f.lt=now();}
-          f.until+=days*24*HOUR; benefit=`Granjero premium ${days} días`;
+          f.until+=days*24*HOUR; f.tr=true; benefit=`Granjero premium ${days} días`;
         } else if ((x=/^agu:(12|24)$/.exec(payload))) {
           const units=Number(x[1])/12; p.extra.ag=(p.extra.ag||0)+units; benefit=`${units} agua(s)`;
         } else if ((x=/^agq:(\d+)$/.exec(payload))) {
@@ -1536,8 +1536,8 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
           if(!Number.isInteger(units)||units<1||units>25) fail("Cantidad de riego no válida");
           p.extra.ag=(p.extra.ag||0)+units; benefit=`${units} agua(s) equivalentes al riego pagado`;
         } else if ((x=/^ria:(12|24):(\d+)$/.exec(payload))) {
-          const animal=Number(x[2]); if(!ANIMALS[animal]) fail("Animal de riego no reconocido");
-          p.extra.ag=(p.extra.ag||0)+1; benefit="1 agua para animales (stock)";
+          const animal=Number(x[2]), units=Number(x[1])/12; if(!ANIMALS[animal]) fail("Animal de riego no reconocido");
+          p.extra.ag=(p.extra.ag||0)+units; benefit=`${units} agua(s) para animales (stock)`;
         } else if ((x=/^ani:(\d+)(?::(\d+))?$/.exec(payload))) {
           const animal=Number(x[1]), qty=x[2]?Number(x[2]):1, d=ANIMALS[animal];
           if(!d?.stars||!Number.isInteger(qty)||qty<1||qty>100||p.animals[animal].n+qty>d.max) fail("No se puede entregar esa cantidad de animales");
