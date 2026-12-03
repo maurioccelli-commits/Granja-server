@@ -2147,6 +2147,25 @@ export function marketPlayerInvestigation(db, playerId, now = Date.now()) {
 }
 
 
+
+const DEMO_RISK_BUYER = -91001, DEMO_RISK_SELLER = -91002;
+export function createDemoMarketRiskEvent(db, now = Date.now()) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Se requiere una base SQLite");
+  const existing = db.prepare("SELECT id FROM market_risk_events WHERE listing_id='DEMO-SYNTHETIC-RISK' LIMIT 1").get();
+  if (existing) return { ok: true, id: existing.id, existing: true };
+  const result = db.prepare(`INSERT INTO market_risk_events
+    (kind,buyer_id,seller_id,listing_id,observed_count,window_start,occurred,status,review_note,reviewed_at)
+    VALUES('rapid_repeat_pair',?,?, 'DEMO-SYNTHETIC-RISK',8,?,?,'open','',0)`)
+    .run(DEMO_RISK_BUYER, DEMO_RISK_SELLER, now, now);
+  return { ok: true, id: Number(result.lastInsertRowid), existing: false };
+}
+export function clearDemoMarketRiskEvents(db) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Se requiere una base SQLite");
+  const removed = db.prepare("DELETE FROM market_risk_events WHERE listing_id='DEMO-SYNTHETIC-RISK' AND buyer_id=? AND seller_id=?")
+    .run(DEMO_RISK_BUYER, DEMO_RISK_SELLER).changes;
+  return { ok: true, removed };
+}
+
 export function reviewMarketRiskEvent(db, { id, status, note = "" }, now = Date.now()) {
   if (!db || typeof db.prepare !== "function") throw new TypeError("Se requiere una base SQLite");
   if (!Number.isSafeInteger(id) || id <= 0 || !["reviewed", "dismissed", "open"].includes(status)) {
@@ -2570,6 +2589,12 @@ export function createServer(db = openDb(), game = createGame(db)) {
           const result=marketPlayerInvestigation(db,Number(raw));
           return result?json(res,200,result):json(res,404,{error:"Jugador no encontrado"});
         }
+        if (url.pathname === "/admin/mercado/riesgo/demo") {
+          if (!CFG.dev) return json(res, 404, { error: "No existe" });
+          if (req.method === "POST") return json(res, 200, createDemoMarketRiskEvent(db));
+          if (req.method === "DELETE") return json(res, 200, clearDemoMarketRiskEvents(db));
+          return json(res, 405, { error: "Método no permitido" });
+        }
         if (req.method === "GET" && url.pathname === "/admin/mercado/riesgo") {
           const events = db.prepare(`SELECT r.*,b.name buyer_name,s.name seller_name FROM market_risk_events r
             LEFT JOIN players b ON b.id=r.buyer_id LEFT JOIN players s ON s.id=r.seller_id
@@ -2589,7 +2614,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
             FROM market_ledger WHERE kind='purchase' AND (actor_id=? OR counterparty_id=?) AND created>=? AND created<=? ORDER BY player_id LIMIT 100`);
           const hubRelated = db.prepare(`SELECT listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created
             FROM market_ledger WHERE kind='purchase' AND (actor_id=? OR counterparty_id=?) AND created>=? AND created<=? ORDER BY created DESC LIMIT 20`);
-          return json(res, 200, { events: events.map(e=>{
+          return json(res, 200, { demoEnabled: CFG.dev, events: events.map(e=>{
             const isHub = e.kind==="market_account_hub";
             const clusterIds = isHub
               ? hubParticipants.all(e.buyer_id,e.buyer_id,e.buyer_id,e.occurred-86_400_000,e.occurred).map(x=>x.player_id)
