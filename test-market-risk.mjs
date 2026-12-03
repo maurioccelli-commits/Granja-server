@@ -28,6 +28,21 @@ try {
   assert.ok(reciprocal.some(x=>x.kind==="reciprocal_trading"));
   assert.equal(db.prepare("SELECT COUNT(*) n FROM market_risk_events WHERE kind='reciprocal_trading'").get().n, 1);
 
+  // Circuito dirigido de tres jugadores: A compra a B, B a C y C a A.
+  addPurchase("cycle-ab", 501, 502, now-3000);
+  addPurchase("cycle-bc", 502, 503, now-2000);
+  addPurchase("cycle-ca", 503, 501, now-1000);
+  const cycleFlags=monitor.inspectPurchase({listingId:"cycle-ca",buyerId:503,sellerId:501});
+  assert.ok(cycleFlags.some(x=>x.kind==="group_trade_cycle"));
+  assert.equal(cycleFlags.find(x=>x.kind==="group_trade_cycle").observedCount,3);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM market_risk_events WHERE kind='group_trade_cycle'").get().n,1);
+  // El ciclo no impide registrar ni procesar la operación.
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM market_ledger WHERE listing_id='cycle-ca' AND kind='purchase'").get().n,1);
+  // Dos jugadores en ambos sentidos no constituyen un circuito de grupo.
+  addPurchase("two-way-ab",601,602,now-1000);
+  addPurchase("two-way-ba",602,601,now-500);
+  const twoWay=monitor.inspectPurchase({listingId:"two-way-ba",buyerId:602,sellerId:601});
+  assert.ok(!twoWay.some(x=>x.kind==="group_trade_cycle"));
   const row = db.prepare("SELECT * FROM market_risk_events ORDER BY id DESC LIMIT 1").get();
   assert.equal(row.buyer_id, 402);
   assert.equal(row.seller_id, 301);
