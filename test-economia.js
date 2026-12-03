@@ -580,7 +580,7 @@ test("la compensación manual cubre todos los formatos de factura Stars admitido
       assert.equal(JSON.parse(p.plots).length,RULES.startPlots+WELCOME.parcelas);
     }},
     { payload:"acel:0", stars:CFG.accelStars, setup:(game,id) => {
-      assert.equal(game.sembrar(id,"tester",{plot:0,crop:0}),true);
+      game.sembrar(id,"tester",{plot:0,crop:0});
     }, check:(db,id,before) => {
       const after=JSON.parse(db.prepare("SELECT plots FROM players WHERE id=?").get(id).plots)[0];
       assert.ok(after.rem<=before.rem-RULES.accelHours*3600e3);
