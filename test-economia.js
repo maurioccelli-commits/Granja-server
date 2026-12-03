@@ -90,6 +90,14 @@ async function webhookHarness(refund) {
         invoice_payload: payment.invoicePayload || "wel", telegram_payment_charge_id: charge
       } } })
     }),
+    sendCheckout: async ({ currency = "XTR", totalAmount, invoicePayload = "wel", userId = 707 } = {}) => fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": "test-webhook-secret" },
+      body: JSON.stringify({ pre_checkout_query: {
+        id: "checkout-test", from: { id: userId }, currency,
+        total_amount: totalAmount ?? game.estado(userId).welcome.stars, invoice_payload: invoicePayload
+      } })
+    }),
     close: async () => {
       await new Promise((resolve) => server.close(resolve));
       CFG.webhookSecret = secret;
@@ -97,6 +105,24 @@ async function webhookHarness(refund) {
     }
   };
 }
+
+test("el pre-checkout rechaza monedas distintas de Stars y acepta XTR", async () => {
+  const h = await webhookHarness(async () => true);
+  try {
+    const stars = h.game.estado(707).welcome.stars;
+    const invalid = await h.sendCheckout({ currency: "USD", totalAmount: stars });
+    assert.equal(invalid.status, 200);
+    const invalidCall = h.calls.find((x) => x.method === "answerPreCheckoutQuery");
+    assert.equal(invalidCall.body.ok, false);
+    assert.match(invalidCall.body.error_message, /moneda/i);
+
+    h.calls.length = 0;
+    const valid = await h.sendCheckout({ currency: "XTR", totalAmount: stars });
+    assert.equal(valid.status, 200);
+    const validCall = h.calls.find((x) => x.method === "answerPreCheckoutQuery");
+    assert.equal(validCall.body.ok, true);
+  } finally { await h.close(); }
+});
 
 test("el webhook devuelve Stars si la factura se cobró pero el pack ya fue reclamado; no reembolsa dos veces", async () => {
   const h = await webhookHarness(async () => true);
