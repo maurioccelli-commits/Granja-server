@@ -117,6 +117,7 @@ try {
     const { db, game, listing } = setup(file, 8, buyers);
     try {
       const sellerCreditsBefore = game.estado(1001).harv;
+      const buyerSeedsBefore = buyers.reduce((sum, id) => sum + game.estado(id).seeds[0], 0);
       const results = await race(file, buyers.map(id => ({
         action: "buy", playerId: id, name: "Comprador " + id, requestId: req(), listingId: listing.listingId, qty: 1,
       })));
@@ -125,7 +126,7 @@ try {
       assert.equal(db.prepare("SELECT COALESCE(SUM(item_qty),0) n FROM market_ledger WHERE listing_id=? AND kind='purchase'").get(listing.listingId).n, 8);
       assert.equal(db.prepare("SELECT qty_left FROM market_listings WHERE id=?").get(listing.listingId).qty_left, 0);
       assert.equal(game.estado(1001).harv, sellerCreditsBefore + 80, "el vendedor cobra exactamente ocho unidades");
-      assert.equal(buyers.reduce((sum, id) => sum + game.estado(id).seeds[0], 0), 8, "se acreditan exactamente ocho unidades entre compradores");
+      assert.equal(buyers.reduce((sum, id) => sum + game.estado(id).seeds[0], 0) - buyerSeedsBefore, 8, "se acreditan exactamente ocho unidades entre compradores");
     } finally { db.close(); }
   }
 
