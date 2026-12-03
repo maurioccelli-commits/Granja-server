@@ -8,6 +8,6 @@
   },
   "scripts": {
     "start": "node --no-warnings server.js",
-    "test": "node --no-warnings test.js && node --no-warnings test-main-preservation.mjs"
+    "test": "node --no-warnings test.js && node --no-warnings test-main-preservation.mjs && node --no-warnings test-market.mjs"
   }
 }
