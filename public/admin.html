@@ -137,6 +137,12 @@ async function buscarJugadorRiesgo(){
  }catch(e){out.innerHTML='<p class="bad">'+esc(e.message)+'</p>'}
 }
 function seleccionarJugadorRiesgo(id){$("risk-player-id").value=id;mercadoJugador()}
+async function guardarDecisionJugador(id){
+ const decision=$("risk-player-decision")?.value||"",rationale=$("risk-player-rationale")?.value||"";
+ if(rationale.trim().length<10||rationale.trim().length>500){alert("La justificación debe tener entre 10 y 500 caracteres.");return}
+ if(!confirm("Registrar esta decisión en el historial administrativo? Esto solo documenta la decisión; no ejecuta sanciones."))return;
+ try{await api("mercado/jugador/decision",{playerId:id,decision,rationale:rationale.trim()});mercadoJugador()}catch(e){alert(e.message)}
+}
 async function guardarNotaJugador(id){
  const field=$("risk-player-note"),note=field?.value||"";
  if(note.trim().length<5||note.trim().length>500){alert("La nota debe tener entre 5 y 500 caracteres.");return}
@@ -164,6 +170,13 @@ async function mercadoJugador(){
   <textarea id="risk-player-note" maxlength="500" rows="3" placeholder="Registrar contexto, evidencia revisada o decisión pendiente (5–500 caracteres)"></textarea>
   <div class="row"><button class="s" onclick="guardarNotaJugador(${p.player.id})">＋ Guardar nota</button></div>
   ${p.notes.map(x=>`<div class="li"><span>${esc(x.note)}</span><span class="mut">${fecha(x.created)}</span></div>`).join("")||'<p class="mut">Sin notas internas.</p>'}
+  <h3>Registro de decisiones administrativas</h3>
+  <p class="mut">Este registro documenta la decisión tomada. No aplica advertencias, restricciones ni sanciones automáticamente.</p>
+  <label>Decisión</label>
+  <select id="risk-player-decision"><option value="no_action">Sin medida</option><option value="warning">Advertencia registrada</option><option value="temporary_restriction">Se considera restricción temporal</option><option value="further_review">Requiere revisión adicional</option></select>
+  <textarea id="risk-player-rationale" maxlength="500" rows="3" placeholder="Justificación obligatoria (10–500 caracteres)"></textarea>
+  <div class="row"><button class="s" onclick="guardarDecisionJugador(${p.player.id})">＋ Registrar decisión</button></div>
+  ${p.decisions.map(x=>`<div class="li"><span><b>${({no_action:"Sin medida",warning:"Advertencia registrada",temporary_restriction:"Se considera restricción temporal",further_review:"Revisión adicional"})[x.decision]||esc(x.decision)}</b><br><small class="mut">${esc(x.rationale)}</small></span><span class="mut">${fecha(x.created)}</span></div>`).join("")||'<p class="mut">Sin decisiones registradas.</p>'}
   <h3>Alertas asociadas (${p.risks.length})</h3>${p.risks.map(x=>`<div class="li"><span>${esc(labels[x.kind]||x.kind)} · #${x.id}<br><small class="mut">Como ${x.buyer_id===id?"comprador":"vendedor"} · ${esc(x.status)} · ${n(x.observed_count)} operaciones</small></span><span class="mut">${fecha(x.occurred)}</span></div>`).join("")||'<p class="mut">Sin alertas.</p>'}
   <h3>Últimas operaciones (${p.transactions.length})</h3>${p.transactions.map(x=>`<div class="li"><span>${x.actor_id===id?"Compró":"Vendió"} ${esc(item(x.item_type,x.item_id))} × ${n(x.item_qty)}<br><small class="mut">${esc(x.actor_name||("#"+x.actor_id))} → ${esc(x.counterparty_name||("#"+x.counterparty_id))} · Pago ${esc(item(x.pay_type,x.pay_id))}: ${n(x.pay_qty)} · Comisión ${n(x.fee)}</small></span><span class="mut">${fecha(x.created)}</span></div>`).join("")||'<p class="mut">Sin compras registradas.</p>'}
   <h3>Publicaciones recientes (${p.listings.length})</h3>${p.listings.map(x=>`<div class="li"><span>${esc(item(x.item_type,x.item_id))} · ${n(x.qty_left)}/${n(x.qty_total)} disponibles<br><small class="mut">Pago ${esc(item(x.pay_type,x.pay_id))} · ${esc(x.status)}</small></span><span class="mut">${fecha(x.created)}</span></div>`).join("")||'<p class="mut">Sin publicaciones.</p>'}
