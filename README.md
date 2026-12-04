@@ -90,7 +90,7 @@ Si el video de un proveedor no está disponible, el juego prueba con el otro aut
 - **Stock y pedidos**: *Recoger* manda lo producido al 📦 stock; se vende por 🌾 o se entrega en un pedido (+10%). 100 pedidos por semana y por jugador (`RULES.orders`), que piden 1 a 3 productos de los animales que tenés.
 - **Racha**: calendario mensual; solo se cobra el día de hoy (el día que no entrás se pierde). Premio por semana: día 1 → 1, día 8 → 2, día 16 → 3, día 24 → 4 semillas de zanahoria (`calTier`/`calPremio`), con 🌾 extra los días 7, 14, 21 y 28.
 - **Misiones por período**: semanal, quincenal y mensual, con escalones que suben (`PERIODIC`).
-- **Staking**: enfriamiento de 24 h por cultivo por defecto (`STAKE_COOLDOWN_HOURS`; `0` lo desactiva); se quitó el ranking de staking y la tabla "todas las plantas".
+- **Staking**: enfriamiento de 6 h por cultivo por defecto (`STAKE_COOLDOWN_HOURS`; `0` lo desactiva); se quitó el ranking de staking y la tabla "todas las plantas".
 
 ## Ajustes recientes
 
