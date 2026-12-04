@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 process.env.DEV_MODE = "1";
+process.env.WEBHOOK_SECRET = "mi-granja-test-webhook-secret";
 const { openDb, createServer } = await import("./server.js");
 const db = openDb(":memory:");
 const server = createServer(db);
@@ -20,11 +21,26 @@ try {
 
   const completed = await request("/api/tutorial/fin", player, "POST", { skip: true });
   assert.equal(completed.status, 200);
+  const paymentPayload = {
+    message: { from: { id: player }, successful_payment: {
+      currency: "XTR", invoice_payload: "semillas10", total_amount: 50,
+      telegram_payment_charge_id: "stars-charge-mi-granja",
+    } },
+  };
+  const webhook = () => fetch("http://127.0.0.1:" + server.address().port + "/telegram/webhook", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": process.env.WEBHOOK_SECRET },
+    body: JSON.stringify(paymentPayload),
+  });
+  assert.equal((await webhook()).status, 200);
+  assert.equal((await webhook()).status, 200, "el webhook repetido debe ser idempotente");
   let own = await request("/api/mi-granja", player);
   assert.equal(own.status, 200);
-  assert.equal(own.data.items.length, 1);
-  assert.equal(own.data.items[0].event_type, "tutorial");
-  assert.equal(own.data.items[0].description, "Completaste el tutorial");
+  assert.equal(own.data.items.length, 2);
+  assert.equal(own.data.items[0].event_type, "compra");
+  assert.equal(own.data.items[0].description, "Compra confirmada con Telegram Stars");
+  assert.equal(own.data.items[1].event_type, "tutorial");
+  assert.equal(own.data.items[1].description, "Completaste el tutorial");
   assert.equal(own.data.selectedDate, null);
   assert.equal(own.data.limit, 50);
 
@@ -40,14 +56,14 @@ try {
   assert.ok(own.data.nextCursor);
   const next = await request("/api/mi-granja?before=" + own.data.nextCursor, player);
   assert.equal(next.status, 200);
-  assert.equal(next.data.items.length, 6);
+  assert.equal(next.data.items.length, 7);
   assert.equal(next.data.nextCursor, null);
 
   const argentinaDate = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const day = await request("/api/mi-granja?date=" + argentinaDate, player);
   assert.equal(day.status, 200);
   assert.equal(day.data.selectedDate, argentinaDate);
-  assert.equal(day.data.items.length, 56);
+  assert.equal(day.data.items.length, 57);
 
   assert.equal((await request("/api/mi-granja?date=2026-02-30", player)).status, 400);
   assert.equal((await request("/api/mi-granja?before=0", player)).status, 400);
