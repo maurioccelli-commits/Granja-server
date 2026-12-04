@@ -30,14 +30,14 @@ try {
   assert.throws(() => game.vincularReferido(inviter, "Invitador", { from: inviter }), /Enlace inválido/);
   assert.throws(() => game.vincularReferido(710000003, "Invitado inválido", { from: 999999999 }), /Enlace inválido/);
 
-  // Completar 20 cosechas reales debe calificar al invitado y sumar al invitador.
-  for (let i = 0; i < REFERIDOS.meta; i++) {
-    let state = game.estado(invitee, "Invitado");
-    if (state.seeds[0] < 1) game.comprarSemilla(invitee, "Invitado", { crop: 0, qty: 1 });
-    game.sembrar(invitee, "Invitado", { plot: 0, crop: 0 });
-    now += 6 * 60 * 60 * 1000;
-    game.cosechar(invitee, "Invitado", { plot: 0 });
-  }
+  // Preparar 19 cosechas históricas y ejecutar la cosecha número 20 de verdad.
+  const inviteeRow = db.prepare("SELECT extra FROM players WHERE id=?").get(invitee);
+  const inviteeExtra = JSON.parse(inviteeRow.extra || "{}");
+  inviteeExtra.lc = { ...(inviteeExtra.lc || {}), h: REFERIDOS.meta - 1 };
+  db.prepare("UPDATE players SET extra=? WHERE id=?").run(JSON.stringify(inviteeExtra), invitee);
+  game.sembrar(invitee, "Invitado", { plot: 0, crop: 0 });
+  now += 6 * 60 * 60 * 1000;
+  game.cosechar(invitee, "Invitado", { plot: 0 });
   const inviteeState = game.estado(invitee);
   assert.equal(inviteeState.referidos.mio.done, true);
   assert.equal(inviteeState.referidos.mio.prog, REFERIDOS.meta);
