@@ -2656,7 +2656,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
           const beforeRaw = url.searchParams.get("before");
           let from = Date.now() - 24 * HOUR, to = Date.now(), selectedDate = null;
           if (rawDate !== null) {
-            const m = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(rawDate);
+            const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rawDate);
             if (!m) return json(res, 400, { error: "Fecha inválida. Usá AAAA-MM-DD." });
             const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
             const check = new Date(Date.UTC(y, mo - 1, d));
