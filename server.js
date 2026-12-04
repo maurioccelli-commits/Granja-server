@@ -2174,6 +2174,15 @@ export function addMarketInvestigationDecision(db, playerId, decision, rationale
   } catch(error) { try { db.exec("ROLLBACK"); } catch {} throw error; }
 }
 
+/** Devuelve decisiones recientes de todos los jugadores para el panel administrativo. */
+export function listMarketInvestigationDecisions(db, limit = 100) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Se requiere una base SQLite");
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 200) throw new TypeError("Límite inválido");
+  return db.prepare(`SELECT d.id,d.player_id,p.name player_name,d.decision,d.rationale,d.created
+    FROM market_admin_decisions d LEFT JOIN players p ON p.id=d.player_id
+    ORDER BY d.created DESC,d.id DESC LIMIT ?`).all(limit);
+}
+
 /** Ficha comercial de solo lectura para investigar un jugador. */
 export function marketPlayerInvestigation(db, playerId, now = Date.now()) {
   if (!db || typeof db.prepare !== "function") throw new TypeError("Se requiere una base SQLite");
@@ -2749,6 +2758,9 @@ export function createServer(db = openDb(), game = createGame(db)) {
           const events = db.prepare("SELECT player_id,route,reason,occurred FROM market_abuse_events ORDER BY occurred DESC LIMIT 100").all();
           const totals = db.prepare("SELECT COUNT(*) AS total,COUNT(DISTINCT player_id) AS players FROM market_abuse_events WHERE occurred>=?").get(Date.now() - 30 * 24 * 60 * 60_000);
           return json(res, 200, { events, totals, retentionDays: 30 });
+        }
+        if (req.method === "GET" && url.pathname === "/admin/mercado/decisiones") {
+          return json(res,200,{decisions:listMarketInvestigationDecisions(db,100)});
         }
         if (req.method === "POST" && url.pathname === "/admin/mercado/jugador/decision") {
           const body=await readBody(req,2048);
