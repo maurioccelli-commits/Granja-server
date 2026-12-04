@@ -1606,7 +1606,10 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         throw e;
       }
     },
-    adminCodigos: () => ({ canal: !!CFG.codesChat, auto: !db.prepare("SELECT value FROM mgr_meta WHERE key='auto_codes_off'").get()?.value, autoCfg: AUTOCODE, error: db.prepare("SELECT ts,detail FROM admin_log WHERE action='código error' ORDER BY id DESC LIMIT 1").get() || null, cultivos: CROPS.map((c) => c.name), codigos: db.prepare("SELECT * FROM codes ORDER BY created DESC LIMIT 100").all().map((c) => ({ ...c, rewards: JSON.parse(c.rewards) })) }),
+    adminCodigos: () => ({ canal: !!CFG.codesChat, auto: !db.prepare("SELECT value FROM mgr_meta WHERE key='auto_codes_off'").get()?.value, autoCfg: AUTOCODE, error: (() => {
+        const last = db.prepare("SELECT ts,detail,action FROM admin_log WHERE action IN ('código error','código publicado') ORDER BY id DESC LIMIT 1").get();
+        return last?.action === "código error" ? { ts: last.ts, detail: last.detail } : null;
+      })(), cultivos: CROPS.map((c) => c.name), codigos: db.prepare("SELECT * FROM codes ORDER BY created DESC LIMIT 100").all().map((c) => ({ ...c, rewards: JSON.parse(c.rewards) })) }),
     adminCodigoCrear: ({ code = "", harv = 0, crop = 0, qty = 0, aguas = 0, remedios = 0, parcelas = 0, maxUses, durationH = 0, startAt = 0, note = "", publicar = false }) => {
       code = String(code || "").trim().toUpperCase();
       if (!code) { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; code = Array.from(crypto.randomBytes(8), (b) => A[b % A.length]).join(""); }
@@ -1640,16 +1643,23 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     },
     adminCodigoAuto: (on) => { db.prepare("INSERT OR REPLACE INTO mgr_meta(key,value) VALUES('auto_codes_off',?)").run(on ? 0 : 1); return !!on; },
     codigoPublicado: (code, error) => {
-      // posted=1 únicamente después de que Telegram confirme el envío.
+      // El estado posted y el historial reflejan el resultado real de cada intento.
       db.prepare("UPDATE codes SET posted=? WHERE code=?").run(error ? 0 : 1, code);
-      if (error) db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(now(), "código error", null, `${code}: ${String(error).slice(0, 150)}`);
+      db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)")
+        .run(now(), error ? "código error" : "código publicado", null,
+          error ? `${code}: ${String(error).slice(0, 150)}` : code);
     },
-    // Reencola códigos cuyo envío falló en versiones anteriores, sin tocar los ya publicados.
-    reencolarCodigosFallidos: () => db.prepare(`UPDATE codes SET posted=0
-      WHERE posted=1 AND code=(
-        SELECT SUBSTR(detail,1,INSTR(detail,':')-1) FROM admin_log
-        WHERE action='código error' AND INSTR(detail,':')>1 ORDER BY id DESC LIMIT 1
-      )`).run().changes,
+    // Recuperación histórica de un solo uso: versiones anteriores marcaban posted=1 aun si fallaba Telegram.
+    reencolarCodigosFallidos: () => {
+      if (db.prepare("SELECT 1 FROM mgr_meta WHERE key='codes_retry_migration_v1'").get()) return 0;
+      const r = db.prepare(`UPDATE codes SET posted=0
+        WHERE posted=1 AND code=(
+          SELECT SUBSTR(detail,1,INSTR(detail,':')-1) FROM admin_log
+          WHERE action='código error' AND INSTR(detail,':')>1 ORDER BY id DESC LIMIT 1
+        )`).run();
+      db.prepare("INSERT OR REPLACE INTO mgr_meta(key,value) VALUES('codes_retry_migration_v1','1')").run();
+      return r.changes;
+    },
     adminCodigoAccion: (code, accion) => {
       code = String(code).toUpperCase();
       const c = db.prepare("SELECT 1 FROM codes WHERE code=?").get(code);
