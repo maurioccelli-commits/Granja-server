@@ -3,6 +3,8 @@ import { openDb, createGame, CROPS, RULES, CFG, starsSemillas } from "./server.j
 const HOUR = 60 * 60 * 1000;
 const original = { weather: RULES.weather, doubleChance: RULES.doubleChance, cooldown: CFG.stakeCooldownH };
 RULES.weather = false; RULES.doubleChance = 0; CFG.stakeCooldownH = 6;
+  assert.equal(CFG.adHourlyLimit, 30); assert.equal(CFG.adDailyLimit, 120);
+  assert.equal(CFG.monetagHourlyLimit, 30); assert.equal(CFG.monetagDailyLimit, 120);
 try {
   assert.equal(CROPS.length, 25);
   assert.equal(CROPS[0].hours, 6); assert.equal(CROPS[24].hours, 78);
