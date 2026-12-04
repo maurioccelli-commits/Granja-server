@@ -89,7 +89,7 @@ try {
       start_param: startParam,
     });
     const data = [...params.entries()].filter(([k]) => k !== "hash").sort(([a], [b]) => a.localeCompare(b))
-      .map(([k, v]) => `${k}=${v}`).join("\\n");
+      .map(([k, v]) => `${k}=${v}`).join("\n");
     const secret = crypto.createHmac("sha256", "WebAppData").update(token).digest();
     params.set("hash", crypto.createHmac("sha256", secret).update(data).digest("hex"));
     return params.toString();
