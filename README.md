@@ -36,7 +36,7 @@ Sin dependencias: solo necesita **Node 22.5 o superior**. No hay `npm install`.
 
 ## Video con recompensa y acelerador
 - **Acelerador:** el jugador paga `ACCEL_STARS` Stars y a un cultivo en crecimiento se le restan 1 hora. Se valida antes de cobrar (si el cultivo ya terminó, Telegram rechaza el pago) y un mismo pago no se aplica dos veces.
-- **Videos con recompensa (Adsgram):** dos botones independientes. Uno da `AD_REWARD` semillas (2) y el otro adelanta `AD_ACCEL_MINUTES` minutos (30) la parcela elegida. Límites por jugador: 30 segundos entre videos (fijo en código), `AD_HOURLY_LIMIT` por hora (40 por defecto) y `AD_DAILY_LIMIT` por día (100), compartidos entre ambos tipos de video.
+- **Videos con recompensa (Adsgram):** dos botones independientes. Uno da `AD_REWARD` semillas (2) y el otro adelanta `AD_ACCEL_MINUTES` minutos (30) la parcela elegida. Límites por jugador: 30 segundos entre videos (fijo en código), `AD_HOURLY_LIMIT` por hora (30 por defecto) y `AD_DAILY_LIMIT` por día (120), independientes por proveedor y compartidos entre los tipos de video de ese proveedor.
   1. Creá una cuenta de publisher en Adsgram y un bloque de tipo *Reward*; copiá su Block ID a `ADSGRAM_BLOCK_ID`.
   2. Recomendado: poné en `ADS_SECRET` un texto largo y, en el bloque de Adsgram, la Reward URL `https://TU-DIRECCION/ads/reward?userid=[userId]&secret=TU_SECRETO` (verificá en el panel de Adsgram el nombre exacto del parámetro del usuario). Así las semillas las acredita el proveedor y no se pueden falsificar.
   3. Sin `ADS_SECRET` funciona igual, pero el servidor confía en el navegador (con espera mínima y tope diario): sirve para probar, no para producción.
@@ -76,7 +76,7 @@ Creá el canal, agregá a `@minigranjabot` como **administrador** (con permiso d
 - **Aviso de animal enfermo** por Telegram, como en las plantas.
 
 ### Videos: Adsgram + Monetag (se alternan 1 y 1)
-Variables de Railway para Monetag (si no se cargan, el juego usa solo Adsgram):
+Variables de Railway para Monetag (si no se cargan, el juego usa solo Adsgram). Monetag tiene límites independientes: 30 videos por hora y 120 por cada período de 24 horas por jugador; se pueden ajustar con `MONETAG_HOURLY_LIMIT` y `MONETAG_DAILY_LIMIT`.
 - `MONETAG_ZONE_ID`: ID de la zona "Rewarded Interstitial" (panel de Monetag → Telegram Mini App).
 - `MONETAG_SDK_URL`: la dirección `src` exacta del script que te da el panel (por defecto `https://libtl.com/sdk.js`).
 - `MONETAG_SECRET`: una clave larga inventada por vos. Con ella la recompensa la confirma el postback de Monetag (recomendado).
@@ -108,7 +108,7 @@ Si el video de un proveedor no está disponible, el juego prueba con el otro aut
 - El precio de cada semilla está calculado para que la cosecha devuelva aproximadamente entre 1,3× y 2× el precio pagado, progresivamente según el cultivo.
 - El staking paga en semillas de la misma planta: comienza en 0,2 % por hora y aumenta 0,02 puntos porcentuales por cultivo hasta 0,68 % por hora. La ganancia fraccionaria se conserva.
 - El capital stakeado puede retirarse en cualquier momento. La ganancia acumulada queda pendiente y deja de crecer sobre el capital retirado. Al cobrar, vuelve al inventario y no se reinvierte automáticamente.
-- El enfriamiento para cobrar es de 24 horas por cultivo por defecto (`STAKE_COOLDOWN_HOURS`); se puede configurar a `0` para desactivarlo.
+- El enfriamiento para cobrar es de 6 horas por cultivo por defecto (`STAKE_COOLDOWN_HOURS`); se puede configurar a `0` para desactivarlo.
 
 ## Niveles de animales (gallina)
 
