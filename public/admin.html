@@ -14,7 +14,7 @@ button{background:#2f6a3b;border:0;font-weight:700;cursor:pointer}button.g{backg
 .k{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}.k small{color:var(--mut);display:block;font-size:11px}.k b{font-size:19px}
 .li{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid #ffffff14;font-size:13.5px}.li:first-child{border:0}
 .mut{color:var(--mut);font-size:12px}.bad{color:var(--red)}.ok{color:var(--ok)}
-.tabs{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(6,1fr);background:#0a1a12;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));background:#0a1a12;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 .tabs button{background:none;border-radius:0;padding:12px 0;font-size:12px;color:var(--mut)}.tabs button.on{color:var(--gold)}
 code{font-size:11px;word-break:break-all}[hidden]{display:none!important}
 </style></head><body>
@@ -22,21 +22,21 @@ code{font-size:11px;word-break:break-all}[hidden]{display:none!important}
 <div id="login" class="card"><p class="mut" style="margin-bottom:8px">Ingresá la clave de administrador (la variable MGR_ADMIN_SECRET de Railway). Se guarda solo mientras esta pestaña esté abierta.</p>
 <input id="key" type="password" placeholder="Clave" autocomplete="off"><div class="row"><button id="enter" class="g">Entrar</button></div><p id="lerr" class="bad"></p></div>
 <div id="app" hidden>
-<section id="p-stats"></section><section id="p-players" hidden></section><section id="p-mgr" hidden></section><section id="p-ev" hidden></section><section id="p-cod" hidden></section><section id="p-log" hidden></section>
-<nav class="tabs"><button data-p="stats" class="on">📊<br>Resumen</button><button data-p="players">👥<br>Jugadores</button><button data-p="mgr">💎<br>MGR</button><button data-p="ev">🎉<br>Eventos</button><button data-p="cod">🎟️<br>Códigos</button><button data-p="log">📜<br>Registro</button><button id="out">🚪<br>Salir</button></nav>
+<section id="p-stats"></section><section id="p-players" hidden></section><section id="p-mgr" hidden></section><section id="p-risk" hidden></section><section id="p-ev" hidden></section><section id="p-cod" hidden></section><section id="p-log" hidden></section>
+<nav class="tabs"><button data-p="stats" class="on">📊<br>Resumen</button><button data-p="players">👥<br>Jugadores</button><button data-p="mgr">💎<br>MGR</button><button data-p="risk">🛡️<br>Riesgo</button><button data-p="ev">🎉<br>Eventos</button><button data-p="cod">🎟️<br>Códigos</button><button data-p="log">📜<br>Registro</button><button id="out">🚪<br>Salir</button></nav>
 </div>
 <script>
 const $=(i)=>document.getElementById(i);let KEY=sessionStorage.getItem("k")||"";
 const esc=(x)=>String(x??"").replace(/[&<>"]/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const n=(x,d=0)=>Number(x).toLocaleString("es-AR",{maximumFractionDigits:d});
 const fecha=(t)=>t?new Date(t).toLocaleString("es-AR",{dateStyle:"short",timeStyle:"short"}):"—";
-async function api(path,body){const r=await fetch("/admin/"+path,{method:body?"POST":"GET",headers:{"x-mgr-admin-secret":KEY,"content-type":"application/json"},body:body?JSON.stringify(body):undefined});
+async function api(path,body,method){const r=await fetch("/admin/"+path,{method:method||(body?"POST":"GET"),headers:{"x-mgr-admin-secret":KEY,"content-type":"application/json"},body:body?JSON.stringify(body):undefined});
  const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||"Error"),{status:r.status});return j}
 function entrar(){KEY=$("key").value||KEY;api("stats").then(()=>{sessionStorage.setItem("k",KEY);$("login").hidden=true;$("app").hidden=false;go("stats")}).catch((e)=>{$("lerr").textContent=e.status===401?"Clave incorrecta (o MGR_ADMIN_SECRET no está configurada en Railway)":e.message})}
 $("enter").onclick=entrar;$("out").onclick=()=>{sessionStorage.removeItem("k");location.reload()};if(KEY)entrar();
 document.querySelectorAll(".tabs [data-p]").forEach((b)=>b.onclick=()=>go(b.dataset.p));
 function go(p){document.querySelectorAll(".tabs [data-p]").forEach((b)=>b.classList.toggle("on",b.dataset.p===p));
- for(const s of["stats","players","mgr","ev","cod","log"])$("p-"+s).hidden=s!==p;({stats,players,mgr,ev:eventos,cod:codigos,log})[p]()}
+ for(const s of["stats","players","mgr","risk","ev","cod","log"])$("p-"+s).hidden=s!==p;({stats,players,mgr,risk:mercadoRiesgo,ev:eventos,cod:codigos,log})[p]()}
 const k=(t,v)=>`<div class="k"><small>${t}</small><b>${v}</b></div>`;
 async function stats(){const s=await api("stats"),j=s.jugadores,e=s.economia;
  $("p-stats").innerHTML=`<h2>Jugadores</h2><div class="grid">${k("Total",n(j.total))}${k("Activos 24 h",n(j.activos24h))}${k("Activos 7 días",n(j.activos7d))}${k("Nuevos 24 h",n(j.nuevos24h))}${k("Suspendidos",n(j.suspendidos))}</div>
@@ -80,6 +80,167 @@ async function grj(id,sg){const d=Math.abs(Number($("gd").value));if(!d)return a
  try{await api("granjero",{id,dias:sg*d});det(id)}catch(e){alert(e.message)}}
 async function grjQuitar(id){if(!confirm("¿Quitar el granjero ya? Deja de trabajar."))return;try{await api("granjero",{id,quitar:true});det(id)}catch(e){alert(e.message)}}
 async function susp(id,v){if(!confirm(v?"¿Suspender esta cuenta? No podrá jugar.":"¿Reactivar la cuenta?"))return;await api("suspender",{id,suspender:v});det(id);lista()}
+let marketDecisionRows=[];
+const MARKET_DECISION_LABELS={no_action:"Sin medida",warning:"Advertencia registrada",temporary_restriction:"Se considera restricción temporal",further_review:"Revisión adicional"};
+function renderMarketDecisions(){
+ const q=($("risk-decision-player")?.value||"").trim().toLocaleLowerCase("es");
+ const kind=$("risk-decision-kind")?.value||"";
+ const from=$("risk-decision-from")?.value||"",to=$("risk-decision-to")?.value||"";
+ const start=from?new Date(from+"T00:00:00").getTime():0;
+ const end=to?new Date(to+"T00:00:00").getTime()+86400000:Infinity;
+ const rows=marketDecisionRows.filter(x=>{
+  const who=(String(x.player_id)+" "+(x.player_name||"")).toLocaleLowerCase("es");
+  return (!q||who.includes(q))&&(!kind||x.decision===kind)&&Number(x.created)>=start&&Number(x.created)<end;
+ });
+ const out=$("risk-decisions-list"),count=$("risk-decisions-count");
+ if(count)count.textContent="Mostrando "+rows.length+" de "+marketDecisionRows.length+" decisiones cargadas";
+ if(out)out.innerHTML=rows.map(x=>'<div class="li"><span><b>'+esc(MARKET_DECISION_LABELS[x.decision]||x.decision)+'</b> · '+esc(x.player_name||("Jugador #"+x.player_id))+' (#'+x.player_id+')<br><small class="mut">'+esc(x.rationale)+'</small></span><span style="text-align:right"><small class="mut">'+fecha(x.created)+'</small><br><button class="s" style="margin-top:5px" onclick="seleccionarJugadorRiesgo('+x.player_id+')">Abrir ficha</button></span></div>').join("")||'<p class="mut">No hay decisiones que coincidan con esos filtros.</p>';
+}
+function limpiarFiltrosDecisiones(){
+ ["risk-decision-player","risk-decision-from","risk-decision-to"].forEach(id=>{const el=$(id);if(el)el.value=""});
+ const kind=$("risk-decision-kind");if(kind)kind.value="";
+ renderMarketDecisions();
+}
+async function mercadoRiesgo(){
+ const [r,restr,decisionData]=await Promise.all([api("mercado/riesgo"),api("mercado/restricciones"),api("mercado/decisiones")]),el=$("p-risk");
+ const labels={rapid_repeat_pair:"Compras repetidas entre el mismo par",reciprocal_trading:"Intercambio en ambos sentidos",group_trade_cycle:"Circuito comercial entre varias cuentas",market_account_hub:"Concentración comercial en una cuenta"};
+ const open=r.events.filter(x=>x.status==="open").length;
+ marketDecisionRows=decisionData.decisions||[];
+ el.innerHTML=`<h2>🛡️ Riesgo del mercado</h2><p class="mut">Alertas orientativas; no bloquean operaciones ni aplican sanciones. Revisá el contexto antes de tomar medidas.</p>
+ <div class="grid">${k("Pendientes de revisión",n(open))}${k("Alertas registradas",n(r.events.length))}</div>
+ <h3>Historial general de decisiones (${decisionData.decisions.length} recientes)</h3>
+ <div class="card"><p class="mut">Últimas 100 decisiones administrativas de todos los jugadores. Filtrá por jugador, tipo de decisión o período. La consulta es de solo lectura; abrir una ficha permite revisar el expediente completo.</p>
+ <div class="row"><input id="risk-decision-player" placeholder="Nombre o ID del jugador" oninput="renderMarketDecisions()"><select id="risk-decision-kind" onchange="renderMarketDecisions()"><option value="">Todas las decisiones</option><option value="no_action">Sin medida</option><option value="warning">Advertencia</option><option value="temporary_restriction">Restricción temporal considerada</option><option value="further_review">Revisión adicional</option></select></div>
+ <div class="row"><label class="mut" style="flex:1">Desde<input id="risk-decision-from" type="date" onchange="renderMarketDecisions()"></label><label class="mut" style="flex:1">Hasta<input id="risk-decision-to" type="date" onchange="renderMarketDecisions()"></label></div>
+ <div class="row"><button class="s" onclick="limpiarFiltrosDecisiones()">Limpiar filtros</button><span id="risk-decisions-count" class="mut"></span></div><div id="risk-decisions-list"></div>
+ <div class="row"><button class="s" onclick="mercadoRiesgo()">↻ Actualizar historial</button></div></div>
+ <h3>Restricciones preventivas manuales</h3>
+ <div class="card"><p class="mut">Solo después de revisar evidencia. Afecta únicamente publicar y comprar; no suspende la cuenta ni borra inventarios. El jugador puede cancelar sus ofertas propias.</p>
+ <div class="row"><input id="market-restrict-player" type="number" min="1" step="1" placeholder="ID del jugador"></div>
+ <div class="row"><select id="market-restrict-hours"><option value="1">1 hora</option><option value="6">6 horas</option><option value="12">12 horas</option><option value="24">24 horas</option><option value="72">3 días</option><option value="168">7 días</option></select><input id="market-restrict-reason" maxlength="500" placeholder="Motivo documentado (mín. 10 caracteres)"></div>
+ <div class="row"><button class="r" onclick="restringirMercado()">Aplicar restricción temporal</button></div>
+ <h4>Restricciones activas (${restr.active.length})</h4>
+ ${restr.active.map(x=>`<div class="li"><span><b>${esc(x.name||("Jugador #"+x.player_id))} · #${x.player_id}</b><br><small class="mut">${esc(x.reason)} · vence ${fecha(x.expires_at)}</small></span><button class="s" style="flex:0 0 110px" onclick="levantarRestriccionMercado(${x.player_id})">Levantar</button></div>`).join("")||'<p class="mut">No hay restricciones activas.</p>'}
+ <h4>Reincidencias por jugador</h4>
+ <p class="mut">Resumen acumulado de medidas registradas. “Aplicadas” cuenta cada aplicación o renovación; “levantadas” cuenta los levantamientos manuales. El vencimiento natural no se considera levantamiento.</p>
+ ${restr.summary.map(x=>\`<div class="li"><span><b>\${esc(x.name||("Jugador #"+x.player_id))} · #\${x.player_id}</b><br><small class="mut">\${n(x.applied)} aplicadas · \${n(x.lifted)} levantadas · \${x.active?"restricción activa":"sin restricción activa"}<br>Último motivo: \${esc(x.last_reason||"—")}</small></span><span class="mut">\${x.applied>1?'<b class="bad">Reincidencia</b>':'1 medida'}<br>\${fecha(x.last_occurred)}</span></div>\`).join("")||'<p class="mut">Todavía no hay historial.</p>'}
+ <details><summary>Detalle cronológico de medidas (${restr.history.length} últimas)</summary>${restr.history.map(x=>`<div class="li"><span>#${x.player_id} · ${esc(x.action)}<br><small class="mut">${esc(x.reason)}</small></span><span class="mut">${fecha(x.occurred)}</span></div>`).join("")||'<p class="mut">Sin medidas registradas.</p>'}</details></div>
+ <h3>Ficha de investigación por jugador</h3>
+  <div class="card"><p class="mut">Consulta de solo lectura: operaciones, reputación, alertas y bloqueos. No aplica sanciones.</p>
+  <div class="row"><input id="risk-player-search" placeholder="Buscar jugador por nombre o ID"><button class="s" style="flex:0 0 105px" onclick="buscarJugadorRiesgo()">Buscar</button></div><div id="risk-player-search-results"></div><div class="row"><input id="risk-player-id" type="number" min="1" step="1" placeholder="ID del jugador"><button class="g" style="flex:0 0 105px" onclick="mercadoJugador()">Investigar</button></div><div id="risk-player-result"></div></div>
+  <h3>Señales últimos 30 días</h3><div class="card">${r.totals.map(x=>`<div class="li"><span>${esc(labels[x.kind]||x.kind)}</span><b>${n(x.total)} · ${n(x.pairs)} pares</b></div>`).join("")||'<p class="mut">Sin señales registradas.</p>'}</div>
+ ${r.demoEnabled?`<div class="card"><b>Entorno de pruebas</b><p class="mut">Alerta ficticia aislada para probar acciones. No crea jugadores, compras ni modifica inventarios.</p><div class="row"><button class="g" onclick="crearAlertaDemo()">＋ Crear alerta ficticia</button><button class="s" onclick="limpiarAlertasDemo()">Limpiar alerta ficticia</button></div>
+ <div class="row"><button class="g" onclick="simularRiesgo()">▶ Ejecutar simulación completa</button></div><div id="risk-sim-result"></div></div>`:''}
+ <div class="row"><button class="s" onclick="mercadoRiesgo()">↻ Actualizar alertas</button></div>
+ <h3>Alertas y operaciones relacionadas</h3>
+ ${r.events.map(x=>`<div class="card"><div class="row" style="align-items:center"><b>${esc(labels[x.kind]||x.kind)}</b><span class="mut">${x.status==="open"?"🟠 Pendiente":x.status==="reviewed"?"✅ Revisada":"⚪ Descartada"}</span></div>
+ ${x.kind==="market_account_hub"
+ ? `<p>Cuenta central: <b>${esc(x.buyer_name||("#"+x.buyer_id))}</b> (#${x.buyer_id})<br>Contrapartes distintas detectadas: <b>${n(x.observed_count)}</b></p>`
+ : `<p>Comprador: <b>${esc(x.buyer_name||("#"+x.buyer_id))}</b> (#${x.buyer_id})<br>Vendedor: <b>${esc(x.seller_name||("#"+x.seller_id))}</b> (#${x.seller_id})</p>`}
+ <p class="mut">Alerta #${x.id} · ${fecha(x.occurred)} · ${n(x.observed_count)} ${x.kind==="market_account_hub"?"contrapartes":"operaciones observadas"} · Publicación ${esc(x.listing_id)}</p>\n  ${["group_trade_cycle","market_account_hub"].includes(x.kind)&&x.clusterIds?.length?`<p class="mut">${x.kind==="market_account_hub"?"Contrapartes de la cuenta central":"Cuentas participantes detectadas"}: ${x.clusterIds.map(id=>`#${id}`).join(" · ")}</p>`:""}
+ <details><summary>Ver historial de operaciones (${x.related.length})</summary><div>${x.related.map(t=>`<div class="li"><span>${esc(x.kind==="market_account_hub"?(t.actor_id===x.buyer_id?"Cuenta central vendió":"Cuenta central compró"):(t.actor_id===x.buyer_id?"Comprador → vendedor":"Vendedor → comprador"))} · ${esc(t.item_type)} #${t.item_id} × ${n(t.item_qty)}<br><small class="mut">Pago: ${esc(t.pay_type)} #${t.pay_id} · ${n(t.pay_qty)} · Comisión ${n(t.fee)}</small></span><span class="mut">${fecha(t.created)}</span></div>`).join("")||'<p class="mut">No hay operaciones relacionadas.</p>'}</div></details>
+ <p class="mut">Nota de revisión: ${esc(x.review_note||"—")}${x.reviewed_at?" · "+fecha(x.reviewed_at):""}</p>
+ <div class="row"><input id="risk-note-${x.id}" maxlength="500" placeholder="Nota interna (opcional)" value="${esc(x.review_note||"")}"></div>
+ <div class="row"><button class="g" onclick="revisarRiesgo(${x.id},'reviewed')">Marcar revisada</button><button class="s" onclick="revisarRiesgo(${x.id},'dismissed')">Descartar alerta</button></div>
+ ${x.status!=="open"?`<div class="row"><button class="s" onclick="revisarRiesgo(${x.id},'open')">Reabrir revisión</button></div>`:""}</div>`).join("")||'<p class="mut">Todavía no hay alertas de riesgo.</p>'}`;
+ renderMarketDecisions();
+}
+async function restringirMercado(){
+ const playerId=Number($("market-restrict-player").value),durationHours=Number($("market-restrict-hours").value),reason=$("market-restrict-reason").value.trim();
+ if(!Number.isSafeInteger(playerId)||playerId<=0)return alert("Ingresá un ID de jugador válido");
+ if(reason.length<10)return alert("Escribí un motivo documentado de al menos 10 caracteres");
+ if(!confirm("¿Aplicar una restricción temporal de mercado al jugador #"+playerId+"? No se suspenderá su cuenta del juego."))return;
+ try{await api("mercado/restringir",{playerId,durationHours,reason});alert("Restricción temporal aplicada.");mercadoRiesgo()}catch(e){alert(e.message)}
+}
+async function levantarRestriccionMercado(playerId){
+ if(!confirm("¿Levantar la restricción de mercado del jugador #"+playerId+"?"))return;
+ try{await api("mercado/restriccion/levantar",{playerId});mercadoRiesgo()}catch(e){alert(e.message)}
+}
+async function buscarJugadorRiesgo(){
+ const q=$("risk-player-search").value.trim(),out=$("risk-player-search-results");
+ if(!q){out.innerHTML='<p class="mut">Ingresá un nombre o ID para buscar.</p>';return}
+ out.innerHTML='<p class="mut">Buscando…</p>';
+ try{
+  const players=await api("jugadores?q="+encodeURIComponent(q));
+  out.innerHTML=players.length?'<div class="card">'+players.map(p=>`<div class="li"><span>${esc(p.name||"(sin nombre)")} · #${p.id} ${p.suspendido?'<small class="bad">Suspendido</small>':""}</span><button class="g" style="flex:0 0 100px" onclick="seleccionarJugadorRiesgo(${p.id})">Abrir ficha</button></div>`).join("")+'</div>':'<p class="mut">No se encontraron jugadores.</p>';
+ }catch(e){out.innerHTML='<p class="bad">'+esc(e.message)+'</p>'}
+}
+function seleccionarJugadorRiesgo(id){$("risk-player-id").value=id;mercadoJugador()}
+async function guardarDecisionJugador(id){
+ const decision=$("risk-player-decision")?.value||"",rationale=$("risk-player-rationale")?.value||"";
+ if(rationale.trim().length<10||rationale.trim().length>500){alert("La justificación debe tener entre 10 y 500 caracteres.");return}
+ if(!confirm("Registrar esta decisión en el historial administrativo? Esto solo documenta la decisión; no ejecuta sanciones."))return;
+ try{await api("mercado/jugador/decision",{playerId:id,decision,rationale:rationale.trim()});mercadoJugador()}catch(e){alert(e.message)}
+}
+async function guardarNotaJugador(id){
+ const field=$("risk-player-note"),note=field?.value||"";
+ if(note.trim().length<5||note.trim().length>500){alert("La nota debe tener entre 5 y 500 caracteres.");return}
+ if(!confirm("Guardar esta nota en el expediente del jugador? La nota quedará en el historial administrativo."))return;
+ try{await api("mercado/jugador/nota",{playerId:id,note:note.trim()});mercadoJugador()}catch(e){alert(e.message)}
+}
+async function mercadoJugador(){
+ const id=Number($("risk-player-id").value),out=$("risk-player-result");
+ if(!Number.isSafeInteger(id)||id<=0){out.innerHTML='<p class="bad">Ingresá un ID válido.</p>';return}
+ out.innerHTML='<p class="mut">Consultando ficha…</p>';
+ try{
+  const p=await api("mercado/jugador?id="+encodeURIComponent(id)),t=p.trade,r=p.reputation;
+  const labels={rapid_repeat_pair:"Compras repetidas",reciprocal_trading:"Intercambio recíproco",group_trade_cycle:"Circuito comercial entre varias cuentas"};
+  const item=(type,id)=>type==="harv"?"Cosecha":type==="seed"?"Semilla #"+id:"Producto animal #"+id;
+  out.innerHTML=`<div class="card"><h3>${esc(p.player.name||"Jugador")} · #${p.player.id}</h3>
+  <p class="mut">Alta: ${fecha(p.player.created)} · Actividad: ${fecha(p.player.lastActivity)} · ${p.player.suspended?'<b class="bad">Suspendido</b>':'<b class="ok">Activo</b>'}</p>
+  <div class="grid">${k("Compras",n(t.purchases))}${k("Ventas",n(t.sales))}${k("Unidades compradas",n(t.itemsBought))}${k("Unidades vendidas",n(t.itemsSold))}${k("Contraprestación entregada",n(t.paid))}${k("Contraprestación neta recibida",n(t.received))}${k("Comisiones",n(t.fees))}${k("Reputación",r.reviews?n(r.average,2)+" / 5":"Sin reseñas")}</div>
+  <p class="mut">Reseñas: ★1 ${n(r.oneStar||0)} · ★2 ${n(r.twoStar||0)} · ★3 ${n(r.threeStar||0)} · ★4 ${n(r.fourStar||0)} · ★5 ${n(r.fiveStar||0)}</p>
+  <h3>Antecedentes de restricciones de mercado</h3>
+  <div class="grid">${k("Aplicadas",n(p.restrictions.summary.applied))}${k("Levantadas",n(p.restrictions.summary.lifted))}${k("Estado actual",p.restrictions.current?"Restringido":"Sin restricción")}</div>
+  ${p.restrictions.current?`<p class="mut">Activa hasta ${fecha(p.restrictions.current.expires_at)} · ${esc(p.restrictions.current.reason)}</p>`:""}
+  ${p.restrictions.history.map(x=>`<div class="li"><span><b>${x.action==="restricted"?"Restricción aplicada":"Restricción levantada"}</b><br><small class="mut">${esc(x.reason)} · vencimiento previsto ${fecha(x.expires_at)}</small></span><span class="mut">${fecha(x.occurred)}</span></div>`).join("")||'<p class="mut">Sin antecedentes de restricciones.</p>'}
+  <h3>Notas internas del expediente</h3>
+  <p class="mut">Notas administrativas append-only: quedan fechadas y auditadas; no modifican el juego ni aplican sanciones.</p>
+  <textarea id="risk-player-note" maxlength="500" rows="3" placeholder="Registrar contexto, evidencia revisada o decisión pendiente (5–500 caracteres)"></textarea>
+  <div class="row"><button class="s" onclick="guardarNotaJugador(${p.player.id})">＋ Guardar nota</button></div>
+  ${p.notes.map(x=>`<div class="li"><span>${esc(x.note)}</span><span class="mut">${fecha(x.created)}</span></div>`).join("")||'<p class="mut">Sin notas internas.</p>'}
+  <h3>Registro de decisiones administrativas</h3>
+  <p class="mut">Este registro documenta la decisión tomada. No aplica advertencias, restricciones ni sanciones automáticamente.</p>
+  <label>Decisión</label>
+  <select id="risk-player-decision"><option value="no_action">Sin medida</option><option value="warning">Advertencia registrada</option><option value="temporary_restriction">Se considera restricción temporal</option><option value="further_review">Requiere revisión adicional</option></select>
+  <textarea id="risk-player-rationale" maxlength="500" rows="3" placeholder="Justificación obligatoria (10–500 caracteres)"></textarea>
+  <div class="row"><button class="s" onclick="guardarDecisionJugador(${p.player.id})">＋ Registrar decisión</button></div>
+  ${p.decisions.map(x=>`<div class="li"><span><b>${({no_action:"Sin medida",warning:"Advertencia registrada",temporary_restriction:"Se considera restricción temporal",further_review:"Revisión adicional"})[x.decision]||esc(x.decision)}</b><br><small class="mut">${esc(x.rationale)}</small></span><span class="mut">${fecha(x.created)}</span></div>`).join("")||'<p class="mut">Sin decisiones registradas.</p>'}
+  <h3>Alertas asociadas (${p.risks.length})</h3>${p.risks.map(x=>`<div class="li"><span>${esc(labels[x.kind]||x.kind)} · #${x.id}<br><small class="mut">Como ${x.buyer_id===id?"comprador":"vendedor"} · ${esc(x.status)} · ${n(x.observed_count)} operaciones</small></span><span class="mut">${fecha(x.occurred)}</span></div>`).join("")||'<p class="mut">Sin alertas.</p>'}
+  <h3>Últimas operaciones (${p.transactions.length})</h3>${p.transactions.map(x=>`<div class="li"><span>${x.actor_id===id?"Compró":"Vendió"} ${esc(item(x.item_type,x.item_id))} × ${n(x.item_qty)}<br><small class="mut">${esc(x.actor_name||("#"+x.actor_id))} → ${esc(x.counterparty_name||("#"+x.counterparty_id))} · Pago ${esc(item(x.pay_type,x.pay_id))}: ${n(x.pay_qty)} · Comisión ${n(x.fee)}</small></span><span class="mut">${fecha(x.created)}</span></div>`).join("")||'<p class="mut">Sin compras registradas.</p>'}
+  <h3>Publicaciones recientes (${p.listings.length})</h3>${p.listings.map(x=>`<div class="li"><span>${esc(item(x.item_type,x.item_id))} · ${n(x.qty_left)}/${n(x.qty_total)} disponibles<br><small class="mut">Pago ${esc(item(x.pay_type,x.pay_id))} · ${esc(x.status)}</small></span><span class="mut">${fecha(x.created)}</span></div>`).join("")||'<p class="mut">Sin publicaciones.</p>'}
+  <h3>Reseñas recibidas (${p.reviewsReceived.length})</h3>${p.reviewsReceived.map(x=>`<div class="li"><span>${"★".repeat(x.rating)} · ${esc(x.reviewer_name||("#"+x.reviewer_id))}<br><small class="mut">Oferta ${esc(x.listing_id)}</small></span><span class="mut">${fecha(x.created)}</span></div>`).join("")||'<p class="mut">Sin reseñas recibidas.</p>'}
+  <h3>Reseñas realizadas (${p.reviewsGiven.length})</h3>${p.reviewsGiven.map(x=>`<div class="li"><span>${"★".repeat(x.rating)} · ${esc(x.seller_name||("#"+x.seller_id))}<br><small class="mut">Oferta ${esc(x.listing_id)}</small></span><span class="mut">${fecha(x.created)}</span></div>`).join("")||'<p class="mut">No realizó reseñas.</p>'}
+  <h3>Intentos limitados (${p.abuse.length})</h3>${p.abuse.map(x=>`<div class="li"><span>${esc(x.route)} · ${esc(x.reason)}</span><span class="mut">${fecha(x.occurred)}</span></div>`).join("")||'<p class="mut">Sin bloqueos registrados.</p>'}
+  </div>`;
+ }catch(e){out.innerHTML='<p class="bad">'+esc(e.message)+'</p>'}
+}
+async function crearAlertaDemo(){
+ if(!confirm("Crear una alerta ficticia aislada? No se crearán compras ni se modificarán jugadores."))return;
+ try{await api("mercado/riesgo/demo",{});mercadoRiesgo()}catch(e){alert(e.message)}
+}
+async function limpiarAlertasDemo(){
+ if(!confirm("Eliminar únicamente la alerta ficticia de prueba?"))return;
+ try{await api("mercado/riesgo/demo",{}, "DELETE");mercadoRiesgo()}catch(e){alert(e.message)}
+}
+async function simularRiesgo(){
+ if(!confirm("Ejecutar cinco escenarios sintéticos en una base temporal en memoria? No se crearán jugadores ni operaciones reales."))return;
+ try{
+  const r=await api("mercado/riesgo/simular",{});
+  await mercadoRiesgo();
+  const el=$("risk-sim-result");
+  const names={rapid_repeat_pair:"Compras repetidas",reciprocal_trading:"Intercambio recíproco",group_trade_cycle:"Circuito entre tres cuentas",market_account_hub:"Cuenta central"};
+  el.innerHTML=`<div class="card"><b>${r.passed?"✅ Simulación superada":"⚠️ Simulación con fallos"}</b>
+   <p class="mut">${n(r.summary.passed)} de ${n(r.summary.total)} escenarios correctos · ${esc(r.storage)} · aislado del mercado real</p>
+   ${r.scenarios.map(x=>`<div class="li"><span>${esc(x.label)}<br><small class="mut">Detectado: ${x.detected.length?x.detected.map(v=>esc(names[v]||v)).join(", "):"Ninguna señal"} · ${n(x.syntheticOperations)} operaciones sintéticas</small></span><b>${x.passed?"OK":"FALLO"}</b></div>`).join("")}
+   <p class="mut">No se guardaron compras, alertas ni movimientos en la base del juego.</p></div>`;
+ }catch(e){alert(e.message)}
+}
+async function revisarRiesgo(id,status){
+ const note=($("risk-note-"+id)||{}).value||"";
+ if(status==="dismissed"&&!confirm("¿Descartar esta alerta? No se sancionará a ningún jugador."))return;
+ try{await api("mercado/riesgo/revisar",{id,status,note});mercadoRiesgo()}catch(e){alert(e.message)}
+}
 async function mgr(){const m=await api("mgr/pendientes");
  $("p-mgr").innerHTML=`<h2>Wallets pendientes</h2>${m.wallets.map((w)=>`<div class="card"><b>Jugador #${w.player_id}</b><br><code>${esc(w.address)}</code><div class="row"><button onclick="wal(${w.player_id},'approved')">Aprobar</button><button class="r" onclick="wal(${w.player_id},'rejected')">Rechazar</button></div></div>`).join("")||'<p class="mut">Ninguna.</p>'}
  <h2>Retiros pendientes</h2>${m.withdrawals.map((w)=>`<div class="card"><b>${n(w.amount,4)} MGR</b> · jugador #${w.player_id}<br><code>${esc(w.wallet_address)}</code><br><span class="mut">${fecha(w.created)}</span>

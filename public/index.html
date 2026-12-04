@@ -20,7 +20,7 @@
 html,body{margin:0}
 body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(120% 60% at 50% 0%,#245c2f 0%,var(--bg) 60%);color:var(--text);min-height:100vh}
 body.v-farm{padding-bottom:calc(250px + env(safe-area-inset-bottom))}
-body.v-shop,body.v-stake,body.v-mgr,body.v-quest{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+body.v-shop,body.v-stake,body.v-mgr,body.v-quest,body.v-market{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 button{font:inherit;color:inherit;border:0;cursor:pointer}
 button:disabled{opacity:.5}
 [hidden]{display:none!important}
@@ -77,9 +77,9 @@ h2{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;le
 .act.hot{background:#3a6a2f;border-color:var(--gold)}
 
 /* --- pestañas --- */
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:8;display:grid;grid-template-columns:repeat(4,1fr);background:#0f2514;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-.tab{background:transparent;padding:9px 0 8px;color:var(--muted);font-size:12px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:1px}
-.tab b{font-size:20px;line-height:1}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:8;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:#0f2514;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tab{background:transparent;padding:8px 0 7px;color:var(--muted);font-size:10.5px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;white-space:nowrap}
+.tab b{font-size:18px;line-height:1}
 .tab.on{color:var(--gold)}
 
 /* --- tienda --- */
@@ -236,7 +236,8 @@ h2{font-family:var(--display);font-weight:600;font-size:14px;letter-spacing:.6px
 body.v-farm{padding-bottom:calc(200px + env(safe-area-inset-bottom))}
 /* ---- corral ---- */
 body.v-ani,body.v-farmer{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
-.tabs{grid-template-columns:repeat(6,1fr)}
+/* Siete accesos en una sola fila: evita que MGR salte a una segunda línea y tape el final del contenido. */
+.tabs{grid-template-columns:repeat(7,minmax(0,1fr))}
 .tab{font-size:10.5px}
 #evBar:empty{display:none}
 #evBar{padding:0 12px;position:relative;z-index:4}
@@ -605,6 +606,44 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 
 </main>
 
+<!-- ============ MERCADO ENTRE JUGADORES ============ -->
+<main id="viewMarket" hidden>
+  <div class="hero" style="margin-top:0">
+    <small>MERCADO ENTRE GRANJEROS</small>
+    <div class="big">🤝 Intercambio directo</div>
+    <div class="sub">Comprá y vendé cosechas, semillas y productos animales con otros jugadores.</div>
+  </div>
+  <p class="note">Solo recursos internos del juego. MGR y TON están excluidos por completo. Al publicar, el producto queda reservado; al cancelar o vencer la oferta, vuelve a tu inventario. Las compras se liquidan en una única operación.</p>
+  <h2>📦 Publicar una oferta</h2>
+  <div class="box">
+    <label>Qué ofrecés</label><select id="mkItemType"><option value="seed">🌱 Semillas</option><option value="product">📦 Producto animal</option><option value="harv">🌾 Cosecha</option></select>
+    <select id="mkItemId"></select>
+    <label>Cantidad ofrecida</label><input id="mkQty" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="Cantidad">
+    <label>Qué querés recibir</label><select id="mkPayType"><option value="harv">🌾 Cosecha</option><option value="seed">🌱 Semillas</option><option value="product">📦 Producto animal</option></select>
+    <select id="mkPayId"></select>
+    <label>Precio por unidad ofrecida</label><input id="mkPrice" type="number" inputmode="numeric" min="1" max="1000000000" step="1" placeholder="Cantidad que pedís por cada unidad">
+    <p class="note">Comisión del mercado: 2% del pago recibido por el vendedor (redondeada hacia abajo). Máximo 10 ofertas activas por jugador. Cada oferta vence a las 72 horas.</p>
+    <button class="btn gold" id="mkPublish" style="width:100%">Publicar oferta y reservar inventario</button>
+  </div>
+  <h2>🧺 Tus ofertas activas <span id="mkOwnCount"></span></h2>
+  <div id="mkMine" class="list"><div class="li">Cargando…</div></div>
+  <h2 style="margin-top:18px">🧾 Tus compras recientes</h2>
+  <div id="mkPurchases" class="list"><div class="li">Todavía no hiciste compras.</div></div>
+  <h2 style="margin-top:18px">🌍 Ofertas de todos los jugadores</h2>
+  <div class="box" style="display:grid;gap:8px">
+    <label for="mkSearch">Buscar producto o vendedor</label>
+    <input id="mkSearch" type="search" placeholder="Ej.: trigo, leche, nombre del granjero">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <div><label for="mkFilterItem">Producto ofrecido</label><select id="mkFilterItem"><option value="all">Todos</option><option value="harv">Cosechas</option><option value="seed">Semillas</option><option value="product">Productos animales</option></select></div>
+      <div><label for="mkFilterPay">Qué acepta</label><select id="mkFilterPay"><option value="all">Cualquier pago</option><option value="harv">Cosecha</option><option value="seed">Semillas</option><option value="product">Productos animales</option></select></div>
+    </div>
+    <label for="mkSort">Ordenar ofertas</label>
+    <select id="mkSort"><option value="new">Más recientes</option><option value="price-up">Menor precio por unidad</option><option value="price-down">Mayor precio por unidad</option><option value="rating">Mejor reputación</option></select>
+  </div>
+  <div id="mkBoard" class="list"><div class="li">Cargando mercado…</div></div>
+  <p class="note">Las ofertas se actualizan al entrar al mercado. La cantidad puede cambiar si otro jugador compra antes que vos; el servidor vuelve a comprobar todo antes de cobrar.</p>
+</main>
+
 <!-- ============ PANTALLA: MINI TOKEN ============ -->
 <main id="viewMgr" hidden>
   <div class="mgrhero">
@@ -687,6 +726,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <button class="tab" id="tAni"><b>🐔</b>Corral</button>
   <button class="tab" id="tStake"><b>🔒</b>Staking</button>
   <button class="tab" id="tQuest"><b>🎯</b>Misiones</button>
+  <button class="tab" id="tMarket"><b>🤝</b>Mercado</button>
   <button class="tab" id="tMgr"><b>💎</b>MGR</button>
 </nav>
 
@@ -1907,6 +1947,7 @@ function render() {
   renderAni();
   renderStake();
   renderQuest();
+  if (view === "market" && marketData) renderMarket();
   renderEventos(now);
   try { renderExtras(); } catch (e) { console.error(e); }
   tick();
@@ -1950,8 +1991,61 @@ function tick() {
   if (terminado) render();
 }
 
+/* ---- mercado entre jugadores (sin MGR/TON) ---- */
+let marketData = null;
+const marketLabel = (type,id) => type==="harv" ? {name:"Cosecha",icon:"🌾"} : type==="seed" ? {name:S.crops[id]?.name||"Semilla",icon:"🌱"} : {name:S.animalDefs[id]?.product||"Producto",icon:S.animalDefs[id]?.icon||"📦"};
+const marketAssetText = (type,id,qty) => { const x=marketLabel(type,id); return `${x.icon} ${num(qty)} ${x.name}`; };
+function marketFillSelect(typeId, selectId) {
+  const type=$(typeId).value, el=$(selectId), old=el.value;
+  const arr=type==="seed"?S.crops.map((x)=>({id:x.id,name:x.name,icon:EMOJI[x.id]})):type==="product"?S.animalDefs.map((x,i)=>({id:i,name:x.product,icon:x.icon})):[{id:0,name:"Cosecha",icon:"🌾"}];
+  el.innerHTML=arr.map(x=>`<option value="${x.id}">${x.icon} ${esc(x.name)}</option>`).join("");
+  if(arr.some(x=>String(x.id)===old))el.value=old;
+  el.hidden=type==="harv";
+}
+function marketFormInit() {
+  marketFillSelect("mkItemType","mkItemId");marketFillSelect("mkPayType","mkPayId");
+}
+async function loadMarket() {
+  try { marketData=await api("mercado/estado",{});marketFormInit();renderMarket(); }
+  catch(e){toast(e.message,true);}
+}
+function renderMarket() {
+  if(!marketData||!S)return;
+  $("mkOwnCount").textContent=`(${marketData.activeOwn}/${marketData.limits.active})`;
+  const own=marketData.listings.filter(x=>x.mine);
+  $("mkMine").innerHTML=own.length?own.map(x=>`<div class="li" style="display:block"><b>${marketAssetText(x.itemType,x.itemId,x.qty)}</b><div style="font-size:12px;color:var(--muted);margin:4px 0">Pedís ${marketAssetText(x.payType,x.payId,x.unitPrice)} por unidad · vence ${new Date(x.expires).toLocaleString("es-AR")}</div><button class="btn ghost" data-cancel="${x.id}" style="width:auto;padding:7px 12px">Cancelar y recuperar lo reservado</button></div>`).join(""):'<div class="li">No tenés ofertas activas.</div>';
+  const purchases=marketData.purchases||[];
+  $("mkPurchases").innerHTML=purchases.length?purchases.map((x,i)=>`<div class="li" style="display:block"><b>${marketAssetText(x.item_type,x.item_id,x.item_qty)}</b><div style="font-size:12px;color:var(--muted);margin:4px 0">Compraste a ${esc(x.seller)} · pagaste ${marketAssetText(x.pay_type,x.pay_id,x.pay_qty)} · ${new Date(x.created).toLocaleString("es-AR")}</div>${x.rating?'<span>Tu calificación: '+("★".repeat(x.rating))+'</span>':`<div style="display:flex;gap:8px;align-items:center"><select id="mkRate_${i}" aria-label="Calificar vendedor"><option value="5">★★★★★ Excelente</option><option value="4">★★★★ Muy bueno</option><option value="3">★★★ Bueno</option><option value="2">★★ Regular</option><option value="1">★ Malo</option></select><button class="btn ghost" data-review="${i}" style="width:auto;padding:7px 12px">Calificar</button></div>`}</div>`).join(""):'<div class="li">Todavía no hiciste compras.</div>';
+  let other=marketData.listings.filter(x=>!x.mine);
+  const q=$("mkSearch").value.trim().toLocaleLowerCase("es");
+  const itemFilter=$("mkFilterItem").value,payFilter=$("mkFilterPay").value;
+  other=other.filter(x=>(itemFilter==="all"||x.itemType===itemFilter)&&(payFilter==="all"||x.payType===payFilter)&&(!q||x.seller.toLocaleLowerCase("es").includes(q)||x.item.name.toLocaleLowerCase("es").includes(q)||x.payment.name.toLocaleLowerCase("es").includes(q)));
+  const sort=$("mkSort").value;
+  other.sort((a,b)=>sort==="price-up"?a.unitPrice-b.unitPrice:sort==="price-down"?b.unitPrice-a.unitPrice:sort==="rating"?(b.sellerRating-a.sellerRating)||(b.sellerReviews-a.sellerReviews):b.created-a.created);
+  $("mkBoard").innerHTML=other.length?other.map(x=>`<div class="li" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><b>${marketAssetText(x.itemType,x.itemId,x.qty)}</b><small>Vende: ${esc(x.seller)}</small></div><div style="font-size:12px;color:var(--muted);margin:4px 0">${x.sellerReviews?`⭐ ${Number(x.sellerRating).toFixed(1)}/5 (${x.sellerReviews} calificaciones)`:"Sin calificaciones todavía"} · ${x.sellerSales} ventas</div><div style="font-size:12px;color:var(--muted);margin:4px 0">Precio: ${marketAssetText(x.payType,x.payId,x.unitPrice)} por unidad · disponibles: ${num(x.qty)}</div><div style="display:flex;gap:6px;align-items:center"><input type="number" min="1" max="${x.qty}" step="1" value="1" id="mkBuyQty_${x.id}" style="width:90px;padding:8px;border-radius:9px;border:1px solid var(--line);background:#102a16;color:white"><button class="btn gold" data-buy="${x.id}" style="width:auto;flex:1;padding:8px">Comprar</button></div></div>`).join(""):'<div class="li">No hay ofertas que coincidan con esos filtros.</div>';
+  $("mkMine").querySelectorAll("[data-cancel]").forEach(b=>b.onclick=()=>marketAction("mercado/cancelar",{listingId:b.dataset.cancel},"Oferta cancelada; recuperaste el inventario reservado."));
+  $("mkBoard").querySelectorAll("[data-buy]").forEach(b=>b.onclick=()=>{const q=Math.floor(Number($("mkBuyQty_"+b.dataset.buy).value));if(!(q>0))return toast("Ingresá una cantidad válida",true);marketAction("mercado/comprar",{listingId:b.dataset.buy,qty:q},"Compra completada.");});
+  $("mkPurchases").querySelectorAll("[data-review]").forEach(b=>b.onclick=()=>{const x=purchases[Number(b.dataset.review)];const rating=Number($("mkRate_"+b.dataset.review).value);marketAction("mercado/calificar",{listingId:x.listing_id,rating},"Gracias por calificar al vendedor.");});
+}
+async function marketAction(path,body,success) {
+  try { const result=await api(path,{...body,requestId:crypto.randomUUID()});await refrescar();await loadMarket();toast(success+(result.fee? ` Comisión: ${num(result.fee)} unidades.`:"")); }
+  catch(e){toast(e.message,true);await loadMarket();}
+}
+$("mkItemType").onchange=()=>marketFillSelect("mkItemType","mkItemId");
+$("mkPayType").onchange=()=>marketFillSelect("mkPayType","mkPayId");
+$("mkSearch").oninput=()=>renderMarket();
+$("mkFilterItem").onchange=()=>renderMarket();
+$("mkFilterPay").onchange=()=>renderMarket();
+$("mkSort").onchange=()=>renderMarket();
+$("mkPublish").onclick=()=>{
+  const itemType=$("mkItemType").value,payType=$("mkPayType").value;
+  const qty=Math.floor(Number($("mkQty").value)),unitPrice=Math.floor(Number($("mkPrice").value));
+  const itemId=itemType==="harv"?0:Number($("mkItemId").value),payId=payType==="harv"?0:Number($("mkPayId").value);
+  if(!(qty>0&&unitPrice>0))return toast("Ingresá una cantidad y un precio válidos",true);
+  marketAction("mercado/publicar",{itemType,itemId,qty,payType,payId,unitPrice},"Oferta publicada; el inventario quedó reservado.");
+};
 /* ---- pestañas ---- */
-const VIEWS = { farm: ["viewFarm", "tFarm"], farmer: ["viewFarmer", "tFarm"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], mgr: ["viewMgr", "tMgr"] };
+const VIEWS = { farm: ["viewFarm", "tFarm"], farmer: ["viewFarmer", "tFarm"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], market: ["viewMarket", "tMarket"], mgr: ["viewMgr", "tMgr"] };
 function show(v) {
   view = v;
   for (const [k, [m, t]] of Object.entries(VIEWS)) { $(m).hidden = k !== v; $(t).classList.toggle("on", k === v); }
@@ -1963,6 +2057,7 @@ function show(v) {
   if (S) render();
   if (v === "farmer") $("tFarm").classList.add("on");
   if (v === "mgr") loadMgr();
+  if (v === "market") loadMarket();
   if (v === "quest" && qTab === "r") loadRanking();
 }
 $("tFarm").onclick = () => show("farm");
@@ -1970,6 +2065,7 @@ $("tShop").onclick = () => show("shop");
 $("tAni").onclick = () => show("ani");
 $("tStake").onclick = () => show("stake");
 $("tQuest").onclick = () => show("quest");
+$("tMarket").onclick = () => show("market");
 $("tMgr").onclick = () => show("mgr");
 
 /* ---- acciones ---- */
