@@ -273,6 +273,16 @@ export function openDb(file = CFG.dbPath) {
     );
     CREATE INDEX IF NOT EXISTS ad_log_player ON ad_log(player_id, ts);
   `);
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS farm_activity (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      player_id INTEGER NOT NULL,
+      event_type TEXT NOT NULL,
+      description TEXT NOT NULL,
+      created INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS farm_activity_player_time ON farm_activity(player_id, created DESC, id DESC);
+  `);
   db.exec(`CREATE TABLE IF NOT EXISTS referrals (invitee INTEGER PRIMARY KEY, inviter INTEGER NOT NULL, ts INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0);
     CREATE INDEX IF NOT EXISTS referrals_inviter ON referrals(inviter);`);
   try { db.exec("ALTER TABLE ad_log ADD COLUMN prov TEXT"); } catch {}   // de qué proveedor fue cada video (adsgram / monetag)
@@ -2478,6 +2488,57 @@ export function readJsonBody(req, maxBytes = 100 * 1024) {
   });
 }
 
+const ACTIVITY_LABELS = {
+  sembrar: ["siembra", "Sembraste un cultivo"],
+  cosechar: ["cosecha", "Cosechaste un cultivo"],
+  parcela: ["parcela", "Compraste una parcela"],
+  stake: ["staking", "Pusiste semillas en staking"],
+  unstake: ["staking", "Retiraste semillas del staking"],
+  cobrar: ["staking", "Cobraste ganancias del staking"],
+  "mision/cobrar": ["mision", "Cobraste una misión"],
+  "evento/reclamar": ["evento", "Reclamaste un regalo de evento"],
+  "codigo/canjear": ["codigo", "Canjeaste un código"],
+  "mision/bonus": ["mision", "Cobraste el bonus de misiones"],
+  "mision/periodica": ["mision", "Cobraste una misión periódica"],
+  "racha/cobrar": ["racha", "Cobraste la recompensa de racha"],
+  "ranking/premio": ["ranking", "Cobraste un premio del ranking semanal"],
+  "ranking/premio-mes": ["ranking", "Cobraste un premio del ranking mensual"],
+  regar: ["riego", "Regaste tus cultivos"],
+  "granjero/prueba": ["granjero", "Activaste la prueba del granjero"],
+  "granjero/config": ["granjero", "Cambiaste la configuración del granjero"],
+  "granjero/semillas": ["granjero", "Administraste las semillas del granjero"],
+  "agua/comprar": ["compra", "Compraste agua"],
+  "animal/comprar": ["compra", "Compraste animales"],
+  "animal/nivel": ["animal", "Mejoraste el nivel de un animal"],
+  "animal/nombre": ["animal", "Cambiaste el nombre de un animal"],
+  "animal/regar": ["riego", "Regaste a tus animales"],
+  "animal/alimentar": ["animal", "Alimentaste a tus animales"],
+  "animal/recoger": ["animal", "Recogiste productos del corral"],
+  "animal/vender": ["venta", "Vendiste productos del corral"],
+  "pedido/entregar": ["pedido", "Entregaste un pedido"],
+  "referido/cobrar-cosecha": ["referido", "Cobraste cosecha de referidos"],
+  "referido/cobrar": ["referido", "Cobraste una recompensa de referidos"],
+  "tutorial/fin": ["tutorial", "Completaste el tutorial"],
+  "racha/hito": ["racha", "Cobraste un hito de racha"],
+  "logro/reclamar": ["logro", "Reclamaste un logro"],
+  "coop/crear": ["cooperativa", "Creaste una cooperativa"],
+  "coop/unirse": ["cooperativa", "Te uniste a una cooperativa"],
+  "coop/salir": ["cooperativa", "Saliste de una cooperativa"],
+  "coop/reclamar": ["cooperativa", "Cobraste la recompensa de la cooperativa"],
+  "adorno/comprar-stars": ["compra", "Compraste un adorno con Stars"],
+  "bienvenida/comprar-stars": ["compra", "Compraste el pack de bienvenida"],
+  tirar: ["granja", "Limpiaste una parcela"],
+  "tema/comprar": ["compra", "Compraste un tema para tu granja"],
+  "tema/usar": ["granja", "Cambiaste el tema de tu granja"],
+  curar: ["cuidado", "Curaste un cultivo o animal"],
+  "remedio/comprar": ["compra", "Compraste remedios"],
+  "mercado/publicar": ["mercado", "Publicaste una oferta en el mercado"],
+  "mercado/comprar": ["mercado", "Compraste en el mercado"],
+  "mercado/cancelar": ["mercado", "Cancelaste una oferta del mercado"],
+  "mercado/calificar": ["mercado", "Calificaste una operación del mercado"],
+};
+const activityLabel = (route) => ACTIVITY_LABELS[route] || null;
+
 export function createServer(db = openDb(), game = createGame(db)) {
   const json = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
   const readBody = (req, maxBytes) => readJsonBody(req, maxBytes);
@@ -2590,6 +2651,34 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (!user) return json(res, 401, { error: "No autorizado" });
         const { id, name } = user;
         const r = url.pathname.slice(5);
+        if (r === "mi-granja" && req.method === "GET") {
+          const rawDate = url.searchParams.get("date");
+          const beforeRaw = url.searchParams.get("before");
+          let from = Date.now() - 24 * HOUR, to = Date.now(), selectedDate = null;
+          if (rawDate !== null) {
+            const m = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(rawDate);
+            if (!m) return json(res, 400, { error: "Fecha inválida. Usá AAAA-MM-DD." });
+            const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+            const check = new Date(Date.UTC(y, mo - 1, d));
+            if (check.getUTCFullYear() !== y || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d) {
+              return json(res, 400, { error: "La fecha indicada no existe." });
+            }
+            from = Date.UTC(y, mo - 1, d) + 3 * HOUR;
+            to = from + 24 * HOUR;
+            selectedDate = rawDate;
+          }
+          let before = null;
+          if (beforeRaw !== null) {
+            before = Number(beforeRaw);
+            if (!Number.isSafeInteger(before) || before <= 0) return json(res, 400, { error: "Cursor inválido." });
+          }
+          const limit = 50;
+          const rows = before === null
+            ? db.prepare("SELECT id,event_type,description,created FROM farm_activity WHERE player_id=? AND created>=? AND created<? ORDER BY id DESC LIMIT ?").all(id, from, to, limit + 1)
+            : db.prepare("SELECT id,event_type,description,created FROM farm_activity WHERE player_id=? AND created>=? AND created<? AND id<? ORDER BY id DESC LIMIT ?").all(id, from, to, before, limit + 1);
+          const hasMore = rows.length > limit, items = rows.slice(0, limit);
+          return json(res, 200, { items, nextCursor: hasMore && items.length ? items[items.length - 1].id : null, selectedDate, range: { from, to }, limit });
+        }
         if (r.startsWith("mercado/")) {
           const limit = marketRateLimiter.check(id, r);
           if (!limit.allowed) {
@@ -2603,6 +2692,21 @@ export function createServer(db = openDb(), game = createGame(db)) {
           return json(res, 415, { error: "El mercado requiere Content-Type application/json" });
         }
         const body = await readBody(req, r.startsWith("mercado/") ? 16 * 1024 : 100 * 1024);
+        const activity = req.method === "POST" && r !== "estado" ? activityLabel(r) : null;
+        if (activity) {
+          const originalEnd = res.end.bind(res);
+          let recorded = false;
+          res.end = (...args) => {
+            if (!recorded && res.statusCode >= 200 && res.statusCode < 300) {
+              recorded = true;
+              try {
+                db.prepare("INSERT INTO farm_activity(player_id,event_type,description,created) VALUES(?,?,?,?)")
+                  .run(id, activity[0], activity[1], Date.now());
+              } catch (error) { console.error("Mi Granja: no se pudo guardar la actividad", error); }
+            }
+            return originalEnd(...args);
+          };
+        }
         if (r.startsWith("mercado/") && (!body || typeof body !== "object" || Array.isArray(body))) {
           return json(res, 400, { error: "El cuerpo del mercado debe ser un objeto JSON" });
         }
