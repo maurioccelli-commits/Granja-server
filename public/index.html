@@ -236,8 +236,8 @@ h2{font-family:var(--display);font-weight:600;font-size:14px;letter-spacing:.6px
 body.v-farm{padding-bottom:calc(200px + env(safe-area-inset-bottom))}
 /* ---- corral ---- */
 body.v-ani,body.v-farmer{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
-/* Siete accesos en una sola fila: evita que MGR salte a una segunda línea y tape el final del contenido. */
-.tabs{grid-template-columns:repeat(7,minmax(0,1fr))}
+/* Accesos principales en una sola fila. */
+.tabs{grid-template-columns:repeat(6,minmax(0,1fr))}
 .tab{font-size:10.5px}
 #evBar:empty{display:none}
 #evBar{padding:0 12px;position:relative;z-index:4}
@@ -733,7 +733,6 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <button class="tab" id="tStake"><b>🔒</b>Staking</button>
   <button class="tab" id="tQuest"><b>🎯</b>Misiones</button>
   <button class="tab" id="tMarket"><b>🤝</b>Mercado</button>
-  <button class="tab" id="tMgr"><b>💎</b>MGR</button>
 </nav>
 
 <script>
@@ -1676,8 +1675,6 @@ const AYUDA = [
   ["🏆", "Ranking", "Tu puesto semanal y mensual.", "quest", "#rMain", null, () => { qTab = "r"; }],
   ["🤝 MERCADO"],
   ["🤝", "Mercado entre jugadores (próximamente)", "Comprá y vendé cosechas, semillas y productos con otros jugadores.", "market", "#viewMarket"],
-  ["💎 MGR"],
-  ["💎", "Mini Token MGR (próximamente)", "Wallet, conversión y retiros del token.", "mgr", "#viewMgr"],
 ];
 function abrirAyuda() {
   cerrarRiego();
@@ -2121,7 +2118,7 @@ $("mkPublish").onclick=()=>{
   marketAction("mercado/publicar",{itemType,itemId,qty,payType,payId,unitPrice},"Oferta publicada; el inventario quedó reservado.");
 };
 /* ---- pestañas ---- */
-const VIEWS = { farm: ["viewFarm", "tFarm"], farmer: ["viewFarmer", "tFarm"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], market: ["viewMarket", "tMarket"], mgr: ["viewMgr", "tMgr"] };
+const VIEWS = { farm: ["viewFarm", "tFarm"], farmer: ["viewFarmer", "tFarm"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], market: ["viewMarket", "tMarket"] };
 function show(v) {
   view = v;
   for (const [k, [m, t]] of Object.entries(VIEWS)) { $(m).hidden = k !== v; $(t).classList.toggle("on", k === v); }
