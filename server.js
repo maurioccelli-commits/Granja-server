@@ -824,6 +824,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     return hecho;
   };
   const granjeroTrabaja = (p) => {
+    nivelGranjero(p);
     const f = p.extra.fm; if (!f || !f.until) return;
     const fin = Math.min(nowReal(), f.until);
     if (!(fin > f.lt)) return;
