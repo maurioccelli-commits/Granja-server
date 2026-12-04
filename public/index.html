@@ -2167,7 +2167,7 @@ $("tMarket").onclick = () => show("market");
 $("tActivity").onclick = () => show("activity");
 
 let activityCursor = null, activityDate = null, activityItems = [];
-const ACTIVITY_ICONS = { siembra:"🌱", cosecha:"🌾", parcela:"🟫", staking:"🔒", mision:"🎯", evento:"🎉", codigo:"🎟️", racha:"🔥", ranking:"🏆", riego:"💧", granjero:"🧑‍🌾", compra:"🛒", animal:"🐔", venta:"💰", pedido:"📋", referido:"🤝", tutorial:"📖", logro:"🏅", cooperativa:"👥", mercado:"🧺", granja:"🌿", cuidado:"💊" };
+const ACTIVITY_ICONS = { siembra:"🌱", cosecha:"🌾", parcela:"🟫", video:"📺", staking:"🔒", mision:"🎯", evento:"🎉", codigo:"🎟️", racha:"🔥", ranking:"🏆", riego:"💧", granjero:"🧑‍🌾", compra:"🛒", animal:"🐔", venta:"💰", pedido:"📋", referido:"🤝", tutorial:"📖", logro:"🏅", cooperativa:"👥", mercado:"🧺", granja:"🌿", cuidado:"💊" };
 function renderActivity() {
   const list = $("activityList");
   if (!activityItems.length) {
