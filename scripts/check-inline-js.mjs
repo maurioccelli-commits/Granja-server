@@ -2,11 +2,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-const files = ["public/index.html", "public/admin.html"];\nconst externalScripts = ["public/admin-market.js"];
+const files = ["public/index.html", "public/admin.html"];
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "granja-inline-js-"));
 let checked = 0;
 try {
-  for (const file of [...files, ...externalScripts]) {
+  for (const file of files) {
     const html = fs.readFileSync(file, "utf8");
     const scripts = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
     let match, index = 0;
@@ -21,5 +21,5 @@ try {
     }
     if (process.exitCode) break;
   }
-} finally { fs.rmSync(tempDir, { recursive: true, force: true }); }
+  for (const file of ["public/admin-market.js"]) {\n    const result = spawnSync(process.execPath, ["--check", file], { encoding: "utf8" });\n    if (result.status !== 0) { process.stderr.write(`Syntax error in ${file}:\\n${result.stderr || result.stdout}\\n`); process.exitCode = 1; break; }\n    checked++;\n  }\n} finally { fs.rmSync(tempDir, { recursive: true, force: true }); }
 if (!process.exitCode) console.log(`Inline JavaScript syntax: ${checked} script(s) checked successfully`);
