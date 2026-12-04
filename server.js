@@ -1640,9 +1640,16 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     },
     adminCodigoAuto: (on) => { db.prepare("INSERT OR REPLACE INTO mgr_meta(key,value) VALUES('auto_codes_off',?)").run(on ? 0 : 1); return !!on; },
     codigoPublicado: (code, error) => {
-      db.prepare("UPDATE codes SET posted=1 WHERE code=?").run(code);
+      // posted=1 únicamente después de que Telegram confirme el envío.
+      db.prepare("UPDATE codes SET posted=? WHERE code=?").run(error ? 0 : 1, code);
       if (error) db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(now(), "código error", null, `${code}: ${String(error).slice(0, 150)}`);
     },
+    // Reencola códigos cuyo envío falló en versiones anteriores, sin tocar los ya publicados.
+    reencolarCodigosFallidos: () => db.prepare(`UPDATE codes SET posted=0
+      WHERE posted=1 AND code IN (
+        SELECT SUBSTR(detail,1,INSTR(detail,':')-1) FROM admin_log
+        WHERE action='código error' AND INSTR(detail,':')>1
+      )`).run().changes,
     adminCodigoAccion: (code, accion) => {
       code = String(code).toUpperCase();
       const c = db.prepare("SELECT 1 FROM codes WHERE code=?").get(code);
@@ -2076,10 +2083,30 @@ export function iniciarCodigos(game, enviar = (c) => tg("sendMessage", {
   reply_markup: { inline_keyboard: [[{ text: "📋 Copiar código", copy_text: { text: c.code } }], [{ text: "🎁 CANJEAR EN LA GRANJA", url: CFG.appLink ? `${CFG.appLink}${CFG.appLink.includes("?") ? "&" : "?"}startapp=c_${c.code}` : CFG.botLink }]] },
 })) {
   let corriendo = false;
+  const reintentos = new Map();
+  // Los fallos históricos se vuelven a poner en cola una sola vez al iniciar.
+  try { game.reencolarCodigosFallidos?.(); } catch (e) { console.error("No se pudieron recuperar códigos pendientes:", e.message); }
   const vuelta = async () => {
     if (corriendo) return; corriendo = true;
-    try { game.codigoAuto(); for (const c of game.codigosPorPublicar()) { try { await enviar(c); game.codigoPublicado(c.code); } catch (e) { console.error("Código al canal:", e.message); game.codigoPublicado(c.code, e.message); } } }
-    catch (e) { console.error("Códigos:", e); } finally { corriendo = false; }
+    try {
+      game.codigoAuto();
+      for (const c of game.codigosPorPublicar()) {
+        const estado = reintentos.get(c.code);
+        if (estado && Date.now() < estado.proximo) continue;
+        try {
+          await enviar(c);
+          game.codigoPublicado(c.code);
+          reintentos.delete(c.code);
+          console.log("Código publicado en el canal:", c.code);
+        } catch (e) {
+          const intentos = (estado?.intentos || 0) + 1;
+          const espera = Math.min(30 * 60e3, 60e3 * (2 ** Math.min(intentos - 1, 5)));
+          reintentos.set(c.code, { intentos, proximo: Date.now() + espera });
+          game.codigoPublicado(c.code, e?.message || String(e));
+          console.error("Código pendiente de publicación:", c.code, e?.message || e, `Reintento en ${Math.round(espera / 1000)} s`);
+        }
+      }
+    } catch (e) { console.error("Códigos:", e); } finally { corriendo = false; }
   };
   const h = setInterval(vuelta, 30e3); h.unref?.();
   return vuelta;
