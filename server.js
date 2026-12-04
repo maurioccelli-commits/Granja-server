@@ -1607,8 +1607,17 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       }
     },
     adminCodigos: () => ({ canal: !!CFG.codesChat, auto: !db.prepare("SELECT value FROM mgr_meta WHERE key='auto_codes_off'").get()?.value, autoCfg: AUTOCODE, error: (() => {
-        const last = db.prepare("SELECT ts,detail,action FROM admin_log WHERE action IN ('código error','código publicado') ORDER BY id DESC LIMIT 1").get();
-        return last?.action === "código error" ? { ts: last.ts, detail: last.detail } : null;
+        const last = db.prepare("SELECT ts,detail FROM admin_log WHERE action='código error' ORDER BY id DESC LIMIT 1").get();
+        if (!last) return null;
+        const code = String(last.detail || "").split(":")[0];
+        const item = db.prepare("SELECT ends,status,posted FROM codes WHERE code=?").get(code);
+        const historico = !item || item.status !== "active" || (item.ends > 0 && item.ends <= now());
+        return { ts: last.ts, detail: last.detail, code, historico,
+          motivo: !item ? "El código ya no está disponible" : item.status !== "active" ? "El código fue desactivado" : (item.ends > 0 && item.ends <= now()) ? "El código venció y no se volverá a publicar" : "La publicación sigue pendiente de reintento" };
+      })(),
+      publicacion: (() => {
+        const ok = db.prepare("SELECT ts,detail FROM admin_log WHERE action='código publicado' ORDER BY id DESC LIMIT 1").get();
+        return ok || null;
       })(), cultivos: CROPS.map((c) => c.name), codigos: db.prepare("SELECT * FROM codes ORDER BY created DESC LIMIT 100").all().map((c) => ({ ...c, rewards: JSON.parse(c.rewards) })) }),
     adminCodigoCrear: ({ code = "", harv = 0, crop = 0, qty = 0, aguas = 0, remedios = 0, parcelas = 0, maxUses, durationH = 0, startAt = 0, note = "", publicar = false }) => {
       code = String(code || "").trim().toUpperCase();
@@ -2047,11 +2056,20 @@ export function createMarketRateLimiter(db, now = () => Date.now()) {
 
 // ---- Telegram API ----
 async function tg(method, body) {
-  const r = await fetch(`https://api.telegram.org/bot${CFG.botToken}/${method}`, {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
-  });
-  const j = await r.json();
-  if (!j.ok) throw new Error(j.description || "Error de Telegram");
+  let r;
+  try {
+    r = await fetch(`https://api.telegram.org/bot${CFG.botToken}/${method}`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify(body), signal: AbortSignal.timeout(15_000),
+    });
+  } catch (e) {
+    const cause = e?.cause?.code || e?.cause?.message || e?.name || "network error";
+    throw new Error(`Telegram ${method}: ${e?.message || "falló la conexión"} (${cause})`);
+  }
+  let j;
+  try { j = await r.json(); }
+  catch { throw new Error(`Telegram ${method}: respuesta HTTP ${r.status} no válida`); }
+  if (!r.ok || !j.ok) throw new Error(`Telegram ${method}: ${j.description || `HTTP ${r.status}`}`);
   return j.result;
 }
 
