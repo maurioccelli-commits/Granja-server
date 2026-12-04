@@ -1,6 +1,8 @@
 name: Tests
 
 on:
+  push:
+    branches: [fix/main-tests-docs-economy]
   pull_request:
     branches: [main]
   workflow_dispatch:
