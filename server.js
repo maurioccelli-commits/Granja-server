@@ -2207,8 +2207,16 @@ export function clearMarketRestriction(db, playerId, now = Date.now()) {
 }
 export function listMarketRestrictions(db, now = Date.now()) {
   const active = db.prepare(`SELECT r.player_id,p.name,r.expires_at,r.reason,r.created_at FROM market_restrictions r LEFT JOIN players p ON p.id=r.player_id WHERE r.expires_at>? ORDER BY r.expires_at ASC LIMIT 100`).all(now);
-  const history = db.prepare(`SELECT l.player_id,p.name,l.action,l.expires_at,l.reason,l.occurred FROM market_restriction_log l LEFT JOIN players p ON p.id=l.player_id ORDER BY l.occurred DESC LIMIT 50`).all();
-  return { active, history };
+  const history = db.prepare(`SELECT l.player_id,p.name,l.action,l.expires_at,l.reason,l.occurred FROM market_restriction_log l LEFT JOIN players p ON p.id=l.player_id ORDER BY l.occurred DESC LIMIT 100`).all();
+  const summary = db.prepare(`SELECT l.player_id,MAX(p.name) name,
+    SUM(CASE WHEN l.action='restricted' THEN 1 ELSE 0 END) applied,
+    SUM(CASE WHEN l.action='lifted' THEN 1 ELSE 0 END) lifted,
+    MAX(l.occurred) last_occurred,
+    (SELECT x.reason FROM market_restriction_log x WHERE x.player_id=l.player_id AND x.action='restricted' ORDER BY x.occurred DESC LIMIT 1) last_reason,
+    CASE WHEN EXISTS(SELECT 1 FROM market_restrictions r WHERE r.player_id=l.player_id AND r.expires_at>?) THEN 1 ELSE 0 END active
+    FROM market_restriction_log l LEFT JOIN players p ON p.id=l.player_id
+    GROUP BY l.player_id ORDER BY last_occurred DESC LIMIT 100`).all(now);
+  return { active, history, summary };
 }
 
 const DEMO_RISK_BUYER = -91001, DEMO_RISK_SELLER = -91002;
