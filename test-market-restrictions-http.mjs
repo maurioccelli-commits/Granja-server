@@ -38,7 +38,7 @@ try {
   assert.equal(listing.status, 200, JSON.stringify(listing.data));
   assert.ok(listing.data.listingId);
 
-  // Restringir únicamente al comprador sintético desde la ruta administrativa.
+  // La cuenta que luego restringiremos también crea una oferta para comprobar que puede cancelarla.\n  const ownListing = await request("/api/mercado/publicar", {\n    method: "POST", headers: userHeaders(player),\n    body: { requestId: "synthetic-player-publish-before-0001", itemType: "seed", itemId: 0, qty: 1, payType: "harv", payId: 0, unitPrice: 1 }\n  });\n  assert.equal(ownListing.status, 200, JSON.stringify(ownListing.data));\n\n  // Restringir únicamente al comprador sintético desde la ruta administrativa.
   const applied = await request("/admin/mercado/restringir", {
     method: "POST", headers: adminHeaders,
     body: { playerId: player, durationHours: 1, reason: "Prueba automatizada aislada de restricción" }
