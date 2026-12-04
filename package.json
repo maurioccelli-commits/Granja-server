@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "node --no-warnings server.js",
-    "test": "node --no-warnings test.js && node --no-warnings test-codes-publisher.mjs && node --no-warnings test-economy.mjs && node --no-warnings test-main-preservation.mjs && node --no-warnings test-market.mjs && node --no-warnings test-market-security.mjs && node --no-warnings test-market-rate-limit.mjs && node --no-warnings test-market-http-guards.mjs && node --no-warnings test-market-risk.mjs && node --no-warnings test-market-restrictions-http.mjs && node --no-warnings test-market-persistence.mjs && node --no-warnings scripts/check-inline-js.mjs && node --no-warnings test-market-admin.mjs",
+    "test": "node --no-warnings test.js && node --no-warnings test-stars-payment-validation.mjs && node --no-warnings test-codes-publisher.mjs && node --no-warnings test-economy.mjs && node --no-warnings test-main-preservation.mjs && node --no-warnings test-market.mjs && node --no-warnings test-market-security.mjs && node --no-warnings test-market-rate-limit.mjs && node --no-warnings test-market-http-guards.mjs && node --no-warnings test-market-risk.mjs && node --no-warnings test-market-restrictions-http.mjs && node --no-warnings test-market-persistence.mjs && node --no-warnings scripts/check-inline-js.mjs && node --no-warnings test-market-admin.mjs",
     "test:frontend": "node --no-warnings scripts/check-inline-js.mjs"
   }
 }

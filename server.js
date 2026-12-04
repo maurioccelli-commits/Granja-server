@@ -63,6 +63,8 @@ const GAIN_MIN = Number(ENV.GAIN_MIN || 1.3), GAIN_MAX = Number(ENV.GAIN_MAX || 
 const gain = (i) => GAIN_MIN + (GAIN_MAX - GAIN_MIN) * i / (NAMES.length - 1);
 const PRICES = NAMES.map((_, i) => Math.round(120 * (i + 1) / gain(i)));
 // Stars por comprar qty semillas de una planta (proporcional al pack; el pack exacto cuesta starsPack)
+export const esImporteAceleradorValido = (amount) => Number.isInteger(amount) && amount === CFG.accelStars;
+export const esImporteSemillasAntiguasValido = (amount) => Number.isInteger(amount) && amount === CFG.starsPrice;
 export const starsSemillas = (c, qty) => Math.max(1, Math.ceil(CROPS[c].starsPack * qty / RULES.packSize - 1e-9));
 export const CROPS = NAMES.map((name, i) => ({
   id: i, name, hours: 6 + 3 * i, reward: 120 * (i + 1),
@@ -1802,6 +1804,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       return creciendo(s);
     },
     acelerar: (id, plot, chargeId, stars) => {
+      if (!esImporteAceleradorValido(stars) || !Number.isInteger(plot) || plot < 0) return false;
       db.exec("BEGIN IMMEDIATE");
       try {
         const ya = db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId);
@@ -2515,11 +2518,12 @@ export function createServer(db = openDb(), game = createGame(db)) {
           else if (gr) { if (RULES.farmer.plans[gr[1]] !== pq.total_amount) { ok = false; error_message = "El precio cambió, probá de nuevo"; } }
           else if (ag) { if (pq.total_amount !== RULES.water[ag[1]].stars) { ok = false; error_message = "El precio cambió, probá de nuevo"; } }
           else if (ri) { const n = game.puedeRegar(pq.from.id, ri[2] === "todas" ? "todas" : Number(ri[2]), Number(ri[1])); if (!n || pq.total_amount !== n * RULES.water[ri[1]].stars) { ok = false; error_message = "Cambió el estado de tus parcelas, probá de nuevo"; } }
-          else if (ac) { if (!game.puedeAcelerar(pq.from.id, Number(ac[1]))) { ok = false; error_message = "Ese cultivo ya no está creciendo"; } }
+          else if (ac) { if (!esImporteAceleradorValido(pq.total_amount)) { ok = false; error_message = "El precio del acelerador no coincide"; } else if (!game.puedeAcelerar(pq.from.id, Number(ac[1]))) { ok = false; error_message = "Ese cultivo ya no está creciendo"; } }
           else if (an) { const q = an[2] ? Number(an[2]) : 1; if (!game.puedeComprarAnimal(pq.from.id, Number(an[1]), q) || pq.total_amount !== ANIMALS[Number(an[1])].stars * q) { ok = false; error_message = "No se puede comprar ese animal"; } }
           else if (aq) { const q = Number(aq[1]); if (q < 1 || q > 100 || pq.total_amount !== aguaStars(q)) { ok = false; error_message = "El precio cambió, probá de nuevo"; } }
           else if (sm) { const q = sm[2] ? Number(sm[2]) : RULES.packSize; if (Number(sm[1]) >= CROPS.length || q < 1 || q > 1000 || pq.total_amount !== starsSemillas(Number(sm[1]), q)) { ok = false; error_message = "El precio cambió, probá de nuevo"; } }
-          else if (pq.invoice_payload !== "semillas10") { ok = false; error_message = "Compra no reconocida"; }
+          else if (pq.invoice_payload === "semillas10") { if (!esImporteSemillasAntiguasValido(pq.total_amount)) { ok = false; error_message = "El precio de la factura antigua no coincide"; } }
+          else { ok = false; error_message = "Compra no reconocida"; }
           await tg("answerPreCheckoutQuery", { pre_checkout_query_id: pq.id, ok, ...(ok ? {} : { error_message }) });
         }
         const pay = up.message?.successful_payment;
@@ -2545,8 +2549,8 @@ export function createServer(db = openDb(), game = createGame(db)) {
           else if (an) game.acreditarAnimal(from, charge, pay.total_amount, Number(an[1]), an[2] ? Number(an[2]) : 1);
           else if (aq) game.acreditarAgua(from, charge, pay.total_amount, 12, Number(aq[1]));
           else if (sm) game.acreditarPago(from, charge, pay.total_amount, Number(sm[1]), sm[2] ? Number(sm[2]) : RULES.packSize);
-          else if (pay.invoice_payload === "semillas10") game.acreditarPago(from, charge, pay.total_amount, 0); // facturas viejas
-          else if (ac) game.acelerar(from, Number(ac[1]), charge, pay.total_amount);
+          else if (pay.invoice_payload === "semillas10") { if (esImporteSemillasAntiguasValido(pay.total_amount)) game.acreditarPago(from, charge, pay.total_amount, 0); else console.warn("Telegram Stars: factura histórica de semillas con importe inválido; no acreditada"); }
+          else if (ac) { if (esImporteAceleradorValido(pay.total_amount)) game.acelerar(from, Number(ac[1]), charge, pay.total_amount); else console.warn("Telegram Stars: acelerador con importe inválido; no acreditado"); }
         }
         return json(res, 200, { ok: true });
       }
