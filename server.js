@@ -359,6 +359,11 @@ export function openDb(file = CFG.dbPath) {
       expires_at INTEGER NOT NULL, reason TEXT NOT NULL, occurred INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS market_restriction_log_time ON market_restriction_log(occurred DESC);
+    CREATE TABLE IF NOT EXISTS market_player_notes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, player_id INTEGER NOT NULL, note TEXT NOT NULL,
+      created INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS market_player_notes_time ON market_player_notes(player_id,created DESC);
   `);
   db.exec(`
     CREATE TABLE IF NOT EXISTS weekly (week INTEGER NOT NULL, player_id INTEGER NOT NULL, score REAL NOT NULL DEFAULT 0, PRIMARY KEY (week, player_id));
@@ -2130,6 +2135,22 @@ export function createMarketRiskMonitor(db, now = () => Date.now()) {
 }
 
 
+/** Añade una nota administrativa append-only al expediente de un jugador. */
+export function addMarketInvestigationNote(db, playerId, note, now = Date.now()) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Se requiere una base SQLite");
+  if (!Number.isSafeInteger(playerId) || playerId <= 0) throw new TypeError("Id de jugador inválido");
+  const clean = typeof note === "string" ? note.trim() : "";
+  if (clean.length < 5 || clean.length > 500) throw new TypeError("La nota debe tener entre 5 y 500 caracteres");
+  if (!db.prepare("SELECT id FROM players WHERE id=?").get(playerId)) throw new Error("Jugador no encontrado");
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const result = db.prepare("INSERT INTO market_player_notes(player_id,note,created) VALUES(?,?,?)").run(playerId,clean,now);
+    db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(now,"market_player_note",playerId,clean);
+    db.exec("COMMIT");
+    return {ok:true,id:Number(result.lastInsertRowid),playerId,note:clean,created:now};
+  } catch(error) { try { db.exec("ROLLBACK"); } catch {} throw error; }
+}
+
 /** Ficha comercial de solo lectura para investigar un jugador. */
 export function marketPlayerInvestigation(db, playerId, now = Date.now()) {
   if (!db || typeof db.prepare !== "function") throw new TypeError("Se requiere una base SQLite");
@@ -2153,6 +2174,7 @@ export function marketPlayerInvestigation(db, playerId, now = Date.now()) {
   const reviewsGiven=db.prepare("SELECT r.listing_id,r.seller_id,p.name seller_name,r.rating,r.created FROM market_reviews r LEFT JOIN players p ON p.id=r.seller_id WHERE r.reviewer_id=? ORDER BY r.created DESC LIMIT 30").all(playerId);
   const risks=db.prepare("SELECT id,kind,buyer_id,seller_id,listing_id,observed_count,occurred,status,review_note FROM market_risk_events WHERE buyer_id=? OR seller_id=? ORDER BY occurred DESC LIMIT 50").all(playerId,playerId);
   const abuse=db.prepare("SELECT route,reason,occurred FROM market_abuse_events WHERE player_id=? ORDER BY occurred DESC LIMIT 30").all(playerId);
+  const notes=db.prepare("SELECT id,note,created FROM market_player_notes WHERE player_id=? ORDER BY created DESC,id DESC LIMIT 100").all(playerId);
   const restrictionHistory=db.prepare("SELECT action,expires_at,reason,occurred FROM market_restriction_log WHERE player_id=? ORDER BY occurred DESC LIMIT 100").all(playerId);
   const restrictionSummary=db.prepare(`SELECT
     SUM(CASE WHEN action='restricted' THEN 1 ELSE 0 END) applied,
@@ -2162,7 +2184,7 @@ export function marketPlayerInvestigation(db, playerId, now = Date.now()) {
   const currentRestriction=getMarketRestriction(db,playerId,now);
   return {player:{id:player.id,name:player.name,created:player.created,lastActivity:player.stake_t,suspended:!!player.banned,harv:Math.floor(player.harv),mgr:player.mgr_balance},
     trade:{purchases:trade.purchases||0,sales:trade.sales||0,itemsBought:trade.itemsBought||0,itemsSold:trade.itemsSold||0,paid:trade.paid||0,received:trade.received||0,fees:trade.fees||0},
-    reputation:{...reputation,average:Number(reputation.average)||0},transactions,listings,reviewsReceived,reviewsGiven,risks,abuse,
+    reputation:{...reputation,average:Number(reputation.average)||0},transactions,listings,reviewsReceived,reviewsGiven,risks,abuse,notes,
     restrictions:{current:currentRestriction,summary:{applied:restrictionSummary.applied||0,lifted:restrictionSummary.lifted||0,lastOccurred:restrictionSummary.lastOccurred||0},history:restrictionHistory},
     generatedAt:now};
 }
@@ -2703,6 +2725,13 @@ export function createServer(db = openDb(), game = createGame(db)) {
           const events = db.prepare("SELECT player_id,route,reason,occurred FROM market_abuse_events ORDER BY occurred DESC LIMIT 100").all();
           const totals = db.prepare("SELECT COUNT(*) AS total,COUNT(DISTINCT player_id) AS players FROM market_abuse_events WHERE occurred>=?").get(Date.now() - 30 * 24 * 60 * 60_000);
           return json(res, 200, { events, totals, retentionDays: 30 });
+        }
+        if (req.method === "POST" && url.pathname === "/admin/mercado/jugador/nota") {
+          const body=await readBody(req,2048);
+          if(!body || typeof body!=="object" || Array.isArray(body))throw badReq("Cuerpo inválido");
+          if(!Number.isSafeInteger(body.playerId) || body.playerId<=0)throw badReq("Id de jugador inválido");
+          const note=addMarketInvestigationNote(db,body.playerId,body.note);
+          return json(res,201,note);
         }
         if (req.method === "GET" && url.pathname === "/admin/mercado/jugador") {
           const raw=url.searchParams.get("id")||"";
