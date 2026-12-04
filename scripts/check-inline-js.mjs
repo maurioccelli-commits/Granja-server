@@ -21,5 +21,10 @@ try {
     }
     if (process.exitCode) break;
   }
+  if (!process.exitCode) {
+    const result = spawnSync(process.execPath, ["--check", "public/admin-market.js"], { encoding: "utf8" });
+    if (result.status !== 0) { process.stderr.write(`Syntax error in public/admin-market.js:\n${result.stderr || result.stdout}\n`); process.exitCode = 1; }
+    else checked++;
+  }
 } finally { fs.rmSync(tempDir, { recursive: true, force: true }); }
-if (!process.exitCode) console.log(`Inline JavaScript syntax: ${checked} script(s) checked successfully`);
+if (!process.exitCode) console.log(`JavaScript syntax: ${checked} script(s) checked successfully`);
