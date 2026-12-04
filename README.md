@@ -106,7 +106,7 @@ Si el video de un proveedor no está disponible, el juego prueba con el otro aut
 - Hay 25 cultivos. El tiempo de crecimiento va de 6 a 78 horas y aumenta 3 horas por cada cultivo siguiente.
 - La cosecha base es de 120 🌾 para zanahoria y aumenta 120 🌾 por cultivo hasta 3.000 🌾 para ananá.
 - El precio de cada semilla está calculado para que la cosecha devuelva aproximadamente entre 1,3× y 2× el precio pagado, progresivamente según el cultivo.
-- El staking paga en semillas de la misma planta: comienza en 0,2 % por hora y aumenta 0,02 puntos porcentuales por cultivo hasta 0,68 % por hora. La ganancia fraccionaria se conserva.
+- El staking paga en semillas de la misma planta: comienza en 0,05 % por hora y aumenta 0,002 puntos porcentuales por cultivo hasta 0,098 % por hora. La ganancia fraccionaria se conserva.
 - El capital stakeado puede retirarse en cualquier momento. La ganancia acumulada queda pendiente y deja de crecer sobre el capital retirado. Al cobrar, vuelve al inventario y no se reinvierte automáticamente.
 - El enfriamiento para cobrar es de 6 horas por cultivo por defecto (`STAKE_COOLDOWN_HOURS`); se puede configurar a `0` para desactivarlo.
 

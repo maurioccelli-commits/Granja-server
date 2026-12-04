@@ -9,8 +9,8 @@ try {
   assert.equal(CROPS.length, 25);
   assert.equal(CROPS[0].hours, 6); assert.equal(CROPS[24].hours, 78);
   assert.equal(CROPS[0].reward, 120); assert.equal(CROPS[24].reward, 3000);
-  assert.ok(Math.abs(CROPS[0].rate - 0.002) < 1e-12);
-  assert.ok(Math.abs(CROPS[24].rate - 0.0068) < 1e-12);
+  assert.ok(Math.abs(CROPS[0].rate - 0.0005) < 1e-12);
+  assert.ok(Math.abs(CROPS[24].rate - 0.00098) < 1e-12);
   for (let i = 0; i < CROPS.length; i++) {
     const crop = CROPS[i], multiple = crop.reward / crop.price;
     assert.ok(multiple >= 1.29 && multiple <= 2.01, `${crop.name}: harvest multiple out of range`);
@@ -25,7 +25,7 @@ try {
     game.stake(801, "Economía", { crop: 0, qty: 1 });
     now += 10 * HOUR;
     let state = game.estado(801);
-    assert.ok(Math.abs(state.earned[0] - 0.02) < 1e-8, "1 carrot at 0.2%/h for 10h = 0.02");
+    assert.ok(Math.abs(state.earned[0] - 0.005) < 1e-8, "1 carrot at 0.05%/h for 10h = 0.005");
     state = game.unstake(801, "Economía", { crop: 0, qty: 1 });
     assert.equal(state.stakes[0], 0);
     assert.ok(state.seedsF[0] >= 10, "principal returns to inventory");

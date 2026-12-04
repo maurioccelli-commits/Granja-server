@@ -2,7 +2,7 @@ name: Tests
 
 on:
   push:
-    branches: [fix/main-tests-docs-economy, fix/staking-ads-limits]
+    branches: [main, fix/main-tests-docs-economy, fix/staking-ads-limits]
   pull_request:
     branches: [main]
   workflow_dispatch:
