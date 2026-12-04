@@ -1027,7 +1027,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     if (!Number.isFinite(p.extra.gxp)) {
       const legacyMax = Math.max(0, ...p.seeds.map((q,i)=>q>0?i:0), ...p.stakes.map((q,i)=>q>0?i:0), ...p.earned.map((q,i)=>q>0?i:0), ...p.plots.map(s=>s?s.c:0), ...((p.extra.fm?.sd||[]).map((q,i)=>q>0?i:0)));
       const cosechasPrevias = Math.max(0, Number(p.extra.lc?.h || 0));
-      p.extra.gxp = Math.max(cosechasPrevias * XP_POR_COSECHA, xpParaNivel(Math.max(1, legacyMax)));
+      p.extra.gxp = cosechasPrevias * XP_POR_COSECHA;
       p.extra.gmax = legacyMax;
     }
     const xp = Math.max(0, Math.floor(Number(p.extra.gxp) || 0));
