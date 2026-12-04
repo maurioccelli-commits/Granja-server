@@ -63,7 +63,12 @@ try {
   const day = await request("/api/mi-granja?date=" + argentinaDate, player);
   assert.equal(day.status, 200);
   assert.equal(day.data.selectedDate, argentinaDate);
-  assert.equal(day.data.items.length, 57);
+  assert.equal(day.data.items.length, 50);
+  assert.ok(day.data.nextCursor);
+  const dayNext = await request("/api/mi-granja?date=" + argentinaDate + "&before=" + day.data.nextCursor, player);
+  assert.equal(dayNext.status, 200);
+  assert.equal(dayNext.data.items.length, 7);
+  assert.equal(dayNext.data.nextCursor, null);
 
   assert.equal((await request("/api/mi-granja?date=2026-02-30", player)).status, 400);
   assert.equal((await request("/api/mi-granja?before=0", player)).status, 400);
