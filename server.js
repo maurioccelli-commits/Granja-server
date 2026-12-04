@@ -165,7 +165,7 @@ const MAX_FEED_H = 24;
 // ---- Mini Token MGR: visible pero DESHABILITADO. Poné activo: true cuando quieras habilitar wallet, conversión y retiros ----
 export const MGR = { activo: false };
 // ---- Mercado entre jugadores: visible pero DESHABILITADO. Poné activo: true cuando quieras abrirlo ----
-export const MERCADO = { activo: false };
+export const MERCADO = { activo: true };
 // ---- Referidos (APAGADO: poné on: true cuando quieras activarlos) ----
 // Un jugador nuevo entra con el enlace de otro. El invitado "califica" al cosechar `meta` cultivos; recién ahí le suma al que lo invitó.
 export const REFERIDOS = {
