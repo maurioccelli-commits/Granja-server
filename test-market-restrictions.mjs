@@ -31,6 +31,14 @@ try {
   assert.equal(getMarketRestriction(db,4401,now+3001),null);
   assert.deepEqual(clearMarketRestriction(db,4401,now+4000),{ok:true,cleared:false});
   assert.equal(db.prepare("SELECT COUNT(*) n FROM admin_log WHERE action IN ('market_restriction_set','market_restriction_lifted')").get().n,3);
+  const summary = listMarketRestrictions(db,now+4000).summary;
+  assert.equal(summary.length,1);
+  assert.equal(summary[0].player_id,4401);
+  assert.equal(summary[0].applied,2);
+  assert.equal(summary[0].lifted,1);
+  assert.equal(summary[0].active,0);
+  assert.equal(summary[0].last_reason,"La revisión manual continúa");
+
 
   assert.equal(getMarketRestriction(db,4401,now+7*60*60_000),null);
   assert.throws(()=>setMarketRestriction(db,{playerId:4401,durationHours:2,reason:"Motivo suficientemente largo"},now),e=>e.status===400);
