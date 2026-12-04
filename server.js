@@ -36,15 +36,15 @@ export const CFG = {
   adsSecret: ENV.ADS_SECRET || "",          // si está, las semillas las acredita el aviso del proveedor
   adReward: Number(ENV.AD_REWARD || 2),     // semillas por video
   adAccelMin: Number(ENV.AD_ACCEL_MINUTES || 30), // minutos que adelanta un video a una parcela
-  adHourlyLimit: Number(ENV.AD_HOURLY_LIMIT || 40), // videos de Adsgram por hora por jugador
-  adDailyLimit: Number(ENV.AD_DAILY_LIMIT || 100),  // videos por día por jugador
-  monetagHourlyLimit: 40, monetagDailyLimit: 100, // Monetag tiene sus propios límites (fijos en código)
+  adHourlyLimit: Number(ENV.AD_HOURLY_LIMIT || 30), // videos de Adsgram por hora por jugador
+  adDailyLimit: Number(ENV.AD_DAILY_LIMIT || 120),  // videos por día por jugador
+  monetagHourlyLimit: Number(ENV.MONETAG_HOURLY_LIMIT || 30), monetagDailyLimit: Number(ENV.MONETAG_DAILY_LIMIT || 120), // límites independientes por proveedor
   adCooldownSec: 30, // segundos entre videos (fijo en código)
   adMinWatchSec: Number(ENV.AD_MIN_WATCH || 10),
   // Acelerador pagado
   accelStars: Number(ENV.ACCEL_STARS || 10),
   // Staking: cada cuántas horas se puede retirar o cobrar (0 = sin límite)
-  stakeCooldownH: ENV.STAKE_COOLDOWN_HOURS !== undefined && ENV.STAKE_COOLDOWN_HOURS !== "" ? Number(ENV.STAKE_COOLDOWN_HOURS) : 24,
+  stakeCooldownH: ENV.STAKE_COOLDOWN_HOURS !== undefined && ENV.STAKE_COOLDOWN_HOURS !== "" ? Number(ENV.STAKE_COOLDOWN_HOURS) : 6,
   // Mini Token (MGR) — Testnet; las transferencias se procesan manualmente
   mgrMaxSupply: 1_000_000_000,
   mgrValuePerToken: Number(ENV.MGR_VALUE_PER_TOKEN || 120000), // 🌾 de valor en semillas que equivalen a 1 MGR
