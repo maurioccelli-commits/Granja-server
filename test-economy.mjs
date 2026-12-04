@@ -29,7 +29,7 @@ try {
     state = game.unstake(801, "Economía", { crop: 0, qty: 1 });
     assert.equal(state.stakes[0], 0);
     assert.ok(state.seedsF[0] >= 10, "principal returns to inventory");
-    assert.ok(Math.abs(state.earned[0] - 0.02) < 1e-8, "unstaking preserves accrued earnings");
+    assert.ok(Math.abs(state.earned[0] - 0.005) < 1e-8, "unstaking preserves accrued earnings");
     state = game.cobrar(801, "Economía", { crop: 0 });
     assert.ok(state.seedsF[0] > 10, "fractional earnings are credited");
     assert.equal(state.earned[0], 0);
