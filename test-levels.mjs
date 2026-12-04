@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { openDb, createGame, XP_POR_COSECHA, xpParaNivel, nivelPorXP, RULES } from "./server.js";
+import { openDb, createGame, XP_POR_COSECHA, xpParaNivel, nivelPorXP, RULES, MERCADO } from "./server.js";
 assert.equal(XP_POR_COSECHA,10);
 assert.equal(xpParaNivel(1),0);
 assert.equal(xpParaNivel(2),50);
@@ -86,6 +86,26 @@ try {
   assert.equal(questState.daily.bonusClaimed,true);
   assert.throws(()=>game.cobrarBonus(9905,"Misiones XP"),/Ya cobraste el bonus/);
   assert.equal(game.estado(9905,"Misiones XP").level.xp,(questCount+1)*10);
+
+  // El mercado no debe permitir saltarse el desbloqueo de semillas comprando a otro jugador.
+  const oldMarket = MERCADO.activo; MERCADO.activo = true;
+  try {
+    game.estado(9910,"Vendedor nivel 2");
+    const sellerRow = db.prepare("SELECT extra FROM players WHERE id=?").get(9910);
+    const sellerExtra = JSON.parse(sellerRow.extra); sellerExtra.gxp = 50;
+    db.prepare("UPDATE players SET extra=? WHERE id=?").run(JSON.stringify(sellerExtra),9910);
+    game.estado(9910,"Vendedor nivel 2");
+    game.adminDar(9910,{crop:2,qty:2,nota:"market locked-crop fixture"});
+    game.estado(9911,"Comprador nivel 1");
+    const lockedOffer = game.mercadoPublicar(9910,"Vendedor nivel 2",{
+      requestId:"level-market-publish-1",itemType:"seed",itemId:2,qty:1,payType:"harv",payId:0,unitPrice:10
+    });
+    assert.throws(()=>game.mercadoComprar(9911,"Comprador nivel 1",{
+      requestId:"level-market-buy-0001",listingId:lockedOffer.listingId,qty:1
+    }),/nivel 2/);
+    assert.equal(db.prepare("SELECT status FROM market_listings WHERE id=?").get(lockedOffer.listingId).status,"active");
+    assert.equal(game.estado(9911).seeds[2],0);
+  } finally { MERCADO.activo = oldMarket; }
 
   game.estado(9902,"Cuenta anterior");
   const row=db.prepare("SELECT extra,seeds FROM players WHERE id=?").get(9902);
