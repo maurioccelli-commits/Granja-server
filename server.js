@@ -786,7 +786,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     return T;
   };
   // Lo que hace el granjero también cuenta para las misiones de HOY (solo si ocurrió hoy: lo de días pasados no suma)
-  const trackF = (p, k) => { if (dayOf(now()) === p.extra.d) track(p, k); };
+  const trackF = (p, k) => { if (dayOf(now()) === p.extra.d) track(p, k); else if (LC[k]) { const lc = p.extra.lc || (p.extra.lc = {}); lc[LC[k]] = (lc[LC[k]] || 0) + 1; } };
   const fmTrabajar = (p, f) => {
     const t = now(); let hecho = false;
     p.plots.forEach((s, i) => {
