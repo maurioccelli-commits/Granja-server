@@ -137,6 +137,12 @@ async function buscarJugadorRiesgo(){
  }catch(e){out.innerHTML='<p class="bad">'+esc(e.message)+'</p>'}
 }
 function seleccionarJugadorRiesgo(id){$("risk-player-id").value=id;mercadoJugador()}
+async function guardarNotaJugador(id){
+ const field=$("risk-player-note"),note=field?.value||"";
+ if(note.trim().length<5||note.trim().length>500){alert("La nota debe tener entre 5 y 500 caracteres.");return}
+ if(!confirm("Guardar esta nota en el expediente del jugador? La nota quedará en el historial administrativo."))return;
+ try{await api("mercado/jugador/nota",{playerId:id,note:note.trim()});mercadoJugador()}catch(e){alert(e.message)}
+}
 async function mercadoJugador(){
  const id=Number($("risk-player-id").value),out=$("risk-player-result");
  if(!Number.isSafeInteger(id)||id<=0){out.innerHTML='<p class="bad">Ingresá un ID válido.</p>';return}
@@ -153,6 +159,11 @@ async function mercadoJugador(){
   <div class="grid">${k("Aplicadas",n(p.restrictions.summary.applied))}${k("Levantadas",n(p.restrictions.summary.lifted))}${k("Estado actual",p.restrictions.current?"Restringido":"Sin restricción")}</div>
   ${p.restrictions.current?`<p class="mut">Activa hasta ${fecha(p.restrictions.current.expires_at)} · ${esc(p.restrictions.current.reason)}</p>`:""}
   ${p.restrictions.history.map(x=>`<div class="li"><span><b>${x.action==="restricted"?"Restricción aplicada":"Restricción levantada"}</b><br><small class="mut">${esc(x.reason)} · vencimiento previsto ${fecha(x.expires_at)}</small></span><span class="mut">${fecha(x.occurred)}</span></div>`).join("")||'<p class="mut">Sin antecedentes de restricciones.</p>'}
+  <h3>Notas internas del expediente</h3>
+  <p class="mut">Notas administrativas append-only: quedan fechadas y auditadas; no modifican el juego ni aplican sanciones.</p>
+  <textarea id="risk-player-note" maxlength="500" rows="3" placeholder="Registrar contexto, evidencia revisada o decisión pendiente (5–500 caracteres)"></textarea>
+  <div class="row"><button class="s" onclick="guardarNotaJugador(${p.player.id})">＋ Guardar nota</button></div>
+  ${p.notes.map(x=>`<div class="li"><span>${esc(x.note)}</span><span class="mut">${fecha(x.created)}</span></div>`).join("")||'<p class="mut">Sin notas internas.</p>'}
   <h3>Alertas asociadas (${p.risks.length})</h3>${p.risks.map(x=>`<div class="li"><span>${esc(labels[x.kind]||x.kind)} · #${x.id}<br><small class="mut">Como ${x.buyer_id===id?"comprador":"vendedor"} · ${esc(x.status)} · ${n(x.observed_count)} operaciones</small></span><span class="mut">${fecha(x.occurred)}</span></div>`).join("")||'<p class="mut">Sin alertas.</p>'}
   <h3>Últimas operaciones (${p.transactions.length})</h3>${p.transactions.map(x=>`<div class="li"><span>${x.actor_id===id?"Compró":"Vendió"} ${esc(item(x.item_type,x.item_id))} × ${n(x.item_qty)}<br><small class="mut">${esc(x.actor_name||("#"+x.actor_id))} → ${esc(x.counterparty_name||("#"+x.counterparty_id))} · Pago ${esc(item(x.pay_type,x.pay_id))}: ${n(x.pay_qty)} · Comisión ${n(x.fee)}</small></span><span class="mut">${fecha(x.created)}</span></div>`).join("")||'<p class="mut">Sin compras registradas.</p>'}
   <h3>Publicaciones recientes (${p.listings.length})</h3>${p.listings.map(x=>`<div class="li"><span>${esc(item(x.item_type,x.item_id))} · ${n(x.qty_left)}/${n(x.qty_total)} disponibles<br><small class="mut">Pago ${esc(item(x.pay_type,x.pay_id))} · ${esc(x.status)}</small></span><span class="mut">${fecha(x.created)}</span></div>`).join("")||'<p class="mut">Sin publicaciones.</p>'}
