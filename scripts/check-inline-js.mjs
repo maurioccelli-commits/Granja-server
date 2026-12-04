@@ -2,11 +2,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-const files = ["public/index.html", "public/admin.html"];
+const files = ["public/index.html", "public/admin.html"];\nconst externalScripts = ["public/admin-market.js"];
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "granja-inline-js-"));
 let checked = 0;
 try {
-  for (const file of files) {
+  for (const file of [...files, ...externalScripts]) {
     const html = fs.readFileSync(file, "utf8");
     const scripts = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
     let match, index = 0;
