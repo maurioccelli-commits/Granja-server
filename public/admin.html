@@ -80,15 +80,39 @@ async function grj(id,sg){const d=Math.abs(Number($("gd").value));if(!d)return a
  try{await api("granjero",{id,dias:sg*d});det(id)}catch(e){alert(e.message)}}
 async function grjQuitar(id){if(!confirm("¿Quitar el granjero ya? Deja de trabajar."))return;try{await api("granjero",{id,quitar:true});det(id)}catch(e){alert(e.message)}}
 async function susp(id,v){if(!confirm(v?"¿Suspender esta cuenta? No podrá jugar.":"¿Reactivar la cuenta?"))return;await api("suspender",{id,suspender:v});det(id);lista()}
+let marketDecisionRows=[];
+const MARKET_DECISION_LABELS={no_action:"Sin medida",warning:"Advertencia registrada",temporary_restriction:"Se considera restricción temporal",further_review:"Revisión adicional"};
+function renderMarketDecisions(){
+ const q=($("risk-decision-player")?.value||"").trim().toLocaleLowerCase("es");
+ const kind=$("risk-decision-kind")?.value||"";
+ const from=$("risk-decision-from")?.value||"",to=$("risk-decision-to")?.value||"";
+ const start=from?new Date(from+"T00:00:00").getTime():0;
+ const end=to?new Date(to+"T00:00:00").getTime()+86400000:Infinity;
+ const rows=marketDecisionRows.filter(x=>{
+  const who=(String(x.player_id)+" "+(x.player_name||"")).toLocaleLowerCase("es");
+  return (!q||who.includes(q))&&(!kind||x.decision===kind)&&Number(x.created)>=start&&Number(x.created)<end;
+ });
+ const out=$("risk-decisions-list"),count=$("risk-decisions-count");
+ if(count)count.textContent="Mostrando "+rows.length+" de "+marketDecisionRows.length+" decisiones cargadas";
+ if(out)out.innerHTML=rows.map(x=>'<div class="li"><span><b>'+esc(MARKET_DECISION_LABELS[x.decision]||x.decision)+'</b> · '+esc(x.player_name||("Jugador #"+x.player_id))+' (#'+x.player_id+')<br><small class="mut">'+esc(x.rationale)+'</small></span><span style="text-align:right"><small class="mut">'+fecha(x.created)+'</small><br><button class="s" style="margin-top:5px" onclick="seleccionarJugadorRiesgo('+x.player_id+')">Abrir ficha</button></span></div>').join("")||'<p class="mut">No hay decisiones que coincidan con esos filtros.</p>';
+}
+function limpiarFiltrosDecisiones(){
+ ["risk-decision-player","risk-decision-from","risk-decision-to"].forEach(id=>{const el=$(id);if(el)el.value=""});
+ const kind=$("risk-decision-kind");if(kind)kind.value="";
+ renderMarketDecisions();
+}
 async function mercadoRiesgo(){
  const [r,restr,decisionData]=await Promise.all([api("mercado/riesgo"),api("mercado/restricciones"),api("mercado/decisiones")]),el=$("p-risk");
  const labels={rapid_repeat_pair:"Compras repetidas entre el mismo par",reciprocal_trading:"Intercambio en ambos sentidos",group_trade_cycle:"Circuito comercial entre varias cuentas",market_account_hub:"Concentración comercial en una cuenta"};
  const open=r.events.filter(x=>x.status==="open").length;
+ marketDecisionRows=decisionData.decisions||[];
  el.innerHTML=`<h2>🛡️ Riesgo del mercado</h2><p class="mut">Alertas orientativas; no bloquean operaciones ni aplican sanciones. Revisá el contexto antes de tomar medidas.</p>
  <div class="grid">${k("Pendientes de revisión",n(open))}${k("Alertas registradas",n(r.events.length))}</div>
  <h3>Historial general de decisiones (${decisionData.decisions.length} recientes)</h3>
- <div class="card"><p class="mut">Últimas 100 decisiones administrativas de todos los jugadores. La consulta es de solo lectura; abrir una ficha permite revisar el expediente completo.</p>
- ${decisionData.decisions.map(x=>`<div class="li"><span><b>${({no_action:"Sin medida",warning:"Advertencia registrada",temporary_restriction:"Se considera restricción temporal",further_review:"Revisión adicional"})[x.decision]||esc(x.decision)}</b> · ${esc(x.player_name||("Jugador #"+x.player_id))} (#${x.player_id})<br><small class="mut">${esc(x.rationale)}</small></span><span style="text-align:right"><small class="mut">${fecha(x.created)}</small><br><button class="s" style="margin-top:5px" onclick="seleccionarJugadorRiesgo(${x.player_id})">Abrir ficha</button></span></div>`).join("")||'<p class="mut">Todavía no hay decisiones registradas.</p>'}
+ <div class="card"><p class="mut">Últimas 100 decisiones administrativas de todos los jugadores. Filtrá por jugador, tipo de decisión o período. La consulta es de solo lectura; abrir una ficha permite revisar el expediente completo.</p>
+ <div class="row"><input id="risk-decision-player" placeholder="Nombre o ID del jugador" oninput="renderMarketDecisions()"><select id="risk-decision-kind" onchange="renderMarketDecisions()"><option value="">Todas las decisiones</option><option value="no_action">Sin medida</option><option value="warning">Advertencia</option><option value="temporary_restriction">Restricción temporal considerada</option><option value="further_review">Revisión adicional</option></select></div>
+ <div class="row"><label class="mut" style="flex:1">Desde<input id="risk-decision-from" type="date" onchange="renderMarketDecisions()"></label><label class="mut" style="flex:1">Hasta<input id="risk-decision-to" type="date" onchange="renderMarketDecisions()"></label></div>
+ <div class="row"><button class="s" onclick="limpiarFiltrosDecisiones()">Limpiar filtros</button><span id="risk-decisions-count" class="mut"></span></div><div id="risk-decisions-list"></div>
  <div class="row"><button class="s" onclick="mercadoRiesgo()">↻ Actualizar historial</button></div></div>
  <h3>Restricciones preventivas manuales</h3>
  <div class="card"><p class="mut">Solo después de revisar evidencia. Afecta únicamente publicar y comprar; no suspende la cuenta ni borra inventarios. El jugador puede cancelar sus ofertas propias.</p>
@@ -119,6 +143,7 @@ async function mercadoRiesgo(){
  <div class="row"><input id="risk-note-${x.id}" maxlength="500" placeholder="Nota interna (opcional)" value="${esc(x.review_note||"")}"></div>
  <div class="row"><button class="g" onclick="revisarRiesgo(${x.id},'reviewed')">Marcar revisada</button><button class="s" onclick="revisarRiesgo(${x.id},'dismissed')">Descartar alerta</button></div>
  ${x.status!=="open"?`<div class="row"><button class="s" onclick="revisarRiesgo(${x.id},'open')">Reabrir revisión</button></div>`:""}</div>`).join("")||'<p class="mut">Todavía no hay alertas de riesgo.</p>'}`;
+ renderMarketDecisions();
 }
 async function restringirMercado(){
  const playerId=Number($("market-restrict-player").value),durationHours=Number($("market-restrict-hours").value),reason=$("market-restrict-reason").value.trim();
