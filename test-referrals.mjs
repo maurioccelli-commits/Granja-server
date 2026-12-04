@@ -24,7 +24,8 @@ try {
   assert.equal(fresh.referidos.puede, true);
   const linked = game.vincularReferido(invitee, "Invitado", { from: inviter });
   assert.equal(linked.seeds[0], RULES.startSeeds + 5, "el invitado recibe 5 semillas");
-  assert.equal(linked.referidos.mio.inviter, inviter);
+  assert.ok(linked.referidos.mio, "el invitado debe ver que quedó vinculado");
+  assert.equal(db.prepare("SELECT inviter FROM referrals WHERE invitee=?").get(invitee).inviter, inviter);
   assert.throws(() => game.vincularReferido(invitee, "Invitado", { from: inviter }), /Ya tenés quien te invitó/);
   assert.throws(() => game.vincularReferido(inviter, "Invitador", { from: inviter }), /Enlace inválido/);
   assert.throws(() => game.vincularReferido(710000003, "Invitado inválido", { from: 999999999 }), /Enlace inválido/);
@@ -107,7 +108,8 @@ try {
     });
     assert.equal(response.status, 200);
     const result = await response.json();
-    assert.equal(result.referidos.mio.inviter, httpInviter);
+    assert.ok(result.referidos.mio, "la ruta HTTP debe devolver el vínculo");
+    assert.equal(db.prepare("SELECT inviter FROM referrals WHERE invitee=?").get(730000002).inviter, httpInviter);
     assert.equal(result.seeds[0], RULES.startSeeds + 5);
     assert.equal(result.referidos.on, true);
   } finally {
