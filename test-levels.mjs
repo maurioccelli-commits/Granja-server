@@ -100,11 +100,16 @@ try {
     const lockedOffer = game.mercadoPublicar(9910,"Vendedor nivel 2",{
       requestId:"level-market-publish-1",itemType:"seed",itemId:2,qty:1,payType:"harv",payId:0,unitPrice:10
     });
+    const buyerBeforeLockedPurchase = game.estado(9911);
+    const sellerBeforeLockedPurchase = game.estado(9910);
     assert.throws(()=>game.mercadoComprar(9911,"Comprador nivel 1",{
       requestId:"level-market-buy-0001",listingId:lockedOffer.listingId,qty:1
     }),/nivel 2/);
     assert.equal(db.prepare("SELECT status FROM market_listings WHERE id=?").get(lockedOffer.listingId).status,"active");
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM market_ledger WHERE listing_id=? AND kind='purchase'").get(lockedOffer.listingId).n,0);
     assert.equal(game.estado(9911).seeds[2],0);
+    assert.equal(game.estado(9911).harv,buyerBeforeLockedPurchase.harv,"la compra bloqueada no descuenta cosechas");
+    assert.equal(game.estado(9910).seeds[2],sellerBeforeLockedPurchase.seeds[2],"la compra bloqueada no retira la semilla al vendedor");
   } finally { MERCADO.activo = oldMarket; }
 
   game.estado(9902,"Cuenta anterior");
@@ -115,6 +120,18 @@ try {
   state=game.estado(9902,"Cuenta anterior");
   assert.equal(state.level.xp,150); assert.equal(state.level.nivel,3); assert.equal(state.level.unlockedCrop,8);
   assert.equal(game.puedeComprarSemilla(9902,8),true);
+
+  // El nivel 24 habilita el último cultivo (ID 24); antes de ese nivel permanece bloqueado.
+  game.estado(9912,"Nivel 23");
+  const level23Row=db.prepare("SELECT extra FROM players WHERE id=?").get(9912);
+  const level23Extra=JSON.parse(level23Row.extra); level23Extra.gxp=xpParaNivel(24)-1;
+  db.prepare("UPDATE players SET extra=? WHERE id=?").run(JSON.stringify(level23Extra),9912);
+  assert.equal(game.estado(9912).level.nivel,23);
+  assert.equal(game.puedeComprarSemilla(9912,24),false);
+  const level24Extra={...level23Extra,gxp:xpParaNivel(24)};
+  db.prepare("UPDATE players SET extra=? WHERE id=?").run(JSON.stringify(level24Extra),9912);
+  assert.equal(game.estado(9912).level.nivel,24);
+  assert.equal(game.puedeComprarSemilla(9912,24),true);
 } finally {
   db.close(); RULES.weather=old.weather; RULES.doubleChance=old.doubleChance; RULES.sick.plotChance=old.sick;
 }
