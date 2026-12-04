@@ -35,7 +35,8 @@ assert.throws(
 );
 game.estado(702, "Nuevo jugador");
 const referral = game.vincularReferido(702, "Nuevo jugador", { from: 701 });
-assert.equal(referral.referidos.mio.inviter, 701, "el enlace de referido debe quedar asociado");
+assert.ok(referral.referidos.mio, "el enlace de referido debe quedar asociado");
+assert.equal(db.prepare("SELECT inviter FROM referrals WHERE invitee=?").get(702).inviter, 701);
 
 // La persistencia se comprueba en la misma instancia después de nuevas mutaciones.
 game.adminDar(701, { harv: 10, nota: "mutación posterior" });
