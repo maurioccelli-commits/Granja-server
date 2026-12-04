@@ -20,7 +20,7 @@
 html,body{margin:0}
 body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(120% 60% at 50% 0%,#245c2f 0%,var(--bg) 60%);color:var(--text);min-height:100vh}
 body.v-farm{padding-bottom:calc(250px + env(safe-area-inset-bottom))}
-body.v-shop,body.v-stake,body.v-mgr,body.v-quest,body.v-market{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+body.v-shop,body.v-stake,body.v-mgr,body.v-quest,body.v-market,body.v-activity{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 button{font:inherit;color:inherit;border:0;cursor:pointer}
 button:disabled{opacity:.5}
 [hidden]{display:none!important}
@@ -200,6 +200,8 @@ h2{font-family:var(--display);font-weight:600;font-size:14px;letter-spacing:.6px
 .act:active{transform:translateY(2px)}
 .act.hot{background:linear-gradient(#5aa33a,#2f7a2c);border-color:var(--gold);box-shadow:0 3px 0 #0c2a14,0 0 12px #ffd54f55}
 .tabs{background:linear-gradient(#10301a,#0a2012);border-top:1px solid #3d7a48;box-shadow:0 -6px 16px #0006}
+.activity-time{display:block;margin-top:4px;color:var(--muted);font-size:11px}
+.activity-item{align-items:flex-start}
 .tab{font-family:var(--display);position:relative;transition:color .2s}
 .tab b{transition:transform .2s}
 .tab.on b{transform:translateY(-2px) scale(1.18);filter:drop-shadow(0 0 7px #ffd54f)}
@@ -613,6 +615,26 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 </main>
 
 <!-- ============ MERCADO ENTRE JUGADORES ============ -->
+<main id="viewActivity" hidden>
+  <div class="hero" style="margin-top:0">
+    <small>EL DIARIO DE TU GRANJA</small>
+    <div class="big">📖 Mi Granja</div>
+    <div class="sub">Tus acciones y avances, ordenados por fecha.</div>
+  </div>
+  <div class="box" style="display:grid;gap:9px;margin-top:10px">
+    <label for="activityDate">Consultar un día anterior</label>
+    <input id="activityDate" type="date" style="width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:#173b22;color:white;font:inherit">
+    <div class="two">
+      <button class="btn" id="activityDateBtn">Ver ese día</button>
+      <button class="btn ghost" id="activityToday">Últimas 24 horas</button>
+    </div>
+  </div>
+  <p class="note" id="activityRange" style="margin:10px 2px">Cargando actividad…</p>
+  <div class="list" id="activityList"><div class="li">Cargando actividad…</div></div>
+  <button class="btn ghost" id="activityMore" hidden style="margin-top:10px">Cargar más movimientos</button>
+  <p class="note">El historial se conserva. Al entrar se muestran solo las últimas 24 horas; los días anteriores se consultan cuando los elegís.</p>
+</main>
+
 <main id="viewMarket" hidden>
   <div class="hero" style="margin-top:0">
     <small>MERCADO ENTRE GRANJEROS</small>
@@ -733,6 +755,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <button class="tab" id="tStake"><b>🔒</b>Staking</button>
   <button class="tab" id="tQuest"><b>🎯</b>Misiones</button>
   <button class="tab" id="tMarket"><b>🤝</b>Mercado</button>
+  <button class="tab" id="tActivity"><b>📖</b>Mi Granja</button>
 </nav>
 
 <script>
@@ -916,7 +939,7 @@ async function api(path, body) {
   const headers = { "content-type": "application/json", "x-init-data": tgw?.initData || "" };
   // Solo funciona si el servidor está en DEV_MODE=1 (pruebas en PC sin Telegram)
   if (!tgw?.initData) headers["x-dev-user"] = "1";
-  const r = await fetch("/api/" + path, { method: body === undefined && path === "estado" ? "GET" : "POST", headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const r = await fetch("/api/" + path, { method: body === undefined && (path === "estado" || path.startsWith("mi-granja")) ? "GET" : "POST", headers, body: body === undefined ? undefined : JSON.stringify(body) });
   const j = await r.json();
   if (!r.ok) throw new Error(j.error || "Error");
   return j;
@@ -2118,7 +2141,7 @@ $("mkPublish").onclick=()=>{
   marketAction("mercado/publicar",{itemType,itemId,qty,payType,payId,unitPrice},"Oferta publicada; el inventario quedó reservado.");
 };
 /* ---- pestañas ---- */
-const VIEWS = { farm: ["viewFarm", "tFarm"], farmer: ["viewFarmer", "tFarm"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], market: ["viewMarket", "tMarket"] };
+const VIEWS = { farm: ["viewFarm", "tFarm"], farmer: ["viewFarmer", "tFarm"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], market: ["viewMarket", "tMarket"], activity: ["viewActivity", "tActivity"] };
 function show(v) {
   view = v;
   for (const [k, [m, t]] of Object.entries(VIEWS)) { $(m).hidden = k !== v; $(t).classList.toggle("on", k === v); }
@@ -2131,6 +2154,7 @@ function show(v) {
   if (v === "farmer") $("tFarm").classList.add("on");
   if (v === "mgr") loadMgr();
   if (v === "market") loadMarket();
+  if (v === "activity") loadActivity(true);
   if (v === "quest" && qTab === "r") loadRanking();
 }
 $("bHelp").onclick = abrirAyuda;
@@ -2140,6 +2164,44 @@ $("tAni").onclick = () => show("ani");
 $("tStake").onclick = () => show("stake");
 $("tQuest").onclick = () => show("quest");
 $("tMarket").onclick = () => show("market");
+$("tActivity").onclick = () => show("activity");
+
+let activityCursor = null, activityDate = null, activityItems = [];
+const ACTIVITY_ICONS = { siembra:"🌱", cosecha:"🌾", parcela:"🟫", video:"📺", staking:"🔒", mision:"🎯", evento:"🎉", codigo:"🎟️", racha:"🔥", ranking:"🏆", riego:"💧", granjero:"🧑‍🌾", compra:"🛒", animal:"🐔", venta:"💰", pedido:"📋", referido:"🤝", tutorial:"📖", logro:"🏅", cooperativa:"👥", mercado:"🧺", granja:"🌿", cuidado:"💊" };
+function renderActivity() {
+  const list = $("activityList");
+  if (!activityItems.length) {
+    list.innerHTML = '<div class="li">Todavía no hay movimientos para este período.</div>';
+  } else {
+    list.innerHTML = activityItems.map(x => {
+      const when = new Date(x.created).toLocaleString("es-AR", { dateStyle:"short", timeStyle:"short" });
+      return `<div class="li activity-item"><span><b>${ACTIVITY_ICONS[x.event_type] || "🌿"} ${esc(x.description)}</b><small class="activity-time">${when}</small></span></div>`;
+    }).join("");
+  }
+  $("activityMore").hidden = !activityCursor;
+  $("activityRange").textContent = activityDate ? `Actividad del ${new Date(activityDate + "T12:00:00").toLocaleDateString("es-AR")}` : "Actividad de las últimas 24 horas";
+}
+async function loadActivity(reset = true) {
+  if (reset) { activityCursor = null; activityItems = []; }
+  const query = activityDate ? `?date=${encodeURIComponent(activityDate)}` : "";
+  const cursor = activityCursor ? `&before=${activityCursor}` : "";
+  $("activityMore").disabled = true;
+  $("activityMore").textContent = "Cargando…";
+  try {
+    const data = await api("mi-granja" + query + cursor);
+    activityItems = reset ? data.items : activityItems.concat(data.items);
+    activityCursor = data.nextCursor;
+    renderActivity();
+  } catch (e) { toast(e.message || "No se pudo cargar el historial", true); }
+  finally { $("activityMore").disabled = false; $("activityMore").textContent = "Cargar más movimientos"; }
+}
+$("activityDateBtn").onclick = () => {
+  const value = $("activityDate").value;
+  if (!value) return toast("Elegí una fecha para consultar", true);
+  activityDate = value; loadActivity(true);
+};
+$("activityToday").onclick = () => { activityDate = null; $("activityDate").value = ""; loadActivity(true); };
+$("activityMore").onclick = () => { if (activityCursor) loadActivity(false); };
 
 /* ---- acciones ---- */
 $("bPlot").onclick = $("bPlot2").onclick = () => call("parcela");
