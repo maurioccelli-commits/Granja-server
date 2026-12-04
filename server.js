@@ -2508,6 +2508,7 @@ const ACTIVITY_LABELS = {
   "granjero/config": ["granjero", "Cambiaste la configuración del granjero"],
   "granjero/semillas": ["granjero", "Administraste las semillas del granjero"],
   "agua/comprar": ["compra", "Compraste agua"],
+  "comprar-semilla": ["compra", "Compraste semillas"],
   "animal/comprar": ["compra", "Compraste animales"],
   "animal/nivel": ["animal", "Mejoraste el nivel de un animal"],
   "animal/nombre": ["animal", "Cambiaste el nombre de un animal"],
