@@ -22,8 +22,8 @@ code{font-size:11px;word-break:break-all}[hidden]{display:none!important}
 <div id="login" class="card"><p class="mut" style="margin-bottom:8px">Ingresá la clave de administrador (la variable MGR_ADMIN_SECRET de Railway). Se guarda solo mientras esta pestaña esté abierta.</p>
 <input id="key" type="password" placeholder="Clave" autocomplete="off"><div class="row"><button id="enter" class="g">Entrar</button></div><p id="lerr" class="bad"></p></div>
 <div id="app" hidden>
-<section id="p-stats"></section><section id="p-players" hidden></section><section id="p-mgr" hidden></section><section id="p-ev" hidden></section><section id="p-cod" hidden></section><section id="p-log" hidden></section>
-<nav class="tabs"><button data-p="stats" class="on">📊<br>Resumen</button><button data-p="players">👥<br>Jugadores</button><button data-p="mgr">💎<br>MGR</button><button data-p="ev">🎉<br>Eventos</button><button data-p="cod">🎟️<br>Códigos</button><button data-p="log">📜<br>Registro</button><button id="out">🚪<br>Salir</button></nav>
+<section id="p-stats"></section><section id="p-players" hidden></section><section id="p-ev" hidden></section><section id="p-cod" hidden></section><section id="p-log" hidden></section>
+<nav class="tabs"><button data-p="stats" class="on">📊<br>Resumen</button><button data-p="players">👥<br>Jugadores</button><button data-p="ev">🎉<br>Eventos</button><button data-p="cod">🎟️<br>Códigos</button><button data-p="log">📜<br>Registro</button><button id="out">🚪<br>Salir</button></nav>
 </div>
 <script>
 const $=(i)=>document.getElementById(i);let KEY=sessionStorage.getItem("k")||"";
@@ -36,7 +36,7 @@ function entrar(){KEY=$("key").value||KEY;api("stats").then(()=>{sessionStorage.
 $("enter").onclick=entrar;$("out").onclick=()=>{sessionStorage.removeItem("k");location.reload()};if(KEY)entrar();
 document.querySelectorAll(".tabs [data-p]").forEach((b)=>b.onclick=()=>go(b.dataset.p));
 function go(p){document.querySelectorAll(".tabs [data-p]").forEach((b)=>b.classList.toggle("on",b.dataset.p===p));
- for(const s of["stats","players","mgr","ev","cod","log"])$("p-"+s).hidden=s!==p;({stats,players,mgr,ev:eventos,cod:codigos,log})[p]()}
+ for(const s of["stats","players","ev","cod","log"])$("p-"+s).hidden=s!==p;({stats,players,ev:eventos,cod:codigos,log})[p]()}
 const k=(t,v)=>`<div class="k"><small>${t}</small><b>${v}</b></div>`;
 async function stats(){const s=await api("stats"),j=s.jugadores,e=s.economia;
  $("p-stats").innerHTML=`<h2>Jugadores</h2><div class="grid">${k("Total",n(j.total))}${k("Activos 24 h",n(j.activos24h))}${k("Activos 7 días",n(j.activos7d))}${k("Nuevos 24 h",n(j.nuevos24h))}${k("Suspendidos",n(j.suspendidos))}</div>
