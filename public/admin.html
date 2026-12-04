@@ -81,11 +81,15 @@ async function grj(id,sg){const d=Math.abs(Number($("gd").value));if(!d)return a
 async function grjQuitar(id){if(!confirm("¿Quitar el granjero ya? Deja de trabajar."))return;try{await api("granjero",{id,quitar:true});det(id)}catch(e){alert(e.message)}}
 async function susp(id,v){if(!confirm(v?"¿Suspender esta cuenta? No podrá jugar.":"¿Reactivar la cuenta?"))return;await api("suspender",{id,suspender:v});det(id);lista()}
 async function mercadoRiesgo(){
- const r=await api("mercado/riesgo"),restr=await api("mercado/restricciones"),el=$("p-risk");
+ const [r,restr,decisionData]=await Promise.all([api("mercado/riesgo"),api("mercado/restricciones"),api("mercado/decisiones")]),el=$("p-risk");
  const labels={rapid_repeat_pair:"Compras repetidas entre el mismo par",reciprocal_trading:"Intercambio en ambos sentidos",group_trade_cycle:"Circuito comercial entre varias cuentas",market_account_hub:"Concentración comercial en una cuenta"};
  const open=r.events.filter(x=>x.status==="open").length;
  el.innerHTML=`<h2>🛡️ Riesgo del mercado</h2><p class="mut">Alertas orientativas; no bloquean operaciones ni aplican sanciones. Revisá el contexto antes de tomar medidas.</p>
  <div class="grid">${k("Pendientes de revisión",n(open))}${k("Alertas registradas",n(r.events.length))}</div>
+ <h3>Historial general de decisiones (${decisionData.decisions.length} recientes)</h3>
+ <div class="card"><p class="mut">Últimas 100 decisiones administrativas de todos los jugadores. La consulta es de solo lectura; abrir una ficha permite revisar el expediente completo.</p>
+ ${decisionData.decisions.map(x=>`<div class="li"><span><b>${({no_action:"Sin medida",warning:"Advertencia registrada",temporary_restriction:"Se considera restricción temporal",further_review:"Revisión adicional"})[x.decision]||esc(x.decision)}</b> · ${esc(x.player_name||("Jugador #"+x.player_id))} (#${x.player_id})<br><small class="mut">${esc(x.rationale)}</small></span><span style="text-align:right"><small class="mut">${fecha(x.created)}</small><br><button class="s" style="margin-top:5px" onclick="seleccionarJugadorRiesgo(${x.player_id})">Abrir ficha</button></span></div>`).join("")||'<p class="mut">Todavía no hay decisiones registradas.</p>'}
+ <div class="row"><button class="s" onclick="mercadoRiesgo()">↻ Actualizar historial</button></div></div>
  <h3>Restricciones preventivas manuales</h3>
  <div class="card"><p class="mut">Solo después de revisar evidencia. Afecta únicamente publicar y comprar; no suspende la cuenta ni borra inventarios. El jugador puede cancelar sus ofertas propias.</p>
  <div class="row"><input id="market-restrict-player" type="number" min="1" step="1" placeholder="ID del jugador"></div>
