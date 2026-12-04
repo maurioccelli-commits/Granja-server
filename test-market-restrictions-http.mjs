@@ -38,7 +38,14 @@ try {
   assert.equal(listing.status, 200, JSON.stringify(listing.data));
   assert.ok(listing.data.listingId);
 
-  // La cuenta que luego restringiremos también crea una oferta para comprobar que puede cancelarla.\n  const ownListing = await request("/api/mercado/publicar", {\n    method: "POST", headers: userHeaders(player),\n    body: { requestId: "synthetic-player-publish-before-0001", itemType: "seed", itemId: 0, qty: 1, payType: "harv", payId: 0, unitPrice: 1 }\n  });\n  assert.equal(ownListing.status, 200, JSON.stringify(ownListing.data));\n\n  // Restringir únicamente al comprador sintético desde la ruta administrativa.
+  // La cuenta que luego restringiremos también crea una oferta para comprobar que puede cancelarla.
+  const ownListing = await request("/api/mercado/publicar", {
+    method: "POST", headers: userHeaders(player),
+    body: { requestId: "synthetic-player-publish-before-0001", itemType: "seed", itemId: 0, qty: 1, payType: "harv", payId: 0, unitPrice: 1 }
+  });
+  assert.equal(ownListing.status, 200, JSON.stringify(ownListing.data));
+
+  // Restringir únicamente al comprador sintético desde la ruta administrativa.
   const applied = await request("/admin/mercado/restringir", {
     method: "POST", headers: adminHeaders,
     body: { playerId: player, durationHours: 1, reason: "Prueba automatizada aislada de restricción" }
@@ -75,7 +82,48 @@ try {
   assert.equal(publishRestored.status, 200, JSON.stringify(publishRestored.data));
   assert.ok(publishRestored.data.listingId);
 
-  console.log("Market restrictions HTTP: publicación y compra bloqueadas; juego accesible; levantamiento restaura el mercado: OK");
+  // Ahora restringimos al vendedor: nadie puede comprarle mientras dure la medida.
+  const sellerOwnListing = await request("/api/mercado/publicar", {
+    method: "POST", headers: userHeaders(seller),
+    body: { requestId: "synthetic-seller-publish-before-0002", itemType: "seed", itemId: 0, qty: 1, payType: "harv", payId: 0, unitPrice: 1 }
+  });
+  assert.equal(sellerOwnListing.status, 200, JSON.stringify(sellerOwnListing.data));
+
+  const sellerRestricted = await request("/admin/mercado/restringir", {
+    method: "POST", headers: adminHeaders,
+    body: { playerId: seller, durationHours: 1, reason: "Prueba HTTP de restricción temporal al vendedor" }
+  });
+  assert.equal(sellerRestricted.status, 200);
+
+  const sellerSaleBlocked = await request("/api/mercado/comprar", {
+    method: "POST", headers: userHeaders(player),
+    body: { requestId: "synthetic-buy-restricted-seller-0001", listingId: sellerOwnListing.data.listingId, qty: 1 }
+  });
+  assert.equal(sellerSaleBlocked.status, 403, JSON.stringify(sellerSaleBlocked.data));
+  assert.match(String(sellerSaleBlocked.data.error || sellerSaleBlocked.data.message || ""), /vendedor/i);
+
+  // La restricción tampoco impide al vendedor cancelar su oferta ni seguir jugando.
+  const sellerCancel = await request("/api/mercado/cancelar", {
+    method: "POST", headers: userHeaders(seller),
+    body: { requestId: "synthetic-seller-cancel-0001", listingId: sellerOwnListing.data.listingId }
+  });
+  assert.equal(sellerCancel.status, 200, JSON.stringify(sellerCancel.data));
+  assert.equal(sellerCancel.data.returned, 1);
+  assert.equal((await request("/api/estado", { headers: userHeaders(seller) })).status, 200);
+
+  const sellerLifted = await request("/admin/mercado/restriccion/levantar", {
+    method: "POST", headers: adminHeaders, body: { playerId: seller }
+  });
+  assert.equal(sellerLifted.status, 200);
+  assert.equal(sellerLifted.data.cleared, true);
+
+  const sellerRestoredListing = await request("/api/mercado/publicar", {
+    method: "POST", headers: userHeaders(seller),
+    body: { requestId: "synthetic-seller-publish-after-0001", itemType: "seed", itemId: 0, qty: 1, payType: "harv", payId: 0, unitPrice: 1 }
+  });
+  assert.equal(sellerRestoredListing.status, 200, JSON.stringify(sellerRestoredListing.data));
+
+    console.log("Market restrictions HTTP: publicación y compra bloqueadas; juego accesible; levantamiento restaura el mercado: OK");
 } finally {
   await new Promise(resolve => server.close(resolve));
   db.close();
