@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { openDb, createGame, CROPS, RULES, CFG, starsSemillas } from "./server.js";
 const HOUR = 60 * 60 * 1000;
 const original = { weather: RULES.weather, doubleChance: RULES.doubleChance, cooldown: CFG.stakeCooldownH };
-RULES.weather = false; RULES.doubleChance = 0; CFG.stakeCooldownH = 24;
+RULES.weather = false; RULES.doubleChance = 0; CFG.stakeCooldownH = 6;
 try {
   assert.equal(CROPS.length, 25);
   assert.equal(CROPS[0].hours, 6); assert.equal(CROPS[24].hours, 78);
@@ -32,7 +32,7 @@ try {
     assert.ok(state.seedsF[0] > 10, "fractional earnings are credited");
     assert.equal(state.earned[0], 0);
     game.stake(801, "Economía", { crop: 0, qty: 1 });
-    now += 23 * HOUR;
+    now += 5 * HOUR;
     assert.throws(() => game.cobrar(801, "Economía", { crop: 0 }), /de nuevo|enfriamiento/i);
     now += HOUR;
     state = game.cobrar(801, "Economía", { crop: 0 });
