@@ -6,7 +6,7 @@ Sin dependencias: solo necesita **Node 22.5 o superior**. No hay `npm install`.
 1. Copiá `.env.example` a `.env` y poné `DEV_MODE=1`.
 2. `node --no-warnings server.js`
 3. Abrí http://localhost:3000 — vas a jugar con un usuario de prueba.
-4. `node --no-warnings test.js` corre las pruebas automáticas.
+4. `npm test` ejecuta las pruebas automáticas del servidor, la economía y los scripts del cliente.
 
 ## Qué hace el servidor
 - Valida la firma de Telegram (`initData`) en cada petición.
@@ -36,7 +36,7 @@ Sin dependencias: solo necesita **Node 22.5 o superior**. No hay `npm install`.
 
 ## Video con recompensa y acelerador
 - **Acelerador:** el jugador paga `ACCEL_STARS` Stars y a un cultivo en crecimiento se le restan 1 hora. Se valida antes de cobrar (si el cultivo ya terminó, Telegram rechaza el pago) y un mismo pago no se aplica dos veces.
-- **Videos con recompensa (Adsgram):** dos botones independientes. Uno da `AD_REWARD` semillas (2) y el otro adelanta `AD_ACCEL_MINUTES` minutos (30) la parcela elegida. Límites por jugador: 30 segundos entre videos (fijo en código), `AD_HOURLY_LIMIT` por hora (30) y `AD_DAILY_LIMIT` por día (100), compartidos entre ambos tipos de video.
+- **Videos con recompensa (Adsgram):** dos botones independientes. Uno da `AD_REWARD` semillas (2) y el otro adelanta `AD_ACCEL_MINUTES` minutos (30) la parcela elegida. Límites por jugador: 30 segundos entre videos (fijo en código), `AD_HOURLY_LIMIT` por hora (40 por defecto) y `AD_DAILY_LIMIT` por día (100), compartidos entre ambos tipos de video.
   1. Creá una cuenta de publisher en Adsgram y un bloque de tipo *Reward*; copiá su Block ID a `ADSGRAM_BLOCK_ID`.
   2. Recomendado: poné en `ADS_SECRET` un texto largo y, en el bloque de Adsgram, la Reward URL `https://TU-DIRECCION/ads/reward?userid=[userId]&secret=TU_SECRETO` (verificá en el panel de Adsgram el nombre exacto del parámetro del usuario). Así las semillas las acredita el proveedor y no se pueden falsificar.
   3. Sin `ADS_SECRET` funciona igual, pero el servidor confía en el navegador (con espera mínima y tope diario): sirve para probar, no para producción.
@@ -90,7 +90,7 @@ Si el video de un proveedor no está disponible, el juego prueba con el otro aut
 - **Stock y pedidos**: *Recoger* manda lo producido al 📦 stock; se vende por 🌾 o se entrega en un pedido (+10%). 100 pedidos por semana y por jugador (`RULES.orders`), que piden 1 a 3 productos de los animales que tenés.
 - **Racha**: calendario mensual; solo se cobra el día de hoy (el día que no entrás se pierde). Premio por semana: día 1 → 1, día 8 → 2, día 16 → 3, día 24 → 4 semillas de zanahoria (`calTier`/`calPremio`), con 🌾 extra los días 7, 14, 21 y 28.
 - **Misiones por período**: semanal, quincenal y mensual, con escalones que suben (`PERIODIC`).
-- **Staking**: enfriamiento de 6 h; se quitó el ranking de staking y la tabla "todas las plantas".
+- **Staking**: enfriamiento de 24 h por cultivo por defecto (`STAKE_COOLDOWN_HOURS`; `0` lo desactiva); se quitó el ranking de staking y la tabla "todas las plantas".
 
 ## Ajustes recientes
 
@@ -100,6 +100,15 @@ Si el video de un proveedor no está disponible, el juego prueba con el otro aut
 - **Staking**: la fracción de semilla (menos de 1) nunca se pierde; se ve en las tarjetas de planta ("+0,4") y en el panel de staking ("Fracción guardada · te falta X para 1") hasta completar una entera.
 - **Misiones**: cada pestaña (Hoy, Semanal, Quincenal, Mensual, Ranking) muestra un punto rojo si tiene un premio sin cobrar, y la tarjeta con premio se resalta con borde rojo.
 - **Admin**: se agregó margen inferior para que la barra de pestañas de dos filas no tape el último ítem.
+
+### Economía de semillas, cosechas y staking
+
+- Hay 25 cultivos. El tiempo de crecimiento va de 6 a 78 horas y aumenta 3 horas por cada cultivo siguiente.
+- La cosecha base es de 120 🌾 para zanahoria y aumenta 120 🌾 por cultivo hasta 3.000 🌾 para ananá.
+- El precio de cada semilla está calculado para que la cosecha devuelva aproximadamente entre 1,3× y 2× el precio pagado, progresivamente según el cultivo.
+- El staking paga en semillas de la misma planta: comienza en 0,2 % por hora y aumenta 0,02 puntos porcentuales por cultivo hasta 0,68 % por hora. La ganancia fraccionaria se conserva.
+- El capital stakeado puede retirarse en cualquier momento. La ganancia acumulada queda pendiente y deja de crecer sobre el capital retirado. Al cobrar, vuelve al inventario y no se reinvierte automáticamente.
+- El enfriamiento para cobrar es de 24 horas por cultivo por defecto (`STAKE_COOLDOWN_HOURS`); se puede configurar a `0` para desactivarlo.
 
 ## Niveles de animales (gallina)
 
