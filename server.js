@@ -1646,9 +1646,9 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     },
     // Reencola códigos cuyo envío falló en versiones anteriores, sin tocar los ya publicados.
     reencolarCodigosFallidos: () => db.prepare(`UPDATE codes SET posted=0
-      WHERE posted=1 AND code IN (
+      WHERE posted=1 AND code=(
         SELECT SUBSTR(detail,1,INSTR(detail,':')-1) FROM admin_log
-        WHERE action='código error' AND INSTR(detail,':')>1
+        WHERE action='código error' AND INSTR(detail,':')>1 ORDER BY id DESC LIMIT 1
       )`).run().changes,
     adminCodigoAccion: (code, accion) => {
       code = String(code).toUpperCase();
