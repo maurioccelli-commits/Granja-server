@@ -162,6 +162,8 @@ const MAX_FEED_H = 24;
 // Se sube de a un nivel pagando 🌾: precio/8 × nivel que se alcanza (gallina: 75, 150, 225, 300).
 // ---- Mini Token MGR: visible pero DESHABILITADO. Poné activo: true cuando quieras habilitar wallet, conversión y retiros ----
 export const MGR = { activo: false };
+// ---- Mercado entre jugadores: visible pero DESHABILITADO. Poné activo: true cuando quieras abrirlo ----
+export const MERCADO = { activo: false };
 // ---- Referidos (APAGADO: poné on: true cuando quieras activarlos) ----
 // Un jugador nuevo entra con el enlace de otro. El invitado "califica" al cosechar `meta` cultivos; recién ahí le suma al que lo invitó.
 export const REFERIDOS = {
@@ -251,6 +253,8 @@ export function elegirPlantaVideo(r) {
 // ---- Base de datos ----
 export function openDb(file = CFG.dbPath) {
   const db = new DatabaseSync(file);
+  // Serializa escritores concurrentes entre conexiones SQLite sin fallar por SQLITE_BUSY.
+  db.exec("PRAGMA busy_timeout = 5000;");
   db.exec(`
     PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS players (
@@ -310,6 +314,65 @@ export function openDb(file = CFG.dbPath) {
     INSERT OR IGNORE INTO mgr_meta(key,value) VALUES ('allocated_total',0);
   `);
   db.exec(`
+    CREATE TABLE IF NOT EXISTS market_listings (
+      id TEXT PRIMARY KEY, seller_id INTEGER NOT NULL, item_type TEXT NOT NULL, item_id INTEGER NOT NULL DEFAULT 0,
+      qty_total INTEGER NOT NULL, qty_left INTEGER NOT NULL, pay_type TEXT NOT NULL, pay_id INTEGER NOT NULL DEFAULT 0,
+      unit_price INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'active', created INTEGER NOT NULL, expires INTEGER NOT NULL, updated INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS market_active ON market_listings(status, expires, created);
+    CREATE INDEX IF NOT EXISTS market_seller ON market_listings(seller_id, status, created);
+    CREATE TABLE IF NOT EXISTS market_ledger (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, listing_id TEXT NOT NULL, actor_id INTEGER NOT NULL, counterparty_id INTEGER NOT NULL,
+      kind TEXT NOT NULL, item_type TEXT NOT NULL, item_id INTEGER NOT NULL, item_qty INTEGER NOT NULL,
+      pay_type TEXT NOT NULL, pay_id INTEGER NOT NULL, pay_qty INTEGER NOT NULL, fee INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS market_ledger_listing ON market_ledger(listing_id, created);
+    CREATE TABLE IF NOT EXISTS market_requests (
+      request_id TEXT PRIMARY KEY, actor_id INTEGER NOT NULL, action TEXT NOT NULL, result TEXT NOT NULL, created INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS market_reviews (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, listing_id TEXT NOT NULL, reviewer_id INTEGER NOT NULL, seller_id INTEGER NOT NULL,
+      rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5), created INTEGER NOT NULL,
+      UNIQUE(listing_id, reviewer_id)
+    );
+    CREATE INDEX IF NOT EXISTS market_reviews_seller ON market_reviews(seller_id, created);
+    CREATE TABLE IF NOT EXISTS market_rate_limits (
+      player_id INTEGER NOT NULL, bucket TEXT NOT NULL, window_start INTEGER NOT NULL, request_count INTEGER NOT NULL,
+      PRIMARY KEY(player_id,bucket)
+    );
+    CREATE TABLE IF NOT EXISTS market_abuse_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, player_id INTEGER NOT NULL, route TEXT NOT NULL,
+      reason TEXT NOT NULL, occurred INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS market_abuse_time ON market_abuse_events(occurred DESC);
+    CREATE TABLE IF NOT EXISTS market_risk_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, buyer_id INTEGER NOT NULL, seller_id INTEGER NOT NULL,
+      listing_id TEXT NOT NULL, observed_count INTEGER NOT NULL, window_start INTEGER NOT NULL, occurred INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open', review_note TEXT NOT NULL DEFAULT '', reviewed_at INTEGER NOT NULL DEFAULT 0,
+      UNIQUE(kind,buyer_id,seller_id,window_start)
+    );
+    CREATE INDEX IF NOT EXISTS market_risk_time ON market_risk_events(occurred DESC);
+    CREATE TABLE IF NOT EXISTS market_restrictions (
+      player_id INTEGER PRIMARY KEY, expires_at INTEGER NOT NULL, reason TEXT NOT NULL,
+      created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS market_restriction_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, player_id INTEGER NOT NULL, action TEXT NOT NULL,
+      expires_at INTEGER NOT NULL, reason TEXT NOT NULL, occurred INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS market_restriction_log_time ON market_restriction_log(occurred DESC);
+    CREATE TABLE IF NOT EXISTS market_player_notes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, player_id INTEGER NOT NULL, note TEXT NOT NULL,
+      created INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS market_player_notes_time ON market_player_notes(player_id,created DESC);
+    CREATE TABLE IF NOT EXISTS market_admin_decisions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, player_id INTEGER NOT NULL, decision TEXT NOT NULL,
+      rationale TEXT NOT NULL, created INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS market_admin_decisions_time ON market_admin_decisions(player_id,created DESC);
+  `);
+  db.exec(`
     CREATE TABLE IF NOT EXISTS weekly (week INTEGER NOT NULL, player_id INTEGER NOT NULL, score REAL NOT NULL DEFAULT 0, PRIMARY KEY (week, player_id));
     CREATE INDEX IF NOT EXISTS weekly_score ON weekly(week, score DESC);
     CREATE TABLE IF NOT EXISTS events (
@@ -331,6 +394,9 @@ export function openDb(file = CFG.dbPath) {
   try { db.exec("ALTER TABLE mgr_ledger ADD COLUMN detail TEXT"); } catch { /* ya existe */ }
   try { db.exec("ALTER TABLE codes ADD COLUMN posted INTEGER NOT NULL DEFAULT 1"); } catch { /* ya existe */ }
   try { db.exec("ALTER TABLE events ADD COLUMN starts INTEGER NOT NULL DEFAULT 0"); } catch { /* ya existe */ }
+  for (const col of ["status TEXT NOT NULL DEFAULT 'open'", "review_note TEXT NOT NULL DEFAULT ''", "reviewed_at INTEGER NOT NULL DEFAULT 0"]) {
+    try { db.exec(`ALTER TABLE market_risk_events ADD COLUMN ${col}`); } catch { /* ya existe */ }
+  }
   // Jugadores de la versión con una sola semilla: sus semillas y su stake pasan a la zanahoria
   const viejos = db.prepare("SELECT id, seed, stake, stake_earned FROM players WHERE seeds IS NULL").all();
   const up = db.prepare("UPDATE players SET seeds=?, stakes=?, earned=?, seed=0, stake=0 WHERE id=?");
@@ -372,6 +438,7 @@ export function validarTelegram(initData, botToken, maxAgeSec = 86400) {
 export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   let reloj = null; // mientras el granjero "trabaja en el pasado" el juego usa la hora de cada tarea
   const now = () => (reloj ?? nowReal());
+  const marketRisk = createMarketRiskMonitor(db, now);
   const lastAd = new Map(); // id jugador -> { crop, qty, ts } del último video con semillas
   const fail = (msg) => { const e = new Error(msg); e.status = 400; throw e; };
   const codeFails = new Map();   // intentos fallidos de canje por jugador (en memoria)
@@ -919,9 +986,148 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       granjeroTrabaja(p); accrue(p); roll(p); fmLimpiar(p); fn(p); pedidosSemana(p); refCheck(p); p.extra.nl = now(); put(p); db.exec("COMMIT"); return view(p); }
     catch (e) { db.exec("ROLLBACK"); throw e; }
   };
+  const marketTake=(p,type,aid,qty)=>{
+    if(type==="harv"){if(p.harv<qty)fail("No tenés suficiente 🌾 para esta operación");p.harv-=qty;}
+    else if(type==="seed"){if(Math.floor(p.seeds[aid]+1e-9)<qty)fail("No tenés suficientes semillas");p.seeds[aid]-=qty;}
+    else if(type==="product"){const pr=p.extra.pr||(p.extra.pr=ANIMALS.map(()=>0));if(Math.floor((pr[aid]||0)+1e-9)<qty)fail("No tenés suficientes productos en stock");pr[aid]-=qty;}
+    else fail("Recurso no permitido");
+  };
+  const marketGive=(p,type,aid,qty)=>{
+    if(type==="harv")p.harv+=qty;
+    else if(type==="seed")p.seeds[aid]+=qty;
+    else if(type==="product"){const pr=p.extra.pr||(p.extra.pr=ANIMALS.map(()=>0));pr[aid]=(pr[aid]||0)+qty;}
+    else fail("Recurso no permitido");
+  };
   const crop = (c) => { if (!Number.isInteger(c) || c < 0 || c >= N) fail("Planta inválida"); return CROPS[c]; };
   return {
     estado: (id, name) => act(id, name, () => {}),
+    // ---- Mercado entre jugadores: solo cosecha, semillas y productos animales; MGR/TON no participan ----
+    mercadoEstado: (id) => {
+      const t=now(); db.exec("BEGIN IMMEDIATE");
+      try {
+        const vencidas=db.prepare("SELECT * FROM market_listings WHERE status='active' AND expires<=?").all(t);
+        for(const l of vencidas){const seller=get(l.seller_id);if(seller){marketGive(seller,l.item_type,l.item_id,l.qty_left);put(seller);}
+          db.prepare("UPDATE market_listings SET status='expired',updated=? WHERE id=? AND status='active'").run(t,l.id);
+          db.prepare("INSERT INTO market_ledger(listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created) VALUES(?,?,?,'expired',?,?,?,?,?,?,0,?)")
+            .run(l.id,l.seller_id,l.seller_id,l.item_type,l.item_id,l.qty_left,l.pay_type,l.pay_id,0,t);}
+        db.exec("COMMIT");
+      }catch(e){db.exec("ROLLBACK");throw e;}
+      const rows=db.prepare(`SELECT l.*,p.name seller_name,
+        COALESCE((SELECT ROUND(AVG(r.rating),1) FROM market_reviews r WHERE r.seller_id=l.seller_id),0) seller_rating,
+        (SELECT COUNT(*) FROM market_reviews r WHERE r.seller_id=l.seller_id) seller_reviews,
+        (SELECT COUNT(*) FROM market_ledger m WHERE m.counterparty_id=l.seller_id AND m.kind='purchase') seller_sales
+        FROM market_listings l JOIN players p ON p.id=l.seller_id
+        WHERE l.status='active' AND l.expires>? ORDER BY l.created DESC LIMIT 100`).all(t);
+      const label=(type,aid)=>type==="harv"?{name:"Cosecha",icon:"🌾"}:type==="seed"?{name:CROPS[aid]?.name||"Semilla",icon:"🌱"}:{name:ANIMALS[aid]?.product||"Producto",icon:ANIMALS[aid]?.icon||"📦"};
+      const listings=rows.map(l=>({id:l.id,seller:(l.seller_name||"Granjero").slice(0,24),mine:l.seller_id===id,itemType:l.item_type,itemId:l.item_id,item:label(l.item_type,l.item_id),qty:l.qty_left,payType:l.pay_type,payId:l.pay_id,payment:label(l.pay_type,l.pay_id),unitPrice:l.unit_price,created:l.created,expires:l.expires,sellerRating:Number(l.seller_rating)||0,sellerReviews:l.seller_reviews,sellerSales:l.seller_sales}));
+      const own=db.prepare("SELECT COUNT(*) n FROM market_listings WHERE seller_id=? AND status='active' AND expires>?").get(id,t).n;
+      const purchases=db.prepare(`SELECT m.listing_id,m.item_type,m.item_id,m.item_qty,m.pay_type,m.pay_id,m.pay_qty,m.created,
+        p.name seller,(SELECT r.rating FROM market_reviews r WHERE r.listing_id=m.listing_id AND r.reviewer_id=m.actor_id) rating
+        FROM market_ledger m JOIN players p ON p.id=m.counterparty_id
+        WHERE m.kind='purchase' AND m.actor_id=? ORDER BY m.created DESC LIMIT 30`).all(id).map(x=>({...x,seller:(x.seller||"Granjero").slice(0,24)}));
+      return {activo:MERCADO.activo,listings,purchases,activeOwn:own,limits:{active:10,perListing:1000000,expiresHours:72,feePercent:2},serverNow:t};
+    },
+    mercadoPublicar: (id,name,{requestId,itemType,itemId=0,qty,payType,payId=0,unitPrice}) => {
+      if(!MERCADO.activo)fail("El mercado todavía no está disponible");
+      requestId=String(requestId||"");if(requestId.length<16||requestId.length>100)fail("Solicitud inválida. Volvé a intentar");
+      db.exec("BEGIN IMMEDIATE");
+      try{
+        const prev=db.prepare("SELECT actor_id,action,result FROM market_requests WHERE request_id=?").get(requestId);
+        if(prev){if(prev.actor_id!==id||prev.action!=="publish")fail("Identificador de solicitud ya utilizado");const out=JSON.parse(prev.result);db.exec("COMMIT");return out;}
+        assertMarketNotRestricted(db,id,now());
+        const allowed=t=>["harv","seed","product"].includes(t);
+        if(!allowed(itemType)||!allowed(payType))fail("Tipo de recurso no permitido");
+        if(itemType==="seed"&&(!Number.isInteger(itemId)||itemId<0||itemId>=N))fail("Semilla inválida");
+        if(itemType==="product"&&(!Number.isInteger(itemId)||!ANIMALS[itemId]))fail("Producto inválido");
+        if(payType==="seed"&&(!Number.isInteger(payId)||payId<0||payId>=N)||payType==="product"&&(!Number.isInteger(payId)||!ANIMALS[payId]))fail("Recurso de pago inválido");
+        if(itemType==="harv")itemId=0;if(payType==="harv")payId=0;
+        if(itemType===payType&&itemId===payId)fail("No podés ofrecer y cobrar el mismo recurso");
+        if(!Number.isSafeInteger(qty)||qty<1||qty>1000000||!Number.isSafeInteger(unitPrice)||unitPrice<1||unitPrice>1000000000)fail("Cantidad o precio inválido");
+        const p=ensure(id,name);if(p.banned)fail("Tu cuenta está suspendida");
+        granjeroTrabaja(p);accrue(p);roll(p);fmLimpiar(p);pedidosSemana(p);
+        const n=db.prepare("SELECT COUNT(*) n FROM market_listings WHERE seller_id=? AND status='active' AND expires>?").get(id,now()).n;
+        if(n>=10)fail("Ya tenés 10 ofertas activas. Cancelá una antes de publicar");
+        const recent=db.prepare("SELECT COUNT(*) n FROM market_listings WHERE seller_id=? AND created>?").get(id,now()-10*60e3).n;
+        if(recent>=5)fail("Límite de publicaciones: esperá unos minutos");
+        marketTake(p,itemType,itemId,qty);put(p);
+        const listingId=crypto.randomUUID(),t=now(),expires=t+72*HOUR;
+        db.prepare("INSERT INTO market_listings(id,seller_id,item_type,item_id,qty_total,qty_left,pay_type,pay_id,unit_price,status,created,expires,updated) VALUES(?,?,?,?,?,?,?, ?,?,'active',?,?,?)")
+          .run(listingId,id,itemType,itemId,qty,qty,payType,payId,unitPrice,t,expires,t);
+        db.prepare("INSERT INTO market_ledger(listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created) VALUES(?,?,?,'published',?,?,?,?,?,?,0,?)")
+          .run(listingId,id,id,itemType,itemId,qty,payType,payId,0,t);
+        const out={ok:true,listingId};db.prepare("INSERT INTO market_requests(request_id,actor_id,action,result,created) VALUES(?,?, 'publish',?,?)").run(requestId,id,JSON.stringify(out),t);
+        db.exec("COMMIT");return out;
+      }catch(e){db.exec("ROLLBACK");throw e;}
+    },
+    mercadoComprar: (id,name,{requestId,listingId,qty}) => {
+      if(!MERCADO.activo)fail("El mercado todavía no está disponible");
+      requestId=String(requestId||"");if(requestId.length<16||requestId.length>100)fail("Solicitud inválida. Volvé a intentar");
+      db.exec("BEGIN IMMEDIATE");
+      try{
+        const prev=db.prepare("SELECT actor_id,action,result FROM market_requests WHERE request_id=?").get(requestId);
+        if(prev){if(prev.actor_id!==id||prev.action!=="buy")fail("Identificador de solicitud ya utilizado");const out=JSON.parse(prev.result);db.exec("COMMIT");return out;}
+        assertMarketNotRestricted(db,id,now());
+        if(typeof listingId!=="string"||listingId.length>100||!Number.isSafeInteger(qty)||qty<1||qty>1000000)fail("Compra inválida");
+        const l=db.prepare("SELECT * FROM market_listings WHERE id=? AND status='active' AND expires>?").get(listingId,now());
+        if(!l)fail("La oferta ya no está disponible");if(l.seller_id===id)fail("No podés comprar tu propia oferta");if(qty>l.qty_left)fail("La cantidad disponible cambió. Actualizá el mercado");
+        assertMarketNotRestricted(db,l.seller_id,now(),"El vendedor");
+        const buyer=ensure(id,name),seller=get(l.seller_id);if(!seller)fail("El vendedor ya no existe");if(buyer.banned||seller.banned)fail("Una de las cuentas no puede operar en el mercado");
+        for(const p of [buyer,seller]){granjeroTrabaja(p);accrue(p);roll(p);fmLimpiar(p);pedidosSemana(p);}
+        const total=qty*l.unit_price;if(!Number.isSafeInteger(total)||total>1e12)fail("El total de la compra supera el límite");
+        marketTake(buyer,l.pay_type,l.pay_id,total);marketGive(buyer,l.item_type,l.item_id,qty);
+        const fee=Math.floor(total*0.02),net=total-fee;if(net>0)marketGive(seller,l.pay_type,l.pay_id,net);
+        put(buyer);put(seller);
+        const left=l.qty_left-qty,status=left===0?"filled":"active";
+        const changed=db.prepare("UPDATE market_listings SET qty_left=?,status=?,updated=? WHERE id=? AND status='active' AND qty_left>=?").run(left,status,now(),l.id,qty).changes;
+        if(changed!==1)fail("La oferta cambió durante la compra. Actualizá el mercado");
+        db.prepare("INSERT INTO market_ledger(listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created) VALUES(?,?,?,'purchase',?,?,?,?,?,?,?,?)")
+          .run(l.id,id,l.seller_id,l.item_type,l.item_id,qty,l.pay_type,l.pay_id,total,fee,now());
+        marketRisk.inspectPurchase({ listingId:l.id, buyerId:id, sellerId:l.seller_id });
+        const out={ok:true,listingId:l.id,qty,total,fee,sellerReceives:net};
+        db.prepare("INSERT INTO market_requests(request_id,actor_id,action,result,created) VALUES(?,?, 'buy',?,?)").run(requestId,id,JSON.stringify(out),now());
+        db.exec("COMMIT");return out;
+      }catch(e){db.exec("ROLLBACK");throw e;}
+    },
+    mercadoCancelar: (id,name,{requestId,listingId}) => {
+      if(!MERCADO.activo)fail("El mercado todavía no está disponible");
+      requestId=String(requestId||"");if(requestId.length<16||requestId.length>100)fail("Solicitud inválida. Volvé a intentar");
+      db.exec("BEGIN IMMEDIATE");
+      try{
+        const prev=db.prepare("SELECT actor_id,action,result FROM market_requests WHERE request_id=?").get(requestId);
+        if(prev){if(prev.actor_id!==id||prev.action!=="cancel")fail("Identificador de solicitud ya utilizado");const out=JSON.parse(prev.result);db.exec("COMMIT");return out;}
+        const l=db.prepare("SELECT * FROM market_listings WHERE id=? AND seller_id=? AND status='active' AND expires>?").get(String(listingId||""),id,now());
+        if(!l)fail("No se encontró tu oferta activa");const p=get(id);if(!p)fail("Jugador no encontrado");
+        marketGive(p,l.item_type,l.item_id,l.qty_left);put(p);
+        db.prepare("UPDATE market_listings SET status='cancelled',qty_left=0,updated=? WHERE id=? AND status='active'").run(now(),l.id);
+        db.prepare("INSERT INTO market_ledger(listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created) VALUES(?,?,?,'cancelled',?,?,?,?,?,?,0,?)")
+          .run(l.id,id,id,l.item_type,l.item_id,l.qty_left,l.pay_type,l.pay_id,0,now());
+        const out={ok:true,listingId:l.id,returned:l.qty_left};db.prepare("INSERT INTO market_requests(request_id,actor_id,action,result,created) VALUES(?,?, 'cancel',?,?)").run(requestId,id,JSON.stringify(out),now());
+        db.exec("COMMIT");return out;
+      }catch(e){db.exec("ROLLBACK");throw e;}
+    },
+
+    mercadoCalificar: (id,{requestId,listingId,rating}) => {
+      if(!MERCADO.activo)fail("El mercado todavía no está disponible");
+      requestId=String(requestId||"");if(requestId.length<16||requestId.length>100)fail("Solicitud inválida. Volvé a intentar");
+      if(typeof listingId!=="string"||listingId.length>100||!Number.isInteger(rating)||rating<1||rating>5)fail("Calificación inválida");
+      db.exec("BEGIN IMMEDIATE");
+      try{
+        const prev=db.prepare("SELECT actor_id,action,result FROM market_requests WHERE request_id=?").get(requestId);
+        if(prev){if(prev.actor_id!==id||prev.action!=="review")fail("Identificador de solicitud ya utilizado");const out=JSON.parse(prev.result);db.exec("COMMIT");return out;}
+        const purchase=db.prepare("SELECT counterparty_id FROM market_ledger WHERE listing_id=? AND actor_id=? AND kind='purchase' ORDER BY id DESC LIMIT 1").get(listingId,id);
+        if(!purchase)fail("Solo podés calificar a un vendedor después de comprarle");
+        if(purchase.counterparty_id===id)fail("No podés calificarte a vos mismo");
+        db.prepare("INSERT INTO market_reviews(listing_id,reviewer_id,seller_id,rating,created) VALUES(?,?,?,?,?)").run(listingId,id,purchase.counterparty_id,rating,now());
+        const out={ok:true,listingId,rating};db.prepare("INSERT INTO market_requests(request_id,actor_id,action,result,created) VALUES(?,?, 'review',?,?)").run(requestId,id,JSON.stringify(out),now());
+        db.exec("COMMIT");return out;
+      }catch(e){db.exec("ROLLBACK");throw e;}
+    },
+    adminMercado: () => ({
+      listings: db.prepare("SELECT l.id,l.seller_id,p.name seller,l.item_type,l.item_id,l.qty_total,l.qty_left,l.pay_type,l.pay_id,l.unit_price,l.status,l.created,l.expires FROM market_listings l LEFT JOIN players p ON p.id=l.seller_id ORDER BY l.created DESC LIMIT 100").all(),
+      ledger: db.prepare("SELECT m.*,a.name actor_name,c.name counterparty_name FROM market_ledger m LEFT JOIN players a ON a.id=m.actor_id LEFT JOIN players c ON c.id=m.counterparty_id ORDER BY m.id DESC LIMIT 200").all(),
+      active: db.prepare("SELECT COUNT(*) n FROM market_listings WHERE status='active' AND expires>?").get(now()).n,
+      reviews: db.prepare("SELECT r.*,p.name reviewer_name,s.name seller_name FROM market_reviews r LEFT JOIN players p ON p.id=r.reviewer_id LEFT JOIN players s ON s.id=r.seller_id ORDER BY r.created DESC LIMIT 200").all(),
+    }),
     // Vincular al jugador nuevo con quien lo invitó (viene del enlace ?startapp=r_ID)
     vincularReferido: (id, name, { from }) => { let premio = ""; const v = act(id, name, (p) => {
       if (!REFERIDOS.on) fail("Los referidos todavía no están activos");
@@ -1774,6 +1980,54 @@ function validTonAddress(a) {
 }
 const badReq = (msg) => { const e = new Error(msg); e.status = 400; return e; };
 
+// Rate limiting persistente del mercado. Los contadores y bloqueos sobreviven reinicios.
+export function createMarketRateLimiter(db, now = () => Date.now()) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Se requiere una base SQLite");
+  const limits = {
+    all: { max: 60, windowMs: 60_000 },
+    "mercado/estado": { max: 30, windowMs: 60_000 },
+    "mercado/publicar": { max: 5, windowMs: 10 * 60_000 },
+    "mercado/comprar": { max: 20, windowMs: 60_000 },
+    "mercado/cancelar": { max: 10, windowMs: 60_000 },
+    "mercado/calificar": { max: 10, windowMs: 60_000 },
+  };
+  const read = db.prepare("SELECT window_start,request_count FROM market_rate_limits WHERE player_id=? AND bucket=?");
+  const write = db.prepare(`INSERT INTO market_rate_limits(player_id,bucket,window_start,request_count)
+    VALUES(?,?,?,?) ON CONFLICT(player_id,bucket) DO UPDATE SET
+    window_start=excluded.window_start,request_count=excluded.request_count`);
+  const audit = db.prepare("INSERT INTO market_abuse_events(player_id,route,reason,occurred) VALUES(?,?,?,?)");
+  return {
+    check(playerId, route) {
+      const t = now();
+      const rules = [["all", limits.all], ...(limits[route] ? [[route, limits[route]]] : [])];
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        const states = rules.map(([bucket, rule]) => {
+          const row = read.get(playerId, bucket);
+          const active = row && t >= row.window_start && t - row.window_start < rule.windowMs;
+          return { bucket, rule, start: active ? row.window_start : t, count: active ? row.request_count : 0 };
+        });
+        const blocked = states.filter(x => x.count >= x.rule.max);
+        if (blocked.length) {
+          const retryAfter = Math.max(...blocked.map(x => Math.max(1, Math.ceil((x.start + x.rule.windowMs - t) / 1000))));
+          const reason = blocked.map(x => x.bucket).join(",");
+          audit.run(playerId, String(route).slice(0, 80), reason, t);
+          db.prepare("DELETE FROM market_abuse_events WHERE occurred < ?").run(t - 30 * 24 * 60 * 60_000);
+          db.exec("COMMIT");
+          return { allowed: false, retryAfter };
+        }
+        for (const x of states) write.run(playerId, x.bucket, x.start, x.count + 1);
+        db.exec("COMMIT");
+        return { allowed: true, retryAfter: 0 };
+      } catch (e) {
+        try { db.exec("ROLLBACK"); } catch {}
+        throw e;
+      }
+    },
+  };
+}
+
+
 // ---- Telegram API ----
 async function tg(method, body) {
   const r = await fetch(`https://api.telegram.org/bot${CFG.botToken}/${method}`, {
@@ -1831,13 +2085,346 @@ export function iniciarCodigos(game, enviar = (c) => tg("sendMessage", {
   return vuelta;
 }
 
+// Señales de riesgo del mercado: generan alertas para revisión, nunca bloquean compras por sí solas.
+// Las señales son orientativas: detectan patrones, nunca bloquean operaciones.
+export function createMarketRiskMonitor(db, now = () => Date.now()) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Se requiere una base SQLite");
+  const recentPair = db.prepare(`SELECT COUNT(*) AS n FROM market_ledger
+    WHERE kind='purchase' AND actor_id=? AND counterparty_id=? AND created>=?`);
+  const reversePair = db.prepare(`SELECT COUNT(*) AS n FROM market_ledger
+    WHERE kind='purchase' AND actor_id=? AND counterparty_id=? AND created>=?`);
+  const cycleRows = db.prepare(`SELECT DISTINCT l1.actor_id AS a,l1.counterparty_id AS b,l2.counterparty_id AS c
+    FROM market_ledger l1
+    JOIN market_ledger l2 ON l2.actor_id=l1.counterparty_id
+    JOIN market_ledger l3 ON l3.actor_id=l2.counterparty_id AND l3.counterparty_id=l1.actor_id
+    WHERE l1.kind='purchase' AND l2.kind='purchase' AND l3.kind='purchase'
+      AND l1.actor_id=? AND l1.counterparty_id=?
+      AND l2.counterparty_id<>l1.actor_id AND l2.counterparty_id<>l1.counterparty_id
+      AND l1.created>=? AND l2.created>=? AND l3.created>=?
+      AND l1.created<=? AND l2.created<=? AND l3.created<=?
+    LIMIT 20`);
+  const hubStats = db.prepare(`SELECT COUNT(DISTINCT CASE WHEN actor_id=? THEN counterparty_id ELSE actor_id END) AS participants,
+    COUNT(*) AS operations FROM market_ledger
+    WHERE kind='purchase' AND (actor_id=? OR counterparty_id=?) AND created>=? AND created<=?`);
+
+  const insert = db.prepare(`INSERT OR IGNORE INTO market_risk_events
+    (kind,buyer_id,seller_id,listing_id,observed_count,window_start,occurred) VALUES(?,?,?,?,?,?,?)`);
+  return {
+    inspectPurchase({ listingId, buyerId, sellerId }) {
+      const t = now(), flags = [];
+      const pairWindow = Math.floor(t / 600_000) * 600_000;
+      const pairCount = recentPair.get(buyerId, sellerId, t - 600_000).n;
+      if (pairCount >= 8) {
+        insert.run("rapid_repeat_pair", buyerId, sellerId, listingId, pairCount, pairWindow, t);
+        flags.push({ kind: "rapid_repeat_pair", observedCount: pairCount });
+      }
+      const reciprocalWindow = Math.floor(t / 86_400_000) * 86_400_000;
+      const reverseCount = reversePair.get(sellerId, buyerId, t - 86_400_000).n;
+      if (reverseCount > 0) {
+        insert.run("reciprocal_trading", buyerId, sellerId, listingId, reverseCount, reciprocalWindow, t);
+        flags.push({ kind: "reciprocal_trading", observedCount: reverseCount });
+      }
+      const since = t - 86_400_000;
+      const cycles = cycleRows.all(buyerId,sellerId,since,since,since,t,t,t);
+      if (cycles.length) {
+        const participants = new Set();
+        for (const cycle of cycles) { participants.add(cycle.a); participants.add(cycle.b); participants.add(cycle.c); }
+        insert.run("group_trade_cycle", buyerId, sellerId, listingId, participants.size, reciprocalWindow, t);
+        flags.push({ kind: "group_trade_cycle", observedCount: participants.size });
+      }
+      // Señala una cuenta central con al menos cinco contrapartes distintas en 24 horas.
+      for (const hubId of new Set([buyerId, sellerId])) {
+        const hub = hubStats.get(hubId, hubId, hubId, t - 86_400_000, t);
+        if (hub.participants >= 5) {
+          insert.run("market_account_hub", hubId, 0, listingId, hub.participants, reciprocalWindow, t);
+          flags.push({ kind: "market_account_hub", observedCount: hub.participants, operations: hub.operations });
+        }
+      }
+      return flags;
+    },
+  };
+}
+
+
+/** Añade una nota administrativa append-only al expediente de un jugador. */
+export function addMarketInvestigationNote(db, playerId, note, now = Date.now()) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Se requiere una base SQLite");
+  if (!Number.isSafeInteger(playerId) || playerId <= 0) throw new TypeError("Id de jugador inválido");
+  const clean = typeof note === "string" ? note.trim() : "";
+  if (clean.length < 5 || clean.length > 500) throw new TypeError("La nota debe tener entre 5 y 500 caracteres");
+  if (!db.prepare("SELECT id FROM players WHERE id=?").get(playerId)) throw new Error("Jugador no encontrado");
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const result = db.prepare("INSERT INTO market_player_notes(player_id,note,created) VALUES(?,?,?)").run(playerId,clean,now);
+    db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(now,"market_player_note",playerId,clean);
+    db.exec("COMMIT");
+    return {ok:true,id:Number(result.lastInsertRowid),playerId,note:clean,created:now};
+  } catch(error) { try { db.exec("ROLLBACK"); } catch {} throw error; }
+}
+
+/** Registra una decisión de revisión; nunca ejecuta sanciones ni modifica el estado del jugador. */
+export function addMarketInvestigationDecision(db, playerId, decision, rationale, now = Date.now()) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Se requiere una base SQLite");
+  if (!Number.isSafeInteger(playerId) || playerId <= 0) throw new TypeError("Id de jugador inválido");
+  const allowed = new Set(["no_action","warning","temporary_restriction","further_review"]);
+  if (!allowed.has(decision)) throw new TypeError("Decisión inválida");
+  const clean = typeof rationale === "string" ? rationale.trim() : "";
+  if (clean.length < 10 || clean.length > 500) throw new TypeError("La justificación debe tener entre 10 y 500 caracteres");
+  if (!db.prepare("SELECT id FROM players WHERE id=?").get(playerId)) throw new Error("Jugador no encontrado");
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const result = db.prepare("INSERT INTO market_admin_decisions(player_id,decision,rationale,created) VALUES(?,?,?,?)").run(playerId,decision,clean,now);
+    db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(now,"market_investigation_decision",playerId,decision+": "+clean);
+    db.exec("COMMIT");
+    return {ok:true,id:Number(result.lastInsertRowid),playerId,decision,rationale:clean,created:now};
+  } catch(error) { try { db.exec("ROLLBACK"); } catch {} throw error; }
+}
+
+/** Devuelve decisiones recientes de todos los jugadores para el panel administrativo. */
+export function listMarketInvestigationDecisions(db, limit = 100) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Se requiere una base SQLite");
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 200) throw new TypeError("Límite inválido");
+  return db.prepare(`SELECT d.id,d.player_id,p.name player_name,d.decision,d.rationale,d.created
+    FROM market_admin_decisions d LEFT JOIN players p ON p.id=d.player_id
+    ORDER BY d.created DESC,d.id DESC LIMIT ?`).all(limit);
+}
+
+/** Ficha comercial de solo lectura para investigar un jugador. */
+export function marketPlayerInvestigation(db, playerId, now = Date.now()) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Se requiere una base SQLite");
+  if (!Number.isSafeInteger(playerId) || playerId <= 0) throw new TypeError("Id de jugador inválido");
+  const player=db.prepare("SELECT id,name,created,stake_t,banned,harv,mgr_balance FROM players WHERE id=?").get(playerId);
+  if(!player)return null;
+  const trade=db.prepare(`SELECT SUM(actor_id=?) purchases,SUM(counterparty_id=?) sales,
+    SUM(CASE WHEN actor_id=? THEN item_qty ELSE 0 END) itemsBought,
+    SUM(CASE WHEN counterparty_id=? THEN item_qty ELSE 0 END) itemsSold,
+    SUM(CASE WHEN actor_id=? THEN pay_qty ELSE 0 END) paid,
+    SUM(CASE WHEN counterparty_id=? THEN pay_qty-fee ELSE 0 END) received,
+    SUM(CASE WHEN counterparty_id=? THEN fee ELSE 0 END) fees
+    FROM market_ledger WHERE kind='purchase' AND (actor_id=? OR counterparty_id=?)`).get(playerId,playerId,playerId,playerId,playerId,playerId,playerId,playerId,playerId);
+  const transactions=db.prepare(`SELECT m.id,m.listing_id,m.actor_id,m.counterparty_id,m.item_type,m.item_id,m.item_qty,m.pay_type,m.pay_id,m.pay_qty,m.fee,m.created,b.name actor_name,s.name counterparty_name
+    FROM market_ledger m LEFT JOIN players b ON b.id=m.actor_id LEFT JOIN players s ON s.id=m.counterparty_id
+    WHERE m.kind='purchase' AND (m.actor_id=? OR m.counterparty_id=?) ORDER BY m.created DESC LIMIT 50`).all(playerId,playerId);
+  const listings=db.prepare("SELECT id,item_type,item_id,qty_total,qty_left,pay_type,pay_id,unit_price,status,created,expires,updated FROM market_listings WHERE seller_id=? ORDER BY created DESC LIMIT 30").all(playerId);
+  const reputation=db.prepare(`SELECT COUNT(*) reviews,ROUND(AVG(rating),2) average,
+    SUM(rating=1) oneStar,SUM(rating=2) twoStar,SUM(rating=3) threeStar,SUM(rating=4) fourStar,SUM(rating=5) fiveStar FROM market_reviews WHERE seller_id=?`).get(playerId);
+  const reviewsReceived=db.prepare("SELECT r.listing_id,r.reviewer_id,p.name reviewer_name,r.rating,r.created FROM market_reviews r LEFT JOIN players p ON p.id=r.reviewer_id WHERE r.seller_id=? ORDER BY r.created DESC LIMIT 30").all(playerId);
+  const reviewsGiven=db.prepare("SELECT r.listing_id,r.seller_id,p.name seller_name,r.rating,r.created FROM market_reviews r LEFT JOIN players p ON p.id=r.seller_id WHERE r.reviewer_id=? ORDER BY r.created DESC LIMIT 30").all(playerId);
+  const risks=db.prepare("SELECT id,kind,buyer_id,seller_id,listing_id,observed_count,occurred,status,review_note FROM market_risk_events WHERE buyer_id=? OR seller_id=? ORDER BY occurred DESC LIMIT 50").all(playerId,playerId);
+  const abuse=db.prepare("SELECT route,reason,occurred FROM market_abuse_events WHERE player_id=? ORDER BY occurred DESC LIMIT 30").all(playerId);
+  const notes=db.prepare("SELECT id,note,created FROM market_player_notes WHERE player_id=? ORDER BY created DESC,id DESC LIMIT 100").all(playerId);
+  const decisions=db.prepare("SELECT id,decision,rationale,created FROM market_admin_decisions WHERE player_id=? ORDER BY created DESC,id DESC LIMIT 100").all(playerId);
+  const restrictionHistory=db.prepare("SELECT action,expires_at,reason,occurred FROM market_restriction_log WHERE player_id=? ORDER BY occurred DESC LIMIT 100").all(playerId);
+  const restrictionSummary=db.prepare(`SELECT
+    SUM(CASE WHEN action='restricted' THEN 1 ELSE 0 END) applied,
+    SUM(CASE WHEN action='lifted' THEN 1 ELSE 0 END) lifted,
+    MAX(occurred) lastOccurred
+    FROM market_restriction_log WHERE player_id=?`).get(playerId);
+  const currentRestriction=getMarketRestriction(db,playerId,now);
+  return {player:{id:player.id,name:player.name,created:player.created,lastActivity:player.stake_t,suspended:!!player.banned,harv:Math.floor(player.harv),mgr:player.mgr_balance},
+    trade:{purchases:trade.purchases||0,sales:trade.sales||0,itemsBought:trade.itemsBought||0,itemsSold:trade.itemsSold||0,paid:trade.paid||0,received:trade.received||0,fees:trade.fees||0},
+    reputation:{...reputation,average:Number(reputation.average)||0},transactions,listings,reviewsReceived,reviewsGiven,risks,abuse,notes,decisions,
+    restrictions:{current:currentRestriction,summary:{applied:restrictionSummary.applied||0,lifted:restrictionSummary.lifted||0,lastOccurred:restrictionSummary.lastOccurred||0},history:restrictionHistory},
+    generatedAt:now};
+}
+
+
+
+// Restricciones temporales del mercado: siempre manuales, reversibles y separadas de la suspensión del juego.
+export function getMarketRestriction(db, playerId, now = Date.now()) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Se requiere una base SQLite");
+  if (!Number.isSafeInteger(playerId) || playerId <= 0) return null;
+  const row = db.prepare("SELECT player_id,expires_at,reason,created_at FROM market_restrictions WHERE player_id=? AND expires_at>?").get(playerId, now);
+  return row ? { ...row, remainingMs: Math.max(0, row.expires_at - now) } : null;
+}
+export function assertMarketNotRestricted(db, playerId, now = Date.now(), subject = "Tu cuenta") {
+  const restriction = getMarketRestriction(db, playerId, now);
+  if (restriction) { const error = new Error(subject + " tiene una restricción temporal del mercado. Podés seguir jugando y cancelar tus ofertas; vence " + new Date(restriction.expires_at).toLocaleString("es-AR")); error.status = 403; throw error; }
+  return true;
+}
+export function setMarketRestriction(db, { playerId, durationHours, reason }, now = Date.now()) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Se requiere una base SQLite");
+  const allowedHours = [1,6,12,24,72,168];
+  if (!Number.isSafeInteger(playerId) || playerId <= 0 || !allowedHours.includes(durationHours)) { const error = new Error("Jugador o duración inválidos"); error.status = 400; throw error; }
+  if (!db.prepare("SELECT id FROM players WHERE id=?").get(playerId)) { const error = new Error("Jugador no encontrado"); error.status = 404; throw error; }
+  const cleanReason = String(reason || "").trim().slice(0,500);
+  if (cleanReason.length < 10) { const error = new Error("Indicá un motivo de al menos 10 caracteres"); error.status = 400; throw error; }
+  const expiresAt = now + durationHours * HOUR;
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.prepare(`INSERT INTO market_restrictions(player_id,expires_at,reason,created_at,updated_at) VALUES(?,?,?,?,?)
+      ON CONFLICT(player_id) DO UPDATE SET expires_at=excluded.expires_at,reason=excluded.reason,updated_at=excluded.updated_at`)
+      .run(playerId,expiresAt,cleanReason,now,now);
+    db.prepare("INSERT INTO market_restriction_log(player_id,action,expires_at,reason,occurred) VALUES(?, 'restricted',?,?,?)").run(playerId,expiresAt,cleanReason,now);
+    db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(now,"market_restriction_set",playerId,`Restricción de mercado por ${durationHours} h: ${cleanReason}`);
+    db.exec("COMMIT");
+  } catch (error) { try { db.exec("ROLLBACK"); } catch {} throw error; }
+  return { ok:true, restriction:getMarketRestriction(db,playerId,now) };
+}
+export function clearMarketRestriction(db, playerId, now = Date.now()) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Se requiere una base SQLite");
+  if (!Number.isSafeInteger(playerId) || playerId <= 0) { const error = new Error("Jugador inválido"); error.status = 400; throw error; }
+  const current = db.prepare("SELECT expires_at,reason FROM market_restrictions WHERE player_id=? AND expires_at>?").get(playerId,now);
+  if (!current) return { ok:true, cleared:false };
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.prepare("UPDATE market_restrictions SET expires_at=?,updated_at=? WHERE player_id=?").run(now,now,playerId);
+    db.prepare("INSERT INTO market_restriction_log(player_id,action,expires_at,reason,occurred) VALUES(?, 'lifted',?,?,?)").run(playerId,current.expires_at,current.reason,now);
+    db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(now,"market_restriction_lifted",playerId,"Restricción de mercado levantada manualmente");
+    db.exec("COMMIT");
+  } catch (error) { try { db.exec("ROLLBACK"); } catch {} throw error; }
+  return { ok:true, cleared:true };
+}
+export function listMarketRestrictions(db, now = Date.now()) {
+  const active = db.prepare(`SELECT r.player_id,p.name,r.expires_at,r.reason,r.created_at FROM market_restrictions r LEFT JOIN players p ON p.id=r.player_id WHERE r.expires_at>? ORDER BY r.expires_at ASC LIMIT 100`).all(now);
+  const history = db.prepare(`SELECT l.player_id,p.name,l.action,l.expires_at,l.reason,l.occurred FROM market_restriction_log l LEFT JOIN players p ON p.id=l.player_id ORDER BY l.occurred DESC LIMIT 100`).all();
+  const summary = db.prepare(`SELECT l.player_id,MAX(p.name) name,
+    SUM(CASE WHEN l.action='restricted' THEN 1 ELSE 0 END) applied,
+    SUM(CASE WHEN l.action='lifted' THEN 1 ELSE 0 END) lifted,
+    MAX(l.occurred) last_occurred,
+    (SELECT x.reason FROM market_restriction_log x WHERE x.player_id=l.player_id AND x.action='restricted' ORDER BY x.occurred DESC LIMIT 1) last_reason,
+    CASE WHEN EXISTS(SELECT 1 FROM market_restrictions r WHERE r.player_id=l.player_id AND r.expires_at>?) THEN 1 ELSE 0 END active
+    FROM market_restriction_log l LEFT JOIN players p ON p.id=l.player_id
+    GROUP BY l.player_id ORDER BY last_occurred DESC LIMIT 100`).all(now);
+  return { active, history, summary };
+}
+
+const DEMO_RISK_BUYER = -91001, DEMO_RISK_SELLER = -91002;
+export function createDemoMarketRiskEvent(db, now = Date.now()) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Se requiere una base SQLite");
+  const existing = db.prepare("SELECT id FROM market_risk_events WHERE listing_id='DEMO-SYNTHETIC-RISK' LIMIT 1").get();
+  if (existing) return { ok: true, id: existing.id, existing: true };
+  const result = db.prepare(`INSERT INTO market_risk_events
+    (kind,buyer_id,seller_id,listing_id,observed_count,window_start,occurred,status,review_note,reviewed_at)
+    VALUES('rapid_repeat_pair',?,?, 'DEMO-SYNTHETIC-RISK',8,?,?,'open','',0)`)
+    .run(DEMO_RISK_BUYER, DEMO_RISK_SELLER, now, now);
+  return { ok: true, id: Number(result.lastInsertRowid), existing: false };
+}
+export function clearDemoMarketRiskEvents(db) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Se requiere una base SQLite");
+  const removed = db.prepare("DELETE FROM market_risk_events WHERE listing_id='DEMO-SYNTHETIC-RISK' AND buyer_id=? AND seller_id=?")
+    .run(DEMO_RISK_BUYER, DEMO_RISK_SELLER).changes;
+  return { ok: true, removed };
+}
+
+/**
+ * Ejecuta escenarios sintéticos contra SQLite en memoria. Nunca usa la DB del juego.
+ * No crea jugadores ni modifica inventarios, publicaciones o el ledger persistente.
+ */
+export function simulateMarketRiskScenarios(now = Date.now()) {
+  const scenarios = [
+    { id:"rapid_repeat_pair", label:"Compras repetidas", buyer:301, seller:402,
+      seed:(add)=>{ for(let i=0;i<8;i++) add("sim-repeat-"+i,301,402,now-(8-i)*1000); } },
+    { id:"reciprocal_trading", label:"Intercambio recíproco", buyer:301, seller:402,
+      seed:(add)=>add("sim-reverse",402,301,now-1000) },
+    { id:"group_trade_cycle", label:"Circuito entre tres cuentas", buyer:503, seller:501,
+      seed:(add)=>{ add("sim-cycle-ab",501,502,now-3000); add("sim-cycle-bc",502,503,now-2000); add("sim-cycle-ca",503,501,now-1000); } },
+    { id:"market_account_hub", label:"Cuenta central", buyer:700, seller:714,
+      seed:(add)=>{ for(let i=0;i<5;i++) add("sim-hub-"+i,700,710+i,now-5000+i*500); } },
+    { id:"normal_trade", label:"Comercio normal (control)", buyer:901, seller:902, seed:()=>{} },
+  ];
+  const results = [];
+  for (const scenario of scenarios) {
+    const simDb = openDb(":memory:");
+    try {
+      const add = (listing,buyer,seller,created) => simDb.prepare(`INSERT INTO market_ledger
+        (listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created)
+        VALUES(?,?,?,'purchase','seed',0,1,'harv',0,10,0,?)`).run(listing,buyer,seller,created);
+      scenario.seed(add);
+      const before = simDb.prepare("SELECT COUNT(*) AS n FROM market_ledger").get().n;
+      const monitor = createMarketRiskMonitor(simDb,()=>now);
+      const flags = monitor.inspectPurchase({listingId:"sim-trigger-"+scenario.id,buyerId:scenario.buyer,sellerId:scenario.seller});
+      const detected = flags.map(x=>x.kind);
+      const expected = scenario.id==="normal_trade" ? [] : [scenario.id];
+      results.push({
+        id:scenario.id,label:scenario.label,expected,detected,
+        syntheticOperations:before,
+        passed:expected.every(x=>detected.includes(x)) && detected.every(x=>expected.includes(x)),
+        nonBlocking:true,
+      });
+    } finally { simDb.close(); }
+  }
+  return {ok:true,isolated:true,storage:"sqlite-memory",scenarios:results,
+    passed:results.every(x=>x.passed),summary:{total:results.length,passed:results.filter(x=>x.passed).length,failed:results.filter(x=>!x.passed).length}};
+}
+
+export function reviewMarketRiskEvent(db, { id, status, note = "" }, now = Date.now()) {
+  if (!db || typeof db.prepare !== "function") throw new TypeError("Se requiere una base SQLite");
+  if (!Number.isSafeInteger(id) || id <= 0 || !["reviewed", "dismissed", "open"].includes(status)) {
+    const error = new Error("Datos de revisión inválidos"); error.status = 400; throw error;
+  }
+  const row = db.prepare("SELECT id FROM market_risk_events WHERE id=?").get(id);
+  if (!row) { const error = new Error("Alerta inexistente"); error.status = 404; throw error; }
+  const cleanNote = String(note || "").trim().slice(0, 500);
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.prepare("UPDATE market_risk_events SET status=?,review_note=?,reviewed_at=? WHERE id=?")
+      .run(status, cleanNote, status === "open" ? 0 : now, id);
+    db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)")
+      .run(now, "market_risk_review", null, `Alerta #${id}: ${status}${cleanNote ? " · " + cleanNote : ""}`);
+    db.exec("COMMIT");
+  } catch (error) {
+    try { db.exec("ROLLBACK"); } catch {}
+    throw error;
+  }
+  return { ok: true, id, status };
+}
+
+export function readJsonBody(req, maxBytes = 100 * 1024) {
+  const declared = req.headers?.["content-length"];
+  if (declared !== undefined && (!/^[0-9]+$/.test(String(declared)) || Number(declared) > maxBytes)) {
+    const error = new Error("El cuerpo de la solicitud supera el tamaño permitido");
+    error.status = 413;
+    req.resume?.();
+    return Promise.reject(error);
+  }
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0, settled = false;
+    const fail = (error) => {
+      if (settled) return;
+      settled = true;
+      req.resume?.();
+      reject(error);
+    };
+    req.on("data", chunk => {
+      if (settled) return;
+      const part = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      size += part.length;
+      if (size > maxBytes) {
+        const error = new Error("El cuerpo de la solicitud supera el tamaño permitido");
+        error.status = 413;
+        fail(error);
+        return;
+      }
+      chunks.push(part);
+    });
+    req.on("end", () => {
+      if (settled) return;
+      settled = true;
+      try {
+        const raw = Buffer.concat(chunks).toString("utf8");
+        resolve(raw ? JSON.parse(raw) : {});
+      } catch {
+        const error = new Error("JSON inválido");
+        error.status = 400;
+        reject(error);
+      }
+    });
+    req.on("error", error => fail(error));
+    req.on("aborted", () => {
+      const error = new Error("Solicitud interrumpida");
+      error.status = 400;
+      fail(error);
+    });
+  });
+}
+
 export function createServer(db = openDb(), game = createGame(db)) {
   const json = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
-  const readBody = (req) => new Promise((ok, no) => {
-    let s = ""; req.on("data", (c) => { s += c; if (s.length > 1e5) { no(new Error("grande")); req.destroy(); } });
-    req.on("end", () => { try { ok(s ? JSON.parse(s) : {}); } catch (e) { no(e); } });
-  });
+  const readBody = (req, maxBytes) => readJsonBody(req, maxBytes);
   const tickets = new Map(); // id jugador -> { tipo, plot, ts } del video que está viendo
+  const marketRateLimiter = createMarketRateLimiter(db);
   const auth = (req) => {
     const u = validarTelegram(req.headers["x-init-data"], CFG.botToken);
     if (u) return { id: u.id, name: u.first_name || "" };
@@ -1944,9 +2531,27 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (!user) return json(res, 401, { error: "No autorizado" });
         const { id, name } = user;
         const r = url.pathname.slice(5);
+        if (r.startsWith("mercado/")) {
+          const limit = marketRateLimiter.check(id, r);
+          if (!limit.allowed) {
+            res.setHeader("retry-after", String(limit.retryAfter));
+            return json(res, 429, { error: "Demasiadas solicitudes al mercado. Esperá un momento antes de volver a intentar.", retryAfter: limit.retryAfter });
+          }
+        }
         if (r === "estado") return json(res, 200, game.estado(id, name));
         if (req.method !== "POST") return json(res, 405, { error: "Método no permitido" });
-        const body = await readBody(req);
+        if (r.startsWith("mercado/") && String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase() !== "application/json") {
+          return json(res, 415, { error: "El mercado requiere Content-Type application/json" });
+        }
+        const body = await readBody(req, r.startsWith("mercado/") ? 16 * 1024 : 100 * 1024);
+        if (r.startsWith("mercado/") && (!body || typeof body !== "object" || Array.isArray(body))) {
+          return json(res, 400, { error: "El cuerpo del mercado debe ser un objeto JSON" });
+        }
+        if (r === "mercado/estado") { game.estado(id,name); return json(res,200,game.mercadoEstado(id)); }
+        if (r === "mercado/publicar") return json(res,200,game.mercadoPublicar(id,name,body));
+        if (r === "mercado/comprar") return json(res,200,game.mercadoComprar(id,name,body));
+        if (r === "mercado/cancelar") return json(res,200,game.mercadoCancelar(id,name,body));
+        if (r === "mercado/calificar") return json(res,200,game.mercadoCalificar(id,body));
         if (r === "ton/status") { game.estado(id, name); return json(res, 200, mgrSummary(db, id)); }
         if (r.startsWith("ton/") && r !== "ton/status" && !MGR.activo) throw badReq("El Mini Token MGR todavía no está disponible");
         if (r === "ton/wallet") {
@@ -2154,6 +2759,90 @@ export function createServer(db = openDb(), game = createGame(db)) {
         const pid = () => { const n = Number(url.searchParams.get("id")); if (!Number.isSafeInteger(n) || n <= 0) throw badReq("Id inválido"); return n; };
         if (req.method === "GET" && url.pathname === "/admin/stats") return json(res, 200, game.adminStats());
         if (req.method === "GET" && url.pathname === "/admin/jugadores") return json(res, 200, game.adminJugadores(url.searchParams.get("q") || ""));
+        if (req.method === "GET" && url.pathname === "/admin/mercado") return json(res, 200, game.adminMercado());
+        if (req.method === "GET" && url.pathname === "/admin/mercado/abuso") {
+          const events = db.prepare("SELECT player_id,route,reason,occurred FROM market_abuse_events ORDER BY occurred DESC LIMIT 100").all();
+          const totals = db.prepare("SELECT COUNT(*) AS total,COUNT(DISTINCT player_id) AS players FROM market_abuse_events WHERE occurred>=?").get(Date.now() - 30 * 24 * 60 * 60_000);
+          return json(res, 200, { events, totals, retentionDays: 30 });
+        }
+        if (req.method === "GET" && url.pathname === "/admin/mercado/decisiones") {
+          return json(res,200,{decisions:listMarketInvestigationDecisions(db,100)});
+        }
+        if (req.method === "POST" && url.pathname === "/admin/mercado/jugador/decision") {
+          const body=await readBody(req,2048);
+          if(!body || typeof body!=="object" || Array.isArray(body))throw badReq("Cuerpo inválido");
+          if(!Number.isSafeInteger(body.playerId) || body.playerId<=0)throw badReq("Id de jugador inválido");
+          const result=addMarketInvestigationDecision(db,body.playerId,body.decision,body.rationale);
+          return json(res,201,result);
+        }
+        if (req.method === "POST" && url.pathname === "/admin/mercado/jugador/nota") {
+          const body=await readBody(req,2048);
+          if(!body || typeof body!=="object" || Array.isArray(body))throw badReq("Cuerpo inválido");
+          if(!Number.isSafeInteger(body.playerId) || body.playerId<=0)throw badReq("Id de jugador inválido");
+          const note=addMarketInvestigationNote(db,body.playerId,body.note);
+          return json(res,201,note);
+        }
+        if (req.method === "GET" && url.pathname === "/admin/mercado/jugador") {
+          const raw=url.searchParams.get("id")||"";
+          if(!/^[1-9][0-9]{0,14}$/.test(raw))throw badReq("Id de jugador inválido");
+          const result=marketPlayerInvestigation(db,Number(raw));
+          return result?json(res,200,result):json(res,404,{error:"Jugador no encontrado"});
+        }
+        if (url.pathname === "/admin/mercado/riesgo/demo") {
+          if (!CFG.dev) return json(res, 404, { error: "No existe" });
+          if (req.method === "POST") return json(res, 200, createDemoMarketRiskEvent(db));
+          if (req.method === "DELETE") return json(res, 200, clearDemoMarketRiskEvents(db));
+          return json(res, 405, { error: "Método no permitido" });
+        }
+        if (url.pathname === "/admin/mercado/riesgo/simular") {
+          if (!CFG.dev) return json(res, 404, { error: "No existe" });
+          if (req.method !== "POST") return json(res, 405, { error: "Método no permitido" });
+          return json(res, 200, simulateMarketRiskScenarios());
+        }
+        if (req.method === "GET" && url.pathname === "/admin/mercado/riesgo") {
+          const events = db.prepare(`SELECT r.*,b.name buyer_name,s.name seller_name FROM market_risk_events r
+            LEFT JOIN players b ON b.id=r.buyer_id LEFT JOIN players s ON s.id=r.seller_id
+            ORDER BY CASE r.status WHEN 'open' THEN 0 ELSE 1 END, r.occurred DESC LIMIT 100`).all();
+          const totals = db.prepare("SELECT kind,COUNT(*) AS total,COUNT(DISTINCT buyer_id || ':' || seller_id) AS pairs FROM market_risk_events WHERE occurred>=? GROUP BY kind ORDER BY total DESC").all(Date.now() - 30 * 24 * 60 * 60_000);
+          const recent = db.prepare(`SELECT listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created
+            FROM market_ledger WHERE kind='purchase' AND ((actor_id=? AND counterparty_id=?) OR (actor_id=? AND counterparty_id=?))
+            ORDER BY created DESC LIMIT 20`);
+          const cycleRows = db.prepare(`SELECT DISTINCT l1.actor_id AS a,l1.counterparty_id AS b,l2.counterparty_id AS c
+            FROM market_ledger l1 JOIN market_ledger l2 ON l2.actor_id=l1.counterparty_id
+            JOIN market_ledger l3 ON l3.actor_id=l2.counterparty_id AND l3.counterparty_id=l1.actor_id
+            WHERE l1.kind='purchase' AND l2.kind='purchase' AND l3.kind='purchase'
+              AND l1.actor_id=? AND l1.counterparty_id=? AND l2.counterparty_id<>l1.actor_id
+              AND l2.counterparty_id<>l1.counterparty_id AND l1.created>=? AND l2.created>=? AND l3.created>=?
+              AND l1.created<=? AND l2.created<=? AND l3.created<=? LIMIT 20`);
+          const hubParticipants = db.prepare(`SELECT DISTINCT CASE WHEN actor_id=? THEN counterparty_id ELSE actor_id END AS player_id
+            FROM market_ledger WHERE kind='purchase' AND (actor_id=? OR counterparty_id=?) AND created>=? AND created<=? ORDER BY player_id LIMIT 100`);
+          const hubRelated = db.prepare(`SELECT listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created
+            FROM market_ledger WHERE kind='purchase' AND (actor_id=? OR counterparty_id=?) AND created>=? AND created<=? ORDER BY created DESC LIMIT 20`);
+          return json(res, 200, { demoEnabled: CFG.dev, events: events.map(e=>{
+            const isHub = e.kind==="market_account_hub";
+            const clusterIds = isHub
+              ? hubParticipants.all(e.buyer_id,e.buyer_id,e.buyer_id,e.occurred-86_400_000,e.occurred).map(x=>x.player_id)
+              : e.kind==="group_trade_cycle" ? [...new Set(cycleRows.all(e.buyer_id,e.seller_id,e.occurred-86_400_000,e.occurred-86_400_000,e.occurred-86_400_000,e.occurred,e.occurred,e.occurred).flatMap(x=>[x.a,x.b,x.c]))] : [];
+            const related = isHub
+              ? hubRelated.all(e.buyer_id,e.buyer_id,e.occurred-86_400_000,e.occurred)
+              : recent.all(e.buyer_id,e.seller_id,e.seller_id,e.buyer_id);
+            return {...e, clusterIds, related};
+          }), totals, reviewOnly: true, windowDays: 30 });
+        }
+        if (req.method === "POST" && url.pathname === "/admin/mercado/riesgo/revisar") {
+          const b = await readBody(req);
+          const result = reviewMarketRiskEvent(db, { id: Number(b.id), status: String(b.status || ""), note: b.note }, Date.now());
+          return json(res, 200, result);
+        }
+        if (req.method === "GET" && url.pathname === "/admin/mercado/restricciones") return json(res,200,listMarketRestrictions(db,Date.now()));
+        if (req.method === "POST" && url.pathname === "/admin/mercado/restringir") {
+          const b=await readBody(req);
+          return json(res,200,setMarketRestriction(db,{playerId:Number(b.playerId),durationHours:Number(b.durationHours),reason:b.reason},Date.now()));
+        }
+        if (req.method === "POST" && url.pathname === "/admin/mercado/restriccion/levantar") {
+          const b=await readBody(req);
+          return json(res,200,clearMarketRestriction(db,Number(b.playerId),Date.now()));
+        }
         if (req.method === "GET" && url.pathname === "/admin/jugador") { const j = game.adminJugador(pid()); return j ? json(res, 200, j) : json(res, 404, { error: "No existe" }); }
         if (req.method === "GET" && url.pathname === "/admin/registro") return json(res, 200, game.adminRegistro());
         if (req.method === "GET" && url.pathname === "/admin/eventos") return json(res, 200, game.adminEventos());

@@ -120,3 +120,12 @@ Si el video de un proveedor no está disponible, el juego prueba con el otro aut
 ## Mini Token MGR (deshabilitado)
 
 - La pestaña MGR se ve (saldo, wallet, conversión, retiros) pero está deshabilitada con el cartel "Próximamente". El servidor rechaza wallet, conversión y retiros mientras `MGR.activo` sea `false` (arriba en `server.js`). Para habilitarla poné `MGR.activo = true`.
+
+## Ayuda
+
+- El botón ❓ (arriba a la derecha, junto a las monedas) abre una lista de funciones con buscador. Cada una tiene un botón "Ir ›" que abre la pantalla y la pestaña correctas, se desplaza hasta el lugar y lo hace parpadear unos segundos. La lista está en `AYUDA` (`public/index.html`): para sumar una función hay que agregar una fila con su ícono, título, descripción, pantalla y selector.
+
+## Mercado entre jugadores (deshabilitado)
+
+- La pestaña Mercado se ve pero está deshabilitada con el cartel "Próximamente". El servidor rechaza publicar, comprar, cancelar y calificar mientras `MERCADO.activo` sea `false` (arriba en `server.js`). Para abrirlo poné `MERCADO.activo = true`.
+- Las pruebas del mercado lo habilitan por su cuenta; `test.js` verifica que venga apagado.
