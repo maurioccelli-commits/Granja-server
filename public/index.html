@@ -239,7 +239,8 @@ body.v-farm{padding-bottom:calc(200px + env(safe-area-inset-bottom))}
 /* ---- corral ---- */
 body.v-ani,body.v-farmer{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 /* Accesos principales en una sola fila. */
-.tabs{grid-template-columns:repeat(6,minmax(0,1fr))}
+.tabs{grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-flow:row;overflow:hidden}
+.tab{font-size:clamp(8px,2.65vw,10.5px);padding:8px 1px 7px;min-height:52px}
 .tab{font-size:10.5px}
 #evBar:empty{display:none}
 #evBar{padding:0 12px;position:relative;z-index:4}
