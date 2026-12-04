@@ -2153,9 +2153,18 @@ export function marketPlayerInvestigation(db, playerId, now = Date.now()) {
   const reviewsGiven=db.prepare("SELECT r.listing_id,r.seller_id,p.name seller_name,r.rating,r.created FROM market_reviews r LEFT JOIN players p ON p.id=r.seller_id WHERE r.reviewer_id=? ORDER BY r.created DESC LIMIT 30").all(playerId);
   const risks=db.prepare("SELECT id,kind,buyer_id,seller_id,listing_id,observed_count,occurred,status,review_note FROM market_risk_events WHERE buyer_id=? OR seller_id=? ORDER BY occurred DESC LIMIT 50").all(playerId,playerId);
   const abuse=db.prepare("SELECT route,reason,occurred FROM market_abuse_events WHERE player_id=? ORDER BY occurred DESC LIMIT 30").all(playerId);
+  const restrictionHistory=db.prepare("SELECT action,expires_at,reason,occurred FROM market_restriction_log WHERE player_id=? ORDER BY occurred DESC LIMIT 100").all(playerId);
+  const restrictionSummary=db.prepare(`SELECT
+    SUM(CASE WHEN action='restricted' THEN 1 ELSE 0 END) applied,
+    SUM(CASE WHEN action='lifted' THEN 1 ELSE 0 END) lifted,
+    MAX(occurred) lastOccurred
+    FROM market_restriction_log WHERE player_id=?`).get(playerId);
+  const currentRestriction=getMarketRestriction(db,playerId,now);
   return {player:{id:player.id,name:player.name,created:player.created,lastActivity:player.stake_t,suspended:!!player.banned,harv:Math.floor(player.harv),mgr:player.mgr_balance},
     trade:{purchases:trade.purchases||0,sales:trade.sales||0,itemsBought:trade.itemsBought||0,itemsSold:trade.itemsSold||0,paid:trade.paid||0,received:trade.received||0,fees:trade.fees||0},
-    reputation:{...reputation,average:Number(reputation.average)||0},transactions,listings,reviewsReceived,reviewsGiven,risks,abuse,generatedAt:now};
+    reputation:{...reputation,average:Number(reputation.average)||0},transactions,listings,reviewsReceived,reviewsGiven,risks,abuse,
+    restrictions:{current:currentRestriction,summary:{applied:restrictionSummary.applied||0,lifted:restrictionSummary.lifted||0,lastOccurred:restrictionSummary.lastOccurred||0},history:restrictionHistory},
+    generatedAt:now};
 }
 
 
