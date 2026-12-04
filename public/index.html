@@ -453,6 +453,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 <!-- ============ PANTALLA: GRANJA ============ -->
 <main id="viewFarm">
   <div class="wx" id="wxBar"></div>
+  <div id="levelPanel" class="box" style="margin:8px 0;padding:12px 14px"></div>
   <h2>¿Qué querés sembrar?</h2>
   <div class="crops" id="crops"></div>
 
@@ -1372,23 +1373,28 @@ function renderStock() {
 }
 
 /* ---- dibujo: granja ---- */
+const cropUnlocked = (id) => id <= (S.level?.unlockedCrop ?? 1);
 function renderCrops(boxId, selected, onPick, info) {
   const box = $(boxId);
   if (box.children.length !== S.crops.length) {
     box.innerHTML = "";
     S.crops.forEach((c) => {
       const b = document.createElement("button"); b.className = "crop"; b.dataset.id = c.id;
-      b.onclick = () => { buzz("light"); onPick(c.id); };
+      b.onclick = () => { if (!cropUnlocked(c.id)) return toast(`🔒 Desbloqueá ${c.name} en nivel ${Math.max(1,c.id)}`, true); buzz("light"); onPick(c.id); };
       box.appendChild(b);
     });
   }
   [...box.children].forEach((b, i) => {
-    const c = S.crops[i]; b.classList.toggle("sel", i === selected);
-    b.innerHTML = `<div class="e">${ART(i, 3, false)}</div><div class="n">${c.name}</div><div class="i">${info(c)}</div>`;
+    const c = S.crops[i], unlocked = cropUnlocked(i); b.classList.toggle("sel", i === selected); b.classList.toggle("lock", !unlocked); b.disabled = !unlocked;
+    b.innerHTML = `<div class="e">${unlocked ? ART(i, 3, false) : "🔒"}</div><div class="n">${c.name}</div><div class="i">${unlocked ? info(c) : `Nivel ${Math.max(1,i)} para desbloquear`}</div>`;
   });
 }
 function renderFarm() {
   const a = S.ads, now = Date.now() + offset;
+  const L = S.level || { nivel: 1, xp: 0, xpNivel: 0, xpSiguiente: 50, maximo: 100, unlockedCrop: 1 };
+  const need = Math.max(1, L.xpSiguiente - L.xpNivel), progress = L.nivel >= L.maximo ? 100 : Math.max(0, Math.min(100, (L.xp - L.xpNivel) / need * 100));
+  const nextCrop = L.unlockedCrop >= 24 ? "todos desbloqueados" : S.crops[L.unlockedCrop + 1]?.name || "—";
+  $("levelPanel").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>⭐ Nivel de granjero ${L.nivel}</b><small style="color:var(--muted)">${num(L.xp)} XP</small></div><div style="height:8px;background:#0005;border-radius:9px;overflow:hidden;margin:8px 0 5px"><div style="height:100%;width:${progress}%;background:var(--gold);border-radius:9px"></div></div><small style="color:var(--muted)">${L.nivel >= L.maximo ? "Nivel máximo alcanzado" : `${num(L.xpSiguiente - L.xp)} XP para nivel ${L.nivel + 1}`} · Próximo cultivo: ${nextCrop}</small>`;
   { const mx = S.plots.length >= S.rules.maxPlots; $("bPlot2").textContent = mx ? "Máximo" : `＋ Parcela · ${num(S.rules.plotBaseCost * S.plots.length)} 🌾`; $("bPlot2").classList.toggle("off", mx); }
   $("plotsTitle").textContent = `Tu granja · ${S.plots.length}/${S.rules.maxPlots}`;
   const mo = a.monetag;   // Monetag tiene sus propios límites
@@ -1470,7 +1476,7 @@ function renderShop() {
     S.crops.forEach((c) => {
       const d = document.createElement("div"); d.className = "shopitem"; d.id = "si" + c.id;
       d.innerHTML = `<div class="si-e">${ART(c.id, 3, false)}</div>
-        <div class="si-m"><b>${c.name}</b><small class="a"></small><small class="sinfo"></small></div>
+        <div class="si-m"><b>${c.name}</b><small class="a"></small><small class="sinfo"></small><small class="locknote" hidden></small></div>
         <div class="si-q"><div class="qrow"><button class="qm">−</button><input class="qi" type="number" inputmode="numeric" min="1" max="1000" step="1" placeholder="Cantidad"><button class="qp">+</button><button class="qx">Máx</button></div>
           <div class="qtot"></div>
           <div class="qbuy"><button class="b1"></button><button class="star"></button></div></div>`;
@@ -1485,9 +1491,12 @@ function renderShop() {
     });
   }
   S.crops.forEach((c) => {
-    const d = $("si" + c.id);
+    const d = $("si" + c.id), unlocked = cropUnlocked(c.id);
+    d.querySelector(".si-q").hidden = !unlocked; d.querySelector(".locknote").hidden = unlocked;
+    d.querySelector(".locknote").textContent = unlocked ? "" : `🔒 Se desbloquea en nivel ${Math.max(1,c.id)}`;
     const n = own(c.id); d.querySelector(".a").textContent = `Tenés ${n} semilla${n === 1 ? "" : "s"}`;
-    { const ds = MD().sdisc; d.querySelector(".sinfo").innerHTML = `Semilla ${ds > 0 ? `<s>🌾${num(c.price)}</s> ` : ""}🌾${num(sCost(c, 1))}${ds > 0 ? ` <b style="color:#ffd84a">-${Math.round(ds * 100)}%</b>` : ""} · paga 🌾${was(c.reward, rw(c))} en ${hrsT(c)}`; }
+    { const ds = MD().sdisc; d.querySelector(".sinfo").innerHTML = unlocked ? `Semilla ${ds > 0 ? `<s>🌾${num(c.price)}</s> ` : ""}🌾${num(sCost(c, 1))}${ds > 0 ? ` <b style="color:#ffd84a">-${Math.round(ds * 100)}%</b>` : ""} · paga 🌾${was(c.reward, rw(c))} en ${hrsT(c)}` : "Cultivo bloqueado por nivel"; }
+    if (!unlocked) return;
     const q = qtyOf(c.id), tot = q > 0 ? sCost(c, q) : 0, st = q > 0 ? starsDe(c, q) : 0;
     d.querySelector(".qtot").innerHTML = q > 0 ? `${q} semilla${q === 1 ? "" : "s"} · total <b>🌾${num(tot)}</b> o <b>${num(st)} ⭐</b>` : `Elegí cuántas querés (precio por semilla: 🌾${num(sCost(c, 1))} o ${num(starsDe(c, 1))} ⭐)`;
     const b1 = d.querySelector(".b1"), bs = d.querySelector(".star");

@@ -72,6 +72,17 @@ export const CROPS = NAMES.map((name, i) => ({
   rate: BASE_RATE + RATE_STEP * i,     // fracción por hora que rinde cada semilla stakeada, pagada en semillas de la misma planta
   starsPack: Math.round(CFG.starsPrice * PRICES[i] / PRICES[0]), // Stars por un pack: mismo valor por ⭐ en todas las plantas
 }));
+export const XP_POR_COSECHA = 10;
+export const NIVEL_MAXIMO_GRANJERO = 100;
+export const xpParaNivel = (nivel) => {
+  const n = Math.max(0, Math.min(NIVEL_MAXIMO_GRANJERO - 1, Math.floor(nivel) - 1));
+  return 50 * n + 5 * n * (n - 1);
+};
+export const nivelPorXP = (xp) => {
+  let nivel = 1;
+  while (nivel < NIVEL_MAXIMO_GRANJERO && xp >= xpParaNivel(nivel + 1)) nivel++;
+  return nivel;
+};
 export const RULES = {
   weather: true, orders: { count: 100, bonus: 1.1, maxItems: 3, minV: 40, maxV: 220 }, dryH: 6, neglectH: 12, sickDieH: 72, maxPlots: 25, plotBaseCost: 500, packSize: 10, startSeeds: Number(ENV.START_SEEDS || 10), startPlots: 3, accelHours: 1,
   sick: { plotChance: 0.15, animalH: 72 },             // enfermedad: 15% de los cultivos se enferman a mitad de crecer; los animales, en promedio cada 72 h de producción
@@ -775,7 +786,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     return T;
   };
   // Lo que hace el granjero también cuenta para las misiones de HOY (solo si ocurrió hoy: lo de días pasados no suma)
-  const trackF = (p, k) => { if (dayOf(now()) === p.extra.d) track(p, k); };
+  const trackF = (p, k) => { if (dayOf(now()) === p.extra.d) track(p, k); else if (LC[k]) { const lc = p.extra.lc || (p.extra.lc = {}); lc[LC[k]] = (lc[LC[k]] || 0) + 1; } };
   const fmTrabajar = (p, f) => {
     const t = now(); let hecho = false;
     p.plots.forEach((s, i) => {
@@ -783,7 +794,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (s && s.en && f.on.cu !== 0 && (p.extra.rm || 0) >= 1) { p.extra.rm -= 1; delete s.en; s.sa = t; f.cnt.cu = (f.cnt.cu || 0) + 1; hecho = true; } // curar con remedios del jugador
       if (s && s.rem <= 0 && f.on.co) { // cosechar
         const gan = pago(s);
-        p.harv += gan; p.plots[i] = null; weekAdd(p, gan); trackF(p, "cosechar"); f.cnt.co++; hecho = true;
+        p.harv += gan; p.plots[i] = null; weekAdd(p, gan); trackF(p, "cosechar"); sumarXP(p, XP_POR_COSECHA); f.cnt.co++; hecho = true;
       }
       const sc = !p.plots[i] && f.on.pl ? fmSemilla(f) : -1;
       if (sc >= 0) { // sembrar con las semillas del granjero (la elegida o, si no queda, cualquier otra)
@@ -813,6 +824,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     return hecho;
   };
   const granjeroTrabaja = (p) => {
+    nivelGranjero(p);
     const f = p.extra.fm; if (!f || !f.until) return;
     const fin = Math.min(nowReal(), f.until);
     if (!(fin > f.lt)) return;
@@ -960,7 +972,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     const a = adState(p.id), am = adState(p.id, "monetag");
     const la = lastAd.get(p.id);
     return {
-      harv: Math.floor(p.harv), now: now(), rules: RULES, crops: CROPS, plots: p.plots.map((s, i) => s && { c: s.c, rem: s.rem, tot: s.tot || 0, x: !!s.x, en: !!s.en, sk: s.sk || 0, dead: !!s.dead, die: s.rem > 0 && !s.dead ? Math.max(aguaHasta(p, i), s.sa || 0) + RULES.dryH * HOUR : 0 }), water: p.plots.map((_, i) => aguaHasta(p, i)),
+      harv: Math.floor(p.harv), now: now(), rules: RULES, crops: CROPS, level: nivelGranjero(p), plots: p.plots.map((s, i) => s && { c: s.c, rem: s.rem, tot: s.tot || 0, x: !!s.x, en: !!s.en, sk: s.sk || 0, dead: !!s.dead, die: s.rem > 0 && !s.dead ? Math.max(aguaHasta(p, i), s.sa || 0) + RULES.dryH * HOUR : 0 }), water: p.plots.map((_, i) => aguaHasta(p, i)),
       seeds: p.seeds.map((x) => Math.floor(x + 1e-9)), seedsF: p.seeds.map(r4),
       stakes: p.stakes, earned: p.earned.map(r4), stakeT: p.stake_t, collects: p.collects, stakeCd: CFG.stakeCooldownH * HOUR,
       animals: p.animals.map((a) => ({ n: a.n, fu: a.fu, pt: a.pt, st: r4(a.st), wa: a.wa || 0, sick: enfermos(a), die: (a.an || []).filter((r) => r.en).reduce((m, r) => Math.min(m, r.en + RULES.sickDieH * HOUR), Infinity) === Infinity ? 0 : (a.an || []).filter((r) => r.en).reduce((m, r) => Math.min(m, r.en + RULES.sickDieH * HOUR), Infinity), dbl: (a.an || []).filter((r) => r.dx && r.dx > now() && !r.en).length, an: (a.an || []).map((r) => ({ en: r.en || 0, dx: r.dx && r.dx > now() ? r.dx : 0, lv: r.lv || 0, nm: r.nm || "" })) })), stock: p.animals.map((_, i) => Math.floor(((p.extra.pr || [])[i] || 0) + 1e-9)), remedios: p.extra.rm || 0, referidos: refView(p), animalDefs: ANIMALS.map((d) => (d.lv ? { ...d, lvCost: [1, 2, 3, 4].map((n) => costoNivel(d, n)) } : d)), niveles: NIVELES, lvPct: LV_PCT, maxFeedH: MAX_FEED_H,
@@ -993,6 +1005,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     db.exec("BEGIN IMMEDIATE");
     try {
       const p = ensure(id, name);
+      nivelGranjero(p);
       if (p.banned && !admin) fail("Tu cuenta está suspendida");
       if (name && name !== p.name && !admin) p.name = name;
       granjeroTrabaja(p); accrue(p); roll(p); fmLimpiar(p); fn(p); pedidosSemana(p); refCheck(p); p.extra.nl = now(); put(p); db.exec("COMMIT"); return view(p); }
@@ -1011,8 +1024,23 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     else fail("Recurso no permitido");
   };
   const crop = (c) => { if (!Number.isInteger(c) || c < 0 || c >= N) fail("Planta inválida"); return CROPS[c]; };
+  const nivelGranjero = (p) => {
+    if (!Number.isFinite(p.extra.gxp)) {
+      const legacyMax = Math.max(0, ...p.seeds.map((q,i)=>q>0?i:0), ...p.stakes.map((q,i)=>q>0?i:0), ...p.earned.map((q,i)=>q>0?i:0), ...p.plots.map(s=>s?s.c:0), ...((p.extra.fm?.sd||[]).map((q,i)=>q>0?i:0)));
+      const cosechasPrevias = Math.max(0, Number(p.extra.lc?.h || 0));
+      p.extra.gxp = cosechasPrevias * XP_POR_COSECHA;
+      p.extra.gmax = legacyMax;
+    }
+    const xp = Math.max(0, Math.floor(Number(p.extra.gxp) || 0));
+    const nivel = nivelPorXP(xp);
+    const unlockedCrop = Math.max(1, nivel, Math.floor(Number(p.extra.gmax) || 0));
+    return { nivel, xp, xpNivel: xpParaNivel(nivel), xpSiguiente: nivel >= NIVEL_MAXIMO_GRANJERO ? xpParaNivel(NIVEL_MAXIMO_GRANJERO) : xpParaNivel(nivel + 1), maximo: NIVEL_MAXIMO_GRANJERO, unlockedCrop };
+  };
+  const cropDesbloqueado = (p,c) => c <= nivelGranjero(p).unlockedCrop;
+  const sumarXP = (p,n) => { nivelGranjero(p); p.extra.gxp = Math.min(xpParaNivel(NIVEL_MAXIMO_GRANJERO), p.extra.gxp + n); };
   return {
     estado: (id, name) => act(id, name, () => {}),
+    puedeComprarSemilla: (id,c) => { if (!Number.isInteger(c) || c<0 || c>=N) return false; const p=get(id); return p ? cropDesbloqueado(p,c) : c<=1; },
     // ---- Mercado entre jugadores: solo cosecha, semillas y productos animales; MGR/TON no participan ----
     mercadoEstado: (id) => {
       const t=now(); db.exec("BEGIN IMMEDIATE");
@@ -1084,6 +1112,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         if(!l)fail("La oferta ya no está disponible");if(l.seller_id===id)fail("No podés comprar tu propia oferta");if(qty>l.qty_left)fail("La cantidad disponible cambió. Actualizá el mercado");
         assertMarketNotRestricted(db,l.seller_id,now(),"El vendedor");
         const buyer=ensure(id,name),seller=get(l.seller_id);if(!seller)fail("El vendedor ya no existe");if(buyer.banned||seller.banned)fail("Una de las cuentas no puede operar en el mercado");
+        if(l.item_type==="seed"&&!cropDesbloqueado(buyer,l.item_id))fail(`Desbloqueás ${CROPS[l.item_id].name} al alcanzar el nivel ${Math.max(1,l.item_id)}`);
         for(const p of [buyer,seller]){granjeroTrabaja(p);accrue(p);roll(p);fmLimpiar(p);pedidosSemana(p);}
         const total=qty*l.unit_price;if(!Number.isSafeInteger(total)||total>1e12)fail("El total de la compra supera el límite");
         marketTake(buyer,l.pay_type,l.pay_id,total);marketGive(buyer,l.item_type,l.item_id,qty);
@@ -1171,6 +1200,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     }); return { ...v, premio }; },
     sembrar: (id, name, { plot, crop: c }) => act(id, name, (p) => {
       const cr = crop(c);
+      if (!cropDesbloqueado(p,c)) fail(`Desbloqueás ${cr.name} al alcanzar el nivel ${Math.max(1,c)}`);
       if (!Number.isInteger(plot) || plot < 0 || plot >= p.plots.length) fail("Parcela inválida");
       if (p.plots[plot]) fail("La parcela está ocupada");
       if (p.seeds[c] < 1 - 1e-9) fail(`No tenés semillas de ${cr.name}`);
@@ -1188,7 +1218,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (s.en) fail("Está enferma: aplicale un remedio para que siga creciendo");
       if (s.rem > 0) fail(aguaHasta(p, plot) <= now() ? "Le falta agua para seguir creciendo" : "Todavía no está listo");
       const gan = pago(s);
-      p.harv += gan; p.plots[plot] = null; track(p, "cosechar"); weekAdd(p, gan);
+      p.harv += gan; p.plots[plot] = null; track(p, "cosechar"); sumarXP(p, XP_POR_COSECHA); weekAdd(p, gan);
     }),
     parcela: (id, name) => act(id, name, (p) => {
       if (p.plots.length >= RULES.maxPlots) fail("Máximo de parcelas");
@@ -1199,6 +1229,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     // Tienda: semillas de una planta pagadas con 🌾
     comprarSemilla: (id, name, { crop: c, qty }) => act(id, name, (p) => {
       const cr = crop(c);
+      if (!cropDesbloqueado(p,c)) fail(`Desbloqueás ${cr.name} al alcanzar el nivel ${Math.max(1,c)}`);
       if (!Number.isInteger(qty) || qty < 1 || qty > 1000) fail("Cantidad inválida");
       const costo = Math.ceil(cr.price * qty * (1 - mods().sdisc) - 1e-9);
       if (p.harv < costo) fail(`Necesitás ${costo} 🌾 para ${qty} semilla${qty > 1 ? "s" : ""} de ${cr.name}`);
@@ -1207,6 +1238,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     // Staking con semillas, de a 1: stakeás semillas de una planta y ganás semillas de ESA planta
     stake: (id, name, { crop: c, qty }) => act(id, name, (p) => {
       const cr = crop(c);
+      if (!cropDesbloqueado(p,c)) fail(`Desbloqueás ${cr.name} al alcanzar el nivel ${Math.max(1,c)}`);
       if (!Number.isInteger(qty) || qty < 1) fail("Cantidad inválida");
       if (p.seeds[c] < qty - 1e-9) fail(`No tenés ${qty} semilla${qty > 1 ? "s" : ""} de ${cr.name}`);
       p.seeds[c] = Math.max(0, p.seeds[c] - qty); p.stakes[c] += qty; track(p, "stakear");
@@ -1238,13 +1270,13 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (!q) fail("Misión inválida");
       if (q.cl) fail("Ya cobraste esta misión");
       if (q.prog < q.goal) fail("Todavía no completaste esta misión");
-      q.cl = true; dar(p, QUEST_REWARD);
+      q.cl = true; dar(p, QUEST_REWARD); sumarXP(p, 10);
     }),
     cobrarBonus: (id, name) => act(id, name, (p) => {
       const q = p.extra.q || [];
       if (p.extra.bc) fail("Ya cobraste el bonus de hoy");
       if (!q.length || !q.every((x) => x.cl)) fail("Cobrá primero todas las misiones");
-      p.extra.bc = true; dar(p, QUEST_BONUS);
+      p.extra.bc = true; dar(p, QUEST_BONUS); sumarXP(p, 10);
     }),
     cobrarRacha: (id, name) => act(id, name, (p) => {
       const d = dayOf(now());
@@ -1322,13 +1354,14 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     }),
     granjeroConfig: (id, name, { crop: c, on }) => act(id, name, (p) => {
       const f = p.extra.fm || (p.extra.fm = fmNuevo(now()));
-      if (c !== undefined) { crop(c); f.crop = c; }
+      if (c !== undefined) { crop(c); if (!cropDesbloqueado(p,c)) fail(`Desbloqueás ${CROPS[c].name} al alcanzar el nivel ${Math.max(1,c)}`); f.crop = c; }
       if (on && typeof on === "object") for (const k of ["pl", "co", "re", "al", "cu"]) if (k in on) f.on[k] = on[k] ? 1 : 0;
     }),
     // qty > 0: pasa semillas de tu stock al del granjero · qty < 0: las recuperás
     granjeroSemillas: (id, name, { crop: c, qty }) => act(id, name, (p) => {
       crop(c);
       if (!Number.isInteger(qty) || qty === 0 || Math.abs(qty) > 1e6) fail("Cantidad inválida");
+      if (qty > 0 && !cropDesbloqueado(p,c)) fail(`Desbloqueás ${CROPS[c].name} al alcanzar el nivel ${Math.max(1,c)}`);
       const f = p.extra.fm || (p.extra.fm = fmNuevo(now()));
       if (qty > 0) {
         if (Math.floor(p.seeds[c] + 1e-9) < qty) fail(`Solo tenés ${Math.floor(p.seeds[c] + 1e-9)} semillas de ${CROPS[c].name}`);
@@ -1991,8 +2024,10 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         if (!Number.isInteger(qty) || qty < 1 || qty > 1000) qty = RULES.packSize;
         const ya = db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId);
         if (!ya) {
+          const p = ensure(id); nivelGranjero(p);
+          if (!cropDesbloqueado(p,c)) fail(`Desbloqueás ${CROPS[c].name} al alcanzar el nivel ${Math.max(1,c)}`);
           db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
-          const p = ensure(id); accrue(p); p.seeds[c] += qty; put(p);
+          accrue(p); p.seeds[c] += qty; put(p);
         }
         db.exec("COMMIT"); return !ya;
       } catch (e) { db.exec("ROLLBACK"); throw e; }
@@ -2584,7 +2619,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
           else if (ac) { if (!esImporteAceleradorValido(pq.total_amount)) { ok = false; error_message = "El precio del acelerador no coincide"; } else if (!game.puedeAcelerar(pq.from.id, Number(ac[1]))) { ok = false; error_message = "Ese cultivo ya no está creciendo"; } }
           else if (an) { const q = an[2] ? Number(an[2]) : 1; if (!game.puedeComprarAnimal(pq.from.id, Number(an[1]), q) || pq.total_amount !== ANIMALS[Number(an[1])].stars * q) { ok = false; error_message = "No se puede comprar ese animal"; } }
           else if (aq) { const q = Number(aq[1]); if (q < 1 || q > 100 || pq.total_amount !== aguaStars(q)) { ok = false; error_message = "El precio cambió, probá de nuevo"; } }
-          else if (sm) { const q = sm[2] ? Number(sm[2]) : RULES.packSize; if (Number(sm[1]) >= CROPS.length || q < 1 || q > 1000 || pq.total_amount !== starsSemillas(Number(sm[1]), q)) { ok = false; error_message = "El precio cambió, probá de nuevo"; } }
+          else if (sm) { const q = sm[2] ? Number(sm[2]) : RULES.packSize; if (Number(sm[1]) >= CROPS.length || q < 1 || q > 1000 || !game.puedeComprarSemilla(pq.from.id, Number(sm[1])) || pq.total_amount !== starsSemillas(Number(sm[1]), q)) { ok = false; error_message = "La planta está bloqueada o el precio cambió"; } }
           else if (pq.invoice_payload === "semillas10") { if (!esImporteSemillasAntiguasValido(pq.total_amount)) { ok = false; error_message = "El precio de la factura antigua no coincide"; } }
           else { ok = false; error_message = "Compra no reconocida"; }
           await tg("answerPreCheckoutQuery", { pre_checkout_query_id: pq.id, ok, ...(ok ? {} : { error_message }) });
@@ -2612,7 +2647,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
           else if (ri) game.acreditarRiego(from, charge, pay.total_amount, Number(ri[1]), ri[2] === "todas" ? "todas" : Number(ri[2]));
           else if (an) game.acreditarAnimal(from, charge, pay.total_amount, Number(an[1]), an[2] ? Number(an[2]) : 1);
           else if (aq) game.acreditarAgua(from, charge, pay.total_amount, 12, Number(aq[1]));
-          else if (sm) game.acreditarPago(from, charge, pay.total_amount, Number(sm[1]), sm[2] ? Number(sm[2]) : RULES.packSize);
+          else if (sm) { if (game.puedeComprarSemilla(from, Number(sm[1]))) game.acreditarPago(from, charge, pay.total_amount, Number(sm[1]), sm[2] ? Number(sm[2]) : RULES.packSize); else console.warn("Telegram Stars: semilla bloqueada; pago no acreditado", from, sm[1]); }
           else if (pay.invoice_payload === "semillas10") { if (esImporteSemillasAntiguasValido(pay.total_amount)) game.acreditarPago(from, charge, pay.total_amount, 0); else console.warn("Telegram Stars: factura histórica de semillas con importe inválido; no acreditada"); }
           else if (ac) { if (esImporteAceleradorValido(pay.total_amount)) game.acelerar(from, Number(ac[1]), charge, pay.total_amount); else console.warn("Telegram Stars: acelerador con importe inválido; no acreditado"); }
           if (!paymentAlreadyKnown && db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(charge)) {
@@ -2914,6 +2949,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (r === "comprar-semilla") return json(res, 200, game.comprarSemilla(id, name, body)); // con 🌾
         if (r === "comprar-semillas") { // pack con Stars de la planta elegida
           if (!Number.isInteger(body.crop) || body.crop < 0 || body.crop >= CROPS.length) { const e = new Error("Planta inválida"); e.status = 400; throw e; }
+          if (!game.puedeComprarSemilla(id, body.crop)) throw badReq(`Desbloqueás ${CROPS[body.crop].name} al alcanzar el nivel ${Math.max(1,body.crop)}`);
           const cr = CROPS[body.crop], qty = body.qty === undefined ? RULES.packSize : body.qty;
           if (!Number.isInteger(qty) || qty < 1 || qty > 1000) throw badReq("Cantidad inválida");
           const link = await tg("createInvoiceLink", {
