@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { iniciarCodigos } from "./server.js";
 
-let posted = null, calls = 0, now = 1_800_000_000_000;
+let posted = null, calls = 0, now = 1_800_000_000_000, shouldFail = true;
 const originalNow = Date.now;
 Date.now = () => now;
 const game = {
@@ -15,7 +15,7 @@ const game = {
 };
 const vuelta = iniciarCodigos(game, async () => {
   calls++;
-  if (calls === 1) throw new Error("fetch failed");
+  if (shouldFail) throw new Error("fetch failed");
 });
 try {
   await vuelta();
@@ -25,9 +25,8 @@ try {
   assert.equal(calls, 1, "debe respetar el intervalo de reintento");
   now += 60_001;
   // A partir del segundo intento el envío simulado responde correctamente.
-  const enviarOk = async () => { calls++; };
-  const retry = iniciarCodigos(game, enviarOk);
-  await retry();
+  shouldFail = false;
+  await vuelta();
   assert.equal(calls, 2, "debe volver a intentar el envío");
   assert.equal(posted, 1, "solo el envío exitoso marca el código como publicado");
   console.log("OK: publicación fallida queda pendiente y se reintenta; éxito confirma publicación.");
