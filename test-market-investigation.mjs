@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {openDb,marketPlayerInvestigation,addMarketInvestigationNote,addMarketInvestigationDecision,setMarketRestriction,clearMarketRestriction} from "./server.js";
+import {openDb,marketPlayerInvestigation,addMarketInvestigationNote,addMarketInvestigationDecision,listMarketInvestigationDecisions,setMarketRestriction,clearMarketRestriction} from "./server.js";
 const db=openDb(":memory:");
 try{
  const add=db.prepare("INSERT INTO players(id,name,harv,seed,stake,stake_t,plots,created) VALUES(?,?,?,?,?,?,?,?)");
@@ -14,6 +14,9 @@ try{
  const note=addMarketInvestigationNote(db,11,"Se revisó la operación señalada",1600);
  const decision=addMarketInvestigationDecision(db,11,"further_review","Se requiere revisar el patrón antes de decidir",1650);
  assert.equal(decision.ok,true);
+ const allDecisions=listMarketInvestigationDecisions(db);
+ assert.equal(allDecisions.length,1);assert.equal(allDecisions[0].player_id,11);assert.equal(allDecisions[0].player_name,"Comprador");
+ assert.throws(()=>listMarketInvestigationDecisions(db,0),/Límite inválido/);
  assert.throws(()=>addMarketInvestigationDecision(db,11,"ban","Decisión inválida y no permitida",1651),/Decisión inválida/);
  assert.throws(()=>addMarketInvestigationDecision(db,11,"warning","corto",1652),/entre 10 y 500/);
  assert.throws(()=>addMarketInvestigationDecision(db,999,"no_action","Jugador inexistente para esta decisión",1653),/Jugador no encontrado/);
