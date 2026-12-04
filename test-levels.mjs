@@ -58,6 +58,16 @@ try {
   assert.equal(state.level.nivel,1);
   assert.equal(state.plots[0],null);
 
+  // El granjero que recupera trabajo de un día anterior debe sumar cosecha histórica, aunque no avance misiones del día actual.
+  game.estado(9906,"Granjero diferido");
+  game.sembrar(9906,"Granjero diferido",{plot:0,crop:0});
+  game.granjeroPrueba(9906,"Granjero diferido");
+  game.granjeroConfig(9906,"Granjero diferido",{on:{pl:false,co:true,re:false,al:false,cu:false}});
+  now+=24*3600000;
+  const deferredState=game.estado(9906,"Granjero diferido");
+  assert.equal(deferredState.level.xp,10);
+  assert.equal(db.prepare("SELECT json_extract(extra, '$.lc.h') h FROM players WHERE id=?").get(9906).h,1);
+
   // Cada misión cobrada suma 10 XP; el bonus diario suma otros 10 y no puede repetirse.
   game.estado(9905,"Misiones XP");
   const questRow=db.prepare("SELECT extra FROM players WHERE id=?").get(9905);
