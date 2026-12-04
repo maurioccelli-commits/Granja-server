@@ -60,7 +60,7 @@ try {
 
   // La restricción no suspende al jugador: el estado del juego y la lectura del mercado siguen accesibles.
   assert.equal((await request("/api/estado", { headers: userHeaders(player) })).status, 200);
-  assert.equal((await request("/api/mercado/estado", { headers: userHeaders(player) })).status, 200);
+  assert.equal((await request("/api/mercado/estado", { method: "POST", headers: userHeaders(player), body: {} })).status, 200);
 
   // Levantar la restricción desde el panel administrativo restaura la publicación.
   const lifted = await request("/admin/mercado/restriccion/levantar", {
