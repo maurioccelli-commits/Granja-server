@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {openDb,marketPlayerInvestigation,setMarketRestriction,clearMarketRestriction} from "./server.js";
+import {openDb,marketPlayerInvestigation,addMarketInvestigationNote,setMarketRestriction,clearMarketRestriction} from "./server.js";
 const db=openDb(":memory:");
 try{
  const add=db.prepare("INSERT INTO players(id,name,harv,seed,stake,stake_t,plots,created) VALUES(?,?,?,?,?,?,?,?)");
@@ -11,8 +11,13 @@ try{
  setMarketRestriction(db,{playerId:11,durationHours:6,reason:"Prueba de restricción documentada"},1400);
  clearMarketRestriction(db,11,1500);
  db.prepare("INSERT INTO market_listings(id,seller_id,item_type,item_id,qty_total,qty_left,pay_type,pay_id,unit_price,status,created,expires,updated) VALUES('L2',22,'seed',3,10,6,'harv',0,25,'active',900,999999,900)").run();
+ const note=addMarketInvestigationNote(db,11,"Se revisó la operación señalada",1600);
+ assert.equal(note.ok,true);assert.equal(note.playerId,11);
+ assert.throws(()=>addMarketInvestigationNote(db,11,"no",1601),/entre 5 y 500/);
+ assert.throws(()=>addMarketInvestigationNote(db,999,"Jugador inexistente",1602),/Jugador no encontrado/);
  const b=marketPlayerInvestigation(db,11,2000),s=marketPlayerInvestigation(db,22,2000);
  assert.equal(b.trade.purchases,1);assert.equal(b.trade.itemsBought,4);assert.equal(b.reviewsGiven.length,1);assert.equal(b.risks.length,1);assert.equal(b.abuse.length,1);
+ assert.equal(b.notes.length,1);assert.equal(b.notes[0].note,"Se revisó la operación señalada");assert.equal(s.notes.length,0);
  assert.equal(b.restrictions.summary.applied,1);assert.equal(b.restrictions.summary.lifted,1);assert.equal(b.restrictions.history.length,2);assert.equal(b.restrictions.current,null);
  assert.equal(s.restrictions.summary.applied,0);assert.equal(s.restrictions.history.length,0);
  assert.equal(s.trade.sales,1);assert.equal(s.trade.received,98);assert.equal(s.reputation.average,5);assert.equal(s.listings.length,1);
