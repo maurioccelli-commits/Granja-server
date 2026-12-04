@@ -2532,6 +2532,7 @@ const ACTIVITY_LABELS = {
   "tema/usar": ["granja", "Cambiaste el tema de tu granja"],
   curar: ["cuidado", "Curaste un cultivo o animal"],
   "remedio/comprar": ["compra", "Compraste remedios"],
+  "anuncio/reclamar": ["video", "Recibiste la recompensa de un video"],
   "mercado/publicar": ["mercado", "Publicaste una oferta en el mercado"],
   "mercado/comprar": ["mercado", "Compraste en el mercado"],
   "mercado/cancelar": ["mercado", "Cancelaste una oferta del mercado"],
@@ -2590,6 +2591,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
         const pay = up.message?.successful_payment;
         if (pay && pay.currency === "XTR") {
           const from = up.message.from.id, charge = pay.telegram_payment_charge_id;
+          const paymentAlreadyKnown = !!db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(charge);
           const ac = /^acel:(\d+)$/.exec(pay.invoice_payload || "");
           const sm = /^sem:(\d+)(?::(\d+))?$/.exec(pay.invoice_payload || "");
           const an = /^ani:(\d+)(?::(\d+))?$/.exec(pay.invoice_payload || "");
@@ -2612,6 +2614,10 @@ export function createServer(db = openDb(), game = createGame(db)) {
           else if (sm) game.acreditarPago(from, charge, pay.total_amount, Number(sm[1]), sm[2] ? Number(sm[2]) : RULES.packSize);
           else if (pay.invoice_payload === "semillas10") { if (esImporteSemillasAntiguasValido(pay.total_amount)) game.acreditarPago(from, charge, pay.total_amount, 0); else console.warn("Telegram Stars: factura histórica de semillas con importe inválido; no acreditada"); }
           else if (ac) { if (esImporteAceleradorValido(pay.total_amount)) game.acelerar(from, Number(ac[1]), charge, pay.total_amount); else console.warn("Telegram Stars: acelerador con importe inválido; no acreditado"); }
+          if (!paymentAlreadyKnown && db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(charge)) {
+            db.prepare("INSERT INTO farm_activity(player_id,event_type,description,created) VALUES(?,?,?,?)")
+              .run(from, "compra", "Compra confirmada con Telegram Stars", Date.now());
+          }
         }
         return json(res, 200, { ok: true });
       }
@@ -2628,6 +2634,8 @@ export function createServer(db = openDb(), game = createGame(db)) {
         tickets.delete(uid);
         if (tk.prov === "monetag") return json(res, 400, { error: "el video pedido era de otro proveedor" });
         game.acreditarAnuncio(uid, "", { ...tk, prov: "adsgram" });
+        db.prepare("INSERT INTO farm_activity(player_id,event_type,description,created) VALUES(?,?,?,?)")
+          .run(uid, "video", "Recibiste la recompensa de un video", Date.now());
         return json(res, 200, { ok: true });
       }
 
@@ -2643,6 +2651,8 @@ export function createServer(db = openDb(), game = createGame(db)) {
         tickets.delete(uid);
         if (tk.prov !== "monetag") return json(res, 400, { error: "el video pedido era de otro proveedor" });
         game.acreditarAnuncio(uid, "", { ...tk, prov: "monetag" });
+        db.prepare("INSERT INTO farm_activity(player_id,event_type,description,created) VALUES(?,?,?,?)")
+          .run(uid, "video", "Recibiste la recompensa de un video", Date.now());
         return json(res, 200, { ok: true });
       }
 
