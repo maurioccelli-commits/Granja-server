@@ -82,7 +82,7 @@ export const nivelPorXP = (xp) => {
   let nivel = 1;
   while (nivel < NIVEL_MAXIMO_GRANJERO && xp >= xpParaNivel(nivel + 1)) nivel++;
   return nivel;
-});
+};
 export const RULES = {
   weather: true, orders: { count: 100, bonus: 1.1, maxItems: 3, minV: 40, maxV: 220 }, dryH: 6, neglectH: 12, sickDieH: 72, maxPlots: 25, plotBaseCost: 500, packSize: 10, startSeeds: Number(ENV.START_SEEDS || 10), startPlots: 3, accelHours: 1,
   sick: { plotChance: 0.15, animalH: 72 },             // enfermedad: 15% de los cultivos se enferman a mitad de crecer; los animales, en promedio cada 72 h de producción
