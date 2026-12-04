@@ -32,7 +32,7 @@ const n=(x,d=0)=>Number(x).toLocaleString("es-AR",{maximumFractionDigits:d});
 const fecha=(t)=>t?new Date(t).toLocaleString("es-AR",{dateStyle:"short",timeStyle:"short"}):"—";
 async function api(path,body){const r=await fetch("/admin/"+path,{method:body?"POST":"GET",headers:{"x-mgr-admin-secret":KEY,"content-type":"application/json"},body:body?JSON.stringify(body):undefined});
  const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||"Error"),{status:r.status});return j}
-function entrar(){KEY=$("key").value||KEY;api("stats").then(()=>{sessionStorage.setItem("k",KEY);$("login").hidden=true;$("app").hidden=false;go("stats")}).catch((e)=>{$("lerr").textContent=e.status===401?"Clave incorrecta (o MGR_ADMIN_SECRET no está configurada en Railway)":e.message})}
+function entrar(){KEY=$("key").value||KEY;api("stats").then(()=>{sessionStorage.setItem("k",KEY);$("login").hidden=true;$("app").hidden=false;go("stats")}).catch((e)=>{$("lerr").textContent=e.status===401?"Clave incorrecta o clave de administrador no configurada en Railway":e.message})}
 $("enter").onclick=entrar;$("out").onclick=()=>{sessionStorage.removeItem("k");location.reload()};if(KEY)entrar();
 document.querySelectorAll(".tabs [data-p]").forEach((b)=>b.onclick=()=>go(b.dataset.p));
 function go(p){document.querySelectorAll(".tabs [data-p]").forEach((b)=>b.classList.toggle("on",b.dataset.p===p));
@@ -55,7 +55,7 @@ async function det(id){const p=await api("jugador?id="+id);
  const sem=p.semillas.map((x,i)=>x?`${esc(p.cultivos[i])}: ${x}`:"").filter(Boolean).join(" · ")||"ninguna";
  const stk=p.stakes.map((x,i)=>x?`${esc(p.cultivos[i])}: ${x}`:"").filter(Boolean).join(" · ")||"nada";
  $("pdet").innerHTML=`<div class="card"><h2 style="margin-top:0">${esc(p.name||"(sin nombre)")} <span class="mut">#${p.id}</span></h2>
- <div class="li"><span>🌾 Cosecha</span><b>${n(p.harv)}</b></div><div class="li"><span>💎 MGR</span><b>${n(p.mgr,4)}</b></div>
+ <div class="li"><span>🌾 Cosecha</span><b>${n(p.harv)}</b></div>
  <div class="li"><span>Parcelas</span><b>${p.plantadas} / ${p.parcelas}</b></div><div class="li"><span>Racha</span><b>${p.racha}</b></div>
  <div class="li"><span>Última actividad</span><b>${fecha(p.activo)}</b></div><div class="li"><span>Registro</span><b>${fecha(p.creado)}</b></div>
  <p class="mut" style="margin-top:8px">🌱 Semillas: ${sem}</p><p class="mut">🔒 Stakeadas: ${stk}</p><p class="mut">🐔 Animales: ${p.animalesInfo.map((d,i)=>esc(d.name)+" "+p.animales[i]).join(" · ")}</p><p class="mut">📺 Videos vistos: <b>${p.videos.total}</b> (Monetag: ${p.videos.mon||0}, hoy ${p.videos.mon24||0} · hoy ${p.videos.h24||0} · 7 días ${p.videos.d7||0}${p.videos.ultimo?" · último "+new Date(p.videos.ultimo).toLocaleString("es-AR"):""})</p><p class="mut">💧 Aguas en stock: ${p.aguas} · 💊 Remedios: ${p.remedios} · 🤒 Enfermos: ${p.enfermos.parcelas} parcela(s), ${p.enfermos.animales} animal(es) · 🥀 Plantas secas: ${p.secas}</p><p class="mut">📦 Stock: ${p.stock.map(x=>esc(x.name)+" "+x.q).join(" · ")} · 📋 Pedidos de la semana: <b>${p.pedidos.hechos}</b> / ${p.pedidos.total} · 🔥 Calendario del mes: <b>${p.calendario}</b> / ${p.diasMes} días cobrados</p>
@@ -79,14 +79,6 @@ async function grj(id,sg){const d=Math.abs(Number($("gd").value));if(!d)return a
  try{await api("granjero",{id,dias:sg*d});det(id)}catch(e){alert(e.message)}}
 async function grjQuitar(id){if(!confirm("¿Quitar el granjero ya? Deja de trabajar."))return;try{await api("granjero",{id,quitar:true});det(id)}catch(e){alert(e.message)}}
 async function susp(id,v){if(!confirm(v?"¿Suspender esta cuenta? No podrá jugar.":"¿Reactivar la cuenta?"))return;await api("suspender",{id,suspender:v});det(id);lista()}
-async function mgr(){const m=await api("mgr/pendientes");
- $("p-mgr").innerHTML=`<h2>Wallets pendientes</h2>${m.wallets.map((w)=>`<div class="card"><b>Jugador #${w.player_id}</b><br><code>${esc(w.address)}</code><div class="row"><button onclick="wal(${w.player_id},'approved')">Aprobar</button><button class="r" onclick="wal(${w.player_id},'rejected')">Rechazar</button></div></div>`).join("")||'<p class="mut">Ninguna.</p>'}
- <h2>Retiros pendientes</h2>${m.withdrawals.map((w)=>`<div class="card"><b>${n(w.amount,4)} MGR</b> · jugador #${w.player_id}<br><code>${esc(w.wallet_address)}</code><br><span class="mut">${fecha(w.created)}</span>
- <input id="tx-${esc(w.id)}" placeholder="Hash de la transacción (si lo pagaste)"><div class="row"><button class="g" onclick="ret('${esc(w.id)}','paid')">Marcar pagado</button><button class="r" onclick="ret('${esc(w.id)}','rejected')">Rechazar y devolver</button></div></div>`).join("")||'<p class="mut">Ninguno.</p>'}`}
-async function wal(id,status){if(!confirm("Verificá la titularidad de la wallet por fuera. ¿Continuar?"))return;
- const r=await fetch("/admin/mgr-wallet/"+id,{method:"POST",headers:{"x-mgr-admin-secret":KEY,"x-mgr-wallet-status":status,"content-type":"application/json"},body:"{}"});if(!r.ok)alert("Error");mgr()}
-async function ret(id,status){const txHash=($("tx-"+id)||{}).value;if(!confirm(status==="paid"?"¿Confirmás que ya enviaste los MGR?":"¿Rechazar y devolver el saldo al jugador?"))return;
- try{await api("mgr/"+encodeURIComponent(id),{status,txHash});mgr()}catch(e){alert(e.message)}}
 const EST={draft:"📝 Borrador",scheduled:"🗓 Programado",active:"🟢 Activo",paused:"⏸ Pausado",cancelled:"⛔ Cancelado",ended:"🏁 Terminado"};
 const dur=(ms)=>{const m=Math.round(ms/60000),h=Math.floor(m/60);return h?`${h} h ${m%60} min`:`${m} min`};
 let TIPOS={};
