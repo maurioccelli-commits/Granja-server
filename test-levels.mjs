@@ -35,6 +35,17 @@ try {
   game.adminDar(9901,{harv:10000,nota:"fixture"});
   state=game.comprarSemilla(9901,"Granjero nuevo",{crop:2,qty:1});
   assert.equal(state.seeds[2],2);
+  game.stake(9901,"Granjero nuevo",{crop:2,qty:1});
+  game.granjeroConfig(9901,"Granjero nuevo",{crop:2,on:{pl:true,co:true}});
+  game.granjeroSemillas(9901,"Granjero nuevo",{crop:2,qty:1});
+  assert.throws(()=>game.stake(9903,"Cuenta bloqueada",{crop:2,qty:1}),/nivel 2/);
+  game.estado(9903,"Cuenta bloqueada");
+  game.adminDar(9903,{crop:2,qty:3,nota:"fixture"});
+  assert.throws(()=>game.stake(9903,"Cuenta bloqueada",{crop:2,qty:1}),/nivel 2/);
+  assert.throws(()=>game.granjeroConfig(9903,"Cuenta bloqueada",{crop:2,on:{pl:true}}),/nivel 2/);
+  assert.throws(()=>game.granjeroSemillas(9903,"Cuenta bloqueada",{crop:2,qty:1}),/nivel 2/);
+  assert.throws(()=>game.acreditarPago(9903,"locked-stars-payment",10,2,1),/nivel 2/);
+  assert.equal(game.puedeComprarSemilla(9903,2),false);
   game.estado(9902,"Cuenta anterior");
   const row=db.prepare("SELECT extra,seeds FROM players WHERE id=?").get(9902);
   const ex=JSON.parse(row.extra); ex.lc={h:15}; delete ex.gxp; delete ex.gmax;
