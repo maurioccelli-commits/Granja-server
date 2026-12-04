@@ -1112,6 +1112,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         if(!l)fail("La oferta ya no está disponible");if(l.seller_id===id)fail("No podés comprar tu propia oferta");if(qty>l.qty_left)fail("La cantidad disponible cambió. Actualizá el mercado");
         assertMarketNotRestricted(db,l.seller_id,now(),"El vendedor");
         const buyer=ensure(id,name),seller=get(l.seller_id);if(!seller)fail("El vendedor ya no existe");if(buyer.banned||seller.banned)fail("Una de las cuentas no puede operar en el mercado");
+        if(l.item_type==="seed"&&!cropDesbloqueado(buyer,l.item_id))fail(`Desbloqueás ${CROPS[l.item_id].name} al alcanzar el nivel ${Math.max(1,l.item_id)}`);
         for(const p of [buyer,seller]){granjeroTrabaja(p);accrue(p);roll(p);fmLimpiar(p);pedidosSemana(p);}
         const total=qty*l.unit_price;if(!Number.isSafeInteger(total)||total>1e12)fail("El total de la compra supera el límite");
         marketTake(buyer,l.pay_type,l.pay_id,total);marketGive(buyer,l.item_type,l.item_id,qty);
