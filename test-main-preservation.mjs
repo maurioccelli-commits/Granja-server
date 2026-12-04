@@ -8,7 +8,7 @@ const db = openDb(":memory:");
 const game = createGame(db, () => now);
 
 // Los niveles y nombres son mecánicas exclusivas de main y deben sobrevivir a la integración.
-assert.equal(REFERIDOS.on, false, "los referidos deben seguir desactivados");
+assert.equal(REFERIDOS.on, true, "los referidos deben estar activados");
 assert.equal(NIVELES.length, 5);
 assert.equal(ANIMALS[0].lv, true);
 assert.equal(ANIMALS[1].lv, undefined);
@@ -33,11 +33,9 @@ assert.throws(
   /no tiene niveles/,
   "los animales sin progresión no deben recibir niveles"
 );
-assert.throws(
-  () => game.vincularReferido(702, "Nuevo jugador", { from: 701 }),
-  /no están activos/,
-  "no se debe activar accidentalmente el sistema de referidos"
-);
+game.estado(702, "Nuevo jugador");
+const referral = game.vincularReferido(702, "Nuevo jugador", { from: 701 });
+assert.equal(referral.referidos.mio.inviter, 701, "el enlace de referido debe quedar asociado");
 
 // La persistencia se comprueba en la misma instancia después de nuevas mutaciones.
 game.adminDar(701, { harv: 10, nota: "mutación posterior" });
@@ -46,4 +44,4 @@ assert.equal(state.animals[0].an[0].lv, 1);
 assert.equal(state.animals[0].an[0].nm, "Luna");
 
 db.close();
-console.log("Main preservation: niveles, nombres y referidos desactivados: OK");
+console.log("Main preservation: niveles, nombres y referidos activos: OK");
