@@ -169,7 +169,7 @@ export const MERCADO = { activo: true };
 // ---- Referidos (APAGADO: poné on: true cuando quieras activarlos) ----
 // Un jugador nuevo entra con el enlace de otro. El invitado "califica" al cosechar `meta` cultivos; recién ahí le suma al que lo invitó.
 export const REFERIDOS = {
-  on: false, meta: 20, max: 100, nuevoH: 48,        // meta: cosechas del invitado · max: invitados que cuentan por jugador · nuevoH: solo cuenta quien recién empieza
+  on: true, meta: 20, max: 100, nuevoH: 48,        // meta: cosechas del invitado · max: invitados que cuentan por jugador · nuevoH: solo cuenta quien recién empieza
   invitado: { qty: 5, crop: 0, aguas: 2 },          // regalo inmediato al invitado
   porAmigo: 500,                                     // 🌾 por cada invitado que califica (se cobran juntos)
   hitos: [50, 100].map((n) => ({ n, r: { parcelas: 1 } })),   // 1 parcela cada 50 invitados calificados
