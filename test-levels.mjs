@@ -46,6 +46,37 @@ try {
   assert.throws(()=>game.granjeroSemillas(9903,"Cuenta bloqueada",{crop:2,qty:1}),/nivel 2/);
   assert.throws(()=>game.acreditarPago(9903,"locked-stars-payment",10,2,1),/nivel 2/);
   assert.equal(game.puedeComprarSemilla(9903,2),false);
+  // La cosecha del granjero automático también debe sumar exactamente 10 XP.
+  game.estado(9904,"Granjero automático");
+  game.sembrar(9904,"Granjero automático",{plot:0,crop:0});
+  now+=6*3600000;
+  game.granjeroPrueba(9904,"Granjero automático");
+  game.granjeroConfig(9904,"Granjero automático",{on:{pl:false,co:true,re:false,al:false,cu:false}});
+  now+=60000;
+  state=game.estado(9904,"Granjero automático");
+  assert.equal(state.level.xp,10);
+  assert.equal(state.level.nivel,1);
+  assert.equal(state.plots[0],null);
+
+  // Cada misión cobrada suma 10 XP; el bonus diario suma otros 10 y no puede repetirse.
+  game.estado(9905,"Misiones XP");
+  const questRow=db.prepare("SELECT extra FROM players WHERE id=?").get(9905);
+  const questExtra=JSON.parse(questRow.extra);
+  assert.ok(questExtra.q.length>=3);
+  questExtra.q.forEach(q=>{q.prog=q.goal;});
+  db.prepare("UPDATE players SET extra=? WHERE id=?").run(JSON.stringify(questExtra),9905);
+  let questState=game.estado(9905,"Misiones XP");
+  assert.equal(questState.level.xp,0);
+  const questCount=questState.daily.quests.length;
+  for(let i=0;i<questCount;i++) questState=game.cobrarMision(9905,"Misiones XP",{i});
+  assert.equal(questState.level.xp,questCount*10);
+  assert.equal(questState.daily.bonusReady,true);
+  questState=game.cobrarBonus(9905,"Misiones XP");
+  assert.equal(questState.level.xp,(questCount+1)*10);
+  assert.equal(questState.daily.bonusClaimed,true);
+  assert.throws(()=>game.cobrarBonus(9905,"Misiones XP"),/Ya cobraste el bonus/);
+  assert.equal(game.estado(9905,"Misiones XP").level.xp,(questCount+1)*10);
+
   game.estado(9902,"Cuenta anterior");
   const row=db.prepare("SELECT extra,seeds FROM players WHERE id=?").get(9902);
   const ex=JSON.parse(row.extra); ex.lc={h:15}; delete ex.gxp; delete ex.gmax;
