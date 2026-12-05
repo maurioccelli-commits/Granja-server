@@ -1084,10 +1084,19 @@ async function verAnuncio(tipo, plot, prov = provDef()) {
       try { await mostrarVideo(prov, ini.ymid); usado = prov; break; } catch (e) { ultimo = e; if (e.incompleto) throw e; }
     }
     if (!usado) throw ultimo || new Error("No hay videos disponibles ahora, probá más tarde");
-    setState(await api("anuncio/reclamar", { prov: usado }));
+    let resultado = await api("anuncio/reclamar", { prov: usado, ymid: ini.ymid });
+    // El postback del proveedor puede llegar antes o después de que se cierre el video.
+    for (let intento = 0; resultado.pending && intento < 12; intento++) {
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      resultado = await api("anuncio/reclamar", { prov: usado, ymid: ini.ymid });
+    }
+    if (resultado.pending) {
+      toast("Monetag todavía no confirmó el video. La recompensa se acreditará automáticamente cuando llegue la confirmación.");
+      setTimeout(async () => { await refrescar(); avisoVideo(tipo, empezo); }, 5000);
+      return;
+    }
+    setState(resultado);
     avisoVideo(tipo, empezo);
-    // si el proveedor acredita desde el servidor, puede tardar unos segundos
-    setTimeout(async () => { await refrescar(); avisoVideo(tipo, empezo); }, 3000);
   } catch (e) {
     toast(e?.message || e?.description || "No hay videos disponibles ahora, probá más tarde", true);
   }
