@@ -83,7 +83,22 @@ try {
   assert.equal((await persisted.json()).recompensado, true);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM ad_rewards WHERE ymid=?").get(ymidAfterRestart).n, 1);
 
-  console.log("Monetag tests: secure setup, persistent tickets, retry idempotency, one reward per ymid and admin revenue/CPM: OK");
+  fakeNow += 31_000;
+  const nonValuedStart = await api(base, "/api/anuncio/inicio", { prov: "monetag", tipo: "semillas" });
+  assert.equal(nonValuedStart.status, 200);
+  const nonValuedYmid = nonValuedStart.json.ymid;
+  const nonValuedPostback = await fetch(`${base}/ads/monetag?secret=${CFG.monetagSecret}&ymid=${nonValuedYmid}&event_type=impression&reward_event_type=non_valued&estimated_price=0`);
+  assert.equal(nonValuedPostback.status, 200);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM ad_rewards WHERE ymid=?").get(nonValuedYmid).n, 0);
+  assert.equal(db.prepare("SELECT status FROM ad_tickets WHERE ymid=?").get(nonValuedYmid).status, "non_valued");
+  const noReward = await api(base, "/api/anuncio/reclamar", { prov: "monetag", ymid: nonValuedYmid });
+  assert.equal(noReward.json.notRewarded, true);
+
+  fakeNow += 31_000;
+  const nextStart = await api(base, "/api/anuncio/inicio", { prov: "monetag", tipo: "semillas" });
+  assert.equal(nextStart.status, 200, "a non-valued ticket must not block future videos");
+
+  console.log("Monetag tests: secure setup, persistent tickets, retry idempotency, non-valued handling, one reward per ymid and admin revenue/CPM: OK");
 } finally {
   await close(server);
   db.close();
