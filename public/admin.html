@@ -38,11 +38,18 @@ document.querySelectorAll(".tabs [data-p]").forEach((b)=>b.onclick=()=>go(b.data
 function go(p){document.querySelectorAll(".tabs [data-p]").forEach((b)=>b.classList.toggle("on",b.dataset.p===p));
  for(const s of["stats","players","mgr","risk","ev","cod","log"])$("p-"+s).hidden=s!==p;({stats,players,mgr,risk:mercadoRiesgo,ev:eventos,cod:codigos,log})[p]()}
 const k=(t,v)=>`<div class="k"><small>${t}</small><b>${v}</b></div>`;
-async function stats(){const s=await api("stats"),j=s.jugadores,e=s.economia;
+async function stats(){const s=await api("stats"),j=s.jugadores,e=s.economia,m=await api("monetizacion");
  $("p-stats").innerHTML=`<h2>Jugadores</h2><div class="grid">${k("Total",n(j.total))}${k("Activos 24 h",n(j.activos24h))}${k("Activos 7 días",n(j.activos7d))}${k("Nuevos 24 h",n(j.nuevos24h))}${k("Suspendidos",n(j.suspendidos))}</div>
  <h2>⭐ Stars</h2><div class="grid">${k("Total recibido",n(s.stars.total)+" ⭐")}${k("Últimas 24 h",n(s.stars.total24h)+" ⭐")}${k("Últimos 7 días",n(s.stars.total7d)+" ⭐")}${k("Pagos",n(s.stars.pagos))}</div>
  <h2>Economía</h2><div class="grid">${k("🌾 en circulación",n(e.cosecha))}${k("🌱 semillas",n(e.semillas))}${k("🔒 stakeado (en 🌾)",n(e.stakeadoEnCosecha))}${k("🐔 animales",n(e.animales))}</div>
- <h2>Videos</h2><div class="grid">${k("Vistos 24 h",n(s.videos.h24))}${k("Total",n(s.videos.total))}${k("Adsgram 24 h / total",n(s.videos.ads.h24)+" / "+n(s.videos.ads.total))}${k("Monetag 24 h / total",n(s.videos.mon.h24)+" / "+n(s.videos.mon.total))}</div><p class="mut">Adsgram ${s.videos.adsgram?"configurado":"sin configurar"} · Monetag ${s.videos.monetag?"configurado":"sin configurar"}</p>
+ <h2>Videos · recompensas acreditadas</h2><div class="grid">${k("Recompensas 24 h",n(s.videos.h24))}${k("Recompensas total",n(s.videos.total))}${k("Adsgram 24 h / total",n(s.videos.ads.h24)+" / "+n(s.videos.ads.total))}${k("Monetag 24 h / total",n(s.videos.mon.h24)+" / "+n(s.videos.mon.total))}</div><p class="mut">Adsgram ${s.videos.adsgram?"configurado":"sin configurar"} · Monetag ${m.configured?"configurado":"requiere zona y secreto"}</p>
+ <h2>💰 Monetización Monetag · ingresos estimados (USD)</h2>
+ <p class="mut">${m.configured?"Postback configurado. Los importes son estimaciones informadas por Monetag, no liquidaciones bancarias.":"Falta configurar MONETAG_SECRET o MONETAG_ZONE_ID; los eventos no se pueden validar y recompensar con seguridad."}</p>
+ <div class="grid">${k("Ingresos totales","$"+Number(m.total.revenue||0).toFixed(6))}${k("Ingresos últimas 24 h","$"+Number(m.last24h.revenue||0).toFixed(6))}${k("Impresiones",n(m.total.impressions))}${k("Clics",n(m.total.clicks))}${k("Valued",n(m.total.valued))}${k("Non-valued",n(m.total.nonValued))}${k("CPM efectivo estimado","$"+Number(m.total.cpm||0).toFixed(4))}${k("Eventos registrados",n(m.total.events))}</div>
+ <h2>Ingresos estimados por jugador</h2>
+ <div class="card">${m.players.length?m.players.map(x=>`<div class="li"><span>${esc(x.name)} <span class="mut">#${x.player_id}</span><br><span class="mut">${n(x.impressions)} impresiones · ${n(x.clicks)} clics · ${n(x.videos)} videos · CPM ${Number(x.cpm||0).toFixed(4)}</span></span><b>${Number(x.revenue||0).toFixed(6)}</b></div>`).join(""):'<p class="mut">Todavía no hay eventos Monetag asociados a jugadores.</p>'}</div>
+ <h2>Últimos eventos Monetag</h2>
+ <div class="card">${m.recent.length?m.recent.slice(0,15).map(x=>`<div class="li"><span>${esc(x.name)} <span class="mut">#${x.player_id||"—"}</span><br><span class="mut">${esc(x.event_type)} · ${esc(x.reward_event_type)} · ${fecha(x.received_at)}</span></span><b>${Number(x.estimated_price||0).toFixed(6)}</b></div>`).join(""):'<p class="mut">Sin eventos recibidos todavía.</p>'}</div>
  <h2>💎 MGR</h2><div class="grid">${k("Asignado",n(s.mgr.asignado,4))}${k("Wallets pendientes",s.mgr.walletsPendientes)}${k("Retiros pendientes",s.mgr.retirosPendientes)}</div>
  <h2>🚨 Alertas</h2><div id="alerts"></div>
  <div class="row" style="margin-top:12px"><button class="s" onclick="stats()">↻ Actualizar</button></div>`;
