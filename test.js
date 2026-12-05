@@ -208,7 +208,7 @@ try {
   const approveUnverified = await fetch(base + "/admin/mgr-wallet/99", {
     method: "POST", headers: { ...adminHeaders, "x-mgr-wallet-status": "approved" },
   });
-  assert.equal(approveUnverified.status, 403, "el administrador no puede aprobar wallets sin TON Proof");
+  assert.equal(approveUnverified.status, 409, "el administrador no puede aprobar wallets inexistentes o sin TON Proof");
   // Fixture verificada para probar el circuito financiero de retiros sin claves privadas de prueba.
   httpDb.prepare("INSERT INTO mgr_wallets(player_id,address,network,status,proof_verified,updated) VALUES(99,?,'testnet','approved',1,?)").run("A".repeat(48), Date.now());
   httpDb.prepare("UPDATE players SET mgr_balance=1.25 WHERE id=?").run(99);
