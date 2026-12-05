@@ -2638,6 +2638,14 @@ export function createServer(db = openDb(), game = createGame(db)) {
       ["parcela", "plot"], ["parcelas", "plots"], ["días", "days"], ["hora", "hour"], ["horas", "hours"],
       ["agua", "water"], ["para tu granja", "for your farm"], ["para tu corral", "for your pen"],
       ["produce", "produces"], ["mientras la alimentás", "while you feed it"], ["Adorno", "Decoration"],
+      ["Zanahoria", "Carrot"], ["Papa", "Potato"], ["Maíz", "Corn"], ["Tomate", "Tomato"], ["Trigo", "Wheat"],
+      ["Lechuga", "Lettuce"], ["Cebolla", "Onion"], ["Pimiento", "Pepper"], ["Calabaza", "Pumpkin"], ["Sandía", "Watermelon"],
+      ["Frutilla", "Strawberry"], ["Arveja", "Pea"], ["Pepino", "Cucumber"], ["Berenjena", "Eggplant"], ["Ajo", "Garlic"],
+      ["Remolacha", "Beetroot"], ["Rábano", "Radish"], ["Girasol", "Sunflower"], ["Uva", "Grape"], ["Durazno", "Peach"],
+      ["Manzana", "Apple"], ["Cereza", "Cherry"], ["Mango", "Mango"], ["Banana", "Banana"], ["Ananá", "Pineapple"],
+      ["Gallina", "Chicken"], ["Oveja", "Sheep"], ["Vaca", "Cow"], ["Cerdo", "Pig"], ["Abeja dorada", "Golden bee"],
+      ["Huevo", "Egg"], ["Lana", "Wool"], ["Leche", "Milk"], ["Trufa", "Truffle"], ["Miel", "Honey"],
+      ["Espantapájaros", "Scarecrow"], ["Cabaña", "Cabin"], ["Arcoíris dorado", "Golden rainbow"], ["Farol", "Lantern"], ["Fuente", "Fountain"],
     ];
     const translate = (value) => {
       if (typeof value !== "string") return value;
