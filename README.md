@@ -84,8 +84,10 @@ Creá el canal, agregá a `@minigranjabot` como **administrador** (con permiso d
 Variables de Railway para Monetag (si no se cargan, el juego usa solo Adsgram). Monetag tiene límites independientes: 30 videos por hora y 120 por cada período de 24 horas por jugador; se pueden ajustar con `MONETAG_HOURLY_LIMIT` y `MONETAG_DAILY_LIMIT`.
 - `MONETAG_ZONE_ID`: ID de la zona "Rewarded Interstitial" (panel de Monetag → Telegram Mini App).
 - `MONETAG_SDK_URL`: la dirección `src` exacta del script que te da el panel (por defecto `https://libtl.com/sdk.js`).
-- `MONETAG_SECRET`: una clave larga inventada por vos. Con ella la recompensa la confirma el postback de Monetag (recomendado).
-Postback en el panel de Monetag: `https://TU-DOMINIO/ads/monetag?secret=TU_CLAVE&ymid={ymid}&event_type={event_type}&reward_event_type={reward_event_type}&zone_id={zone_id}`
+- `MONETAG_SECRET`: una clave larga inventada por vos. Es obligatoria para habilitar Monetag: sin ella no se inicia el video ni se acredita una recompensa sin confirmación del servidor.
+Postback en el panel de Monetag (reemplazá dominio y clave; conservá todas las macros):
+`https://TU-DOMINIO/ads/monetag?secret=TU_CLAVE&ymid={ymid}&event_type={event_type}&reward_event_type={reward_event_type}&zone_id={zone_id}&sub_zone_id={sub_zone_id}&request_var={request_var}&telegram_id={telegram_id}&estimated_price={estimated_price}`
+Los tickets se guardan en SQLite durante 48 horas, por lo que sobreviven a reinicios. Cada evento de impresión/clic se registra una sola vez; los reintentos reciben HTTP 200 y una misma reproducción puede generar como máximo una recompensa. `estimated_price` se guarda como ingreso estimado en USD. La consola administrativa muestra ingresos, impresiones, clics, eventos valued/non-valued, CPM efectivo estimado y desglose por jugador. El CPM se calcula como ingresos estimados registrados dividido por impresiones y multiplicado por 1.000; no equivale a una liquidación confirmada por Monetag.
 Si el video de un proveedor no está disponible, el juego prueba con el otro automáticamente.
 
 ### Cambios de cuidado, pedidos y calendario
