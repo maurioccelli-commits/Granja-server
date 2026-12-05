@@ -32,6 +32,12 @@ for (const phrase of [
   '["Cabaña", "Cabin"]', '["Arcoíris dorado", "Golden rainbow"]',
   '["Nivel de granjero", "Farmer level"]',
   '["Pack de bienvenida", "Welcome pack"]',
+
+  '["Cosechar", "Harvest"]',
+  '["Nivel máximo alcanzado", "Maximum level reached"]',
+  '["Próximo cultivo:", "Next crop:"]',
+  '["🎨 Adornos", "🎨 Decorations"]',
+  '["¿Qué semilla querés comprar?", "Which seed would you like to buy?"]',
 ]) assert.ok(playerHtml.includes(phrase), `missing player translation: ${phrase}`);
 
 try {
