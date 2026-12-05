@@ -225,6 +225,18 @@ h2{font-family:var(--display);font-weight:600;font-size:14px;letter-spacing:.6px
 .tbl{border-radius:14px}
 #toast{font-family:var(--display);background:linear-gradient(#1f3a26f2,#13291af2);border:1px solid #5aa466;box-shadow:0 6px 18px #0008}
 
+
+/* Tienda compacta: selector de semilla y tabla plegable */
+.seed-picker{margin:8px 0;padding:12px}
+.seed-picker label{display:block;font-family:var(--display);font-weight:700;margin-bottom:7px}
+.seed-select{width:100%;min-height:44px;padding:10px 12px;border:1px solid #5aa466;border-radius:12px;background:#12351d;color:#fff;font:600 15px var(--display);outline:none}
+.shop-details{margin-top:18px;background:linear-gradient(#2a5d35,#21492b);border:1px solid #4c8f58;border-radius:14px;padding:10px;box-shadow:0 3px 0 #0c2a14}
+.shop-details summary{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;list-style:none;font-family:var(--display);font-weight:700;padding:4px 2px}
+.shop-details summary::-webkit-details-marker{display:none}
+.shop-details summary span{font-size:12px;color:var(--gold);white-space:nowrap}
+.shop-details[open] summary{margin-bottom:10px}
+.shop-details .wrap{margin-top:8px}
+
 /* efectos de cosecha */
 .fxt{position:fixed;z-index:30;pointer-events:none;transform:translate(-50%,0);font-family:var(--display);font-weight:700;font-size:22px;color:#fff3a0;text-shadow:0 2px 0 #8a6a12,0 0 12px #ffd54f;animation:rise 1.2s ease-out forwards;white-space:nowrap}
 .fxp{position:fixed;z-index:29;pointer-events:none;font-style:normal;font-size:16px;animation:fly .85s ease-out forwards}
@@ -530,6 +542,10 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <div id="shS">
   <h2>Semillas</h2>
   <p class="note" style="margin-top:0">Cada planta tiene su propia semilla y su propio precio. Sembrar gasta 1 semilla de esa planta. Escribí cuántas querés y comprálas con 🌾 o con ⭐ Stars.<span id="packSize" hidden>10</span></p>
+  <div class="seed-picker box">
+    <label for="seedCropSelect">¿Qué semilla querés comprar?</label>
+    <select id="seedCropSelect" class="seed-select"></select>
+  </div>
   <div id="shopList"></div>
 
   <h2>Videos</h2>
@@ -538,9 +554,11 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <button class="btn gold" id="shVidS">📺 Ver video</button>
   <button class="btn gold" id="shVidSM" style="margin-top:8px;display:none">📺 Ver video</button>
 
-  <h2>Qué rinde cada semilla</h2>
-  <div class="wrap"><table class="tbl" id="cropTable"></table></div>
-  <p class="note">Cada cultivo se paga en 🌾 cosecha. “x” indica cuántas 🌾 recibís por cada 🌾 que gastás en la semilla, y “🌾/h” lo que rinde por hora de espera.</p>
+  <details class="shop-details" id="cropYieldDetails">
+    <summary>📊 Qué rinde cada semilla <span>Ver tabla</span></summary>
+    <div class="wrap"><table class="tbl" id="cropTable"></table></div>
+    <p class="note">Cada cultivo se paga en 🌾 cosecha. “x” indica cuántas 🌾 recibís por cada 🌾 que gastás en la semilla, y “🌾/h” lo que rinde por hora de espera.</p>
+  </details>
   </div>
   <div id="shA" hidden>
     <h2>Animales</h2>
@@ -1521,44 +1539,59 @@ function renderThemes() {
       <button class="btn ${on ? "" : own ? "" : "gold"}" ${on ? "disabled" : ""}>${on ? "✔ En uso" : own ? "Usar" : "Comprar"}</button></div>`; }).join("");
   box.querySelectorAll(".thm").forEach((el) => el.querySelector("button").onclick = () => { const t = T.defs.find((x) => x.id === el.dataset.t); call(T.owned.includes(t.id) ? "tema/usar" : "tema/comprar", { theme: t.id }); });
 }
+let seedShopCropId = null;
 function renderShop() {
   renderThemes();
   const now = Date.now() + offset, R = S.rules;
   $("packSize").textContent = R.packSize;
   $("vidQty").innerHTML = was(S.ads.baseReward, S.ads.reward);
-  const list = $("shopList");
-  if (!list.children.length) {
-    S.crops.forEach((c) => {
-      const d = document.createElement("div"); d.className = "shopitem"; d.id = "si" + c.id;
-      d.innerHTML = `<div class="si-e">${ART(c.id, 3, false)}</div>
-        <div class="si-m"><b>${c.name}</b><small class="a"></small><small class="sinfo"></small><small class="locknote" hidden></small></div>
-        <div class="si-q"><div class="qrow"><button class="qm">−</button><input class="qi" type="number" inputmode="numeric" min="1" max="1000" step="1" placeholder="Cantidad"><button class="qp">+</button><button class="qx">Máx</button></div>
-          <div class="qtot"></div>
-          <div class="qbuy"><button class="b1"></button><button class="star"></button></div></div>`;
-      const qi = d.querySelector(".qi"), setQ = (v) => { qi.value = v > 0 ? String(Math.min(1000, Math.floor(v))) : ""; renderShop(); };
-      d.querySelector(".qm").onclick = () => setQ(Math.max(0, qtyOf(c.id) - 1));
-      d.querySelector(".qp").onclick = () => setQ(qtyOf(c.id) + 1);
-      d.querySelector(".qx").onclick = () => setQ(Math.max(1, Math.floor(S.harv / (sCost(c, 1) || 1))));
-      qi.oninput = () => renderShop();
-      d.querySelector(".b1").onclick = () => { const q = qtyOf(c.id); if (q < 1) return toast("Escribí cuántas semillas querés", true); comprarSemilla(c.id, q).then((ok) => { if (ok) { qi.value = ""; renderShop(); } }); };
-      d.querySelector(".star").onclick = () => { const q = qtyOf(c.id); if (q < 1) return toast("Escribí cuántas semillas querés", true); comprarPack(c.id, q); };
-      list.appendChild(d);
-    });
+  const picker = $("seedCropSelect");
+  const unlockedCrops = S.crops.filter((c) => cropUnlocked(c.id));
+  if (!seedShopCropId || !unlockedCrops.some((c) => c.id === seedShopCropId)) {
+    seedShopCropId = unlockedCrops[0]?.id ?? null;
   }
-  S.crops.forEach((c) => {
-    const d = $("si" + c.id), unlocked = cropUnlocked(c.id);
-    d.querySelector(".si-q").hidden = !unlocked; d.querySelector(".locknote").hidden = unlocked;
-    d.querySelector(".locknote").textContent = unlocked ? "" : `🔒 Se desbloquea en nivel ${Math.max(1,c.id)}`;
-    const n = own(c.id); d.querySelector(".a").textContent = `Tenés ${n} semilla${n === 1 ? "" : "s"}`;
+  if (!picker.options.length || picker.dataset.ready !== "1") {
+    picker.innerHTML = S.crops.map((c) => {
+      const unlocked = cropUnlocked(c.id);
+      return `<option value="${c.id}" ${unlocked ? "" : "disabled"}>${EMOJI[c.id]} ${c.name}${unlocked ? "" : ` · 🔒 Nivel ${Math.max(1,c.id)}`}</option>`;
+    }).join("");
+    picker.dataset.ready = "1";
+    picker.onchange = () => {
+      seedShopCropId = Number(picker.value);
+      $("shopList").innerHTML = "";
+      renderShop();
+    };
+  }
+  if (seedShopCropId !== null) picker.value = String(seedShopCropId);
+  const list = $("shopList");
+  const c = S.crops.find((x) => x.id === seedShopCropId);
+  if (c && !list.firstElementChild) {
+    const d = document.createElement("div"); d.className = "shopitem"; d.id = "si" + c.id;
+    d.innerHTML = `<div class="si-e">${ART(c.id, 3, false)}</div>
+      <div class="si-m"><b>${c.name}</b><small class="a"></small><small class="sinfo"></small></div>
+      <div class="si-q"><div class="qrow"><button class="qm" type="button">−</button><input class="qi" type="number" inputmode="numeric" min="1" max="1000" step="1" placeholder="Cantidad"><button class="qp" type="button">+</button><button class="qx" type="button">Máx</button></div>
+        <div class="qtot"></div><div class="qbuy"><button class="b1" type="button"></button><button class="star" type="button"></button></div></div>`;
+    const qi = d.querySelector(".qi"), setQ = (v) => { qi.value = v > 0 ? String(Math.min(1000, Math.floor(v))) : ""; renderShop(); };
+    d.querySelector(".qm").onclick = () => setQ(Math.max(0, qtyOf(c.id) - 1));
+    d.querySelector(".qp").onclick = () => setQ(qtyOf(c.id) + 1);
+    d.querySelector(".qx").onclick = () => setQ(Math.max(1, Math.floor(S.harv / (sCost(c, 1) || 1))));
+    qi.oninput = () => renderShop();
+    d.querySelector(".b1").onclick = () => { const q = qtyOf(c.id); if (q < 1) return toast("Escribí cuántas semillas querés", true); comprarSemilla(c.id, q).then((ok) => { if (ok) { qi.value = ""; renderShop(); } }); };
+    d.querySelector(".star").onclick = () => { const q = qtyOf(c.id); if (q < 1) return toast("Escribí cuántas semillas querés", true); comprarPack(c.id, q); };
+    list.appendChild(d);
+  }
+  if (c && list.firstElementChild) {
+    const d = list.firstElementChild, unlocked = cropUnlocked(c.id);
+    d.querySelector(".a").textContent = `Tenés ${own(c.id)} semilla${own(c.id) === 1 ? "" : "s"}`;
     { const ds = MD().sdisc; d.querySelector(".sinfo").innerHTML = unlocked ? `Semilla ${ds > 0 ? `<s>🌾${num(c.price)}</s> ` : ""}🌾${num(sCost(c, 1))}${ds > 0 ? ` <b style="color:#ffd84a">-${Math.round(ds * 100)}%</b>` : ""} · paga 🌾${was(c.reward, rw(c))} en ${hrsT(c)}` : "Cultivo bloqueado por nivel"; }
-    if (!unlocked) return;
     const q = qtyOf(c.id), tot = q > 0 ? sCost(c, q) : 0, st = q > 0 ? starsDe(c, q) : 0;
     d.querySelector(".qtot").innerHTML = q > 0 ? `${q} semilla${q === 1 ? "" : "s"} · total <b>🌾${num(tot)}</b> o <b>${num(st)} ⭐</b>` : `Elegí cuántas querés (precio por semilla: 🌾${num(sCost(c, 1))} o ${num(starsDe(c, 1))} ⭐)`;
     const b1 = d.querySelector(".b1"), bs = d.querySelector(".star");
-    b1.textContent = q > 0 ? `Comprar · 🌾${num(tot)}` : "Comprar con 🌾"; bs.textContent = q > 0 ? `Comprar · ${num(st)} ⭐` : "Comprar con ⭐";
+    b1.textContent = q > 0 ? `Comprar · 🌾${num(tot)}` : "Comprar con 🌾";
+    bs.textContent = q > 0 ? `Comprar · ${num(st)} ⭐` : "Comprar con ⭐";
     b1.classList.toggle("no", q > 0 && S.harv < tot); bs.classList.toggle("no", q < 1);
-  });
-  // probabilidades del video: 50%, 25%, 12,5%...
+  }
+  // Probabilidades del video: 50%, 25%, 12,5%...
   const odds = [];
   for (let i = 0; i < 5; i++) odds.push(`${EMOJI[i]} ${num(100 * Math.pow(0.5, i + 1), 2)}%`);
   $("vidOdds").textContent = odds.join(" · ") + " · y así bajando hasta la planta más cara.";
