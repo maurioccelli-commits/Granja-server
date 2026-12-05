@@ -2714,20 +2714,22 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
           }
         }
       } finally { current.close(); }
-      if (!empty) {
-        console.error("Restauración detenida: la base destino contiene datos; no se sobrescribirá.");
-        process.exit(1);
+      if (empty) {
+        const archived = CFG.dbPath + ".pre-restore-empty-" + Date.now();
+        fs.renameSync(CFG.dbPath, archived);
+        for (const suffix of ["-wal", "-shm"]) {
+          const sidecar = CFG.dbPath + suffix;
+          if (fs.existsSync(sidecar)) fs.renameSync(sidecar, archived + suffix);
+        }
+        console.log("Base inicial vacía archivada antes de restaurar.");
+      } else {
+        console.error("Restauración pendiente conservada: la base destino contiene datos. Se inicia sin sobrescribirla para permitir una conciliación segura.");
       }
-      const archived = CFG.dbPath + ".pre-restore-empty-" + Date.now();
-      fs.renameSync(CFG.dbPath, archived);
-      for (const suffix of ["-wal", "-shm"]) {
-        const sidecar = CFG.dbPath + suffix;
-        if (fs.existsSync(sidecar)) fs.renameSync(sidecar, archived + suffix);
-      }
-      console.log("Base inicial vacía archivada antes de restaurar.");
     }
-    fs.renameSync(pendingRestore, CFG.dbPath);
-    console.log("Copia SQLite restaurada desde el volumen persistente.");
+    if (!fs.existsSync(CFG.dbPath)) {
+      fs.renameSync(pendingRestore, CFG.dbPath);
+      console.log("Copia SQLite restaurada desde el volumen persistente.");
+    }
   }
   const db = openDb(), game = createGame(db);
   createServer(db, game).listen(CFG.port, async () => {
