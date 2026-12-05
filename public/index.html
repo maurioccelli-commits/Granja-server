@@ -279,7 +279,7 @@ body[data-wx=lluvia]::before{content:"";position:fixed;inset:0;pointer-events:no
 .mkdis .mkbox{opacity:.55}.mkdis button,.mkdis input,.mkdis select{pointer-events:none}
 .helpb{font-size:20px;color:inherit;padding:0!important;line-height:1}
 .hl{animation:hlp .9s 5;outline:3px solid #ffd54f;outline-offset:3px;border-radius:14px}@keyframes hlp{50%{outline-color:#fff6;box-shadow:0 0 18px 4px #ffd54faa}}
-.hlp{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid #ffffff1c}.hlp>span{font-size:22px;width:30px;text-align:center}.hlp>div{flex:1;min-width:0}.hlp b{display:block;font-size:14px}.hlp small{color:var(--muted);font-size:12px}.hlp button{flex:none;padding:7px 12px;border:0;border-radius:10px;background:#ffd54f;color:#3a2a10;font-weight:700}
+.hlp{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid #ffffff1c};.brand-credit{display:flex;align-items:center;gap:9px;margin-top:14px;padding:10px 8px;border-top:1px solid #ffffff20;color:#e8f4ff}.brand-credit>div{min-width:0;flex:1}.brand-credit b{display:block;font-size:11.5px;letter-spacing:.15px}.brand-credit small{display:block;color:#8fcaff;font-size:9px;letter-spacing:1.2px;margin-top:2px}.brand-credit .brand-wordmark{width:112px;height:auto;max-width:30%;opacity:.95}@media(max-width:360px){.brand-credit .brand-wordmark{display:none}}.hlp>span{font-size:22px;width:30px;text-align:center}.hlp>div{flex:1;min-width:0}.hlp b{display:block;font-size:14px}.hlp small{color:var(--muted);font-size:12px}.hlp button{flex:none;padding:7px 12px;border:0;border-radius:10px;background:#ffd54f;color:#3a2a10;font-weight:700}
 #hlList{max-height:56vh;overflow:auto;margin-top:6px}#hlQ{width:100%;margin-top:6px}.hlh{font-size:11px;letter-spacing:.5px;color:var(--muted);margin:10px 0 0}
 #sheet h3{font-family:var(--display);font-size:19px;margin-bottom:4px}
 #sheet p{font-size:12.5px;color:#cfe9cf;margin-bottom:10px}
@@ -1732,6 +1732,7 @@ function abrirAyuda() {
   const d = document.createElement("div"); d.id = "sheet";
   d.innerHTML = `<div class="in"><h3>❓ Ayuda</h3><small style="color:var(--muted)">Tocá "Ir" y te llevo a esa función, resaltada.</small>
     <input id="hlQ" placeholder="Buscar… (ej: agua, código, parcela)" autocomplete="off"><div id="hlList"></div>
+    <div class="brand-credit"><img src="/brand/rick-associates-mark.svg" alt="" width="34" height="34"><div><b>Desarrollado por Rick &amp; Associates</b><small>DEVELOP • INNOVATE • PLAY</small></div><img class="brand-wordmark" src="/brand/rick-associates-wordmark.svg" alt="Rick &amp; Associates"></div>
     <button class="btn ghost" id="sheetNo" style="margin-top:8px">Cerrar</button></div>`;
   d.onclick = (e) => { if (e.target === d) cerrarRiego(); };
   document.body.appendChild(d); $("sheetNo").onclick = cerrarRiego;
