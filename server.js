@@ -2702,11 +2702,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         for (const table of tables) {
           if (table === "mgr_meta") {
             const rows = current.prepare("SELECT key,value FROM mgr_meta").all();
-            const allowed = new Map([["allocated_total", 0], ["staking_semillas", 1], ["mgr_seed_provenance_v1", 1]]);
-            if (rows.some(row => !allowed.has(row.key) || Number(row.value) !== allowed.get(row.key))) { empty = false; break; }
+            const allowed = new Map([["allocated_total", [0]], ["staking_semillas", [1]], ["mgr_seed_provenance_v1", [1]], ["auto_codes_off", [0, 1]]]);
+            if (rows.some(row => !allowed.has(row.key) || !allowed.get(row.key).includes(Number(row.value)))) {
+              console.error("Restauración: metadato no vacío en mgr_meta:", rows.filter(row => !allowed.has(row.key) || !allowed.get(row.key).includes(Number(row.value))).map(row => row.key).join(", "));
+              empty = false; break;
+            }
           } else {
             const quoted = '"' + table.replace(/"/g, '""') + '"';
-            if (Number(current.prepare("SELECT COUNT(*) AS n FROM " + quoted).get().n) !== 0) { empty = false; break; }
+            const count = Number(current.prepare("SELECT COUNT(*) AS n FROM " + quoted).get().n);
+            if (count !== 0) { console.error("Restauración: tabla con registros en destino:", table, "filas:", count); empty = false; break; }
           }
         }
       } finally { current.close(); }
