@@ -2682,18 +2682,46 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
 // ---- Arranque ----
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (!CFG.botToken && !CFG.dev) { console.error("Falta BOT_TOKEN en .env"); process.exit(1); }
-  // La restauración se aplica antes de abrir SQLite y solo si el destino todavía no existe.
+  // La restauración se aplica antes de abrir SQLite. Solo permite reemplazar una base
+  // recién inicializada y vacía; cualquier dato de juego, wallet o pagos bloquea el proceso.
   const pendingRestore = path.join(path.dirname(CFG.dbPath), "restore.pending");
   if (fs.existsSync(pendingRestore)) {
-    if (fs.existsSync(CFG.dbPath)) {
-      console.error("Restauración detenida: ya existe la base destino; no se sobrescribirá.");
-      process.exit(1);
-    }
     const check = new DatabaseSync(pendingRestore);
     try {
       const result = check.prepare("PRAGMA integrity_check").get();
       if (!result || result.integrity_check !== "ok") throw new Error("La copia pendiente no superó integrity_check");
     } finally { check.close(); }
+    if (fs.existsSync(CFG.dbPath)) {
+      const current = new DatabaseSync(CFG.dbPath);
+      let empty = false;
+      try {
+        const integrity = current.prepare("PRAGMA integrity_check").get();
+        if (!integrity || integrity.integrity_check !== "ok") throw new Error("La base destino existente no supera integrity_check");
+        const tables = current.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all().map(x => x.name);
+        empty = true;
+        for (const table of tables) {
+          if (table === "mgr_meta") {
+            const rows = current.prepare("SELECT key,value FROM mgr_meta").all();
+            const allowed = new Map([["allocated_total", 0], ["staking_semillas", 1], ["mgr_seed_provenance_v1", 1]]);
+            if (rows.some(row => !allowed.has(row.key) || Number(row.value) !== allowed.get(row.key))) { empty = false; break; }
+          } else {
+            const quoted = '"' + table.replace(/"/g, '""') + '"';
+            if (Number(current.prepare("SELECT COUNT(*) AS n FROM " + quoted).get().n) !== 0) { empty = false; break; }
+          }
+        }
+      } finally { current.close(); }
+      if (!empty) {
+        console.error("Restauración detenida: la base destino contiene datos; no se sobrescribirá.");
+        process.exit(1);
+      }
+      const archived = CFG.dbPath + ".pre-restore-empty-" + Date.now();
+      fs.renameSync(CFG.dbPath, archived);
+      for (const suffix of ["-wal", "-shm"]) {
+        const sidecar = CFG.dbPath + suffix;
+        if (fs.existsSync(sidecar)) fs.renameSync(sidecar, archived + suffix);
+      }
+      console.log("Base inicial vacía archivada antes de restaurar.");
+    }
     fs.renameSync(pendingRestore, CFG.dbPath);
     console.log("Copia SQLite restaurada desde el volumen persistente.");
   }
