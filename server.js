@@ -2646,6 +2646,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
               throw new Error("La plantilla de despliegue no supera las comprobaciones de seguridad");
             }
             const validUntil = Math.floor(Date.now() / 1000) + 300;
+            res.setHeader("cache-control", "no-store");
             return json(res, 200, {
               network: "-3",
               treasury: template.treasury,
