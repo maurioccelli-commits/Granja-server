@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import { openDb, createGame, createServer, CFG } from "./server.js";
+
+const original = { botToken: CFG.botToken, dev: CFG.dev };
+const db = openDb(":memory:");
+CFG.botToken = "";
+CFG.dev = true;
+const game = createGame(db);
+const server = createServer(db, game);
+async function listen() {
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  return `http://127.0.0.1:${server.address().port}`;
+}
+async function close() {
+  if (server.listening) await new Promise((resolve, reject) => server.close(e => e ? reject(e) : resolve()));
+}
+async function api(base, path, body) {
+  const response = await fetch(base + path, {
+    method: body === undefined ? "GET" : "POST",
+    headers: { "content-type": "application/json", "x-dev-user": "731" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: response.status, json: await response.json() };
+}
+try {
+  const base = await listen();
+  game.estado(731, "Language test");
+  let state = await api(base, "/api/estado");
+  assert.equal(state.status, 200);
+  assert.equal(state.json.language, "es", "existing/new player default must remain Spanish");
+
+  let changed = await api(base, "/api/idioma", { language: "en" });
+  assert.equal(changed.status, 200);
+  assert.equal(changed.json.language, "en");
+
+  state = await api(base, "/api/estado");
+  assert.equal(state.json.language, "en", "English preference must persist on the player account");
+
+  changed = await api(base, "/api/idioma", { language: "fr" });
+  assert.equal(changed.status, 400, "unsupported languages must be rejected");
+
+  changed = await api(base, "/api/idioma", { language: "es" });
+  assert.equal(changed.status, 200);
+  state = await api(base, "/api/estado");
+  assert.equal(state.json.language, "es", "player must be able to switch back to Spanish");
+
+  const admin = await fetch(base + "/admin");
+  assert.equal(admin.status, 200);
+  const adminHtml = await admin.text();
+  assert.match(adminHtml, /Administraci[oó]n|Panel administrativo/i);
+  assert.doesNotMatch(adminHtml, /id="languageSelect"/, "admin interface must remain outside player language selector");
+
+  console.log("Player language preference: Spanish default, English persistence, validation, Spanish restore, admin stays Spanish: OK");
+} finally {
+  await close();
+  db.close();
+  Object.assign(CFG, original);
+}
