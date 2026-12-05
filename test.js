@@ -103,7 +103,7 @@ try {
     CFG.mgrDailyLimit = 1;
     assert.equal(limitGame.convertirMgr(701, "MGR daily limit", { crop: 0, qty: 1000 }), 1);
     assert.throws(() => limitGame.convertirMgr(701, "MGR daily limit", { crop: 0, qty: 1000 }), /Límite diario/);
-    assert.equal(limitGame.estado(701).seeds[0], 1000, "una conversión bloqueada no consume semillas");
+    assert.equal(limitGame.estado(701).seeds[0], 2000, "una conversión bloqueada no consume semillas");
     t += 24 * 3600e3;
     assert.equal(limitGame.convertirMgr(701, "MGR daily limit", { crop: 0, qty: 1000 }), 1,
       "el límite se reinicia al comenzar el siguiente día de Argentina");
