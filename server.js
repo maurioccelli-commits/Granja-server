@@ -2517,6 +2517,34 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         const a = Buffer.from(String(req.headers["x-mgr-admin-secret"] || "")), b = Buffer.from(CFG.mgrAdminSecret);
         if (!CFG.mgrAdminSecret || a.length !== b.length || !crypto.timingSafeEqual(a, b)) return json(res, 401, { error: "No autorizado" });
         const pid = () => { const n = Number(url.searchParams.get("id")); if (!Number.isSafeInteger(n) || n <= 0) throw badReq("Id inválido"); return n; };
+        // Snapshot consistente de SQLite (incluye WAL confirmado) antes de migrar a almacenamiento persistente.
+        if (req.method === "GET" && url.pathname === "/admin/db/backup") {
+          const backupPath = path.join(path.dirname(CFG.dbPath), ".mgr-backup-" + crypto.randomUUID() + ".sqlite");
+          try {
+            const quoted = backupPath.split("'").join("''");
+            db.exec("VACUUM INTO '" + quoted + "'");
+            const stat = fs.statSync(backupPath);
+            const stream = fs.createReadStream(backupPath);
+            let cleaned = false;
+            const cleanup = () => { if (cleaned) return; cleaned = true; try { fs.unlinkSync(backupPath); } catch {} };
+            res.on("finish", cleanup);
+            res.on("close", cleanup);
+            res.writeHead(200, {
+              "content-type": "application/vnd.sqlite3",
+              "content-length": stat.size,
+              "content-disposition": "attachment; filename=mini-granja-testnet-backup.sqlite",
+              "cache-control": "no-store",
+              "x-content-type-options": "nosniff",
+            });
+            stream.on("error", (e) => { cleanup(); if (!res.headersSent) json(res, 500, { error: "No se pudo leer la copia de seguridad" }); else res.destroy(e); });
+            stream.pipe(res);
+            return;
+          } catch (e) {
+            try { fs.unlinkSync(backupPath); } catch {}
+            console.error("Backup SQLite:", e.message);
+            return json(res, 500, { error: "No se pudo generar una copia consistente de la base de datos" });
+          }
+        }
         if (req.method === "GET" && url.pathname === "/admin/stats") return json(res, 200, game.adminStats());
         if (req.method === "GET" && url.pathname === "/admin/jugadores") return json(res, 200, game.adminJugadores(url.searchParams.get("q") || ""));
         if (req.method === "GET" && url.pathname === "/admin/compensaciones") return json(res, 200, game.adminCompensaciones());
