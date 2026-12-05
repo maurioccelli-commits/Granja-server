@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { openDb, createGame, createServer, CFG } from "./server.js";
 
 const original = { botToken: CFG.botToken, dev: CFG.dev };
@@ -22,6 +23,17 @@ async function api(base, path, body) {
   });
   return { status: response.status, json: await response.json() };
 }
+const playerHtml = readFileSync(new URL("./public/index.html", import.meta.url), "utf8");
+for (const phrase of [
+  '["Soleado", "Sunny"]', '["Nublado", "Cloudy"]', '["Lluvia", "Rain"]',
+  '["Ventoso", "Windy"]', '["Arcoíris", "Rainbow"]',
+  '["Girasoles", "Sunflowers"]', '["Farol", "Lantern"]',
+  '["Espantapájaros", "Scarecrow"]', '["Fuente", "Fountain"]',
+  '["Cabaña", "Cabin"]', '["Arcoíris dorado", "Golden rainbow"]',
+  '["Nivel de granjero", "Farmer level"]',
+  '["Pack de bienvenida", "Welcome pack"]',
+]) assert.ok(playerHtml.includes(phrase), `missing player translation: ${phrase}`);
+
 try {
   const base = await listen();
   game.estado(731, "Language test");
