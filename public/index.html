@@ -1084,7 +1084,7 @@ async function verAnuncio(tipo, plot, prov = provDef()) {
       try { await mostrarVideo(prov, ini.ymid); usado = prov; break; } catch (e) { ultimo = e; if (e.incompleto) throw e; }
     }
     if (!usado) throw ultimo || new Error("No hay videos disponibles ahora, probá más tarde");
-    setState(await api("anuncio/reclamar", { prov: usado }));
+    setState(await api("anuncio/reclamar", { prov: usado, ymid: ini.ymid }));
     avisoVideo(tipo, empezo);
     // si el proveedor acredita desde el servidor, puede tardar unos segundos
     setTimeout(async () => { await refrescar(); avisoVideo(tipo, empezo); }, 3000);
