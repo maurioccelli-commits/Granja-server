@@ -46,6 +46,14 @@ for (const phrase of [
     '["Comida que gasta", "Food consumed"]',
     '["Crear cooperativa", "Create co-op"]',
     '["Mi código de invitación", "My invite code"]',
+  "[\"Trabaja aunque no estés: al abrir el juego vas a ver todo lo que hizo. Si se vence, no hace nada más; las semillas que le dejaste las podés recuperar.\", \"It works while you're away: when you open the game, you'll see everything it did. Once it expires, it stops working; you can recover the seeds you gave it.\"]",
+  "[\"Siembra con las semillas de su propio stock (las que le pasás abajo), riega con tus 💧 aguas y alimenta a los animales con tu 🌾. No regala nada: si falta algo, esa tarea se frena.\", \"It plants using seeds from its own inventory (the ones you assign below), waters with your 💧 water, and feeds animals with your 🌾. It does not provide free resources: a task pauses if something is missing.\"]",
+  "[\"Elegí qué planta siembra (✅) y pasale semillas de tu stock. Con “↩” se las sacás de vuelta.\", \"Choose which crop it plants (✅) and transfer seeds from your inventory. Use “↩” to take them back.\"]",
+  "[\"Cada planta tiene su propia semilla y su propio precio. Sembrar gasta 1 semilla de esa planta. Escribí cuántas querés y comprálas con 🌾 o con ⭐ Stars.\", \"Each crop has its own seed and price. Planting uses 1 seed of that crop. Enter how many you want and buy them with 🌾 or ⭐ Stars.\"]",
+  "[\"Cada video da 2 semillas de una planta al azar. Las más baratas salen más seguido:\", \"Each video gives 2 seeds of a random crop. Cheaper crops are more likely:\"]",
+  "[\"Cada cultivo se paga en 🌾 cosecha. “x” indica cuántas 🌾 recibís por cada 🌾 que gastás en la semilla, y “🌾/h” lo que rinde por hora de espera.\", \"Each crop is paid in 🌾 harvest. “x” shows how much 🌾 you receive for every 🌾 spent on its seed, and “🌾/h” shows its return per waiting hour.\"]",
+  "[\"Los animales comen 🌾 y producen cosas que se venden por 🌾. Los comprás acá y los alimentás y recogés en el 🐔 Corral. Los normales se pagan con 🌾; la abeja dorada, con ⭐ Stars.\", \"Animals eat 🌾 and produce goods that can be sold for 🌾. Buy them here, then feed and collect from them in the 🐔 Barn. Regular animals cost 🌾; the golden bee costs ⭐ Stars.\"]",
+  "[\"Cada agua riega una parcela 12 h. Comprala acá y usala cuando quieras desde el botón “💧 Regar” de cada parcela. El cultivo solo crece mientras tiene agua.\", \"Each water unit waters one plot for 12 hours. Buy it here and use it whenever you want with the “💧 Water” button on each plot. Crops only grow while they have water.\"]",
 ]) assert.ok(playerHtml.includes(phrase), `missing player translation: ${phrase}`);
 
 try {
