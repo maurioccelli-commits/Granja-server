@@ -964,20 +964,37 @@ async function mostrarVideo(prov, ymid) {
 // proveedor por defecto (botones sin proveedor propio): Adsgram si tiene videos, si no Monetag
 const provDef = () => (S.ads.enabled && S.ads.left > 0 ? "adsgram" : S.ads.monetag && S.ads.monetag.left > 0 ? "monetag" : S.ads.enabled ? "adsgram" : "monetag");
 async function verAnuncio(tipo, plot, prov = provDef()) {
+  let ticketPendiente = "";
   try {
     if (prov === "monetag" ? !S.ads.monetag : !S.ads.enabled) throw new Error("Los videos no están disponibles todavía");
     const ini = await api("anuncio/inicio", { tipo, plot, prov });
+    ticketPendiente = ini.ymid;
     const empezo = Date.now() + offset;
     let usado = null, ultimo = null;
     for (const prov of ini.orden || []) {   // alterna Adsgram / Monetag; si uno no tiene videos, prueba el otro
       try { await mostrarVideo(prov, ini.ymid); usado = prov; break; } catch (e) { ultimo = e; if (e.incompleto) throw e; }
     }
     if (!usado) throw ultimo || new Error("No hay videos disponibles ahora, probá más tarde");
-    setState(await api("anuncio/reclamar", { prov: usado }));
+    ticketPendiente = "";
+    let resultado = await api("anuncio/reclamar", { prov: usado, ymid: ini.ymid });
+    for (let intento = 0; resultado.pending && intento < 12; intento++) {
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      resultado = await api("anuncio/reclamar", { prov: usado, ymid: ini.ymid });
+    }
+    if (resultado.notRewarded) {
+      toast("Monetag informó que esta reproducción no generó una recompensa.");
+      setTimeout(async () => { await refrescar(); avisoVideo(tipo, empezo); }, 5000);
+      return;
+    }
+    if (resultado.pending) {
+      toast("Monetag todavía no confirmó el video. La recompensa se acreditará automáticamente cuando llegue la confirmación.");
+      setTimeout(async () => { await refrescar(); avisoVideo(tipo, empezo); }, 5000);
+      return;
+    }
+    setState(resultado);
     avisoVideo(tipo, empezo);
-    // si el proveedor acredita desde el servidor, puede tardar unos segundos
-    setTimeout(async () => { await refrescar(); avisoVideo(tipo, empezo); }, 3000);
   } catch (e) {
+    if (ticketPendiente) api("anuncio/cancelar", { ymid: ticketPendiente }).catch(() => {});
     toast(e?.message || e?.description || "No hay videos disponibles ahora, probá más tarde", true);
   }
 }
