@@ -49,8 +49,9 @@ export const CFG = {
   stakeCooldownH: ENV.STAKE_COOLDOWN_HOURS !== undefined && ENV.STAKE_COOLDOWN_HOURS !== "" ? Number(ENV.STAKE_COOLDOWN_HOURS) : 24,
   // Mini Token (MGR) — Testnet; las transferencias se procesan manualmente
   mgrMaxSupply: 1_000_000_000,
-  mgrValuePerToken: Number(ENV.MGR_VALUE_PER_TOKEN || 120000), // 🌾 de valor en semillas que equivalen a 1 MGR
-  mgrMinConvert: Number(ENV.MGR_MIN_CONVERT || 1),             // mínimo de MGR por conversión
+  mgrValuePerToken: Number(ENV.MGR_VALUE_PER_TOKEN || 120000), // 🌾 de valor de cosecha que equivalen a 1 MGR
+  mgrMinConvert: Number(ENV.MGR_MIN_CONVERT || 1),
+  mgrDailyLimit: Number(ENV.MGR_DAILY_LIMIT || 1), // límite inicial conservador por jugador y día (Argentina)             // mínimo de MGR por conversión
   mgrAdminSecret: ENV.MGR_ADMIN_SECRET || "",
   tonNetwork: "testnet",
   tonProofDomain: ENV.TON_PROOF_DOMAIN || "granja-server-production.up.railway.app",
@@ -292,6 +293,12 @@ export function openDb(file = CFG.dbPath) {
     CREATE INDEX IF NOT EXISTS mgr_withdrawals_player ON mgr_withdrawals(player_id, created);
     CREATE TABLE IF NOT EXISTS mgr_meta (key TEXT PRIMARY KEY, value REAL NOT NULL);
     INSERT OR IGNORE INTO mgr_meta(key,value) VALUES ('allocated_total',0);
+    CREATE TABLE IF NOT EXISTS mgr_daily_conversions (
+      player_id INTEGER NOT NULL,
+      day INTEGER NOT NULL,
+      amount REAL NOT NULL DEFAULT 0,
+      PRIMARY KEY (player_id, day)
+    );
     CREATE TABLE IF NOT EXISTS mgr_wallet_challenges (player_id INTEGER PRIMARY KEY, payload TEXT NOT NULL UNIQUE, expires INTEGER NOT NULL);
   `);
   try { db.exec("ALTER TABLE mgr_wallets ADD COLUMN proof_verified INTEGER NOT NULL DEFAULT 0"); } catch { /* already exists */ }
@@ -1479,7 +1486,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       log: db.prepare("SELECT ts,action,player_id,detail FROM admin_log ORDER BY id DESC LIMIT 40").all(),
       pagos: db.prepare("SELECT charge_id,player_id,stars,created FROM payments ORDER BY created DESC LIMIT 30").all(),
     }),
-    // ---- Mini Token MGR: convierte semillas de UNA planta, por su valor de cosecha (reward) en 🌾 ----
+    // ---- Mini Token MGR: conversión por valor de cosecha, con límite diario por jugador ----
     convertirMgr: (id, name, { crop: c, qty }) => {
       let mgr = 0;
       act(id, name, (p) => {
@@ -1491,11 +1498,18 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
           const min = Math.ceil(CFG.mgrMinConvert * CFG.mgrValuePerToken / cr.reward);
           fail(`Mínimo ${CFG.mgrMinConvert} MGR: necesitás al menos ${min} semillas de ${cr.name}`);
         }
+        const day = dayOf(now());
+        const daily = db.prepare("SELECT amount FROM mgr_daily_conversions WHERE player_id=? AND day=?").get(id, day)?.amount || 0;
+        if (daily + mgr > CFG.mgrDailyLimit + 1e-9) {
+          const remaining = Math.max(0, CFG.mgrDailyLimit - daily);
+          fail(`Límite diario de conversión: ${CFG.mgrDailyLimit} MGR. Te quedan ${remaining.toFixed(9)} MGR hoy`);
+        }
         const allocated = db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0;
         if (allocated + mgr > CFG.mgrMaxSupply) fail("Se alcanzó el suministro máximo de MGR");
         p.seeds[c] = Math.max(0, p.seeds[c] - qty);
         db.prepare("UPDATE players SET mgr_balance=mgr_balance+? WHERE id=?").run(mgr, id);
         db.prepare("UPDATE mgr_meta SET value=value+? WHERE key='allocated_total'").run(mgr);
+        db.prepare("INSERT INTO mgr_daily_conversions(player_id,day,amount) VALUES(?,?,?) ON CONFLICT(player_id,day) DO UPDATE SET amount=amount+excluded.amount").run(id, day, mgr);
         db.prepare("INSERT INTO mgr_ledger(player_id,kind,seeds_delta,mgr_delta,reference,created,detail) VALUES(?,'convert',?,?,?,?,?)")
           .run(id, -qty, mgr, `conv_${id}_${crypto.randomUUID()}`, now(), `${qty} × ${cr.name}`);
       });
