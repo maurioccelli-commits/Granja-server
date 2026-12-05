@@ -2719,7 +2719,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
         const dado=Buffer.from(url.searchParams.get("secret")||""),esperado=Buffer.from(CFG.monetagSecret);
         if(!CFG.monetagSecret||dado.length!==esperado.length||!crypto.timingSafeEqual(dado,esperado)) return json(res,401,{error:"no"});
         const ymid=String(url.searchParams.get("ymid")||"");
-        if(!/^(\\d+)_([A-Za-z0-9._-]+)$/.test(ymid)) return json(res,400,{error:"ymid inválido"});
+        if(!/^(\d+)_([A-Za-z0-9._-]+)$/.test(ymid)) return json(res,400,{error:"ymid inválido"});
         const eventType=String(url.searchParams.get("event_type")||"").toLowerCase();
         const rewardType=String(url.searchParams.get("reward_event_type")||"").toLowerCase();
         if(!["impression","click"].includes(eventType)||!["valued","non_valued"].includes(rewardType)) return json(res,200,{ok:true,ignorado:true});
