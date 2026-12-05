@@ -411,9 +411,18 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 .anib button:active{transform:translateY(2px)}
 @keyframes abob{0%,100%{transform:translateY(0) scaleY(1)}50%{transform:translateY(-2px) scaleY(1.03)}}
 @keyframes zz{0%,100%{opacity:.4;transform:translateY(0)}50%{opacity:1;transform:translateY(-4px)}}
+
+/* Presentación breve de la marca desarrolladora */
+#brandSplash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;background:radial-gradient(ellipse at 50% 42%,#102e50 0%,#07172c 62%,#030a14 100%);animation:brandSplashOut 2s ease-in-out forwards;pointer-events:none}
+#brandSplash img{display:block;width:min(82vw,430px);height:auto;filter:drop-shadow(0 0 18px #168dff55);animation:brandLogoIn .45s ease-out both}
+#brandSplash small{font:600 10px/1.4 system-ui,sans-serif;letter-spacing:3px;color:#9bc9ef;text-align:center}
+@keyframes brandLogoIn{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes brandSplashOut{0%,78%{opacity:1;visibility:visible}99%{opacity:0;visibility:visible}100%{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){#brandSplash img{animation:none}}
 </style>
 </head>
 <body class="v-farm">
+<div id="brandSplash" aria-label="Rick &amp; Associates" role="img"><img src="/brand/rick-associates-wordmark.svg" alt="Rick &amp; Associates — Develop, Innovate, Play"><small>DEVELOP • INNOVATE • PLAY</small></div>
 <div id="scene" aria-hidden="true">
 <svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMin slice">
   <defs>
@@ -767,6 +776,8 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 <script>
 const tgw = window.Telegram?.WebApp;
 if (tgw) { try { tgw.ready(); tgw.expand(); tgw.setHeaderColor?.("#14301a"); tgw.setBackgroundColor?.("#14301a"); } catch (e) {} }
+const brandSplash = document.getElementById("brandSplash");
+if (brandSplash) brandSplash.addEventListener("animationend", () => brandSplash.remove(), { once: true });
 const $ = (id) => document.getElementById(id);
 const tgUser = tgw?.initDataUnsafe?.user;
 const telegramPlayerName = [tgUser?.first_name, tgUser?.last_name].filter(Boolean).join(" ").trim() || (tgUser?.username ? `@${tgUser.username}` : "Granjero");
