@@ -2517,6 +2517,45 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         const a = Buffer.from(String(req.headers["x-mgr-admin-secret"] || "")), b = Buffer.from(CFG.mgrAdminSecret);
         if (!CFG.mgrAdminSecret || a.length !== b.length || !crypto.timingSafeEqual(a, b)) return json(res, 401, { error: "No autorizado" });
         const pid = () => { const n = Number(url.searchParams.get("id")); if (!Number.isSafeInteger(n) || n <= 0) throw badReq("Id inválido"); return n; };
+        // Recibe una copia SQLite en el volumen persistente. No toca la base activa.
+        if (req.method === "PUT" && url.pathname === "/admin/db/restore") {
+          const dir = path.dirname(CFG.dbPath);
+          const pendingPath = path.join(dir, "restore.pending");
+          const tempPath = path.join(dir, ".restore-upload-" + crypto.randomUUID() + ".sqlite");
+          if (!fs.existsSync(dir)) return json(res, 503, { error: "El volumen persistente todavía no está montado" });
+          if (fs.existsSync(pendingPath)) return json(res, 409, { error: "Ya hay una restauración pendiente" });
+          const maxBytes = 150 * 1024 * 1024;
+          const declared = Number(req.headers["content-length"] || 0);
+          if (declared > maxBytes) return json(res, 413, { error: "La copia supera el límite de 150 MB" });
+          try {
+            await new Promise((resolve, reject) => {
+              let size = 0, settled = false;
+              const out = fs.createWriteStream(tempPath, { flags: "wx" });
+              const fail = (err) => { if (settled) return; settled = true; out.destroy(); reject(err); };
+              req.on("data", (chunk) => { size += chunk.length; if (size > maxBytes) { const e = new Error("La copia supera el límite de 150 MB"); e.status = 413; fail(e); req.destroy(); } });
+              req.on("aborted", () => fail(new Error("Carga interrumpida")));
+              out.on("error", fail);
+              out.on("finish", () => { if (!settled) { settled = true; resolve(size); } });
+              req.pipe(out);
+            });
+            const fd = fs.openSync(tempPath, "r");
+            const header = Buffer.alloc(16);
+            fs.readSync(fd, header, 0, 16, 0);
+            fs.closeSync(fd);
+            if (header.toString("binary") !== "SQLite format 3\u0000") throw badReq("El archivo no es una base SQLite válida");
+            const check = new DatabaseSync(tempPath);
+            try {
+              const result = check.prepare("PRAGMA integrity_check").get();
+              if (!result || result.integrity_check !== "ok") throw badReq("La copia no superó la verificación de integridad SQLite");
+            } finally { check.close(); }
+            fs.renameSync(tempPath, pendingPath);
+            return json(res, 200, { ok: true, bytes: fs.statSync(pendingPath).size, pending: true, message: "Copia validada y guardada. Reiniciá el servicio para aplicarla." });
+          } catch (e) {
+            try { fs.unlinkSync(tempPath); } catch {}
+            console.error("Restore upload:", e.message);
+            return json(res, e.status || 400, { error: e.status ? e.message : "No se pudo validar o guardar la copia SQLite" });
+          }
+        }
         // Snapshot consistente de SQLite (incluye WAL confirmado) antes de migrar a almacenamiento persistente.
         if (req.method === "GET" && url.pathname === "/admin/db/backup") {
           const backupPath = path.join(path.dirname(CFG.dbPath), ".mgr-backup-" + crypto.randomUUID() + ".sqlite");
@@ -2643,6 +2682,21 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
 // ---- Arranque ----
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (!CFG.botToken && !CFG.dev) { console.error("Falta BOT_TOKEN en .env"); process.exit(1); }
+  // La restauración se aplica antes de abrir SQLite y solo si el destino todavía no existe.
+  const pendingRestore = path.join(path.dirname(CFG.dbPath), "restore.pending");
+  if (fs.existsSync(pendingRestore)) {
+    if (fs.existsSync(CFG.dbPath)) {
+      console.error("Restauración detenida: ya existe la base destino; no se sobrescribirá.");
+      process.exit(1);
+    }
+    const check = new DatabaseSync(pendingRestore);
+    try {
+      const result = check.prepare("PRAGMA integrity_check").get();
+      if (!result || result.integrity_check !== "ok") throw new Error("La copia pendiente no superó integrity_check");
+    } finally { check.close(); }
+    fs.renameSync(pendingRestore, CFG.dbPath);
+    console.log("Copia SQLite restaurada desde el volumen persistente.");
+  }
   const db = openDb(), game = createGame(db);
   createServer(db, game).listen(CFG.port, async () => {
     console.log(`Granja escuchando en el puerto ${CFG.port}${CFG.dev ? " (MODO DEV)" : ""}`);
