@@ -167,6 +167,7 @@ function initTonConnect(){
  if(!window.TON_CONNECT_UI){tonStatus("No se pudo cargar TON Connect UI. Actualizá la página e intentá nuevamente.",true);return}
  try{
   tonUI=new TON_CONNECT_UI.TonConnectUI({manifestUrl:"https://granja-mgr-testnet-production.up.railway.app/tonconnect-manifest.json"});
+  tonUI.setConnectionNetwork("-3");
   tonUI.onStatusChange((wallet)=>{
    tonWallet=wallet||null;
    const account=tonWallet?.account;
@@ -193,10 +194,10 @@ async function desplegarMGR(){
   if(request.transaction.validUntil<=Math.floor(Date.now()/1000))throw new Error("La solicitud venció. Volvé a prepararla.");
   if(!tonTreasuryMatches(tonWallet?.account?.address)||String(tonWallet?.account?.chain)!=="-3")throw new Error("La wallet cambió o se desconectó. No se enviará nada.");
   tonStatus("Esperando tu firma en Gram Wallet. Revisá destino e importe antes de aprobar.");
-  const result=await tonUI.sendTransaction({validUntil:request.transaction.validUntil,network:"-3",messages:request.transaction.messages});
+  const result=await tonUI.sendTransaction({validUntil:request.transaction.validUntil,network:"-3",from:request.transaction.from,messages:request.transaction.messages});
   tonStatus("La wallet devolvió una solicitud firmada. Aún falta verificar la transacción en TON Testnet antes de confirmar el despliegue.");
   const out=$("ton-deploy-status");if(out&&result?.boc)out.textContent+=" BOC recibido.";
- }catch(e){tonStatus("No se confirmó el despliegue: "+e.message,true)}
+ }catch(e){console.error("MGR TON Connect sendTransaction:",e);const detail=[e?.name,e?.message,e?.code,e?.cause?.message].filter(Boolean).join(" · ")||String(e);tonStatus("No se confirmó el despliegue: "+detail,true)}
  finally{tonSending=false;if(button)button.disabled=!(tonTreasuryMatches(tonWallet?.account?.address)&&String(tonWallet?.account?.chain)==="-3")}
 }
 async function mgr(){
