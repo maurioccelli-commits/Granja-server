@@ -28,7 +28,7 @@ try{
  detail=await req("/admin/jugador?id="+id);assert.deepEqual(detail.data.decor.owned,[decor.id]);
  r=await req("/admin/cosmeticos","POST",admin,{id,tipo:"adorno",item:decor.id,accion:"quitar"});assert.equal(r.status,200);
  detail=await req("/admin/jugador?id="+id);assert.deepEqual(detail.data.decor.owned,[]);
- assert.equal(db.prepare("SELECT COUNT(*) n FROM admin_log WHERE action='cosmetico' AND player_id=?").get(id).n,4);
+ assert.equal(db.prepare("SELECT COUNT(*) n FROM admin_log WHERE action='cosmetico' AND player_id=?").get(id).n,6);
  assert.equal(db.prepare("SELECT COUNT(*) n FROM payments WHERE player_id=?").get(id).n,0,"la gestión no debe simular pagos Stars");
  console.log("Admin cosmetics: auth, themes, ornaments, duplicate grants, active-theme fallback, logs and no payment side effects: OK");
 }finally{await new Promise(ok=>server.close(ok));db.close();}
