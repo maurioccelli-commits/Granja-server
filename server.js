@@ -283,6 +283,12 @@ export function openDb(file = CFG.dbPath) {
       player_id INTEGER NOT NULL, ts INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS ad_log_player ON ad_log(player_id, ts);
+    CREATE TABLE IF NOT EXISTS monetag_tickets (ymid TEXT PRIMARY KEY, player_id INTEGER NOT NULL, tipo TEXT NOT NULL, plot INTEGER, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending', rewarded_at INTEGER);
+    CREATE INDEX IF NOT EXISTS monetag_tickets_player ON monetag_tickets(player_id, status, created_at DESC);
+    CREATE TABLE IF NOT EXISTS monetag_rewards (ymid TEXT PRIMARY KEY, player_id INTEGER NOT NULL, rewarded_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS monetag_events (id INTEGER PRIMARY KEY AUTOINCREMENT, ymid TEXT NOT NULL, player_id INTEGER, event_type TEXT NOT NULL, reward_event_type TEXT NOT NULL, zone_id TEXT, sub_zone_id TEXT, request_var TEXT, telegram_id TEXT, estimated_price REAL, received_at INTEGER NOT NULL, UNIQUE(ymid, event_type, reward_event_type));
+    CREATE INDEX IF NOT EXISTS monetag_events_player_time ON monetag_events(player_id, received_at DESC);
+    CREATE INDEX IF NOT EXISTS monetag_events_time ON monetag_events(received_at DESC);
   `);
   db.exec(`
     CREATE TABLE IF NOT EXISTS farm_activity (
@@ -2708,21 +2714,28 @@ export function createServer(db = openDb(), game = createGame(db)) {
         return json(res, 200, { ok: true });
       }
 
-      // Postback de Monetag: confirma que el video se vio (reward_event_type=valued) y acredita el premio una sola vez por ymid
+      // Monetag: eventos persistentes para cálculo de ingresos y CPM estimados.
       if (req.method === "GET" && url.pathname === "/ads/monetag") {
-        const dado = Buffer.from(url.searchParams.get("secret") || ""), esperado = Buffer.from(CFG.monetagSecret);
-        if (!CFG.monetagSecret || dado.length !== esperado.length || !crypto.timingSafeEqual(dado, esperado)) return json(res, 401, { error: "no" });
-        const ym = /^(\d+)_([A-Za-z0-9]+)$/.exec(url.searchParams.get("ymid") || "");
-        if (!ym) return json(res, 400, { error: "ymid inválido" });
-        if (url.searchParams.get("reward_event_type") !== "valued") return json(res, 200, { ok: true, ignorado: true });
-        const uid = Number(ym[1]), tk = tickets.get(uid);
-        if (!tk || tk.ymid !== url.searchParams.get("ymid") || Date.now() - tk.ts > 10 * 60e3) return json(res, 400, { error: "sin solicitud de video pendiente" });
-        tickets.delete(uid);
-        if (tk.prov !== "monetag") return json(res, 400, { error: "el video pedido era de otro proveedor" });
-        game.acreditarAnuncio(uid, "", { ...tk, prov: "monetag" });
-        db.prepare("INSERT INTO farm_activity(player_id,event_type,description,created) VALUES(?,?,?,?)")
-          .run(uid, "video", "Recibiste la recompensa de un video", Date.now());
-        return json(res, 200, { ok: true });
+        const dado=Buffer.from(url.searchParams.get("secret")||""),esperado=Buffer.from(CFG.monetagSecret);
+        if(!CFG.monetagSecret||dado.length!==esperado.length||!crypto.timingSafeEqual(dado,esperado)) return json(res,401,{error:"no"});
+        const ymid=String(url.searchParams.get("ymid")||"");
+        if(!/^(\d+)_([A-Za-z0-9._-]+)$/.test(ymid)) return json(res,400,{error:"ymid inválido"});
+        const eventType=String(url.searchParams.get("event_type")||"").toLowerCase();
+        const rewardType=String(url.searchParams.get("reward_event_type")||"").toLowerCase();
+        if(!["impression","click"].includes(eventType)||!["valued","non_valued"].includes(rewardType)) return json(res,200,{ok:true,ignorado:true});
+        const tk=db.prepare("SELECT * FROM monetag_tickets WHERE ymid=?").get(ymid);
+        const rawPrice=url.searchParams.get("estimated_price"),parsedPrice=rawPrice===null||rawPrice===""?null:Number(rawPrice);
+        const price=Number.isFinite(parsedPrice)&&parsedPrice>=0?parsedPrice:null;
+        db.prepare("INSERT OR IGNORE INTO monetag_events(ymid,player_id,event_type,reward_event_type,zone_id,sub_zone_id,request_var,telegram_id,estimated_price,received_at) VALUES(?,?,?,?,?,?,?,?,?,?)")
+          .run(ymid,tk?.player_id??null,eventType,rewardType,String(url.searchParams.get("zone_id")||"").slice(0,128)||null,String(url.searchParams.get("sub_zone_id")||"").slice(0,128)||null,String(url.searchParams.get("request_var")||"").slice(0,256)||null,String(url.searchParams.get("telegram_id")||"").slice(0,64)||null,price,Date.now());
+        if(rewardType==="non_valued"){if(tk)db.prepare("UPDATE monetag_tickets SET status='non_valued' WHERE ymid=? AND status='pending'").run(ymid);return json(res,200,{ok:true,registrado:true,recompensa:false});}
+        if(!tk||tk.expires_at<Date.now()||tk.status==="non_valued") return json(res,200,{ok:true,registrado:true,recompensa:false});
+        if(db.prepare("SELECT 1 FROM monetag_rewards WHERE ymid=?").get(ymid)){db.prepare("UPDATE monetag_tickets SET status='rewarded' WHERE ymid=?").run(ymid);return json(res,200,{ok:true,duplicate:true});}
+        game.acreditarAnuncio(tk.player_id,"",{tipo:tk.tipo,plot:tk.plot,prov:"monetag",ymid});
+        db.prepare("INSERT INTO monetag_rewards(ymid,player_id,rewarded_at) VALUES(?,?,?)").run(ymid,tk.player_id,Date.now());
+        db.prepare("UPDATE monetag_tickets SET status='rewarded',rewarded_at=? WHERE ymid=?").run(Date.now(),ymid);
+        db.prepare("INSERT INTO farm_activity(player_id,event_type,description,created) VALUES(?,?,?,?)").run(tk.player_id,"video","Recibiste la recompensa de un video",Date.now());
+        return json(res,200,{ok:true,recompensado:true});
       }
 
       if (url.pathname.startsWith("/api/")) {
@@ -2838,25 +2851,38 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (r === "racha/cobrar") return json(res, 200, game.cobrarRacha(id, name));
         if (r === "ranking/premio") return json(res, 200, game.cobrarPremioSemana(id, name));
         if (r === "ranking") { game.estado(id, name); return json(res, 200, game.ranking(id)); }
-        if (r === "anuncio/inicio") { // chequea límites y entrega un "ticket" para este video
+        if (r === "anuncio/inicio") {
           const prov = body.prov === "monetag" ? "monetag" : "adsgram";
           if (prov === "monetag" ? !CFG.monetagZone : !CFG.adsBlockId) throw badReq("Ese proveedor de videos no está configurado");
           const pedido = { tipo: body.tipo, plot: body.plot, prov };
+          if (prov === "monetag" && !CFG.monetagSecret) throw badReq("Monetag necesita MONETAG_SECRET configurado para confirmar videos de forma segura");
           game.anuncioPermitido(id, name, pedido);
-          const ymid = `${id}_${crypto.randomBytes(6).toString("hex")}`;
-          tickets.set(id, { ...pedido, ts: Date.now(), ymid });
-          return json(res, 200, { ok: true, orden: [prov], ymid });
+          const ymid = `${id}_${crypto.randomBytes(12).toString("hex")}`;
+          if (prov === "monetag") {
+            const pending = db.prepare("SELECT 1 FROM monetag_tickets WHERE player_id=? AND status='pending' AND created_at>? AND expires_at>? LIMIT 1").get(id, Date.now() - 2 * 60e3, Date.now());
+            if (pending) throw badReq("Ya tenés un video Monetag pendiente de confirmación. Esperá unos segundos y volvé a intentar.");
+            const created = Date.now();
+            db.prepare("INSERT INTO monetag_tickets(ymid,player_id,tipo,plot,created_at,expires_at,status) VALUES(?,?,?,?,?,?,'pending')").run(ymid,id,String(pedido.tipo||"semillas"),Number.isInteger(pedido.plot)?pedido.plot:null,created,created+48*60*60e3);
+          } else tickets.set(id,{...pedido,ts:Date.now(),ymid});
+          return json(res,200,{ok:true,orden:[prov],ymid});
         }
         if (r === "anuncio/reclamar") {
-          const prov = body.prov === "monetag" && CFG.monetagZone ? "monetag" : body.prov === "adsgram" && CFG.adsBlockId ? "adsgram" : "";
-          if (prov === "monetag" ? CFG.monetagSecret : CFG.adsSecret) { // el proveedor acredita por su cuenta: solo devolvemos el estado actual
-            return json(res, 200, game.estado(id, name));
+          const prov=body.prov==="monetag"&&CFG.monetagZone?"monetag":body.prov==="adsgram"&&CFG.adsBlockId?"adsgram":"";
+          if(!prov) throw badReq("Ese proveedor de videos no está configurado");
+          if(prov==="monetag"){
+            const ymid=String(body.ymid||"");
+            const tk=db.prepare("SELECT * FROM monetag_tickets WHERE ymid=? AND player_id=?").get(ymid,id);
+            if(!tk) throw badReq("No existe una solicitud pendiente para este video");
+            if(tk.status==="non_valued") return json(res,200,{notRewarded:true,ymid});
+            if(db.prepare("SELECT 1 FROM monetag_rewards WHERE ymid=?").get(ymid)) return json(res,200,game.estado(id,name));
+            return json(res,200,{pending:true,ymid});
           }
-          const t = tickets.get(id) && { ...tickets.get(id), prov };
-          if (!t) { const e = new Error("Primero tenés que ver el video"); e.status = 400; throw e; }
-          if (Date.now() - t.ts < CFG.adMinWatchSec * 1000) { const e = new Error("El video no se vio completo"); e.status = 400; throw e; }
+          if(CFG.adsSecret) return json(res,200,game.estado(id,name));
+          const t=tickets.get(id)&&{...tickets.get(id),prov};
+          if(!t) {const e=new Error("Primero tenés que ver el video");e.status=400;throw e;}
+          if(Date.now()-t.ts<CFG.adMinWatchSec*1000){const e=new Error("El video no se vio completo");e.status=400;throw e;}
           tickets.delete(id);
-          return json(res, 200, game.acreditarAnuncio(id, name, t));
+          return json(res,200,game.acreditarAnuncio(id,name,t));
         }
         if (r === "acelerar") {
           if (!Number.isInteger(body.plot) || !game.puedeAcelerar(id, body.plot)) { const e = new Error("Ese cultivo no está creciendo"); e.status = 400; throw e; }
@@ -3001,6 +3027,16 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (!CFG.mgrAdminSecret || a.length !== b.length || !crypto.timingSafeEqual(a, b)) return json(res, 401, { error: "No autorizado" });
         const pid = () => { const n = Number(url.searchParams.get("id")); if (!Number.isSafeInteger(n) || n <= 0) throw badReq("Id inválido"); return n; };
         if (req.method === "GET" && url.pathname === "/admin/stats") return json(res, 200, game.adminStats());
+        if (req.method === "GET" && url.pathname === "/admin/monetizacion") {
+          const aggregate=(since)=>{
+            const sql="SELECT COUNT(*) AS events,SUM(CASE WHEN event_type='impression' THEN 1 ELSE 0 END) AS impressions,SUM(CASE WHEN event_type='click' THEN 1 ELSE 0 END) AS clicks,SUM(CASE WHEN reward_event_type='valued' THEN 1 ELSE 0 END) AS valued,SUM(CASE WHEN reward_event_type='non_valued' THEN 1 ELSE 0 END) AS nonValued,SUM(CASE WHEN event_type='impression' AND reward_event_type='valued' THEN COALESCE(estimated_price,0) ELSE 0 END) AS revenue FROM monetag_events";
+            const row=since===null?db.prepare(sql).get():db.prepare(sql+" WHERE received_at>=?").get(since);
+            return {...row,revenue:Number(row.revenue||0),cpm:Number(row.impressions||0)?Number(row.revenue||0)/Number(row.impressions)*1000:0};
+          };
+          const players=db.prepare("SELECT e.player_id,COALESCE(p.name,'(jugador no disponible)') AS name,COUNT(DISTINCT e.ymid) AS videos,SUM(CASE WHEN e.event_type='impression' THEN 1 ELSE 0 END) AS impressions,SUM(CASE WHEN e.event_type='click' THEN 1 ELSE 0 END) AS clicks,SUM(CASE WHEN e.event_type='impression' AND e.reward_event_type='valued' THEN COALESCE(e.estimated_price,0) ELSE 0 END) AS revenue FROM monetag_events e LEFT JOIN players p ON p.id=e.player_id WHERE e.player_id IS NOT NULL GROUP BY e.player_id,p.name ORDER BY revenue DESC,videos DESC LIMIT 50").all().map(x=>({...x,revenue:Number(x.revenue||0),cpm:Number(x.impressions||0)?Number(x.revenue||0)/Number(x.impressions)*1000:0}));
+          const recent=db.prepare("SELECT e.player_id,COALESCE(p.name,'(sin jugador asociado)') AS name,e.ymid,e.event_type,e.reward_event_type,e.estimated_price,e.received_at FROM monetag_events e LEFT JOIN players p ON p.id=e.player_id ORDER BY e.received_at DESC,e.id DESC LIMIT 50").all();
+          return json(res,200,{total:aggregate(null),last24h:aggregate(Date.now()-24*HOUR),players,recent,configured:!!CFG.monetagSecret&&!!CFG.monetagZone});
+        }
         if (req.method === "GET" && url.pathname === "/admin/jugadores") return json(res, 200, game.adminJugadores(url.searchParams.get("q") || ""));
         if (req.method === "GET" && url.pathname === "/admin/referidos") {
           const term = String(url.searchParams.get("q") || "").trim().slice(0, 40);
