@@ -142,7 +142,7 @@ async function grj(id,sg){const d=Math.abs(Number($("gd").value));if(!d)return a
 async function grjQuitar(id){if(!confirm("¿Quitar el granjero ya? Deja de trabajar."))return;try{await api("granjero",{id,quitar:true});det(id)}catch(e){alert(e.message)}}
 async function susp(id,v){if(!confirm(v?"¿Suspender esta cuenta? No podrá jugar.":"¿Reactivar la cuenta?"))return;await api("suspender",{id,suspender:v});det(id);lista()}
 let tonUI=null,tonWallet=null,tonSending=false;
-const TON_TREASURY_RAW="0:923dbcd80e265df9e458f4f1c16c92413696cb662f1e8695a4c881c29fd9a87";
+const TON_TREASURY_RAW="0:923dbcd80e265df9e458f4f1c16c92413696cb662f1e8695a4c881c29fd9a87b";
 function tonRawAddress(address){
  const value=String(address||"");
  if(/^-?\d+:[0-9a-fA-F]{64}$/.test(value)){const [wc,hash]=value.split(":");return Number(wc)+":"+hash.toLowerCase()}
