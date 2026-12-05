@@ -2657,8 +2657,9 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         // Consultar wallets y retiros pendientes
         if (req.method === "GET" && url.pathname === "/admin/mgr/pendientes") {
           const wallets = db.prepare("SELECT player_id,address,network,proof_verified,updated FROM mgr_wallets WHERE status='pending' ORDER BY updated").all();
+          const walletsAprobadas = db.prepare("SELECT player_id,address,network,proof_verified,updated FROM mgr_wallets WHERE status='approved' ORDER BY updated DESC").all();
           const withdrawals = db.prepare("SELECT id,player_id,amount,wallet_address,created FROM mgr_withdrawals WHERE status='pending' ORDER BY created").all();
-          return json(res, 200, { wallets, withdrawals });
+          return json(res, 200, { wallets, walletsAprobadas, withdrawals });
         }
         // Aprobar / rechazar solo wallets verificadas criptográficamente
         if (req.method === "POST" && url.pathname.startsWith("/admin/mgr-wallet/")) {
