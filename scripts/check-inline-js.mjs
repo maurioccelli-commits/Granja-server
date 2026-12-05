@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+
 const files = ["public/index.html", "public/admin.html"];
 let checked = 0;
 
