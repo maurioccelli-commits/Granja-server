@@ -2636,6 +2636,41 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             return json(res, 500, { error: "No se pudo generar una copia consistente de la base de datos" });
           }
         }
+        if (req.method === "GET" && url.pathname === "/admin/mgr/deploy-request") {
+          try {
+            const templatePath = path.join(__dirname, "config", "mgr-testnet-deploy-template.json");
+            const template = JSON.parse(fs.readFileSync(templatePath, "utf8"));
+            if (template.network !== "testnet" || template.treasury !== "0QCSPbzYDiZd-eRY9PHBbJJBNpbLZi8ehpWkyIHCn9moe0wJ" ||
+                template.transaction?.amountNano !== "50000000" || !template.transaction?.stateInit || !template.transaction?.payload ||
+                template.transaction?.to !== template.masterAddress) {
+              throw new Error("La plantilla de despliegue no supera las comprobaciones de seguridad");
+            }
+            const validUntil = Math.floor(Date.now() / 1000) + 300;
+            return json(res, 200, {
+              network: "-3",
+              treasury: template.treasury,
+              masterAddress: template.masterAddress,
+              totalSupply: "1000000000",
+              decimals: 9,
+              mintable: false,
+              metadataUri: template.metadataUri,
+              transaction: {
+                validUntil,
+                network: "-3",
+                from: template.treasury,
+                messages: [{
+                  address: template.transaction.to,
+                  amount: template.transaction.amountNano,
+                  stateInit: template.transaction.stateInit,
+                  payload: template.transaction.payload
+                }]
+              }
+            }, { "cache-control": "no-store" });
+          } catch (e) {
+            console.error("MGR deploy request:", e.message);
+            return json(res, 503, { error: "La solicitud de despliegue Testnet no está disponible o no superó la validación" });
+          }
+        }
         if (req.method === "GET" && url.pathname === "/admin/stats") return json(res, 200, game.adminStats());
         if (req.method === "GET" && url.pathname === "/admin/jugadores") return json(res, 200, game.adminJugadores(url.searchParams.get("q") || ""));
         if (req.method === "GET" && url.pathname === "/admin/compensaciones") return json(res, 200, game.adminCompensaciones());
