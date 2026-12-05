@@ -113,6 +113,28 @@ try {
   }
 }
 
+// 3c. Las semillas compradas con 🌾 o ⭐ no pueden convertirse, incluso después de pasar por staking.
+{
+  const dbPurchased = openDb(":memory:");
+  try {
+    const purchasedGame = createGame(dbPurchased, () => t);
+    purchasedGame.estado(702, "MGR purchased seeds");
+    purchasedGame.adminDar(702, { harv: 1_000_000, nota: "fund seed purchase test" });
+    purchasedGame.comprarSemilla(702, "MGR purchased seeds", { crop: 0, qty: 1000 });
+    assert.throws(() => purchasedGame.convertirMgr(702, "MGR purchased seeds", { crop: 0, qty: 1000 }), /semillas elegibles para MGR/,
+      "las semillas compradas con cosecha no se convierten");
+    purchasedGame.stake(702, "MGR purchased seeds", { crop: 0, qty: 1000 });
+    purchasedGame.unstake(702, "MGR purchased seeds", { crop: 0, qty: 1000 });
+    assert.throws(() => purchasedGame.convertirMgr(702, "MGR purchased seeds", { crop: 0, qty: 1000 }), /semillas elegibles para MGR/,
+      "el bloqueo de semillas compradas sobrevive al staking");
+    assert.equal(purchasedGame.acreditarPago(703, "mgr-seed-stars-test", 50, 0, 1000), true);
+    assert.throws(() => purchasedGame.convertirMgr(703, "MGR Stars seeds", { crop: 0, qty: 1000 }), /semillas elegibles para MGR/,
+      "las semillas compradas con Stars tampoco se convierten");
+  } finally {
+    dbPurchased.close();
+  }
+}
+
 // 4. HTTP: el endpoint requiere autenticación Telegram y entrega el esquema vigente.
 process.env.BOT_TOKEN = TOKEN;
 CFG.botToken = TOKEN;
