@@ -18,7 +18,7 @@ let server = createServer(db, game);
 
 async function listen(s) {
   await new Promise(resolve => s.listen(0, "127.0.0.1", resolve));
-  return \`http://127.0.0.1:\${s.address().port}\`;
+  return `http://127.0.0.1:${s.address().port}`;
 }
 async function close(s) {
   if (s?.listening) await new Promise((resolve, reject) => s.close(e => e ? reject(e) : resolve()));
@@ -45,7 +45,7 @@ try {
   assert.equal(pending.json.pending, true, "client must wait for the provider postback");
 
   const postback = (eventType, rewardType, price) =>
-    \`\${base}/ads/monetag?secret=\${CFG.monetagSecret}&ymid=\${ymid}&event_type=\${eventType}&reward_event_type=\${rewardType}&estimated_price=\${price}&zone_id=zone-test&sub_zone_id=sub-test&request_var=granja&telegram_id=731\`;
+    `${base}/ads/monetag?secret=${CFG.monetagSecret}&ymid=${ymid}&event_type=${eventType}&reward_event_type=${rewardType}&estimated_price=${price}&zone_id=zone-test&sub_zone_id=sub-test&request_var=granja&telegram_id=731`;
   let response = await fetch(postback("impression", "valued", "0.001"));
   assert.equal(response.status, 200);
   assert.equal((await response.json()).recompensado, true);
@@ -78,7 +78,7 @@ try {
   game = createGame(db, () => fakeNow, () => 0.5);
   server = createServer(db, game);
   base = await listen(server);
-  const persisted = await fetch(\`\${base}/ads/monetag?secret=\${CFG.monetagSecret}&ymid=\${ymidAfterRestart}&event_type=impression&reward_event_type=valued&estimated_price=0.002\`);
+  const persisted = await fetch(`${base}/ads/monetag?secret=${CFG.monetagSecret}&ymid=${ymidAfterRestart}&event_type=impression&reward_event_type=valued&estimated_price=0.002`);
   assert.equal(persisted.status, 200);
   assert.equal((await persisted.json()).recompensado, true);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM ad_rewards WHERE ymid=?").get(ymidAfterRestart).n, 1);
