@@ -46,7 +46,7 @@ Requiere **Node 22.5 o superior**. Instalá las dependencias con `npm install` a
 - Nombre: **Mini Token**; símbolo: **MGR**; 9 decimales.
 - Suministro inicial y máximo emitido: **1.000.000.000 MGR**. El contrato Jetton no permite nuevas emisiones ni cambios de administrador; los holders pueden quemar tokens, lo que reduce el suministro circulante.
 - Estándares: Jetton TEP-74 y metadata TEP-64. Metadata permanente: `https://arweave.net/ouHQJ3pceFla9-Stzoa-44uI3TbKbtrs0Gw9TUHSSCU`.
-- Tesorería Testnet configurada: `0QCigPbBdC6DKWyun2v_29Zrh1ye5WdbuAXkTgqsyJXgbx_u`.
+- Tesorería Testnet configurada: `0QCSPbzYDiZd-eRY9PHBbJJBNpbLZi8ehpWkyIHCn9moe0wJ`.
 - Conversión futura: se usa el rendimiento de cosecha (`CROPS.reward`), no el precio de compra. Fórmula: `MGR = cantidad de semillas × reward / MGR_VALUE_PER_TOKEN`; por defecto, 120.000 🌾 por MGR (1.000 semillas de zanahoria o 40 de ananá). Los saldos históricos no se recalculan.
 - La conexión de wallet exige TON Proof y una comprobación de cuenta activa/código en TON Testnet. La comprobación RPC confirma que la cuenta está activa en Testnet, pero no demuestra que la misma dirección no exista también en Mainnet. El verificador admite wallets estándar V1–V5; otras implementaciones deben validarse antes de usarse.
 - Variable obligatoria en Railway: `MGR_ADMIN_SECRET`. Todas las rutas `/admin/` requieren la cabecera `x-mgr-admin-secret`; nunca publiques esta clave.
