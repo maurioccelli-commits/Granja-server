@@ -279,7 +279,7 @@ body[data-wx=lluvia]::before{content:"";position:fixed;inset:0;pointer-events:no
 .mkdis .mkbox{opacity:.55}.mkdis button,.mkdis input,.mkdis select{pointer-events:none}
 .helpb{font-size:20px;color:inherit;padding:0!important;line-height:1}
 .hl{animation:hlp .9s 5;outline:3px solid #ffd54f;outline-offset:3px;border-radius:14px}@keyframes hlp{50%{outline-color:#fff6;box-shadow:0 0 18px 4px #ffd54faa}}
-.hlp{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid #ffffff1c}.brand-credit{display:flex;align-items:center;gap:9px;margin-top:14px;padding:10px 8px;border-top:1px solid #ffffff20;color:#e8f4ff}.brand-credit>div{min-width:0;flex:1}.brand-credit b{display:block;font-size:11.5px;letter-spacing:.15px}.brand-credit small{display:block;color:#8fcaff;font-size:9px;letter-spacing:1.2px;margin-top:2px}.brand-credit .brand-wordmark{width:112px;height:auto;max-width:30%;opacity:.95}@media(max-width:360px){.brand-credit .brand-wordmark{display:none}}.hlp>span{font-size:22px;width:30px;text-align:center}.hlp>div{flex:1;min-width:0}.hlp b{display:block;font-size:14px}.hlp small{color:var(--muted);font-size:12px}.hlp button{flex:none;padding:7px 12px;border:0;border-radius:10px;background:#ffd54f;color:#3a2a10;font-weight:700}
+.hlp{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid #ffffff1c}.brand-credit{display:flex;align-items:center;justify-content:center;gap:10px;margin:22px 0 10px;padding:12px 8px;border-top:1px solid #ffffff20;border-bottom:1px solid #ffffff20;color:#e8f4ff;text-align:center}.brand-credit>div{min-width:0}.brand-credit b{display:block;font-size:11.5px;letter-spacing:.15px}.brand-credit small{display:block;color:#8fcaff;font-size:9px;letter-spacing:1.2px;margin-top:2px}.brand-credit .brand-inline-mark{width:30px;height:30px;flex:none}.brand-credit>div{min-width:0;flex:1}.brand-credit b{display:block;font-size:11.5px;letter-spacing:.15px}.brand-credit small{display:block;color:#8fcaff;font-size:9px;letter-spacing:1.2px;margin-top:2px}.brand-credit .brand-wordmark{width:112px;height:auto;max-width:30%;opacity:.95}@media(max-width:360px){.brand-credit .brand-wordmark{display:none}}.hlp>span{font-size:22px;width:30px;text-align:center}.hlp>div{flex:1;min-width:0}.hlp b{display:block;font-size:14px}.hlp small{color:var(--muted);font-size:12px}.hlp button{flex:none;padding:7px 12px;border:0;border-radius:10px;background:#ffd54f;color:#3a2a10;font-weight:700}
 #hlList{max-height:56vh;overflow:auto;margin-top:6px}#hlQ{width:100%;margin-top:6px}.hlh{font-size:11px;letter-spacing:.5px;color:var(--muted);margin:10px 0 0}
 #sheet h3{font-family:var(--display);font-size:19px;margin-bottom:4px}
 #sheet p{font-size:12.5px;color:#cfe9cf;margin-bottom:10px}
@@ -413,16 +413,23 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 @keyframes zz{0%,100%{opacity:.4;transform:translateY(0)}50%{opacity:1;transform:translateY(-4px)}}
 
 /* Presentación breve de la marca desarrolladora */
-#brandSplash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;background:radial-gradient(ellipse at 50% 42%,#102e50 0%,#07172c 62%,#030a14 100%);animation:brandSplashOut 2s ease-in-out forwards;pointer-events:none}
-#brandSplash img{display:block;width:min(82vw,430px);height:auto;filter:drop-shadow(0 0 18px #168dff55);animation:brandLogoIn .45s ease-out both}
+#brandSplash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;background:radial-gradient(ellipse at 50% 42%,#102e50 0%,#07172c 62%,#030a14 100%);animation:brandSplashOut 3s ease-in-out forwards;pointer-events:none}
+#brandSplash .brand-splash-logo{display:block;width:min(82vw,430px);filter:drop-shadow(0 0 18px #168dff55);animation:brandLogoIn .45s ease-out both}#brandSplash .brand-inline-word{display:block;width:100%;height:auto}#brandSplash .brand-inline-word text{font-family:Arial,sans-serif}
 #brandSplash small{font:600 10px/1.4 system-ui,sans-serif;letter-spacing:3px;color:#9bc9ef;text-align:center}
 @keyframes brandLogoIn{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
-@keyframes brandSplashOut{0%,78%{opacity:1;visibility:visible}99%{opacity:0;visibility:visible}100%{opacity:0;visibility:hidden}}
-@media(prefers-reduced-motion:reduce){#brandSplash img{animation:none}}
+@keyframes brandSplashOut{0%,88%{opacity:1;visibility:visible}99%{opacity:0;visibility:visible}100%{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){#brandSplash .brand-splash-logo{animation:none}}
 </style>
 </head>
 <body class="v-farm">
-<div id="brandSplash" aria-label="Rick &amp; Associates" role="img"><img src="/brand/rick-associates-wordmark.svg" alt="Rick &amp; Associates — Develop, Innovate, Play"><small>DEVELOP • INNOVATE • PLAY</small></div>
+<div id="brandSplash" aria-label="Rick &amp; Associates"><div class="brand-splash-logo"><svg class="brand-inline-word" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 150" role="img" aria-labelledby="title desc">
+<title id="title">Rick &amp; Associates</title><desc id="desc">RA monogram with orbital ring and developer wordmark</desc>
+<defs><linearGradient id="silver" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".48" stop-color="#aebdce"/><stop offset="1" stop-color="#eef6ff"/></linearGradient><linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#69dcff"/><stop offset="1" stop-color="#087bff"/></linearGradient><filter id="glow"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<g transform="translate(10 7)"><circle cx="67" cy="67" r="53" fill="#07172c" stroke="#164b83" stroke-width="2"/><path d="M17 76C38 12 115 10 132 55" fill="none" stroke="url(#blue)" stroke-width="4" filter="url(#glow)"/><path d="M3 86C46 121 111 108 139 49" fill="none" stroke="url(#blue)" stroke-width="5" stroke-linecap="round"/><text x="24" y="85" font-family="Arial,sans-serif" font-size="66" font-weight="800" fill="url(#silver)" letter-spacing="-8">RA</text><circle cx="133" cy="47" r="5" fill="#8eeaff" filter="url(#glow)"/></g>
+<text x="166" y="69" font-family="Arial,sans-serif" font-size="37" font-weight="700" letter-spacing="1" fill="url(#silver)">RICK <tspan fill="#25a9ff">&amp;</tspan></text>
+<text x="166" y="108" font-family="Arial,sans-serif" font-size="31" font-weight="700" letter-spacing="1.1" fill="url(#silver)">ASSOCIATES</text>
+<path d="M166 119H505" stroke="#168dff" stroke-width="2"/>
+<text x="166" y="140" font-family="Arial,sans-serif" font-size="11" font-weight="600" letter-spacing="3.2" fill="#9bc9ef">DEVELOP • INNOVATE • PLAY</text></svg></div><small>DEVELOP • INNOVATE • PLAY</small></div>
 <div id="scene" aria-hidden="true">
 <svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMin slice">
   <defs>
@@ -476,6 +483,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <button class="btn ghost" id="bAvisos" style="margin-top:8px"></button>
   <p class="note" style="margin-top:6px">El bot te escribe por Telegram cuando un cultivo está listo o se termina el agua (no de 23 a 8 h). Para recibirlos tenés que haber iniciado el bot (/start).</p>
 <div class="decor" id="decorRow"></div>
+<div class="brand-credit" aria-label="Desarrollado por Rick &amp; Associates"><svg class="brand-inline-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-labelledby="title"><title id="title">Rick &amp; Associates RA</title><defs><linearGradient id="s" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#9eafc4"/></linearGradient><linearGradient id="b"><stop stop-color="#6ce3ff"/><stop offset="1" stop-color="#087bff"/></linearGradient></defs><circle cx="80" cy="80" r="72" fill="#07172c" stroke="#164b83" stroke-width="3"/><path d="M22 95C42 18 124 17 144 68M12 104C55 145 124 125 148 57" fill="none" stroke="url(#b)" stroke-width="6" stroke-linecap="round"/><text x="28" y="102" font-family="Arial,sans-serif" font-size="75" font-weight="800" letter-spacing="-10" fill="url(#s)">RA</text><circle cx="143" cy="57" r="6" fill="#a0f0ff"/></svg><div><b>Desarrollado por Rick &amp; Associates</b><small>DEVELOP • INNOVATE • PLAY</small></div></div>
 </main>
 
 <div class="dock" id="dock">
@@ -508,6 +516,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <div id="fmSeeds"></div>
   <h2>Su trabajo</h2>
   <div class="box" id="fmCnt" style="text-align:center;padding:12px"></div>
+<div class="brand-credit" aria-label="Desarrollado por Rick &amp; Associates"><svg class="brand-inline-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-labelledby="title"><title id="title">Rick &amp; Associates RA</title><defs><linearGradient id="s" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#9eafc4"/></linearGradient><linearGradient id="b"><stop stop-color="#6ce3ff"/><stop offset="1" stop-color="#087bff"/></linearGradient></defs><circle cx="80" cy="80" r="72" fill="#07172c" stroke="#164b83" stroke-width="3"/><path d="M22 95C42 18 124 17 144 68M12 104C55 145 124 125 148 57" fill="none" stroke="url(#b)" stroke-width="6" stroke-linecap="round"/><text x="28" y="102" font-family="Arial,sans-serif" font-size="75" font-weight="800" letter-spacing="-10" fill="url(#s)">RA</text><circle cx="143" cy="57" r="6" fill="#a0f0ff"/></svg><div><b>Desarrollado por Rick &amp; Associates</b><small>DEVELOP • INNOVATE • PLAY</small></div></div>
 </main>
 <main id="viewShop" hidden>
   <div class="welcome" id="welBox" hidden></div>
@@ -559,6 +568,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
     <div id="decorShop"></div>
     <div class="box" style="text-align:center;padding:18px;margin-top:8px"><div style="font-size:34px">🎨</div><b>Adornos</b><br><small style="color:var(--muted)">Cercas, flores, espantapájaros… próximamente</small></div>
   </div>
+<div class="brand-credit" aria-label="Desarrollado por Rick &amp; Associates"><svg class="brand-inline-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-labelledby="title"><title id="title">Rick &amp; Associates RA</title><defs><linearGradient id="s" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#9eafc4"/></linearGradient><linearGradient id="b"><stop stop-color="#6ce3ff"/><stop offset="1" stop-color="#087bff"/></linearGradient></defs><circle cx="80" cy="80" r="72" fill="#07172c" stroke="#164b83" stroke-width="3"/><path d="M22 95C42 18 124 17 144 68M12 104C55 145 124 125 148 57" fill="none" stroke="url(#b)" stroke-width="6" stroke-linecap="round"/><text x="28" y="102" font-family="Arial,sans-serif" font-size="75" font-weight="800" letter-spacing="-10" fill="url(#s)">RA</text><circle cx="143" cy="57" r="6" fill="#a0f0ff"/></svg><div><b>Desarrollado por Rick &amp; Associates</b><small>DEVELOP • INNOVATE • PLAY</small></div></div>
 </main>
 
 <!-- ============ PANTALLA: CORRAL (animales) ============ -->
@@ -575,6 +585,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <h2 style="margin-top:16px">📋 Pedidos de la semana</h2>
   <p class="note" id="ordInfo" style="margin-top:2px"></p>
   <div id="ordList"></div>
+<div class="brand-credit" aria-label="Desarrollado por Rick &amp; Associates"><svg class="brand-inline-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-labelledby="title"><title id="title">Rick &amp; Associates RA</title><defs><linearGradient id="s" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#9eafc4"/></linearGradient><linearGradient id="b"><stop stop-color="#6ce3ff"/><stop offset="1" stop-color="#087bff"/></linearGradient></defs><circle cx="80" cy="80" r="72" fill="#07172c" stroke="#164b83" stroke-width="3"/><path d="M22 95C42 18 124 17 144 68M12 104C55 145 124 125 148 57" fill="none" stroke="url(#b)" stroke-width="6" stroke-linecap="round"/><text x="28" y="102" font-family="Arial,sans-serif" font-size="75" font-weight="800" letter-spacing="-10" fill="url(#s)">RA</text><circle cx="143" cy="57" r="6" fill="#a0f0ff"/></svg><div><b>Desarrollado por Rick &amp; Associates</b><small>DEVELOP • INNOVATE • PLAY</small></div></div>
 </main>
 
 <!-- ============ PANTALLA: STAKING ============ -->
@@ -627,6 +638,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <h2>Tus stakes</h2>
   <div class="wrap"><table class="tbl" id="stMine2"></table></div>
 
+<div class="brand-credit" aria-label="Desarrollado por Rick &amp; Associates"><svg class="brand-inline-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-labelledby="title"><title id="title">Rick &amp; Associates RA</title><defs><linearGradient id="s" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#9eafc4"/></linearGradient><linearGradient id="b"><stop stop-color="#6ce3ff"/><stop offset="1" stop-color="#087bff"/></linearGradient></defs><circle cx="80" cy="80" r="72" fill="#07172c" stroke="#164b83" stroke-width="3"/><path d="M22 95C42 18 124 17 144 68M12 104C55 145 124 125 148 57" fill="none" stroke="url(#b)" stroke-width="6" stroke-linecap="round"/><text x="28" y="102" font-family="Arial,sans-serif" font-size="75" font-weight="800" letter-spacing="-10" fill="url(#s)">RA</text><circle cx="143" cy="57" r="6" fill="#a0f0ff"/></svg><div><b>Desarrollado por Rick &amp; Associates</b><small>DEVELOP • INNOVATE • PLAY</small></div></div>
 </main>
 
 <!-- ============ MERCADO ENTRE JUGADORES ============ -->
@@ -648,6 +660,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <div class="list" id="activityList"><div class="li">Cargando actividad…</div></div>
   <button class="btn ghost" id="activityMore" hidden style="margin-top:10px">Cargar más movimientos</button>
   <p class="note">El historial se conserva. Al entrar se muestran solo las últimas 24 horas; los días anteriores se consultan cuando los elegís.</p>
+<div class="brand-credit" aria-label="Desarrollado por Rick &amp; Associates"><svg class="brand-inline-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-labelledby="title"><title id="title">Rick &amp; Associates RA</title><defs><linearGradient id="s" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#9eafc4"/></linearGradient><linearGradient id="b"><stop stop-color="#6ce3ff"/><stop offset="1" stop-color="#087bff"/></linearGradient></defs><circle cx="80" cy="80" r="72" fill="#07172c" stroke="#164b83" stroke-width="3"/><path d="M22 95C42 18 124 17 144 68M12 104C55 145 124 125 148 57" fill="none" stroke="url(#b)" stroke-width="6" stroke-linecap="round"/><text x="28" y="102" font-family="Arial,sans-serif" font-size="75" font-weight="800" letter-spacing="-10" fill="url(#s)">RA</text><circle cx="143" cy="57" r="6" fill="#a0f0ff"/></svg><div><b>Desarrollado por Rick &amp; Associates</b><small>DEVELOP • INNOVATE • PLAY</small></div></div>
 </main>
 
 <main id="viewMarket" hidden>
@@ -685,6 +698,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   </div>
   <div id="mkBoard" class="list"><div class="li">Cargando mercado…</div></div>
   <p class="note">Las ofertas se actualizan al entrar al mercado. La cantidad puede cambiar si otro jugador compra antes que vos; el servidor vuelve a comprobar todo antes de cobrar.</p>
+<div class="brand-credit" aria-label="Desarrollado por Rick &amp; Associates"><svg class="brand-inline-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-labelledby="title"><title id="title">Rick &amp; Associates RA</title><defs><linearGradient id="s" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#9eafc4"/></linearGradient><linearGradient id="b"><stop stop-color="#6ce3ff"/><stop offset="1" stop-color="#087bff"/></linearGradient></defs><circle cx="80" cy="80" r="72" fill="#07172c" stroke="#164b83" stroke-width="3"/><path d="M22 95C42 18 124 17 144 68M12 104C55 145 124 125 148 57" fill="none" stroke="url(#b)" stroke-width="6" stroke-linecap="round"/><text x="28" y="102" font-family="Arial,sans-serif" font-size="75" font-weight="800" letter-spacing="-10" fill="url(#s)">RA</text><circle cx="143" cy="57" r="6" fill="#a0f0ff"/></svg><div><b>Desarrollado por Rick &amp; Associates</b><small>DEVELOP • INNOVATE • PLAY</small></div></div>
 </main>
 
 <!-- ============ PANTALLA: MINI TOKEN ============ -->
@@ -725,6 +739,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <h2>Historial MGR</h2>
   <div class="list" id="mgrHistory"><div class="li">Todavía no hay movimientos.</div></div>
   <p class="note">Suministro máximo del proyecto: 1.000.000.000 MGR. La conversión interna no crea ni transfiere tokens on-chain: para recibir MGR en una wallet, la tesorería debe tener el Jetton desplegado y enviarlo manualmente. Por ahora es una prueba en Testnet, sin valor real.</p>
+<div class="brand-credit" aria-label="Desarrollado por Rick &amp; Associates"><svg class="brand-inline-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-labelledby="title"><title id="title">Rick &amp; Associates RA</title><defs><linearGradient id="s" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#9eafc4"/></linearGradient><linearGradient id="b"><stop stop-color="#6ce3ff"/><stop offset="1" stop-color="#087bff"/></linearGradient></defs><circle cx="80" cy="80" r="72" fill="#07172c" stroke="#164b83" stroke-width="3"/><path d="M22 95C42 18 124 17 144 68M12 104C55 145 124 125 148 57" fill="none" stroke="url(#b)" stroke-width="6" stroke-linecap="round"/><text x="28" y="102" font-family="Arial,sans-serif" font-size="75" font-weight="800" letter-spacing="-10" fill="url(#s)">RA</text><circle cx="143" cy="57" r="6" fill="#a0f0ff"/></svg><div><b>Desarrollado por Rick &amp; Associates</b><small>DEVELOP • INNOVATE • PLAY</small></div></div>
 </main>
 
 <!-- ============ PANTALLA: MISIONES Y RANKING ============ -->
@@ -759,6 +774,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
     <div class="list rk" id="rList"></div>
     <p class="note" id="rNote"></p>
   </div>
+<div class="brand-credit" aria-label="Desarrollado por Rick &amp; Associates"><svg class="brand-inline-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-labelledby="title"><title id="title">Rick &amp; Associates RA</title><defs><linearGradient id="s" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#9eafc4"/></linearGradient><linearGradient id="b"><stop stop-color="#6ce3ff"/><stop offset="1" stop-color="#087bff"/></linearGradient></defs><circle cx="80" cy="80" r="72" fill="#07172c" stroke="#164b83" stroke-width="3"/><path d="M22 95C42 18 124 17 144 68M12 104C55 145 124 125 148 57" fill="none" stroke="url(#b)" stroke-width="6" stroke-linecap="round"/><text x="28" y="102" font-family="Arial,sans-serif" font-size="75" font-weight="800" letter-spacing="-10" fill="url(#s)">RA</text><circle cx="143" cy="57" r="6" fill="#a0f0ff"/></svg><div><b>Desarrollado por Rick &amp; Associates</b><small>DEVELOP • INNOVATE • PLAY</small></div></div>
 </main>
 
 <div id="toast"></div>
