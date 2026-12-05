@@ -145,7 +145,7 @@ let tonUI=null,tonWallet=null,tonSending=false;
 const TON_TREASURY_RAW="0:923dbcd80e265df9e458f4f1c16c92413696cb662f1e8695a4c881c29fd9a87";
 function tonStatus(message,isBad=false){const el=$("ton-deploy-status");if(el){el.textContent=message;el.className=isBad?"bad":"mut"}}
 function initTonConnect(){
- if(tonUI)return;
+ if(tonUI){tonUI.uiOptions={buttonRootId:"ton-connect-root"};return}
  if(!window.TON_CONNECT_UI){tonStatus("No se pudo cargar TON Connect UI. Actualizá la página e intentá nuevamente.",true);return}
  try{
   tonUI=new TON_CONNECT_UI.TonConnectUI({manifestUrl:"https://granja-mgr-testnet-production.up.railway.app/tonconnect-manifest.json",buttonRootId:"ton-connect-root"});
