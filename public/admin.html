@@ -231,9 +231,10 @@ async function firmarMGR(){
  try{validarSolicitudMGR(tonDeployRequest)}catch(e){tonDeployRequest=null;const sign=$("ton-sign-button");if(sign)sign.disabled=true;tonStatus("La validación venció o dejó de ser válida. Volvé a verificar: "+e.message,true);return}
  if(!confirm("ÚNICA TRANSACCIÓN AUTORIZADA: desplegar el contrato MGR en TON Testnet. Destino: kQB8uhbQsH6bU4L6zuuSZ2oRnfFc2ncbI6SDRfUk3qvmvqpM. Importe exacto: 0,05 TON. ¿Solicitar firma en Gram Wallet?"))return;
  const button=$("ton-sign-button");tonSending=true;if(button)button.disabled=true;
+ let attemptTraceId=null;
  try{
   validarSolicitudMGR(tonDeployRequest);
-  const attemptTraceId=crypto.randomUUID();
+  attemptTraceId=crypto.randomUUID();
   const tx=tonDeployRequest.transaction;
   const msg=tx.messages[0];
   const diagnostic={attemptTraceId,network:tx.network,from:tx.from,to:msg.address,amountNano:msg.amount,messageCount:tx.messages.length,stateInitLength:msg.stateInit?.length||0,payloadLength:msg.payload?.length||0,validUntil:tx.validUntil,startedAt:new Date().toISOString()};
