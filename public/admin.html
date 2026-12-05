@@ -141,7 +141,7 @@ async function grj(id,sg){const d=Math.abs(Number($("gd").value));if(!d)return a
  try{await api("granjero",{id,dias:sg*d});det(id)}catch(e){alert(e.message)}}
 async function grjQuitar(id){if(!confirm("¿Quitar el granjero ya? Deja de trabajar."))return;try{await api("granjero",{id,quitar:true});det(id)}catch(e){alert(e.message)}}
 async function susp(id,v){if(!confirm(v?"¿Suspender esta cuenta? No podrá jugar.":"¿Reactivar la cuenta?"))return;await api("suspender",{id,suspender:v});det(id);lista()}
-let tonUI=null,tonWallet=null,tonSending=false,tonDeployRequest=null;
+let tonUI=null,tonWallet=null,tonSending=false,tonDeployRequest=null,tonDiagnosticEvents=[];
 const TON_TREASURY_RAW="0:923dbcd80e265df9e458f4f1c16c92413696cb662f1e8695a4c881c29fd9a87b";
 const TON_TREASURY_FRIENDLY="0QCSPbzYDiZd-eRY9PHBbJJBNpbLZi8ehpWkyIHCn9moe0wJ";
 function tonRawAddress(address){
@@ -161,6 +161,27 @@ function tonRawAddress(address){
 }
 function tonTreasuryMatches(address){return tonRawAddress(address)===TON_TREASURY_RAW}
 function tonStatus(message,isBad=false){const el=$("ton-deploy-status");if(el){el.textContent=message;el.className=isBad?"bad":"mut"}}
+function tonRecordDiagnostic(type,detail={}){
+ const safe={type,at:new Date().toISOString()};
+ for(const key of ["status","closeReason","traceId","attemptTraceId","wallet","walletName","walletAppName","error","code","message","responseId","dispatched"]){
+  const value=detail?.[key];
+  if(["string","number","boolean"].includes(typeof value))safe[key]=value;
+ }
+ tonDiagnosticEvents.push(safe);if(tonDiagnosticEvents.length>20)tonDiagnosticEvents.shift();
+ const panel=$("ton-event-diagnostics");if(panel)panel.textContent=JSON.stringify(tonDiagnosticEvents,null,2);
+ console.info("MGR TON Connect event",JSON.stringify(safe));
+}
+function tonInstallDiagnostics(){
+ if(!tonUI||tonUI.__mgrDiagnosticsInstalled)return;
+ tonUI.__mgrDiagnosticsInstalled=true;
+ if(typeof tonUI.onModalStateChange==="function"){
+  tonUI.onModalStateChange(state=>tonRecordDiagnostic("modal-state",state||{}));
+ }
+ for(const name of ["transaction-sent-for-signature","transaction-signed","transaction-signing-failed","wallet-modal-opened","selected-wallet"]){
+  window.addEventListener("ton-connect-ui-"+name,event=>tonRecordDiagnostic(name,event?.detail||{}));
+ }
+ tonRecordDiagnostic("diagnostics-installed",{});
+}
 function conectarMGR(){initTonConnect();if(tonUI)tonUI.openModal().catch(e=>tonStatus("No se pudo abrir Gram Wallet: "+e.message,true))}
 function initTonConnect(){
  if(tonUI)return
@@ -168,6 +189,7 @@ function initTonConnect(){
  try{
   tonUI=new TON_CONNECT_UI.TonConnectUI({manifestUrl:"https://granja-mgr-testnet-production.up.railway.app/tonconnect-manifest.json",actionsConfiguration:{returnStrategy:"back"}});
   tonUI.setConnectionNetwork("-3");
+  tonInstallDiagnostics();
   tonUI.onStatusChange((wallet)=>{
    tonWallet=wallet||null;
    const account=tonWallet?.account;
@@ -253,7 +275,7 @@ async function mgr(){
  const aprobadas=(m.walletsAprobadas||[]).map((w)=>'<div class="card"><b>Jugador #'+esc(w.player_id)+'</b> <span class="ok">✓ Aprobada</span><br><code>'+esc(w.address)+'</code><br><span class="mut">Red: '+esc(w.network)+' · TON Proof: '+(w.proof_verified===1?'Válida':'No válida')+' · Revisada: '+fecha(w.updated)+'</span></div>').join("")||'<p class="mut">Ninguna wallet aprobada.</p>';
  const pendientes=(m.wallets||[]).map((w)=>'<div class="card"><b>Jugador #'+esc(w.player_id)+'</b><br><code>'+esc(w.address)+'</code><br><span class="mut">Red: '+esc(w.network)+' · TON Proof: '+(w.proof_verified===1?'Válida':'No válida')+'</span><div class="row"><button onclick="wal('+Number(w.player_id)+',\'approved\')">Aprobar</button><button class="r" onclick="wal('+Number(w.player_id)+',\'rejected\')">Rechazar</button></div></div>').join("")||'<p class="mut">Ninguna.</p>';
  const retiros=(m.withdrawals||[]).map((w)=>'<div class="card"><b>'+n(w.amount,4)+' MGR</b> · jugador #'+esc(w.player_id)+'<br><code>'+esc(w.wallet_address)+'</code><br><span class="mut">'+fecha(w.created)+'</span><input id="tx-'+esc(w.id)+'" placeholder="Hash de la transacción (si lo pagaste)"><div class="row"><button class="g" onclick="ret(\''+esc(w.id)+'\',\'paid\')">Marcar pagado</button><button class="r" onclick="ret(\''+esc(w.id)+'\',\'rejected\')">Rechazar y devolver</button></div></div>').join("")||'<p class="mut">Ninguno.</p>';
- $("p-mgr").innerHTML='<h2>Despliegue del contrato MGR · Testnet</h2><div class="card"><p class="mut">Esta operación solicita únicamente el despliegue del contrato. No emite tokens ni ejecuta Genesis.</p><div class="row"><button class="s" onclick="conectarMGR()">Conectar Gram Wallet</button></div><p id="ton-deploy-wallet" class="mut">Conectá la wallet de tesorería en TON Testnet.</p><pre id="ton-wallet-diagnostics" class="mut" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">Esperando datos de compatibilidad de Gram Wallet.</pre><div class="li"><span>Red</span><b>TON Testnet</b></div><div class="li"><span>Destino</span><code>kQB8uhbQsH6bU4L6zuuSZ2oRnfFc2ncbI6SDRfUk3qvmvqpM</code></div><div class="li"><span>Importe</span><b>0,05 TON</b></div><div class="row"><button id="ton-verify-button" class="s" disabled onclick="desplegarMGR()">Verificar solicitud (sin firmar)</button></div><pre id="ton-deploy-preview" class="mut" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">Todavía no se consultó la solicitud.</pre><div class="row"><button id="ton-sign-button" class="g" disabled onclick="firmarMGR()">Solicitar firma de 0,05 TON</button></div><p id="ton-deploy-status" class="mut">La firma se realizará en Gram Wallet. Nunca ingreses aquí tu frase semilla.</p></div><h2>Wallets aprobadas</h2>'+aprobadas+'<h2>Wallets pendientes</h2>'+pendientes+'<h2>Retiros pendientes</h2>'+retiros;
+ $("p-mgr").innerHTML='<h2>Despliegue del contrato MGR · Testnet</h2><div class="card"><p class="mut">Esta operación solicita únicamente el despliegue del contrato. No emite tokens ni ejecuta Genesis.</p><div class="row"><button class="s" onclick="conectarMGR()">Conectar Gram Wallet</button></div><p id="ton-deploy-wallet" class="mut">Conectá la wallet de tesorería en TON Testnet.</p><pre id="ton-wallet-diagnostics" class="mut" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">Esperando datos de compatibilidad de Gram Wallet.</pre><p class="mut">Registro técnico de TON Connect (no contiene claves ni frase semilla):</p><pre id="ton-event-diagnostics" class="mut" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">Todavía no hay eventos registrados.</pre><div class="li"><span>Red</span><b>TON Testnet</b></div><div class="li"><span>Destino</span><code>kQB8uhbQsH6bU4L6zuuSZ2oRnfFc2ncbI6SDRfUk3qvmvqpM</code></div><div class="li"><span>Importe</span><b>0,05 TON</b></div><div class="row"><button id="ton-verify-button" class="s" disabled onclick="desplegarMGR()">Verificar solicitud (sin firmar)</button></div><pre id="ton-deploy-preview" class="mut" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">Todavía no se consultó la solicitud.</pre><div class="row"><button id="ton-sign-button" class="g" disabled onclick="firmarMGR()">Solicitar firma de 0,05 TON</button></div><p id="ton-deploy-status" class="mut">La firma se realizará en Gram Wallet. Nunca ingreses aquí tu frase semilla.</p></div><h2>Wallets aprobadas</h2>'+aprobadas+'<h2>Wallets pendientes</h2>'+pendientes+'<h2>Retiros pendientes</h2>'+retiros;
  initTonConnect();
 }
 async function wal(id,status){if(!confirm("Verificá la titularidad de la wallet por fuera. ¿Continuar?"))return;
