@@ -108,7 +108,7 @@ for (const phrase of [
   '["Nivel de granjero y experiencia", "Farmer level and experience"]',
   '["🎨 Temas y adornos", "🎨 Themes and decorations"]',
   '["🔒 Staking de semillas", "🔒 Seed staking"]',
-  '["Comisiones y vencimientos del mercado", "⚖️ Market fees and expiry"]',
+  '["⚖️ Comisiones y vencimientos del mercado", "⚖️ Market fees and expiry"]',
   '["Sembrá", "Plant"]',
   '["Omitir tutorial", "Skip tutorial"]',
   '["No hay ofertas que coincidan con esos filtros.", "No listings match these filters."]',
