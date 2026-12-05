@@ -143,6 +143,22 @@ async function grjQuitar(id){if(!confirm("¿Quitar el granjero ya? Deja de traba
 async function susp(id,v){if(!confirm(v?"¿Suspender esta cuenta? No podrá jugar.":"¿Reactivar la cuenta?"))return;await api("suspender",{id,suspender:v});det(id);lista()}
 let tonUI=null,tonWallet=null,tonSending=false;
 const TON_TREASURY_RAW="0:923dbcd80e265df9e458f4f1c16c92413696cb662f1e8695a4c881c29fd9a87";
+function tonRawAddress(address){
+ const value=String(address||"");
+ if(/^-?\\d+:[0-9a-fA-F]{64}$/.test(value)){const [wc,hash]=value.split(":");return Number(wc)+":"+hash.toLowerCase()}
+ try{
+  const b64=value.replace(/-/g,"+").replace(/_/g,"/");
+  const bytes=Uint8Array.from(atob(b64),ch=>ch.charCodeAt(0));
+  if(bytes.length!==36)return null;
+  let crc=0;
+  for(let i=0;i<34;i++){crc^=bytes[i]<<8;for(let j=0;j<8;j++)crc=(crc&0x8000)?((crc<<1)^0x1021)&0xffff:(crc<<1)&0xffff}
+  if(bytes[34]!==((crc>>8)&255)||bytes[35]!== (crc&255))return null;
+  const wc=bytes[1]>127?bytes[1]-256:bytes[1];
+  const hash=Array.from(bytes.slice(2,34),x=>x.toString(16).padStart(2,"0")).join("");
+  return wc+":"+hash;
+ }catch(_){return null}
+}
+function tonTreasuryMatches(address){return tonRawAddress(address)===TON_TREASURY_RAW}
 function tonStatus(message,isBad=false){const el=$("ton-deploy-status");if(el){el.textContent=message;el.className=isBad?"bad":"mut"}}
 function conectarMGR(){initTonConnect();if(tonUI)tonUI.openModal().catch(e=>tonStatus("No se pudo abrir Gram Wallet: "+e.message,true))}
 function initTonConnect(){
@@ -153,7 +169,7 @@ function initTonConnect(){
   tonUI.onStatusChange((wallet)=>{
    tonWallet=wallet||null;
    const account=tonWallet?.account;
-   const valid=!!account&&account.address===TON_TREASURY_RAW&&String(account.chain)==="-3";
+   const valid=!!account&&tonTreasuryMatches(account.address)&&String(account.chain)==="-3";
    const label=$("ton-deploy-wallet"),button=$("ton-deploy-button");
    if(label)label.textContent=account?"Wallet conectada: "+account.address+" · Red "+account.chain+(valid?" · Tesorería verificada":" · No coincide con la tesorería Testnet"):"Conectá la wallet de tesorería en TON Testnet.";
    if(button)button.disabled=!valid||tonSending;
@@ -174,13 +190,13 @@ async function desplegarMGR(){
   const msg=request.transaction.messages[0];
   if(request.treasury!==TON_TREASURY_RAW||msg.address!==request.masterAddress||msg.amount!=="50000000"||!msg.stateInit||!msg.payload)throw new Error("La transacción no coincide con el despliegue autorizado de 0,05 TON.");
   if(request.transaction.validUntil<=Math.floor(Date.now()/1000))throw new Error("La solicitud venció. Volvé a prepararla.");
-  if(tonWallet?.account?.address!==TON_TREASURY_RAW||String(tonWallet.account.chain)!=="-3")throw new Error("La wallet cambió o se desconectó. No se enviará nada.");
+  if(!tonTreasuryMatches(tonWallet?.account?.address)||String(tonWallet?.account?.chain)!=="-3")throw new Error("La wallet cambió o se desconectó. No se enviará nada.");
   tonStatus("Esperando tu firma en Gram Wallet. Revisá destino e importe antes de aprobar.");
   const result=await tonUI.sendTransaction({validUntil:request.transaction.validUntil,network:"-3",messages:request.transaction.messages});
   tonStatus("La wallet devolvió una solicitud firmada. Aún falta verificar la transacción en TON Testnet antes de confirmar el despliegue.");
   const out=$("ton-deploy-status");if(out&&result?.boc)out.textContent+=" BOC recibido.";
  }catch(e){tonStatus("No se confirmó el despliegue: "+e.message,true)}
- finally{tonSending=false;if(button)button.disabled=!(tonWallet?.account?.address===TON_TREASURY_RAW&&String(tonWallet?.account?.chain)==="-3")}
+ finally{tonSending=false;if(button)button.disabled=!(tonTreasuryMatches(tonWallet?.account?.address)&&String(tonWallet?.account?.chain)==="-3")}
 }
 async function mgr(){
  const m=await api("mgr/pendientes");
