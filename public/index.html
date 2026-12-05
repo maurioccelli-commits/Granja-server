@@ -1205,6 +1205,12 @@ const I18N = {
     ["Disponible", "Available"], ["Pendiente", "Pending"], ["Completado", "Completed"], ["Cancelado", "Cancelled"], ["Vencido", "Expired"],
     ["Sin stock", "Out of stock"], ["Precio", "Price"], ["Cantidad", "Quantity"], ["Vendedor", "Seller"], ["Comprador", "Buyer"],
     ["Fecha", "Date"], ["Estado", "Status"], ["Historial", "History"], ["Detalles", "Details"], ["Confirmar", "Confirm"], ["Cancelar", "Cancel"],
+    ["Monetag no cargó", "Monetag failed to load"], ["✨ Producción doble", "✨ Double production"], ["🍽️ ¡A comer!", "🍽️ Time to eat!"],
+    ["🍽️ vacío", "🍽️ Empty"], ["💧 vacío", "💧 Empty"], ["¡Hambre!", "Hungry!"], ["¡Sed!", "Thirsty!"],
+    ["💊 ¡Curado!", "💊 Healed!"], ["Todavía no hay nadie en el ranking. ¡Sé el primero!", "Nobody is on the leaderboard yet. Be the first!"],
+    ["¡Regalo reclamado! 🎁", "Gift claimed! 🎁"], ["¿Salir de la cooperativa?", "Leave the co-op?"],
+    ["Tocá ", "Tap "], ["¡Hito!", "Milestone!"], ["¡Logro!", "Achievement!"],
+
     ["Espantapájaros", "Scarecrow"], ["Arcoíris dorado", "Golden rainbow"], ["Poco común", "Uncommon"],
     ["Las cosechas pagan más 🌾", "Harvests pay more 🌾"], ["Más cosechas dobles", "More double harvests"], ["Crecimiento rápido", "Fast growth"],
     ["Lo que se siembra durante el evento crece más rápido", "Crops planted during the event grow faster"],
@@ -1257,6 +1263,7 @@ const I18N = {
   ]
 };
 let currentLanguage = "es";
+const currentLocale = () => currentLanguage === "en" ? "en-US" : "es-AR";
 const i18nNodeCache = new WeakMap();
 const i18nAttrCache = new WeakMap();
 function translateSpanish(source) {
@@ -1507,7 +1514,7 @@ function fmt(ms) {
   return h > 0 ? `${h} h ${String(m).padStart(2, "0")} min` : `${m}:${String(x).padStart(2, "0")}`;
 }
 // número legible: separador de miles y hasta d decimales
-function num(x, d = 0) { return Number(x).toLocaleString("es-AR", { maximumFractionDigits: d, minimumFractionDigits: 0 }); }
+function num(x, d = 0) { return Number(x).toLocaleString(currentLocale(), { maximumFractionDigits: d, minimumFractionDigits: 0 }); }
 // cantidades chicas con los decimales justos
 const frac = (c) => { const f = (S.seedsF[c] || 0) - Math.floor((S.seedsF[c] || 0) + 1e-9); return f > 0.0005 ? f : 0; };
 const fracTag = (c) => frac(c) > 0 ? ` <span class="own" title="Fracción de semilla guardada">+${small(frac(c))}</span>` : "";
@@ -1647,8 +1654,8 @@ function renderMgr() {
   if (keep) sel$.value = keep;
   $("mgrRate").textContent = `Equivalencia: ${num(cv.valuePerToken)} 🌾 en semillas = 1 MGR (mínimo ${num(cv.minMgr)} MGR por conversión).`;
   mgrPreview();
-  $("mgrWithdrawals").innerHTML = M.withdrawals.length ? M.withdrawals.map(x => `<div class="li"><span>${num(x.amount, 4)} MGR · ${new Date(x.created).toLocaleString("es-AR")}</span><b>${STATUS[x.status] || x.status}${x.tx_hash ? ` · ${x.tx_hash.slice(0, 10)}…` : ""}</b></div>`).join("") : '<div class="li">Todavía no hay solicitudes.</div>';
-  $("mgrHistory").innerHTML = M.history.length ? M.history.map(x => `<div class="li"><span>${KIND[x.kind] || x.kind}${x.detail ? ` · ${x.detail}` : ""}<br><small style="color:var(--muted)">${new Date(x.created).toLocaleString("es-AR")}</small></span><b>${x.mgr_delta > 0 ? "+" : ""}${num(x.mgr_delta, 6)} MGR</b></div>`).join("") : '<div class="li">Todavía no hay movimientos.</div>';
+  $("mgrWithdrawals").innerHTML = M.withdrawals.length ? M.withdrawals.map(x => `<div class="li"><span>${num(x.amount, 4)} MGR · ${new Date(x.created).toLocaleString(currentLocale())}</span><b>${STATUS[x.status] || x.status}${x.tx_hash ? ` · ${x.tx_hash.slice(0, 10)}…` : ""}</b></div>`).join("") : '<div class="li">Todavía no hay solicitudes.</div>';
+  $("mgrHistory").innerHTML = M.history.length ? M.history.map(x => `<div class="li"><span>${KIND[x.kind] || x.kind}${x.detail ? ` · ${x.detail}` : ""}<br><small style="color:var(--muted)">${new Date(x.created).toLocaleString(currentLocale())}</small></span><b>${x.mgr_delta > 0 ? "+" : ""}${num(x.mgr_delta, 6)} MGR</b></div>`).join("") : '<div class="li">Todavía no hay movimientos.</div>';
 }
 async function initTonConnect() {
   if (!window.TON_CONNECT_UI?.TonConnectUI) throw new Error("No se pudo cargar TON Connect. Recargá la aplicación.");
@@ -2738,9 +2745,9 @@ function renderMarket() {
   $("mkSoon").hidden=!!marketData.activo;
   $("mkOwnCount").textContent=`(${marketData.activeOwn}/${marketData.limits.active})`;
   const own=marketData.listings.filter(x=>x.mine);
-  $("mkMine").innerHTML=own.length?own.map(x=>`<div class="li" style="display:block"><b>${marketAssetText(x.itemType,x.itemId,x.qty)}</b><div style="font-size:12px;color:var(--muted);margin:4px 0">Pedís ${marketAssetText(x.payType,x.payId,x.unitPrice)} por unidad · vence ${new Date(x.expires).toLocaleString("es-AR")}</div><button class="btn ghost" data-cancel="${x.id}" style="width:auto;padding:7px 12px">Cancelar y recuperar lo reservado</button></div>`).join(""):'<div class="li">No tenés ofertas activas.</div>';
+  $("mkMine").innerHTML=own.length?own.map(x=>`<div class="li" style="display:block"><b>${marketAssetText(x.itemType,x.itemId,x.qty)}</b><div style="font-size:12px;color:var(--muted);margin:4px 0">Pedís ${marketAssetText(x.payType,x.payId,x.unitPrice)} por unidad · vence ${new Date(x.expires).toLocaleString(currentLocale())}</div><button class="btn ghost" data-cancel="${x.id}" style="width:auto;padding:7px 12px">Cancelar y recuperar lo reservado</button></div>`).join(""):'<div class="li">No tenés ofertas activas.</div>';
   const purchases=marketData.purchases||[];
-  $("mkPurchases").innerHTML=purchases.length?purchases.map((x,i)=>`<div class="li" style="display:block"><b>${marketAssetText(x.item_type,x.item_id,x.item_qty)}</b><div style="font-size:12px;color:var(--muted);margin:4px 0">Compraste a ${esc(x.seller)} · pagaste ${marketAssetText(x.pay_type,x.pay_id,x.pay_qty)} · ${new Date(x.created).toLocaleString("es-AR")}</div>${x.rating?'<span>Tu calificación: '+("★".repeat(x.rating))+'</span>':`<div style="display:flex;gap:8px;align-items:center"><select id="mkRate_${i}" aria-label="Calificar vendedor"><option value="5">★★★★★ Excelente</option><option value="4">★★★★ Muy bueno</option><option value="3">★★★ Bueno</option><option value="2">★★ Regular</option><option value="1">★ Malo</option></select><button class="btn ghost" data-review="${i}" style="width:auto;padding:7px 12px">Calificar</button></div>`}</div>`).join(""):'<div class="li">Todavía no hiciste compras.</div>';
+  $("mkPurchases").innerHTML=purchases.length?purchases.map((x,i)=>`<div class="li" style="display:block"><b>${marketAssetText(x.item_type,x.item_id,x.item_qty)}</b><div style="font-size:12px;color:var(--muted);margin:4px 0">Compraste a ${esc(x.seller)} · pagaste ${marketAssetText(x.pay_type,x.pay_id,x.pay_qty)} · ${new Date(x.created).toLocaleString(currentLocale())}</div>${x.rating?'<span>Tu calificación: '+("★".repeat(x.rating))+'</span>':`<div style="display:flex;gap:8px;align-items:center"><select id="mkRate_${i}" aria-label="Calificar vendedor"><option value="5">★★★★★ Excelente</option><option value="4">★★★★ Muy bueno</option><option value="3">★★★ Bueno</option><option value="2">★★ Regular</option><option value="1">★ Malo</option></select><button class="btn ghost" data-review="${i}" style="width:auto;padding:7px 12px">Calificar</button></div>`}</div>`).join(""):'<div class="li">Todavía no hiciste compras.</div>';
   let other=marketData.listings.filter(x=>!x.mine);
   const q=$("mkSearch").value.trim().toLocaleLowerCase("es");
   const itemFilter=$("mkFilterItem").value,payFilter=$("mkFilterPay").value;
@@ -2803,12 +2810,12 @@ function renderActivity() {
     list.innerHTML = '<div class="li">Todavía no hay movimientos para este período.</div>';
   } else {
     list.innerHTML = activityItems.map(x => {
-      const when = new Date(x.created).toLocaleString("es-AR", { dateStyle:"short", timeStyle:"short" });
+      const when = new Date(x.created).toLocaleString(currentLocale(), { dateStyle:"short", timeStyle:"short" });
       return `<div class="li activity-item"><span><b>${ACTIVITY_ICONS[x.event_type] || "🌿"} ${esc(x.description)}</b><small class="activity-time">${when}</small></span></div>`;
     }).join("");
   }
   $("activityMore").hidden = !activityCursor;
-  $("activityRange").textContent = activityDate ? `Actividad del ${new Date(activityDate + "T12:00:00").toLocaleDateString("es-AR")}` : "Actividad de las últimas 24 horas";
+  $("activityRange").textContent = activityDate ? `Actividad del ${new Date(activityDate + "T12:00:00").toLocaleDateString(currentLocale())}` : "Actividad de las últimas 24 horas";
 }
 async function loadActivity(reset = true) {
   if (reset) { activityCursor = null; activityItems = []; }
