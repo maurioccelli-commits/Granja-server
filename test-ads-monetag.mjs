@@ -97,8 +97,11 @@ try {
   fakeNow += 31_000;
   const nextStart = await api(base, "/api/anuncio/inicio", { prov: "monetag", tipo: "semillas" });
   assert.equal(nextStart.status, 200, "a non-valued ticket must not block future videos");
+  const cancelled = await api(base, "/api/anuncio/cancelar", { ymid: nextStart.json.ymid });
+  assert.equal(cancelled.status, 200);
+  assert.equal(db.prepare("SELECT status FROM ad_tickets WHERE ymid=?").get(nextStart.json.ymid).status, "cancelled");
 
-  console.log("Monetag tests: secure setup, persistent tickets, retry idempotency, non-valued handling, one reward per ymid and admin revenue/CPM: OK");
+  console.log("Monetag tests: secure setup, persistent tickets, retry idempotency, non-valued/cancelled handling, one reward per ymid and admin revenue/CPM: OK");
 } finally {
   await close(server);
   db.close();
