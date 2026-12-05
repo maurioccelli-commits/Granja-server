@@ -57,7 +57,11 @@ try {
   const next = await request("/api/mi-granja?before=" + own.data.nextCursor, player);
   assert.equal(next.status, 200);
   assert.equal(next.data.items.length, 25);
-  assert.equal(next.data.nextCursor, null);
+  assert.ok(next.data.nextCursor);
+  const finalPage = await request("/api/mi-granja?before=" + next.data.nextCursor, player);
+  assert.equal(finalPage.status, 200);
+  assert.equal(finalPage.data.items.length, 7);
+  assert.equal(finalPage.data.nextCursor, null);
 
   const argentinaDate = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const day = await request("/api/mi-granja?date=" + argentinaDate, player);
@@ -68,7 +72,11 @@ try {
   const dayNext = await request("/api/mi-granja?date=" + argentinaDate + "&before=" + day.data.nextCursor, player);
   assert.equal(dayNext.status, 200);
   assert.equal(dayNext.data.items.length, 25);
-  assert.equal(dayNext.data.nextCursor, null);
+  assert.ok(dayNext.data.nextCursor);
+  const dayFinal = await request("/api/mi-granja?date=" + argentinaDate + "&before=" + dayNext.data.nextCursor, player);
+  assert.equal(dayFinal.status, 200);
+  assert.equal(dayFinal.data.items.length, 7);
+  assert.equal(dayFinal.data.nextCursor, null);
 
   assert.equal((await request("/api/mi-granja?date=2026-02-30", player)).status, 400);
   assert.equal((await request("/api/mi-granja?before=0", player)).status, 400);
