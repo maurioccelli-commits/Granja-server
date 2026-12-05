@@ -102,6 +102,22 @@ for (const phrase of [
   "[\"mientras la alimentás\", \"while you feed it\"]",
 ]) assert.ok(playerHtml.includes(phrase), `missing player translation: ${phrase}`);
 
+
+for (const phrase of [
+  '["🌱 GRANJA", "🌱 FARM"]',
+  '["Nivel de granjero y experiencia", "Farmer level and experience"]',
+  '["🎨 Temas y adornos", "🎨 Themes and decorations"]',
+  '["🔒 Staking de semillas", "🔒 Seed staking"]',
+  '["Comisiones y vencimientos del mercado", "⚖️ Market fees and expiry"]',
+  '["Sembrá", "Plant"]',
+  '["Omitir tutorial", "Skip tutorial"]',
+  '["No hay ofertas que coincidan con esos filtros.", "No listings match these filters."]',
+  '["Actividad de las últimas 24 horas", "Activity from the last 24 hours"]',
+  '["Escribí cuántas semillas querés stakear", "Enter how many seeds you want to stake"]',
+  '["Convertiste", "You converted"]',
+  '["No hay videos disponibles ahora, probá más tarde", "No videos are available right now. Try again later."]',
+]) assert.ok(playerHtml.includes(phrase), `missing expanded English translation: ${phrase}`);
+
 try {
   const base = await listen();
   game.estado(731, "Language test");
