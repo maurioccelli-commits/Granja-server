@@ -98,7 +98,7 @@ try {
   try {
     const limitGame = createGame(dbLimit, () => t);
     limitGame.estado(701, "MGR daily limit");
-    limitGame.adminDar(701, { crop: 0, qty: 1990, nota: "test daily cap" });
+    limitGame.adminDar(701, { crop: 0, qty: 2990, nota: "test daily cap" });
     CFG.mgrDailyLimit = 1;
     assert.equal(limitGame.convertirMgr(701, "MGR daily limit", { crop: 0, qty: 1000 }), 1);
     assert.throws(() => limitGame.convertirMgr(701, "MGR daily limit", { crop: 0, qty: 1000 }), /Límite diario/);
