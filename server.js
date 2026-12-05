@@ -2751,7 +2751,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
             before = Number(beforeRaw);
             if (!Number.isSafeInteger(before) || before <= 0) return json(res, 400, { error: "Cursor inválido." });
           }
-          const limit = 50;
+          const limit = 25;
           const rows = before === null
             ? db.prepare("SELECT id,event_type,description,created FROM farm_activity WHERE player_id=? AND created>=? AND created<? ORDER BY id DESC LIMIT ?").all(id, from, to, limit + 1)
             : db.prepare("SELECT id,event_type,description,created FROM farm_activity WHERE player_id=? AND created>=? AND created<? AND id<? ORDER BY id DESC LIMIT ?").all(id, from, to, before, limit + 1);
