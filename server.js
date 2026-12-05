@@ -2758,7 +2758,11 @@ export function createServer(db = openDb(), game = createGame(db)) {
             String(url.searchParams.get("request_var") || "").slice(0, 256) || null,
             String(url.searchParams.get("telegram_id") || "").slice(0, 64) || null,
             price, Date.now());
-        if (rewardType !== "valued" || !tk || tk.provider !== "monetag" || tk.expires_at < Date.now()) {
+        if (rewardType === "non_valued") {
+          if (tk?.provider === "monetag") db.prepare("UPDATE ad_tickets SET status='non_valued' WHERE ymid=? AND status='pending'").run(ymid);
+          return json(res, 200, { ok: true, registrado: true, recompensa: false });
+        }
+        if (!tk || tk.provider !== "monetag" || tk.expires_at < Date.now()) {
           return json(res, 200, { ok: true, registrado: true, recompensa: false });
         }
         if (db.prepare("SELECT 1 FROM ad_rewards WHERE ymid=?").get(ymid)) {
@@ -2906,6 +2910,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
           const tk = db.prepare("SELECT * FROM ad_tickets WHERE ymid=? AND player_id=?").get(ymid, id);
           if (!tk || tk.provider !== prov) throw badReq("No existe una solicitud pendiente para este video");
           if (db.prepare("SELECT 1 FROM ad_rewards WHERE ymid=?").get(ymid)) return json(res, 200, game.estado(id, name));
+          if (prov === "monetag" && tk.status === "non_valued") return json(res, 200, { notRewarded: true, ymid });
           if (prov === "monetag" || CFG.adsSecret) return json(res, 200, { pending: true, ymid });
           if (Date.now() - tk.created_at < CFG.adMinWatchSec * 1000) throw badReq("El video no se vio completo");
           game.acreditarAnuncio(id, name, { tipo: tk.tipo, plot: tk.plot, prov, ymid });
