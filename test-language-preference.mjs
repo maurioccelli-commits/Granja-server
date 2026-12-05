@@ -25,10 +25,10 @@ async function api(base, path, body) {
 }
 const playerHtml = readFileSync(new URL("./public/index.html", import.meta.url), "utf8");
 const dictionaryStart = playerHtml.indexOf("const I18N = {");
-const dictionaryEnd = playerHtml.indexOf("\\n};", dictionaryStart);
+const dictionaryEnd = playerHtml.indexOf("\n};", dictionaryStart);
 assert.ok(dictionaryStart >= 0 && dictionaryEnd > dictionaryStart, "player translation dictionary must exist");
 const dictionarySource = playerHtml.slice(dictionaryStart, dictionaryEnd);
-const dictionaryKeys = [...dictionarySource.matchAll(/\\["((?:\\\\.|[^"\\\\])*)",\\s*"(?:\\\\.|[^"\\\\])*"\\]/g)].map(match => match[1]);
+const dictionaryKeys = [...dictionarySource.matchAll(/\["((?:\\.|[^"\\])*)",\s*"(?:\\.|[^"\\])*"\]/g)].map(match => match[1]);
 assert.equal(new Set(dictionaryKeys).size, dictionaryKeys.length, "each Spanish source phrase must have exactly one English translation");
 for (const phrase of [
   '["Soleado", "Sunny"]', '["Nublado", "Cloudy"]', '["Lluvia", "Rain"]',
