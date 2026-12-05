@@ -304,7 +304,7 @@ export function openDb(file = CFG.dbPath) {
     CREATE INDEX IF NOT EXISTS referrals_inviter ON referrals(inviter);`);
   try { db.exec("ALTER TABLE ad_log ADD COLUMN prov TEXT"); } catch {}   // de qué proveedor fue cada video (adsgram / monetag)
   // Migraciones para bases ya creadas
-  for (const col of ["stake_earned REAL NOT NULL DEFAULT 0", "seeds TEXT", "stakes TEXT", "earned TEXT", "collect_t INTEGER NOT NULL DEFAULT 0", "animals TEXT", "collects TEXT", "extra TEXT", "banned INTEGER NOT NULL DEFAULT 0", "nt_at INTEGER NOT NULL DEFAULT 0", "last_seen INTEGER NOT NULL DEFAULT 0"]) {
+  for (const col of ["stake_earned REAL NOT NULL DEFAULT 0", "seeds TEXT", "stakes TEXT", "earned TEXT", "collect_t INTEGER NOT NULL DEFAULT 0", "animals TEXT", "collects TEXT", "extra TEXT", "banned INTEGER NOT NULL DEFAULT 0", "nt_at INTEGER NOT NULL DEFAULT 0", "last_seen INTEGER NOT NULL DEFAULT 0", "language TEXT NOT NULL DEFAULT 'es'"]) {
     try { db.exec(`ALTER TABLE players ADD COLUMN ${col}`); } catch { /* ya existe */ }
   }
   try { db.exec("ALTER TABLE players ADD COLUMN mgr_balance REAL NOT NULL DEFAULT 0"); } catch { /* ya existe */ }
@@ -760,7 +760,34 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     const nA = (l) => [...new Set(l.map((e) => ANIMALS[e.i].name))].join(", ");
     const eni = ev.filter((e) => e.k === "animalenf"), lis = ev.filter((e) => e.k === "listo"), sec = ev.filter((e) => e.k === "agua"), enf = ev.filter((e) => e.k === "enferma");
     const nom = (l) => { const c = {}; l.forEach((e) => { const n = CROPS[p.plots[e.i].c].name; c[n] = (c[n] || 0) + 1; }); return Object.entries(c).map(([n, k]) => (k > 1 ? `${n} ×${k}` : n)).join(", "); };
-    return [...fmx, aneg.length ? `🤒 Se enfermaron animales por falta de comida o agua (${nA(aneg)}). Dales de comer y beber, y curalos antes de 72 h.` : "", amue.length ? `💀 Se murieron animales enfermos (${nA(amue)}). Hay que curarlos antes de las 72 h.` : "", eni.length ? `🤒 Se enfermó un animal (${nA(eni)}): dejó de producir hasta que le des un remedio.` : "", enf.length ? `🤒 Se enfermó tu cultivo (${nom(enf)}): dejó de crecer hasta que le des un remedio.` : "", lis.length ? `🌾 ¡Tu cosecha está lista! (${nom(lis)})` : "", sec.length ? `💧 Se terminó el agua en ${sec.length === 1 ? "1 parcela" : sec.length + " parcelas"} (${nom(sec)}): el cultivo está frenado.` : ""].filter(Boolean).join("\n");
+    let message = [...fmx, aneg.length ? `🤒 Se enfermaron animales por falta de comida o agua (${nA(aneg)}). Dales de comer y beber, y curalos antes de 72 h.` : "", amue.length ? `💀 Se murieron animales enfermos (${nA(amue)}). Hay que curarlos antes de las 72 h.` : "", eni.length ? `🤒 Se enfermó un animal (${nA(eni)}): dejó de producir hasta que le des un remedio.` : "", enf.length ? `🤒 Se enfermó tu cultivo (${nom(enf)}): dejó de crecer hasta que le des un remedio.` : "", lis.length ? `🌾 ¡Tu cosecha está lista! (${nom(lis)})` : "", sec.length ? `💧 Se terminó el agua en ${sec.length === 1 ? "1 parcela" : sec.length + " parcelas"} (${nom(sec)}): el cultivo está frenado.` : ""].filter(Boolean).join("\n");
+    if (p.language !== "en") return message;
+    const words = [
+      ["Se enfermaron animales por falta de comida o agua", "Animals became ill due to lack of food or water"],
+      ["Dales de comer y beber, y curalos antes de 72 h.", "Feed them, give them water, and treat them within 72 hours."],
+      ["Se murieron animales enfermos", "Sick animals died"],
+      ["Hay que curarlos antes de las 72 h.", "They must be treated within 72 hours."],
+      ["Se enfermó un animal", "An animal became ill"],
+      ["dejó de producir hasta que le des un remedio.", "It stopped producing until you give it medicine."],
+      ["No sembraré porque no tengo semillas.", "I cannot plant because I have no seeds."],
+      ["No regaré cultivos ni animales porque no tengo agua.", "I cannot water crops or animals because I have no water."],
+      ["No curaré porque no tengo remedios.", "I cannot treat illnesses because I have no medicine."],
+      ["No alimentaré a los animales porque no hay 🌾 suficientes.", "I cannot feed the animals because there is not enough 🌾."],
+      ["Se enfermó tu cultivo", "Your crop became sick"],
+      ["dejó de crecer hasta que le des un remedio.", "It stopped growing until you give it medicine."],
+      ["¡Tu cosecha está lista!", "Your harvest is ready!"],
+      ["Se terminó el agua en", "Water ran out in"],
+      ["el cultivo está frenado.", "The crop has stopped growing."],
+      ["parcela", "plot"], ["parcelas", "plots"],
+      ["Gallina", "Chicken"], ["Oveja", "Sheep"], ["Vaca", "Cow"], ["Cerdo", "Pig"], ["Abeja dorada", "Golden bee"],
+      ["Zanahoria", "Carrot"], ["Papa", "Potato"], ["Maíz", "Corn"], ["Tomate", "Tomato"], ["Trigo", "Wheat"],
+      ["Lechuga", "Lettuce"], ["Cebolla", "Onion"], ["Pimiento", "Pepper"], ["Calabaza", "Pumpkin"], ["Sandía", "Watermelon"],
+      ["Frutilla", "Strawberry"], ["Arveja", "Pea"], ["Pepino", "Cucumber"], ["Berenjena", "Eggplant"], ["Ajo", "Garlic"],
+      ["Remolacha", "Beetroot"], ["Rábano", "Radish"], ["Girasol", "Sunflower"], ["Uva", "Grape"], ["Durazno", "Peach"],
+      ["Manzana", "Apple"], ["Cereza", "Cherry"], ["Mango", "Mango"], ["Banana", "Banana"], ["Ananá", "Pineapple"],
+    ].sort((a, b) => b[0].length - a[0].length);
+    for (const [es, en] of words) message = message.split(es).join(en);
+    return message;
   };
   // ---- Granjero premium: siembra, cosecha, riega y alimenta animales con lo que el jugador le dejó ----
   // Trabaja "en diferido": al abrir el juego se reconstruye, evento por evento, lo que hizo desde la última vez
@@ -1480,7 +1507,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         try {
           const p = get(r.id), nl = p.extra.nl || 0;
           const ev = p.extra.noav ? [] : eventosPlots(p).filter((e) => (e.t > nl || e.k.startsWith("fm_")) && e.t <= t && !fmCubre(p, e));
-          if (ev.length) { out.push({ id: p.id, text: textoAviso(p, ev) }); ev.filter((e) => e.k.startsWith("fm_")).forEach((e) => { const f = p.extra.fm; (f.mg || (f.mg = {}))[e.k] = 1; }); }
+          if (ev.length) { out.push({ id: p.id, text: textoAviso(p, ev), language: p.language || "es" }); ev.filter((e) => e.k.startsWith("fm_")).forEach((e) => { const f = p.extra.fm; (f.mg || (f.mg = {}))[e.k] = 1; }); }
           p.extra.nl = t;
           db.prepare("UPDATE players SET extra=?,nt_at=? WHERE id=?").run(JSON.stringify(p.extra), proximoAviso(p), p.id);
           db.exec("COMMIT");
@@ -2164,15 +2191,15 @@ async function tg(method, body) {
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".png": "image/png", ".webmanifest": "application/manifest+json", ".json": "application/json" };
 
 // Cada minuto revisa a quién avisar y le escribe por el bot (si el jugador bloqueó el bot, se le apagan los avisos)
-export function iniciarAvisos(game, enviar = (id, text) => tg("sendMessage", {
-  chat_id: id, text, ...(CFG.publicUrl ? { reply_markup: { inline_keyboard: [[{ text: "🌱 Abrir mi granja", web_app: { url: CFG.publicUrl } }]] } } : {}),
+export function iniciarAvisos(game, enviar = (id, text, language = "es") => tg("sendMessage", {
+  chat_id: id, text, ...(CFG.publicUrl ? { reply_markup: { inline_keyboard: [[{ text: language === "en" ? "🌱 Open my farm" : "🌱 Abrir mi granja", web_app: { url: CFG.publicUrl } }]] } } : {}),
 })) {
   let corriendo = false;
   const vuelta = async () => {
     if (corriendo) return; corriendo = true;
     try {
       for (const a of game.avisosPendientes()) {
-        try { await enviar(a.id, a.text); }
+        try { await enviar(a.id, a.text, a.language || "es"); }
         catch (e) { if (/blocked|chat not found|deactivated|forbidden/i.test(e.message)) game.apagarAvisos(a.id); else console.error("Aviso:", e.message); }
         await new Promise((r) => setTimeout(r, 60));
       }
@@ -2620,6 +2647,45 @@ export function createServer(db = openDb(), game = createGame(db)) {
   const readBody = (req, maxBytes) => readJsonBody(req, maxBytes);
   const tickets = new Map(); // id jugador -> { tipo, plot, ts } del video que está viendo
   const marketRateLimiter = createMarketRateLimiter(db);
+
+  const facturaEnIngles = (id, factura) => {
+    const language = db.prepare("SELECT language FROM players WHERE id=?").get(id)?.language || "es";
+    if (language !== "en") return factura;
+    const phrases = [
+      ["Adelanta 1 hora el cultivo de esta parcela", "Advances the crop on this plot by 1 hour"],
+      ["Siembra, cosecha, riega y alimenta a tus animales por vos", "Plants, harvests, waters and feeds your animals for you"],
+      ["Aguas para guardar y regar cuando quieras", "Water to store and use whenever you need"],
+      ["Agua para guardar y regar cuando quieras", "Water to store and use whenever you need"],
+      ["Adorno exclusivo para tu granja", "Exclusive decoration for your farm"],
+      ["Curan cultivos y animales enfermos", "Treats sick crops and animals"],
+      ["Pack de bienvenida", "Welcome pack"],
+      ["Acelerar", "Speed up"], ["Granjero premium", "Premium farmer"], ["Granjero", "Farmer"],
+      ["Agua para", "Water for"], ["Agua de", "Water for"], ["Regar", "Water"],
+      ["semillas", "seeds"], ["semilla", "seed"], ["remedios", "remedies"], ["remedio", "remedy"],
+      ["parcela", "plot"], ["parcelas", "plots"], ["días", "days"], ["hora", "hour"], ["horas", "hours"],
+      ["agua", "water"], ["para tu granja", "for your farm"], ["para tu corral", "for your pen"],
+      ["produce", "produces"], ["mientras la alimentás", "while you feed it"], ["Adorno", "Decoration"],
+      ["Zanahoria", "Carrot"], ["Papa", "Potato"], ["Maíz", "Corn"], ["Tomate", "Tomato"], ["Trigo", "Wheat"],
+      ["Lechuga", "Lettuce"], ["Cebolla", "Onion"], ["Pimiento", "Pepper"], ["Calabaza", "Pumpkin"], ["Sandía", "Watermelon"],
+      ["Frutilla", "Strawberry"], ["Arveja", "Pea"], ["Pepino", "Cucumber"], ["Berenjena", "Eggplant"], ["Ajo", "Garlic"],
+      ["Remolacha", "Beetroot"], ["Rábano", "Radish"], ["Girasol", "Sunflower"], ["Uva", "Grape"], ["Durazno", "Peach"],
+      ["Manzana", "Apple"], ["Cereza", "Cherry"], ["Mango", "Mango"], ["Banana", "Banana"], ["Ananá", "Pineapple"],
+      ["Gallina", "Chicken"], ["Oveja", "Sheep"], ["Vaca", "Cow"], ["Cerdo", "Pig"], ["Abeja dorada", "Golden bee"],
+      ["Huevo", "Egg"], ["Lana", "Wool"], ["Leche", "Milk"], ["Trufa", "Truffle"], ["Miel", "Honey"],
+      ["Espantapájaros", "Scarecrow"], ["Cabaña", "Cabin"], ["Arcoíris dorado", "Golden rainbow"], ["Farol", "Lantern"], ["Fuente", "Fountain"],
+    ];
+    const translate = (value) => {
+      if (typeof value !== "string") return value;
+      let out = value;
+      for (const [es, en] of phrases) {
+        out = out.split(es).join(en);
+      }
+      return out;
+    };
+    return { ...factura, title: translate(factura.title), description: translate(factura.description),
+      prices: Array.isArray(factura.prices) ? factura.prices.map(p => ({ ...p, label: translate(p.label) })) : factura.prices };
+  };
+  const crearFactura = (id, factura) => tg("createInvoiceLink", facturaEnIngles(id, factura));
   const auth = (req) => {
     const u = validarTelegram(req.headers["x-init-data"], CFG.botToken);
     if (u) return { id: u.id, name: u.first_name || "" };
@@ -2661,6 +2727,22 @@ export function createServer(db = openDb(), game = createGame(db)) {
           else if (sm) { const q = sm[2] ? Number(sm[2]) : RULES.packSize; if (Number(sm[1]) >= CROPS.length || q < 1 || q > 1000 || !game.puedeComprarSemilla(pq.from.id, Number(sm[1])) || pq.total_amount !== starsSemillas(Number(sm[1]), q)) { ok = false; error_message = "La planta está bloqueada o el precio cambió"; } }
           else if (pq.invoice_payload === "semillas10") { if (!esImporteSemillasAntiguasValido(pq.total_amount)) { ok = false; error_message = "El precio de la factura antigua no coincide"; } }
           else { ok = false; error_message = "Compra no reconocida"; }
+          if (error_message && (db.prepare("SELECT language FROM players WHERE id=?").get(pq.from.id)?.language === "en")) {
+            const paymentErrors = [
+              ["El pack ya no está disponible", "This pack is no longer available"],
+              ["No se puede comprar este adorno", "This decoration cannot be purchased"],
+              ["No se puede regar ahora, probá de nuevo", "Watering is unavailable right now. Please try again."],
+              ["El precio cambió, probá de nuevo", "The price changed. Please try again."],
+              ["Cambió el estado de tus parcelas, probá de nuevo", "Your plots have changed. Please try again."],
+              ["El precio del acelerador no coincide", "The speed-up price does not match."],
+              ["Ese cultivo ya no está creciendo", "That crop is no longer growing."],
+              ["No se puede comprar ese animal", "That animal cannot be purchased."],
+              ["La planta está bloqueada o el precio cambió", "The crop is locked or the price changed."],
+              ["El precio de la factura antigua no coincide", "The old invoice price does not match."],
+              ["Compra no reconocida", "Unrecognized purchase."]
+            ];
+            for (const [es, en] of paymentErrors) if (error_message === es) { error_message = en; break; }
+          }
           await tg("answerPreCheckoutQuery", { pre_checkout_query_id: pq.id, ok, ...(ok ? {} : { error_message }) });
         }
         const pay = up.message?.successful_payment;
@@ -2781,12 +2863,21 @@ export function createServer(db = openDb(), game = createGame(db)) {
             return json(res, 429, { error: "Demasiadas solicitudes al mercado. Esperá un momento antes de volver a intentar.", retryAfter: limit.retryAfter });
           }
         }
+        if (r === "idioma") {
+          if (req.method !== "POST") return json(res, 405, { error: "Método no permitido" });
+          const body = await readBody(req, 4096);
+          const language = body?.language === "en" ? "en" : body?.language === "es" ? "es" : null;
+          if (!language) return json(res, 400, { error: "Idioma no válido" });
+          db.prepare("UPDATE players SET language=? WHERE id=?").run(language, id);
+          return json(res, 200, { ok: true, language });
+        }
         if (r === "estado") {
           const state = game.estado(id, name);
           const now = Date.now();
           const total = Number(db.prepare("SELECT COUNT(*) AS n FROM players").get().n || 0);
           const active = Number(db.prepare("SELECT COUNT(*) AS n FROM players WHERE last_seen>?").get(now - 5 * 60e3).n || 0);
-          return json(res, 200, { ...state, community: { active, total, updatedAt: now } });
+          const language = db.prepare("SELECT language FROM players WHERE id=?").get(id)?.language || "es";
+          return json(res, 200, { ...state, language, community: { active, total, updatedAt: now } });
         }
         if (req.method !== "POST") return json(res, 405, { error: "Método no permitido" });
         if (r.startsWith("mercado/") && String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase() !== "application/json") {
@@ -2895,7 +2986,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
         }
         if (r === "acelerar") {
           if (!Number.isInteger(body.plot) || !game.puedeAcelerar(id, body.plot)) { const e = new Error("Ese cultivo no está creciendo"); e.status = 400; throw e; }
-          const link = await tg("createInvoiceLink", {
+          const link = await crearFactura(id, {
             title: "Acelerar 1 hora", description: "Adelanta 1 hora el cultivo de esta parcela",
             payload: `acel:${body.plot}`, provider_token: "", currency: "XTR",
             prices: [{ label: "Acelerar 1 hora", amount: CFG.accelStars }],
@@ -2910,7 +3001,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (r === "granjero/alquilar") {
           const days = Number(body.days);
           if (!game.puedeAlquilarGranjero(days)) throw badReq("Plan inválido");
-          const link = await tg("createInvoiceLink", {
+          const link = await crearFactura(id, {
             title: `Granjero premium · ${days} días`, description: "Siembra, cosecha, riega y alimenta a tus animales por vos",
             payload: `grj:${days}`, provider_token: "", currency: "XTR", prices: [{ label: `Granjero ${days} días`, amount: RULES.farmer.plans[days] }],
           });
@@ -2920,7 +3011,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (r === "agua/comprar-stars") {
           if (body.qty !== undefined) {
             const q = body.qty; if (!Number.isInteger(q) || q < 1 || q > 100) throw badReq("Cantidad inválida");
-            const link = await tg("createInvoiceLink", {
+            const link = await crearFactura(id, {
               title: `${q} agua${q > 1 ? "s" : ""} (${q * 12} h)`, description: "Aguas para guardar y regar cuando quieras",
               payload: `agq:${q}`, provider_token: "", currency: "XTR", prices: [{ label: `${q} agua${q > 1 ? "s" : ""}`, amount: aguaStars(q) }],
             });
@@ -2928,7 +3019,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
           }
           const hours = Number(body.hours), t = RULES.water[hours];
           if (!t) throw badReq("Cantidad de horas inválida");
-          const link = await tg("createInvoiceLink", {
+          const link = await crearFactura(id, {
             title: `Agua de ${hours} h`, description: `${hours / 12} agua${hours === 12 ? "" : "s"} para guardar y regar cuando quieras`,
             payload: `agu:${hours}`, provider_token: "", currency: "XTR", prices: [{ label: `Agua de ${hours} h`, amount: t.stars }],
           });
@@ -2938,7 +3029,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
           const hours = Number(body.hours), plot = body.plot === "todas" ? "todas" : Number(body.plot);
           const n = game.puedeRegar(id, plot, hours);
           if (!n) throw badReq(plot === "todas" ? "No hay parcelas sin agua" : "Esa parcela no se puede regar ahora");
-          const link = await tg("createInvoiceLink", {
+          const link = await crearFactura(id, {
             title: `Regar ${hours} h`, description: n === 1 ? `Agua para ${hours} h en una parcela` : `Agua para ${hours} h en ${n} parcelas`,
             payload: `rie:${hours}:${plot}`, provider_token: "", currency: "XTR", prices: [{ label: `Regar ${hours} h`, amount: n * RULES.water[hours].stars }],
           });
@@ -2960,7 +3051,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (r === "animal/regar-stars") {
           const hours = Number(body.hours), animal = Number(body.animal);
           if (!game.puedeRegarAnimal(id, animal, hours)) throw badReq("Esos animales no se pueden regar ahora");
-          const link = await tg("createInvoiceLink", {
+          const link = await crearFactura(id, {
             title: `Agua para ${ANIMALS[animal].name.toLowerCase()}s · ${hours} h`, description: `Agua para ${hours} h a tus ${ANIMALS[animal].name.toLowerCase()}s`,
             payload: `ria:${hours}:${animal}`, provider_token: "", currency: "XTR", prices: [{ label: `Agua ${hours} h`, amount: RULES.water[hours].stars }],
           });
@@ -2978,12 +3069,12 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (r === "adorno/comprar-stars") {
           const d = DECOR.find((x) => x.id === body.id); if (!d) throw badReq("Adorno inválido");
           if (!game.puedeAdorno(id, d.id)) throw badReq("Ya tenés este adorno");
-          const link = await tg("createInvoiceLink", { title: `${d.icon} ${d.name}`, description: "Adorno exclusivo para tu granja", payload: `adn:${d.id}`, provider_token: "", currency: "XTR", prices: [{ label: d.name, amount: d.stars }] });
+          const link = await crearFactura(id, { title: `${d.icon} ${d.name}`, description: "Adorno exclusivo para tu granja", payload: `adn:${d.id}`, provider_token: "", currency: "XTR", prices: [{ label: d.name, amount: d.stars }] });
           return json(res, 200, { link });
         }
         if (r === "bienvenida/comprar-stars") {
           if (!game.puedeBienvenida(id)) throw badReq("Ya compraste el pack de bienvenida");
-          const link = await tg("createInvoiceLink", { title: "🎁 Pack de bienvenida", description: `${WELCOME.harv} 🌾, ${WELCOME.aguas} aguas, ${WELCOME.remedios} remedios, ${WELCOME.qty} semillas y ${WELCOME.parcelas} parcela`, payload: "wel", provider_token: "", currency: "XTR", prices: [{ label: "Pack de bienvenida", amount: WELCOME.stars }] });
+          const link = await crearFactura(id, { title: "🎁 Pack de bienvenida", description: `${WELCOME.harv} 🌾, ${WELCOME.aguas} aguas, ${WELCOME.remedios} remedios, ${WELCOME.qty} semillas y ${WELCOME.parcelas} parcela`, payload: "wel", provider_token: "", currency: "XTR", prices: [{ label: "Pack de bienvenida", amount: WELCOME.stars }] });
           return json(res, 200, { link });
         }
         if (r === "tirar") return json(res, 200, game.tirar(id, name, body));
@@ -2994,7 +3085,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (r === "remedio/comprar-stars") {
           const qty = Number(body.qty), R = RULES.remedy;
           if (!Number.isInteger(qty) || qty < 1 || qty > 100) throw badReq("Cantidad inválida");
-          const link = await tg("createInvoiceLink", {
+          const link = await crearFactura(id, {
             title: `${qty} remedio${qty > 1 ? "s" : ""}`, description: "Curan cultivos y animales enfermos",
             payload: `rmd:${qty}`, provider_token: "", currency: "XTR", prices: [{ label: `${qty} remedio${qty > 1 ? "s" : ""}`, amount: remStars(qty) }],
           });
@@ -3008,7 +3099,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
           const qty = body.qty === undefined ? 1 : body.qty;
           if (!game.puedeComprarAnimal(id, body.animal, qty)) throw badReq("Ese animal no se puede comprar con Stars ahora");
           const d = ANIMALS[body.animal];
-          const link = await tg("createInvoiceLink", {
+          const link = await crearFactura(id, {
             title: qty > 1 ? `${qty} × ${d.name}` : d.name, description: `${d.name} para tu corral: produce ${d.product.toLowerCase()} mientras la alimentás`,
             payload: `ani:${d.id}:${qty}`, provider_token: "", currency: "XTR", prices: [{ label: d.name, amount: d.stars * qty }],
           });
@@ -3020,7 +3111,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
           if (!game.puedeComprarSemilla(id, body.crop)) throw badReq(`Desbloqueás ${CROPS[body.crop].name} al alcanzar el nivel ${Math.max(1,body.crop)}`);
           const cr = CROPS[body.crop], qty = body.qty === undefined ? RULES.packSize : body.qty;
           if (!Number.isInteger(qty) || qty < 1 || qty > 1000) throw badReq("Cantidad inválida");
-          const link = await tg("createInvoiceLink", {
+          const link = await crearFactura(id, {
             title: `${qty} semilla${qty > 1 ? "s" : ""} de ${cr.name}`, description: `${qty} semilla${qty > 1 ? "s" : ""} de ${cr.name} para tu granja`,
             payload: `sem:${cr.id}:${qty}`, provider_token: "", currency: "XTR",
             prices: [{ label: `${qty} semilla${qty > 1 ? "s" : ""} de ${cr.name}`, amount: starsSemillas(cr.id, qty) }],

@@ -2,7 +2,7 @@ name: Tests
 
 on:
   push:
-    branches: [main,fix/main-tests-docs-economy,fix/staking-ads-limits,fix/codes-channel-retry,fix/codes-error-state, fix/codes-history-status]
+    branches: [main,feature/english-language,fix/main-tests-docs-economy,fix/staking-ads-limits,fix/codes-channel-retry,fix/codes-error-state, fix/codes-history-status]
   pull_request:
     branches: [main]
   workflow_dispatch:
