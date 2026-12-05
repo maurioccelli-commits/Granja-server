@@ -197,7 +197,7 @@ function tonErrorDiagnostics(e,attemptTraceId=null){
  return JSON.stringify(out);
 }
 function validarSolicitudMGR(request){
- if(request.network!=="-3"||request.transaction?.network!=="-3"||request.transaction?.from!==request.treasury||request.transaction?.messages?.length!==1)throw new Error("La solicitud no coincide con los controles de seguridad.");
+ if(request.network!=="-3"||request.transaction?.network!=="-3"||tonRawAddress(request.transaction?.from)!==TON_TREASURY_RAW||request.transaction?.messages?.length!==1)throw new Error("La solicitud no coincide con los controles de seguridad.");
  const msg=request.transaction.messages[0];
  if(request.treasury!==TON_TREASURY_FRIENDLY||request.transaction.from!==TON_TREASURY_FRIENDLY||msg.address!=="kQB8uhbQsH6bU4L6zuuSZ2oRnfFc2ncbI6SDRfUk3qvmvqpM"||msg.amount!=="50000000"||!msg.stateInit||!msg.payload)throw new Error("La transacción no coincide con el despliegue autorizado de 0,05 TON.");
  if(request.transaction.validUntil<=Math.floor(Date.now()/1000))throw new Error("La solicitud venció. Volvé a verificarla.");
