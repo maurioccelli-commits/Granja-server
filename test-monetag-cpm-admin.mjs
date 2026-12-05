@@ -13,7 +13,8 @@ CFG.monetagZone = "zone-test";
 CFG.monetagSecret = "";
 CFG.mgrAdminSecret = "admin-test";
 CFG.adsBlockId = "";
-const game = createGame(db);
+let fakeNow = Date.now();
+const game = createGame(db, () => fakeNow, () => 0.5);
 const server = createServer(db, game);
 async function listen() {
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -67,6 +68,7 @@ try {
   assert.ok(Math.abs(metrics.total.cpm - 1) < 1e-10);
   assert.equal(metrics.players[0].player_id, 731);
 
+  fakeNow += 31_000;
   const next = await api(base, "/api/anuncio/inicio", { prov: "monetag", tipo: "semillas" });
   assert.equal(next.status, 200);
   const nonValuedYmid = next.json.ymid;
