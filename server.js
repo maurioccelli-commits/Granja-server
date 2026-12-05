@@ -1688,11 +1688,18 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       act(id, name, (p) => {
         const cr = crop(c);
         if (!Number.isSafeInteger(qty) || qty < 1) fail("Cantidad inválida");
-        if (p.seeds[c] < qty - 1e-9) fail(`No tenés ${qty} semillas de ${cr.name}`);
+        const eligibleSeeds = Math.max(0, p.seeds[c] - mgrLocks(p).stock[c]);
+        if (eligibleSeeds < qty - 1e-9) fail("No tenés suficientes semillas elegibles para MGR; las semillas compradas no se pueden convertir");
         mgr = Math.round(qty * cr.reward / CFG.mgrValuePerToken * 1e9) / 1e9;
         if (mgr < CFG.mgrMinConvert - 1e-12) {
           const min = Math.ceil(CFG.mgrMinConvert * CFG.mgrValuePerToken / cr.reward);
           fail(`Mínimo ${CFG.mgrMinConvert} MGR: necesitás al menos ${min} semillas de ${cr.name}`);
+        }
+        const day = dayOf(now());
+        const daily = db.prepare("SELECT amount FROM mgr_daily_conversions WHERE player_id=? AND day=?").get(id, day)?.amount || 0;
+        if (daily + mgr > CFG.mgrDailyLimit + 1e-9) {
+          const remaining = Math.max(0, CFG.mgrDailyLimit - daily);
+          fail("Límite diario de conversión: " + CFG.mgrDailyLimit + " MGR. Te quedan " + remaining.toFixed(9) + " MGR hoy");
         }
         const allocated = db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0;
         if (allocated + mgr > CFG.mgrMaxSupply) fail("Se alcanzó el suministro máximo de MGR");
