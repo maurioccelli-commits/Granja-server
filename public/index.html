@@ -1055,7 +1055,7 @@ const i18nNodeCache = new WeakMap();
 const i18nAttrCache = new WeakMap();
 function translateSpanish(source) {
   let result = source;
-  for (const [es, en] of I18N.map) result = result.split(es).join(en);
+  for (const [es, en] of [...I18N.map].sort((a, b) => b[0].length - a[0].length)) result = result.split(es).join(en);
   return result;
 }
 function translatePage(root = document.body) {
@@ -1443,7 +1443,7 @@ async function initTonConnect() {
   if (!window.TON_CONNECT_UI?.TonConnectUI) throw new Error("No se pudo cargar TON Connect. Recargá la aplicación.");
   if (!tonConnectUI) {
     tonConnectUI = new TON_CONNECT_UI.TonConnectUI({ manifestUrl: location.origin + "/tonconnect-manifest.json" });
-    tonConnectUI.uiOptions = { language: "es", theme: "DARK" };
+    tonConnectUI.uiOptions = { language: currentLanguage, theme: "DARK" };
     tonConnectUI.onStatusChange(async (wallet) => {
       if (!wallet?.account?.address) return;
       if (String(wallet.account.chain) !== "-3") return toast("Conectá una wallet configurada en TON Testnet", true);
