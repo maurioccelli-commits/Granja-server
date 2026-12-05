@@ -926,9 +926,9 @@ function translatePage(root = document.body) {
         const cached = i18nNodeCache.get(node);
         if (cached && node.nodeValue === cached.rendered) node.nodeValue = cached.source;
       }
-      root.querySelectorAll?.("[data-i18n-source]").forEach((el) => {
+      root.querySelectorAll?.("*").forEach((el) => {
         const attrs = i18nAttrCache.get(el) || {};
-        for (const [key, item] of Object.entries(attrs)) el.setAttribute(key, item.source);
+        for (const [key, item] of Object.entries(attrs)) if (el.hasAttribute(key)) el.setAttribute(key, item.source);
       });
     }
     return;
