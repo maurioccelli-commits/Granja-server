@@ -319,6 +319,7 @@ export function openDb(file = CFG.dbPath) {
     CREATE INDEX IF NOT EXISTS mgr_withdrawals_player ON mgr_withdrawals(player_id, created);
     CREATE TABLE IF NOT EXISTS mgr_meta (key TEXT PRIMARY KEY, value REAL NOT NULL);
     INSERT OR IGNORE INTO mgr_meta(key,value) VALUES ('allocated_total',0);
+    CREATE TABLE IF NOT EXISTS mgr_daily_conversions (player_id INTEGER NOT NULL, day INTEGER NOT NULL, amount REAL NOT NULL DEFAULT 0, PRIMARY KEY (player_id, day));
     CREATE TABLE IF NOT EXISTS mgr_wallet_challenges (player_id INTEGER PRIMARY KEY, payload TEXT NOT NULL UNIQUE, expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS market_listings (
       id TEXT PRIMARY KEY, seller_id INTEGER NOT NULL, item_type TEXT NOT NULL, item_id INTEGER NOT NULL DEFAULT 0,
