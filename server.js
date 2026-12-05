@@ -2723,6 +2723,22 @@ export function createServer(db = openDb(), game = createGame(db)) {
           else if (sm) { const q = sm[2] ? Number(sm[2]) : RULES.packSize; if (Number(sm[1]) >= CROPS.length || q < 1 || q > 1000 || !game.puedeComprarSemilla(pq.from.id, Number(sm[1])) || pq.total_amount !== starsSemillas(Number(sm[1]), q)) { ok = false; error_message = "La planta está bloqueada o el precio cambió"; } }
           else if (pq.invoice_payload === "semillas10") { if (!esImporteSemillasAntiguasValido(pq.total_amount)) { ok = false; error_message = "El precio de la factura antigua no coincide"; } }
           else { ok = false; error_message = "Compra no reconocida"; }
+          if (error_message && (db.prepare("SELECT language FROM players WHERE id=?").get(pq.from.id)?.language === "en")) {
+            const paymentErrors = [
+              ["El pack ya no está disponible", "This pack is no longer available"],
+              ["No se puede comprar este adorno", "This decoration cannot be purchased"],
+              ["No se puede regar ahora, probá de nuevo", "Watering is unavailable right now. Please try again."],
+              ["El precio cambió, probá de nuevo", "The price changed. Please try again."],
+              ["Cambió el estado de tus parcelas, probá de nuevo", "Your plots have changed. Please try again."],
+              ["El precio del acelerador no coincide", "The speed-up price does not match."],
+              ["Ese cultivo ya no está creciendo", "That crop is no longer growing."],
+              ["No se puede comprar ese animal", "That animal cannot be purchased."],
+              ["La planta está bloqueada o el precio cambió", "The crop is locked or the price changed."],
+              ["El precio de la factura antigua no coincide", "The old invoice price does not match."],
+              ["Compra no reconocida", "Unrecognized purchase."]
+            ];
+            for (const [es, en] of paymentErrors) if (error_message === es) { error_message = en; break; }
+          }
           await tg("answerPreCheckoutQuery", { pre_checkout_query_id: pq.id, ok, ...(ok ? {} : { error_message }) });
         }
         const pay = up.message?.successful_payment;
