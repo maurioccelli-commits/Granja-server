@@ -1269,6 +1269,43 @@ const I18N = {
     ["Oferta publicada; el inventario quedó reservado.", "Offer posted; inventory has been reserved."], ["Compra completada.", "Purchase completed."],
     ["Gracias por calificar al vendedor.", "Thanks for rating the seller."], ["Actividad del", "Activity on"], ["Cierra en", "Closes in"],
     ["Se renuevan en", "Renew in"], ["Regar las", "Water the"], ["parcela sin agua", "plot without water"], ["parcelas sin agua", "plots without water"],
+    ["Los pagos solo funcionan dentro de Telegram", "Payments only work inside Telegram"],
+    ["¡Pago recibido!", "Payment received!"],
+    ["Wallet Testnet registrada: pendiente de aprobación manual", "Testnet wallet registered: pending manual approval"],
+    ["Conectá una wallet configurada en TON Testnet", "Connect a wallet configured for TON Testnet"],
+    ["Escribí cuántas semillas querés convertir", "Enter how many seeds you want to convert"],
+    ["Ingresá una cantidad de MGR", "Enter an MGR amount"],
+    ["Solicitud guardada para revisión manual", "Request saved for manual review"],
+    ["Nombre guardado", "Name saved"],
+    ["No te alcanzan las", "You don't have enough"],
+    ["Todavía no hay nada para recoger", "There is nothing to collect yet"],
+    ["No tenés productos en el stock", "You don't have any products in stock"],
+    ["Todavía no tenés ese stock", "You don't have that stock yet"],
+    ["Parcela libre: ya podés sembrar de nuevo", "Plot cleared: you can plant again"],
+    ["¡Cosecha doble!", "Double harvest!"],
+    ["Escribí cuántas semillas querés", "Enter how many seeds you want"],
+    ["Escribí cuántas querés", "Enter how many you want"],
+    ["No hay parcelas sin agua", "There are no plots without water"],
+    ["Plantas secas tiradas", "Dead plants removed"],
+    ["Ya cobraste el bonus de hoy", "You already claimed today's bonus"],
+    ["Cobrá primero todas las misiones", "Complete all missions first"],
+    ["Ya cobraste esta misión", "You already claimed this mission"],
+    ["Todavía no completaste esta misión", "You haven't completed this mission yet"],
+    ["¡Premio cobrado!", "Reward claimed!"],
+    ["¡Premio mensual cobrado!", "Monthly reward claimed!"],
+    ["Escribí un código", "Enter a code"],
+    ["¡Código canjeado!", "Code redeemed!"],
+    ["Ya lo cobraste", "You already claimed it"],
+    ["Te faltan", "You still need"],
+    ["Ya cobraste el premio de hoy", "You already claimed today's reward"],
+    ["¡Regalo reclamado!", "Gift claimed!"],
+    ["Avisos activados", "Notifications enabled"],
+    ["Avisos desactivados", "Notifications disabled"],
+    ["¿Salir de la cooperativa?", "Leave the co-op?"],
+    ["¡Cooperativa creada!", "Co-op created!"],
+    ["Los referidos todavía no están activos", "Referrals are not active yet"],
+    ["Enlace copiado", "Link copied"],
+    ["¡Te uniste!", "You joined!"],
   ]
 };
 let currentLanguage = "es";
@@ -1522,7 +1559,8 @@ let S = null, offset = 0, sel = 0, stSel = 0, busy = false, toastT = null, view 
 
 const buzz = (t = "light") => { try { tgw?.HapticFeedback?.impactOccurred(t); } catch (e) {} };
 function toast(text, err) {
-  const t = $("toast"); t.textContent = text; t.className = "show" + (err ? " err" : "");
+  const shown = currentLanguage === "en" ? translateSpanish(String(text)) : String(text);
+  const t = $("toast"); t.textContent = shown; t.className = "show" + (err ? " err" : "");
   clearTimeout(toastT); toastT = setTimeout(() => t.className = "", 3800);
 }
 function fmt(ms) {
@@ -1551,7 +1589,10 @@ async function api(path, body) {
   if (!tgw?.initData) headers["x-dev-user"] = "1";
   const r = await fetch("/api/" + path, { method: body === undefined && (path === "estado" || path.startsWith("mi-granja")) ? "GET" : "POST", headers, body: body === undefined ? undefined : JSON.stringify(body) });
   const j = await r.json();
-  if (!r.ok) throw new Error(j.error || "Error");
+  if (!r.ok) {
+    const message = j.error || "Error";
+    throw new Error(currentLanguage === "en" ? translateSpanish(message) : message);
+  }
   return j;
 }
 function renderCommunityCounts(data) {
