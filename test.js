@@ -6,6 +6,9 @@ import { sha256 } from "@ton/crypto";
 import { verifyTonProof, isWalletTgStateInit } from "./ton-proof.js";
 import { verifyTestnetWallet, inspectTestnetWallet } from "./ton-testnet.js";
 import crypto from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { openDb, createGame, createServer, validarTelegram, CFG, CROPS, RULES } from "./server.js";
 
 const TOKEN = "123:TEST";
@@ -130,6 +133,29 @@ try {
   }
 }
 
+// 3c. Migración segura: el inventario anterior y las ofertas de semillas activas quedan bloqueados.
+{
+  const legacyDir = mkdtempSync(join(tmpdir(), "mgr-seed-migration-"));
+  const legacyPath = join(legacyDir, "legacy.sqlite");
+  let legacyDb = openDb(legacyPath);
+  try {
+    const legacyGame = createGame(legacyDb, () => t);
+    legacyGame.estado(704, "MGR legacy inventory");
+    legacyGame.adminDar(704, { crop: 0, qty: 990, nota: "legacy eligible inventory" });
+    const listing = legacyGame.mercadoPublicar(704, "MGR legacy inventory", { requestId: "mgr-legacy-market-listing", itemType: "seed", itemId: 0, qty: 1000, payType: "harv", unitPrice: 1 });
+    legacyDb.prepare("DELETE FROM mgr_meta WHERE key='mgr_seed_provenance_v1'").run();
+  } finally { legacyDb.close(); }
+  legacyDb = openDb(legacyPath);
+  try {
+    const migratedGame = createGame(legacyDb, () => t);
+    assert.equal(legacyDb.prepare("SELECT status FROM market_listings WHERE item_type='seed'").get().status, "cancelled");
+    assert.throws(() => migratedGame.convertirMgr(704, "MGR legacy inventory", { crop: 0, qty: 1000 }), /semillas elegibles para MGR/, "inventario histórico de procedencia desconocida bloqueado");
+    assert.equal(migratedGame.estado(704).seeds[0], 1000, "las semillas de ofertas antiguas vuelven al propietario");
+  } finally {
+    legacyDb.close();
+    rmSync(legacyDir, { recursive: true, force: true });
+  }
+}
 // 4. HTTP: el endpoint requiere autenticación Telegram y entrega el esquema vigente.
 process.env.BOT_TOKEN = TOKEN;
 CFG.botToken = TOKEN;
