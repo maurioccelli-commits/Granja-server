@@ -829,6 +829,11 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     }
     return get(id);
   };
+  // Semillas compradas con cosecha o Stars no se convierten en MGR; el bloqueo sigue al capital.
+  const mgrLocks = (p) => ({ stock: p.extra.mgrLocked || (p.extra.mgrLocked = zeros()), staked: p.extra.mgrStakeLocked || (p.extra.mgrStakeLocked = zeros()) });
+  const consumeSeedStock = (p,c,qty) => { const l=mgrLocks(p); l.stock[c]=Math.max(0,l.stock[c]-Math.min(l.stock[c],qty)); p.seeds[c]=Math.max(0,p.seeds[c]-qty); };
+  const stakeSeedStock = (p,c,qty) => { const l=mgrLocks(p), locked=Math.min(l.stock[c],qty); l.stock[c]-=locked; l.staked[c]+=locked; p.seeds[c]=Math.max(0,p.seeds[c]-qty); };
+  const returnStakedSeeds = (p,c,qty) => { const l=mgrLocks(p), locked=Math.min(l.staked[c],qty); l.staked[c]-=locked; l.stock[c]+=locked; p.seeds[c]+=qty; };
   // cada proveedor tiene sus propios contadores y límites
   const adState = (id, prov = "adsgram") => {
     const mon = prov === "monetag", f = mon ? "prov='monetag'" : "(prov IS NULL OR prov!='monetag')";
