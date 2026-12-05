@@ -50,7 +50,12 @@ Sin dependencias: solo necesita **Node 22.5 o superior**. No hay `npm install`.
 
 ## Misiones, racha, ranking y consola
 - Misiones diarias (2 fijas + 2 rotativas), racha de login de 7 días y ranking semanal (🌾 ganadas) con premios al podio de la semana anterior. Los valores están en `server.js` (`QUEST_*`, `STREAK`, `WEEKLY_PRIZES`). El día cambia a medianoche de Argentina.
-- Consola administrativa: abrí `https://TU-DOMINIO/admin` e ingresá `MGR_ADMIN_SECRET`. Muestra estadísticas, busca jugadores, da/quita 🌾 y semillas, suspende cuentas y gestiona wallets/retiros MGR.
+- Consola administrativa: abrí `https://TU-DOMINIO/admin` e ingresá la clave de administrador configurada en Railway. Muestra estadísticas, busca jugadores, administra referidos, gestiona los temas y adornos de cada jugador, da/quita recursos, suspende cuentas y permite gestionar códigos y eventos. Las operaciones administrativas quedan registradas en el log. MGR permanece deshabilitado mientras `MGR.activo` sea `false`.
+
+### Tienda e historial de actividad
+
+- En Tienda → Semillas se elige el cultivo desde un selector desplegable; la ficha y las opciones de compra corresponden a la semilla seleccionada. La tabla comparativa **Qué rinde cada semilla** está plegada inicialmente y se puede desplegar cuando se necesita.
+- En **Mi Granja** se muestran inicialmente los últimos 25 movimientos. El botón **Cargar más movimientos** pagina el historial en grupos de 25, sin borrar ni reemplazar los movimientos ya cargados; el historial completo se conserva y puede consultarse por fecha.
 
 ## Códigos promocionales
 Se crean en la consola admin → pestaña 🎟️ Códigos (🌾, aguas, remedios, parcelas, semillas; cantidad máxima de canjes; vigencia en horas; inicio programado). Cada jugador canjea un código una sola vez, en Misiones → "Canjear código". Tras 5 intentos fallidos se bloquea 10 minutos. Publicalos en el canal de Telegram de códigos.
@@ -117,13 +122,14 @@ Si el video de un proveedor no está disponible, el juego prueba con el otro aut
 - Al tocar un animal del corral se abre su ficha: nombre (editable, 16 letras), tipo, nivel, comida y agua restantes, estado y botón para subir de nivel.
 - Rutas: `animal/nivel` ({animal, k}) y `animal/nombre` ({animal, k, nombre}). Para activar niveles en otro animal basta con ponerle `lv: true` en `ANIMALS`.
 
-## Referidos (apagados)
+## Referidos (activos)
 
-- Están desactivados pero se ven en Misiones como "Próximamente", con los botones deshabilitados. Para activarlos poné `on: true` en `REFERIDOS` (arriba en `server.js`). Mientras estén apagados el enlace de invitación se ignora y no se puede cobrar nada.
+- El sistema está activado mediante `REFERIDOS.on: true` en `server.js`.
 - Enlace de cada jugador: `APP_LINK?startapp=r_<id>`. Solo sirve para jugadores nuevos (primeras 48 h), una sola vez, y no se puede invitar a uno mismo ni cruzarse.
-- El invitado recibe 5 semillas de zanahoria y 2 aguas al entrar. Cuando cosecha 20 cultivos "califica" y le suma a quien lo invitó.
-- Premios del que invita: 500 🌾 por cada invitado que califica (se cobran juntos con un botón) y 1 parcela al llegar a 50 y a 100 invitados calificados. Máximo 100 invitados por jugador. Todo se cambia en `REFERIDOS`.
-- Se ve en Misiones → Hoy ("Invitá amigos"), con botones para compartir y copiar el enlace; si hay premio para cobrar, marca la pestaña.
+- El invitado recibe 5 semillas de zanahoria y 2 aguas al entrar. Cuando cosecha 20 cultivos, califica y cuenta para quien lo invitó.
+- Premios del que invita: 500 🌾 por cada invitado calificado (se cobran juntos con un botón) y 1 parcela al llegar a 50 y a 100 invitados calificados. Máximo 100 invitados por jugador. Los valores se configuran en `REFERIDOS`.
+- Se gestiona desde Misiones → Hoy ("Invitá amigos"), con opciones para compartir y copiar el enlace.
+- La consola administrativa incluye la pestaña **Referidos**: listado de invitaciones, invitador, invitado, fecha, estado (pendiente/calificado) y progreso de cosechas; permite buscar por nombre o ID de Telegram.
 - Rutas: `referido/vincular` (usa el `start_param` firmado de Telegram), `referido/cobrar-cosecha` y `referido/cobrar` (parcelas).
 
 ## Mini Token MGR (deshabilitado)
@@ -134,7 +140,7 @@ Si el video de un proveedor no está disponible, el juego prueba con el otro aut
 
 - El botón ❓ (arriba a la derecha, junto a las monedas) abre una lista de funciones con buscador. Cada una tiene un botón "Ir ›" que abre la pantalla y la pestaña correctas, se desplaza hasta el lugar y lo hace parpadear unos segundos. La lista está en `AYUDA` (`public/index.html`): para sumar una función hay que agregar una fila con su ícono, título, descripción, pantalla y selector.
 
-## Mercado entre jugadores (deshabilitado)
+## Mercado entre jugadores (activo)
 
-- La pestaña Mercado se ve pero está deshabilitada con el cartel "Próximamente". El servidor rechaza publicar, comprar, cancelar y calificar mientras `MERCADO.activo` sea `false` (arriba en `server.js`). Para abrirlo poné `MERCADO.activo = true`.
-- Las pruebas del mercado lo habilitan por su cuenta; `test.js` verifica que venga apagado.
+- El mercado P2P está activado mediante `MERCADO.activo: true` en `server.js`. Los jugadores pueden publicar ofertas, comprar, cancelar y calificar operaciones según los límites y reglas del servidor.
+- Las pruebas automatizadas aíslan sus datos y configuran el estado que necesitan; no deben usarse como indicación del estado de producción.

@@ -14,7 +14,7 @@ button{background:#2f6a3b;border:0;font-weight:700;cursor:pointer}button.g{backg
 .k{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}.k small{color:var(--mut);display:block;font-size:11px}.k b{font-size:19px}
 .li{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid #ffffff14;font-size:13.5px}.li:first-child{border:0}
 .mut{color:var(--mut);font-size:12px}.bad{color:var(--red)}.ok{color:var(--ok)}
-.tabs{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(7,1fr);background:#0a1a12;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(8,1fr);background:#0a1a12;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 .tabs button{background:none;border-radius:0;padding:12px 0;font-size:12px;color:var(--mut)}.tabs button.on{color:var(--gold)}
 code{font-size:11px;word-break:break-all}[hidden]{display:none!important}
 </style></head><body>
@@ -22,8 +22,8 @@ code{font-size:11px;word-break:break-all}[hidden]{display:none!important}
 <div id="login" class="card"><p class="mut" style="margin-bottom:8px">Ingresá la clave de administrador configurada en Railway. Se guarda solo mientras esta pestaña esté abierta.</p>
 <input id="key" type="password" placeholder="Clave" autocomplete="off"><div class="row"><button id="enter" class="g">Entrar</button></div><p id="lerr" class="bad"></p></div>
 <div id="app" hidden>
-<section id="p-stats"></section><section id="p-players" hidden></section><section id="p-market" hidden></section><section id="p-ev" hidden></section><section id="p-cod" hidden></section><section id="p-log" hidden></section>
-<nav class="tabs"><button data-p="stats" class="on">📊<br>Resumen</button><button data-p="players">👥<br>Jugadores</button><button data-p="market">🛒<br>Mercado</button><button data-p="ev">🎉<br>Eventos</button><button data-p="cod">🎟️<br>Códigos</button><button data-p="log">📜<br>Registro</button><button id="out">🚪<br>Salir</button></nav>
+<section id="p-stats"></section><section id="p-players" hidden></section><section id="p-ref" hidden></section><section id="p-market" hidden></section><section id="p-ev" hidden></section><section id="p-cod" hidden></section><section id="p-log" hidden></section>
+<nav class="tabs"><button data-p="stats" class="on">📊<br>Resumen</button><button data-p="players">👥<br>Jugadores</button><button data-p="ref">🔗<br>Referidos</button><button data-p="market">🛒<br>Mercado</button><button data-p="ev">🎉<br>Eventos</button><button data-p="cod">🎟️<br>Códigos</button><button data-p="log">📜<br>Registro</button><button id="out">🚪<br>Salir</button></nav>
 </div>
 <script>
 const $=(i)=>document.getElementById(i);let KEY=sessionStorage.getItem("k")||"";
@@ -36,7 +36,7 @@ function entrar(){KEY=$("key").value||KEY;api("stats").then(()=>{sessionStorage.
 $("enter").onclick=entrar;$("out").onclick=()=>{sessionStorage.removeItem("k");location.reload()};if(KEY)entrar();
 document.querySelectorAll(".tabs [data-p]").forEach((b)=>b.onclick=()=>go(b.dataset.p));
 function go(p){document.querySelectorAll(".tabs [data-p]").forEach((b)=>b.classList.toggle("on",b.dataset.p===p));
- for(const s of["stats","players","market","ev","cod","log"])$("p-"+s).hidden=s!==p;({stats,players,market:mercado,ev:eventos,cod:codigos,log})[p]()}
+ for(const s of["stats","players","ref","market","ev","cod","log"])$("p-"+s).hidden=s!==p;({stats,players,ref:referidos,market:mercado,ev:eventos,cod:codigos,log})[p]()}
 const k=(t,v)=>`<div class="k"><small>${t}</small><b>${v}</b></div>`;
 async function stats(){const s=await api("stats"),j=s.jugadores,e=s.economia;
  $("p-stats").innerHTML=`<h2>Jugadores</h2><div class="grid">${k("Total",n(j.total))}${k("Activos 24 h",n(j.activos24h))}${k("Activos 7 días",n(j.activos7d))}${k("Nuevos 24 h",n(j.nuevos24h))}${k("Suspendidos",n(j.suspendidos))}</div>
@@ -49,6 +49,28 @@ async function stats(){const s=await api("stats"),j=s.jugadores,e=s.economia;
 async function players(){const el=$("p-players");
  if(!el.dataset.ok){el.dataset.ok=1;el.innerHTML=`<h2>Jugadores</h2><div class="row"><input id="q" placeholder="Buscar por nombre o ID de Telegram"><button id="qb" style="flex:0 0 90px">Buscar</button></div><div id="plist"></div><div id="pdet"></div>`;
   $("qb").onclick=lista;$("q").onkeydown=(e)=>e.key==="Enter"&&lista()}lista()}
+async function referidos(){
+ const el=$("p-ref");
+ if(!el.dataset.ok){el.dataset.ok=1;el.innerHTML=`<h2>🔗 Seguimiento de referidos</h2>
+  <p class="mut">Cada vínculo muestra quién invitó al jugador y a quién invitó. Buscá por nombre o ID de cualquiera de las dos cuentas.</p>
+  <div class="row"><input id="rq" placeholder="Nombre o ID del jugador"><button id="rqb" style="flex:0 0 90px">Buscar</button></div>
+  <div id="rsummary" class="grid"></div><div id="rlist"></div>`;
+  $("rqb").onclick=listaReferidos;$("rq").onkeydown=(e)=>e.key==="Enter"&&listaReferidos();
+ }
+ await listaReferidos();
+}
+async function listaReferidos(){
+ const r=await api("referidos?q="+encodeURIComponent($("rq").value));
+ $("rsummary").innerHTML=k("Vínculos registrados",n(r.total))+k("Invitados calificados",n(r.calificados));
+ $("rlist").innerHTML=r.referidos.length?r.referidos.map((x)=>`<div class="card">
+  <b>👤 Invitado: ${esc(x.invitado.nombre)}</b> <span class="mut">#${x.invitado.id}</span>
+  <div class="li"><span>Invitado por</span><b>${esc(x.invitador.nombre)} <span class="mut">#${x.invitador.id}</span></b></div>
+  <div class="li"><span>Fecha de invitación</span><b>${fecha(x.fecha)}</b></div>
+  <div class="li"><span>Progreso del invitado</span><b>${n(x.progreso)} / ${n(r.meta)} cosechas</b></div>
+  <div class="li"><span>Estado</span><b class="${x.calificado?"ok":"mut"}">${x.calificado?"✅ Calificado":"⏳ Pendiente"}</b></div>
+  <p class="mut">El jugador invitador es quien invitó a ${esc(x.invitado.nombre)}. Si buscás su ID o nombre, también aparecerán los demás jugadores que haya invitado.</p>
+ </div>`).join(""):'<p class="mut">No se encontraron invitaciones.</p>';
+}
 async function lista(){const l=await api("jugadores?q="+encodeURIComponent($("q").value));
  $("plist").innerHTML=`<div class="card">${l.map((p)=>`<div class="li" style="cursor:pointer" onclick="det(${p.id})"><span>${esc(p.name||"(sin nombre)")} <span class="mut">#${p.id}</span> ${p.suspendido?'<span class="bad">· suspendido</span>':""}</span><span class="mut">${fecha(p.activo)}</span></div>`).join("")||"Sin resultados"}</div>`}
 async function det(id){const p=await api("jugador?id="+id);
@@ -65,6 +87,14 @@ async function det(id){const p=await api("jugador?id="+id);
  <div class="row"><input id="gw" type="number" placeholder="💧 Aguas (±)"><input id="gr" type="number" placeholder="💊 Remedios (±)"></div>
  <div class="row"><select id="ga">${p.animalesInfo.map((d,i)=>`<option value="${i}">${esc(d.name)} (máx. ${d.max})</option>`).join("")}</select><input id="gaq" type="number" placeholder="Animales (±)"></div>
  <div class="row"><input id="gn" placeholder="Motivo (opcional)"></div><div class="row"><button class="g" onclick="dar(${p.id})">Aplicar</button></div>
+ <h2>🎨 Temas y adornos</h2>
+ <p class="mut">Temas de granja y adornos exclusivos de la tienda. Esta gestión no cobra ni devuelve 🌾 o ⭐.</p>
+ <p class="mut">🌿 Temas disponibles: ${p.themes.owned.map(id=>{const x=p.themes.defs.find(t=>t.id===id);return x?esc(x.name):esc(id)}).join(" · ")||"ninguno"} · Activo: ${esc((p.themes.defs.find(t=>t.id===p.themes.active)||{}).name||"Pradera")}</p>
+ <div class="row"><select id="gtheme">${p.themes.defs.filter(x=>x.id!=="pradera").map(x=>`<option value="${esc(x.id)}">${esc(x.icon)} ${esc(x.name)} · ${n(x.price)} 🌾</option>`).join("")}</select></div>
+ <div class="row"><button class="g" onclick="cosmetico(${p.id},'tema','dar')">Dar tema</button><button class="r" onclick="cosmetico(${p.id},'tema','quitar')">Quitar tema</button></div>
+ <p class="mut">⭐ Adornos disponibles: ${p.decor.owned.map(id=>{const x=p.decor.defs.find(d=>d.id===id);return x?esc(x.name):esc(id)}).join(" · ")||"ninguno"}</p>
+ <div class="row"><select id="gdecor">${p.decor.defs.map(x=>`<option value="${esc(x.id)}">${esc(x.icon)} ${esc(x.name)} · ${n(x.stars)} ⭐</option>`).join("")}</select></div>
+ <div class="row"><button class="g" onclick="cosmetico(${p.id},'adorno','dar')">Dar adorno</button><button class="r" onclick="cosmetico(${p.id},'adorno','quitar')">Quitar adorno</button></div>
  <h2>🧑‍🌾 Granjero premium</h2><p class="mut">${p.granjero.activo?"Activo hasta "+fecha(p.granjero.hasta):p.granjero.hasta?"Vencido el "+fecha(p.granjero.hasta):"Sin granjero"}</p>
  <div class="row"><input id="gd" type="number" step="1" placeholder="Cantidad de días"></div>
  <div class="row"><button class="g" onclick="grj(${p.id},1)">Dar días</button><button class="s" onclick="grj(${p.id},-1)">Quitar días</button></div>
@@ -74,6 +104,13 @@ async function det(id){const p=await api("jugador?id="+id);
 async function dar(id){const harv=Number($("gh").value)||0,qty=Number($("gq").value)||0,aguas=Number($("gw").value)||0,remedios=Number($("gr").value)||0,aqty=Number($("gaq").value)||0;if(!harv&&!qty&&!aguas&&!aqty&&!remedios)return alert("Escribí una cantidad");
  if(!confirm("¿Aplicar el cambio al jugador #"+id+"?"))return;
  try{await api("dar",{id,harv,crop:Number($("gc").value),qty,aguas,remedios,animal:Number($("ga").value),aqty,nota:$("gn").value});alert("Listo");det(id)}catch(e){alert(e.message)}}
+async function cosmetico(id,tipo,accion){
+ const item=$(tipo==="tema"?"gtheme":"gdecor").value;
+ const nombre=$(tipo==="tema"?"tema":"adorno");
+ if(!item)return alert("Seleccioná un elemento");
+ if(!confirm((accion==="dar"?"¿Dar ":"¿Quitar ")+nombre+" "+item+" al jugador #"+id+"?"))return;
+ try{await api("cosmeticos",{id,tipo,item,accion,nota:"Gestión desde consola administrativa"});alert("Cambio aplicado");det(id)}catch(e){alert(e.message)}
+}
 async function grj(id,sg){const d=Math.abs(Number($("gd").value));if(!d)return alert("Escribí la cantidad de días");
  if(!confirm((sg>0?"¿Dar ":"¿Quitar ")+d+" día(s) de granjero al jugador #"+id+"?"))return;
  try{await api("granjero",{id,dias:sg*d});det(id)}catch(e){alert(e.message)}}

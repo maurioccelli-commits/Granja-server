@@ -1759,6 +1759,8 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         semillas: p.seeds.map((x) => Math.floor(x + 1e-9)), stakes: p.stakes, ganancia: p.earned.map((x) => Math.round(x * 1e4) / 1e4),
         parcelas: p.plots.length, plantadas: p.plots.filter(Boolean).length, animales: p.animals.map((a) => a.n), animalesInfo: ANIMALS.map((d) => ({ name: d.name, max: d.max })), aguas: p.extra.ag || 0, remedios: p.extra.rm || 0, enfermos: { parcelas: p.plots.filter((x) => x && x.en).length, animales: p.animals.reduce((x, a) => x + enfermos(a), 0) }, secas: p.plots.filter((x) => x && x.dead).length, stock: ANIMALS.map((d, i) => ({ name: d.product, q: Math.floor(((p.extra.pr || [])[i] || 0) + 1e-9) })), pedidos: (() => { const o = pedidosSemana(p); return { hechos: o.l.filter((x) => x.dn).length, total: RULES.orders.count }; })(), calendario: (p.extra.cal && p.extra.cal.m === monthOf(now()) ? p.extra.cal.d.length : 0), diasMes: daysIn(now()), granjero: { activo: fmActivo(p), hasta: (p.extra.fm && p.extra.fm.until) || 0 }, racha: p.extra.st || 0, pagos,
         cultivos: CROPS.map((c) => c.name),
+        themes: { defs: THEMES, owned: ["pradera", ...(p.extra.th || [])], active: THEMES.some((t) => t.id === p.extra.ta) ? p.extra.ta : "pradera" },
+        decor: { defs: DECOR, owned: p.extra.dc || [] },
         videos: db.prepare("SELECT COUNT(*) total, SUM(ts>?) h24, SUM(ts>?) d7, MAX(ts) ultimo, SUM(prov='monetag') mon, SUM(prov='monetag' AND ts>?) mon24 FROM ad_log WHERE player_id=?").get(now() - 24 * HOUR, now() - 7 * 24 * HOUR, now() - 24 * HOUR, id),
       };
     },
@@ -1787,6 +1789,37 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       }, true);
       const det = [harv ? `${harv} 🌾` : "", qty ? `${qty} × ${CROPS[c].name}` : "", aguas ? `${aguas} 💧` : "", remedios ? `${remedios} 💊` : "", aqty ? `${aqty} × ${ANIMALS[animal].name}` : ""].filter(Boolean).join(" · ");
       db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(now(), "dar", id, `${det} ${String(nota).slice(0, 80)}`.trim());
+      return true;
+    },
+    adminCosmeticos: (id, { tipo, item, accion, nota = "" } = {}) => {
+      if (!get(id)) fail("Jugador no encontrado");
+      if (!["tema", "adorno"].includes(tipo) || !["dar", "quitar"].includes(accion)) fail("Operación cosmética inválida");
+      const key = String(item || "");
+      const def = tipo === "tema" ? THEMES.find((x) => x.id === key) : DECOR.find((x) => x.id === key);
+      if (!def || (tipo === "tema" && key === "pradera" && accion === "quitar")) fail("Elemento cosmético inválido");
+      let detail = "";
+      act(id, "", (p) => {
+        if (tipo === "tema") {
+          const owned = p.extra.th || (p.extra.th = []);
+          if (accion === "dar") {
+            if (!owned.includes(key)) owned.push(key);
+          } else {
+            if (!owned.includes(key)) fail("El jugador no tiene ese tema");
+            p.extra.th = owned.filter((x) => x !== key);
+            if (p.extra.ta === key) p.extra.ta = "pradera";
+          }
+        } else {
+          const owned = p.extra.dc || (p.extra.dc = []);
+          if (accion === "dar") {
+            if (!owned.includes(key)) owned.push(key);
+          } else {
+            if (!owned.includes(key)) fail("El jugador no tiene ese adorno");
+            p.extra.dc = owned.filter((x) => x !== key);
+          }
+        }
+        detail = `${accion} ${tipo}: ${def.name}`;
+      }, true);
+      db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(now(), "cosmetico", id, `${detail} ${String(nota).slice(0, 80)}`.trim());
       return true;
     },
     // Granjero premium desde la consola: dias > 0 suma (si estaba vencido, cuenta desde hoy), dias < 0 resta, quitar = termina ya
@@ -2718,7 +2751,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
             before = Number(beforeRaw);
             if (!Number.isSafeInteger(before) || before <= 0) return json(res, 400, { error: "Cursor inválido." });
           }
-          const limit = 50;
+          const limit = 25;
           const rows = before === null
             ? db.prepare("SELECT id,event_type,description,created FROM farm_activity WHERE player_id=? AND created>=? AND created<? ORDER BY id DESC LIMIT ?").all(id, from, to, limit + 1)
             : db.prepare("SELECT id,event_type,description,created FROM farm_activity WHERE player_id=? AND created>=? AND created<? AND id<? ORDER BY id DESC LIMIT ?").all(id, from, to, before, limit + 1);
@@ -2969,6 +3002,33 @@ export function createServer(db = openDb(), game = createGame(db)) {
         const pid = () => { const n = Number(url.searchParams.get("id")); if (!Number.isSafeInteger(n) || n <= 0) throw badReq("Id inválido"); return n; };
         if (req.method === "GET" && url.pathname === "/admin/stats") return json(res, 200, game.adminStats());
         if (req.method === "GET" && url.pathname === "/admin/jugadores") return json(res, 200, game.adminJugadores(url.searchParams.get("q") || ""));
+        if (req.method === "GET" && url.pathname === "/admin/referidos") {
+          const term = String(url.searchParams.get("q") || "").trim().slice(0, 40);
+          const like = `%${term}%`;
+          const rows = db.prepare(`SELECT r.invitee, r.inviter, r.ts, r.done,
+              i.name AS invitee_name, i.extra AS invitee_extra,
+              v.name AS inviter_name
+            FROM referrals r
+            JOIN players i ON i.id = r.invitee
+            LEFT JOIN players v ON v.id = r.inviter
+            WHERE ? = '' OR CAST(r.invitee AS TEXT) LIKE ? OR COALESCE(i.name,'') LIKE ?
+              OR CAST(r.inviter AS TEXT) LIKE ? OR COALESCE(v.name,'') LIKE ?
+            ORDER BY r.ts DESC, r.invitee DESC LIMIT 500`).all(term, like, like, like, like);
+          const totals = db.prepare("SELECT COUNT(*) AS total, COALESCE(SUM(done),0) AS qualified FROM referrals").get();
+          return json(res, 200, {
+            total: totals.total, calificados: totals.qualified, meta: REFERIDOS.meta,
+            referidos: rows.map((r) => {
+              let extra = {};
+              try { extra = JSON.parse(r.invitee_extra || "{}"); } catch {}
+              const progreso = Number(extra.lc && extra.lc.h || 0);
+              return {
+                invitado: { id: r.invitee, nombre: r.invitee_name || "(sin nombre)" },
+                invitador: { id: r.inviter, nombre: r.inviter_name || "(cuenta no encontrada)" },
+                fecha: r.ts, calificado: !!r.done, progreso: Math.min(REFERIDOS.meta, progreso),
+              };
+            }),
+          });
+        }
         if (req.method === "GET" && url.pathname === "/admin/mercado") return json(res, 200, game.adminMercado());
         if (req.method === "GET" && url.pathname === "/admin/mercado/abuso") {
           const events = db.prepare("SELECT player_id,route,reason,occurred FROM market_abuse_events ORDER BY occurred DESC LIMIT 100").all();
@@ -3064,6 +3124,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (req.method === "POST" && url.pathname === "/admin/codigo/auto") { const b = await readBody(req); return json(res, 200, { ok: true, auto: game.adminCodigoAuto(!!b.on) }); }
         if (req.method === "POST" && url.pathname === "/admin/codigo/accion") { const b = await readBody(req); game.adminCodigoAccion(String(b.code), String(b.accion)); return json(res, 200, { ok: true }); }
         if (req.method === "POST" && url.pathname === "/admin/dar") { const b = await readBody(req); game.adminDar(Number(b.id), b); return json(res, 200, { ok: true }); }
+        if (req.method === "POST" && url.pathname === "/admin/cosmeticos") { const b = await readBody(req); game.adminCosmeticos(Number(b.id), b); return json(res, 200, { ok: true }); }
         if (req.method === "POST" && url.pathname === "/admin/granjero") { const b = await readBody(req); game.adminGranjero(Number(b.id), { dias: Number(b.dias), quitar: !!b.quitar }); return json(res, 200, { ok: true }); }
         if (req.method === "POST" && url.pathname === "/admin/suspender") { const b = await readBody(req); game.adminSuspender(Number(b.id), !!b.suspender); return json(res, 200, { ok: true }); }
         // Consultar wallets y retiros pendientes
