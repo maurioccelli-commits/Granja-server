@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 150" role="img" aria-labelledby="title desc">
-<title id="title">Rick &amp; Associates</title><desc id="desc">RA monogram with orbital ring and developer wordmark</desc>
+<title id="title">Rikc &amp; Associates</title><desc id="desc">RA monogram with orbital ring and developer wordmark</desc>
 <defs><linearGradient id="silver" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".48" stop-color="#aebdce"/><stop offset="1" stop-color="#eef6ff"/></linearGradient><linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#69dcff"/><stop offset="1" stop-color="#087bff"/></linearGradient><filter id="glow"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
 <g transform="translate(10 7)"><circle cx="67" cy="67" r="53" fill="#07172c" stroke="#164b83" stroke-width="2"/><path d="M17 76C38 12 115 10 132 55" fill="none" stroke="url(#blue)" stroke-width="4" filter="url(#glow)"/><path d="M3 86C46 121 111 108 139 49" fill="none" stroke="url(#blue)" stroke-width="5" stroke-linecap="round"/><path d="M27 47V85M27 48H57Q76 48 76 65Q76 82 57 82H27M56 82L78 105M70 105L92 47L114 105M79 84H105" fill="none" stroke="url(#silver)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="133" cy="47" r="5" fill="#8eeaff" filter="url(#glow)"/></g>
-<text x="166" y="69" font-family="Arial,sans-serif" font-size="37" font-weight="700" letter-spacing="1" fill="url(#silver)">RICK <tspan fill="#25a9ff">&amp;</tspan></text>
+<text x="166" y="69" font-family="Arial,sans-serif" font-size="37" font-weight="700" letter-spacing="1" fill="url(#silver)">RIKC <tspan fill="#25a9ff">&amp;</tspan></text>
 <text x="166" y="108" font-family="Arial,sans-serif" font-size="31" font-weight="700" letter-spacing="1.1" fill="url(#silver)">ASSOCIATES</text>
 <path d="M166 119H505" stroke="#168dff" stroke-width="2"/>
 <text x="166" y="140" font-family="Arial,sans-serif" font-size="11" font-weight="600" letter-spacing="3.2" fill="#9bc9ef">DEVELOP • INNOVATE • PLAY</text></svg>

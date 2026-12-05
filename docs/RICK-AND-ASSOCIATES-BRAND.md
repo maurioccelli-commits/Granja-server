@@ -1,6 +1,6 @@
-# Rick & Associates — identidad visual
+# Rikc & Associates — identidad visual
 
-Marca desarrolladora: **Rick & Associates**  
+Marca desarrolladora: **Rikc & Associates**  
 Lema: **DEVELOP • INNOVATE • PLAY**
 
 ## Aplicación en Mini Granja
