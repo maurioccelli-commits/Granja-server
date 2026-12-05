@@ -145,7 +145,7 @@ let tonUI=null,tonWallet=null,tonSending=false;
 const TON_TREASURY_RAW="0:923dbcd80e265df9e458f4f1c16c92413696cb662f1e8695a4c881c29fd9a87";
 function tonRawAddress(address){
  const value=String(address||"");
- if(/^-?\\d+:[0-9a-fA-F]{64}$/.test(value)){const [wc,hash]=value.split(":");return Number(wc)+":"+hash.toLowerCase()}
+ if(/^-?\d+:[0-9a-fA-F]{64}$/.test(value)){const [wc,hash]=value.split(":");return Number(wc)+":"+hash.toLowerCase()}
  try{
   const b64=value.replace(/-/g,"+").replace(/_/g,"/");
   const bytes=Uint8Array.from(atob(b64),ch=>ch.charCodeAt(0));
