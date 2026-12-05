@@ -1090,6 +1090,11 @@ async function verAnuncio(tipo, plot, prov = provDef()) {
       await new Promise(resolve => setTimeout(resolve, 1500));
       resultado = await api("anuncio/reclamar", { prov: usado, ymid: ini.ymid });
     }
+    if (resultado.notRewarded) {
+      toast("Monetag informó que esta reproducción no generó una recompensa.");
+      setTimeout(async () => { await refrescar(); avisoVideo(tipo, empezo); }, 5000);
+      return;
+    }
     if (resultado.pending) {
       toast("Monetag todavía no confirmó el video. La recompensa se acreditará automáticamente cuando llegue la confirmación.");
       setTimeout(async () => { await refrescar(); avisoVideo(tipo, empezo); }, 5000);
