@@ -2643,9 +2643,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
       if (typeof value !== "string") return value;
       let out = value;
       for (const [es, en] of phrases) {
-        const escaped = es.replace(/[.*+?^${}()|[\]\\]/g, "\\  const marketRateLimiter = createMarketRateLimiter(db);
-");
-        out = out.replace(new RegExp("(^|[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9_])" + escaped + "(?=$|[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9_])", "gi"), (m, lead) => lead + en);
+        out = out.split(es).join(en);
       }
       return out;
     };
