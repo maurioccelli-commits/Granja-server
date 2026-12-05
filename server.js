@@ -49,8 +49,9 @@ export const CFG = {
   stakeCooldownH: ENV.STAKE_COOLDOWN_HOURS !== undefined && ENV.STAKE_COOLDOWN_HOURS !== "" ? Number(ENV.STAKE_COOLDOWN_HOURS) : 24,
   // Mini Token (MGR) — Testnet; las transferencias se procesan manualmente
   mgrMaxSupply: 1_000_000_000,
-  mgrValuePerToken: Number(ENV.MGR_VALUE_PER_TOKEN || 120000), // 🌾 de valor en semillas que equivalen a 1 MGR
+  mgrValuePerToken: Number(ENV.MGR_VALUE_PER_TOKEN || 120000), // 120.000 de valor de cosecha = 1 MGR
   mgrMinConvert: Number(ENV.MGR_MIN_CONVERT || 1),             // mínimo de MGR por conversión
+  mgrDailyLimit: Number(ENV.MGR_DAILY_LIMIT || 1), // máximo diario inicial por jugador
   mgrAdminSecret: ENV.MGR_ADMIN_SECRET || "",
   tonNetwork: "testnet",
   tonProofDomain: ENV.TON_PROOF_DOMAIN || "granja-server-production.up.railway.app",
@@ -318,6 +319,7 @@ export function openDb(file = CFG.dbPath) {
     CREATE INDEX IF NOT EXISTS mgr_withdrawals_player ON mgr_withdrawals(player_id, created);
     CREATE TABLE IF NOT EXISTS mgr_meta (key TEXT PRIMARY KEY, value REAL NOT NULL);
     INSERT OR IGNORE INTO mgr_meta(key,value) VALUES ('allocated_total',0);
+    CREATE TABLE IF NOT EXISTS mgr_daily_conversions (player_id INTEGER NOT NULL, day INTEGER NOT NULL, amount REAL NOT NULL DEFAULT 0, PRIMARY KEY (player_id, day));
     CREATE TABLE IF NOT EXISTS mgr_wallet_challenges (player_id INTEGER PRIMARY KEY, payload TEXT NOT NULL UNIQUE, expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS market_listings (
       id TEXT PRIMARY KEY, seller_id INTEGER NOT NULL, item_type TEXT NOT NULL, item_id INTEGER NOT NULL DEFAULT 0,
@@ -388,6 +390,37 @@ export function openDb(file = CFG.dbPath) {
     }
     db.prepare("INSERT INTO mgr_meta(key,value) VALUES('staking_semillas',1)").run();
   }
+  // Migración conservadora: el inventario anterior no tiene procedencia verificable, por lo que queda excluido de MGR.
+  if (!db.prepare("SELECT 1 FROM mgr_meta WHERE key='mgr_seed_provenance_v1'").get()) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const players = db.prepare("SELECT id,seeds,stakes,extra FROM players").all();
+      const update = db.prepare("UPDATE players SET extra=? WHERE id=?");
+      for (const p of players) {
+        const stock = JSON.parse(p.seeds || "[]"), staked = JSON.parse(p.stakes || "[]");
+        const extra = p.extra ? JSON.parse(p.extra) : {};
+        extra.mgrLocked = stock.map((n) => Math.max(0, Number(n) || 0));
+        extra.mgrStakeLocked = staked.map((n) => Math.max(0, Number(n) || 0));
+        if (extra.fm && Array.isArray(extra.fm.sd)) extra.fm.mgrLocked = extra.fm.sd.map((n) => Math.max(0, Number(n) || 0));
+        update.run(JSON.stringify(extra), p.id);
+      }
+      const oldListings = db.prepare("SELECT id,seller_id,item_id,qty_left FROM market_listings WHERE status='active' AND item_type='seed'").all();
+      for (const l of oldListings) {
+        const p = db.prepare("SELECT seeds,extra FROM players WHERE id=?").get(l.seller_id);
+        if (p) {
+          const seeds = JSON.parse(p.seeds || "[]"), extra = p.extra ? JSON.parse(p.extra) : {};
+          extra.mgrLocked = extra.mgrLocked || zeros();
+          seeds[l.item_id] = (seeds[l.item_id] || 0) + l.qty_left;
+          extra.mgrLocked[l.item_id] = (extra.mgrLocked[l.item_id] || 0) + l.qty_left;
+          db.prepare("UPDATE players SET seeds=?,extra=? WHERE id=?").run(JSON.stringify(seeds), JSON.stringify(extra), l.seller_id);
+        }
+        db.prepare("UPDATE market_listings SET status='cancelled',updated=? WHERE id=?").run(Date.now(), l.id);
+      }
+      db.prepare("INSERT INTO mgr_meta(key,value) VALUES('mgr_seed_provenance_v1',1)").run();
+      db.exec("COMMIT");
+    } catch (e) { db.exec("ROLLBACK"); throw e; }
+  }
+
   return db;
 }
 
@@ -827,6 +860,11 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     }
     return get(id);
   };
+  // Semillas compradas con cosecha o Stars no se convierten en MGR; el bloqueo sigue al capital.
+  const mgrLocks = (p) => ({ stock: p.extra.mgrLocked || (p.extra.mgrLocked = zeros()), staked: p.extra.mgrStakeLocked || (p.extra.mgrStakeLocked = zeros()) });
+  const consumeSeedStock = (p,c,qty) => { const l=mgrLocks(p); l.stock[c]=Math.max(0,l.stock[c]-Math.min(l.stock[c],qty)); p.seeds[c]=Math.max(0,p.seeds[c]-qty); };
+  const stakeSeedStock = (p,c,qty) => { const l=mgrLocks(p), locked=Math.min(l.stock[c],qty); l.stock[c]-=locked; l.staked[c]+=locked; p.seeds[c]=Math.max(0,p.seeds[c]-qty); };
+  const returnStakedSeeds = (p,c,qty) => { const l=mgrLocks(p), locked=Math.min(l.staked[c],qty); l.staked[c]-=locked; l.stock[c]+=locked; p.seeds[c]+=qty; };
   // cada proveedor tiene sus propios contadores y límites
   const adState = (id, prov = "adsgram") => {
     const mon = prov === "monetag", f = mon ? "prov='monetag'" : "(prov IS NULL OR prov!='monetag')";
@@ -964,7 +1002,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   };
   const marketTake=(p,type,aid,qty)=>{
     if(type==="harv"){if(p.harv<qty)fail("No tenés suficiente 🌾 para esta operación");p.harv-=qty;}
-    else if(type==="seed"){if(Math.floor(p.seeds[aid]+1e-9)<qty)fail("No tenés suficientes semillas");p.seeds[aid]-=qty;}
+    else if(type==="seed"){const locked=p.extra.mgrLocked?.[aid]||0;const eligible=Math.max(0,p.seeds[aid]-locked);if(Math.floor(eligible+1e-9)<qty)fail("No tenés suficientes semillas elegibles para el mercado; las semillas compradas no se pueden transferir");p.seeds[aid]-=qty;}
     else if(type==="product"){const pr=p.extra.pr||(p.extra.pr=ANIMALS.map(()=>0));if(Math.floor((pr[aid]||0)+1e-9)<qty)fail("No tenés suficientes productos en stock");pr[aid]-=qty;}
     else fail("Recurso no permitido");
   };
@@ -982,7 +1020,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (!Number.isInteger(plot) || plot < 0 || plot >= p.plots.length) fail("Parcela inválida");
       if (p.plots[plot]) fail("La parcela está ocupada");
       if (p.seeds[c] < 1 - 1e-9) fail(`No tenés semillas de ${cr.name}`);
-      p.seeds[c] -= 1; p.plots[plot] = sembrada(c, now()); track(p, "sembrar");
+      consumeSeedStock(p, c, 1); p.plots[plot] = sembrada(c, now()); track(p, "sembrar");
     }),
     tirar: (id, name, { plot, todas } = {}) => act(id, name, (p) => {
       const lista = todas ? p.plots.map((s, i) => (s && s.dead ? i : -1)).filter((i) => i >= 0) : [plot];
@@ -1010,14 +1048,14 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (!Number.isInteger(qty) || qty < 1 || qty > 1000) fail("Cantidad inválida");
       const costo = Math.ceil(cr.price * qty * (1 - mods().sdisc) - 1e-9);
       if (p.harv < costo) fail(`Necesitás ${costo} 🌾 para ${qty} semilla${qty > 1 ? "s" : ""} de ${cr.name}`);
-      p.harv -= costo; p.seeds[c] += qty;
+      p.harv -= costo; p.seeds[c] += qty; mgrLocks(p).stock[c] += qty;
     }),
     // Staking con semillas, de a 1: stakeás semillas de una planta y ganás semillas de ESA planta
     stake: (id, name, { crop: c, qty }) => act(id, name, (p) => {
       const cr = crop(c);
       if (!Number.isInteger(qty) || qty < 1) fail("Cantidad inválida");
       if (p.seeds[c] < qty - 1e-9) fail(`No tenés ${qty} semilla${qty > 1 ? "s" : ""} de ${cr.name}`);
-      p.seeds[c] = Math.max(0, p.seeds[c] - qty); p.stakes[c] += qty; track(p, "stakear");
+      stakeSeedStock(p, c, qty); p.stakes[c] += qty; track(p, "stakear");
     }),
     // Retirar el capital: siempre disponible. Devuelve solo las semillas stakeadas; la ganancia pendiente queda guardada
     // (no crece más al no haber capital) y se cobra cuando termine el enfriamiento de esa planta
@@ -1026,7 +1064,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (p.stakes[c] <= 0) fail(`No tenés semillas de ${cr.name} stakeadas`);
       const q = qty === undefined || qty === null ? p.stakes[c] : qty;
       if (!Number.isInteger(q) || q < 1 || q > p.stakes[c]) fail("Cantidad inválida");
-      p.stakes[c] -= q; p.seeds[c] += q;
+      p.stakes[c] -= q; returnStakedSeeds(p, c, q);
     }),
     // Cobrar la ganancia sin retirar lo stakeado: una planta, o todas las que estén habilitadas si no se indica
     cobrar: (id, name, { crop: c } = {}) => act(id, name, (p) => {
@@ -1140,9 +1178,11 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       const f = p.extra.fm || (p.extra.fm = fmNuevo(now()));
       if (qty > 0) {
         if (Math.floor(p.seeds[c] + 1e-9) < qty) fail(`Solo tenés ${Math.floor(p.seeds[c] + 1e-9)} semillas de ${CROPS[c].name}`);
+        const l=mgrLocks(p), locked=Math.min(l.stock[c],qty); l.stock[c]-=locked; f.mgrLocked=f.mgrLocked||zeros(); f.mgrLocked[c]+=locked;
         p.seeds[c] -= qty; f.sd[c] += qty;
       } else {
         if (f.sd[c] < -qty) fail(`El granjero solo tiene ${f.sd[c]} semillas de ${CROPS[c].name}`);
+        const returned=-qty, locked=Math.min(f.mgrLocked?.[c]||0,returned); f.mgrLocked=f.mgrLocked||zeros(); f.mgrLocked[c]-=locked; mgrLocks(p).stock[c]+=locked;
         f.sd[c] += qty; p.seeds[c] -= qty;
       }
     }),
@@ -1679,17 +1719,25 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       act(id, name, (p) => {
         const cr = crop(c);
         if (!Number.isSafeInteger(qty) || qty < 1) fail("Cantidad inválida");
-        if (p.seeds[c] < qty - 1e-9) fail(`No tenés ${qty} semillas de ${cr.name}`);
+        const eligibleSeeds = Math.max(0, p.seeds[c] - mgrLocks(p).stock[c]);
+        if (eligibleSeeds < qty - 1e-9) fail("No tenés suficientes semillas elegibles para MGR; las semillas compradas no se pueden convertir");
         mgr = Math.round(qty * cr.reward / CFG.mgrValuePerToken * 1e9) / 1e9;
         if (mgr < CFG.mgrMinConvert - 1e-12) {
           const min = Math.ceil(CFG.mgrMinConvert * CFG.mgrValuePerToken / cr.reward);
           fail(`Mínimo ${CFG.mgrMinConvert} MGR: necesitás al menos ${min} semillas de ${cr.name}`);
+        }
+        const day = dayOf(now());
+        const daily = db.prepare("SELECT amount FROM mgr_daily_conversions WHERE player_id=? AND day=?").get(id, day)?.amount || 0;
+        if (daily + mgr > CFG.mgrDailyLimit + 1e-9) {
+          const remaining = Math.max(0, CFG.mgrDailyLimit - daily);
+          fail("Límite diario de conversión: " + CFG.mgrDailyLimit + " MGR. Te quedan " + remaining.toFixed(9) + " MGR hoy");
         }
         const allocated = db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0;
         if (allocated + mgr > CFG.mgrMaxSupply) fail("Se alcanzó el suministro máximo de MGR");
         p.seeds[c] = Math.max(0, p.seeds[c] - qty);
         db.prepare("UPDATE players SET mgr_balance=mgr_balance+? WHERE id=?").run(mgr, id);
         db.prepare("UPDATE mgr_meta SET value=value+? WHERE key='allocated_total'").run(mgr);
+        db.prepare("INSERT INTO mgr_daily_conversions(player_id,day,amount) VALUES(?,?,?) ON CONFLICT(player_id,day) DO UPDATE SET amount=amount+excluded.amount").run(id, day, mgr);
         db.prepare("INSERT INTO mgr_ledger(player_id,kind,seeds_delta,mgr_delta,reference,created,detail) VALUES(?,'convert',?,?,?,?,?)")
           .run(id, -qty, mgr, `conv_${id}_${crypto.randomUUID()}`, now(), `${qty} × ${cr.name}`);
       });
@@ -1882,7 +1930,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         let aplicado = false;
         if (!ya && Number.isInteger(c) && c >= 0 && c < N && Number.isInteger(qty) && qty >= 1 && qty <= 1000 &&
             Number.isInteger(stars) && stars === starsSemillas(c, qty)) {
-          const p = ensure(id); accrue(p); p.seeds[c] += qty; put(p);
+          const p = ensure(id); accrue(p); p.seeds[c] += qty; mgrLocks(p).stock[c] += qty; put(p);
           db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
           aplicado = true;
         }

@@ -6,6 +6,9 @@ import { sha256 } from "@ton/crypto";
 import { verifyTonProof, isWalletTgStateInit } from "./ton-proof.js";
 import { verifyTestnetWallet, inspectTestnetWallet } from "./ton-testnet.js";
 import crypto from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { openDb, createGame, createServer, validarTelegram, CFG, CROPS, RULES } from "./server.js";
 
 const TOKEN = "123:TEST";
@@ -50,9 +53,11 @@ db.close();
 // 3. Mini Token MGR: equivalencia basada en el valor de cosecha (reward)
 const oldMgrValue = CFG.mgrValuePerToken;
 const oldMgrMin = CFG.mgrMinConvert;
+const oldMgrDaily = CFG.mgrDailyLimit;
 try {
   CFG.mgrValuePerToken = 120000;
   CFG.mgrMinConvert = 1;
+  CFG.mgrDailyLimit = 10;
   const dbMgr = openDb(":memory:");
   try {
     const mgrGame = createGame(dbMgr, () => t);
@@ -89,8 +94,68 @@ try {
 } finally {
   CFG.mgrValuePerToken = oldMgrValue;
   CFG.mgrMinConvert = oldMgrMin;
+  CFG.mgrDailyLimit = oldMgrDaily;
 }
 
+// 3b. Protección económica MGR: tope diario y semillas compradas no convertibles.
+{
+  const dbGuard = openDb(":memory:");
+  try {
+    const guardGame = createGame(dbGuard, () => t);
+    guardGame.estado(701, "MGR daily limit");
+    guardGame.adminDar(701, { crop: 0, qty: 2990, nota: "test daily cap" });
+    CFG.mgrDailyLimit = 1;
+    assert.equal(guardGame.convertirMgr(701, "MGR daily limit", { crop: 0, qty: 1000 }), 1);
+    assert.throws(() => guardGame.convertirMgr(701, "MGR daily limit", { crop: 0, qty: 1000 }), /Límite diario/);
+    assert.equal(guardGame.estado(701).seeds[0], 2000, "una conversión bloqueada no consume semillas");
+    t += 24 * 3600e3;
+    assert.equal(guardGame.convertirMgr(701, "MGR daily limit", { crop: 0, qty: 1000 }), 1, "el límite se reinicia al día siguiente de Argentina");
+
+    guardGame.estado(702, "MGR purchased seeds");
+    guardGame.adminDar(702, { harv: 1000000, nota: "fund seed purchase test" });
+    guardGame.comprarSemilla(702, "MGR purchased seeds", { crop: 0, qty: 1000 });
+    assert.throws(() => guardGame.convertirMgr(702, "MGR purchased seeds", { crop: 0, qty: 1000 }), /semillas elegibles para MGR/, "semillas compradas con cosecha excluidas");
+    guardGame.stake(702, "MGR purchased seeds", { crop: 0, qty: 1000 });
+    guardGame.unstake(702, "MGR purchased seeds", { crop: 0, qty: 1000 });
+    assert.throws(() => guardGame.convertirMgr(702, "MGR purchased seeds", { crop: 0, qty: 1000 }), /semillas elegibles para MGR/, "el bloqueo persiste al pasar por staking");
+    guardGame.granjeroSemillas(702, "MGR purchased seeds", { crop: 0, qty: 1000 });
+    guardGame.granjeroSemillas(702, "MGR purchased seeds", { crop: 0, qty: -1000 });
+    assert.throws(() => guardGame.convertirMgr(702, "MGR purchased seeds", { crop: 0, qty: 1000 }), /semillas elegibles para MGR/, "el bloqueo persiste al pasar por el granjero premium");
+    assert.throws(() => guardGame.mercadoPublicar(702, "MGR purchased seeds", { requestId: "mgr-market-locked-seeds", itemType: "seed", itemId: 0, qty: 1000, payType: "harv", unitPrice: 1 }), /semillas elegibles para el mercado/, "el mercado no permite lavar semillas compradas");
+
+    guardGame.estado(703, "MGR Stars seeds");
+    guardGame.adminDar(703, { crop: 0, qty: 990, nota: "eligible seeds for Stars test" });
+    assert.equal(guardGame.acreditarPago(703, "mgr-stars-seeds-test", 50), true);
+    assert.throws(() => guardGame.convertirMgr(703, "MGR Stars seeds", { crop: 0, qty: 1000 + RULES.packSize }), /semillas elegibles para MGR/, "las semillas compradas con Stars no se convierten");
+  } finally {
+    dbGuard.close();
+    CFG.mgrDailyLimit = oldMgrDaily;
+  }
+}
+
+// 3c. Migración segura: el inventario anterior y las ofertas de semillas activas quedan bloqueados.
+{
+  const legacyDir = mkdtempSync(join(tmpdir(), "mgr-seed-migration-"));
+  const legacyPath = join(legacyDir, "legacy.sqlite");
+  let legacyDb = openDb(legacyPath);
+  try {
+    const legacyGame = createGame(legacyDb, () => t);
+    legacyGame.estado(704, "MGR legacy inventory");
+    legacyGame.adminDar(704, { crop: 0, qty: 990, nota: "legacy eligible inventory" });
+    const listing = legacyGame.mercadoPublicar(704, "MGR legacy inventory", { requestId: "mgr-legacy-market-listing", itemType: "seed", itemId: 0, qty: 1000, payType: "harv", unitPrice: 1 });
+    legacyDb.prepare("DELETE FROM mgr_meta WHERE key='mgr_seed_provenance_v1'").run();
+  } finally { legacyDb.close(); }
+  legacyDb = openDb(legacyPath);
+  try {
+    const migratedGame = createGame(legacyDb, () => t);
+    assert.equal(legacyDb.prepare("SELECT status FROM market_listings WHERE item_type='seed'").get().status, "cancelled");
+    assert.throws(() => migratedGame.convertirMgr(704, "MGR legacy inventory", { crop: 0, qty: 1000 }), /semillas elegibles para MGR/, "inventario histórico de procedencia desconocida bloqueado");
+    assert.equal(migratedGame.estado(704).seeds[0], 1000, "las semillas de ofertas antiguas vuelven al propietario");
+  } finally {
+    legacyDb.close();
+    rmSync(legacyDir, { recursive: true, force: true });
+  }
+}
 // 4. HTTP: el endpoint requiere autenticación Telegram y entrega el esquema vigente.
 process.env.BOT_TOKEN = TOKEN;
 CFG.botToken = TOKEN;
