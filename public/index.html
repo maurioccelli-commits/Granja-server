@@ -1610,7 +1610,7 @@ async function call(path, body = {}) {
   finally { busy = false; }
 }
 function openInvoice(link) {
-  if (!tgw) return alert("Los pagos solo funcionan dentro de Telegram");
+  if (!tgw) return alert(currentLanguage === "en" ? translateSpanish("Los pagos solo funcionan dentro de Telegram") : "Los pagos solo funcionan dentro de Telegram");
   tgw.openInvoice(link, (st) => { if (st === "paid") { toast("¡Pago recibido! 🎉"); setTimeout(() => call("estado"), 1500); } });
 }
 const qtyOf = (id) => { const v = Math.floor(Number(document.querySelector(`#si${id} .qi`)?.value)); return v > 0 ? Math.min(1000, v) : 0; };
@@ -2660,7 +2660,7 @@ function renderExtras() {
       ${c.list.map((m) => `<div class="mem"><span>${esc(m.name)}${m.owner ? " 👑" : ""}${m.me ? " (vos)" : ""}</span><b>${num(m.score)} 🌾</b></div>`).join("")}
       <button class="btn" id="coopLeave" style="margin-top:10px;background:#0005;color:#fff">Salir de la cooperativa</button></div>`;
     const cl = $("coopClaim"); if (cl) cl.onclick = () => call("coop/reclamar").then((ok) => ok && toast(`🤝 + ${S.premio}`));
-    $("coopLeave").onclick = () => { if (confirm("¿Salir de la cooperativa?")) call("coop/salir"); };
+    $("coopLeave").onclick = () => { if (confirm(currentLanguage === "en" ? translateSpanish("¿Salir de la cooperativa?") : "¿Salir de la cooperativa?")) call("coop/salir"); };
   } else {
     cb.innerHTML = `<div class="coop"><p class="note" style="margin:0 0 6px">Sumá 🌾 junto a otros jugadores: si entre todos llegan a la meta semanal, cada uno cobra premio.</p>
       <input id="coopName" maxlength="20" placeholder="Nombre de tu cooperativa"><button class="btn" id="coopNew">Crear cooperativa</button>
@@ -2696,7 +2696,7 @@ function renderRef() {
     call("referido/cobrar", { n: h.n }).then((ok) => ok && toast(`+ ${S.premio || rwTxt(h.r)} 🎁`));
   });
   $("refHarv").onclick = () => off ? toast("Los referidos todavía no están activos", true) : R2.pendientes ? call("referido/cobrar-cosecha").then((ok) => ok && toast(`+ ${S.premio} 🎁`)) : toast("Todavía no hay 🌾 para cobrar", true);
-  if ($("refShare")) $("refShare").onclick = () => { const u = `https://t.me/share/url?url=${encodeURIComponent(R2.link)}&text=${encodeURIComponent("🌾 ¡Vení a mi granja en Telegram!")}`; tgw?.openTelegramLink ? tgw.openTelegramLink(u) : window.open(u, "_blank"); };
+  if ($("refShare")) $("refShare").onclick = () => { const u = `https://t.me/share/url?url=${encodeURIComponent(R2.link)}&text=${encodeURIComponent(currentLanguage === "en" ? "🌾 Join my farm on Telegram!" : "🌾 ¡Vení a mi granja en Telegram!")}`; tgw?.openTelegramLink ? tgw.openTelegramLink(u) : window.open(u, "_blank"); };
   if ($("refCopy")) $("refCopy").onclick = () => { try { navigator.clipboard.writeText(R2.link).then(() => toast("📋 Enlace copiado")); } catch { toast(R2.link); } };
 }
 function pintaCoops() {
