@@ -42,7 +42,7 @@ try {
   assert.equal(own.data.items[1].event_type, "tutorial");
   assert.equal(own.data.items[1].description, "Completaste el tutorial");
   assert.equal(own.data.selectedDate, null);
-  assert.equal(own.data.limit, 50);
+  assert.equal(own.data.limit, 25);
 
   const isolated = await request("/api/mi-granja", other);
   assert.equal(isolated.status, 200);
@@ -52,22 +52,22 @@ try {
   const insert = db.prepare("INSERT INTO farm_activity(player_id,event_type,description,created) VALUES(?,?,?,?)");
   for (let i = 0; i < 55; i++) insert.run(player, "siembra", "Movimiento de prueba " + i, now - i);
   own = await request("/api/mi-granja", player);
-  assert.equal(own.data.items.length, 50);
+  assert.equal(own.data.items.length, 25);
   assert.ok(own.data.nextCursor);
   const next = await request("/api/mi-granja?before=" + own.data.nextCursor, player);
   assert.equal(next.status, 200);
-  assert.equal(next.data.items.length, 7);
+  assert.equal(next.data.items.length, 25);
   assert.equal(next.data.nextCursor, null);
 
   const argentinaDate = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const day = await request("/api/mi-granja?date=" + argentinaDate, player);
   assert.equal(day.status, 200);
   assert.equal(day.data.selectedDate, argentinaDate);
-  assert.equal(day.data.items.length, 50);
+  assert.equal(day.data.items.length, 25);
   assert.ok(day.data.nextCursor);
   const dayNext = await request("/api/mi-granja?date=" + argentinaDate + "&before=" + day.data.nextCursor, player);
   assert.equal(dayNext.status, 200);
-  assert.equal(dayNext.data.items.length, 7);
+  assert.equal(dayNext.data.items.length, 25);
   assert.equal(dayNext.data.nextCursor, null);
 
   assert.equal((await request("/api/mi-granja?date=2026-02-30", player)).status, 400);
@@ -79,7 +79,7 @@ try {
   const countAfter = db.prepare("SELECT COUNT(*) n FROM farm_activity WHERE player_id=?").get(player).n;
   assert.equal(countAfter, countBefore, "las acciones rechazadas no deben registrarse");
 
-  console.log("Mi Granja: registro de acciones, últimas 24 h, fecha Argentina, paginación y aislamiento por jugador: OK");
+  console.log("Mi Granja: últimas 24 h, límite de 25 movimientos, paginación, fecha Argentina y aislamiento por jugador: OK");
 } finally {
   await new Promise((resolve) => server.close(resolve));
   db.close();
