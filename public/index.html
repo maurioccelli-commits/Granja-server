@@ -1271,11 +1271,7 @@ function translateSpanish(source) {
   let result = source;
   for (const [es, en] of [...I18N.map].sort((a, b) => b[0].length - a[0].length)) {
     if (es.length <= 5 && es.trim() === es) {
-      const escaped = es.replace(/[.*+?^${}()|[\]\\]/g, "\\function translateSpanish(source) {
-  let result = source;
-  for (const [es, en] of [...I18N.map].sort((a, b) => b[0].length - a[0].length)) result = result.split(es).join(en);
-  return result;
-}");
+      const escaped = es.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       const word = new RegExp("(^|[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9_])" + escaped + "(?=$|[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9_])", "gi");
       result = result.replace(word, (_, prefix) => prefix + en);
     } else {
