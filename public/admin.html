@@ -191,9 +191,9 @@ function initTonConnect(){
   });
  }catch(e){tonStatus("No se pudo iniciar TON Connect: "+e.message,true)}
 }
-function tonErrorDiagnostics(e){
- const w=e?.walletError||e?.data?.walletError||{};
- const out={name:e?.name||null,message:e?.message||null,code:e?.code??w.code??null,walletMessage:w.message||e?.data?.message||null,responseId:w.responseId||null,traceId:e?.traceId||e?.data?.traceId||null,cause:e?.cause?.message||null};
+function tonErrorDiagnostics(e,attemptTraceId=null){
+ const w=e?.walletError||e?.data?.walletError||e?.error||{};
+ const out={attemptTraceId,name:e?.name||null,message:e?.message||null,code:e?.code??w.code??null,walletMessage:w.message||e?.data?.message||null,responseId:w.responseId||e?.data?.responseId||null,traceId:e?.traceId||e?.data?.traceId||w.traceId||null,cause:e?.cause?.message||null,stack:e?.stack||null,data:e?.data||null};
  return JSON.stringify(out);
 }
 function validarSolicitudMGR(request){
@@ -233,12 +233,18 @@ async function firmarMGR(){
  const button=$("ton-sign-button");tonSending=true;if(button)button.disabled=true;
  try{
   validarSolicitudMGR(tonDeployRequest);
-  tonStatus("Esperando tu firma en Gram Wallet. Revisá destino e importe antes de aprobar.");
-  const result=await tonUI.sendTransaction({validUntil:tonDeployRequest.transaction.validUntil,network:"-3",from:tonDeployRequest.transaction.from,messages:tonDeployRequest.transaction.messages},{returnStrategy:"back"});
+  const attemptTraceId=crypto.randomUUID();
+  const tx=tonDeployRequest.transaction;
+  const msg=tx.messages[0];
+  const diagnostic={attemptTraceId,network:tx.network,from:tx.from,to:msg.address,amountNano:msg.amount,messageCount:tx.messages.length,stateInitLength:msg.stateInit?.length||0,payloadLength:msg.payload?.length||0,validUntil:tx.validUntil,startedAt:new Date().toISOString()};
+  console.info("MGR TON Connect sendTransaction request",JSON.stringify(diagnostic));
+  tonStatus("Solicitud preparada. Esperando respuesta de Gram Wallet. Referencia: "+attemptTraceId);
+  const result=await tonUI.sendTransaction({validUntil:tx.validUntil,network:"-3",from:tx.from,messages:tx.messages},{returnStrategy:"back",traceId:attemptTraceId});
+  console.info("MGR TON Connect sendTransaction response",JSON.stringify({attemptTraceId,responseTraceId:result?.traceId||null,bocReceived:!!result?.boc,bocLength:result?.boc?.length||0}));
   tonDeployRequest=null;
   tonStatus("Gram Wallet devolvió una respuesta. Aún falta verificar la transacción en TON Testnet antes de confirmar el despliegue.");
   if(result?.boc)tonStatus("BOC recibido de Gram Wallet. Todavía falta verificar la transacción en TON Testnet.");
- }catch(e){const detail=tonErrorDiagnostics(e);console.error("MGR TON Connect sendTransaction diagnostics",detail,e);tonStatus("No se confirmó el despliegue: "+detail,true)}
+ }catch(e){const detail=tonErrorDiagnostics(e,typeof attemptTraceId==="string"?attemptTraceId:null);console.error("MGR TON Connect sendTransaction diagnostics",detail,e);tonStatus("No se confirmó el despliegue: "+detail,true)}
  finally{tonSending=false;if(button)button.disabled=!tonDeployRequest}
 }
 async function mgr(){
