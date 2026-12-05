@@ -48,9 +48,11 @@ db.close();
 // 3. Mini Token MGR: equivalencia basada en el valor de cosecha (reward)
 const oldMgrValue = CFG.mgrValuePerToken;
 const oldMgrMin = CFG.mgrMinConvert;
+const oldMgrDaily = CFG.mgrDailyLimit;
 try {
   CFG.mgrValuePerToken = 120000;
   CFG.mgrMinConvert = 1;
+  CFG.mgrDailyLimit = 10;
   const dbMgr = openDb(":memory:");
   try {
     const mgrGame = createGame(dbMgr, () => t);
@@ -87,6 +89,27 @@ try {
 } finally {
   CFG.mgrValuePerToken = oldMgrValue;
   CFG.mgrMinConvert = oldMgrMin;
+  CFG.mgrDailyLimit = oldMgrDaily;
+}
+
+// 3b. El límite diario bloquea conversiones por encima del máximo y se reinicia al día siguiente.
+{
+  const dbLimit = openDb(":memory:");
+  try {
+    const limitGame = createGame(dbLimit, () => t);
+    limitGame.estado(701, "MGR daily limit");
+    limitGame.adminDar(701, { crop: 0, qty: 1990, nota: "test daily cap" });
+    CFG.mgrDailyLimit = 1;
+    assert.equal(limitGame.convertirMgr(701, "MGR daily limit", { crop: 0, qty: 1000 }), 1);
+    assert.throws(() => limitGame.convertirMgr(701, "MGR daily limit", { crop: 0, qty: 1000 }), /Límite diario/);
+    assert.equal(limitGame.estado(701).seeds[0], 1000, "una conversión bloqueada no consume semillas");
+    t += 24 * 3600e3;
+    assert.equal(limitGame.convertirMgr(701, "MGR daily limit", { crop: 0, qty: 1000 }), 1,
+      "el límite se reinicia al comenzar el siguiente día de Argentina");
+  } finally {
+    dbLimit.close();
+    CFG.mgrDailyLimit = oldMgrDaily;
+  }
 }
 
 // 4. HTTP: el endpoint requiere autenticación Telegram y entrega el esquema vigente.
