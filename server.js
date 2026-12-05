@@ -2658,7 +2658,8 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
               transaction: {
                 validUntil,
                 network: "-3",
-                from: template.treasury,
+                // TON Connect SDK expects `from` as a raw workchain:hex address.
+                from: "0:923dbcd80e265df9e458f4f1c16c92413696cb662f1e8695a4c881c29fd9a87b",
                 messages: [{
                   address: template.transaction.to,
                   amount: template.transaction.amountNano,
