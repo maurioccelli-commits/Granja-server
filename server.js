@@ -2546,8 +2546,19 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           const playerId = Number(url.pathname.slice("/admin/mgr-wallet/".length));
           const status = req.headers["x-mgr-wallet-status"];
           if (!Number.isSafeInteger(playerId) || playerId <= 0 || !["approved", "rejected"].includes(status)) return json(res, 400, { error: "Datos inválidos" });
-          const changed = db.prepare("UPDATE mgr_wallets SET status=?,updated=? WHERE player_id=? AND proof_verified=1").run(status, Date.now(), playerId).changes;
-          return json(res, changed ? 200 : 403, changed ? { ok: true, playerId, status } : { error: "Wallet no encontrada o sin TON Proof válido" });
+          const wallet = db.prepare("SELECT address,status FROM mgr_wallets WHERE player_id=? AND proof_verified=1 AND network='testnet'").get(playerId);
+          if (!wallet || wallet.status !== "pending") return json(res, 409, { error: "Wallet no encontrada, sin TON Proof válido o ya revisada" });
+          const updated = Date.now();
+          db.exec("BEGIN IMMEDIATE");
+          try {
+            const changed = db.prepare("UPDATE mgr_wallets SET status=?,updated=? WHERE player_id=? AND status='pending' AND proof_verified=1 AND network='testnet'").run(status, updated, playerId).changes;
+            if (changed !== 1) { db.exec("ROLLBACK"); return json(res, 409, { error: "La wallet ya fue revisada; actualizá la consola" }); }
+            db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)")
+              .run(updated, status === "approved" ? "MGR wallet aprobada" : "MGR wallet rechazada", playerId,
+                `TON Testnet · ${wallet.address} · TON Proof válida · acción realizada por administrador autenticado`);
+            db.exec("COMMIT");
+          } catch (e) { db.exec("ROLLBACK"); throw e; }
+          return json(res, 200, { ok: true, playerId, status, updated });
         }
         // Cierre atómico e idempotente de retiros: evita doble confirmación o reembolso concurrente.
         if (req.method === "POST" && url.pathname.startsWith("/admin/mgr/")) {
@@ -2578,6 +2589,9 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
               db.prepare("UPDATE players SET mgr_balance=mgr_balance+? WHERE id=?").run(row.amount, row.player_id);
               db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_refund',?,?,?)").run(row.player_id, row.amount, `refund_${rid}`, updated);
             }
+            db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)")
+              .run(updated, body.status === "paid" ? "MGR retiro pagado" : "MGR retiro rechazado y reembolsado",
+                row.player_id, `${rid} · ${row.amount} MGR · wallet ${row.wallet_address}${body.txHash ? " · tx " + body.txHash : ""} · acción realizada por administrador autenticado`);
             db.exec("COMMIT");
           } catch (e) { db.exec("ROLLBACK"); throw e; }
           return json(res, 200, { ok: true, id: rid, status: body.status });
