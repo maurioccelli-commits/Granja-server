@@ -760,7 +760,34 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     const nA = (l) => [...new Set(l.map((e) => ANIMALS[e.i].name))].join(", ");
     const eni = ev.filter((e) => e.k === "animalenf"), lis = ev.filter((e) => e.k === "listo"), sec = ev.filter((e) => e.k === "agua"), enf = ev.filter((e) => e.k === "enferma");
     const nom = (l) => { const c = {}; l.forEach((e) => { const n = CROPS[p.plots[e.i].c].name; c[n] = (c[n] || 0) + 1; }); return Object.entries(c).map(([n, k]) => (k > 1 ? `${n} ×${k}` : n)).join(", "); };
-    return [...fmx, aneg.length ? `🤒 Se enfermaron animales por falta de comida o agua (${nA(aneg)}). Dales de comer y beber, y curalos antes de 72 h.` : "", amue.length ? `💀 Se murieron animales enfermos (${nA(amue)}). Hay que curarlos antes de las 72 h.` : "", eni.length ? `🤒 Se enfermó un animal (${nA(eni)}): dejó de producir hasta que le des un remedio.` : "", enf.length ? `🤒 Se enfermó tu cultivo (${nom(enf)}): dejó de crecer hasta que le des un remedio.` : "", lis.length ? `🌾 ¡Tu cosecha está lista! (${nom(lis)})` : "", sec.length ? `💧 Se terminó el agua en ${sec.length === 1 ? "1 parcela" : sec.length + " parcelas"} (${nom(sec)}): el cultivo está frenado.` : ""].filter(Boolean).join("\n");
+    const message = [...fmx, aneg.length ? `🤒 Se enfermaron animales por falta de comida o agua (${nA(aneg)}). Dales de comer y beber, y curalos antes de 72 h.` : "", amue.length ? `💀 Se murieron animales enfermos (${nA(amue)}). Hay que curarlos antes de las 72 h.` : "", eni.length ? `🤒 Se enfermó un animal (${nA(eni)}): dejó de producir hasta que le des un remedio.` : "", enf.length ? `🤒 Se enfermó tu cultivo (${nom(enf)}): dejó de crecer hasta que le des un remedio.` : "", lis.length ? `🌾 ¡Tu cosecha está lista! (${nom(lis)})` : "", sec.length ? `💧 Se terminó el agua en ${sec.length === 1 ? "1 parcela" : sec.length + " parcelas"} (${nom(sec)}): el cultivo está frenado.` : ""].filter(Boolean).join("\n");
+    if (p.language !== "en") return message;
+    const words = [
+      ["Se enfermaron animales por falta de comida o agua", "Animals became ill due to lack of food or water"],
+      ["Dales de comer y beber, y curalos antes de 72 h.", "Feed them, give them water, and treat them within 72 hours."],
+      ["Se murieron animales enfermos", "Sick animals died"],
+      ["Hay que curarlos antes de las 72 h.", "They must be treated within 72 hours."],
+      ["Se enfermó un animal", "An animal became ill"],
+      ["dejó de producir hasta que le des un remedio.", "It stopped producing until you give it medicine."],
+      ["Se enfermó tu cultivo", "Your crop became sick"],
+      ["dejó de crecer hasta que le des un remedio.", "It stopped growing until you give it medicine."],
+      ["¡Tu cosecha está lista!", "Your harvest is ready!"],
+      ["Se terminó el agua en", "Water ran out in"],
+      ["el cultivo está frenado.", "The crop has stopped growing."],
+      ["parcela", "plot"], ["parcelas", "plots"],
+      ["Gallina", "Chicken"], ["Oveja", "Sheep"], ["Vaca", "Cow"], ["Cerdo", "Pig"], ["Abeja dorada", "Golden bee"],
+      ["Zanahoria", "Carrot"], ["Papa", "Potato"], ["Maíz", "Corn"], ["Tomate", "Tomato"], ["Trigo", "Wheat"],
+      ["Lechuga", "Lettuce"], ["Cebolla", "Onion"], ["Pimiento", "Pepper"], ["Calabaza", "Pumpkin"], ["Sandía", "Watermelon"],
+      ["Frutilla", "Strawberry"], ["Arveja", "Pea"], ["Pepino", "Cucumber"], ["Berenjena", "Eggplant"], ["Ajo", "Garlic"],
+      ["Remolacha", "Beetroot"], ["Rábano", "Radish"], ["Girasol", "Sunflower"], ["Uva", "Grape"], ["Durazno", "Peach"],
+      ["Manzana", "Apple"], ["Cereza", "Cherry"], ["Mango", "Mango"], ["Banana", "Banana"], ["Ananá", "Pineapple"],
+    ].sort((a, b) => b[0].length - a[0].length);
+    for (const [es, en] of words) {
+      const escaped = es.replace(/[.*+?^${}()|[\]\\]/g, "\\    return [...fmx, aneg.length ? `🤒 Se enfermaron animales por falta de comida o agua (${nA(aneg)}). Dales de comer y beber, y curalos antes de 72 h.` : "", amue.length ? `💀 Se murieron animales enfermos (${nA(amue)}). Hay que curarlos antes de las 72 h.` : "", eni.length ? `🤒 Se enfermó un animal (${nA(eni)}): dejó de producir hasta que le des un remedio.` : "", enf.length ? `🤒 Se enfermó tu cultivo (${nom(enf)}): dejó de crecer hasta que le des un remedio.` : "", lis.length ? `🌾 ¡Tu cosecha está lista! (${nom(lis)})` : "", sec.length ? `💧 Se terminó el agua en ${sec.length === 1 ? "1 parcela" : sec.length + " parcelas"} (${nom(sec)}): el cultivo está frenado.` : ""].filter(Boolean).join("\n");");
+      const re = new RegExp("(^|[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9_])" + escaped + "(?=$|[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9_])", "gi");
+      message = message.replace(re, (match, prefix) => prefix + en);
+    }
+    return message;
   };
   // ---- Granjero premium: siembra, cosecha, riega y alimenta animales con lo que el jugador le dejó ----
   // Trabaja "en diferido": al abrir el juego se reconstruye, evento por evento, lo que hizo desde la última vez
@@ -1480,7 +1507,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         try {
           const p = get(r.id), nl = p.extra.nl || 0;
           const ev = p.extra.noav ? [] : eventosPlots(p).filter((e) => (e.t > nl || e.k.startsWith("fm_")) && e.t <= t && !fmCubre(p, e));
-          if (ev.length) { out.push({ id: p.id, text: textoAviso(p, ev) }); ev.filter((e) => e.k.startsWith("fm_")).forEach((e) => { const f = p.extra.fm; (f.mg || (f.mg = {}))[e.k] = 1; }); }
+          if (ev.length) { out.push({ id: p.id, text: textoAviso(p, ev), language: p.language || "es" }); ev.filter((e) => e.k.startsWith("fm_")).forEach((e) => { const f = p.extra.fm; (f.mg || (f.mg = {}))[e.k] = 1; }); }
           p.extra.nl = t;
           db.prepare("UPDATE players SET extra=?,nt_at=? WHERE id=?").run(JSON.stringify(p.extra), proximoAviso(p), p.id);
           db.exec("COMMIT");
@@ -2164,15 +2191,15 @@ async function tg(method, body) {
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".png": "image/png", ".webmanifest": "application/manifest+json", ".json": "application/json" };
 
 // Cada minuto revisa a quién avisar y le escribe por el bot (si el jugador bloqueó el bot, se le apagan los avisos)
-export function iniciarAvisos(game, enviar = (id, text) => tg("sendMessage", {
-  chat_id: id, text, ...(CFG.publicUrl ? { reply_markup: { inline_keyboard: [[{ text: "🌱 Abrir mi granja", web_app: { url: CFG.publicUrl } }]] } } : {}),
+export function iniciarAvisos(game, enviar = (id, text, language = "es") => tg("sendMessage", {
+  chat_id: id, text, ...(CFG.publicUrl ? { reply_markup: { inline_keyboard: [[{ text: language === "en" ? "🌱 Open my farm" : "🌱 Abrir mi granja", web_app: { url: CFG.publicUrl } }]] } } : {}),
 })) {
   let corriendo = false;
   const vuelta = async () => {
     if (corriendo) return; corriendo = true;
     try {
       for (const a of game.avisosPendientes()) {
-        try { await enviar(a.id, a.text); }
+        try { await enviar(a.id, a.text, a.language || "es"); }
         catch (e) { if (/blocked|chat not found|deactivated|forbidden/i.test(e.message)) game.apagarAvisos(a.id); else console.error("Aviso:", e.message); }
         await new Promise((r) => setTimeout(r, 60));
       }
