@@ -765,6 +765,27 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     }
     return get(id);
   };
+  // Semillas compradas con 🌾 o ⭐ quedan excluidas de MGR. El bloqueo acompaña al capital al stakearlo o pasarlo al granjero.
+  const mgrLocks = (p) => ({
+    stock: p.extra.mgrLocked || (p.extra.mgrLocked = zeros()),
+    staked: p.extra.mgrStakeLocked || (p.extra.mgrStakeLocked = zeros()),
+  });
+  const lockPurchasedSeeds = (p, c, qty) => { const l = mgrLocks(p); l.stock[c] += qty; };
+  const consumeSeedStock = (p, c, qty) => {
+    const l = mgrLocks(p);
+    l.stock[c] = Math.max(0, l.stock[c] - Math.min(l.stock[c], qty));
+    p.seeds[c] = Math.max(0, p.seeds[c] - qty);
+  };
+  const stakeSeedStock = (p, c, qty) => {
+    const l = mgrLocks(p), locked = Math.min(l.stock[c], qty);
+    l.stock[c] -= locked; l.staked[c] += locked;
+    p.seeds[c] = Math.max(0, p.seeds[c] - qty);
+  };
+  const returnStakedSeeds = (p, c, qty) => {
+    const l = mgrLocks(p), locked = Math.min(l.staked[c], qty);
+    l.staked[c] -= locked; l.stock[c] += locked;
+    p.seeds[c] += qty;
+  };
   // cada proveedor tiene sus propios contadores y límites
   const adState = (id, prov = "adsgram") => {
     const mon = prov === "monetag", f = mon ? "prov='monetag'" : "(prov IS NULL OR prov!='monetag')";
@@ -901,7 +922,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (!Number.isInteger(plot) || plot < 0 || plot >= p.plots.length) fail("Parcela inválida");
       if (p.plots[plot]) fail("La parcela está ocupada");
       if (p.seeds[c] < 1 - 1e-9) fail(`No tenés semillas de ${cr.name}`);
-      p.seeds[c] -= 1; p.plots[plot] = sembrada(c, now()); track(p, "sembrar");
+      consumeSeedStock(p, c, 1); p.plots[plot] = sembrada(c, now()); track(p, "sembrar");
     }),
     tirar: (id, name, { plot, todas } = {}) => act(id, name, (p) => {
       const lista = todas ? p.plots.map((s, i) => (s && s.dead ? i : -1)).filter((i) => i >= 0) : [plot];
@@ -929,14 +950,14 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (!Number.isInteger(qty) || qty < 1 || qty > 1000) fail("Cantidad inválida");
       const costo = Math.ceil(cr.price * qty * (1 - mods().sdisc) - 1e-9);
       if (p.harv < costo) fail(`Necesitás ${costo} 🌾 para ${qty} semilla${qty > 1 ? "s" : ""} de ${cr.name}`);
-      p.harv -= costo; p.seeds[c] += qty;
+      p.harv -= costo; p.seeds[c] += qty; lockPurchasedSeeds(p, c, qty);
     }),
     // Staking con semillas, de a 1: stakeás semillas de una planta y ganás semillas de ESA planta
     stake: (id, name, { crop: c, qty }) => act(id, name, (p) => {
       const cr = crop(c);
       if (!Number.isInteger(qty) || qty < 1) fail("Cantidad inválida");
       if (p.seeds[c] < qty - 1e-9) fail(`No tenés ${qty} semilla${qty > 1 ? "s" : ""} de ${cr.name}`);
-      p.seeds[c] = Math.max(0, p.seeds[c] - qty); p.stakes[c] += qty; track(p, "stakear");
+      stakeSeedStock(p, c, qty); p.stakes[c] += qty; track(p, "stakear");
     }),
     // Retirar el capital: siempre disponible. Devuelve solo las semillas stakeadas; la ganancia pendiente queda guardada
     // (no crece más al no haber capital) y se cobra cuando termine el enfriamiento de esa planta
@@ -945,7 +966,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (p.stakes[c] <= 0) fail(`No tenés semillas de ${cr.name} stakeadas`);
       const q = qty === undefined || qty === null ? p.stakes[c] : qty;
       if (!Number.isInteger(q) || q < 1 || q > p.stakes[c]) fail("Cantidad inválida");
-      p.stakes[c] -= q; p.seeds[c] += q;
+      p.stakes[c] -= q; returnStakedSeeds(p, c, q);
     }),
     // Cobrar la ganancia sin retirar lo stakeado: una planta, o todas las que estén habilitadas si no se indica
     cobrar: (id, name, { crop: c } = {}) => act(id, name, (p) => {
@@ -1059,9 +1080,11 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       const f = p.extra.fm || (p.extra.fm = fmNuevo(now()));
       if (qty > 0) {
         if (Math.floor(p.seeds[c] + 1e-9) < qty) fail(`Solo tenés ${Math.floor(p.seeds[c] + 1e-9)} semillas de ${CROPS[c].name}`);
-        p.seeds[c] -= qty; f.sd[c] += qty;
+        const l = mgrLocks(p), locked = Math.min(l.stock[c], qty); l.stock[c] -= locked; f.mgrLocked = f.mgrLocked || zeros(); f.mgrLocked[c] += locked; p.seeds[c] -= qty; f.sd[c] += qty;
       } else {
         if (f.sd[c] < -qty) fail(`El granjero solo tiene ${f.sd[c]} semillas de ${CROPS[c].name}`);
+        const returned = -qty, locked = Math.min(f.mgrLocked?.[c] || 0, returned);
+        f.mgrLocked = f.mgrLocked || zeros(); f.mgrLocked[c] -= locked; mgrLocks(p).stock[c] += locked;
         f.sd[c] += qty; p.seeds[c] -= qty;
       }
     }),
@@ -1492,7 +1515,9 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       act(id, name, (p) => {
         const cr = crop(c);
         if (!Number.isSafeInteger(qty) || qty < 1) fail("Cantidad inválida");
-        if (p.seeds[c] < qty - 1e-9) fail(`No tenés ${qty} semillas de ${cr.name}`);
+        const lockedSeeds = mgrLocks(p).stock[c];
+        const eligibleSeeds = Math.max(0, p.seeds[c] - lockedSeeds);
+        if (eligibleSeeds < qty - 1e-9) fail(`No tenés ${qty} semillas elegibles para MGR de ${cr.name}; las semillas compradas no se pueden convertir`);
         mgr = Math.round(qty * cr.reward / CFG.mgrValuePerToken * 1e9) / 1e9;
         if (mgr < CFG.mgrMinConvert - 1e-12) {
           const min = Math.ceil(CFG.mgrMinConvert * CFG.mgrValuePerToken / cr.reward);
@@ -1685,7 +1710,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         const ya = db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId);
         if (!ya) {
           db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
-          const p = ensure(id); accrue(p); p.seeds[c] += qty; put(p);
+          const p = ensure(id); accrue(p); p.seeds[c] += qty; lockPurchasedSeeds(p, c, qty); put(p);
         }
         db.exec("COMMIT"); return !ya;
       } catch (e) { db.exec("ROLLBACK"); throw e; }
