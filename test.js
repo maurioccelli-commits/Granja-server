@@ -94,6 +94,7 @@ try {
 
 // 3b. El límite diario bloquea conversiones por encima del máximo y se reinicia al día siguiente.
 {
+  const dailyLimitBefore = CFG.mgrDailyLimit;
   const dbLimit = openDb(":memory:");
   try {
     const limitGame = createGame(dbLimit, () => t);
@@ -108,7 +109,7 @@ try {
       "el límite se reinicia al comenzar el siguiente día de Argentina");
   } finally {
     dbLimit.close();
-    CFG.mgrDailyLimit = oldMgrDaily;
+    CFG.mgrDailyLimit = dailyLimitBefore;
   }
 }
 
