@@ -23,6 +23,8 @@ async function api(base, path, body) {
   });
   return { status: response.status, json: await response.json() };
 }
+const serverSource = readFileSync(new URL("./server.js", import.meta.url), "utf8");
+assert.match(serverSource, /let message = \\[\.\.\.fmx, aneg\.length/, "Telegram notification text must be mutable before English translation");
 const playerHtml = readFileSync(new URL("./public/index.html", import.meta.url), "utf8");
 const dictionaryStart = playerHtml.indexOf("const I18N = {");
 const dictionaryEnd = playerHtml.indexOf("\n};", dictionaryStart);
