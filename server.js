@@ -2855,15 +2855,14 @@ export function createServer(db = openDb(), game = createGame(db)) {
           const prov = body.prov === "monetag" ? "monetag" : "adsgram";
           if (prov === "monetag" ? !CFG.monetagZone : !CFG.adsBlockId) throw badReq("Ese proveedor de videos no está configurado");
           const pedido = { tipo: body.tipo, plot: body.plot, prov };
-          game.anuncioPermitido(id, name, pedido);
-          const ymid = `${id}_${crypto.randomBytes(12).toString("hex")}`;
+          if (prov === "monetag" && !CFG.monetagSecret) throw badReq("Monetag necesita MONETAG_SECRET configurado para confirmar videos de forma segura");
           if (prov === "monetag") {
-            if (!CFG.monetagSecret) throw badReq("Monetag necesita MONETAG_SECRET configurado para confirmar videos de forma segura");
             const pending = db.prepare("SELECT 1 FROM monetag_tickets WHERE player_id=? AND status='pending' AND created_at>? AND expires_at>? LIMIT 1").get(id, Date.now() - 2 * 60e3, Date.now());
             if (pending) throw badReq("Ya tenés un video Monetag pendiente de confirmación. Esperá unos segundos y volvé a intentar.");
             const created = Date.now();
             db.prepare("INSERT INTO monetag_tickets(ymid,player_id,tipo,plot,created_at,expires_at,status) VALUES(?,?,?,?,?,?,'pending')").run(ymid,id,String(pedido.tipo||"semillas"),Number.isInteger(pedido.plot)?pedido.plot:null,created,created+48*60*60e3);
           } else tickets.set(id,{...pedido,ts:Date.now(),ymid});
+          game.anuncioPermitido(id, name, pedido);
           return json(res,200,{ok:true,orden:[prov],ymid});
         }
         if (r === "anuncio/reclamar") {
