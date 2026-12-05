@@ -1550,12 +1550,12 @@ function renderShop() {
   if (!seedShopCropId || !unlockedCrops.some((c) => c.id === seedShopCropId)) {
     seedShopCropId = unlockedCrops[0]?.id ?? null;
   }
-  if (!picker.options.length || picker.dataset.ready !== "1") {
-    picker.innerHTML = S.crops.map((c) => {
-      const unlocked = cropUnlocked(c.id);
-      return `<option value="${c.id}" ${unlocked ? "" : "disabled"}>${EMOJI[c.id]} ${c.name}${unlocked ? "" : ` · 🔒 Nivel ${Math.max(1,c.id)}`}</option>`;
-    }).join("");
-    picker.dataset.ready = "1";
+  picker.innerHTML = S.crops.map((c) => {
+    const unlocked = cropUnlocked(c.id);
+    return `<option value="${c.id}" ${unlocked ? "" : "disabled"}>${EMOJI[c.id]} ${c.name}${unlocked ? "" : ` · 🔒 Nivel ${Math.max(1,c.id)}`}</option>`;
+  }).join("");
+  if (!picker.dataset.bound) {
+    picker.dataset.bound = "1";
     picker.onchange = () => {
       seedShopCropId = Number(picker.value);
       $("shopList").innerHTML = "";
