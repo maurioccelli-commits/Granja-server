@@ -72,7 +72,7 @@ for (const phrase of [
   '["Sumá 🌾 junto a otros jugadores: si entre todos llegan a la meta semanal, cada uno cobra premio.", "Earn 🌾 with other players: if you reach the weekly goal together, everyone gets a reward."]',
   '["En la Tienda comprás semillas, animales y agua. En el Corral recogés lo que producen. Y en Misiones tenés tareas diarias, racha, códigos, logros y cooperativas.", "In the Shop you can buy seeds, animals, and water. Collect what animals produce in the Barn. Missions include daily tasks, streaks, codes, achievements, and co-ops."]',
   '["Elegí una semilla y tocá una parcela vacía para sembrar. Cada cultivo tarda un tiempo en crecer.", "Choose a seed and tap an empty plot to plant. Each crop takes time to grow."]',
-  '["Si una parcela se queda sin agua, el cultivo se frena. Regá con el botón “💧 Regar” de cada parcela.", "If a plot runs out of water, the crop stops growing. Water it using the “💧 Water” button on each plot."]',
+  '["Si una parcela se queda sin agua, el cultivo se frena. Regá con el botón “💧 Regar” de cada parcela.", "If a plot runs out of water, crop growth pauses. Water it with the “💧 Water” button on each plot."]',
   '["Cuando el cultivo está listo, tocá la parcela para cosechar y ganar 🌾. ¡A veces la cosecha sale doble!", "When a crop is ready, tap the plot to harvest and earn 🌾. Sometimes you get a double harvest!"]',
   '["¿Salir de la cooperativa?", "Leave the co-op?"]',
   '["No existe una solicitud pendiente para este video", "There is no pending request for this video"]',
