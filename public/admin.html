@@ -175,10 +175,23 @@ function initTonConnect(){
    const label=$("ton-deploy-wallet"),button=$("ton-deploy-button");
    if(label)label.textContent=account?"Wallet conectada: "+account.address+" · Red "+account.chain+(valid?" · Tesorería verificada":" · No coincide con la tesorería Testnet"):"Conectá la wallet de tesorería en TON Testnet.";
    if(button)button.disabled=!valid||tonSending;
+   if(tonWallet?.device){
+    const d=tonWallet.device;
+    console.info("MGR TON Connect wallet diagnostics",JSON.stringify({appName:d.appName,appVersion:d.appVersion,platform:d.platform,maxProtocolVersion:d.maxProtocolVersion,features:d.features||[]}));
+   }
    if(!valid&&account)tonStatus("Firma bloqueada: se requiere la dirección exacta de tesorería y TON Testnet.",true);
    else if(valid)tonStatus("Tesorería y red verificadas. El despliegue todavía requiere tu confirmación en Gram Wallet.");
+  },(error)=>{
+   const detail=tonErrorDiagnostics(error);
+   console.error("MGR TON Connect connection error",detail);
+   tonStatus("Error de conexión TON Connect: "+detail,true);
   });
  }catch(e){tonStatus("No se pudo iniciar TON Connect: "+e.message,true)}
+}
+function tonErrorDiagnostics(e){
+ const w=e?.walletError||e?.data?.walletError||{};
+ const out={name:e?.name||null,message:e?.message||null,code:e?.code??w.code??null,walletMessage:w.message||e?.data?.message||null,responseId:w.responseId||null,traceId:e?.traceId||e?.data?.traceId||null,cause:e?.cause?.message||null};
+ return JSON.stringify(out);
 }
 async function desplegarMGR(){
  if(tonSending)return;
@@ -197,7 +210,7 @@ async function desplegarMGR(){
   const result=await tonUI.sendTransaction({validUntil:request.transaction.validUntil,network:"-3",from:request.transaction.from,messages:request.transaction.messages});
   tonStatus("La wallet devolvió una solicitud firmada. Aún falta verificar la transacción en TON Testnet antes de confirmar el despliegue.");
   const out=$("ton-deploy-status");if(out&&result?.boc)out.textContent+=" BOC recibido.";
- }catch(e){console.error("MGR TON Connect sendTransaction:",e);const detail=[e?.name,e?.message,e?.code,e?.cause?.message].filter(Boolean).join(" · ")||String(e);tonStatus("No se confirmó el despliegue: "+detail,true)}
+ }catch(e){const detail=tonErrorDiagnostics(e);console.error("MGR TON Connect sendTransaction diagnostics",detail,e);tonStatus("No se confirmó el despliegue: "+detail,true)}
  finally{tonSending=false;if(button)button.disabled=!(tonTreasuryMatches(tonWallet?.account?.address)&&String(tonWallet?.account?.chain)==="-3")}
 }
 async function mgr(){
