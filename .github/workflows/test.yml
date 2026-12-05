@@ -32,3 +32,12 @@ jobs:
         run: npm run test:jetton
       - name: Validate offline MGR Testnet deployment requests
         run: npm run test:prepare:jetton
+      - name: Upload compiled MGR Jetton artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mgr-jetton-build-${{ github.sha }}
+          path: |
+            build/MgrJetton.compiled.json
+            build/MgrJettonWallet.compiled.json
+          if-no-files-found: error
+          retention-days: 7
