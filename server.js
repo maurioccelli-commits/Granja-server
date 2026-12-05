@@ -2969,6 +2969,33 @@ export function createServer(db = openDb(), game = createGame(db)) {
         const pid = () => { const n = Number(url.searchParams.get("id")); if (!Number.isSafeInteger(n) || n <= 0) throw badReq("Id inválido"); return n; };
         if (req.method === "GET" && url.pathname === "/admin/stats") return json(res, 200, game.adminStats());
         if (req.method === "GET" && url.pathname === "/admin/jugadores") return json(res, 200, game.adminJugadores(url.searchParams.get("q") || ""));
+        if (req.method === "GET" && url.pathname === "/admin/referidos") {
+          const term = String(url.searchParams.get("q") || "").trim().slice(0, 40);
+          const like = `%${term}%`;
+          const rows = db.prepare(`SELECT r.invitee, r.inviter, r.ts, r.done,
+              i.name AS invitee_name, i.extra AS invitee_extra,
+              v.name AS inviter_name
+            FROM referrals r
+            JOIN players i ON i.id = r.invitee
+            LEFT JOIN players v ON v.id = r.inviter
+            WHERE ? = '' OR CAST(r.invitee AS TEXT) LIKE ? OR COALESCE(i.name,'') LIKE ?
+              OR CAST(r.inviter AS TEXT) LIKE ? OR COALESCE(v.name,'') LIKE ?
+            ORDER BY r.ts DESC, r.invitee DESC LIMIT 500`).all(term, like, like, like, like);
+          const totals = db.prepare("SELECT COUNT(*) AS total, COALESCE(SUM(done),0) AS qualified FROM referrals").get();
+          return json(res, 200, {
+            total: totals.total, calificados: totals.qualified, meta: REFERIDOS.meta,
+            referidos: rows.map((r) => {
+              let extra = {};
+              try { extra = JSON.parse(r.invitee_extra || "{}"); } catch {}
+              const progreso = Number(extra.lc && extra.lc.h || 0);
+              return {
+                invitado: { id: r.invitee, nombre: r.invitee_name || "(sin nombre)" },
+                invitador: { id: r.inviter, nombre: r.inviter_name || "(cuenta no encontrada)" },
+                fecha: r.ts, calificado: !!r.done, progreso: Math.min(REFERIDOS.meta, progreso),
+              };
+            }),
+          });
+        }
         if (req.method === "GET" && url.pathname === "/admin/mercado") return json(res, 200, game.adminMercado());
         if (req.method === "GET" && url.pathname === "/admin/mercado/abuso") {
           const events = db.prepare("SELECT player_id,route,reason,occurred FROM market_abuse_events ORDER BY occurred DESC LIMIT 100").all();
