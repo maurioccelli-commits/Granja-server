@@ -1299,7 +1299,7 @@ function translatePage(root = document.body) {
       }
       root.querySelectorAll?.("*").forEach((el) => {
         const attrs = i18nAttrCache.get(el) || {};
-        for (const [key, item] of Object.entries(attrs)) if (el.hasAttribute(key)) el.setAttribute(key, item.source);
+        for (const [key, item] of Object.entries(attrs)) { if (key === "value" && el instanceof HTMLInputElement) el.value = item.source; else if (el.hasAttribute(key)) el.setAttribute(key, item.source); }
       });
     }
     return;
