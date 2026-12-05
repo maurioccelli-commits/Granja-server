@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: [main, mgr-jetton-development, mgr-withdrawal-hardening, mgr-testnet-chain-verification, mgr-fixed-supply-jetton, mgr-conversion-guardrails]
   push:
-    branches: [mgr-jetton-development, mgr-withdrawal-hardening, mgr-ton-proof-valid-test, mgr-testnet-chain-verification, mgr-fixed-supply-jetton]
+    branches: [mgr-jetton-development, mgr-withdrawal-hardening, mgr-ton-proof-valid-test, mgr-testnet-chain-verification, mgr-fixed-supply-jetton, mgr-conversion-guardrails]
 
 jobs:
   test:
