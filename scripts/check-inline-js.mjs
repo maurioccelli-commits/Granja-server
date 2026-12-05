@@ -3,8 +3,8 @@ let checked = 0;
 
 for (const file of files) {
   const html = readFileSync(file, "utf8");
-  const inlineScripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
-    .filter((match) => !/\\bsrc\\s*=/.test(match[1]) && match[2].trim());
+  const inlineScripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+    .filter((match) => !/\bsrc\s*=/.test(match[1]) && match[2].trim());
 
   if (inlineScripts.length === 0) {
     throw new Error(`No se encontró JavaScript inline en ${file}`);
