@@ -62,6 +62,20 @@ for (const phrase of [
   "[\"Cada cultivo se paga en 🌾 cosecha. “x” indica cuántas 🌾 recibís por cada 🌾 que gastás en la semilla, y “🌾/h” lo que rinde por hora de espera.\", \"Each crop pays out in 🌾 harvest. “x” shows how much 🌾 you receive for each 🌾 spent on its seed, and “🌾/h” shows its yield per hour.\"]",
   "[\"Los animales comen 🌾 y producen cosas que se venden por 🌾. Los comprás acá y los alimentás y recogés en el 🐔 Corral. Los normales se pagan con 🌾; la abeja dorada, con ⭐ Stars.\", \"Animals eat 🌾 and produce goods that can be sold for 🌾. Buy them here, then feed and collect from them in the 🐔 Barn. Regular animals cost 🌾; the golden bee costs ⭐ Stars.\"]",
   "[\"Cada agua riega una parcela 12 h. Comprala acá y usala cuando quieras desde el botón “💧 Regar” de cada parcela. El cultivo solo crece mientras tiene agua.\", \"Each water unit keeps one plot watered for 12 hours. Buy it here and use it whenever you like with the “💧 Water” button on each plot. Crops only grow while watered.\"]",
+  '["No tenés ofertas activas.", "You have no active listings."]',
+  '["Oferta publicada; el inventario quedó reservado.", "Listing published; inventory has been reserved."]',
+  '["Compra completada.", "Purchase completed."]',
+  '["Gracias por calificar al vendedor.", "Thanks for rating the seller."]',
+  '["Actividad de las últimas 24 horas", "Activity in the last 24 hours"]',
+  '["Cargar más movimientos", "Load more activity"]',
+  '["Elegí una fecha para consultar", "Choose a date to view"]',
+  '["Sumá 🌾 junto a otros jugadores: si entre todos llegan a la meta semanal, cada uno cobra premio.", "Earn 🌾 together with other players: if you reach the weekly goal as a team, everyone gets a reward."]',
+  '["En la Tienda comprás semillas, animales y agua. En el Corral recogés lo que producen. Y en Misiones tenés tareas diarias, racha, códigos, logros y cooperativas.", "In the Shop, you can buy seeds, animals, and water. Collect what they produce in the Barn. Missions include daily tasks, streaks, codes, achievements, and co-ops."]',
+  '["Elegí una semilla y tocá una parcela vacía para sembrar. Cada cultivo tarda un tiempo en crecer.", "Choose a seed and tap an empty plot to plant it. Each crop takes time to grow."]',
+  '["Si una parcela se queda sin agua, el cultivo se frena. Regá con el botón “💧 Regar” de cada parcela.", "If a plot runs out of water, the crop stops growing. Water it using the “💧 Water” button on each plot."]',
+  '["Cuando el cultivo está listo, tocá la parcela para cosechar y ganar 🌾. ¡A veces la cosecha sale doble!", "When the crop is ready, tap the plot to harvest and earn 🌾. Sometimes you get a double harvest!"]',
+  '["¿Salir de la cooperativa?", "Leave the co-op?"]',
+  '["No existe una solicitud pendiente para este video", "There is no pending request for this video"]',
 ]) assert.ok(playerHtml.includes(phrase), `missing player translation: ${phrase}`);
 
 try {
