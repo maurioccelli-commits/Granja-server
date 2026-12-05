@@ -2894,7 +2894,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
           if (prov === "monetag" ? !CFG.monetagZone : !CFG.adsBlockId) throw badReq("Ese proveedor de videos no está configurado");
           if (prov === "monetag" && !CFG.monetagSecret) throw badReq("Monetag necesita MONETAG_SECRET configurado para acreditar recompensas de forma segura");
           const pedido = { tipo: body.tipo, plot: body.plot, prov };
-          const pending = db.prepare("SELECT 1 FROM ad_tickets WHERE player_id=? AND status='pending' AND expires_at>? LIMIT 1").get(id, Date.now());
+          const pending = db.prepare("SELECT 1 FROM ad_tickets WHERE player_id=? AND status='pending' AND created_at>? AND expires_at>? LIMIT 1").get(id, Date.now() - 2 * 60e3, Date.now());
           if (pending) throw badReq("Ya tenés un video pendiente de confirmación. Esperá unos segundos y volvé a intentar.");
           game.anuncioPermitido(id, name, pedido);
           const ymid = `${id}_${crypto.randomBytes(12).toString("hex")}`;
@@ -2918,6 +2918,12 @@ export function createServer(db = openDb(), game = createGame(db)) {
           db.prepare("INSERT INTO farm_activity(player_id,event_type,description,created) VALUES(?,?,?,?)")
             .run(id, "video", "Recibiste la recompensa de un video", Date.now());
           return json(res, 200, game.estado(id, name));
+        }
+        if (r === "anuncio/cancelar") {
+          const ymid = String(body.ymid || "");
+          if (!ymid) throw badReq("Solicitud de video inválida");
+          db.prepare("UPDATE ad_tickets SET status='cancelled' WHERE ymid=? AND player_id=? AND status='pending'").run(ymid, id);
+          return json(res, 200, { ok: true });
         }
         if (r === "acelerar") {
           if (!Number.isInteger(body.plot) || !game.puedeAcelerar(id, body.plot)) { const e = new Error("Ese cultivo no está creciendo"); e.status = 400; throw e; }
