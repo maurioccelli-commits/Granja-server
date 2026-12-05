@@ -390,6 +390,37 @@ export function openDb(file = CFG.dbPath) {
     }
     db.prepare("INSERT INTO mgr_meta(key,value) VALUES('staking_semillas',1)").run();
   }
+  // Migración conservadora: el inventario anterior no tiene procedencia verificable, por lo que queda excluido de MGR.
+  if (!db.prepare("SELECT 1 FROM mgr_meta WHERE key='mgr_seed_provenance_v1'").get()) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const players = db.prepare("SELECT id,seeds,stakes,extra FROM players").all();
+      const update = db.prepare("UPDATE players SET extra=? WHERE id=?");
+      for (const p of players) {
+        const stock = JSON.parse(p.seeds || "[]"), staked = JSON.parse(p.stakes || "[]");
+        const extra = p.extra ? JSON.parse(p.extra) : {};
+        extra.mgrLocked = stock.map((n) => Math.max(0, Number(n) || 0));
+        extra.mgrStakeLocked = staked.map((n) => Math.max(0, Number(n) || 0));
+        if (extra.fm && Array.isArray(extra.fm.sd)) extra.fm.mgrLocked = extra.fm.sd.map((n) => Math.max(0, Number(n) || 0));
+        update.run(JSON.stringify(extra), p.id);
+      }
+      const oldListings = db.prepare("SELECT id,seller_id,item_id,qty_left FROM market_listings WHERE status='active' AND item_type='seed'").all();
+      for (const l of oldListings) {
+        const p = db.prepare("SELECT seeds,extra FROM players WHERE id=?").get(l.seller_id);
+        if (p) {
+          const seeds = JSON.parse(p.seeds || "[]"), extra = p.extra ? JSON.parse(p.extra) : {};
+          extra.mgrLocked = extra.mgrLocked || zeros();
+          seeds[l.item_id] = (seeds[l.item_id] || 0) + l.qty_left;
+          extra.mgrLocked[l.item_id] = (extra.mgrLocked[l.item_id] || 0) + l.qty_left;
+          db.prepare("UPDATE players SET seeds=?,extra=? WHERE id=?").run(JSON.stringify(seeds), JSON.stringify(extra), l.seller_id);
+        }
+        db.prepare("UPDATE market_listings SET status='cancelled',updated=? WHERE id=?").run(Date.now(), l.id);
+      }
+      db.prepare("INSERT INTO mgr_meta(key,value) VALUES('mgr_seed_provenance_v1',1)").run();
+      db.exec("COMMIT");
+    } catch (e) { db.exec("ROLLBACK"); throw e; }
+  }
+
   return db;
 }
 
