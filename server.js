@@ -2729,7 +2729,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
         db.prepare("INSERT OR IGNORE INTO monetag_events(ymid,player_id,event_type,reward_event_type,zone_id,sub_zone_id,request_var,telegram_id,estimated_price,received_at) VALUES(?,?,?,?,?,?,?,?,?,?)")
           .run(ymid,tk?.player_id??null,eventType,rewardType,String(url.searchParams.get("zone_id")||"").slice(0,128)||null,String(url.searchParams.get("sub_zone_id")||"").slice(0,128)||null,String(url.searchParams.get("request_var")||"").slice(0,256)||null,String(url.searchParams.get("telegram_id")||"").slice(0,64)||null,price,Date.now());
         if(rewardType==="non_valued"){if(tk)db.prepare("UPDATE monetag_tickets SET status='non_valued' WHERE ymid=? AND status='pending'").run(ymid);return json(res,200,{ok:true,registrado:true,recompensa:false});}
-        if(!tk||tk.expires_at<Date.now()) return json(res,200,{ok:true,registrado:true,recompensa:false});
+        if(!tk||tk.expires_at<Date.now()||tk.status==="non_valued") return json(res,200,{ok:true,registrado:true,recompensa:false});
         if(db.prepare("SELECT 1 FROM monetag_rewards WHERE ymid=?").get(ymid)){db.prepare("UPDATE monetag_tickets SET status='rewarded' WHERE ymid=?").run(ymid);return json(res,200,{ok:true,duplicate:true});}
         game.acreditarAnuncio(tk.player_id,"",{tipo:tk.tipo,plot:tk.plot,prov:"monetag",ymid});
         db.prepare("INSERT INTO monetag_rewards(ymid,player_id,rewarded_at) VALUES(?,?,?)").run(ymid,tk.player_id,Date.now());
