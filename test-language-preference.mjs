@@ -38,6 +38,14 @@ for (const phrase of [
   '["Próximo cultivo:", "Next crop:"]',
   '["🎨 Adornos", "🎨 Decorations"]',
   '["¿Qué semilla querés comprar?", "Which seed would you like to buy?"]',
+    '["Oferta publicada; el inventario quedó reservado.", "Listing published; inventory has been reserved."]',
+    '["Cancelar y recuperar lo reservado", "Cancel and reclaim reserved items"]',
+    '["Retirar capital", "Withdraw principal"]',
+    '["Cada 100 semillas de", "Every 100 seeds of"]',
+    '["Escribí cuántas semillas querés stakear", "Enter how many seeds you want to stake"]',
+    '["Comida que gasta", "Food consumed"]',
+    '["Crear cooperativa", "Create co-op"]',
+    '["Mi código de invitación", "My invite code"]',
 ]) assert.ok(playerHtml.includes(phrase), `missing player translation: ${phrase}`);
 
 try {
