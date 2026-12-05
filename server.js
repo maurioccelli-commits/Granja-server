@@ -2556,6 +2556,58 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             return json(res, e.status || 400, { error: e.status ? e.message : "No se pudo validar o guardar la copia SQLite" });
           }
         }
+        // Compara la copia pendiente con la base activa sin modificar ninguna de las dos.
+        if (req.method === "GET" && url.pathname === "/admin/db/compare") {
+          const pendingPath = path.join(path.dirname(CFG.dbPath), "restore.pending");
+          if (!fs.existsSync(pendingPath)) return json(res, 404, { error: "No hay una copia pendiente para comparar" });
+          let pendingDb;
+          try {
+            pendingDb = new DatabaseSync(pendingPath);
+            const inspect = (source) => {
+              const integrity = source.prepare("PRAGMA integrity_check").get()?.integrity_check || "sin resultado";
+              if (integrity !== "ok") throw new Error("Una de las bases no supera integrity_check");
+              const names = source.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(x => x.name);
+              const has = (name) => names.includes(name);
+              const count = (name) => has(name) ? Number(source.prepare('SELECT COUNT(*) AS n FROM "' + name.replace(/"/g, '""') + '"').get().n) : null;
+              const grouped = (sql) => { try { return source.prepare(sql).all(); } catch { return []; } };
+              const tables = Object.fromEntries(names.map(name => [name, count(name)]));
+              const mgrWallets = has("mgr_wallets") ? {
+                total: count("mgr_wallets"),
+                byStatus: grouped("SELECT status, COUNT(*) AS count FROM mgr_wallets GROUP BY status ORDER BY status"),
+                verified: Number(source.prepare("SELECT COUNT(*) AS n FROM mgr_wallets WHERE proof_verified=1").get().n),
+                networks: grouped("SELECT network, COUNT(*) AS count FROM mgr_wallets GROUP BY network ORDER BY network")
+              } : null;
+              const ledger = has("mgr_ledger") ? source.prepare("SELECT COUNT(*) AS rows, COALESCE(SUM(mgr_delta),0) AS mgrDelta, COALESCE(SUM(seeds_delta),0) AS seedsDelta FROM mgr_ledger").get() : null;
+              const meta = has("mgr_meta") ? grouped("SELECT key,value FROM mgr_meta ORDER BY key") : [];
+              const withdrawals = has("mgr_withdrawals") ? grouped("SELECT status, COUNT(*) AS count, COALESCE(SUM(amount),0) AS amount FROM mgr_withdrawals GROUP BY status ORDER BY status") : [];
+              return {
+                integrity, tables,
+                key: {
+                  players: count("players"),
+                  mgrWallets, mgrLedger: ledger, mgrMeta: meta, mgrWithdrawals: withdrawals,
+                  payments: count("payments"), paymentRefunds: count("payment_refunds"),
+                  paymentCompensations: count("payment_compensations")
+                }
+              };
+            };
+            const current = inspect(db);
+            const pending = inspect(pendingDb);
+            const names = [...new Set([...Object.keys(current.tables), ...Object.keys(pending.tables)])].sort();
+            const tables = names.map(name => ({
+              name, current: current.tables[name] ?? 0, pending: pending.tables[name] ?? 0,
+              difference: (pending.tables[name] ?? 0) - (current.tables[name] ?? 0)
+            }));
+            return json(res, 200, {
+              ok: true, pendingBytes: fs.statSync(pendingPath).size,
+              current, pending, tables
+            });
+          } catch (e) {
+            console.error("DB compare:", e.message);
+            return json(res, 500, { error: e.message || "No se pudieron comparar las bases" });
+          } finally {
+            try { pendingDb?.close(); } catch {}
+          }
+        }
         // Snapshot consistente de SQLite (incluye WAL confirmado) antes de migrar a almacenamiento persistente.
         if (req.method === "GET" && url.pathname === "/admin/db/backup") {
           const backupPath = path.join(path.dirname(CFG.dbPath), ".mgr-backup-" + crypto.randomUUID() + ".sqlite");
