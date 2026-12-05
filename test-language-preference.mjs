@@ -47,7 +47,7 @@ try {
   const admin = await fetch(base + "/admin");
   assert.equal(admin.status, 200);
   const adminHtml = await admin.text();
-  assert.match(adminHtml, /Administraci[oó]n|Panel administrativo/i);
+  assert.match(adminHtml, /Consola de Mini Granja/i);
   assert.doesNotMatch(adminHtml, /id="languageSelect"/, "admin interface must remain outside player language selector");
 
   console.log("Player language preference: Spanish default, English persistence, validation, Spanish restore, admin stays Spanish: OK");
