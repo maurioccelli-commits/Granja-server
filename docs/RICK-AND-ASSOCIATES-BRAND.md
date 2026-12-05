@@ -16,7 +16,7 @@ Lema: **DEVELOP • INNOVATE • PLAY**
 - Azul noche: `#07172C`
 - Azul eléctrico: `#087BFF`
 - Cian: `#69DCFF`
-- Plata: `#AEB DCE` (referencia aproximada; usar gradiente del SVG)
+- Plata: `#AEBDCE` (referencia aproximada; usar gradiente del SVG)
 
 ## Uso
 Mantener proporciones, no recolorear el símbolo, no separar el ampersand del nombre y usar el wordmark sobre fondos oscuros. En aplicaciones con identidad propia, la firma debe ser secundaria y no competir con el nombre del producto.
