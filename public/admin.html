@@ -181,7 +181,7 @@ function initTonConnect(){
 async function desplegarMGR(){
  if(tonSending)return;
  const account=tonWallet?.account;
- if(!account||account.address!==TON_TREASURY_RAW||String(account.chain)!=="-3"){tonStatus("Wallet incorrecta o red distinta de Testnet. No se enviará nada.",true);return}
+ if(!account||!tonTreasuryMatches(account.address)||String(account.chain)!=="-3"){tonStatus("Wallet incorrecta o red distinta de Testnet. No se enviará nada.",true);return}
  if(!confirm("Vas a solicitar en Gram Wallet el despliegue del contrato MGR en TON Testnet. Destino: 0QB8uhbQsH6bU4L6zuuSZ2oRnfFc2ncbI6SDRfUk3qvmvveJ. Importe exacto: 0,05 TON. No incluye emisión de tokens. ¿Continuar?"))return;
  const button=$("ton-deploy-button");tonSending=true;if(button)button.disabled=true;
  try{
