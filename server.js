@@ -971,7 +971,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   };
   const marketTake=(p,type,aid,qty)=>{
     if(type==="harv"){if(p.harv<qty)fail("No tenés suficiente 🌾 para esta operación");p.harv-=qty;}
-    else if(type==="seed"){if(Math.floor(p.seeds[aid]+1e-9)<qty)fail("No tenés suficientes semillas");p.seeds[aid]-=qty;}
+    else if(type==="seed"){const locked=p.extra.mgrLocked?.[aid]||0;const eligible=Math.max(0,p.seeds[aid]-locked);if(Math.floor(eligible+1e-9)<qty)fail("No tenés suficientes semillas elegibles para el mercado; las semillas compradas no se pueden transferir");p.seeds[aid]-=qty;}
     else if(type==="product"){const pr=p.extra.pr||(p.extra.pr=ANIMALS.map(()=>0));if(Math.floor((pr[aid]||0)+1e-9)<qty)fail("No tenés suficientes productos en stock");pr[aid]-=qty;}
     else fail("Recurso no permitido");
   };
