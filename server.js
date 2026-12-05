@@ -782,11 +782,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       ["Remolacha", "Beetroot"], ["Rábano", "Radish"], ["Girasol", "Sunflower"], ["Uva", "Grape"], ["Durazno", "Peach"],
       ["Manzana", "Apple"], ["Cereza", "Cherry"], ["Mango", "Mango"], ["Banana", "Banana"], ["Ananá", "Pineapple"],
     ].sort((a, b) => b[0].length - a[0].length);
-    for (const [es, en] of words) {
-      const escaped = es.replace(/[.*+?^${}()|[\]\\]/g, "\\    return [...fmx, aneg.length ? `🤒 Se enfermaron animales por falta de comida o agua (${nA(aneg)}). Dales de comer y beber, y curalos antes de 72 h.` : "", amue.length ? `💀 Se murieron animales enfermos (${nA(amue)}). Hay que curarlos antes de las 72 h.` : "", eni.length ? `🤒 Se enfermó un animal (${nA(eni)}): dejó de producir hasta que le des un remedio.` : "", enf.length ? `🤒 Se enfermó tu cultivo (${nom(enf)}): dejó de crecer hasta que le des un remedio.` : "", lis.length ? `🌾 ¡Tu cosecha está lista! (${nom(lis)})` : "", sec.length ? `💧 Se terminó el agua en ${sec.length === 1 ? "1 parcela" : sec.length + " parcelas"} (${nom(sec)}): el cultivo está frenado.` : ""].filter(Boolean).join("\n");");
-      const re = new RegExp("(^|[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9_])" + escaped + "(?=$|[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9_])", "gi");
-      message = message.replace(re, (match, prefix) => prefix + en);
-    }
+    for (const [es, en] of words) message = message.split(es).join(en);
     return message;
   };
   // ---- Granjero premium: siembra, cosecha, riega y alimenta animales con lo que el jugador le dejó ----
