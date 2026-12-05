@@ -1205,6 +1205,16 @@ const I18N = {
     ["Disponible", "Available"], ["Pendiente", "Pending"], ["Completado", "Completed"], ["Cancelado", "Cancelled"], ["Vencido", "Expired"],
     ["Sin stock", "Out of stock"], ["Precio", "Price"], ["Cantidad", "Quantity"], ["Vendedor", "Seller"], ["Comprador", "Buyer"],
     ["Fecha", "Date"], ["Estado", "Status"], ["Historial", "History"], ["Detalles", "Details"], ["Confirmar", "Confirm"], ["Cancelar", "Cancel"],
+    ["Próximo video en", "Next video in"], ["Granjero activo · quedan", "Active farmer ·"], ["Granjero premium · alquilar", "Premium farmer · rent"],
+    ["agua ", "water "], ["💧 agua", "💧 water"], ["Marchita: regala antes de", "Withered: water before"], ["regá antes de", "water before"],
+    ["Compraste a", "Bought from"], ["Pedís", "Asking"], ["por unidad", "per unit"], ["vence", "expires"], ["Cancelar y recuperar lo reservado", "Cancel and recover reserved items"],
+    ["Calificar vendedor", "Rate seller"], ["Excelente", "Excellent"], ["Muy bueno", "Very good"], ["Bueno", "Good"], ["Regular", "Fair"], ["Malo", "Poor"],
+    ["Sin calificaciones todavía", "No ratings yet"], ["calificaciones", "ratings"], ["ventas", "sales"], ["disponibles", "available"],
+    ["Todavía no hay compras.", "No purchases yet."], ["No hay ofertas que coincidan con esos filtros.", "No offers match those filters."],
+    ["Ingresá una cantidad válida", "Enter a valid quantity"], ["Ingresá una cantidad y un precio válidos", "Enter a valid quantity and price"],
+    ["Oferta publicada; el inventario quedó reservado.", "Offer posted; inventory has been reserved."], ["Compra completada.", "Purchase completed."],
+    ["Gracias por calificar al vendedor.", "Thanks for rating the seller."], ["Actividad del", "Activity on"], ["Cierra en", "Closes in"],
+    ["Se renuevan en", "Renew in"], ["Regar las", "Water the"], ["parcela sin agua", "plot without water"], ["parcelas sin agua", "plots without water"],
   ]
 };
 let currentLanguage = "es";
@@ -1245,14 +1255,19 @@ function translatePage(root = document.body) {
   root.querySelectorAll?.("*").forEach((el) => {
     if (/^(SCRIPT|STYLE)$/.test(el.tagName)) return;
     const attrs = i18nAttrCache.get(el) || {};
-    for (const key of ["aria-label", "title", "placeholder"]) {
+    const keys = ["aria-label", "title", "placeholder"];
+    if (el instanceof HTMLInputElement && /^(button|submit|reset)$/i.test(el.type)) keys.push("value");
+    for (const key of keys) {
       if (!el.hasAttribute(key)) continue;
-      const live = el.getAttribute(key);
+      const live = key === "value" ? el.value : el.getAttribute(key);
       const old = attrs[key];
       const source = old && live === old.rendered ? old.source : live;
       const rendered = translateSpanish(source);
       attrs[key] = { source, rendered };
-      if (live !== rendered) el.setAttribute(key, rendered);
+      if (live !== rendered) {
+        if (key === "value") el.value = rendered;
+        else el.setAttribute(key, rendered);
+      }
     }
     i18nAttrCache.set(el, attrs);
   });
