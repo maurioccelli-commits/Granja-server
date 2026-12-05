@@ -1706,6 +1706,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         p.seeds[c] = Math.max(0, p.seeds[c] - qty);
         db.prepare("UPDATE players SET mgr_balance=mgr_balance+? WHERE id=?").run(mgr, id);
         db.prepare("UPDATE mgr_meta SET value=value+? WHERE key='allocated_total'").run(mgr);
+        db.prepare("INSERT INTO mgr_daily_conversions(player_id,day,amount) VALUES(?,?,?) ON CONFLICT(player_id,day) DO UPDATE SET amount=amount+excluded.amount").run(id, day, mgr);
         db.prepare("INSERT INTO mgr_ledger(player_id,kind,seeds_delta,mgr_delta,reference,created,detail) VALUES(?,'convert',?,?,?,?,?)")
           .run(id, -qty, mgr, `conv_${id}_${crypto.randomUUID()}`, now(), `${qty} × ${cr.name}`);
       });
