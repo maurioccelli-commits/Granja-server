@@ -1038,6 +1038,8 @@ async function initTonConnect(openModal = false) {
   if (!tonConnectUI) {
     tonConnectUI = new TON_CONNECT_UI.TonConnectUI({ manifestUrl: location.origin + "/tonconnect-manifest.json" });
     tonConnectUI.uiOptions = { language: "es", theme: "DARK" };
+    // Fijar Testnet antes de iniciar cualquier conexión para evitar solicitudes ambiguas.
+    tonConnectUI.setConnectionNetwork("-3");
     tonConnectUI.onStatusChange(async (wallet) => {
       mgrTonCapabilities = describeMgrTonWallet(wallet);
       $("mgrTonCapabilities").textContent = mgrTonCapabilities;
@@ -1050,6 +1052,11 @@ async function initTonConnect(openModal = false) {
         M = await api("ton/wallet", { address: wallet.account.address, network: String(wallet.account.chain), public_key: wallet.account.publicKey, proof });
         renderMgr(); toast("Titularidad verificada. Tu wallet quedó pendiente de aprobación manual.");
       } catch (e) { toast(e.message, true); }
+    }, (error) => {
+      const detail = error?.message || String(error || "Error desconocido");
+      mgrTonCapabilities = "Error TON Connect: " + detail;
+      $("mgrTonCapabilities").textContent = mgrTonCapabilities;
+      console.warn("[MGR TON Connect] Error de conexión:", error);
     });
   }
   // Esperar siempre a que TON Connect termine de recuperar una sesión guardada.
@@ -1063,7 +1070,7 @@ async function initTonConnect(openModal = false) {
   tonConnectUI.setConnectRequestParameters({ state: "loading" });
   const challenge = await api("ton/proof/payload", {});
   tonConnectUI.setConnectRequestParameters({ state: "ready", value: { tonProof: challenge.payload } });
-  // No desconectar sesiones existentes: TON Connect debe conservar la wallet elegida por el usuario.
+  // Abrir con el challenge nuevo y la red Testnet fijada.
   await tonConnectUI.openModal();
 }
 $("mgrConnect").onclick = async () => { try { await initTonConnect(true); } catch (e) { toast(e.message, true); } };
