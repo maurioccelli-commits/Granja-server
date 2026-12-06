@@ -48,7 +48,7 @@ const ownerOut = {
   msg_data: { "@type": "msg.dataRaw", body: ownerTransferBody },
 };
 let treasuryTx = {
-  transaction_id: { hash: "ab".repeat(32) },
+  transaction_id: { hash: "fa".repeat(32) },
   in_msg: { hash: ownerOut.hash },
   out_msgs: [{
     hash: messageHash,
@@ -122,6 +122,12 @@ assert.equal((await verifyMGRTestnetWithdrawal(args)).status, "transfer_mismatch
 treasuryTx = structuredClone(originalTreasuryTx);
 recipientTx = structuredClone(originalRecipientTx);
 recipientTx.description.aborted = true;
+assert.equal((await verifyMGRTestnetWithdrawal(args)).status, "recipient_not_confirmed");
+recipientTx = structuredClone(originalRecipientTx);
+recipientTx.description.compute_ph.success = false;
+assert.equal((await verifyMGRTestnetWithdrawal(args)).status, "recipient_not_confirmed");
+recipientTx = structuredClone(originalRecipientTx);
+recipientTx.description.action.success = false;
 assert.equal((await verifyMGRTestnetWithdrawal(args)).status, "recipient_not_confirmed");
 
 // Missing recipient transaction is rejected.
