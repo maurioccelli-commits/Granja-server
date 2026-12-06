@@ -19,6 +19,13 @@ function endpoint(env) {
 function encodedKey(key) {
   return key.split("/").map(part => encodeURIComponent(part).replace(/[!'()*]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase())).join("/");
 }
+export function buildR2CanonicalRequest(method, pathname, headers, payloadHash) {
+  const names = Object.keys(headers).map(name => name.toLowerCase()).sort();
+  const canonicalHeaders = names.map(name => name + ":" + String(headers[name]).trim() + "\\n").join("");
+  const signedHeaders = names.join(";");
+  return [method, pathname, "", canonicalHeaders, signedHeaders, payloadHash].join("\\n");
+}
+
 function signedRequest(method, key, body, env = process.env) {
   const base = endpoint(env), bucket = env.R2_BUCKET_NAME;
   const url = new URL("/" + encodeURIComponent(bucket) + "/" + encodedKey(key), base);
@@ -52,10 +59,6 @@ async function head(key, env) {
   if (response.status === 404) return false;
   if (!response.ok) throw new Error("R2 HEAD " + response.status + " para " + key);
   return true;
-}
-async function remove(key, env) {
-  const response = await signedRequest("DELETE", key, null, env);
-  if (!response.ok && response.status !== 404) throw new Error("R2 DELETE " + response.status + " para " + key);
 }
 
 export async function syncIncrementalBackupToR2(storeDir, id, env = process.env) {
@@ -109,8 +112,3 @@ export async function hydrateIncrementalBackupFromR2(storeDir, id, env = process
   return { id, chunks: manifest.chunks.length, size: manifest.size };
 }
 
-export async function deleteIncrementalBackupFromR2(id, manifest, env = process.env) {
-  endpoint(env);
-  for (const chunk of manifest.chunks) await remove("objects/" + chunk.hash.slice(0, 2) + "/" + chunk.hash, env);
-  await remove("manifests/" + id + ".json", env);
-}
