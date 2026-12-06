@@ -2699,10 +2699,10 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (req.method === "GET" && url.pathname === "/admin/db/backups/download") {
           const id = url.searchParams.get("id");
           const temp = path.join(backupStorePath, ".download-" + crypto.randomUUID() + ".sqlite");
+          const cleanup = () => { try { fs.unlinkSync(temp); } catch {} };
           try {
             const manifest = materializeIncrementalBackup(backupStorePath, id, temp);
             const stat = fs.statSync(temp), stream = fs.createReadStream(temp);
-            const cleanup = () => { try { fs.unlinkSync(temp); } catch {} };
             res.on("finish", cleanup); res.on("close", cleanup);
             res.writeHead(200, { "content-type": "application/vnd.sqlite3", "content-length": stat.size,
               "content-disposition": "attachment; filename=mini-granja-" + manifest.id + ".sqlite",
