@@ -26,7 +26,8 @@ El endpoint se construye como `https://<ACCOUNT_ID>.r2.cloudflarestorage.com` y 
 - Al crear un backup, sube primero los bloques ausentes y publica el manifiesto al final.
 - Los backups automáticos (cada 6 horas) intentan sincronizarse también con R2.
 - Si R2 falla, la copia local se conserva y el panel informa que la sincronización externa no fue confirmada.
-- Al verificar, descargar o preparar una restauración, la aplicación puede recuperar manifiesto y bloques desde R2 si faltan localmente.
+- El panel consulta el catálogo de manifiestos en R2; si se pierde el volumen de Railway, vuelve a mostrar los puntos de restauración sin descargar todos los datos de golpe.
+- Al verificar, descargar o preparar una restauración, la aplicación recupera desde R2 los bloques que falten localmente y valida sus SHA-256.
 - La restauración sigue siendo una operación preparada: no sustituye inmediatamente la base activa.
 
 ## Validación posterior a configurar
@@ -36,5 +37,7 @@ El endpoint se construye como `https://<ACCOUNT_ID>.r2.cloudflarestorage.com` y 
 3. Confirmar en el mensaje del panel que la copia externa fue confirmada.
 4. Comprobar en Cloudflare que existen objetos bajo `objects/` y `manifests/`.
 5. Verificar y descargar ese backup desde el panel.
+
+El almacenamiento remoto no tiene todavía una limpieza automática por antigüedad: los manifiestos remotos se conservan aunque el volumen local aplique su retención. Revisar el consumo y eliminar copias remotas solo después de implantar una política de retención segura.
 
 La cuota gratuita y los cargos dependen del uso real de R2. Revisar el panel de Cloudflare para consumo y facturación. La retención local configurada no implica todavía borrado automático de objetos remotos; conservar el bucket hasta que se habilite y pruebe una política de limpieza remota segura.
