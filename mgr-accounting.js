@@ -102,8 +102,10 @@ export function appendMgrLedgerNano(db, { playerId, kind, delta, reference, crea
 
 export function insertMgrWithdrawalNano(db, { id, playerId, amount, walletAddress, created }) {
   assertNano(amount, { signed: false, positive: true });
-  db.prepare(`INSERT INTO mgr_withdrawals(id,player_id,amount_nano,wallet_address,status,created,updated)
-    VALUES(?,?,?,?,'pending',?,?)`).run(id, playerId, amount, walletAddress, created, created);
+  // Legacy amount is kept at zero only to satisfy the historical NOT NULL column;
+  // all v1 reads and accounting use amount_nano exclusively.
+  db.prepare(`INSERT INTO mgr_withdrawals(id,player_id,amount,amount_nano,wallet_address,status,created,updated)
+    VALUES(?,?,0,?,?, 'pending',?,?)`).run(id, playerId, amount, walletAddress, created, created);
 }
 
 export function getWithdrawalMgrNano(db, withdrawalId) {
