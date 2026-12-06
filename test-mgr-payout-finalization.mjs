@@ -11,8 +11,13 @@ try {
     INSERT INTO mgr_ledger VALUES(1,'withdrawal_request',NULL,'mgr_one');
   `);
   assert.equal(finalizeVerifiedWithdrawal(db,{withdrawalId:"mgr_one",txHash:"ab".repeat(32),now:100}),true);
-  assert.deepEqual(db.prepare("SELECT status,tx_hash,updated FROM mgr_withdrawals WHERE id='mgr_one'").get(),{status:"paid",tx_hash:"ab".repeat(32),updated:100});
-  assert.deepEqual(db.prepare("SELECT kind,tx_hash FROM mgr_ledger WHERE reference='mgr_one'").get(),{kind:"withdrawal_paid",tx_hash:"ab".repeat(32)});
+  const paid = db.prepare("SELECT status,tx_hash,updated FROM mgr_withdrawals WHERE id='mgr_one'").get();
+  assert.equal(paid.status, "paid");
+  assert.equal(paid.tx_hash, "ab".repeat(32));
+  assert.equal(paid.updated, 100);
+  const ledger = db.prepare("SELECT kind,tx_hash FROM mgr_ledger WHERE reference='mgr_one'").get();
+  assert.equal(ledger.kind, "withdrawal_paid");
+  assert.equal(ledger.tx_hash, "ab".repeat(32));
   assert.equal(finalizeVerifiedWithdrawal(db,{withdrawalId:"mgr_one",txHash:"cd".repeat(32),now:200}),false);
   assert.equal(db.prepare("SELECT tx_hash FROM mgr_withdrawals WHERE id='mgr_one'").get().tx_hash,"ab".repeat(32));
   db.exec(`
