@@ -144,13 +144,16 @@ function canonicalQuery(params) {
     .map(([key, value]) => awsEncode(key) + "=" + awsEncode(value)).join("&");
 }
 function decodeXml(value) {
-  return value.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+  return value.replace(/&#(x[0-9a-f]+|[0-9]+);/gi, (_, code) =>
+    String.fromCodePoint(code[0].toLowerCase() === "x" ? parseInt(code.slice(1), 16) : Number(code)))
+    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"').replace(/&apos;/g, "'");
 }
 export async function listRemoteIncrementalBackupIds(env = process.env) {
   endpoint(env);
   const ids = [];
   let token = null;
+  const seenTokens = new Set();
   do {
     const params = { "list-type": "2", "max-keys": "1000", prefix: "manifests/" };
     if (token) params["continuation-token"] = token;
@@ -165,6 +168,8 @@ export async function listRemoteIncrementalBackupIds(env = process.env) {
     const next = xml.match(/<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/i);
     token = truncated && next ? decodeXml(next[1]) : null;
     if (truncated && !token) throw new Error("R2 indicó más resultados pero no devolvió continuation token");
+    if (token && seenTokens.has(token)) throw new Error("R2 repitió un continuation token; catálogo incompleto");
+    if (token) seenTokens.add(token);
   } while (token);
   return [...new Set(ids)].sort();
 }
