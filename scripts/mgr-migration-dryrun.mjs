@@ -94,7 +94,7 @@ export function rehearseMgrMigration(db) {
       for (const row of rows) update.run(toNano(row.amount, { signed }), row.rid);
     }
     db.exec("CREATE TABLE IF NOT EXISTS mgr_meta_nano (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
-    const meta = db.prepare("SELECT key, printf('%.9f', value) AS amount FROM mgr_meta").all();
+    const meta = db.prepare("SELECT key, printf('%.9f', value) AS amount FROM mgr_meta WHERE key='allocated_total'").all();
     const putMeta = db.prepare("INSERT INTO mgr_meta_nano(key,value) VALUES(?,?)");
     for (const row of meta) putMeta.run(row.key, toNano(row.amount).toString());
     // Reconcile the newly written integer columns before committing.
