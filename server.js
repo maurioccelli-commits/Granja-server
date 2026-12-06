@@ -1731,12 +1731,18 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         }
         const day = dayOf(now());
         const daily = db.prepare("SELECT amount FROM mgr_daily_conversions WHERE player_id=? AND day=?").get(id, day)?.amount || 0;
-        if (daily + mgr > CFG.mgrDailyLimit + 1e-9) {
+        // Los límites diario y global se comparan en nano-MGR enteros; no se permite sobrepasarlos por una tolerancia flotante.
+        const mgrUnits = BigInt(mgr.toFixed(9).replace(".", ""));
+        const dailyUnits = BigInt(Number(daily).toFixed(9).replace(".", ""));
+        const dailyLimitUnits = BigInt(Number(CFG.mgrDailyLimit).toFixed(9).replace(".", ""));
+        if (dailyUnits + mgrUnits > dailyLimitUnits) {
           const remaining = Math.max(0, CFG.mgrDailyLimit - daily);
           fail("Límite diario de conversión: " + CFG.mgrDailyLimit + " MGR. Te quedan " + remaining.toFixed(9) + " MGR hoy");
         }
         const allocated = db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0;
-        if (allocated + mgr > CFG.mgrMaxSupply) fail("Se alcanzó el suministro máximo de MGR");
+        const allocatedUnits = BigInt(Number(allocated).toFixed(9).replace(".", ""));
+        const maxSupplyUnits = BigInt(Number(CFG.mgrMaxSupply).toFixed(9).replace(".", ""));
+        if (allocatedUnits + mgrUnits > maxSupplyUnits) fail("Se alcanzó el suministro máximo de MGR");
         p.seeds[c] = Math.max(0, p.seeds[c] - qty);
         db.prepare("UPDATE players SET mgr_balance=mgr_balance+? WHERE id=?").run(mgr, id);
         db.prepare("UPDATE mgr_meta SET value=value+? WHERE key='allocated_total'").run(mgr);
