@@ -4,6 +4,7 @@ export const MGR_TESTNET_MASTER = "kQB8uhbQsH6bU4L6zuuSZ2oRnfFc2ncbI6SDRfUk3qvmv
 export const MGR_TESTNET_TREASURY_OWNER = "0:923dbcd80e265df9e458f4f1c16c92413696cb662f1e8695a4c881c29fd9a87b";
 export const MGR_TESTNET_TREASURY_JETTON_WALLET = "0:560d7bd4cf7d5d95bccb61c33a7f3206b30bef2ecfa58fac1d25a44162a2fc40";
 const TESTNET_API = "https://testnet.toncenter.com/api/v2";
+const JETTON_TRANSFER = 0x0f8a7ea5;
 const INTERNAL_TRANSFER = 0x178d4519;
 
 function normalizeHash(value) {
@@ -23,6 +24,24 @@ function bodyCell(message) {
   try {
     const cells = Cell.fromBoc(Buffer.from(body, "base64"));
     return cells[0] || null;
+  } catch {
+    return null;
+  }
+}
+
+function readJettonTransfer(message) {
+  const cell = bodyCell(message);
+  if (!cell) return null;
+  try {
+    const s = cell.beginParse();
+    if (s.loadUint(32) !== JETTON_TRANSFER) return null;
+    s.loadUintBig(64); // query_id
+    const amount = s.loadCoins();
+    const destination = s.loadAddress();
+    s.loadAddress(); // response_destination
+    if (s.loadBit()) s.loadRef(); // custom_payload
+    s.loadCoins(); // forward_ton_amount
+    return { amount, destination };
   } catch {
     return null;
   }
@@ -103,12 +122,36 @@ export async function verifyMGRTestnetWithdrawal({
   const masterResult = await client.runMethod(master, "get_wallet_address", [masterArg]);
   const recipientJettonWallet = masterResult.stack.readAddress();
 
+  // Gram Wallet suele mostrar el hash de la transacción de la wallet propietaria.
+  // Primero localizamos esa operación y su mensaje hacia la Jetton wallet de tesorería.
+  const ownerTransactions = await getTransactions(treasuryOwner.toRawString(), {
+    fetchImpl, apiKey: process.env.TONCENTER_TESTNET_API_KEY,
+  });
+  const ownerTx = ownerTransactions.find((tx) =>
+    normalizeHash(tx?.transaction_id?.hash) === expectedHash
+  );
+
+  // También aceptamos el hash de la transacción interna de la Jetton wallet.
   const treasuryTransactions = await getTransactions(treasuryJettonWallet.toRawString(), {
     fetchImpl, apiKey: process.env.TONCENTER_TESTNET_API_KEY,
   });
-  const treasuryTx = treasuryTransactions.find((tx) =>
+  let treasuryTx = treasuryTransactions.find((tx) =>
     normalizeHash(tx?.transaction_id?.hash) === expectedHash
   );
+  let transferMessage = null;
+  if (ownerTx) {
+    transferMessage = (ownerTx.out_msgs || []).find((message) => {
+      const decoded = readJettonTransfer(message);
+      return decoded && !message.bounced &&
+        sameAddress(message.destination, treasuryJettonWallet.toRawString()) &&
+        sameAddress(decoded.destination.toRawString(), recipient.toRawString()) &&
+        decoded.amount === expectedUnits;
+    }) || null;
+    if (!transferMessage) return { ok: false, status: "transfer_mismatch" };
+    treasuryTx = treasuryTransactions.find((tx) =>
+      normalizeHash(tx?.in_msg?.hash) === normalizeHash(transferMessage.hash)
+    ) || null;
+  }
   if (!treasuryTx) return { ok: false, status: "transaction_not_found" };
 
   const transfer = (treasuryTx.out_msgs || []).map((message) => ({
@@ -118,7 +161,7 @@ export async function verifyMGRTestnetWithdrawal({
     !message.bounced &&
     sameAddress(message.destination, recipientJettonWallet.toRawString()) &&
     decoded.amount === expectedUnits &&
-    decoded.from.equals(treasuryOwner)
+    decoded.from?.equals(treasuryOwner)
   );
   if (!transfer) return { ok: false, status: "transfer_mismatch" };
 
@@ -129,7 +172,11 @@ export async function verifyMGRTestnetWithdrawal({
     normalizeHash(tx?.in_msg?.hash) === normalizeHash(transfer.message.hash) &&
     !tx.in_msg?.bounced &&
     readInternalTransfer(tx.in_msg)?.amount === expectedUnits &&
-    readInternalTransfer(tx.in_msg)?.from.equals(treasuryOwner)
+    readInternalTransfer(tx.in_msg)?.from?.equals(treasuryOwner) &&
+    tx.description?.aborted !== true &&
+    tx.description?.compute_ph?.success !== false &&
+    tx.description?.action?.success !== false &&
+    tx.description?.action_ph?.success !== false
   );
   if (!inbound) return { ok: false, status: "recipient_not_confirmed" };
 
