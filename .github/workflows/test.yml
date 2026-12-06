@@ -1,4 +1,4 @@
-name: Tests
+name: Tests # validate isolated MGR migration rehearsal
 
 on:
   workflow_dispatch:
