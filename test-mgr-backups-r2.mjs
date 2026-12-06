@@ -92,6 +92,19 @@ try {
     const manifest = JSON.parse(objects.get("manifests/" + id + ".json").toString("utf8"));
     return manifest.chunks.some(chunk => chunk.hash === hash);
   })));
+  // A chunk referenced by a retained manifest must never be proposed for deletion.
+  const oldRemote = JSON.parse(objects.get("manifests/" + backup.id + ".json").toString("utf8"));
+  const recentRemote = JSON.parse(objects.get("manifests/" + second.id + ".json").toString("utf8"));
+  const sharedChunk = oldRemote.chunks[0];
+  oldRemote.createdAt = new Date(Date.now() - 31 * 86400000).toISOString();
+  recentRemote.createdAt = new Date().toISOString();
+  if (!recentRemote.chunks.some(chunk => chunk.hash === sharedChunk.hash)) recentRemote.chunks.push(sharedChunk);
+  objects.set("manifests/" + backup.id + ".json", Buffer.from(JSON.stringify(oldRemote)));
+  objects.set("manifests/" + second.id + ".json", Buffer.from(JSON.stringify(recentRemote)));
+  const safePlan = await planRemoteIncrementalBackupRetention(env, { retentionDays: 30, maxBackups: 120, now: Date.now() });
+  assert.deepEqual(safePlan.retainedManifests, [second.id]);
+  assert.deepEqual(safePlan.removableManifests, [backup.id]);
+  assert.ok(!safePlan.removableObjectHashes.includes(sharedChunk.hash));
   const recovered = await hydrateIncrementalBackupFromR2(recoveredStore, backup.id, env);
   assert.equal(recovered.id, backup.id);
   const restoredPath = path.join(root, "restored.sqlite");
