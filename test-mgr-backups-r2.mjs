@@ -111,6 +111,16 @@ try {
   assert.equal(catalog.cached, 2);
   assert.ok(calls.some(call => call.method === "GET" && call.key === ""));
   const { planRemoteIncrementalBackupRetention } = await import("./mgr-backups-r2.js");
+  // Dos copias: una antigua y una reciente. La más reciente queda retenida y la antigua
+  // solo se propone para retirar porque el límite por cantidad se reduce a una en este ensayo.
+  const oldRemote = JSON.parse(objects.get("manifests/" + backup.id + ".json").toString("utf8"));
+  const recentRemote = JSON.parse(objects.get("manifests/" + second.id + ".json").toString("utf8"));
+  const sharedChunk = oldRemote.chunks[0];
+  oldRemote.createdAt = new Date(Date.now() - 31 * 86400000).toISOString();
+  recentRemote.createdAt = new Date().toISOString();
+  if (!recentRemote.chunks.some(chunk => chunk.hash === sharedChunk.hash)) recentRemote.chunks.push(sharedChunk);
+  objects.set("manifests/" + backup.id + ".json", Buffer.from(JSON.stringify(oldRemote)));
+  objects.set("manifests/" + second.id + ".json", Buffer.from(JSON.stringify(recentRemote)));
   const retention = await planRemoteIncrementalBackupRetention(env, { retentionDays: 30, maxBackups: 1, now: Date.now() });
   assert.equal(retention.dryRun, true);
   assert.equal(retention.deletionPerformed, false);
@@ -122,14 +132,6 @@ try {
     return manifest.chunks.some(chunk => chunk.hash === hash);
   })));
   // A chunk referenced by a retained manifest must never be proposed for deletion.
-  const oldRemote = JSON.parse(objects.get("manifests/" + backup.id + ".json").toString("utf8"));
-  const recentRemote = JSON.parse(objects.get("manifests/" + second.id + ".json").toString("utf8"));
-  const sharedChunk = oldRemote.chunks[0];
-  oldRemote.createdAt = new Date(Date.now() - 31 * 86400000).toISOString();
-  recentRemote.createdAt = new Date().toISOString();
-  if (!recentRemote.chunks.some(chunk => chunk.hash === sharedChunk.hash)) recentRemote.chunks.push(sharedChunk);
-  objects.set("manifests/" + backup.id + ".json", Buffer.from(JSON.stringify(oldRemote)));
-  objects.set("manifests/" + second.id + ".json", Buffer.from(JSON.stringify(recentRemote)));
   const safePlan = await planRemoteIncrementalBackupRetention(env, { retentionDays: 30, maxBackups: 1, now: Date.now() });
   assert.equal(safePlan.policy, "retain-latest-or-within-window");
   assert.deepEqual(safePlan.retainedManifests, [second.id]);
