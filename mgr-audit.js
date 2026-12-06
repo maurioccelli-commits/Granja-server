@@ -15,6 +15,7 @@ export function auditMgrDatabase(db) {
     reconciliation: { playersChecked: 0, balanceMismatches: 0, conversionLedgerNano: "0", allocatedNano: "0", allocationMatches: false },
     withdrawals: [],
     warnings: [],
+    orphanLedgerRows: 0,
     safeToMigrate: false,
   };
   if (integrity !== "ok") report.warnings.push("SQLite no supera integrity_check");
@@ -28,6 +29,8 @@ export function auditMgrDatabase(db) {
     report.reconciliation.playersChecked++;
     if (decimalUnits(row.balance) !== (byPlayer.get(Number(row.id)) || 0n)) report.reconciliation.balanceMismatches++;
   }
+  report.orphanLedgerRows = Number(db.prepare("SELECT COUNT(*) AS n FROM mgr_ledger l LEFT JOIN players p ON p.id=l.player_id WHERE p.id IS NULL").get().n);
+  if (report.orphanLedgerRows) report.warnings.push("Hay asientos contables sin jugador asociado");
   const conversion = db.prepare("SELECT printf('%.9f', COALESCE(SUM(mgr_delta),0)) AS total FROM mgr_ledger WHERE kind='convert'").get();
   const allocated = db.prepare("SELECT printf('%.9f', COALESCE(value,0)) AS total FROM mgr_meta WHERE key='allocated_total'").get();
   const conversionUnits = decimalUnits(conversion?.total);
@@ -47,7 +50,7 @@ export function auditMgrDatabase(db) {
     (SELECT COUNT(*) FROM mgr_daily_conversions WHERE amount IS NULL OR amount<0 OR amount>9223372036.854775807) AS n`).get();
   if (Number(badAmounts.n)) report.warnings.push("Hay importes nulos, negativos o fuera del rango INTEGER int64");
   report.warnings.push("Los importes históricos REAL se cuantizan a 9 decimales para esta auditoría; todavía requieren validación individual antes del backfill");
-  report.safeToMigrate = integrity === "ok" && !report.warnings.some((warning) =>
-    warning.includes("no concilian") || warning.includes("nulos") || warning.includes("Faltan") || warning.includes("no supera"));
+  // La auditoría inicial nunca autoriza por sí sola el backfill: el REAL histórico necesita una segunda validación.
+  report.safeToMigrate = false;
   return report;
 }
