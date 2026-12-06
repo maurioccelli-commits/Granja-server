@@ -27,7 +27,7 @@ function signedRequest(method, key, body, env = process.env) {
   const headers = { host: url.host, "x-amz-content-sha256": payloadHash, "x-amz-date": amzDate };
   if (body) headers["content-type"] = "application/octet-stream";
   const names = Object.keys(headers).sort();
-  const canonicalHeaders = names.map(n => n + ":" + headers[n].trim() + "\n").join("");
+  const canonicalHeaders = names.map(n => n + ":" + headers[n].trim()).join("\n");
   const signedHeaders = names.join(";");
   const canonical = [method, url.pathname, "", canonicalHeaders, signedHeaders, payloadHash].join("\n");
   const scope = date + "/auto/s3/aws4_request";
