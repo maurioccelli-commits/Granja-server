@@ -2145,7 +2145,7 @@ async function mgrSummaryWithOnchain(db, playerId) {
     return { ...summary, onchainMGR: { ok: false, status: "not_connected" } };
   }
   try {
-    const onchainMGR = await getOnchainMGRBalance(wallet.address);
+    const onchainMGR = await getOnchainBalance(wallet.address);
     return { ...summary, onchainMGR };
   } catch (error) {
     console.warn("[MGR Testnet] No se pudo leer el saldo on-chain:", error?.message || error);
@@ -2216,7 +2216,9 @@ export function iniciarCodigos(game, enviar = (c) => tg("sendMessage", {
   return vuelta;
 }
 
-export function createServer(db = openDb(), game = createGame(db), telegram = tg) {
+export function createServer(db = openDb(), game = createGame(db), telegram = tg, options = {}) {
+  const verifyWithdrawal = options.verifyWithdrawal || verifyMGRTestnetWithdrawal;
+  const getOnchainBalance = options.getOnchainBalance || getOnchainMGRBalance;
   const json = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
   const readBody = (req) => new Promise((ok, no) => {
     let s = ""; req.on("data", (c) => { s += c; if (s.length > 1e5) { no(new Error("grande")); req.destroy(); } });
@@ -2892,7 +2894,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           if (!row) return json(res, 404, { error: "Solicitud pendiente no encontrada" });
           const verifyAmount = nanoSchema ? formatMgrUnits(BigInt(row.amount_nano)) : row.amount;
           try {
-            const verification = await verifyMGRTestnetWithdrawal({ txHash: body.txHash, recipientOwner: row.wallet_address, amount: verifyAmount });
+            const verification = await verifyWithdrawal({ txHash: body.txHash, recipientOwner: row.wallet_address, amount: verifyAmount });
             return json(res, 200, verification);
           } catch (error) {
             console.warn("[MGR Testnet] Error verificando retiro:", error?.message || error);
@@ -2924,7 +2926,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             if (!pending) return json(res, 404, { error: "Solicitud pendiente no encontrada" });
             const verifyAmount = nanoSchema ? formatMgrUnits(BigInt(pending.amount_nano)) : pending.amount;
             try {
-              const verification = await verifyMGRTestnetWithdrawal({
+              const verification = await verifyWithdrawal({
                 txHash: body.txHash, recipientOwner: pending.wallet_address, amount: verifyAmount
               });
               if (!verification.ok) return json(res, 409, {
@@ -2948,6 +2950,13 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
               ? getWithdrawalMgrNano(db, rid)
               : parseMgrUnits(String(row.amount)); 
             const withdrawalAmountText = formatMgrUnits(withdrawalAmount);
+            const originalRequest = nanoSchema
+              ? db.prepare("SELECT COUNT(*) AS count,MIN(CAST(mgr_delta_nano AS TEXT)) AS delta FROM mgr_ledger WHERE reference=? AND kind='withdrawal_request'").get(rid)
+              : db.prepare("SELECT COUNT(*) AS count FROM mgr_ledger WHERE reference=? AND kind='withdrawal_request'").get(rid);
+            if (originalRequest.count !== 1 || (nanoSchema && originalRequest.delta !== (-withdrawalAmount).toString())) {
+              db.exec("ROLLBACK");
+              return json(res, 409, { error: "El asiento contable original del retiro no existe, no es único o no coincide; no se cerró la solicitud." });
+            }
             if (body.status === "paid") {
               const duplicate = db.prepare("SELECT id,tx_hash FROM mgr_withdrawals WHERE status='paid' AND tx_hash IS NOT NULL").all()
                 .some((item) => normalizeMGRTransactionHash(item.tx_hash) === normalizedTxHash);
