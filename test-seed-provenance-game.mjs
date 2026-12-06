@@ -54,13 +54,15 @@ try {
     itemType: "harv", itemId: 0, qty: 100, payType: "seed", payId: 0, unitPrice: 25,
   });
   game.estado(7107, "Comprador pago");
-  game.adminDar(7107, { crop: 0, qty: 50, nota: "excluded seed payment" });
+  game.adminDar(7107, { crop: 0, qty: 40, nota: "excluded seed payment" });
   game.mercadoComprar(7107, "Comprador pago", {
     requestId: "prov-market-buy-seed-7107", listingId: harvestOffer.listingId, qty: 2,
   });
   const paidMarketSeller = JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(7106).extra);
-  assert.equal(paidMarketSeller.seedProv[0].eligible, 0);
-  assert.equal(paidMarketSeller.seedProv[0].excluded, 49, "the 2% market fee removes one excluded seed proportionally");
+  assert.ok(Math.abs(paidMarketSeller.seedProv[0].eligible - 9.8) < 1e-8);
+  assert.ok(Math.abs(paidMarketSeller.seedProv[0].excluded - 39.2) < 1e-8,
+    "the 2% market fee is deducted proportionally from mixed eligible/excluded payment");
+  convert(7106, 9);
   assert.throws(() => convert(7106, 1), /gratuitas elegibles/i);
 
   // Existing player records without provenance history fail closed.
