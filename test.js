@@ -215,7 +215,7 @@ try {
   httpDb.prepare("UPDATE players SET mgr_balance=1.25 WHERE id=?").run(99);
 
   // Las cantidades inválidas o superiores al saldo no deben crear solicitudes ni tocar el balance.
-  for (const amount of ["0", "-1", "1.1234567890", "1.250000001", "NaN"]) {
+  for (const amount of ["0", "-1", "1.1234567890", "1.250000001", "NaN", "9".repeat(20000)]) {
     const invalid = await fetch(base + "/api/ton/retirar", {
       method: "POST", headers: userHeaders, body: JSON.stringify({ amount }),
     });
