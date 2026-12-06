@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { verifyTonProof, isWalletTgStateInit } from "./ton-proof.js";
 import { inspectTestnetWallet } from "./ton-testnet.js";
 import { getOnchainMGRBalance } from "./mgr-onchain.js";
+import { verifyMGRTestnetWithdrawal } from "./mgr-withdrawal-verifier.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -2734,6 +2735,20 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           } catch (e) { db.exec("ROLLBACK"); throw e; }
           return json(res, 200, { ok: true, playerId, status, updated });
         }
+        // Verificación de solo lectura: contrasta el hash, el importe y la wallet en TON Testnet.
+        if (req.method === "POST" && url.pathname === "/admin/mgr/verify") {
+          const body = await readBody(req);
+          const rid = String(body.id || "");
+          const row = db.prepare("SELECT id,amount,wallet_address,status FROM mgr_withdrawals WHERE id=? AND status='pending'").get(rid);
+          if (!row) return json(res, 404, { error: "Solicitud pendiente no encontrada" });
+          try {
+            const verification = await verifyMGRTestnetWithdrawal({ txHash: body.txHash, recipientOwner: row.wallet_address, amount: row.amount });
+            return json(res, 200, verification);
+          } catch (error) {
+            console.warn("[MGR Testnet] Error verificando retiro:", error?.message || error);
+            return json(res, 503, { ok: false, status: "verification_unavailable", error: "No se pudo consultar TON Testnet. El retiro sigue pendiente." });
+          }
+        }
         // Cierre atómico e idempotente de retiros: evita doble confirmación o reembolso concurrente.
         if (req.method === "POST" && url.pathname.startsWith("/admin/mgr/")) {
           const body = await readBody(req);
@@ -2741,6 +2756,23 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           if (body.status !== "paid" && body.status !== "rejected") return json(res, 400, { error: "Estado debe ser paid o rejected" });
           if (body.status === "paid" && (typeof body.txHash !== "string" || body.txHash.length < 20 || body.txHash.length > 200)) {
             return json(res, 400, { error: "Hash de transacción inválido" });
+          }
+          // Un retiro solo puede marcarse pagado si la transferencia exacta fue observada en TON Testnet.
+          if (body.status === "paid") {
+            const pending = db.prepare("SELECT amount,wallet_address FROM mgr_withdrawals WHERE id=? AND status='pending'").get(rid);
+            if (!pending) return json(res, 404, { error: "Solicitud pendiente no encontrada" });
+            try {
+              const verification = await verifyMGRTestnetWithdrawal({
+                txHash: body.txHash, recipientOwner: pending.wallet_address, amount: pending.amount
+              });
+              if (!verification.ok) return json(res, 409, {
+                error: "La transferencia no pudo verificarse en TON Testnet. El retiro sigue pendiente.",
+                verification
+              });
+            } catch (error) {
+              console.warn("[MGR Testnet] No se pudo verificar antes del cierre:", error?.message || error);
+              return json(res, 503, { error: "No se pudo consultar TON Testnet. El retiro sigue pendiente." });
+            }
           }
           db.exec("BEGIN IMMEDIATE");
           try {

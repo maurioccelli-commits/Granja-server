@@ -1,0 +1,192 @@
+import { Address, beginCell, Cell, TonClient } from "@ton/ton";
+
+export const MGR_TESTNET_MASTER = "kQB8uhbQsH6bU4L6zuuSZ2oRnfFc2ncbI6SDRfUk3qvmvqpM";
+export const MGR_TESTNET_TREASURY_OWNER = "0:923dbcd80e265df9e458f4f1c16c92413696cb662f1e8695a4c881c29fd9a87b";
+export const MGR_TESTNET_TREASURY_JETTON_WALLET = "0:560d7bd4cf7d5d95bccb61c33a7f3206b30bef2ecfa58fac1d25a44162a2fc40";
+const TESTNET_API = "https://testnet.toncenter.com/api/v2";
+const JETTON_TRANSFER = 0x0f8a7ea5;
+const INTERNAL_TRANSFER = 0x178d4519;
+
+function normalizeHash(value) {
+  const raw = String(value || "").trim();
+  if (/^[0-9a-fA-F]{64}$/.test(raw)) return raw.toLowerCase();
+  try {
+    const bytes = Buffer.from(raw.replace(/-/g, "+").replace(/_/g, "/"), "base64");
+    return bytes.length === 32 ? bytes.toString("hex") : "";
+  } catch {
+    return "";
+  }
+}
+
+function bodyCell(message) {
+  const body = message?.msg_data?.body;
+  if (typeof body !== "string" || !body) return null;
+  try {
+    const cells = Cell.fromBoc(Buffer.from(body, "base64"));
+    return cells[0] || null;
+  } catch {
+    return null;
+  }
+}
+
+function readJettonTransfer(message) {
+  const cell = bodyCell(message);
+  if (!cell) return null;
+  try {
+    const s = cell.beginParse();
+    if (s.loadUint(32) !== JETTON_TRANSFER) return null;
+    s.loadUintBig(64); // query_id
+    const amount = s.loadCoins();
+    const destination = s.loadAddress();
+    s.loadAddress(); // response_destination
+    if (s.loadBit()) s.loadRef(); // custom_payload
+    s.loadCoins(); // forward_ton_amount
+    return { amount, destination };
+  } catch {
+    return null;
+  }
+}
+
+function readInternalTransfer(message) {
+  const cell = bodyCell(message);
+  if (!cell) return null;
+  try {
+    const s = cell.beginParse();
+    if (s.loadUint(32) !== INTERNAL_TRANSFER) return null;
+    s.loadUintBig(64); // query_id
+    const amount = s.loadCoins();
+    const from = s.loadAddress();
+    s.loadAddress(); // response_destination
+    return { amount, from };
+  } catch {
+    return null;
+  }
+}
+
+function sameAddress(left, right) {
+  try { return Address.parse(left).equals(Address.parse(right)); }
+  catch { return false; }
+}
+
+async function getTransactions(address, { fetchImpl, apiKey }) {
+  const url = new URL(TESTNET_API + "/getTransactions");
+  url.searchParams.set("address", address);
+  url.searchParams.set("limit", "100");
+  url.searchParams.set("archival", "true");
+  const response = await fetchImpl(url, {
+    headers: apiKey ? { "X-API-Key": apiKey } : {},
+  });
+  if (!response.ok) throw new Error("TON Center Testnet no respondió correctamente.");
+  const data = await response.json();
+  if (!data?.ok || !Array.isArray(data.result)) throw new Error(data?.error || "Respuesta inválida de TON Center.");
+  return data.result;
+}
+
+/**
+ * Read-only check for a transfer made by the configured MGR Testnet treasury.
+ * Accepts the sender wallet transaction hash shown by Gram Wallet, or the treasury Jetton-wallet transaction hash.
+ * It never signs, broadcasts, changes balances, or marks a withdrawal as paid.
+ */
+export async function verifyMGRTestnetWithdrawal({
+  txHash,
+  recipientOwner,
+  amount,
+  fetchImpl = globalThis.fetch,
+  clientFactory = () => new TonClient({
+    endpoint: TESTNET_API + "/jsonRPC",
+    ...(process.env.TONCENTER_TESTNET_API_KEY ? { apiKey: process.env.TONCENTER_TESTNET_API_KEY } : {}),
+  }),
+} = {}) {
+  const expectedHash = normalizeHash(txHash);
+  if (!expectedHash) return { ok: false, status: "invalid_hash" };
+  let expectedUnits;
+  try {
+    const text = String(amount);
+    if (!/^\d+(?:\.\d{1,9})?$/.test(text)) return { ok: false, status: "invalid_amount" };
+    const [whole, fraction = ""] = text.split(".");
+    expectedUnits = BigInt(whole) * 1_000_000_000n + BigInt(fraction.padEnd(9, "0"));
+  } catch {
+    return { ok: false, status: "invalid_amount" };
+  }
+  if (expectedUnits <= 0n) return { ok: false, status: "invalid_amount" };
+
+  let recipient;
+  try { recipient = Address.parse(recipientOwner); }
+  catch { return { ok: false, status: "invalid_recipient" }; }
+
+  const client = clientFactory();
+  const master = Address.parse(MGR_TESTNET_MASTER);
+  const treasuryOwner = Address.parse(MGR_TESTNET_TREASURY_OWNER);
+  const treasuryJettonWallet = Address.parse(MGR_TESTNET_TREASURY_JETTON_WALLET);
+  const masterArg = { type: "slice", cell: beginCell().storeAddress(recipient).endCell() };
+  const masterResult = await client.runMethod(master, "get_wallet_address", [masterArg]);
+  const recipientJettonWallet = masterResult.stack.readAddress();
+
+  // Gram Wallet suele mostrar el hash de la transacción de la wallet propietaria.
+  // Primero localizamos esa operación y su mensaje hacia la Jetton wallet de tesorería.
+  const ownerTransactions = await getTransactions(treasuryOwner.toRawString(), {
+    fetchImpl, apiKey: process.env.TONCENTER_TESTNET_API_KEY,
+  });
+  const ownerTx = ownerTransactions.find((tx) =>
+    normalizeHash(tx?.transaction_id?.hash) === expectedHash
+  );
+
+  // También aceptamos el hash de la transacción interna de la Jetton wallet.
+  const treasuryTransactions = await getTransactions(treasuryJettonWallet.toRawString(), {
+    fetchImpl, apiKey: process.env.TONCENTER_TESTNET_API_KEY,
+  });
+  let treasuryTx = treasuryTransactions.find((tx) =>
+    normalizeHash(tx?.transaction_id?.hash) === expectedHash
+  );
+  let transferMessage = null;
+  if (ownerTx) {
+    transferMessage = (ownerTx.out_msgs || []).find((message) => {
+      const decoded = readJettonTransfer(message);
+      return decoded && !message.bounced &&
+        sameAddress(message.destination, treasuryJettonWallet.toRawString()) &&
+        sameAddress(decoded.destination.toRawString(), recipient.toRawString()) &&
+        decoded.amount === expectedUnits;
+    }) || null;
+    if (!transferMessage) return { ok: false, status: "transfer_mismatch" };
+    treasuryTx = treasuryTransactions.find((tx) =>
+      normalizeHash(tx?.in_msg?.hash) === normalizeHash(transferMessage.hash)
+    ) || null;
+  }
+  if (!treasuryTx) return { ok: false, status: "transaction_not_found" };
+
+  const transfer = (treasuryTx.out_msgs || []).map((message) => ({
+    message, decoded: readInternalTransfer(message),
+  })).find(({ message, decoded }) =>
+    decoded &&
+    !message.bounced &&
+    sameAddress(message.destination, recipientJettonWallet.toRawString()) &&
+    decoded.amount === expectedUnits &&
+    decoded.from?.equals(treasuryOwner)
+  );
+  if (!transfer) return { ok: false, status: "transfer_mismatch" };
+
+  const recipientTransactions = await getTransactions(recipientJettonWallet.toRawString(), {
+    fetchImpl, apiKey: process.env.TONCENTER_TESTNET_API_KEY,
+  });
+  const inbound = recipientTransactions.find((tx) =>
+    normalizeHash(tx?.in_msg?.hash) === normalizeHash(transfer.message.hash) &&
+    !tx.in_msg?.bounced &&
+    readInternalTransfer(tx.in_msg)?.amount === expectedUnits &&
+    readInternalTransfer(tx.in_msg)?.from?.equals(treasuryOwner) &&
+    tx.description?.aborted === false &&
+    tx.description?.compute_ph?.success === true &&
+    tx.description?.action?.success === true
+  );
+  if (!inbound) return { ok: false, status: "recipient_not_confirmed" };
+
+  return {
+    ok: true,
+    status: "transfer_observed",
+    network: "testnet",
+    transactionHash: expectedHash,
+    amount: String(amount),
+    recipient: recipient.toRawString(),
+    recipientJettonWallet: recipientJettonWallet.toRawString(),
+    treasuryJettonWallet: treasuryJettonWallet.toRawString(),
+  };
+}
