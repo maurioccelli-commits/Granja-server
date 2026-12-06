@@ -4,7 +4,7 @@
 import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { parseMgrUnits, formatMgrUnits, SQLITE_INT64_MAX, SQLITE_INT64_MIN } from "../mgr-amounts.js";
+import { parseMgrUnits, SQLITE_INT64_MAX, SQLITE_INT64_MIN } from "../mgr-amounts.js";
 
 const MAX_EXACT_LEGACY_NANO = 4_503_599_627_370_495n;
 const REQUIRED = ["players", "mgr_ledger", "mgr_withdrawals", "mgr_daily_conversions", "mgr_meta"];
@@ -47,7 +47,6 @@ function readAmounts(db, table, column, { signed = false, positive = false } = {
 function assertEqual(actual, expected, message) {
   if (actual !== expected) throw new Error(`${message}: ${actual} != ${expected}`);
 }
-function sum(values) { return values.reduce((a, b) => a + b, 0n); }
 function allBigInts(db, sql) { const statement = db.prepare(sql); statement.setReadBigInts(true); return statement.all(); }
 
 function validateWithdrawalLedgerLegacy(db) {
