@@ -205,3 +205,49 @@ export async function cacheRemoteIncrementalBackupManifests(storeDir, env = proc
   }
   return { discovered: ids.length, cached: cached.length, failed };
 }
+
+// Calcula la retención remota sin borrar nada. El plan solo propone eliminar
+// manifiestos vencidos y bloques que no estén referenciados por ningún manifiesto retenido.
+export async function planRemoteIncrementalBackupRetention(env = process.env, options = {}) {
+  const retentionDays = Number.isSafeInteger(options.retentionDays) && options.retentionDays > 0 ? options.retentionDays : 30;
+  const maxBackups = Number.isSafeInteger(options.maxBackups) && options.maxBackups > 0 ? options.maxBackups : 120;
+  const now = Number.isFinite(options.now) ? options.now : Date.now();
+  const ids = await listRemoteIncrementalBackupIds(env);
+  const manifests = [];
+  for (const id of ids) {
+    const bytes = await get("manifests/" + id + ".json", env);
+    const manifest = JSON.parse(bytes.toString("utf8"));
+    if (manifest.version !== 1 || manifest.id !== id || !Array.isArray(manifest.chunks) ||
+        !Number.isSafeInteger(manifest.size) || manifest.size < 0 ||
+        !/^[a-f0-9]{64}$/.test(manifest.sha256) || !Number.isFinite(Date.parse(manifest.createdAt))) {
+      throw new Error("Manifiesto remoto inválido: " + id);
+    }
+    for (const chunk of manifest.chunks) {
+      if (!/^[a-f0-9]{64}$/.test(chunk.hash) || !Number.isSafeInteger(chunk.size) || chunk.size < 0) {
+        throw new Error("Referencia de bloque inválida: " + id);
+      }
+    }
+    manifests.push(manifest);
+  }
+  manifests.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
+  const cutoff = now - retentionDays * 86400000;
+  const keep = manifests.filter((m, index) => Date.parse(m.createdAt) >= cutoff && index < maxBackups);
+  const keepIds = new Set(keep.map(m => m.id));
+  const retainedObjects = new Set(keep.flatMap(m => m.chunks.map(chunk => chunk.hash)));
+  const removed = manifests.filter(m => !keepIds.has(m.id));
+  const removableObjects = new Set();
+  for (const manifest of removed) {
+    for (const chunk of manifest.chunks) if (!retainedObjects.has(chunk.hash)) removableObjects.add(chunk.hash);
+  }
+  return {
+    dryRun: true,
+    retentionDays,
+    maxBackups,
+    discovered: manifests.length,
+    retainedManifests: keep.map(m => m.id),
+    removableManifests: removed.map(m => m.id),
+    retainedObjectCount: retainedObjects.size,
+    removableObjectHashes: [...removableObjects].sort(),
+    deletionPerformed: false
+  };
+}
