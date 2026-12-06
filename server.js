@@ -2693,8 +2693,9 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           if (backupOperationRunning) return json(res, 409, { error: "Ya hay otra operación de backup en curso" });
           if (!r2Configuration().configured) return json(res, 503, { error: "Cloudflare R2 no está configurado" });
           backupOperationRunning = true;
-          const trialDir = fs.mkdtempSync(path.join(os.tmpdir(), "mgr-r2-recovery-"));
+          let trialDir;
           try {
+            trialDir = fs.mkdtempSync(path.join(os.tmpdir(), "mgr-r2-recovery-"));
             const ids = await listRemoteIncrementalBackupIds(process.env);
             if (!ids.length) return json(res, 404, { error: "R2 no contiene copias remotas para probar" });
             const sourceId = ids[ids.length - 1];
@@ -2722,7 +2723,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             console.error("Prueba de recuperación R2:", e.message);
             return json(res, 502, { error: "Falló la recuperación temporal desde R2; no se modificaron la base activa, los backups locales ni los objetos remotos" });
           } finally {
-            try { fs.rmSync(trialDir, { recursive: true, force: true }); } catch (e) { console.error("Limpieza de prueba R2:", e.message); }
+            if (trialDir) { try { fs.rmSync(trialDir, { recursive: true, force: true }); } catch (e) { console.error("Limpieza de prueba R2:", e.message); } }
             backupOperationRunning = false;
           }
         }
