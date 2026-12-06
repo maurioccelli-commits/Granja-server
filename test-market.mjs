@@ -157,7 +157,7 @@ try {
     expGame.mercadoEstado(601);
     assert.equal(expGame.estado(601).seeds[0], initial, "la oferta vencida devuelve la reserva");
     const expiredExtra = JSON.parse(expireDb.prepare("SELECT extra FROM players WHERE id=601").get().extra);
-    assert.equal(expiredExtra.mgrLocked[0] || 0, 0, "la devolución de una oferta vencida conserva la elegibilidad original");
+    assert.equal(expiredExtra.mgrLocked?.[0] || 0, 0, "la devolución de una oferta vencida conserva la elegibilidad original");
     assert.equal(expireDb.prepare("SELECT status FROM market_listings WHERE id=?").get(expOffer.listingId).status, "expired");
   } finally { expireDb.close(); }
 
