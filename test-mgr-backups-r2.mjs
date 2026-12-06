@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { createIncrementalBackup } from "./mgr-backups.js";
-import { r2Configuration, buildR2CanonicalRequest, syncIncrementalBackupToR2, syncAllIncrementalBackupsToR2, hydrateIncrementalBackupFromR2 } from "./mgr-backups-r2.js";
+import { r2Configuration, buildR2CanonicalRequest, syncIncrementalBackupToR2, syncAllIncrementalBackupsToR2, hydrateIncrementalBackupFromR2, cacheRemoteIncrementalBackupManifests } from "./mgr-backups-r2.js";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "mgr-r2-test-"));
 const store = path.join(root, "backups");
@@ -33,8 +33,13 @@ try {
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ].join("\n"));
   globalThis.fetch = async (url, options) => {
-    const key = new URL(url).pathname.split("/").slice(2).join("/");
+    const parsed = new URL(url);
+    const key = parsed.pathname.split("/").slice(2).join("/");
     calls.push({ method: options.method, key, authorization: options.headers.authorization });
+    if (options.method === "GET" && parsed.searchParams.get("list-type") === "2") {
+      const keys = [...objects.keys()].filter(k => k.startsWith("manifests/")).map(k => "<Key>" + k + "</Key>").join("");
+      return new Response("<ListBucketResult>" + keys + "<IsTruncated>false</IsTruncated></ListBucketResult>", { status: 200 });
+    }
     if (options.method === "HEAD") return new Response(null, { status: objects.has(key) ? 200 : 404 });
     if (options.method === "PUT") { objects.set(key, Buffer.from(options.body)); return new Response(null, { status: 200 }); }
     if (options.method === "GET") return objects.has(key) ? new Response(objects.get(key), { status: 200 }) : new Response(null, { status: 404 });
@@ -58,7 +63,19 @@ try {
   assert.equal(all.backups, 2);
   assert.ok(objects.has("manifests/" + backup.id + ".json"));
   assert.ok(objects.has("manifests/" + second.id + ".json"));
-  console.log("OK: firma SigV4, sincronización/reintento de todos los manifiestos, deduplicación y recuperación remota");
+  const recoveredStore = path.join(root, "recovered-backups");
+  const catalog = await cacheRemoteIncrementalBackupManifests(recoveredStore, env);
+  assert.equal(catalog.discovered, 2);
+  assert.equal(catalog.cached, 2);
+  const recovered = await hydrateIncrementalBackupFromR2(recoveredStore, backup.id, env);
+  assert.equal(recovered.id, backup.id);
+  const restoredPath = path.join(root, "restored.sqlite");
+  const { materializeIncrementalBackup } = await import("./mgr-backups.js");
+  materializeIncrementalBackup(recoveredStore, backup.id, restoredPath);
+  const restoredDb = new DatabaseSync(restoredPath, { readOnly: true });
+  assert.equal(restoredDb.prepare("SELECT value FROM sample").get().value, "r2-backup-test");
+  restoredDb.close();
+  console.log("OK: firma SigV4, sincronización, catálogo remoto y recuperación completa tras pérdida del volumen local");
 } finally {
   globalThis.fetch = originalFetch;
   db.close();
