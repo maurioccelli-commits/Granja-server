@@ -24,28 +24,64 @@ const body = beginCell()
   .toBoc()
   .toString("base64");
 
-const outbound = {
-  hash: messageHash,
-  source: MGR_TESTNET_TREASURY_JETTON_WALLET,
-  destination: recipientJettonWallet,
+const internalBody = beginCell()
+  .storeUint(0x178d4519, 32)
+  .storeUint(7, 64)
+  .storeCoins(amountUnits)
+  .storeAddress(Address.parse(MGR_TESTNET_TREASURY_OWNER))
+  .storeAddress(Address.parse(MGR_TESTNET_TREASURY_OWNER))
+  .storeCoins(0)
+  .storeBit(0)
+  .endCell()
+  .toBoc()
+  .toString("base64");
+const ownerTransferBody = beginCell()
+  .storeUint(0x0f8a7ea5, 32)
+  .storeUint(7, 64)
+  .storeCoins(amountUnits)
+  .storeAddress(Address.parse(recipientOwner))
+  .storeAddress(Address.parse(MGR_TESTNET_TREASURY_OWNER))
+  .storeBit(0)
+  .storeCoins(0)
+  .storeBit(0)
+  .endCell()
+  .toBoc()
+  .toString("base64");
+
+const ownerOut = {
+  hash: "ee".repeat(32),
+  source: MGR_TESTNET_TREASURY_OWNER,
+  destination: MGR_TESTNET_TREASURY_JETTON_WALLET,
   bounced: false,
-  msg_data: { "@type": "msg.dataRaw", body },
+  msg_data: { "@type": "msg.dataRaw", body: ownerTransferBody },
 };
 const treasuryTx = {
+  transaction_id: { hash: "ab".repeat(32) },
+  in_msg: { hash: ownerOut.hash },
+  out_msgs: [{
+    hash: messageHash,
+    source: MGR_TESTNET_TREASURY_JETTON_WALLET,
+    destination: recipientJettonWallet,
+    bounced: false,
+    msg_data: { "@type": "msg.dataRaw", body: internalBody },
+  }],
+};
+const ownerTx = {
   transaction_id: { hash: txHash },
-  out_msgs: [outbound],
+  out_msgs: [ownerOut],
 };
 const recipientTx = {
   transaction_id: { hash: "ef".repeat(32) },
-  in_msg: { ...outbound, source: MGR_TESTNET_TREASURY_JETTON_WALLET },
+  in_msg: { ...treasuryTx.out_msgs[0], source: MGR_TESTNET_TREASURY_JETTON_WALLET },
 };
-
 let recipientSeen = true;
 const fetchImpl = async (url) => {
   const address = new URL(url).searchParams.get("address");
-  const result = address === Address.parse(MGR_TESTNET_TREASURY_JETTON_WALLET).toRawString()
-    ? [treasuryTx]
-    : recipientSeen ? [recipientTx] : [];
+  const result = address === Address.parse(MGR_TESTNET_TREASURY_OWNER).toRawString()
+    ? [ownerTx]
+    : address === Address.parse(MGR_TESTNET_TREASURY_JETTON_WALLET).toRawString()
+      ? [treasuryTx]
+      : recipientSeen ? [recipientTx] : [];
   return { ok: true, json: async () => ({ ok: true, result }) };
 };
 const clientFactory = () => ({
