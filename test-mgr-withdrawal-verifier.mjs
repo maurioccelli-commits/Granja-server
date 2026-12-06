@@ -194,6 +194,8 @@ assert.equal(ownerSideReuse.reason, "hash_belongs_to_recipient_owner_transaction
 // The treasury Jetton-wallet transaction hash is also accepted.
 assert.equal((await verifyMGRTestnetWithdrawal({ ...args, txHash })).status, "transfer_observed");
 assert.equal((await verifyMGRTestnetWithdrawal({ ...args, txHash: "ab".repeat(32) })).status, "transfer_observed");
+const txHashBase64 = Buffer.from(txHash, "hex").toString("base64");
+assert.equal((await verifyMGRTestnetWithdrawal({ ...args, txHash: txHashBase64 })).status, "transfer_observed");
 
 // A bounced outgoing transfer must never be accepted.
 treasuryTx = structuredClone(originalTreasuryTx);
