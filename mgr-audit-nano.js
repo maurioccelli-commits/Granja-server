@@ -81,13 +81,13 @@ export function auditNanoMgrDatabase(db, report) {
     const playerId = Number(row.player_id);
     ledgerByPlayer.set(playerId, (ledgerByPlayer.get(playerId) ?? 0n) + delta);
     if (row.kind === "convert") {
+      asNano(delta, "asiento convert", { signed: false, positive: true });
       convMap.set(playerId, (convMap.get(playerId) ?? 0n) + delta);
       conversionTotal += delta;
     }
   }
   for (const [id, amount] of ledgerByPlayer) ledgerByPlayer.set(id, amount);
-  for (const [id, amount] of convMap) convMap.set(id, asNano(amount, "conversiones ledger", { signed: false }));
-  conversionTotal = asNano(conversionTotal, "total conversiones", { signed: false });
+  if (conversionTotal > SQLITE_INT64_MAX) report.warnings.push("El total de conversiones excede int64");
   for (const row of playersStmt.all()) {
     report.reconciliation.playersChecked++;
     const balance = asNano(row.amount, "saldo jugador", { signed: false });
@@ -106,8 +106,7 @@ export function auditNanoMgrDatabase(db, report) {
     dailyMap.set(playerId, (dailyMap.get(playerId) ?? 0n) + amount);
     dailyTotal += amount;
   }
-  for (const [id, amount] of dailyMap) dailyMap.set(id, asNano(amount, "total conversiones diarias", { signed: false }));
-  dailyTotal = asNano(dailyTotal, "total conversiones diarias", { signed: false });
+  if (dailyTotal > SQLITE_INT64_MAX) report.warnings.push("El total de conversiones diarias excede int64");
   for (const id of new Set([...convMap.keys(), ...dailyMap.keys()])) {
     if ((convMap.get(id) ?? 0n) !== (dailyMap.get(id) ?? 0n)) report.reconciliation.dailyConversionMismatches++;
   }
