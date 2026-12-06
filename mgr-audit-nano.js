@@ -85,7 +85,9 @@ export function auditNanoMgrDatabase(db, report) {
     ["mgr_daily_conversions", "amount_nano", "nonnegative"],
   ];
   for (const [table, col, rule] of invalid) {
-    const rows = db.prepare('SELECT "' + col + '" AS amount FROM "' + table + '"').all();
+    const stmt = db.prepare(`SELECT "${col}" AS amount FROM "${table}"`);
+    stmt.setReadBigInts(true);
+    const rows = stmt.all();
     let bad = 0;
     for (const row of rows) {
       try { asNano(row.amount, table + "." + col, { signed: rule === "signed", positive: rule === "positive" }); }
