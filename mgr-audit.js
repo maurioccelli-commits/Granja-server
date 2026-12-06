@@ -82,8 +82,18 @@ export function auditMgrDatabase(db) {
   if (missing.length || integrity !== "ok") return report;
 
   const players = db.prepare("SELECT id, printf('%.9f', COALESCE(mgr_balance,0)) AS balance FROM players ORDER BY id").all();
-  const ledger = db.prepare("SELECT player_id, printf('%.9f', COALESCE(SUM(mgr_delta),0)) AS balance FROM mgr_ledger GROUP BY player_id").all();
-  const byPlayer = new Map(ledger.map((row) => [Number(row.player_id), decimalUnits(row.balance)]));
+  const ledgerRows = db.prepare("SELECT player_id, kind, printf('%.9f', mgr_delta) AS delta FROM mgr_ledger ORDER BY id").all();
+  const byPlayer = new Map(), conversionMap = new Map();
+  let conversionTotal = 0n;
+  for (const row of ledgerRows) {
+    const playerId = Number(row.player_id), delta = decimalUnits(row.delta);
+    byPlayer.set(playerId, (byPlayer.get(playerId) || 0n) + delta);
+    if (row.kind === "convert") {
+      if (delta <= 0n) report.warnings.push("Hay un asiento convert no positivo");
+      conversionMap.set(playerId, (conversionMap.get(playerId) || 0n) + delta);
+      conversionTotal += delta;
+    }
+  }
   for (const row of players) {
     report.reconciliation.playersChecked++;
     if (decimalUnits(row.balance) !== (byPlayer.get(Number(row.id)) || 0n)) report.reconciliation.balanceMismatches++;
@@ -92,16 +102,19 @@ export function auditMgrDatabase(db) {
   if (report.orphanLedgerRows) report.warnings.push("Hay asientos contables sin jugador asociado");
 
   // Compara conversiones del ledger con el acumulado diario por jugador, no solo el total global.
-  const conversionsByPlayer = db.prepare("SELECT player_id, printf('%.9f', COALESCE(SUM(mgr_delta),0)) AS amount FROM mgr_ledger WHERE kind='convert' GROUP BY player_id").all();
-  const dailyByPlayer = db.prepare("SELECT player_id, printf('%.9f', COALESCE(SUM(amount),0)) AS amount FROM mgr_daily_conversions GROUP BY player_id").all();
-  const dailyMap = new Map(dailyByPlayer.map((row) => [Number(row.player_id), decimalUnits(row.amount)]));
-  const conversionMap = new Map(conversionsByPlayer.map((row) => [Number(row.player_id), decimalUnits(row.amount)]));
+  const dailyRows = db.prepare("SELECT player_id, printf('%.9f', amount) AS amount FROM mgr_daily_conversions ORDER BY player_id, day").all();
+  const dailyMap = new Map();
+  let dailyTotal = 0n;
+  for (const row of dailyRows) {
+    const playerId = Number(row.player_id), amount = decimalUnits(row.amount);
+    dailyMap.set(playerId, (dailyMap.get(playerId) || 0n) + amount);
+    dailyTotal += amount;
+  }
   const conversionPlayers = new Set([...dailyMap.keys(), ...conversionMap.keys()]);
   for (const playerId of conversionPlayers) {
     if ((dailyMap.get(playerId) || 0n) !== (conversionMap.get(playerId) || 0n)) report.reconciliation.dailyConversionMismatches++;
   }
-  const dailyTotal = db.prepare("SELECT printf('%.9f', COALESCE(SUM(amount),0)) AS total FROM mgr_daily_conversions").get();
-  report.reconciliation.dailyConversionNano = decimalUnits(dailyTotal?.total).toString();
+  report.reconciliation.dailyConversionNano = dailyTotal.toString();
   if (report.reconciliation.dailyConversionMismatches) report.warnings.push("Las conversiones diarias no concilian con los asientos convert por jugador");
 
   // Señala individualmente los REAL que cambian al expresarlos con nueve decimales.
@@ -121,9 +134,8 @@ export function auditMgrDatabase(db) {
   report.precisionReview.push({ table: "mgr_meta", column: "allocated_total", rowsChecked: Number(metaPrecision.total), offNanoGrid: Number(metaPrecision.offNanoGrid || 0) });
   if (report.precisionReview.some((item) => item.offNanoGrid > 0)) report.warnings.push("Hay importes REAL que cambian al cuantizarlos a 9 decimales; requieren revisión individual");
 
-  const conversion = db.prepare("SELECT printf('%.9f', COALESCE(SUM(mgr_delta),0)) AS total FROM mgr_ledger WHERE kind='convert'").get();
   const allocated = db.prepare("SELECT printf('%.9f', COALESCE(value,0)) AS total FROM mgr_meta WHERE key='allocated_total'").get();
-  const conversionUnits = decimalUnits(conversion?.total);
+  const conversionUnits = conversionTotal;
   const allocatedUnits = decimalUnits(allocated?.total);
   report.reconciliation.conversionLedgerNano = conversionUnits.toString();
   report.reconciliation.allocatedNano = allocatedUnits.toString();
@@ -133,8 +145,16 @@ export function auditMgrDatabase(db) {
 
   report.withdrawalMismatches = auditLegacyWithdrawalLedger(db);
   if (report.withdrawalMismatches.length) report.warnings.push("Hay retiros que no concilian individualmente con sus asientos de ledger");
-  report.withdrawals = db.prepare("SELECT status, COUNT(*) AS count, printf('%.9f', COALESCE(SUM(amount),0)) AS amount FROM mgr_withdrawals GROUP BY status ORDER BY status").all()
-    .map((row) => ({ status: String(row.status), count: Number(row.count), amount: String(row.amount) }));
+  const withdrawalRows = db.prepare("SELECT status, printf('%.9f', amount) AS amount FROM mgr_withdrawals ORDER BY status").all();
+  const withdrawalTotals = new Map();
+  for (const row of withdrawalRows) {
+    const status = String(row.status), entry = withdrawalTotals.get(status) || { count: 0, amount: 0n };
+    entry.count++;
+    entry.amount += decimalUnits(row.amount);
+    withdrawalTotals.set(status, entry);
+  }
+  report.withdrawals = [...withdrawalTotals.entries()].sort(([a], [b]) => a.localeCompare(b))
+    .map(([status, entry]) => ({ status, count: entry.count, amount: String(entry.amount) }));
   const badAmounts = db.prepare(`SELECT
     (SELECT COUNT(*) FROM players WHERE mgr_balance IS NULL OR mgr_balance<0 OR mgr_balance>9223372036.854775807) +
     (SELECT COUNT(*) FROM mgr_ledger WHERE mgr_delta IS NULL OR mgr_delta>9223372036.854775807 OR mgr_delta< -9223372036.854775808) +
