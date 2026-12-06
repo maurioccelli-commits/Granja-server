@@ -2725,6 +2725,26 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
               const has = (name) => names.includes(name);
               const count = (name) => has(name) ? Number(source.prepare('SELECT COUNT(*) AS n FROM "' + name.replace(/"/g, '""') + '"').get().n) : null;
               const grouped = (sql) => { try { return source.prepare(sql).all(); } catch { return []; } };
+              // Los agregados nano se calculan con BigInt en JavaScript: SUM(INTEGER)
+              // puede desbordar int64 aunque cada fila individual sea válida.
+              const sumNano = (table, column, groupColumn = null) => {
+                const select = groupColumn ? `"${groupColumn}", "${column}"` : `"${column}"`;
+                const order = groupColumn ? `"${groupColumn}", rowid` : "rowid";
+                const stmt = source.prepare(`SELECT ${select} FROM "${table}" ORDER BY ${order}`);
+                stmt.setReadBigInts(true);
+                const rows = stmt.all();
+                if (!groupColumn) return rows.reduce((total, row) => total + row[column], 0n).toString();
+                const totals = new Map();
+                for (const row of rows) {
+                  const key = String(row[groupColumn]);
+                  const entry = totals.get(key) || { count: 0, amount: 0n };
+                  entry.count++;
+                  entry.amount += row[column];
+                  totals.set(key, entry);
+                }
+                return [...totals.entries()].sort(([a], [b]) => a.localeCompare(b))
+                  .map(([status, entry]) => ({ status, count: entry.count, amountNano: entry.amount.toString() }));
+              };
               const tables = Object.fromEntries(names.map(name => [name, count(name)]));
               const mgrWallets = has("mgr_wallets") ? {
                 total: count("mgr_wallets"),
@@ -2734,11 +2754,13 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
               } : null;
               const nanoSchema = Number(source.prepare("PRAGMA user_version").get().user_version) === 1;
               const ledger = has("mgr_ledger") ? source.prepare("SELECT COUNT(*) AS rows, COALESCE(SUM(mgr_delta),0) AS mgrDelta, COALESCE(SUM(seeds_delta),0) AS seedsDelta FROM mgr_ledger").get() : null;
-              const ledgerNano = nanoSchema && has("mgr_ledger") ? source.prepare("SELECT COUNT(*) AS rows, CAST(COALESCE(SUM(mgr_delta_nano),0) AS TEXT) AS mgrDeltaNano FROM mgr_ledger").get() : null;
+              const ledgerNano = nanoSchema && has("mgr_ledger")
+                ? { rows: count("mgr_ledger"), mgrDeltaNano: sumNano("mgr_ledger", "mgr_delta_nano") }
+                : null;
               const meta = has("mgr_meta") ? grouped("SELECT key,value FROM mgr_meta ORDER BY key") : [];
               const metaNano = nanoSchema && has("mgr_meta_nano") ? grouped("SELECT key,value FROM mgr_meta_nano ORDER BY key") : [];
               const withdrawals = nanoSchema && has("mgr_withdrawals")
-                ? grouped("SELECT status, COUNT(*) AS count, CAST(COALESCE(SUM(amount_nano),0) AS TEXT) AS amountNano FROM mgr_withdrawals GROUP BY status ORDER BY status")
+                ? sumNano("mgr_withdrawals", "amount_nano", "status")
                 : has("mgr_withdrawals") ? grouped("SELECT status, COUNT(*) AS count, COALESCE(SUM(amount),0) AS amount FROM mgr_withdrawals GROUP BY status ORDER BY status") : [];
               return {
                 integrity, tables,
