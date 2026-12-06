@@ -13,7 +13,7 @@ try {
     INSERT INTO players VALUES(1, 1.25), (2, 0.5);
     INSERT INTO mgr_ledger VALUES(1,1,'convert',1.25), (2,2,'convert',0.5);
     INSERT INTO mgr_withdrawals VALUES('w1','pending',0.25);
-    INSERT INTO mgr_daily_conversions VALUES(1,1,1.25);
+    INSERT INTO mgr_daily_conversions VALUES(1,1,1.25), (2,1,0.5);
     INSERT INTO mgr_meta VALUES('allocated_total',1.75);
   `);
   const ok = auditMgrDatabase(db);
@@ -23,6 +23,9 @@ try {
   assert.equal(ok.reconciliation.playersChecked, 2);
   assert.equal(ok.reconciliation.balanceMismatches, 0);
   assert.equal(ok.reconciliation.allocationMatches, true);
+  assert.equal(ok.reconciliation.dailyConversionMismatches, 0);
+  assert.equal(ok.reconciliation.dailyConversionNano, "1750000000");
+  assert.equal(ok.precisionReview.find((x) => x.table === "mgr_withdrawals").offNanoGrid, 0);
   assert.equal(ok.withdrawals[0].status, "pending");
   assert.equal(ok.safeToMigrate, false, "la auditoría preliminar nunca autoriza el backfill");
   db.prepare("UPDATE players SET mgr_balance=9 WHERE id=2").run();
@@ -34,5 +37,13 @@ try {
   const allocation = auditMgrDatabase(db);
   assert.equal(allocation.reconciliation.allocationMatches, false);
   assert.ok(allocation.warnings.some((x) => x.includes("allocated_total")));
+  db.prepare("UPDATE mgr_meta SET value=1.75 WHERE key='allocated_total'").run();
+  db.prepare("UPDATE mgr_daily_conversions SET amount=0.4 WHERE player_id=2").run();
+  const dailyMismatch = auditMgrDatabase(db);
+  assert.equal(dailyMismatch.reconciliation.dailyConversionMismatches, 1);
+  db.prepare("INSERT INTO mgr_withdrawals VALUES('w2','rejected',0.1234567891)").run();
+  const precision = auditMgrDatabase(db);
+  assert.equal(precision.precisionReview.find((x) => x.table === "mgr_withdrawals").offNanoGrid, 1);
+  assert.ok(precision.warnings.some((x) => x.includes("cuantizarlos")));
 } finally { db.close(); }
 console.log("OK: auditoría MGR de solo lectura detecta desajustes y nunca autoriza el backfill.");
