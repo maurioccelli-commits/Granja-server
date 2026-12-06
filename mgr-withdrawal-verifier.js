@@ -275,7 +275,7 @@ export async function verifyMGRTestnetWithdrawal({
           sameAddress(decoded.destination.toRawString(), recipient.toRawString()) &&
           decoded.amount === expectedUnits;
       }) || null;
-      if (!transferMessage) return { ok: false, status: "transfer_mismatch" };
+      if (!transferMessage) return { ok: false, status: "transfer_mismatch", reason: "hash_belongs_to_different_treasury_transfer" };
       let indexedTreasury = [];
       try {
         indexedTreasury = await findV3TransactionsByHash(transferMessage.hash, apiOptions);
