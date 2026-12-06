@@ -7,6 +7,7 @@ const devSecret = "nano-http-test-secret-0123456789";
 const adminSecret = "nano-http-admin-secret-0123456789";
 let verification = { ok: false, status: "not_found" };
 let verificationCalls = 0;
+let verificationBarrier = null;
 let server;
 
 try {
@@ -30,7 +31,7 @@ try {
   CFG.mgrAdminSecret = adminSecret;
 
   server = createServer(db, game, async () => ({ ok: true }), {
-    verifyWithdrawal: async (args) => { verificationCalls++; return verification; },
+    verifyWithdrawal: async (args) => { verificationCalls++; if (verificationBarrier) await verificationBarrier.arrive(); return verification; },
     getOnchainBalance: async () => ({ ok: true, balance: "0" }),
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -88,6 +89,57 @@ try {
   assert.equal(db.prepare("SELECT kind,tx_hash FROM mgr_ledger WHERE reference=?").get(paidId).kind, "withdrawal_paid");
   assert.equal(verificationCalls, 2);
 
+  // Two administrators racing to close the same pending withdrawal: only one may win.
+  result = await post("/api/ton/retirar", { amount: "0.75" });
+  assert.equal(result.status, 200);
+  pending = db.prepare("SELECT id FROM mgr_withdrawals WHERE player_id=? AND status='pending'").get(playerId);
+  const raceSameId = pending.id;
+  verification = { ok: true, status: "verified" };
+  let releaseSame;
+  let arrivalsSame = 0;
+  let signalSame;
+  const bothSame = new Promise((resolve) => { signalSame = resolve; });
+  const gateSame = new Promise((resolve) => { releaseSame = resolve; });
+  verificationBarrier = { arrive: async () => { arrivalsSame++; if (arrivalsSame === 2) signalSame(); await gateSame; } };
+  const sameRace = await Promise.all([
+    post(`/admin/mgr/${raceSameId}`, { status: "paid", txHash: "b".repeat(64) }, adminHeaders),
+    post(`/admin/mgr/${raceSameId}`, { status: "paid", txHash: "b".repeat(64) }, adminHeaders),
+  ].map((p) => p));
+  await bothSame;
+  releaseSame();
+  const sameResults = await Promise.all(sameRace);
+  verificationBarrier = null;
+  assert.deepEqual(sameResults.map((x) => x.status).sort(), [200, 404]);
+  assert.equal(withdrawal(raceSameId).status, "paid");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM mgr_ledger WHERE reference=? AND kind='withdrawal_paid'").get(raceSameId).n, 1);
+
+  // Two different withdrawals racing with the same fresh chain hash: only one may be paid.
+  await post("/api/ton/retirar", { amount: "0.4" });
+  await post("/api/ton/retirar", { amount: "0.4" });
+  const raceRows = db.prepare("SELECT id FROM mgr_withdrawals WHERE player_id=? AND status='pending' ORDER BY created,id").all(playerId);
+  const raceA = raceRows[raceRows.length - 2].id;
+  const raceB = raceRows[raceRows.length - 1].id;
+  let releaseHash;
+  let arrivalsHash = 0;
+  let signalHash;
+  const bothHash = new Promise((resolve) => { signalHash = resolve; });
+  const gateHash = new Promise((resolve) => { releaseHash = resolve; });
+  verificationBarrier = { arrive: async () => { arrivalsHash++; if (arrivalsHash === 2) signalHash(); await gateHash; } };
+  const hashRequests = Promise.all([
+    post(`/admin/mgr/${raceA}`, { status: "paid", txHash: "c".repeat(64) }, adminHeaders),
+    post(`/admin/mgr/${raceB}`, { status: "paid", txHash: "c".repeat(64) }, adminHeaders),
+  ]);
+  await bothHash;
+  releaseHash();
+  const hashResults = await hashRequests;
+  verificationBarrier = null;
+  assert.deepEqual(hashResults.map((x) => x.status).sort(), [200, 409]);
+  const hashStatuses = [withdrawal(raceA).status, withdrawal(raceB).status].sort();
+  assert.deepEqual(hashStatuses, ["paid", "pending"]);
+  const pendingRace = withdrawal(raceA).status === "pending" ? raceA : raceB;
+  result = await post(`/admin/mgr/${pendingRace}`, { status: "rejected" }, adminHeaders);
+  assert.equal(result.status, 200);
+
   result = await post("/api/ton/retirar", { amount: "1" });
   assert.equal(result.status, 200);
   pending = db.prepare("SELECT id FROM mgr_withdrawals WHERE player_id=? AND status='pending'").get(playerId);
@@ -110,7 +162,7 @@ try {
   assert.equal(balance(), beforeBrokenClose);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM mgr_ledger WHERE reference=? AND kind='withdrawal_refund'").get(`refund_${brokenId}`).n, 0);
 
-  console.log("OK: HTTP nano-MGR withdrawal lifecycle, exact debit, pending list, rejection/refund once, verification gate, paid ledger, hash reuse, and atomic rejection on ledger mismatch.");
+  console.log("OK: HTTP nano-MGR withdrawal lifecycle, exact debit, refund once, verification gate, same-withdrawal race, cross-withdrawal hash race, paid ledger, hash reuse, and atomic rejection on ledger mismatch.");
 } finally {
   if (server) { server.closeAllConnections?.(); await new Promise((resolve) => server.close(resolve)); }
   db.close();
