@@ -3,7 +3,7 @@ name: Tests # validate exact nano-MGR migration and isolated upload
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main, mgr-jetton-development, mgr-withdrawal-hardening, mgr-testnet-chain-verification, mgr-fixed-supply-jetton, mgr-tonconnect-restore-testnet-wallet, mgr-gramwallet-tonproof-final, mgr-testnet-integrated, mgr-migration-dryrun, desarrollo/mgr-seguridad-integrada]
+    branches: [main, mgr-jetton-development, mgr-withdrawal-hardening, mgr-testnet-chain-verification, mgr-fixed-supply-jetton, mgr-tonconnect-restore-testnet-wallet, mgr-gramwallet-tonproof-final, mgr-testnet-integrated, mgr-nano-accounting, mgr-migration-dryrun, desarrollo/mgr-seguridad-integrada]
   push:
     branches: [mgr-jetton-development, mgr-withdrawal-hardening, mgr-ton-proof-valid-test, mgr-testnet-chain-verification, mgr-fixed-supply-jetton, mgr-gramwallet-tonproof-final, mgr-testnet-integrated, mgr-migration-dryrun, desarrollo/mgr-seguridad-integrada, feature/mgr-testnet-readonly-balance, feature/mgr-testnet-withdrawal-verification, test/mgr-withdrawal-negative-cases, test/mgr-withdrawal-pagination, test/mgr-verifier-history-limit, test/mgr-history-limit-admin-message]
 
