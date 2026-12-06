@@ -31,6 +31,7 @@ function fixture({ mismatch = false } = {}) {
     assert.equal(db.prepare("SELECT mgr_balance_nano FROM players WHERE id=7").get().mgr_balance_nano, 1250000000);
     assert.equal(db.prepare("SELECT mgr_delta_nano FROM mgr_ledger WHERE id=2").get().mgr_delta_nano, 500000000);
     assert.equal(db.prepare("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'").get().value, "1750000000");
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM mgr_meta_nano").get().n, 1, "los flags de mgr_meta no se convierten a nano-MGR");
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM mgr_withdrawals").get().n, 2);
     assert.throws(() => rehearseMgrMigration(db), /ya tiene una versión/);
   } finally { db.close(); }
