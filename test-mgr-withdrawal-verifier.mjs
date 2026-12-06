@@ -232,8 +232,18 @@ assert.equal((await verifyMGRTestnetWithdrawal(args)).status, "recipient_not_con
 // TON Center v3 fallback: the v2 account-history pages may not expose an old
 // transaction, while the indexed v3 endpoints can still locate both sender
 // and treasury Jetton-wallet transactions by their transaction/message hashes.
-const ownerTxV3 = { ...ownerTx, transaction_id: undefined, hash: txHash, account: MGR_TESTNET_TREASURY_OWNER };
-const treasuryTxV3 = { ...treasuryTx, transaction_id: undefined, hash: "fa".repeat(32), account: MGR_TESTNET_TREASURY_JETTON_WALLET };
+const toV3Message = (message) => {
+  const { msg_data, ...rest } = message;
+  return { ...rest, message_content: msg_data ? { body: msg_data.body } : message.message_content };
+};
+const ownerTxV3 = {
+  ...ownerTx, out_msgs: (ownerTx.out_msgs || []).map(toV3Message),
+  transaction_id: undefined, hash: txHash, account: MGR_TESTNET_TREASURY_OWNER,
+};
+const treasuryTxV3 = {
+  ...treasuryTx, out_msgs: (treasuryTx.out_msgs || []).map(toV3Message),
+  transaction_id: undefined, hash: "fa".repeat(32), account: MGR_TESTNET_TREASURY_JETTON_WALLET,
+};
 const v3Requests = [];
 const v3FallbackFetch = async (url, options = {}) => {
   if (options.method === "GET") {
