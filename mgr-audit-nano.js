@@ -9,12 +9,6 @@ const asNano = (value, label, { signed = true, positive = false } = {}) => {
   if (positive && value <= 0n) throw new Error(label + " no positivo");
   return value;
 };
-const sumBig = (db, sql, ...args) => {
-  const stmt = db.prepare(sql);
-  stmt.setReadBigInts(true);
-  const row = stmt.get(...args);
-  return row.total === null ? 0n : asNano(row.total, "SUM nano-MGR");
-};
 
 function auditWithdrawalLedger(db) {
   const withdrawalStmt = db.prepare("SELECT id, player_id, status, amount_nano, tx_hash FROM mgr_withdrawals ORDER BY id");
@@ -77,9 +71,23 @@ export function auditNanoMgrDatabase(db, report) {
   report.tables.mgr_meta_nano = countRows(db, "mgr_meta_nano");
   const playersStmt = db.prepare("SELECT id, mgr_balance_nano AS amount FROM players ORDER BY id");
   playersStmt.setReadBigInts(true);
-  const ledgerStmt = db.prepare("SELECT player_id, SUM(mgr_delta_nano) AS amount FROM mgr_ledger GROUP BY player_id");
-  ledgerStmt.setReadBigInts(true);
-  const ledgerByPlayer = new Map(ledgerStmt.all().map((r) => [Number(r.player_id), asNano(r.amount, "saldo ledger")]));
+  const ledgerRowsStmt = db.prepare("SELECT player_id, kind, mgr_delta_nano FROM mgr_ledger ORDER BY id");
+  ledgerRowsStmt.setReadBigInts(true);
+  const ledgerRows = ledgerRowsStmt.all();
+  const ledgerByPlayer = new Map(), convMap = new Map();
+  let conversionTotal = 0n;
+  for (const row of ledgerRows) {
+    const delta = asNano(row.mgr_delta_nano, "asiento ledger");
+    const playerId = Number(row.player_id);
+    ledgerByPlayer.set(playerId, (ledgerByPlayer.get(playerId) ?? 0n) + delta);
+    if (row.kind === "convert") {
+      convMap.set(playerId, (convMap.get(playerId) ?? 0n) + delta);
+      conversionTotal += delta;
+    }
+  }
+  for (const [id, amount] of ledgerByPlayer) ledgerByPlayer.set(id, amount);
+  for (const [id, amount] of convMap) convMap.set(id, asNano(amount, "conversiones ledger", { signed: false }));
+  conversionTotal = asNano(conversionTotal, "total conversiones", { signed: false });
   for (const row of playersStmt.all()) {
     report.reconciliation.playersChecked++;
     const balance = asNano(row.amount, "saldo jugador", { signed: false });
@@ -88,17 +96,21 @@ export function auditNanoMgrDatabase(db, report) {
   report.orphanLedgerRows = Number(db.prepare("SELECT COUNT(*) AS n FROM mgr_ledger l LEFT JOIN players p ON p.id=l.player_id WHERE p.id IS NULL").get().n);
   if (report.orphanLedgerRows) report.warnings.push("Hay asientos contables sin jugador asociado");
 
-  const convStmt = db.prepare("SELECT player_id, SUM(mgr_delta_nano) AS amount FROM mgr_ledger WHERE kind='convert' GROUP BY player_id");
-  convStmt.setReadBigInts(true);
-  const dailyStmt = db.prepare("SELECT player_id, SUM(amount_nano) AS amount FROM mgr_daily_conversions GROUP BY player_id");
+  const dailyStmt = db.prepare("SELECT player_id, amount_nano FROM mgr_daily_conversions ORDER BY player_id, day");
   dailyStmt.setReadBigInts(true);
-  const convMap = new Map(convStmt.all().map((r) => [Number(r.player_id), asNano(r.amount, "conversiones ledger", { signed: false })]));
-  const dailyMap = new Map(dailyStmt.all().map((r) => [Number(r.player_id), asNano(r.amount, "conversiones diarias", { signed: false })]));
+  const dailyMap = new Map();
+  let dailyTotal = 0n;
+  for (const row of dailyStmt.all()) {
+    const amount = asNano(row.amount_nano, "conversión diaria", { signed: false });
+    const playerId = Number(row.player_id);
+    dailyMap.set(playerId, (dailyMap.get(playerId) ?? 0n) + amount);
+    dailyTotal += amount;
+  }
+  for (const [id, amount] of dailyMap) dailyMap.set(id, asNano(amount, "total conversiones diarias", { signed: false }));
+  dailyTotal = asNano(dailyTotal, "total conversiones diarias", { signed: false });
   for (const id of new Set([...convMap.keys(), ...dailyMap.keys()])) {
     if ((convMap.get(id) ?? 0n) !== (dailyMap.get(id) ?? 0n)) report.reconciliation.dailyConversionMismatches++;
   }
-  const conversionTotal = sumBig(db, "SELECT SUM(mgr_delta_nano) AS total FROM mgr_ledger WHERE kind='convert'");
-  const dailyTotal = sumBig(db, "SELECT SUM(amount_nano) AS total FROM mgr_daily_conversions");
   const meta = db.prepare("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'").get();
   if (!meta || !/^(0|[1-9][0-9]*)$/.test(String(meta.value))) {
     report.warnings.push("allocated_total nano-MGR falta o no es decimal canónico");
@@ -116,12 +128,17 @@ export function auditNanoMgrDatabase(db, report) {
 
   report.withdrawalMismatches = auditWithdrawalLedger(db);
   if (report.withdrawalMismatches.length) report.warnings.push("Hay retiros que no concilian individualmente con sus asientos de ledger");
-  const wdStmt = db.prepare("SELECT status, COUNT(*) AS count, SUM(amount_nano) AS amount FROM mgr_withdrawals GROUP BY status ORDER BY status");
+  const wdStmt = db.prepare("SELECT status, amount_nano FROM mgr_withdrawals ORDER BY status");
   wdStmt.setReadBigInts(true);
-  report.withdrawals = wdStmt.all().map((r) => ({
-    status: String(r.status), count: Number(r.count),
-    amount: formatMgrUnits(asNano(r.amount ?? 0n, "importe de retiros", { signed: false })),
-  }));
+  const withdrawalTotals = new Map();
+  for (const row of wdStmt.all()) {
+    const entry = withdrawalTotals.get(String(row.status)) ?? { count: 0, amount: 0n };
+    entry.count++;
+    entry.amount += asNano(row.amount_nano, "importe de retiro", { signed: false, positive: true });
+    withdrawalTotals.set(String(row.status), entry);
+  }
+  report.withdrawals = [...withdrawalTotals.entries()].sort(([a], [b]) => a.localeCompare(b))
+    .map(([status, entry]) => ({ status, count: entry.count, amount: formatMgrUnits(entry.amount) }));
   const invalid = [
     ["players", "mgr_balance_nano", "nonnegative"],
     ["mgr_ledger", "mgr_delta_nano", "signed"],
