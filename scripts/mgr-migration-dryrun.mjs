@@ -6,6 +6,7 @@ import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { parseMgrUnits, formatMgrUnits, SQLITE_INT64_MAX, SQLITE_INT64_MIN } from "../mgr-amounts.js";
 
+const MAX_EXACT_LEGACY_NANO = 4_503_599_627_370_495n;
 const REQUIRED = ["players", "mgr_ledger", "mgr_withdrawals", "mgr_daily_conversions", "mgr_meta"];
 const TABLES = [
   ["players", "mgr_balance", "mgr_balance_nano", false],
@@ -35,7 +36,13 @@ function toNano(text, { signed = false, positive = false } = {}) {
 }
 function readAmounts(db, table, column, { signed = false, positive = false } = {}) {
   return db.prepare(`SELECT rowid AS rid, printf('%.9f', "${column}") AS amount FROM "${table}" ORDER BY rowid`).all()
-    .map((row) => ({ id: row.rid, nano: toNano(row.amount, { signed, positive }) }));
+    .map((row) => {
+      const nano = toNano(row.amount, { signed, positive });
+      if (nano > MAX_EXACT_LEGACY_NANO || nano < -MAX_EXACT_LEGACY_NANO) {
+        throw new Error(`No se puede garantizar precisión de 1 nano-MGR en ${table} fila ${row.rid}; el REAL supera el límite seguro de migración`);
+      }
+      return { id: row.rid, nano };
+    });
 }
 function assertEqual(actual, expected, message) {
   if (actual !== expected) throw new Error(`${message}: ${actual} != ${expected}`);
@@ -119,7 +126,9 @@ function validatePreMigration(db) {
   }
   const allocated = db.prepare("SELECT printf('%.9f', value) AS amount FROM mgr_meta WHERE key='allocated_total'").get();
   if (!allocated) throw new Error("Falta mgr_meta.allocated_total");
-  assertEqual(convertTotal, toNano(allocated.amount), "Conversiones no concilian con allocated_total");
+  const allocatedNano = toNano(allocated.amount);
+  if (allocatedNano > MAX_EXACT_LEGACY_NANO) throw new Error("No se puede garantizar precisión de 1 nano-MGR en mgr_meta.allocated_total; supera el límite seguro de migración");
+  assertEqual(convertTotal, allocatedNano, "Conversiones no concilian con allocated_total");
   // Keep references alive in this scope: every historical monetary row was parsed and range-checked.
   return { counts: { players: players.length, ledger: ledger.length, withdrawals: withdrawals.length, daily: daily.length }, withdrawalAudit, allocatedNano: toNano(allocated.amount).toString() };
 }
