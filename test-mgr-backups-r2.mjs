@@ -26,12 +26,12 @@ try {
   }, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
   assert.equal(canonical, [
     "GET", "/bucket/key", "",
-    "host:example.r2.cloudflarestorage.com\\n" +
-    "x-amz-content-sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\\n" +
-    "x-amz-date:20261206T120000Z\\n",
+    "host:example.r2.cloudflarestorage.com\n" +
+    "x-amz-content-sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\n" +
+    "x-amz-date:20261206T120000Z\n",
     "host;x-amz-content-sha256;x-amz-date",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-  ].join("\\n"));
+  ].join("\n"));
   globalThis.fetch = async (url, options) => {
     const key = new URL(url).pathname.split("/").slice(2).join("/");
     calls.push({ method: options.method, key, authorization: options.headers.authorization });
