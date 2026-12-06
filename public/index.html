@@ -390,9 +390,11 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 .anib button:active{transform:translateY(2px)}
 @keyframes abob{0%,100%{transform:translateY(0) scaleY(1)}50%{transform:translateY(-2px) scaleY(1.03)}}
 @keyframes zz{0%,100%{opacity:.4;transform:translateY(0)}50%{opacity:1;transform:translateY(-4px)}}
+body.auth-pending> :not(#authGate){display:none!important}#authGate{display:none;position:fixed;inset:0;z-index:9999;background:#102616;color:#f3fbf1;align-items:center;justify-content:center;padding:24px;font-family:system-ui}body.auth-pending #authGate{display:flex}#authGate .panel{width:100%;max-width:380px;background:#254d2e;border:1px solid #55845a;border-radius:18px;padding:22px;text-align:center}#authGate input{width:100%;padding:12px;border-radius:10px;border:1px solid #7bd47e;background:#102a16;color:white;font-size:16px;margin:12px 0}#authGate button{width:100%;padding:12px;border-radius:10px;background:#ffd54f;color:#3b2a00;font-weight:800}#authGate .error{color:#ffab91;min-height:22px;font-size:13px}
 </style>
 </head>
-<body class="v-farm">
+<body class="v-farm auth-pending">
+<div id="authGate"><div class="panel"><h2 style="color:#ffd54f">Acceso al entorno de pruebas</h2><p id="authMessage">Ingresá la clave privada para continuar.</p><input id="authKey" type="password" autocomplete="off" placeholder="Clave privada"><p class="error" id="authError"></p><button id="authSubmit" type="button">Verificar acceso</button></div></div>
 <div id="scene" aria-hidden="true">
 <svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMin slice">
   <defs>
@@ -918,10 +920,10 @@ async function api(path, body) {
   }
   const r = await fetch("/api/" + path, { method: body === undefined && path === "estado" ? "GET" : "POST", headers, body: body === undefined ? undefined : JSON.stringify(body) });
   const j = await r.json();
-  if (!r.ok) throw new Error([j.error || "Error", j.diagnostic?.reason, j.diagnostic?.accountState ? `Estado: ${j.diagnostic.accountState}` : "", j.diagnostic?.provider ? `Proveedor: ${j.diagnostic.provider}` : ""].filter(Boolean).join(" · "));
+  if (!r.ok) { if (r.status === 401 && !tgw?.initData) { devAccessSecret = ""; document.body.classList.add("auth-pending"); const e = $("authError"); if (e) e.textContent = "Clave incorrecta. La granja permanece bloqueada."; } throw new Error([j.error || "Error", j.diagnostic?.reason, j.diagnostic?.accountState ? `Estado: ${j.diagnostic.accountState}` : "", j.diagnostic?.provider ? `Proveedor: ${j.diagnostic.provider}` : ""].filter(Boolean).join(" · ")); }
   return j;
 }
-function setState(s) { S = s; offset = s.now - Date.now(); document.body.dataset.theme = s.themes ? s.themes.active : "pradera"; render(); }
+function setState(s) { S = s; offset = s.now - Date.now(); document.body.dataset.theme = s.themes ? s.themes.active : "pradera"; document.body.classList.remove("auth-pending"); render(); }
 async function call(path, body = {}) {
   if (busy) return;
   busy = true; buzz();
@@ -2097,7 +2099,7 @@ $("stClaim").onclick = async () => {
 
 async function refrescar() { // actualización silenciosa (sin vibración ni avisos)
   if (busy) return;
-  try { setState(await api("estado", {})); } catch (e) {}
+  try { setState(await api("estado", {})); } catch (e) { if (!tgw?.initData) { document.body.classList.add("auth-pending"); const msg = $("authMessage"); if (msg) msg.textContent = "La clave debe validarse antes de mostrar la granja."; if (!devAccessSecret) { const er = $("authError"); if (er) er.textContent = "Ingresá la clave privada para continuar."; } } }
 }
 // Enlace del canal de códigos (?startapp=c_CODIGO): abre directo en Misiones, en la caja de canje, con el código ya escrito
 refrescar().then(async () => {
@@ -2111,6 +2113,7 @@ refrescar().then(async () => {
   if (sp.length > 2) $("codeIn").value = sp.slice(2).toUpperCase();
   setTimeout(() => { $("codeBox").scrollIntoView({ block: "center" }); $("codeIn").classList.add("pulse"); }, 300);
 });
+$("authSubmit").onclick = async () => { const v = $("authKey").value.trim(); if (!v) { $("authError").textContent = "Ingresá la clave privada."; return; } devAccessSecret = v; $("authError").textContent = "Verificando…"; try { setState(await api("estado", {})); $("authKey").value = ""; } catch (e) { devAccessSecret = ""; $("authError").textContent = "Clave incorrecta o acceso rechazado. Revisá la clave e intentá otra vez."; } };
 setInterval(tick, 1000);
 setInterval(refrescar, 60000); // por si algo cambió afuera (video, pago)
 </script>
