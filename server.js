@@ -11,6 +11,12 @@ import { getOnchainMGRBalance } from "./mgr-onchain.js";
 import { verifyMGRTestnetWithdrawal, normalizeMGRTransactionHash } from "./mgr-withdrawal-verifier.js";
 import { auditMgrDatabase } from "./mgr-audit.js";
 import { rehearseMgrMigration } from "./scripts/mgr-migration-dryrun.mjs";
+import {
+  requireMgrNanoSchema, calculateMgrConversionNano, adjustPlayerMgrNano,
+  adjustAllocatedMgrNano, addDailyConvertedMgrNano, appendMgrLedgerNano,
+  getPlayerMgrNano, insertMgrWithdrawalNano, getWithdrawalMgrNano,
+} from "./mgr-accounting.js";
+import { parseMgrUnits, formatMgrUnits } from "./mgr-amounts.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -1571,13 +1577,20 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         stars: { pagos: q("SELECT COUNT(*) n FROM payments").n, total: q("SELECT COALESCE(SUM(stars),0) n FROM payments").n,
           total24h: q("SELECT COALESCE(SUM(stars),0) n FROM payments WHERE created>?", t - 24 * HOUR).n, total7d: q("SELECT COALESCE(SUM(stars),0) n FROM payments WHERE created>?", t - 7 * 24 * HOUR).n },
         videos: { total: q("SELECT COUNT(*) n FROM ad_log").n, h24: q("SELECT COUNT(*) n FROM ad_log WHERE ts>?", t - 24 * HOUR).n, configurado: adsProviderStatus().enabledAny, adsgram: adsProviderStatus().adsgram, monetag: adsProviderStatus().monetag },
-        mgr: { asignado: Number(q("SELECT value FROM mgr_meta WHERE key='allocated_total'")?.value || 0), walletsPendientes: q("SELECT COUNT(*) n FROM mgr_wallets WHERE status='pending'").n, retirosPendientes: q("SELECT COUNT(*) n FROM mgr_withdrawals WHERE status='pending'").n },
+        mgr: { asignado: Number(db.prepare("PRAGMA user_version").get().user_version) === 1
+          ? formatMgrUnits(BigInt(q("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'")?.value || "0"))
+          : Number(q("SELECT value FROM mgr_meta WHERE key='allocated_total'")?.value || 0),
+          walletsPendientes: q("SELECT COUNT(*) n FROM mgr_wallets WHERE status='pending'").n, retirosPendientes: q("SELECT COUNT(*) n FROM mgr_withdrawals WHERE status='pending'").n },
       };
     },
     adminJugadores: (texto = "") => {
       const t = String(texto).trim().slice(0, 40), like = `%${t}%`;
-      return db.prepare("SELECT id,name,harv,stake_t,created,banned,mgr_balance FROM players WHERE ?='' OR CAST(id AS TEXT) LIKE ? OR name LIKE ? ORDER BY stake_t DESC LIMIT 30").all(t, like, like)
-        .map((r) => ({ id: r.id, name: r.name, harv: Math.floor(r.harv), activo: r.stake_t, creado: r.created, suspendido: !!r.banned, mgr: r.mgr_balance }));
+      const nanoSchema = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
+      const rows = nanoSchema
+        ? db.prepare("SELECT id,name,harv,stake_t,created,banned,CAST(mgr_balance_nano AS TEXT) AS mgr_balance_nano FROM players WHERE ?='' OR CAST(id AS TEXT) LIKE ? OR name LIKE ? ORDER BY stake_t DESC LIMIT 30").all(t, like, like)
+        : db.prepare("SELECT id,name,harv,stake_t,created,banned,mgr_balance FROM players WHERE ?='' OR CAST(id AS TEXT) LIKE ? OR name LIKE ? ORDER BY stake_t DESC LIMIT 30").all(t, like, like);
+      return rows.map((r) => ({ id: r.id, name: r.name, harv: Math.floor(r.harv), activo: r.stake_t, creado: r.created, suspendido: !!r.banned,
+        mgr: nanoSchema ? formatMgrUnits(BigInt(r.mgr_balance_nano)) : r.mgr_balance }));
     },
     adminCompensaciones: () => db.prepare(`
       SELECT r.charge_id,r.player_id,r.stars,r.created,r.detail,r.invoice_payload,p.name
@@ -1655,7 +1668,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       const p = get(id); if (!p) return null;
       const pagos = db.prepare("SELECT charge_id,stars,created FROM payments WHERE player_id=? ORDER BY created DESC LIMIT 20").all(id);
       return {
-        id: p.id, name: p.name, creado: p.created, activo: p.stake_t, suspendido: !!p.banned, harv: Math.floor(p.harv), mgr: p.mgr_balance,
+        id: p.id, name: p.name, creado: p.created, activo: p.stake_t, suspendido: !!p.banned, harv: Math.floor(p.harv), mgr: Number(db.prepare("PRAGMA user_version").get().user_version) === 1 ? formatMgrUnits(BigInt(p.mgr_balance_nano)) : p.mgr_balance,
         semillas: p.seeds.map((x) => Math.floor(x + 1e-9)), stakes: p.stakes, ganancia: p.earned.map((x) => Math.round(x * 1e4) / 1e4),
         parcelas: p.plots.length, plantadas: p.plots.filter(Boolean).length, animales: p.animals.map((a) => a.n), animalesInfo: ANIMALS.map((d) => ({ name: d.name, max: d.max })), aguas: p.extra.ag || 0, remedios: p.extra.rm || 0, enfermos: { parcelas: p.plots.filter((x) => x && x.en).length, animales: p.animals.reduce((x, a) => x + enfermos(a), 0) }, secas: p.plots.filter((x) => x && x.dead).length, stock: ANIMALS.map((d, i) => ({ name: d.product, q: Math.floor(((p.extra.pr || [])[i] || 0) + 1e-9) })), pedidos: (() => { const o = pedidosSemana(p); return { hechos: o.l.filter((x) => x.dn).length, total: RULES.orders.count }; })(), calendario: (p.extra.cal && p.extra.cal.m === monthOf(now()) ? p.extra.cal.d.length : 0), diasMes: daysIn(now()), granjero: { activo: fmActivo(p), hasta: (p.extra.fm && p.extra.fm.until) || 0 }, racha: p.extra.st || 0, pagos,
         cultivos: CROPS.map((c) => c.name),
@@ -1726,31 +1739,57 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         if (!Number.isSafeInteger(qty) || qty < 1) fail("Cantidad inválida");
         const eligibleSeeds = Math.max(0, p.seeds[c] - mgrLocks(p).stock[c]);
         if (eligibleSeeds < qty - 1e-9) fail("No tenés suficientes semillas elegibles para MGR; las semillas compradas no se pueden convertir");
-        mgr = Math.round(qty * cr.reward / CFG.mgrValuePerToken * 1e9) / 1e9;
-        if (mgr < CFG.mgrMinConvert - 1e-12) {
-          const min = Math.ceil(CFG.mgrMinConvert * CFG.mgrValuePerToken / cr.reward);
-          fail(`Mínimo ${CFG.mgrMinConvert} MGR: necesitás al menos ${min} semillas de ${cr.name}`);
-        }
         const day = dayOf(now());
-        const daily = db.prepare("SELECT amount FROM mgr_daily_conversions WHERE player_id=? AND day=?").get(id, day)?.amount || 0;
-        // Los límites diario y global se comparan en nano-MGR enteros; no se permite sobrepasarlos por una tolerancia flotante.
-        const mgrUnits = BigInt(mgr.toFixed(9).replace(".", ""));
-        const dailyUnits = BigInt(Number(daily).toFixed(9).replace(".", ""));
-        const dailyLimitUnits = BigInt(Number(CFG.mgrDailyLimit).toFixed(9).replace(".", ""));
-        if (dailyUnits + mgrUnits > dailyLimitUnits) {
-          const remaining = Math.max(0, CFG.mgrDailyLimit - daily);
-          fail("Límite diario de conversión: " + CFG.mgrDailyLimit + " MGR. Te quedan " + remaining.toFixed(9) + " MGR hoy");
+        const schemaVersion = Number(db.prepare("PRAGMA user_version").get().user_version);
+        if (schemaVersion === 1) {
+          requireMgrNanoSchema(db);
+          const mgrUnits = calculateMgrConversionNano({ qty, reward: cr.reward, valuePerToken: CFG.mgrValuePerToken });
+          const minimumUnits = parseMgrUnits(String(CFG.mgrMinConvert));
+          if (mgrUnits < minimumUnits) {
+            const numerator = minimumUnits * BigInt(CFG.mgrValuePerToken);
+            const denominator = BigInt(cr.reward) * 1_000_000_000n;
+            const minSeeds = Number((numerator + denominator - 1n) / denominator);
+            fail(`Mínimo ${CFG.mgrMinConvert} MGR: necesitás al menos ${minSeeds} semillas de ${cr.name}`);
+          }
+          const dailyLimitUnits = parseMgrUnits(String(CFG.mgrDailyLimit));
+          const maxSupplyUnits = parseMgrUnits(String(CFG.mgrMaxSupply));
+          const dailyNext = addDailyConvertedMgrNano(db, id, day, mgrUnits, { limit: dailyLimitUnits });
+          adjustAllocatedMgrNano(db, mgrUnits, { max: maxSupplyUnits });
+          adjustPlayerMgrNano(db, id, mgrUnits);
+          const reference = `conv_${id}_${crypto.randomUUID()}`;
+          appendMgrLedgerNano(db, {
+            playerId: id, kind: "convert", delta: mgrUnits, seedsDelta: -qty,
+            reference, created: now(), detail: `${qty} × ${cr.name}`,
+          });
+          p.seeds[c] = Math.max(0, p.seeds[c] - qty);
+          mgr = formatMgrUnits(mgrUnits);
+          if (dailyNext > dailyLimitUnits) fail("Se excedió el límite diario de conversión MGR");
+        } else {
+          // Compatibilidad temporal: las bases sin migrar continúan usando el esquema histórico.
+          mgr = Math.round(qty * cr.reward / CFG.mgrValuePerToken * 1e9) / 1e9;
+          if (mgr < CFG.mgrMinConvert - 1e-12) {
+            const min = Math.ceil(CFG.mgrMinConvert * CFG.mgrValuePerToken / cr.reward);
+            fail(`Mínimo ${CFG.mgrMinConvert} MGR: necesitás al menos ${min} semillas de ${cr.name}`);
+          }
+          const daily = db.prepare("SELECT amount FROM mgr_daily_conversions WHERE player_id=? AND day=?").get(id, day)?.amount || 0;
+          const mgrUnits = BigInt(mgr.toFixed(9).replace(".", ""));
+          const dailyUnits = BigInt(Number(daily).toFixed(9).replace(".", ""));
+          const dailyLimitUnits = BigInt(Number(CFG.mgrDailyLimit).toFixed(9).replace(".", ""));
+          if (dailyUnits + mgrUnits > dailyLimitUnits) {
+            const remaining = Math.max(0, CFG.mgrDailyLimit - daily);
+            fail("Límite diario de conversión: " + CFG.mgrDailyLimit + " MGR. Te quedan " + remaining.toFixed(9) + " MGR hoy");
+          }
+          const allocated = db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0;
+          const allocatedUnits = BigInt(Number(allocated).toFixed(9).replace(".", ""));
+          const maxSupplyUnits = BigInt(Number(CFG.mgrMaxSupply).toFixed(9).replace(".", ""));
+          if (allocatedUnits + mgrUnits > maxSupplyUnits) fail("Se alcanzó el suministro máximo de MGR");
+          p.seeds[c] = Math.max(0, p.seeds[c] - qty);
+          db.prepare("UPDATE players SET mgr_balance=mgr_balance+? WHERE id=?").run(mgr, id);
+          db.prepare("UPDATE mgr_meta SET value=value+? WHERE key='allocated_total'").run(mgr);
+          db.prepare("INSERT INTO mgr_daily_conversions(player_id,day,amount) VALUES(?,?,?) ON CONFLICT(player_id,day) DO UPDATE SET amount=amount+excluded.amount").run(id, day, mgr);
+          db.prepare("INSERT INTO mgr_ledger(player_id,kind,seeds_delta,mgr_delta,reference,created,detail) VALUES(?,'convert',?,?,?,?,?)")
+            .run(id, -qty, mgr, `conv_${id}_${crypto.randomUUID()}`, now(), `${qty} × ${cr.name}`);
         }
-        const allocated = db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0;
-        const allocatedUnits = BigInt(Number(allocated).toFixed(9).replace(".", ""));
-        const maxSupplyUnits = BigInt(Number(CFG.mgrMaxSupply).toFixed(9).replace(".", ""));
-        if (allocatedUnits + mgrUnits > maxSupplyUnits) fail("Se alcanzó el suministro máximo de MGR");
-        p.seeds[c] = Math.max(0, p.seeds[c] - qty);
-        db.prepare("UPDATE players SET mgr_balance=mgr_balance+? WHERE id=?").run(mgr, id);
-        db.prepare("UPDATE mgr_meta SET value=value+? WHERE key='allocated_total'").run(mgr);
-        db.prepare("INSERT INTO mgr_daily_conversions(player_id,day,amount) VALUES(?,?,?) ON CONFLICT(player_id,day) DO UPDATE SET amount=amount+excluded.amount").run(id, day, mgr);
-        db.prepare("INSERT INTO mgr_ledger(player_id,kind,seeds_delta,mgr_delta,reference,created,detail) VALUES(?,'convert',?,?,?,?,?)")
-          .run(id, -qty, mgr, `conv_${id}_${crypto.randomUUID()}`, now(), `${qty} × ${cr.name}`);
       });
       return mgr;
     },
@@ -2073,25 +2112,40 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
 
 // ---- Mini Token MGR: resumen, wallet y retiros manuales ----
 function mgrSummary(db, playerId) {
-  const p = db.prepare("SELECT seeds, mgr_balance FROM players WHERE id=?").get(playerId);
+  const nanoSchema = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
+  const p = db.prepare(nanoSchema
+    ? "SELECT seeds, mgr_balance, CAST(mgr_balance_nano AS TEXT) AS mgr_balance_nano FROM players WHERE id=?"
+    : "SELECT seeds, mgr_balance FROM players WHERE id=?").get(playerId);
   const wallet = db.prepare("SELECT address,status,network,proof_verified FROM mgr_wallets WHERE player_id=?").get(playerId) || null;
-  const withdrawals = db.prepare("SELECT id,amount,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId);
-  const allocated = db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0;
-  const history = db.prepare("SELECT kind,detail,seeds_delta,mgr_delta,reference,tx_hash,created FROM mgr_ledger WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId);
+  const withdrawals = nanoSchema
+    ? db.prepare("SELECT id,CAST(amount_nano AS TEXT) AS amount_nano,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId).map((w) => ({...w, amount: formatMgrUnits(BigInt(w.amount_nano)), amount_display: formatMgrUnits(BigInt(w.amount_nano))}))
+    : db.prepare("SELECT id,amount,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId).map((w) => ({...w, amount_display: Number(w.amount).toFixed(9)}));
+  const allocatedLegacy = db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0;
+  const allocatedExact = nanoSchema
+    ? db.prepare("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'").get()?.value || "0"
+    : null;
+  const history = nanoSchema
+    ? db.prepare("SELECT kind,detail,seeds_delta,CAST(mgr_delta_nano AS TEXT) AS mgr_delta_nano,reference,tx_hash,created FROM mgr_ledger WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId).map((h) => ({...h, mgr_delta: formatMgrUnits(BigInt(h.mgr_delta_nano)), mgr_delta_display: formatMgrUnits(BigInt(h.mgr_delta_nano))}))
+    : db.prepare("SELECT kind,detail,seeds_delta,mgr_delta,reference,tx_hash,created FROM mgr_ledger WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId).map((h) => ({...h, mgr_delta_display: Number(h.mgr_delta).toFixed(9)}));
   const seeds = p ? JSON.parse(p.seeds).map((x) => Math.floor(x + 1e-9)) : zeros();
+  const balanceExact = nanoSchema && p ? formatMgrUnits(BigInt(p.mgr_balance_nano)) : null;
   return {
-    seeds, mgrBalance: Number((p?.mgr_balance || 0).toFixed(9)), wallet, withdrawals, history,
-    conversion: { valuePerToken: CFG.mgrValuePerToken, minMgr: CFG.mgrMinConvert, maxSupply: CFG.mgrMaxSupply, allocated: Number(allocated), network: CFG.tonNetwork },
+    seeds, mgrBalance: balanceExact ?? Number((p?.mgr_balance || 0).toFixed(9)),
+    mgrBalanceExact: balanceExact,
+    wallet, withdrawals, history,
+    conversion: { valuePerToken: CFG.mgrValuePerToken, minMgr: CFG.mgrMinConvert, maxSupply: CFG.mgrMaxSupply,
+      allocated: nanoSchema ? Number(formatMgrUnits(BigInt(allocatedExact))) : Number(allocatedLegacy),
+      allocatedExact: nanoSchema ? formatMgrUnits(BigInt(allocatedExact)) : null, network: CFG.tonNetwork },
   };
 }
-async function mgrSummaryWithOnchain(db, playerId) {
+async function mgrSummaryWithOnchain(db, playerId, getBalance = getOnchainMGRBalance) {
   const summary = mgrSummary(db, playerId);
   const wallet = summary.wallet;
   if (!wallet || wallet.network !== "testnet" || wallet.proof_verified !== 1) {
     return { ...summary, onchainMGR: { ok: false, status: "not_connected" } };
   }
   try {
-    const onchainMGR = await getOnchainMGRBalance(wallet.address);
+    const onchainMGR = await getBalance(wallet.address);
     return { ...summary, onchainMGR };
   } catch (error) {
     console.warn("[MGR Testnet] No se pudo leer el saldo on-chain:", error?.message || error);
@@ -2162,7 +2216,9 @@ export function iniciarCodigos(game, enviar = (c) => tg("sendMessage", {
   return vuelta;
 }
 
-export function createServer(db = openDb(), game = createGame(db), telegram = tg) {
+export function createServer(db = openDb(), game = createGame(db), telegram = tg, options = {}) {
+  const verifyWithdrawal = options.verifyWithdrawal || verifyMGRTestnetWithdrawal;
+  const getOnchainBalance = options.getOnchainBalance || getOnchainMGRBalance;
   const json = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
   const readBody = (req) => new Promise((ok, no) => {
     let s = ""; req.on("data", (c) => { s += c; if (s.length > 1e5) { no(new Error("grande")); req.destroy(); } });
@@ -2312,7 +2368,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (r === "mercado/comprar") return json(res,200,game.mercadoComprar(id,name,body));
         if (r === "mercado/cancelar") return json(res,200,game.mercadoCancelar(id,name,body));
         if (r === "mercado/calificar") return json(res,200,game.mercadoCalificar(id,body));
-        if (r === "ton/status") { game.estado(id, name); return json(res, 200, await mgrSummaryWithOnchain(db, id)); }
+        if (r === "ton/status") { game.estado(id, name); return json(res, 200, await mgrSummaryWithOnchain(db, id, getOnchainBalance)); }
         if (r === "ton/proof/payload") {
           game.estado(id, name);
           const payload = crypto.randomBytes(32).toString("hex");
@@ -2345,33 +2401,43 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             db.prepare("INSERT INTO mgr_wallets(player_id,address,network,status,proof_verified,updated) VALUES(?,?,'testnet','pending',1,?) ON CONFLICT(player_id) DO UPDATE SET address=excluded.address,network='testnet',status='pending',proof_verified=1,updated=excluded.updated").run(id, body.address, Date.now());
             db.exec("COMMIT");
           } catch (e) { db.exec("ROLLBACK"); throw e; }
-          return json(res, 200, await mgrSummaryWithOnchain(db, id));
+          return json(res, 200, await mgrSummaryWithOnchain(db, id, getOnchainBalance));
         }
-        if (r === "ton/convertir") { game.convertirMgr(id, name, body); return json(res, 200, await mgrSummaryWithOnchain(db, id)); }
+        if (r === "ton/convertir") { game.convertirMgr(id, name, body); return json(res, 200, await mgrSummaryWithOnchain(db, id, getOnchainBalance)); }
         if (r === "ton/retirar") {
           const amountText = String(body.amount ?? "").trim();
           if (amountText.length > 17 || !/^\d+(?:\.\d{1,9})?$/.test(amountText)) throw badReq("Ingresá una cantidad válida (hasta 9 decimales)");
           const [whole, fraction = ""] = amountText.split(".");
           const units = BigInt(`${whole}${fraction.padEnd(9, "0")}`);
-          if (units <= 0n || units > BigInt(Number.MAX_SAFE_INTEGER)) throw badReq("La cantidad de retiro está fuera del rango permitido");
-          const cant = Number(units) / 1e9;
+          if (units <= 0n || units > BigInt("9223372036854775807")) throw badReq("La cantidad de retiro está fuera del rango permitido");
+          const nanoSchema = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
           const wallet = db.prepare("SELECT address,status,proof_verified FROM mgr_wallets WHERE player_id=?").get(id);
           if (!wallet || wallet.status !== "approved" || wallet.proof_verified !== 1) throw badReq("Primero verificá tu wallet con TON Proof y esperá su aprobación manual");
           const requestId = `mgr_${crypto.randomUUID()}`;
           db.exec("BEGIN IMMEDIATE");
           try {
-            const p = db.prepare("SELECT mgr_balance FROM players WHERE id=?").get(id);
-            if (!p) throw badReq("Jugador no encontrado");
-            // Los saldos MGR se contabilizan a 9 decimales: comparar unidades enteras evita que una tolerancia flotante permita sobregiros de 1 nano-MGR.
-            const balanceParts = Number(p.mgr_balance || 0).toFixed(9).split(".");
-            const balanceUnits = BigInt(balanceParts[0] + balanceParts[1]);
-            if (balanceUnits < units) throw badReq("Saldo MGR insuficiente");
-            db.prepare("UPDATE players SET mgr_balance=MAX(0,mgr_balance-?) WHERE id=?").run(cant, id);
-            db.prepare("INSERT INTO mgr_withdrawals(id,player_id,amount,wallet_address,status,created,updated) VALUES(?,?,?,?,'pending',?,?)").run(requestId, id, cant, wallet.address, Date.now(), Date.now());
-            db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_request',?,?,?)").run(id, -cant, requestId, Date.now());
+            if (nanoSchema) {
+              requireMgrNanoSchema(db);
+              const balance = getPlayerMgrNano(db, id);
+              if (balance === null) throw badReq("Jugador no encontrado");
+              if (balance < units) throw badReq("Saldo MGR insuficiente");
+              adjustPlayerMgrNano(db, id, -units);
+              insertMgrWithdrawalNano(db, { id: requestId, playerId: id, amount: units, walletAddress: wallet.address, created: Date.now() });
+              appendMgrLedgerNano(db, { playerId: id, kind: "withdrawal_request", delta: -units, reference: requestId, created: Date.now() });
+            } else {
+              const p = db.prepare("SELECT mgr_balance FROM players WHERE id=?").get(id);
+              if (!p) throw badReq("Jugador no encontrado");
+              const balanceParts = Number(p.mgr_balance || 0).toFixed(9).split(".");
+              const balanceUnits = BigInt(balanceParts[0] + balanceParts[1]);
+              if (balanceUnits < units) throw badReq("Saldo MGR insuficiente");
+              const cant = Number(units) / 1e9;
+              db.prepare("UPDATE players SET mgr_balance=MAX(0,mgr_balance-?) WHERE id=?").run(cant, id);
+              db.prepare("INSERT INTO mgr_withdrawals(id,player_id,amount,wallet_address,status,created,updated) VALUES(?,?,?,?,'pending',?,?)").run(requestId, id, cant, wallet.address, Date.now(), Date.now());
+              db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_request',?,?,?)").run(id, -cant, requestId, Date.now());
+            }
             db.exec("COMMIT");
           } catch (e) { db.exec("ROLLBACK"); throw e; }
-          return json(res, 200, await mgrSummaryWithOnchain(db, id));
+          return json(res, 200, await mgrSummaryWithOnchain(db, id, getOnchainBalance));
         }
         if (r === "sembrar") return json(res, 200, game.sembrar(id, name, body));
         if (r === "cosechar") return json(res, 200, game.cosechar(id, name, body));
@@ -2666,14 +2732,19 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
                 verified: Number(source.prepare("SELECT COUNT(*) AS n FROM mgr_wallets WHERE proof_verified=1").get().n),
                 networks: grouped("SELECT network, COUNT(*) AS count FROM mgr_wallets GROUP BY network ORDER BY network")
               } : null;
+              const nanoSchema = Number(source.prepare("PRAGMA user_version").get().user_version) === 1;
               const ledger = has("mgr_ledger") ? source.prepare("SELECT COUNT(*) AS rows, COALESCE(SUM(mgr_delta),0) AS mgrDelta, COALESCE(SUM(seeds_delta),0) AS seedsDelta FROM mgr_ledger").get() : null;
+              const ledgerNano = nanoSchema && has("mgr_ledger") ? source.prepare("SELECT COUNT(*) AS rows, CAST(COALESCE(SUM(mgr_delta_nano),0) AS TEXT) AS mgrDeltaNano FROM mgr_ledger").get() : null;
               const meta = has("mgr_meta") ? grouped("SELECT key,value FROM mgr_meta ORDER BY key") : [];
-              const withdrawals = has("mgr_withdrawals") ? grouped("SELECT status, COUNT(*) AS count, COALESCE(SUM(amount),0) AS amount FROM mgr_withdrawals GROUP BY status ORDER BY status") : [];
+              const metaNano = nanoSchema && has("mgr_meta_nano") ? grouped("SELECT key,value FROM mgr_meta_nano ORDER BY key") : [];
+              const withdrawals = nanoSchema && has("mgr_withdrawals")
+                ? grouped("SELECT status, COUNT(*) AS count, CAST(COALESCE(SUM(amount_nano),0) AS TEXT) AS amountNano FROM mgr_withdrawals GROUP BY status ORDER BY status")
+                : has("mgr_withdrawals") ? grouped("SELECT status, COUNT(*) AS count, COALESCE(SUM(amount),0) AS amount FROM mgr_withdrawals GROUP BY status ORDER BY status") : [];
               return {
                 integrity, tables,
                 key: {
                   players: count("players"),
-                  mgrWallets, mgrLedger: ledger, mgrMeta: meta, mgrWithdrawals: withdrawals,
+                  mgrWallets, mgrLedger: ledger, mgrLedgerNano: ledgerNano, mgrMeta: meta, mgrMetaNano: metaNano, mgrWithdrawals: withdrawals,
                   payments: count("payments"), paymentRefunds: count("payment_refunds"),
                   paymentCompensations: count("payment_compensations")
                 }
@@ -2784,8 +2855,13 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (req.method === "GET" && url.pathname === "/admin/mgr/pendientes") {
           const wallets = db.prepare("SELECT player_id,address,network,proof_verified,updated FROM mgr_wallets WHERE status='pending' ORDER BY updated").all();
           const walletsAprobadas = db.prepare("SELECT player_id,address,network,proof_verified,updated FROM mgr_wallets WHERE status='approved' ORDER BY updated DESC").all();
-          const withdrawals = db.prepare("SELECT id,player_id,amount,wallet_address,created FROM mgr_withdrawals WHERE status='pending' ORDER BY created").all();
-          const history = db.prepare("SELECT id,player_id,amount,wallet_address,status,tx_hash,created,updated FROM mgr_withdrawals WHERE status IN ('paid','rejected') ORDER BY updated DESC LIMIT 100").all();
+          const nanoSchema = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
+          const withdrawals = nanoSchema
+            ? db.prepare("SELECT id,player_id,CAST(amount_nano AS TEXT) AS amount_nano,wallet_address,created FROM mgr_withdrawals WHERE status='pending' ORDER BY created").all().map((w) => ({...w, amount: formatMgrUnits(BigInt(w.amount_nano))}))
+            : db.prepare("SELECT id,player_id,amount,wallet_address,created FROM mgr_withdrawals WHERE status='pending' ORDER BY created").all();
+          const history = nanoSchema
+            ? db.prepare("SELECT id,player_id,CAST(amount_nano AS TEXT) AS amount_nano,wallet_address,status,tx_hash,created,updated FROM mgr_withdrawals WHERE status IN ('paid','rejected') ORDER BY updated DESC LIMIT 100").all().map((w) => ({...w, amount: formatMgrUnits(BigInt(w.amount_nano))}))
+            : db.prepare("SELECT id,player_id,amount,wallet_address,status,tx_hash,created,updated FROM mgr_withdrawals WHERE status IN ('paid','rejected') ORDER BY updated DESC LIMIT 100").all();
           return json(res, 200, { wallets, walletsAprobadas, withdrawals, history });
         }
         // Aprobar / rechazar solo wallets verificadas criptográficamente
@@ -2811,10 +2887,14 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (req.method === "POST" && url.pathname === "/admin/mgr/verify") {
           const body = await readBody(req);
           const rid = String(body.id || "");
-          const row = db.prepare("SELECT id,amount,wallet_address,status FROM mgr_withdrawals WHERE id=? AND status='pending'").get(rid);
+          const nanoSchema = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
+          const row = nanoSchema
+            ? db.prepare("SELECT id,CAST(amount_nano AS TEXT) AS amount_nano,wallet_address,status FROM mgr_withdrawals WHERE id=? AND status='pending'").get(rid)
+            : db.prepare("SELECT id,amount,wallet_address,status FROM mgr_withdrawals WHERE id=? AND status='pending'").get(rid);
           if (!row) return json(res, 404, { error: "Solicitud pendiente no encontrada" });
+          const verifyAmount = nanoSchema ? formatMgrUnits(BigInt(row.amount_nano)) : row.amount;
           try {
-            const verification = await verifyMGRTestnetWithdrawal({ txHash: body.txHash, recipientOwner: row.wallet_address, amount: row.amount });
+            const verification = await verifyWithdrawal({ txHash: body.txHash, recipientOwner: row.wallet_address, amount: verifyAmount });
             return json(res, 200, verification);
           } catch (error) {
             console.warn("[MGR Testnet] Error verificando retiro:", error?.message || error);
@@ -2839,11 +2919,15 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           }
           // Un retiro solo puede marcarse pagado si la transferencia exacta fue observada en TON Testnet.
           if (body.status === "paid") {
-            const pending = db.prepare("SELECT amount,wallet_address FROM mgr_withdrawals WHERE id=? AND status='pending'").get(rid);
+            const nanoSchema = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
+            const pending = nanoSchema
+              ? db.prepare("SELECT CAST(amount_nano AS TEXT) AS amount_nano,wallet_address FROM mgr_withdrawals WHERE id=? AND status='pending'").get(rid)
+              : db.prepare("SELECT amount,wallet_address FROM mgr_withdrawals WHERE id=? AND status='pending'").get(rid);
             if (!pending) return json(res, 404, { error: "Solicitud pendiente no encontrada" });
+            const verifyAmount = nanoSchema ? formatMgrUnits(BigInt(pending.amount_nano)) : pending.amount;
             try {
-              const verification = await verifyMGRTestnetWithdrawal({
-                txHash: body.txHash, recipientOwner: pending.wallet_address, amount: pending.amount
+              const verification = await verifyWithdrawal({
+                txHash: body.txHash, recipientOwner: pending.wallet_address, amount: verifyAmount
               });
               if (!verification.ok) return json(res, 409, {
                 error: "La transferencia no pudo verificarse en TON Testnet. El retiro sigue pendiente.",
@@ -2856,10 +2940,22 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           }
           db.exec("BEGIN IMMEDIATE");
           try {
+            const nanoSchema = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
             const row = db.prepare("SELECT * FROM mgr_withdrawals WHERE id=? AND status='pending'").get(rid);
             if (!row) {
               db.exec("ROLLBACK");
               return json(res, 404, { error: "Solicitud pendiente no encontrada" });
+            }
+            const withdrawalAmount = nanoSchema
+              ? getWithdrawalMgrNano(db, rid)
+              : parseMgrUnits(String(row.amount)); 
+            const withdrawalAmountText = formatMgrUnits(withdrawalAmount);
+            const originalRequest = nanoSchema
+              ? db.prepare("SELECT COUNT(*) AS count,MIN(CAST(mgr_delta_nano AS TEXT)) AS delta FROM mgr_ledger WHERE reference=? AND kind='withdrawal_request'").get(rid)
+              : db.prepare("SELECT COUNT(*) AS count FROM mgr_ledger WHERE reference=? AND kind='withdrawal_request'").get(rid);
+            if (originalRequest.count !== 1 || (nanoSchema && originalRequest.delta !== (-withdrawalAmount).toString())) {
+              db.exec("ROLLBACK");
+              return json(res, 409, { error: "El asiento contable original del retiro no existe, no es único o no coincide; no se cerró la solicitud." });
             }
             if (body.status === "paid") {
               const duplicate = db.prepare("SELECT id,tx_hash FROM mgr_withdrawals WHERE status='paid' AND tx_hash IS NOT NULL").all()
@@ -2884,16 +2980,21 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
                 return json(res, 409, { error: "El asiento contable del retiro no existe o no es único; no se cerró la solicitud." });
               }
             } else {
-              const refunded = db.prepare("UPDATE players SET mgr_balance=mgr_balance+? WHERE id=?").run(row.amount, row.player_id).changes;
-              if (refunded !== 1) {
-                db.exec("ROLLBACK");
-                return json(res, 409, { error: "No se pudo localizar la cuenta para devolver el saldo; el retiro sigue pendiente." });
+              if (nanoSchema) {
+                adjustPlayerMgrNano(db, row.player_id, withdrawalAmount);
+                appendMgrLedgerNano(db, { playerId: row.player_id, kind: "withdrawal_refund", delta: withdrawalAmount, reference: `refund_${rid}`, created: updated });
+              } else {
+                const refunded = db.prepare("UPDATE players SET mgr_balance=mgr_balance+? WHERE id=?").run(row.amount, row.player_id).changes;
+                if (refunded !== 1) {
+                  db.exec("ROLLBACK");
+                  return json(res, 409, { error: "No se pudo localizar la cuenta para devolver el saldo; el retiro sigue pendiente." });
+                }
+                db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_refund',?,?,?)").run(row.player_id, row.amount, `refund_${rid}`, updated);
               }
-              db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_refund',?,?,?)").run(row.player_id, row.amount, `refund_${rid}`, updated);
             }
             db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)")
               .run(updated, body.status === "paid" ? "MGR retiro pagado" : "MGR retiro rechazado y reembolsado",
-                row.player_id, `${rid} · ${row.amount} MGR · wallet ${row.wallet_address}${body.txHash ? " · tx " + normalizedTxHash : ""} · acción realizada por administrador autenticado`);
+                row.player_id, `${rid} · ${withdrawalAmountText} MGR · wallet ${row.wallet_address}${body.txHash ? " · tx " + normalizedTxHash : ""} · acción realizada por administrador autenticado`);
             db.exec("COMMIT");
           } catch (e) { db.exec("ROLLBACK"); throw e; }
           return json(res, 200, { ok: true, id: rid, status: body.status });
@@ -2940,6 +3041,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
             const allowed = new Map([["allocated_total", [0]], ["staking_semillas", [1]], ["mgr_seed_provenance_v1", [1]], ["auto_codes_off", [0, 1]]]);
             if (rows.some(row => !allowed.has(row.key) || !allowed.get(row.key).includes(Number(row.value)))) {
               console.error("Restauración: metadato no vacío en mgr_meta:", rows.filter(row => !allowed.has(row.key) || !allowed.get(row.key).includes(Number(row.value))).map(row => row.key).join(", "));
+              empty = false; break;
+            }
+          } else if (table === "mgr_meta_nano") {
+            const rows = current.prepare("SELECT key,value FROM mgr_meta_nano").all();
+            if (rows.some(row => row.key !== "allocated_total" || String(row.value) !== "0")) {
+              console.error("Restauración: metadato nano no vacío en mgr_meta_nano");
               empty = false; break;
             }
           } else {
