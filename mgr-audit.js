@@ -5,6 +5,49 @@ const hasTable = (db, name) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE t
 const countRows = (db, name) => hasTable(db, name) ? Number(db.prepare('SELECT COUNT(*) AS n FROM "' + name + '"').get().n) : 0;
 const decimalUnits = (value) => parseMgrUnits(String(value ?? "0"), { signed: true });
 
+function auditLegacyWithdrawalLedger(db) {
+  const wc = new Set(db.prepare("PRAGMA table_info('mgr_withdrawals')").all().map(r => r.name));
+  const lc = new Set(db.prepare("PRAGMA table_info('mgr_ledger')").all().map(r => r.name));
+  const txW = wc.has("tx_hash") ? "tx_hash" : "NULL AS tx_hash";
+  const txL = lc.has("tx_hash") ? "tx_hash" : "NULL AS tx_hash";
+  const withdrawals = db.prepare("SELECT id,player_id,status,printf('%.9f',amount) AS amount," + txW + " FROM mgr_withdrawals ORDER BY id").all();
+  const ledger = db.prepare("SELECT id,player_id,kind,printf('%.9f',mgr_delta) AS delta,reference," + txL + " FROM mgr_ledger WHERE kind IN ('withdrawal_request','withdrawal_paid','withdrawal_refund') ORDER BY id").all();
+  const used = new Set(), mismatches = [];
+  const add = (id, reason) => mismatches.push({ withdrawalId: String(id), reason });
+  const match = (w, kind, reference, expected) => {
+    const rows = ledger.filter(r => r.kind === kind && String(r.reference ?? "") === reference);
+    if (rows.length !== 1) { add(w.id, kind + ": se esperaba exactamente un asiento; encontrados " + rows.length); return null; }
+    const row = rows[0]; used.add(String(row.id));
+    if (Number(row.player_id) !== Number(w.player_id)) add(w.id, kind + ": jugador del asiento no coincide");
+    if (decimalUnits(row.delta) !== expected) add(w.id, kind + ": importe del asiento no coincide");
+    return row;
+  };
+  for (const w of withdrawals) {
+    let amount;
+    try { amount = decimalUnits(w.amount); if (amount <= 0n) throw new Error("importe de retiro no positivo"); }
+    catch (e) { add(w.id, e.message); continue; }
+    const ref = String(w.id);
+    if (w.status === "pending") {
+      const request = match(w, "withdrawal_request", ref, -amount);
+      if (ledger.some(r => r.kind === "withdrawal_paid" && String(r.reference ?? "") === ref)) add(w.id, "pending tiene asiento de pago");
+      if (ledger.some(r => r.kind === "withdrawal_refund" && String(r.reference ?? "") === "refund_" + ref)) add(w.id, "pending tiene devolución");
+      if (w.tx_hash || request?.tx_hash) add(w.id, "pending conserva hash de transacción");
+    } else if (w.status === "paid") {
+      const paid = match(w, "withdrawal_paid", ref, -amount);
+      if (ledger.some(r => r.kind === "withdrawal_request" && String(r.reference ?? "") === ref)) add(w.id, "paid conserva asiento withdrawal_request");
+      if (ledger.some(r => r.kind === "withdrawal_refund" && String(r.reference ?? "") === "refund_" + ref)) add(w.id, "paid tiene devolución");
+      if (!w.tx_hash || !paid?.tx_hash || String(w.tx_hash) !== String(paid.tx_hash)) add(w.id, "hash de retiro y asiento pagado no coinciden");
+    } else if (w.status === "rejected") {
+      const request = match(w, "withdrawal_request", ref, -amount);
+      match(w, "withdrawal_refund", "refund_" + ref, amount);
+      if (w.tx_hash || request?.tx_hash) add(w.id, "rejected conserva hash de transacción");
+      if (ledger.some(r => r.kind === "withdrawal_paid" && String(r.reference ?? "") === ref)) add(w.id, "rejected tiene asiento de pago");
+    } else add(w.id, "estado de retiro desconocido: " + String(w.status));
+  }
+  for (const row of ledger) if (!used.has(String(row.id))) add(row.reference ?? row.id, "asiento de retiro huérfano o duplicado");
+  return mismatches;
+}
+
 export function auditMgrDatabase(db) {
   if (Number(db.prepare("PRAGMA user_version").get().user_version) === 1) {
     const integrity = db.prepare("PRAGMA integrity_check").get()?.integrity_check || "sin resultado";
@@ -29,6 +72,7 @@ export function auditMgrDatabase(db) {
     reconciliation: { playersChecked: 0, balanceMismatches: 0, dailyConversionMismatches: 0, conversionLedgerNano: "0", dailyConversionNano: "0", allocatedNano: "0", allocationMatches: false },
     precisionReview: [],
     withdrawals: [],
+    withdrawalMismatches: [],
     warnings: [],
     orphanLedgerRows: 0,
     safeToMigrate: false,
@@ -87,6 +131,8 @@ export function auditMgrDatabase(db) {
   if (report.reconciliation.balanceMismatches) report.warnings.push("Hay saldos de jugadores que no concilian con su libro contable");
   if (!report.reconciliation.allocationMatches) report.warnings.push("Las conversiones no concilian con allocated_total");
 
+  report.withdrawalMismatches = auditLegacyWithdrawalLedger(db);
+  if (report.withdrawalMismatches.length) report.warnings.push("Hay retiros que no concilian individualmente con sus asientos de ledger");
   report.withdrawals = db.prepare("SELECT status, COUNT(*) AS count, printf('%.9f', COALESCE(SUM(amount),0)) AS amount FROM mgr_withdrawals GROUP BY status ORDER BY status").all()
     .map((row) => ({ status: String(row.status), count: Number(row.count), amount: String(row.amount) }));
   const badAmounts = db.prepare(`SELECT
