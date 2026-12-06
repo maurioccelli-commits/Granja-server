@@ -20,16 +20,17 @@ function endpoint(env) {
 function encodedKey(key) {
   return key.split("/").map(part => encodeURIComponent(part).replace(/[!'()*]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase())).join("/");
 }
-export function buildR2CanonicalRequest(method, pathname, headers, payloadHash) {
+export function buildR2CanonicalRequest(method, pathname, headers, payloadHash, query = "") {
   const names = Object.keys(headers).map(name => name.toLowerCase()).sort();
   const canonicalHeaders = names.map(name => name + ":" + String(headers[name]).trim() + "\n").join("");
   const signedHeaders = names.join(";");
-  return [method, pathname, "", canonicalHeaders, signedHeaders, payloadHash].join("\n");
+  return [method, pathname, query, canonicalHeaders, signedHeaders, payloadHash].join("\n");
 }
 
-function signedRequest(method, key, body, env = process.env) {
+function signedRequest(method, key, body, env = process.env, query = "") {
   const base = endpoint(env), bucket = env.R2_BUCKET_NAME;
   const url = new URL("/" + encodeURIComponent(bucket) + "/" + encodedKey(key), base);
+  if (query) url.search = query;
   const now = new Date(), amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, "");
   const date = amzDate.slice(0, 8), payloadHash = sha(body || Buffer.alloc(0));
   const headers = { host: url.host, "x-amz-content-sha256": payloadHash, "x-amz-date": amzDate };
@@ -126,4 +127,29 @@ export async function syncAllIncrementalBackupsToR2(storeDir, env = process.env)
   }
   return { backups: results.length, uploaded: results.reduce((n, item) => n + item.uploaded, 0),
     reused: results.reduce((n, item) => n + item.reused, 0), ids: results.map(item => item.id) };
+}
+
+export async function listRemoteIncrementalBackupIds(env = process.env) {
+  endpoint(env);
+  const query = "list-type=2&max-keys=1000&prefix=manifests%2F";
+  const response = await signedRequest("GET", "", null, env, query);
+  if (!response.ok) throw new Error("R2 LIST " + response.status);
+  const xml = await response.text();
+  if (/<IsTruncated>\s*true\s*<\/IsTruncated>/i.test(xml)) throw new Error("El índice remoto supera 1000 manifiestos; requiere paginación");
+  const ids = [];
+  for (const match of xml.matchAll(/<Key>manifests\/([a-zA-Z0-9T-]+)\.json<\/Key>/g)) {
+    const id = match[1];
+    if (/^\d{8}T\d{6}Z-[a-f0-9]{12}$/.test(id)) ids.push(id);
+  }
+  return [...new Set(ids)].sort();
+}
+
+export async function restoreRemoteIncrementalBackupsToLocal(storeDir, env = process.env) {
+  const ids = await listRemoteIncrementalBackupIds(env);
+  const restored = [], failed = [];
+  for (const id of ids) {
+    try { await hydrateIncrementalBackupFromR2(storeDir, id, env); restored.push(id); }
+    catch (error) { failed.push({ id, error: error.message }); }
+  }
+  return { discovered: ids.length, restored: restored.length, failed };
 }
