@@ -48,16 +48,19 @@ try {
   // Excluded seeds used as market payment cannot be laundered into the seller's balance.
   game.estado(7106, "Vendedor pago");
   convert(7106, RULES.startSeeds);
-  game.adminDar(7106, { harv: 100, nota: "publish harvest listing" });
+  game.adminDar(7106, { harv: 10000, nota: "publish harvest listing" });
   const harvestOffer = game.mercadoPublicar(7106, "Vendedor pago", {
     requestId: "prov-market-publish-harv-7106",
-    itemType: "harv", itemId: 0, qty: 10, payType: "seed", payId: 0, unitPrice: 1,
+    itemType: "harv", itemId: 0, qty: 100, payType: "seed", payId: 0, unitPrice: 25,
   });
   game.estado(7107, "Comprador pago");
-  game.adminDar(7107, { crop: 0, qty: 2, nota: "excluded seed payment" });
+  game.adminDar(7107, { crop: 0, qty: 50, nota: "excluded seed payment" });
   game.mercadoComprar(7107, "Comprador pago", {
     requestId: "prov-market-buy-seed-7107", listingId: harvestOffer.listingId, qty: 2,
   });
+  const paidMarketSeller = JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(7106).extra);
+  assert.equal(paidMarketSeller.seedProv[0].eligible, 0);
+  assert.equal(paidMarketSeller.seedProv[0].excluded, 49, "the 2% market fee removes one excluded seed proportionally");
   assert.throws(() => convert(7106, 1), /gratuitas elegibles/i);
 
   // Existing player records without provenance history fail closed.
