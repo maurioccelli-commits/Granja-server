@@ -152,6 +152,9 @@ assert.equal(capped.searchedPages, 20);
 
 
 assert.equal((await verifyMGRTestnetWithdrawal({ ...args, amount: "0.003" })).status, "transfer_mismatch");
+const wrongAmountReuse = await verifyMGRTestnetWithdrawal({ ...args, amount: "0.003" });
+assert.equal(wrongAmountReuse.status, "transfer_mismatch");
+assert.equal(wrongAmountReuse.reason, "hash_belongs_to_different_treasury_transfer");
 assert.equal((await verifyMGRTestnetWithdrawal({ ...args, txHash: "not-a-hash" })).status, "invalid_hash");
 assert.equal((await verifyMGRTestnetWithdrawal({ ...args, amount: "0" })).status, "invalid_amount");
 assert.equal((await verifyMGRTestnetWithdrawal({ ...args, recipientOwner: "not-an-address" })).status, "invalid_recipient");
