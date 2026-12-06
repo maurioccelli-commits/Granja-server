@@ -390,9 +390,11 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 .anib button:active{transform:translateY(2px)}
 @keyframes abob{0%,100%{transform:translateY(0) scaleY(1)}50%{transform:translateY(-2px) scaleY(1.03)}}
 @keyframes zz{0%,100%{opacity:.4;transform:translateY(0)}50%{opacity:1;transform:translateY(-4px)}}
+body.auth-pending> :not(#authGate){display:none!important}#authGate{display:none;position:fixed;inset:0;z-index:9999;background:#102616;color:#f3fbf1;align-items:center;justify-content:center;padding:24px;font-family:system-ui}body.auth-pending #authGate{display:flex}#authGate .panel{width:100%;max-width:380px;background:#254d2e;border:1px solid #55845a;border-radius:18px;padding:22px;text-align:center}#authGate input{width:100%;padding:12px;border-radius:10px;border:1px solid #7bd47e;background:#102a16;color:white;font-size:16px;margin:12px 0}#authGate button{width:100%;padding:12px;border-radius:10px;background:#ffd54f;color:#3b2a00;font-weight:800}#authGate .error{color:#ffab91;min-height:22px;font-size:13px}
 </style>
 </head>
-<body class="v-farm">
+<body class="v-farm auth-pending">
+<div id="authGate"><div class="panel"><h2 style="color:#ffd54f">Acceso al entorno de pruebas</h2><p id="authMessage">Ingresá la clave privada para continuar.</p><input id="authKey" type="password" autocomplete="off" placeholder="Clave privada"><p class="error" id="authError"></p><button id="authSubmit" type="button">Verificar acceso</button></div></div>
 <div id="scene" aria-hidden="true">
 <svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMin slice">
   <defs>
@@ -651,6 +653,12 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   </div>
 
   <div class="mgrbox">
+    <h2>Saldo real de MGR en TON</h2>
+    <div class="mgrstatus" id="mgrOnchainBalance">Conectá una wallet de TON Testnet para consultar tu saldo.</div>
+    <p class="note">Consulta de solo lectura en TON Testnet. No firma, no envía y no mueve tokens. Este saldo es independiente del saldo interno del juego.</p>
+  </div>
+
+  <div class="mgrbox">
     <h2>Convertir semillas a MGR</h2>
     <p class="note" style="margin-top:0">Elegí una planta y cuántas semillas querés convertir. MGR se calcula según el valor que produce cada semilla al cosechar; los cultivos de mayor rendimiento generan más MGR.</p>
     <select id="mgrCrop"></select>
@@ -897,16 +905,25 @@ function dur(hours) {
   return `${num(hours / 24, 1)} días`;
 }
 
+let devAccessSecret = "";
 async function api(path, body) {
   const headers = { "content-type": "application/json", "x-init-data": tgw?.initData || "" };
-  // Solo funciona si el servidor está en DEV_MODE=1 (pruebas en PC sin Telegram)
-  if (!tgw?.initData) headers["x-dev-user"] = "1";
+  // En el entorno de pruebas, el acceso sin Telegram requiere una clave privada.
+  if (!tgw?.initData) {
+    if (!devAccessSecret) {
+      const entered = window.prompt("Clave privada de acceso al entorno de pruebas:");
+      if (!entered) throw new Error("Acceso de pruebas cancelado");
+      devAccessSecret = entered.trim();
+    }
+    headers["x-dev-user"] = "1";
+    headers["x-dev-access-secret"] = devAccessSecret;
+  }
   const r = await fetch("/api/" + path, { method: body === undefined && path === "estado" ? "GET" : "POST", headers, body: body === undefined ? undefined : JSON.stringify(body) });
   const j = await r.json();
-  if (!r.ok) throw new Error([j.error || "Error", j.diagnostic?.reason, j.diagnostic?.accountState ? `Estado: ${j.diagnostic.accountState}` : "", j.diagnostic?.provider ? `Proveedor: ${j.diagnostic.provider}` : ""].filter(Boolean).join(" · "));
+  if (!r.ok) { if (r.status === 401 && !tgw?.initData) { devAccessSecret = ""; document.body.classList.add("auth-pending"); const e = $("authError"); if (e) e.textContent = "Clave incorrecta. La granja permanece bloqueada."; } throw new Error([j.error || "Error", j.diagnostic?.reason, j.diagnostic?.accountState ? `Estado: ${j.diagnostic.accountState}` : "", j.diagnostic?.provider ? `Proveedor: ${j.diagnostic.provider}` : ""].filter(Boolean).join(" · ")); }
   return j;
 }
-function setState(s) { S = s; offset = s.now - Date.now(); document.body.dataset.theme = s.themes ? s.themes.active : "pradera"; render(); }
+function setState(s) { S = s; offset = s.now - Date.now(); document.body.dataset.theme = s.themes ? s.themes.active : "pradera"; document.body.classList.remove("auth-pending"); render(); }
 async function call(path, body = {}) {
   if (busy) return;
   busy = true; buzz();
@@ -1008,6 +1025,12 @@ function renderMgr() {
   const w = M.wallet;
   $("mgrWallet").textContent = w ? `${w.address} · ${w.network} · Verificación: ${w.proof_verified ? "TON Proof válida" : "pendiente"} · Estado: ${w.status === "approved" ? "Aprobada" : w.status === "rejected" ? "Rechazada" : "Pendiente de revisión"}` : "Todavía no conectaste una wallet.";
   $("mgrTonCapabilities").textContent = mgrTonCapabilities || "Diagnóstico de compatibilidad: conectá una wallet para comprobar la red y sendTransaction. Esta pantalla no firma ni envía operaciones.";
+  const chain = M.onchainMGR;
+  $("mgrOnchainBalance").textContent = chain?.ok
+    ? `${chain.balance} MGR · TON Testnet${chain.walletDeployed ? "" : " · wallet Jetton aún sin activar"}`
+    : chain?.status === "unavailable"
+      ? "No se pudo consultar el saldo en este momento. El saldo interno no se ve afectado."
+      : "Conectá y verificá una wallet de TON Testnet para consultar el saldo real.";
   $("mgrWithdraw").disabled = !w || w.status !== "approved" || w.proof_verified !== 1;
   const sel$ = $("mgrCrop"), keep = sel$.value;
   sel$.innerHTML = S.crops.map((c) => `<option value="${c.id}">${EMOJI[c.id]} ${c.name} · tenés ${num(M.seeds[c.id])} · compra 🌾${num(c.price)} / cosecha 🌾${num(c.reward)}</option>`).join("");
@@ -1038,6 +1061,8 @@ async function initTonConnect(openModal = false) {
   if (!tonConnectUI) {
     tonConnectUI = new TON_CONNECT_UI.TonConnectUI({ manifestUrl: location.origin + "/tonconnect-manifest.json" });
     tonConnectUI.uiOptions = { language: "es", theme: "DARK" };
+    // Fijar Testnet antes de iniciar cualquier conexión para evitar solicitudes ambiguas.
+    tonConnectUI.setConnectionNetwork("-3");
     tonConnectUI.onStatusChange(async (wallet) => {
       mgrTonCapabilities = describeMgrTonWallet(wallet);
       $("mgrTonCapabilities").textContent = mgrTonCapabilities;
@@ -1050,6 +1075,11 @@ async function initTonConnect(openModal = false) {
         M = await api("ton/wallet", { address: wallet.account.address, network: String(wallet.account.chain), public_key: wallet.account.publicKey, proof });
         renderMgr(); toast("Titularidad verificada. Tu wallet quedó pendiente de aprobación manual.");
       } catch (e) { toast(e.message, true); }
+    }, (error) => {
+      const detail = error?.message || String(error || "Error desconocido");
+      mgrTonCapabilities = "Error TON Connect: " + detail;
+      $("mgrTonCapabilities").textContent = mgrTonCapabilities;
+      console.warn("[MGR TON Connect] Error de conexión:", error);
     });
   }
   // Esperar siempre a que TON Connect termine de recuperar una sesión guardada.
@@ -1063,7 +1093,7 @@ async function initTonConnect(openModal = false) {
   tonConnectUI.setConnectRequestParameters({ state: "loading" });
   const challenge = await api("ton/proof/payload", {});
   tonConnectUI.setConnectRequestParameters({ state: "ready", value: { tonProof: challenge.payload } });
-  // No desconectar sesiones existentes: TON Connect debe conservar la wallet elegida por el usuario.
+  // Abrir con el challenge nuevo y la red Testnet fijada.
   await tonConnectUI.openModal();
 }
 $("mgrConnect").onclick = async () => { try { await initTonConnect(true); } catch (e) { toast(e.message, true); } };
@@ -2069,7 +2099,7 @@ $("stClaim").onclick = async () => {
 
 async function refrescar() { // actualización silenciosa (sin vibración ni avisos)
   if (busy) return;
-  try { setState(await api("estado", {})); } catch (e) {}
+  try { setState(await api("estado", {})); } catch (e) { if (!tgw?.initData) { document.body.classList.add("auth-pending"); const msg = $("authMessage"); if (msg) msg.textContent = "La clave debe validarse antes de mostrar la granja."; if (!devAccessSecret) { const er = $("authError"); if (er) er.textContent = "Ingresá la clave privada para continuar."; } } }
 }
 // Enlace del canal de códigos (?startapp=c_CODIGO): abre directo en Misiones, en la caja de canje, con el código ya escrito
 refrescar().then(async () => {
@@ -2083,6 +2113,7 @@ refrescar().then(async () => {
   if (sp.length > 2) $("codeIn").value = sp.slice(2).toUpperCase();
   setTimeout(() => { $("codeBox").scrollIntoView({ block: "center" }); $("codeIn").classList.add("pulse"); }, 300);
 });
+$("authSubmit").onclick = async () => { const v = $("authKey").value.trim(); if (!v) { $("authError").textContent = "Ingresá la clave privada."; return; } devAccessSecret = v; $("authError").textContent = "Verificando…"; try { setState(await api("estado", {})); $("authKey").value = ""; } catch (e) { devAccessSecret = ""; $("authError").textContent = "Clave incorrecta o acceso rechazado. Revisá la clave e intentá otra vez."; } };
 setInterval(tick, 1000);
 setInterval(refrescar, 60000); // por si algo cambió afuera (video, pago)
 </script>

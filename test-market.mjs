@@ -6,11 +6,19 @@ let now = 1_800_000_000_000;
 const db = openDb(":memory:");
 const game = createGame(db, () => now, () => 1);
 const req = () => crypto.randomUUID();
+function grantEligibleSeeds(database, playerId, crop, qty) {
+  const row = database.prepare("SELECT seeds FROM players WHERE id=?").get(playerId);
+  const seeds = JSON.parse(row.seeds || "[]");
+  seeds[crop] += qty;
+  database.prepare("UPDATE players SET seeds=? WHERE id=?").run(JSON.stringify(seeds), playerId);
+}
 try {
   game.estado(501, "Vendedor");
   game.estado(502, "Comprador");
-  game.adminDar(501, { harv: 1000, crop: 0, qty: 30, nota: "market fixture" });
-  game.adminDar(502, { harv: 1000, crop: 0, qty: 50, nota: "market fixture" });
+  game.adminDar(501, { harv: 1000, nota: "market fixture" });
+  grantEligibleSeeds(db, 501, 0, 30);
+  game.adminDar(502, { harv: 1000, nota: "market fixture" });
+  grantEligibleSeeds(db, 502, 0, 50);
   const beforeSeller = game.estado(501).seeds[0];
 
   const publishId = req();
@@ -37,6 +45,10 @@ try {
   const buyerAfter = game.estado(502);
   const sellerAfter = game.estado(501);
   assert.equal(buyerAfter.seeds[0], buyerBefore.seeds[0] + 2, "comprador recibe el artículo reservado");
+  const buyerSeedExtra = JSON.parse(db.prepare("SELECT extra FROM players WHERE id=502").get().extra);
+  assert.equal(buyerSeedExtra.mgrLocked[0], 2, "las semillas compradas en el mercado quedan bloqueadas para conversión MGR");
+  assert.throws(() => game.convertirMgr(502, "Comprador", { crop: 0, qty: 61 }), /semillas elegibles para MGR/,
+    "el comprador no puede convertir las semillas adquiridas con cosecha");
   assert.equal(buyerAfter.harv, buyerBefore.harv - 200, "comprador paga el precio exacto");
   assert.equal(sellerAfter.harv, sellerBefore.harv + 196, "vendedor recibe el precio menos la comisión");
   assert.deepEqual(game.mercadoComprar(502, "Comprador", { requestId: buyId, listingId: offer.listingId, qty: 2 }), bought, "reintento de compra es idempotente");
@@ -77,15 +89,16 @@ try {
   }), /mismo recurso/, "no se puede ofrecer y cobrar el mismo recurso");
 
   // Las rutas HTTP quedan protegidas por la autenticación del Mini App y el panel de auditoría por secreto admin.
-  const oldDev = CFG.dev, oldSecret = CFG.mgrAdminSecret;
-  CFG.dev = true; CFG.mgrAdminSecret = "market-test-secret";
+  const oldDev = CFG.dev, oldDevAccessSecret = CFG.devAccessSecret, oldSecret = CFG.mgrAdminSecret;
+  const marketDevAccessSecret = "market-test-dev-access-secret-2026";
+  CFG.dev = true; CFG.devAccessSecret = marketDevAccessSecret; CFG.mgrAdminSecret = "market-test-secret";
   const http = createServer(db, game).listen(0);
   await new Promise(resolve => http.once("listening", resolve));
   try {
     const base = `http://127.0.0.1:${http.address().port}`;
-    const headers = (id) => ({ "x-dev-user": String(id), "content-type": "application/json" });
+    const headers = (id) => ({ "x-dev-user": String(id), "x-dev-access-secret": marketDevAccessSecret, "content-type": "application/json" });
     game.estado(503, "API seller"); game.estado(504, "API buyer");
-    game.adminDar(503, { crop: 1, qty: 5, nota: "api fixture" });
+    grantEligibleSeeds(db, 503, 1, 5);
     const pub = await fetch(base + "/api/mercado/publicar", { method: "POST", headers: headers(503), body: JSON.stringify({
       requestId: req(), itemType: "seed", itemId: 1, qty: 2, payType: "harv", payId: 0, unitPrice: 10,
     }) });
@@ -108,6 +121,8 @@ try {
     assert.equal(apiBuyResult.total, 10);
     assert.equal(apiBuyResult.fee, 0, "la comisión del 2% se redondea hacia abajo");
     assert.equal(game.estado(504).seeds[1], buyerApiBefore.seeds[1] + 1, "la API entrega el artículo al comprador");
+    const apiBuyerExtra = JSON.parse(db.prepare("SELECT extra FROM players WHERE id=504").get().extra);
+    assert.equal(apiBuyerExtra.mgrLocked[1], 1, "la compra HTTP también bloquea semillas adquiridas");
     assert.equal(game.estado(504).harv, buyerApiBefore.harv - 10, "la API debita el pago al comprador");
     assert.equal(game.estado(503).harv, sellerApiBefore.harv + 10, "la API acredita el pago al vendedor");
 
@@ -124,7 +139,7 @@ try {
     assert.ok(Array.isArray((await audit.json()).ledger));
   } finally {
     await new Promise(resolve => http.close(resolve));
-    CFG.dev = oldDev; CFG.mgrAdminSecret = oldSecret;
+    CFG.dev = oldDev; CFG.devAccessSecret = oldDevAccessSecret; CFG.mgrAdminSecret = oldSecret;
   }
 
   // Una oferta vencida devuelve automáticamente la reserva al abrir el mercado.
@@ -132,7 +147,7 @@ try {
   try {
     const expGame = createGame(expireDb, () => now, () => 1);
     expGame.estado(601, "Expira");
-    expGame.adminDar(601, { crop: 0, qty: 8, nota: "expiry fixture" });
+    grantEligibleSeeds(expireDb, 601, 0, 8);
     const initial = expGame.estado(601).seeds[0];
     const expOffer = expGame.mercadoPublicar(601, "Expira", {
       requestId: req(), itemType: "seed", itemId: 0, qty: 4, payType: "harv", payId: 0, unitPrice: 10,
@@ -141,6 +156,8 @@ try {
     now += 73 * 60 * 60 * 1000;
     expGame.mercadoEstado(601);
     assert.equal(expGame.estado(601).seeds[0], initial, "la oferta vencida devuelve la reserva");
+    const expiredExtra = JSON.parse(expireDb.prepare("SELECT extra FROM players WHERE id=601").get().extra);
+    assert.equal(expiredExtra.mgrLocked?.[0] || 0, 0, "la devolución de una oferta vencida conserva la elegibilidad original");
     assert.equal(expireDb.prepare("SELECT status FROM market_listings WHERE id=?").get(expOffer.listingId).status, "expired");
   } finally { expireDb.close(); }
 

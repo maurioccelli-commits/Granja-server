@@ -1,0 +1,88 @@
+import { parseMgrUnits, formatMgrUnits } from "./mgr-amounts.js";
+
+const hasTable = (db, name) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name);
+const countRows = (db, name) => hasTable(db, name) ? Number(db.prepare('SELECT COUNT(*) AS n FROM "' + name + '"').get().n) : 0;
+const decimalUnits = (value) => parseMgrUnits(String(value ?? "0"), { signed: true });
+
+export function auditMgrDatabase(db) {
+  const integrity = db.prepare("PRAGMA integrity_check").get()?.integrity_check || "sin resultado";
+  const required = ["players", "mgr_ledger", "mgr_withdrawals", "mgr_daily_conversions", "mgr_meta"];
+  const missing = required.filter((name) => !hasTable(db, name));
+  const report = {
+    readOnly: true,
+    integrity,
+    tables: Object.fromEntries(required.map((name) => [name, countRows(db, name)])),
+    reconciliation: { playersChecked: 0, balanceMismatches: 0, dailyConversionMismatches: 0, conversionLedgerNano: "0", dailyConversionNano: "0", allocatedNano: "0", allocationMatches: false },
+    precisionReview: [],
+    withdrawals: [],
+    warnings: [],
+    orphanLedgerRows: 0,
+    safeToMigrate: false,
+  };
+  if (integrity !== "ok") report.warnings.push("SQLite no supera integrity_check");
+  if (missing.length) report.warnings.push("Faltan tablas contables requeridas");
+  if (missing.length || integrity !== "ok") return report;
+
+  const players = db.prepare("SELECT id, printf('%.9f', COALESCE(mgr_balance,0)) AS balance FROM players ORDER BY id").all();
+  const ledger = db.prepare("SELECT player_id, printf('%.9f', COALESCE(SUM(mgr_delta),0)) AS balance FROM mgr_ledger GROUP BY player_id").all();
+  const byPlayer = new Map(ledger.map((row) => [Number(row.player_id), decimalUnits(row.balance)]));
+  for (const row of players) {
+    report.reconciliation.playersChecked++;
+    if (decimalUnits(row.balance) !== (byPlayer.get(Number(row.id)) || 0n)) report.reconciliation.balanceMismatches++;
+  }
+  report.orphanLedgerRows = Number(db.prepare("SELECT COUNT(*) AS n FROM mgr_ledger l LEFT JOIN players p ON p.id=l.player_id WHERE p.id IS NULL").get().n);
+  if (report.orphanLedgerRows) report.warnings.push("Hay asientos contables sin jugador asociado");
+
+  // Compara conversiones del ledger con el acumulado diario por jugador, no solo el total global.
+  const conversionsByPlayer = db.prepare("SELECT player_id, printf('%.9f', COALESCE(SUM(mgr_delta),0)) AS amount FROM mgr_ledger WHERE kind='convert' GROUP BY player_id").all();
+  const dailyByPlayer = db.prepare("SELECT player_id, printf('%.9f', COALESCE(SUM(amount),0)) AS amount FROM mgr_daily_conversions GROUP BY player_id").all();
+  const dailyMap = new Map(dailyByPlayer.map((row) => [Number(row.player_id), decimalUnits(row.amount)]));
+  const conversionMap = new Map(conversionsByPlayer.map((row) => [Number(row.player_id), decimalUnits(row.amount)]));
+  const conversionPlayers = new Set([...dailyMap.keys(), ...conversionMap.keys()]);
+  for (const playerId of conversionPlayers) {
+    if ((dailyMap.get(playerId) || 0n) !== (conversionMap.get(playerId) || 0n)) report.reconciliation.dailyConversionMismatches++;
+  }
+  const dailyTotal = db.prepare("SELECT printf('%.9f', COALESCE(SUM(amount),0)) AS total FROM mgr_daily_conversions").get();
+  report.reconciliation.dailyConversionNano = decimalUnits(dailyTotal?.total).toString();
+  if (report.reconciliation.dailyConversionMismatches) report.warnings.push("Las conversiones diarias no concilian con los asientos convert por jugador");
+
+  // Señala individualmente los REAL que cambian al expresarlos con nueve decimales.
+  const precisionColumns = [
+    ["players", "mgr_balance"],
+    ["mgr_ledger", "mgr_delta"],
+    ["mgr_withdrawals", "amount"],
+    ["mgr_daily_conversions", "amount"],
+  ];
+  for (const [table, column] of precisionColumns) {
+    const result = db.prepare(`SELECT COUNT(*) AS total,
+      SUM(CASE WHEN ${column} IS NOT NULL AND ${column} != CAST(printf('%.9f', ${column}) AS REAL) THEN 1 ELSE 0 END) AS offNanoGrid
+      FROM "${table}"`).get();
+    report.precisionReview.push({ table, column, rowsChecked: Number(result.total), offNanoGrid: Number(result.offNanoGrid || 0) });
+  }
+  const metaPrecision = db.prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN value IS NOT NULL AND value != CAST(printf('%.9f', value) AS REAL) THEN 1 ELSE 0 END) AS offNanoGrid FROM mgr_meta WHERE key='allocated_total'").get();
+  report.precisionReview.push({ table: "mgr_meta", column: "allocated_total", rowsChecked: Number(metaPrecision.total), offNanoGrid: Number(metaPrecision.offNanoGrid || 0) });
+  if (report.precisionReview.some((item) => item.offNanoGrid > 0)) report.warnings.push("Hay importes REAL que cambian al cuantizarlos a 9 decimales; requieren revisión individual");
+
+  const conversion = db.prepare("SELECT printf('%.9f', COALESCE(SUM(mgr_delta),0)) AS total FROM mgr_ledger WHERE kind='convert'").get();
+  const allocated = db.prepare("SELECT printf('%.9f', COALESCE(value,0)) AS total FROM mgr_meta WHERE key='allocated_total'").get();
+  const conversionUnits = decimalUnits(conversion?.total);
+  const allocatedUnits = decimalUnits(allocated?.total);
+  report.reconciliation.conversionLedgerNano = conversionUnits.toString();
+  report.reconciliation.allocatedNano = allocatedUnits.toString();
+  report.reconciliation.allocationMatches = conversionUnits === allocatedUnits;
+  if (report.reconciliation.balanceMismatches) report.warnings.push("Hay saldos de jugadores que no concilian con su libro contable");
+  if (!report.reconciliation.allocationMatches) report.warnings.push("Las conversiones no concilian con allocated_total");
+
+  report.withdrawals = db.prepare("SELECT status, COUNT(*) AS count, printf('%.9f', COALESCE(SUM(amount),0)) AS amount FROM mgr_withdrawals GROUP BY status ORDER BY status").all()
+    .map((row) => ({ status: String(row.status), count: Number(row.count), amount: String(row.amount) }));
+  const badAmounts = db.prepare(`SELECT
+    (SELECT COUNT(*) FROM players WHERE mgr_balance IS NULL OR mgr_balance<0 OR mgr_balance>9223372036.854775807) +
+    (SELECT COUNT(*) FROM mgr_ledger WHERE mgr_delta IS NULL OR mgr_delta>9223372036.854775807 OR mgr_delta< -9223372036.854775808) +
+    (SELECT COUNT(*) FROM mgr_withdrawals WHERE amount IS NULL OR amount<=0 OR amount>9223372036.854775807) +
+    (SELECT COUNT(*) FROM mgr_daily_conversions WHERE amount IS NULL OR amount<0 OR amount>9223372036.854775807) AS n`).get();
+  if (Number(badAmounts.n)) report.warnings.push("Hay importes nulos, negativos o fuera del rango INTEGER int64");
+  report.warnings.push("Los importes históricos REAL se cuantizan a 9 decimales para esta auditoría; todavía requieren validación individual antes del backfill");
+  // La auditoría inicial nunca autoriza por sí sola el backfill: el REAL histórico necesita una segunda validación.
+  report.safeToMigrate = false;
+  return report;
+}
