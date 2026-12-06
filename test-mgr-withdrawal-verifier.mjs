@@ -116,7 +116,31 @@ const pagedFetch = async (url, options) => {
 const paged = await verifyMGRTestnetWithdrawal({ ...args, fetchImpl: pagedFetch });
 assert.equal(paged.ok, true);
 assert.equal(paged.status, "transfer_observed");
+
 assert.ok(cursorRequests.some((request) => request.lt === "901" && request.hash));
+
+// If the transaction is older than the bounded search window, return an
+// explicit history-limit status rather than a misleading "not found".
+const limitFetch = async (url) => {
+  const parsed = new URL(url);
+  const page = parsed.searchParams.has("lt")
+    ? Math.ceil((100000 - Number(parsed.searchParams.get("lt"))) / 100)
+    : 0;
+  const result = Array.from({ length: 100 }, (_, index) => ({
+    transaction_id: {
+      lt: String(100000 - page * 100 - index),
+      hash: (page * 100 + index + 1).toString(16).padStart(64, "0"),
+    },
+    in_msg: null,
+    out_msgs: [],
+  }));
+  return { ok: true, json: async () => ({ ok: true, result }) };
+};
+const capped = await verifyMGRTestnetWithdrawal({ ...args, fetchImpl: limitFetch });
+assert.equal(capped.ok, false);
+assert.equal(capped.status, "history_limit_reached");
+assert.equal(capped.searchedPages, 20);
+
 
 
 assert.equal((await verifyMGRTestnetWithdrawal({ ...args, amount: "0.003" })).status, "transfer_mismatch");
