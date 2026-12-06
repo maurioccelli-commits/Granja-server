@@ -237,7 +237,7 @@ try {
 
   const paidBody = JSON.stringify({ status: "paid", txHash: "0x" + "a".repeat(64) });
   const paidRes = await fetch(base + "/admin/mgr/" + withdrawal.id, { method: "POST", headers: adminHeaders, body: paidBody });
-  assert.equal(paidRes.status, 409, "un retiro no se marca pagado si TON Testnet no confirma la transferencia exacta");
+  assert.equal(paidRes.status, 400, "un hash con prefijo o formato no admitido se rechaza antes de consultar TON");
   const stillPending = httpDb.prepare("SELECT status FROM mgr_withdrawals WHERE id=?").get(withdrawal.id);
   assert.equal(stillPending.status, "pending", "una verificación fallida conserva el retiro pendiente");
 
