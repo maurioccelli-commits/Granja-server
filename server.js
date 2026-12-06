@@ -2104,15 +2104,30 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
 
 // ---- Mini Token MGR: resumen, wallet y retiros manuales ----
 function mgrSummary(db, playerId) {
-  const p = db.prepare("SELECT seeds, mgr_balance FROM players WHERE id=?").get(playerId);
+  const nanoSchema = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
+  const p = db.prepare(nanoSchema
+    ? "SELECT seeds, mgr_balance, CAST(mgr_balance_nano AS TEXT) AS mgr_balance_nano FROM players WHERE id=?"
+    : "SELECT seeds, mgr_balance FROM players WHERE id=?").get(playerId);
   const wallet = db.prepare("SELECT address,status,network,proof_verified FROM mgr_wallets WHERE player_id=?").get(playerId) || null;
-  const withdrawals = db.prepare("SELECT id,amount,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId);
-  const allocated = db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0;
-  const history = db.prepare("SELECT kind,detail,seeds_delta,mgr_delta,reference,tx_hash,created FROM mgr_ledger WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId);
+  const withdrawals = nanoSchema
+    ? db.prepare("SELECT id,CAST(amount_nano AS TEXT) AS amount_nano,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId).map((w) => ({...w, amount: formatMgrUnits(BigInt(w.amount_nano))}))
+    : db.prepare("SELECT id,amount,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId);
+  const allocatedLegacy = db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0;
+  const allocatedExact = nanoSchema
+    ? db.prepare("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'").get()?.value || "0"
+    : null;
+  const history = nanoSchema
+    ? db.prepare("SELECT kind,detail,seeds_delta,CAST(mgr_delta_nano AS TEXT) AS mgr_delta_nano,reference,tx_hash,created FROM mgr_ledger WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId).map((h) => ({...h, mgr_delta: formatMgrUnits(BigInt(h.mgr_delta_nano))}))
+    : db.prepare("SELECT kind,detail,seeds_delta,mgr_delta,reference,tx_hash,created FROM mgr_ledger WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId);
   const seeds = p ? JSON.parse(p.seeds).map((x) => Math.floor(x + 1e-9)) : zeros();
+  const balanceExact = nanoSchema && p ? formatMgrUnits(BigInt(p.mgr_balance_nano)) : null;
   return {
-    seeds, mgrBalance: Number((p?.mgr_balance || 0).toFixed(9)), wallet, withdrawals, history,
-    conversion: { valuePerToken: CFG.mgrValuePerToken, minMgr: CFG.mgrMinConvert, maxSupply: CFG.mgrMaxSupply, allocated: Number(allocated), network: CFG.tonNetwork },
+    seeds, mgrBalance: balanceExact ?? Number((p?.mgr_balance || 0).toFixed(9)),
+    mgrBalanceExact: balanceExact,
+    wallet, withdrawals, history,
+    conversion: { valuePerToken: CFG.mgrValuePerToken, minMgr: CFG.mgrMinConvert, maxSupply: CFG.mgrMaxSupply,
+      allocated: nanoSchema ? Number(formatMgrUnits(BigInt(allocatedExact))) : Number(allocatedLegacy),
+      allocatedExact: nanoSchema ? formatMgrUnits(BigInt(allocatedExact)) : null, network: CFG.tonNetwork },
   };
 }
 async function mgrSummaryWithOnchain(db, playerId) {
