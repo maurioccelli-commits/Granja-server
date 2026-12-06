@@ -12,7 +12,7 @@ import { decideStartupBackup, BACKUP_INTERVAL_MS } from "./mgr-backup-scheduler.
 import { verifyMGRTestnetWithdrawal } from "./mgr-withdrawal-verifier.js";
 import { verifyWithdrawalBeforeMarkPaid, finalizeVerifiedWithdrawal } from "./mgr-withdrawal-approval.js";
 import { issueTonProofChallenge, verifyAndConsumeTonWalletProof } from "./mgr-wallet-proof.js";
-import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEligibleSeedProvenance, addSeedProvenanceLot } from "./seed-provenance.js";
+import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEligibleSeedProvenance, assertSeedProvenance } from "./seed-provenance.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -496,8 +496,14 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   const addSeeds = (p, c, qty, source = "eligible") => { if (!Number.isFinite(qty) || qty < 0) fail("Cantidad de semillas inválida"); addSeedProvenance(pool(p, "seed", p.seeds), c, qty, source); p.seeds[c] += qty; };
   const takeSeeds = (p, c, qty, preferred = "excluded") => { const lot = takeSeedProvenance(pool(p, "seed", p.seeds), c, qty, preferred); if (!lot) fail("No hay semillas suficientes con esa procedencia"); p.seeds[c] = Math.max(0, p.seeds[c] - qty); return lot; };
   const takeEligibleSeeds = (p, c, qty) => { const lot = takeEligibleSeedProvenance(pool(p, "seed", p.seeds), c, qty); if (!lot) return null; p.seeds[c] = Math.max(0, p.seeds[c] - qty); return lot; };
-  const put = (p) => db.prepare("UPDATE players SET name=?,harv=?,stake_t=?,plots=?,seeds=?,stakes=?,earned=?,collects=?,animals=?,extra=?,nt_at=? WHERE id=?")
-    .run(p.name, p.harv, p.stake_t, JSON.stringify(p.plots), JSON.stringify(p.seeds), JSON.stringify(p.stakes), JSON.stringify(p.earned), JSON.stringify(p.collects), JSON.stringify(p.animals), JSON.stringify(p.extra || {}), proximoAviso(p), p.id);
+  const put = (p) => {
+    assertSeedProvenance(p.seeds, pool(p, "seed", p.seeds));
+    assertSeedProvenance(p.stakes, pool(p, "stake", p.stakes));
+    assertSeedProvenance(p.earned, pool(p, "earned", p.earned));
+    if (p.extra.fm) { p.extra.fm.sp = normalizeSeedProvenance(p.extra.fm.sd, p.extra.fm.sp, N); assertSeedProvenance(p.extra.fm.sd, p.extra.fm.sp); }
+    return db.prepare("UPDATE players SET name=?,harv=?,stake_t=?,plots=?,seeds=?,stakes=?,earned=?,collects=?,animals=?,extra=?,nt_at=? WHERE id=?")
+      .run(p.name, p.harv, p.stake_t, JSON.stringify(p.plots), JSON.stringify(p.seeds), JSON.stringify(p.stakes), JSON.stringify(p.earned), JSON.stringify(p.collects), JSON.stringify(p.animals), JSON.stringify(p.extra || {}), proximoAviso(p), p.id);
+  };
   // Cobrar intereses: cada planta tiene su propio enfriamiento de CFG.stakeCooldownH horas
   const falta = (p, c) => (CFG.stakeCooldownH > 0 && p.collects[c] > 0) ? Math.max(0, p.collects[c] + CFG.stakeCooldownH * HOUR - now()) : 0;
   const cooldown = (p, c) => {
@@ -1043,7 +1049,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   };
   const marketGive=(p,type,aid,qty,lot=null)=>{
     if(type==="harv")p.harv+=qty;
-    else if(type==="seed"){if(lot){addSeeds(p,aid,lot.eligible,"eligible");addSeeds(p,aid,lot.excluded,"excluded");}else addSeeds(p,aid,qty,"excluded");}
+    else if(type==="seed"){if(lot){if(Math.abs(lot.eligible+lot.excluded-qty)>1e-8)fail("Lote de semillas incompleto");addSeeds(p,aid,lot.eligible,"eligible");addSeeds(p,aid,lot.excluded,"excluded");}else addSeeds(p,aid,qty,"excluded");}
     else if(type==="product"){const pr=p.extra.pr||(p.extra.pr=ANIMALS.map(()=>0));pr[aid]=(pr[aid]||0)+qty;}
     else fail("Recurso no permitido");
   };
