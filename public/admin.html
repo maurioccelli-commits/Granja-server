@@ -48,7 +48,7 @@ async function stats(){const s=await api("stats"),j=s.jugadores,e=s.economia;
  <h2>💎 MGR</h2><div class="grid">${k("Asignado",typeof s.mgr.asignado==="string"?mgrText(s.mgr.asignado):n(s.mgr.asignado,9))}${k("Wallets pendientes",s.mgr.walletsPendientes)}${k("Retiros pendientes",s.mgr.retirosPendientes)}</div>
  <h2>🚨 Alertas</h2><div id="alerts"></div>
  <h2>💾 Copia de seguridad y restauración</h2><div class="card"><p class="mut">Descargá la copia antes de migrar. Después de montar el volumen, seleccioná ese mismo archivo para restaurarlo.</p><div class="row"><button class="g" onclick="descargarBackup()">⬇ Descargar copia de seguridad</button><button class="s" onclick="compararBases()">🔎 Comparar bases</button></div><div id="db-compare"></div><label class="mut">Archivo SQLite guardado<input id="restore-file" type="file" accept=".sqlite,.db,application/vnd.sqlite3"></label><div class="row"><button class="s" onclick="subirRestore()">⬆ Cargar copia al volumen persistente</button></div><p id="backup-msg" class="mut"></p></div>
- <h2>🗄️ Backups automáticos e incrementales</h2><div class="card"><p class="mut">Se crea un snapshot SQLite consistente cada 6 horas. El almacenamiento deduplica bloques idénticos entre copias; cada punto de restauración es independiente. Retención local: 30 días o 120 copias. Los bloques se guardan localmente y, si Cloudflare R2 está configurado, se sincronizan también fuera de Railway. La copia local se conserva si falla la sincronización. Las copias remotas no se eliminan automáticamente.</p><div class="row"><button class="g" onclick="crearBackupIncremental()">＋ Crear backup ahora</button><button class="s" onclick="cargarBackups()">↻ Actualizar lista</button><button class="s" onclick="previsualizarRetencionR2()">🧹 Previsualizar retención R2</button><button class="s" onclick="probarRecuperacionR2()">🧪 Probar recuperación real R2</button></div><div id="r2-health" class="mut">Estado de recuperación R2: consultando…</div><div id="backups-list" class="mut">Cargando backups…</div><p id="incremental-msg" class="mut"></p></div>
+ <h2>🗄️ Backups automáticos e incrementales</h2><div class="card"><p class="mut">Se crea un snapshot SQLite consistente cada 6 horas. El almacenamiento deduplica bloques idénticos entre copias; cada punto de restauración es independiente. Retención local: 30 días o 120 copias. Los bloques se guardan localmente y, si Cloudflare R2 está configurado, se sincronizan también fuera de Railway. La copia local se conserva si falla la sincronización. Las copias remotas no se eliminan automáticamente.</p><div class="row"><button class="g" onclick="crearBackupIncremental()">＋ Crear backup ahora</button><button class="s" onclick="cargarBackups()">↻ Actualizar lista</button><button class="s" onclick="previsualizarRetencionR2()">🧹 Previsualizar retención R2</button><button class="s" onclick="probarRecuperacionR2()">🧪 Probar recuperación real R2</button></div><div class="card"><b>🧬 Restauración pendiente</b><p class="mut">La migración se ensaya sobre una copia temporal. Si pasa las validaciones, se puede actualizar restore.pending conservando el original. La base activa nunca se reemplaza con esta acción.</p><div class="row"><button class="s" onclick="ensayarMigracionPendiente()">🧪 Ensayar migración</button><button class="g" onclick="migrarPendiente()">✓ Migrar copia pendiente</button></div><p id="restore-migration-msg" class="mut">Consultando restore.pending…</p></div><div id="r2-health" class="mut">Estado de recuperación R2: consultando…</div><div id="backups-list" class="mut">Cargando backups…</div><p id="incremental-msg" class="mut"></p></div>
  <div class="row" style="margin-top:12px"><button class="s" onclick="stats()">↻ Actualizar</button></div>`;
  cargarBackups();
  const al=await api("alertas");$("alerts").innerHTML=al.length?al.map((x)=>`<div class="card"><b>${esc(x.kind)}</b> · ${esc(x.name||"Jugador")} <span class="mut">(ID ${x.player_id})</span><br>${esc(x.detail)}<br><span class="mut">${new Date(x.ts).toLocaleString("es-AR")}</span></div>`).join(""):'<p class="mut">Sin alertas. Acá aparecen jugadores con demasiados videos, intentos fallidos de códigos o que chocan con el límite diario.</p>'}
@@ -110,6 +110,7 @@ async function descargarBackup(){
  }catch(e){msg.textContent=e.message;msg.className="bad"}
 }
 async function cargarBackups(){
+ cargarEstadoPendiente();
  const el=$("backups-list");if(!el)return;el.textContent="Consultando historial…";
  try{
   const j=await api("db/backups");
@@ -131,6 +132,8 @@ async function cargarBackups(){
       " · "+esc(sync.completedAt?fecha(Date.parse(sync.completedAt)):""):
       "Sincronización R2 todavía sin resultado registrado";
     healthEl.innerHTML+="<br>"+syncText;
+    const events=(health.history||[]).slice(0,6);
+    if(events.length)healthEl.innerHTML+="<br><small>Historial persistente: "+events.map(e=>esc(fecha(Date.parse(e.at)))+" · "+esc(e.type)+" · "+esc(e.status)+(e.error?" · "+esc(e.error):"")).join(" | ")+"</small>";
    }catch{healthEl.textContent="No se pudo consultar el estado de recuperación R2."}
   }
   const ext=!j.external?.configured?"Cloudflare R2 pendiente de configurar · solo almacenamiento local":j.external?.catalog?.available?"Cloudflare R2 conectado · catálogo remoto: "+j.external.catalog.discovered+" copias":"Cloudflare R2 configurado, pero no se pudo consultar el catálogo remoto";
@@ -158,6 +161,32 @@ async function probarRecuperacionR2(){
   msg.textContent="✓ Recuperación real desde Cloudflare R2 correcta · copia "+j.sourceId+" · "+n(Math.ceil(j.bytes/1024))+" KB · "+j.chunks+" bloques · SQLite: "+j.integrity+" · "+j.tables+" tablas · "+j.pages+" páginas. La carpeta temporal se eliminó. Base activa, backups locales y R2: sin modificaciones.";
   msg.className="ok";
  }catch(e){msg.textContent="Prueba R2 no completada: "+e.message+" · No se modificaron la base activa ni los objetos remotos.";msg.className="bad"}
+}
+async function cargarEstadoPendiente(){
+ const el=$("restore-migration-msg");if(!el)return;
+ try{
+  const j=await api("db/restore/pending-status");
+  if(!j.exists){el.textContent="No hay restore.pending.";return}
+  el.textContent="restore.pending detectada · "+n(Math.ceil(j.bytes/1024))+" KB · SQLite: "+(j.integrity||"sin verificar")+" · user_version: "+j.userVersion+" · "+(j.tables||[]).length+" tablas.";
+ }catch(e){el.textContent="No se pudo inspeccionar restore.pending: "+e.message;el.className="bad"}
+}
+async function ensayarMigracionPendiente(){
+ const el=$("restore-migration-msg");el.textContent="Copiando restore.pending a un área temporal y ensayando nano-MGR v1…";el.className="mut";
+ try{
+  const j=await api("db/restore/migration-rehearsal",{});
+  el.textContent=j.alreadyMigrated?"✓ restore.pending ya está en nano-MGR v1 y supera la auditoría.":"✓ Ensayo correcto · "+j.migration.counts.players+" jugadores · "+j.migration.counts.ledger+" asientos · "+j.migration.counts.withdrawals+" retiros · "+j.migration.counts.daily+" conversiones · conciliación y precisión verificadas. Original intacto.";
+  el.className="ok";
+ }catch(e){el.textContent="Ensayo bloqueado: "+e.message+" · restore.pending y base activa sin cambios.";el.className="bad"}
+}
+async function migrarPendiente(){
+ const el=$("restore-migration-msg");
+ if(!confirm("Se migrará únicamente restore.pending a nano-MGR v1. El archivo original se conservará como copia .pre-nano-v1. La base activa, saldos en producción y transacciones TON no se modificarán. ¿Continuar?"))return;
+ el.textContent="Migrando una copia temporal, verificando la auditoría y preparando el reemplazo atómico…";el.className="mut";
+ try{
+  const j=await api("db/restore/migrate-pending",{confirm:true});
+  el.textContent=j.alreadyMigrated?"✓ restore.pending ya estaba migrada y validada.": "✓ restore.pending migrada y validada en nano-MGR v1. Original conservado: "+j.archivedOriginal+". La base activa no fue modificada; la restauración todavía requiere comparar y decidir una eventual conciliación.";
+  el.className="ok";
+ }catch(e){el.textContent="Migración abortada: "+e.message+" · El original se conserva y la base activa no se modificó.";el.className="bad"}
 }
 async function crearBackupIncremental(){
  const msg=$("incremental-msg");msg.textContent="Creando snapshot y deduplicando bloques…";
