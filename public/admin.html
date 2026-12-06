@@ -48,9 +48,60 @@ async function stats(){const s=await api("stats"),j=s.jugadores,e=s.economia,m=a
  <div class="grid">${k("Ingresos totales","$"+Number(m.total.revenue||0).toFixed(6))}${k("Últimas 24 h","$"+Number(m.last24h.revenue||0).toFixed(6))}${k("Impresiones",n(m.total.impressions))}${k("Clics",n(m.total.clicks))}${k("Valued",n(m.total.valued))}${k("Non-valued",n(m.total.nonValued))}${k("CPM estimado","$"+Number(m.total.cpm||0).toFixed(4))}${k("Eventos",n(m.total.events))}</div>
  <h3>Ingresos estimados por jugador</h3><div class="card">${m.players.length?m.players.map(x=>`<div class="li"><span>${esc(x.name)} <span class="mut">#${x.player_id}</span><br><span class="mut">${n(x.impressions)} impresiones · ${n(x.clicks)} clics · ${n(x.videos)} videos · CPM $${Number(x.cpm||0).toFixed(4)}</span></span><b>$${Number(x.revenue||0).toFixed(6)}</b></div>`).join(""):'<p class="mut">Todavía no hay eventos asociados a jugadores.</p>'}</div>
  <h3>Últimos eventos Monetag</h3><div class="card">${m.recent.length?m.recent.slice(0,15).map(x=>`<div class="li"><span>${esc(x.name)} <span class="mut">#${x.player_id||"—"}</span><br><span class="mut">${esc(x.event_type)} · ${esc(x.reward_event_type)} · ${fecha(x.received_at)}</span></span><b>$${Number(x.estimated_price||0).toFixed(6)}</b></div>`).join(""):'<p class="mut">Sin eventos Monetag todavía.</p>'}</div>
+ <h2>💾 Copias de seguridad y recuperación</h2>
+ <div class="card">
+  <p id="r2-status" class="mut">Consultando almacenamiento externo…</p>
+  <div class="row"><button class="g" onclick="crearBackupIncremental()">＋ Crear copia ahora</button><button class="s" onclick="cargarBackups()">↻ Actualizar</button><button class="s" onclick="probarRecuperacionR2()">🧪 Probar recuperación</button><button class="s" onclick="previsualizarRetencionR2()">🧹 Ver retención</button></div>
+  <div id="backups-list" class="mut">Cargando copias…</div><p id="backup-msg" class="mut"></p>
+ </div>
  <h2>🚨 Alertas</h2><div id="alerts"></div>
  <div class="row" style="margin-top:12px"><button class="s" onclick="stats()">↻ Actualizar</button></div>`;
+ await cargarBackups();
  const al=await api("alertas");$("alerts").innerHTML=al.length?al.map((x)=>`<div class="card"><b>${esc(x.kind)}</b> · ${esc(x.name||"Jugador")} <span class="mut">(ID ${x.player_id})</span><br>${esc(x.detail)}<br><span class="mut">${new Date(x.ts).toLocaleString("es-AR")}</span></div>`).join(""):'<p class="mut">Sin alertas. Acá aparecen jugadores con demasiados videos, intentos fallidos de códigos o que chocan con el límite diario.</p>'}
+
+async function cargarBackups(){
+ const status=$("r2-status"),list=$("backups-list");
+ try{
+  const [r,h]=await Promise.all([api("db/backups"),api("db/backups/r2-health")]);
+  const cfg=r.external||{};
+  status.textContent=cfg.configured
+   ? "Cloudflare R2 conectado · bucket "+(cfg.bucket||"configurado")+" · "+(cfg.catalog?.available?"catálogo remoto disponible ("+n(cfg.catalog.discovered||0)+" copias)":"catálogo remoto sin verificar")
+   : "Cloudflare R2 todavía no está configurado en este servicio. Las copias locales se conservan.";
+  const sync=h.sync||{},recovery=h.recovery||{};
+  if(cfg.configured) status.textContent += " · sincronización: "+(sync.status||"sin ejecutar")+" · recuperación: "+(recovery.status||"sin ejecutar");
+  list.innerHTML=r.backups.length?r.backups.map(x=>'<div class="li"><span><b>'+esc(fecha(x.createdAt))+'</b><br><span class="mut">'+n(x.size)+' bytes · '+n(x.chunks)+' bloques · '+esc(x.id)+'</span></span><span class="row"><button class="s" onclick="verificarBackup(\''+esc(x.id)+'\')">Verificar</button><button class="s" onclick="descargarBackup(\''+esc(x.id)+'\')">Descargar</button></span></div>').join(""):'<p class="mut">Todavía no hay copias locales. Se creará una copia automática al iniciar y luego cada 6 horas.</p>';
+  if(cfg.catalog&&!cfg.catalog.available&&cfg.configured) status.textContent += " · "+(cfg.catalog.error||"No se pudo consultar R2");
+ }catch(e){status.textContent="No se pudo consultar el estado de las copias: "+e.message;list.innerHTML=""}
+}
+async function crearBackupIncremental(){
+ const msg=$("backup-msg");msg.textContent="Creando snapshot SQLite…";
+ try{const r=await api("db/backups/create",{});msg.textContent=r.external?.synced?"Copia creada y sincronizada en Cloudflare R2.":r.external?.configured?"Copia local creada; R2 no confirmó la sincronización.":"Copia local creada. Falta configurar R2 para tener una copia externa.";await cargarBackups()}
+ catch(e){msg.textContent=e.message}
+}
+async function verificarBackup(id){
+ const msg=$("backup-msg");msg.textContent="Verificando integridad de la copia…";
+ try{const r=await api("db/backups/verify",{id});msg.textContent=r.ok?"Copia verificada · "+n(r.size)+" bytes · SHA-256 correcto.":"La copia no pasó la verificación."}
+ catch(e){msg.textContent=e.message}
+}
+async function descargarBackup(id){
+ try{
+  const r=await fetch("/admin/db/backups/download?id="+encodeURIComponent(id),{headers:{"x-mgr-admin-secret":KEY,"cache-control":"no-store"}});
+  if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||"No se pudo descargar")}
+  const blob=await r.blob(),url=URL.createObjectURL(blob),link=document.createElement("a");
+  link.href=url;link.download="mini-granja-backup-"+id+".sqlite";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+  $("backup-msg").textContent="Descarga iniciada.";
+ }catch(e){$("backup-msg").textContent=e.message}
+}
+async function probarRecuperacionR2(){
+ const msg=$("backup-msg");msg.textContent="Probando recuperación aislada desde R2. No se modifica la base activa…";
+ try{const r=await api("db/backups/r2-recovery-test",{});const x=r.recovery||{};msg.textContent="Recuperación correcta · SQLite "+x.integrity+" · "+n(x.tables)+" tablas · "+n(x.pages)+" páginas · base activa sin modificaciones.";await cargarBackups()}
+ catch(e){msg.textContent=e.message;await cargarBackups()}
+}
+async function previsualizarRetencionR2(){
+ const msg=$("backup-msg");msg.textContent="Calculando retención. Esta vista previa no elimina copias…";
+ try{const r=await api("db/backups/retention-preview");msg.textContent="Vista previa · "+n(r.discovered)+" copias detectadas · "+n(r.retainedManifests.length)+" conservadas · "+n(r.removableManifests.length)+" candidatas a retirar. No se borró nada."}
+ catch(e){msg.textContent=e.message}
+}
 async function players(){const el=$("p-players");
  if(!el.dataset.ok){el.dataset.ok=1;el.innerHTML=`<h2>Jugadores</h2><div class="row"><input id="q" placeholder="Buscar por nombre o ID de Telegram"><button id="qb" style="flex:0 0 90px">Buscar</button></div><div id="plist"></div><div id="pdet"></div>`;
   $("qb").onclick=lista;$("q").onkeydown=(e)=>e.key==="Enter"&&lista()}lista()}

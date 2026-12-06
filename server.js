@@ -5,6 +5,9 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
+import { createIncrementalBackup, listIncrementalBackups, materializeIncrementalBackup, verifyIncrementalBackup } from "./mgr-backups.js";
+import { r2Configuration, syncAllIncrementalBackupsToR2, hydrateIncrementalBackupFromR2, cacheRemoteIncrementalBackupManifests, planRemoteIncrementalBackupRetention } from "./mgr-backups-r2.js";
+import { runR2RecoveryCheck, getR2RecoveryStatus, recordR2SyncStatus, getR2SyncStatus, getR2HealthHistory, configureR2HealthStore } from "./mgr-backup-recovery.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -2616,6 +2619,8 @@ const ACTIVITY_LABELS = {
 const activityLabel = (route) => ACTIVITY_LABELS[route] || null;
 
 export function createServer(db = openDb(), game = createGame(db)) {
+  const backupStorePath = path.join(path.dirname(CFG.dbPath), "backups");
+  let backupOperationRunning = false;
   const json = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
   const readBody = (req, maxBytes) => readJsonBody(req, maxBytes);
   const tickets = new Map(); // id jugador -> { tipo, plot, ts } del video que está viendo
@@ -3035,6 +3040,90 @@ export function createServer(db = openDb(), game = createGame(db)) {
         const a = Buffer.from(String(req.headers["x-mgr-admin-secret"] || "")), b = Buffer.from(CFG.mgrAdminSecret);
         if (!CFG.mgrAdminSecret || a.length !== b.length || !crypto.timingSafeEqual(a, b)) return json(res, 401, { error: "No autorizado" });
         const pid = () => { const n = Number(url.searchParams.get("id")); if (!Number.isSafeInteger(n) || n <= 0) throw badReq("Id inválido"); return n; };
+
+        // Backups SQLite incrementales y almacenamiento externo Cloudflare R2.
+        if (req.method === "GET" && url.pathname === "/admin/db/backups") {
+          let remoteCatalog = { available: false, discovered: 0, cached: 0 };
+          if (r2Configuration().configured) {
+            try { remoteCatalog = { available: true, ...(await cacheRemoteIncrementalBackupManifests(backupStorePath)) }; }
+            catch (error) { remoteCatalog = { available: false, error: "No se pudo consultar el catálogo externo" }; console.error("Catálogo R2:", error.message); }
+          }
+          return json(res, 200, { intervalHours: 6, external: { ...r2Configuration(), catalog: remoteCatalog }, backups: listIncrementalBackups(backupStorePath) });
+        }
+        if (req.method === "GET" && url.pathname === "/admin/db/backups/r2-health") {
+          return json(res, 200, { configured: r2Configuration().configured, recovery: getR2RecoveryStatus(), sync: getR2SyncStatus(), history: getR2HealthHistory() });
+        }
+        if (req.method === "GET" && url.pathname === "/admin/db/backups/retention-preview") {
+          if (!r2Configuration().configured) return json(res, 503, { error: "Cloudflare R2 no está configurado" });
+          try { return json(res, 200, await planRemoteIncrementalBackupRetention(process.env, { retentionDays: 30, maxBackups: 120 })); }
+          catch (error) { return json(res, 502, { error: "No se pudo calcular la retención remota" }); }
+        }
+        if (req.method === "POST" && url.pathname === "/admin/db/backups/r2-recovery-test") {
+          if (backupOperationRunning) return json(res, 409, { error: "Ya hay otra operación de backup en curso" });
+          if (!r2Configuration().configured) return json(res, 503, { error: "Cloudflare R2 no está configurado" });
+          backupOperationRunning = true;
+          try {
+            const result = await runR2RecoveryCheck(process.env);
+            if (!result.ok) return json(res, 502, { error: result.error || "Falló la recuperación temporal desde R2", recovery: result });
+            return json(res, 200, { ok: true, recovery: result });
+          } finally { backupOperationRunning = false; }
+        }
+        if (req.method === "POST" && url.pathname === "/admin/db/backups/create") {
+          if (backupOperationRunning) return json(res, 409, { error: "Ya hay otra operación de backup en curso" });
+          backupOperationRunning = true;
+          try {
+            const backup = createIncrementalBackup(db, CFG.dbPath, backupStorePath, { retentionDays: 30, maxBackups: 120 });
+            let external = { configured: false, synced: false };
+            if (r2Configuration().configured) {
+              try {
+                const synced = await syncAllIncrementalBackupsToR2(backupStorePath);
+                recordR2SyncStatus({ status: "success", ok: true, ...synced });
+                external = { configured: true, synced: true, ...synced };
+              } catch (error) {
+                recordR2SyncStatus({ status: "failed", ok: false, error: String(error.message || "Error R2").slice(0, 240) });
+                external = { configured: true, synced: false, error: "La copia local está guardada, pero R2 no confirmó la sincronización" };
+              }
+            }
+            return json(res, 200, { ok: true, backup, external });
+          } catch (error) {
+            console.error("Backup incremental manual:", error.message);
+            return json(res, 500, { error: "No se pudo completar el backup incremental" });
+          } finally { backupOperationRunning = false; }
+        }
+        if (req.method === "POST" && url.pathname === "/admin/db/backups/verify") {
+          const body = await readBody(req, 10_000);
+          const backupId = String(body.id || "");
+          if (!/^\d{8}T\d{6}Z-[a-f0-9]{12}$/.test(backupId)) {
+            return json(res, 400, { ok: false, error: "Identificador de backup inválido" });
+          }
+          const localManifest = path.join(backupStorePath, "manifests", backupId + ".json");
+          if (!fs.existsSync(localManifest) && r2Configuration().configured) {
+            try { await hydrateIncrementalBackupFromR2(backupStorePath, backupId); }
+            catch (error) {
+              console.error("Verificación: no se pudo recuperar el backup desde R2:", error.message);
+              return json(res, 502, { ok: false, error: "No se pudo recuperar la copia desde Cloudflare R2" });
+            }
+          }
+          try { return json(res, 200, verifyIncrementalBackup(backupStorePath, backupId)); }
+          catch (error) { return json(res, 400, { ok: false, error: "No se pudo verificar esa copia" }); }
+        }
+        if (req.method === "GET" && url.pathname === "/admin/db/backups/download") {
+          const id = String(url.searchParams.get("id") || "");
+          const temp = path.join(backupStorePath, ".download-" + crypto.randomUUID() + ".sqlite");
+          const cleanup = () => { try { fs.unlinkSync(temp); } catch {} };
+          try {
+            if (r2Configuration().configured) await hydrateIncrementalBackupFromR2(backupStorePath, id);
+            const manifest = materializeIncrementalBackup(backupStorePath, id, temp);
+            const stat = fs.statSync(temp);
+            res.writeHead(200, { "content-type": "application/vnd.sqlite3", "content-length": String(stat.size),
+              "content-disposition": 'attachment; filename="mini-granja-backup-' + id + '.sqlite"' });
+            const stream = fs.createReadStream(temp);
+            stream.on("close", cleanup);
+            stream.on("error", error => { cleanup(); if (!res.headersSent) json(res, 500, { error: "No se pudo descargar el backup" }); else res.destroy(error); });
+            stream.pipe(res);
+          } catch (error) { cleanup(); return json(res, 404, { error: "No se pudo reconstruir el backup solicitado" }); }
+          return;
+        }
         if (req.method === "GET" && url.pathname === "/admin/stats") return json(res, 200, game.adminStats());
         if (req.method === "GET" && url.pathname === "/admin/monetizacion") {
           const aggregate=(since)=>{
@@ -3231,6 +3320,43 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const db = openDb(), game = createGame(db);
   createServer(db, game).listen(CFG.port, async () => {
     console.log(`Granja escuchando en el puerto ${CFG.port}${CFG.dev ? " (MODO DEV)" : ""}`);
+    const backupStorePath = path.join(path.dirname(CFG.dbPath), "backups");
+    configureR2HealthStore(backupStorePath);
+    const automaticBackup = async (label) => {
+      try {
+        const backup = createIncrementalBackup(db, CFG.dbPath, backupStorePath, { retentionDays: 30, maxBackups: 120 });
+        console.log("Backup incremental " + label + ":", backup.id, backup.size, "bytes");
+        if (r2Configuration().configured) {
+          try {
+            const synced = await syncAllIncrementalBackupsToR2(backupStorePath);
+            recordR2SyncStatus({ status: "success", ok: true, ...synced });
+            console.log("Sincronización R2 correcta:", JSON.stringify({ backups: synced.backups, uploaded: synced.uploaded, reused: synced.reused }));
+          } catch (error) {
+            recordR2SyncStatus({ status: "failed", ok: false, error: String(error.message || "Error R2").slice(0, 240) });
+            console.error("ALERTA: sincronización R2 falló; la copia local se conserva:", error.message);
+          }
+        }
+      } catch (error) { console.error("Backup incremental " + label + " falló:", error.message); }
+    };
+    const initialBackupTimer = setTimeout(() => automaticBackup("inicial"), 30_000);
+    initialBackupTimer.unref?.();
+    const backupTimer = setInterval(() => automaticBackup("automático"), 6 * 60 * 60 * 1000);
+    backupTimer.unref?.();
+    const recoveryTimer = setTimeout(async () => {
+      if (r2Configuration().configured) {
+        const result = await runR2RecoveryCheck(process.env);
+        if (result.ok) console.log("Recuperación R2 periódica correcta:", JSON.stringify({ sourceId: result.sourceId, bytes: result.bytes, tables: result.tables, pages: result.pages }));
+        else console.error("ALERTA: recuperación R2 periódica fallida:", result.error);
+      }
+    }, 120_000);
+    recoveryTimer.unref?.();
+    const periodicRecoveryTimer = setInterval(async () => {
+      if (r2Configuration().configured) {
+        const result = await runR2RecoveryCheck(process.env);
+        if (!result.ok) console.error("ALERTA: recuperación R2 periódica fallida:", result.error);
+      }
+    }, 24 * 60 * 60 * 1000);
+    periodicRecoveryTimer.unref?.();
     if (CFG.botToken) { iniciarAvisos(game); console.log("Avisos por Telegram activados"); }
     if (CFG.botToken && CFG.codesChat) { iniciarCodigos(game); console.log("Publicación de códigos en el canal activada"); }
     if (CFG.botToken && CFG.publicUrl && CFG.webhookSecret) {
