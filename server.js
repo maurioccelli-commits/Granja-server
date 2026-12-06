@@ -13,7 +13,7 @@ import { verifyMGRTestnetWithdrawal, normalizeMGRTransactionHash } from "./mgr-w
 import { auditMgrDatabase } from "./mgr-audit.js";
 import { createIncrementalBackup, listIncrementalBackups, materializeIncrementalBackup, verifyIncrementalBackup } from "./mgr-backups.js";
 import { r2Configuration, syncAllIncrementalBackupsToR2, hydrateIncrementalBackupFromR2, cacheRemoteIncrementalBackupManifests, planRemoteIncrementalBackupRetention, listRemoteIncrementalBackupIds } from "./mgr-backups-r2.js";
-import { runR2RecoveryCheck, getR2RecoveryStatus, recordR2SyncStatus, getR2SyncStatus } from "./mgr-backup-recovery.js";
+import { runR2RecoveryCheck, getR2RecoveryStatus, recordR2SyncStatus, getR2SyncStatus, getR2HealthHistory, configureR2HealthStore } from "./mgr-backup-recovery.js";
 import { rehearseMgrMigration } from "./scripts/mgr-migration-dryrun.mjs";
 import {
   requireMgrNanoSchema, calculateMgrConversionNano, adjustPlayerMgrNano,
@@ -2224,6 +2224,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
   const verifyWithdrawal = options.verifyWithdrawal || verifyMGRTestnetWithdrawal;
   const getOnchainBalance = options.getOnchainBalance || getOnchainMGRBalance;
   const backupStorePath = path.join(path.dirname(CFG.dbPath), "backups");
+  configureR2HealthStore(backupStorePath);
   let backupOperationRunning = false;
   const json = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
   const readBody = (req) => new Promise((ok, no) => {
@@ -2690,7 +2691,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           }
         }
         if (req.method === "GET" && url.pathname === "/admin/db/backups/r2-health") {
-          return json(res, 200, { configured: r2Configuration().configured, recovery: getR2RecoveryStatus(), sync: getR2SyncStatus() });
+          return json(res, 200, { configured: r2Configuration().configured, recovery: getR2RecoveryStatus(), sync: getR2SyncStatus(), history: getR2HealthHistory() });
         }
         // Prueba real y automatizada de recuperación R2 en un directorio temporal aislado.
         if (req.method === "POST" && url.pathname === "/admin/db/backups/r2-recovery-test") {
@@ -2823,6 +2824,50 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             console.error("Restore upload:", e.message);
             return json(res, e.status || 400, { error: e.status ? e.message : "No se pudo validar o guardar la copia SQLite" });
           }
+        }
+        if (req.method === "GET" && url.pathname === "/admin/db/restore/pending-status") {
+          const pendingPath = path.join(path.dirname(CFG.dbPath), "restore.pending");
+          if (!fs.existsSync(pendingPath)) return json(res, 200, { exists: false });
+          let pendingDb;
+          try {
+            pendingDb = new DatabaseSync(pendingPath, { readOnly: true });
+            const integrity = pendingDb.prepare("PRAGMA integrity_check").get()?.integrity_check;
+            const version = Number(pendingDb.prepare("PRAGMA user_version").get()?.user_version);
+            const tables = pendingDb.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(row => row.name);
+            return json(res, 200, { exists: true, bytes: fs.statSync(pendingPath).size, integrity, userVersion: version, tables });
+          } catch (error) {
+            return json(res, 400, { exists: true, error: String(error.message || "No se pudo inspeccionar restore.pending").slice(0, 200) });
+          } finally { try { pendingDb?.close(); } catch {} }
+        }
+        if (req.method === "POST" && url.pathname === "/admin/db/restore/migration-rehearsal") {
+          if (backupOperationRunning) return json(res, 409, { error: "Hay otra operación de backup en curso" });
+          backupOperationRunning = true;
+          try {
+            const pendingPath = path.join(path.dirname(CFG.dbPath), "restore.pending");
+            const result = migratePendingRestoreFile(pendingPath, { apply: false });
+            return json(res, 200, result);
+          } catch (error) {
+            console.error("Ensayo de migración restore.pending:", error.message);
+            return json(res, 400, { error: String(error.message || "El ensayo de migración falló").slice(0, 240), pendingChanged: false, activeDatabaseChanged: false });
+          } finally { backupOperationRunning = false; }
+        }
+        if (req.method === "POST" && url.pathname === "/admin/db/restore/migrate-pending") {
+          if (backupOperationRunning) return json(res, 409, { error: "Hay otra operación de backup en curso" });
+          const body = await readBody(req);
+          if (body.confirm !== true) return json(res, 400, { error: "Falta la confirmación explícita de migración de restore.pending" });
+          backupOperationRunning = true;
+          try {
+            const pendingPath = path.join(path.dirname(CFG.dbPath), "restore.pending");
+            const result = migratePendingRestoreFile(pendingPath, { apply: true });
+            console.log("restore.pending migrada y validada en copia aislada:", JSON.stringify({
+              applied: result.applied, alreadyMigrated: result.alreadyMigrated,
+              archivedOriginal: result.archivedOriginal || null, activeDatabaseChanged: false
+            }));
+            return json(res, 200, result);
+          } catch (error) {
+            console.error("Migración restore.pending abortada:", error.message);
+            return json(res, 400, { error: String(error.message || "No se pudo migrar restore.pending"), pendingChanged: false, activeDatabaseChanged: false });
+          } finally { backupOperationRunning = false; }
         }
         // Compara la copia pendiente con la base activa sin modificar ninguna de las dos.
         if (req.method === "GET" && url.pathname === "/admin/db/compare") {
@@ -3185,7 +3230,101 @@ export function validatePendingMgrRestore(db) {
       invalidNanoRows !== 0) {
     throw new Error("Restauración bloqueada: la auditoría MGR detectó diferencias contables; la copia pendiente se conserva para revisión");
   }
+
   return report;
+}
+
+// Migra exclusivamente restore.pending en una copia temporal. La base activa nunca se abre.
+// Si apply=true, conserva una copia byte a byte del original y reemplaza el pendiente atómicamente.
+export function migratePendingRestoreFile(pendingPath, { apply = false } = {}) {
+  if (!fs.existsSync(pendingPath)) throw new Error("No existe restore.pending");
+  const stat = fs.lstatSync(pendingPath);
+  if (!stat.isFile() || stat.isSymbolicLink()) throw new Error("restore.pending no es un archivo regular");
+  if (stat.size <= 0 || stat.size > 150 * 1024 * 1024) throw new Error("restore.pending tiene un tamaño inválido");
+  const dir = path.dirname(pendingPath);
+  const sourcePath = path.join(dir, ".restore-migration-source-" + crypto.randomUUID() + ".sqlite");
+  const trialPath = path.join(dir, ".restore-migration-trial-" + crypto.randomUUID() + ".sqlite");
+  const hashFile = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+  let trialDb;
+  try {
+    fs.copyFileSync(pendingPath, sourcePath, fs.constants.COPYFILE_EXCL);
+    const sourceHash = hashFile(sourcePath);
+    if (sourceHash !== hashFile(pendingPath)) throw new Error("restore.pending cambió durante la lectura");
+    const sourceDb = new DatabaseSync(sourcePath, { readOnly: true });
+    let sourceIntegrity, sourceVersion;
+    try {
+      sourceIntegrity = sourceDb.prepare("PRAGMA integrity_check").get()?.integrity_check;
+      sourceVersion = Number(sourceDb.prepare("PRAGMA user_version").get()?.user_version);
+    } finally { sourceDb.close(); }
+    if (sourceIntegrity !== "ok") throw new Error("restore.pending no supera integrity_check");
+    if (sourceVersion === 1) {
+      const current = new DatabaseSync(sourcePath, { readOnly: true });
+      let validation;
+      try { validation = validatePendingMgrRestore(current); } finally { current.close(); }
+      return { ok: true, alreadyMigrated: true, applied: false, userVersion: 1,
+        bytes: stat.size, sourceIntegrity, validation: summarizeRestoreValidation(validation) };
+    }
+    if (sourceVersion !== 0) throw new Error("restore.pending tiene una versión de esquema no compatible: " + sourceVersion);
+    fs.copyFileSync(sourcePath, trialPath, fs.constants.COPYFILE_EXCL);
+    trialDb = new DatabaseSync(trialPath);
+    trialDb.exec("PRAGMA journal_mode=DELETE");
+    const migration = rehearseMgrMigration(trialDb);
+    const validation = validatePendingMgrRestore(trialDb);
+    trialDb.close(); trialDb = null;
+    const verified = new DatabaseSync(trialPath, { readOnly: true });
+    try {
+      if (verified.prepare("PRAGMA integrity_check").get()?.integrity_check !== "ok") {
+        throw new Error("La copia migrada no supera integrity_check");
+      }
+      const finalValidation = validatePendingMgrRestore(verified);
+      if (Number(verified.prepare("PRAGMA user_version").get()?.user_version) !== 1) {
+        throw new Error("La copia migrada no quedó en nano-MGR v1");
+      }
+      Object.assign(validation, finalValidation);
+    } finally { verified.close(); }
+    let archived = null;
+    if (apply) {
+      if (hashFile(pendingPath) !== sourceHash) throw new Error("restore.pending cambió después del ensayo; no se reemplazó");
+      archived = pendingPath + ".pre-nano-v1-" + Date.now() + "-" + crypto.randomUUID().slice(0, 8);
+      fs.copyFileSync(pendingPath, archived, fs.constants.COPYFILE_EXCL);
+      if (hashFile(archived) !== sourceHash) {
+        try { fs.unlinkSync(archived); } catch {}
+        throw new Error("No se pudo verificar la copia original; no se reemplazó restore.pending");
+      }
+      fs.renameSync(trialPath, pendingPath);
+      try {
+        const installed = new DatabaseSync(pendingPath, { readOnly: true });
+        try { validatePendingMgrRestore(installed); } finally { installed.close(); }
+      } catch (error) {
+        const rollback = pendingPath + ".rollback-" + crypto.randomUUID();
+        fs.copyFileSync(archived, rollback, fs.constants.COPYFILE_EXCL);
+        fs.renameSync(rollback, pendingPath);
+        throw new Error("La verificación posterior falló; se restauró el original desde su archivo: " + error.message);
+      }
+    }
+    return { ok: true, alreadyMigrated: false, applied: !!apply, userVersion: 1,
+      bytes: stat.size, sourceIntegrity, migration: {
+        counts: migration.before.counts, withdrawalAudit: migration.before.withdrawalAudit,
+        precision: migration.precision, allocatedNano: migration.allocatedNano,
+        withdrawals: migration.withdrawals
+      }, validation: summarizeRestoreValidation(validation),
+      archivedOriginal: archived ? path.basename(archived) : null,
+      activeDatabaseChanged: false };
+  } finally {
+    try { trialDb?.close(); } catch {}
+    try { fs.unlinkSync(sourcePath); } catch {}
+    try { fs.unlinkSync(trialPath); } catch {}
+  }
+}
+
+function summarizeRestoreValidation(report) {
+  return {
+    integrity: report.integrity,
+    reconciliation: report.reconciliation,
+    orphanLedgerRows: Number(report.orphanLedgerRows || 0),
+    withdrawalMismatches: (report.withdrawalMismatches || []).length,
+    invalidNanoRows: (report.precisionReview || []).reduce((total, item) => total + Number(item.invalidRows || 0), 0)
+  };
 }
 
 // Archiva una base destino vacía sin dejar WAL/SHM huérfanos junto a la copia restaurada.
