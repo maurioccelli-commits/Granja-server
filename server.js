@@ -3330,8 +3330,33 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         return { created: false, synced: false, busy: true };
       }
       backupOperationRunning = true;
+      const backupLockPath = path.join(backupStorePath, ".automatic-backup.lock");
+      const backupLockToken = crypto.randomUUID();
+      let backupLockAcquired = false;
       let created = false, syncedOk = !r2Configuration().configured;
       try {
+        try {
+          let lockFd;
+          try { lockFd = fs.openSync(backupLockPath, "wx", 0o600); }
+          catch (error) {
+            if (error.code !== "EEXIST") throw error;
+            let stale = false;
+            try { stale = Date.now() - fs.statSync(backupLockPath).mtimeMs > 60 * 60 * 1000; } catch {}
+            if (stale) {
+              try { fs.unlinkSync(backupLockPath); } catch {}
+              lockFd = fs.openSync(backupLockPath, "wx", 0o600);
+            } else {
+              console.warn("Backup omitido: otra instancia mantiene el bloqueo compartido");
+              return { created: false, synced: false, busy: true };
+            }
+          }
+          fs.writeFileSync(lockFd, backupLockToken, "utf8");
+          fs.closeSync(lockFd);
+          backupLockAcquired = true;
+        } catch (error) {
+          console.error("No se pudo adquirir el bloqueo de backup:", error.message);
+          return { created: false, synced: false, busy: true, error };
+        }
         if (createSnapshot) {
           const backup = createIncrementalBackup(db, CFG.dbPath, backupStorePath, { retentionDays: 30, maxBackups: 120 });
           created = true;
@@ -3355,6 +3380,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         console.error("Backup incremental " + label + " falló:", error.message);
         return { created, synced: false, busy: false, error };
       } finally {
+        if (backupLockAcquired) {
+          try {
+            if (fs.readFileSync(backupLockPath, "utf8") === backupLockToken) fs.unlinkSync(backupLockPath);
+          } catch {}
+        }
         backupOperationRunning = false;
       }
     };
