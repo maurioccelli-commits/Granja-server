@@ -17,7 +17,9 @@ const sumBig = (db, sql, ...args) => {
 };
 
 function auditWithdrawalLedger(db) {
-  const withdrawals = db.prepare("SELECT id, player_id, status, amount_nano, tx_hash FROM mgr_withdrawals ORDER BY id").all();
+  const withdrawalStmt = db.prepare("SELECT id, player_id, status, amount_nano, tx_hash FROM mgr_withdrawals ORDER BY id");
+  withdrawalStmt.setReadBigInts(true);
+  const withdrawals = withdrawalStmt.all();
   const stmt = db.prepare("SELECT id, player_id, kind, mgr_delta_nano, reference, tx_hash FROM mgr_ledger WHERE kind IN ('withdrawal_request','withdrawal_paid','withdrawal_refund') ORDER BY id");
   stmt.setReadBigInts(true);
   const ledger = stmt.all(), used = new Set(), mismatches = [];
