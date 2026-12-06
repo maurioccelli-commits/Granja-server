@@ -65,11 +65,12 @@ function fakeClient({ state = "active", actualOwner = owner, actualMaster = mast
 
 // La caché evita repetir consultas RPC para la misma wallet durante su vigencia.
 {
+  const cacheOwner = "0:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
   let factories = 0;
   const fake = fakeClient();
   const options = { clientFactory: () => { factories += 1; return fake.client; } };
-  const first = await getOnchainMGRBalance(owner.toRawString(), options);
-  const second = await getOnchainMGRBalance(owner.toRawString(), options);
+  const first = await getOnchainMGRBalance(cacheOwner, options);
+  const second = await getOnchainMGRBalance(cacheOwner, options);
   assert.equal(first.balance, "100");
   assert.equal(second.balance, "100");
   assert.equal(factories, 1);
