@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { createIncrementalBackup } from "./mgr-backups.js";
-import { r2Configuration, buildR2CanonicalRequest, syncIncrementalBackupToR2, syncAllIncrementalBackupsToR2, hydrateIncrementalBackupFromR2, cacheRemoteIncrementalBackupManifests } from "./mgr-backups-r2.js";
+import { r2Configuration, buildR2CanonicalRequest, syncIncrementalBackupToR2, syncAllIncrementalBackupsToR2, hydrateIncrementalBackupFromR2, cacheRemoteIncrementalBackupManifests, listRemoteIncrementalBackupIds } from "./mgr-backups-r2.js";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "mgr-r2-test-"));
 const store = path.join(root, "backups");
@@ -113,6 +113,42 @@ try {
   const restoredDb = new DatabaseSync(restoredPath, { readOnly: true });
   assert.equal(restoredDb.prepare("SELECT value FROM sample").get().value, "r2-backup-test");
   restoredDb.close();
+  // La enumeración R2 debe recorrer todas las páginas y decodificar el cursor XML.
+  const backupFetch = globalThis.fetch;
+  const pageTokens = [];
+  globalThis.fetch = async url => {
+    const parsed = new URL(url);
+    const token = parsed.searchParams.get("continuation-token");
+    pageTokens.push(token);
+    if (token === null) {
+      return new Response(
+        "<ListBucketResult><Key>manifests/20261206T120000Z-aaaaaaaaaaaa.json</Key>" +
+        "<IsTruncated>true</IsTruncated><NextContinuationToken>page&amp;two</NextContinuationToken></ListBucketResult>",
+        { status: 200 }
+      );
+    }
+    assert.equal(token, "page&two");
+    return new Response(
+      "<ListBucketResult><Key>manifests/20261206T130000Z-bbbbbbbbbbbb.json</Key>" +
+      "<IsTruncated>false</IsTruncated></ListBucketResult>",
+      { status: 200 }
+    );
+  };
+  try {
+    const pagedIds = await listRemoteIncrementalBackupIds(env);
+    assert.deepEqual(pagedIds, [
+      "20261206T120000Z-aaaaaaaaaaaa",
+      "20261206T130000Z-bbbbbbbbbbbb"
+    ]);
+    assert.deepEqual(pageTokens, [null, "page&two"]);
+    globalThis.fetch = async () => new Response(
+      "<ListBucketResult><IsTruncated>true</IsTruncated></ListBucketResult>",
+      { status: 200 }
+    );
+    await assert.rejects(() => listRemoteIncrementalBackupIds(env), /no devolvió continuation token/);
+  } finally {
+    globalThis.fetch = backupFetch;
+  }
   console.log("OK: firma SigV4, sincronización, catálogo remoto y recuperación completa tras pérdida del volumen local");
 } finally {
   globalThis.fetch = originalFetch;
