@@ -72,6 +72,7 @@ const ownerTx = {
 };
 const recipientTx = {
   transaction_id: { hash: "ef".repeat(32) },
+  description: { aborted: false, compute_ph: { success: true }, action: { success: true } },
   in_msg: { ...treasuryTx.out_msgs[0], source: MGR_TESTNET_TREASURY_JETTON_WALLET },
 };
 let recipientSeen = true;
