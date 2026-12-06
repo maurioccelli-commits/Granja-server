@@ -30,6 +30,7 @@ export const CFG = {
   dbPath: ENV.DB_PATH || path.join(__dirname, "granja.db"),
   port: Number(ENV.PORT || 3000),
   dev: ENV.DEV_MODE === "1",
+  devAccessSecret: ENV.DEV_ACCESS_SECRET || "",
   starsPrice: Number(ENV.STARS_PRICE || 50),
   // Video con recompensa (Adsgram)
   adsBlockId: ENV.ADSGRAM_BLOCK_ID || "",
@@ -2163,7 +2164,12 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
   const auth = (req) => {
     const u = validarTelegram(req.headers["x-init-data"], CFG.botToken);
     if (u) return { id: u.id, name: u.first_name || "" };
-    if (CFG.dev && req.headers["x-dev-user"]) return { id: Number(req.headers["x-dev-user"]) || 1, name: "dev" };
+    const devSecret = Buffer.from(String(req.headers["x-dev-access-secret"] || ""));
+    const expectedDevSecret = Buffer.from(CFG.devAccessSecret || "");
+    if (CFG.dev && expectedDevSecret.length >= 24 && devSecret.length === expectedDevSecret.length &&
+        crypto.timingSafeEqual(devSecret, expectedDevSecret) && req.headers["x-dev-user"]) {
+      return { id: Number(req.headers["x-dev-user"]) || 1, name: "dev" };
+    }
     return null;
   };
 
