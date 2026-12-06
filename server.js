@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { verifyTonProof, isWalletTgStateInit } from "./ton-proof.js";
 import { inspectTestnetWallet } from "./ton-testnet.js";
 import { getOnchainMGRBalance } from "./mgr-onchain.js";
-import { verifyMGRTestnetWithdrawal } from "./mgr-withdrawal-verifier.js";
+import { verifyMGRTestnetWithdrawal, normalizeMGRTransactionHash } from "./mgr-withdrawal-verifier.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -2763,6 +2763,14 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           if (body.status === "paid" && (typeof body.txHash !== "string" || body.txHash.length < 20 || body.txHash.length > 200)) {
             return json(res, 400, { error: "Hash de transacción inválido" });
           }
+          const normalizedTxHash = body.status === "paid" ? normalizeMGRTransactionHash(body.txHash) : "";
+          if (body.status === "paid" && !normalizedTxHash) return json(res, 400, { error: "Hash de transacción inválido" });
+          // Un hash de pago es globalmente de un solo uso, incluso si coincide wallet e importe.
+          if (body.status === "paid") {
+            const reused = db.prepare("SELECT id,tx_hash FROM mgr_withdrawals WHERE status='paid' AND tx_hash IS NOT NULL").all()
+              .some((item) => normalizeMGRTransactionHash(item.tx_hash) === normalizedTxHash);
+            if (reused) return json(res, 409, { error: "Este hash ya fue utilizado para otro retiro." });
+          }
           // Un retiro solo puede marcarse pagado si la transferencia exacta fue observada en TON Testnet.
           if (body.status === "paid") {
             const pending = db.prepare("SELECT amount,wallet_address FROM mgr_withdrawals WHERE id=? AND status='pending'").get(rid);
@@ -2787,23 +2795,31 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
               db.exec("ROLLBACK");
               return json(res, 404, { error: "Solicitud pendiente no encontrada" });
             }
+            if (body.status === "paid") {
+              const duplicate = db.prepare("SELECT id,tx_hash FROM mgr_withdrawals WHERE status='paid' AND tx_hash IS NOT NULL").all()
+                .some((item) => normalizeMGRTransactionHash(item.tx_hash) === normalizedTxHash);
+              if (duplicate) {
+                db.exec("ROLLBACK");
+                return json(res, 409, { error: "Este hash ya fue utilizado para otro retiro." });
+              }
+            }
             const updated = Date.now();
             const changed = body.status === "paid"
-              ? db.prepare("UPDATE mgr_withdrawals SET status='paid',tx_hash=?,updated=? WHERE id=? AND status='pending'").run(body.txHash, updated, rid).changes
+              ? db.prepare("UPDATE mgr_withdrawals SET status='paid',tx_hash=?,updated=? WHERE id=? AND status='pending'").run(normalizedTxHash, updated, rid).changes
               : db.prepare("UPDATE mgr_withdrawals SET status='rejected',updated=? WHERE id=? AND status='pending'").run(updated, rid).changes;
             if (changed !== 1) {
               db.exec("ROLLBACK");
               return json(res, 404, { error: "Solicitud pendiente no encontrada" });
             }
             if (body.status === "paid") {
-              db.prepare("UPDATE mgr_ledger SET kind='withdrawal_paid',tx_hash=? WHERE reference=?").run(body.txHash, rid);
+              db.prepare("UPDATE mgr_ledger SET kind='withdrawal_paid',tx_hash=? WHERE reference=?").run(normalizedTxHash, rid);
             } else {
               db.prepare("UPDATE players SET mgr_balance=mgr_balance+? WHERE id=?").run(row.amount, row.player_id);
               db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_refund',?,?,?)").run(row.player_id, row.amount, `refund_${rid}`, updated);
             }
             db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)")
               .run(updated, body.status === "paid" ? "MGR retiro pagado" : "MGR retiro rechazado y reembolsado",
-                row.player_id, `${rid} · ${row.amount} MGR · wallet ${row.wallet_address}${body.txHash ? " · tx " + body.txHash : ""} · acción realizada por administrador autenticado`);
+                row.player_id, `${rid} · ${row.amount} MGR · wallet ${row.wallet_address}${body.txHash ? " · tx " + normalizedTxHash : ""} · acción realizada por administrador autenticado`);
             db.exec("COMMIT");
           } catch (e) { db.exec("ROLLBACK"); throw e; }
           return json(res, 200, { ok: true, id: rid, status: body.status });
