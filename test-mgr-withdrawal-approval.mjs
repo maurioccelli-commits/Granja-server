@@ -37,7 +37,6 @@ const wrongRecipient = await verifyWithdrawalBeforeMarkPaid({
   verifier: async () => ({ ok: true, status: "transfer_observed", network: "testnet", amount: "2", recipient: "0:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" }),
 });
 assert.equal(wrongRecipient.ok, false);
-console.log("MGR payout approval gate: only exact Testnet transfer, amount and recipient are accepted.");
 
 const friendlyRow = {
   ...row,
@@ -53,3 +52,5 @@ const friendlyValid = await verifyWithdrawalBeforeMarkPaid({
   }),
 });
 assert.equal(friendlyValid.ok, true, "friendly and raw TON address formats must compare by account identity");
+
+console.log("MGR payout approval gate: Testnet, amount and normalized recipient identity checks passed.");
