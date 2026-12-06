@@ -75,6 +75,8 @@ function validatePreMigration(db) {
 
 export function rehearseMgrMigration(db) {
   requireSchema(db);
+  const integrity = db.prepare("PRAGMA integrity_check").get()?.integrity_check;
+  if (integrity !== "ok") throw new Error("La copia no supera PRAGMA integrity_check; se aborta");
   if (Number(db.prepare("PRAGMA user_version").get().user_version) !== 0) throw new Error("La copia ya tiene una versión de migración; se rechaza repetir el backfill");
   const precision = [];
   for (const [table, column] of [["players","mgr_balance"],["mgr_ledger","mgr_delta"],["mgr_withdrawals","amount"],["mgr_daily_conversions","amount"],["mgr_meta","value"]]) {
