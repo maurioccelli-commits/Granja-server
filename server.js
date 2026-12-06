@@ -3075,6 +3075,28 @@ export function validatePendingMgrRestore(db) {
   return report;
 }
 
+// Archiva una base destino vacía sin dejar WAL/SHM huérfanos junto a la copia restaurada.
+export function archiveEmptyRestoreTarget(dbPath) {
+  const current = new DatabaseSync(dbPath);
+  try {
+    const integrity = current.prepare("PRAGMA integrity_check").get();
+    if (!integrity || integrity.integrity_check !== "ok") throw new Error("La base destino existente no supera integrity_check");
+    const checkpoint = current.prepare("PRAGMA wal_checkpoint(TRUNCATE)").get();
+    if (checkpoint && Number(checkpoint.busy || 0) !== 0) throw new Error("No se pudo completar el checkpoint WAL de la base destino");
+    const journalMode = current.prepare("PRAGMA journal_mode=DELETE").get()?.journal_mode;
+    if (String(journalMode).toLowerCase() !== "delete") throw new Error("No se pudo cerrar el modo WAL de la base destino");
+  } finally { current.close(); }
+  // Tras checkpoint y cierre, estos sidecars ya no contienen cambios pendientes.
+  // Se eliminan antes del rename; si el proceso cae aquí, la base original sigue en su ruta.
+  for (const suffix of ["-wal", "-shm", "-journal"]) {
+    const sidecar = dbPath + suffix;
+    if (fs.existsSync(sidecar)) fs.rmSync(sidecar);
+  }
+  const archived = dbPath + ".pre-restore-empty-" + Date.now();
+  fs.renameSync(dbPath, archived);
+  return archived;
+}
+
 // ---- Arranque ----
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (!CFG.botToken && !CFG.dev) { console.error("Falta BOT_TOKEN en .env"); process.exit(1); }
@@ -3094,8 +3116,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const current = new DatabaseSync(CFG.dbPath);
       let empty = false;
       try {
-        const integrity = current.prepare("PRAGMA integrity_check").get();
-        if (!integrity || integrity.integrity_check !== "ok") throw new Error("La base destino existente no supera integrity_check");
         const tables = current.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all().map(x => x.name);
         empty = true;
         for (const table of tables) {
@@ -3120,18 +3140,16 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         }
       } finally { current.close(); }
       if (empty) {
-        const archived = CFG.dbPath + ".pre-restore-empty-" + Date.now();
-        fs.renameSync(CFG.dbPath, archived);
-        for (const suffix of ["-wal", "-shm"]) {
-          const sidecar = CFG.dbPath + suffix;
-          if (fs.existsSync(sidecar)) fs.renameSync(sidecar, archived + suffix);
-        }
-        console.log("Base inicial vacía archivada antes de restaurar.");
+        const archived = archiveEmptyRestoreTarget(CFG.dbPath);
+        console.log("Base inicial vacía archivada antes de restaurar:", path.basename(archived));
       } else {
         console.error("Restauración pendiente conservada: la base destino contiene datos. Se inicia sin sobrescribirla para permitir una conciliación segura.");
       }
     }
     if (!fs.existsSync(CFG.dbPath)) {
+      for (const suffix of ["-wal", "-shm", "-journal"]) {
+        if (fs.existsSync(CFG.dbPath + suffix)) throw new Error("Restauración bloqueada: hay un sidecar SQLite huérfano junto a la ruta destino; se conserva restore.pending para revisión");
+      }
       fs.renameSync(pendingRestore, CFG.dbPath);
       console.log("Copia SQLite restaurada desde el volumen persistente.");
     }
