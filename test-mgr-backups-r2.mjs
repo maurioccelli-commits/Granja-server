@@ -81,6 +81,17 @@ try {
   assert.equal(catalog.discovered, 2);
   assert.equal(catalog.cached, 2);
   assert.ok(calls.some(call => call.method === "GET" && call.key === ""));
+  const { planRemoteIncrementalBackupRetention } = await import("./mgr-backups-r2.js");
+  const retention = await planRemoteIncrementalBackupRetention(env, { retentionDays: 30, maxBackups: 1, now: Date.now() });
+  assert.equal(retention.dryRun, true);
+  assert.equal(retention.deletionPerformed, false);
+  assert.equal(retention.discovered, 2);
+  assert.equal(retention.retainedManifests.length, 1);
+  assert.equal(retention.removableManifests.length, 1);
+  assert.ok(retention.removableObjectHashes.every(hash => !retention.retainedManifests.some(id => {
+    const manifest = JSON.parse(objects.get("manifests/" + id + ".json").toString("utf8"));
+    return manifest.chunks.some(chunk => chunk.hash === hash);
+  })));
   const recovered = await hydrateIncrementalBackupFromR2(recoveredStore, backup.id, env);
   assert.equal(recovered.id, backup.id);
   const restoredPath = path.join(root, "restored.sqlite");
