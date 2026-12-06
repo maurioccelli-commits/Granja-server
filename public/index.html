@@ -1037,8 +1037,8 @@ function renderMgr() {
   if (keep) sel$.value = keep;
   $("mgrRate").textContent = `Equivalencia: ${num(cv.valuePerToken)} 🌾 de cosecha = 1 MGR (mínimo ${num(cv.minMgr)} MGR por conversión).`;
   mgrPreview();
-  $("mgrWithdrawals").innerHTML = M.withdrawals.length ? M.withdrawals.map(x => `<div class="li"><span>${num(x.amount, 9)} MGR · ${new Date(x.created).toLocaleString("es-AR")}</span><b>${STATUS[x.status] || x.status}${x.tx_hash ? ` · ${x.tx_hash.slice(0, 10)}…` : ""}</b></div>`).join("") : '<div class="li">Todavía no hay solicitudes.</div>';
-  $("mgrHistory").innerHTML = M.history.length ? M.history.map(x => `<div class="li"><span>${KIND[x.kind] || x.kind}${x.detail ? ` · ${x.detail}` : ""}<br><small style="color:var(--muted)">${new Date(x.created).toLocaleString("es-AR")}</small></span><b>${x.mgr_delta > 0 ? "+" : ""}${num(x.mgr_delta, 6)} MGR</b></div>`).join("") : '<div class="li">Todavía no hay movimientos.</div>';
+  $("mgrWithdrawals").innerHTML = M.withdrawals.length ? M.withdrawals.map(x => `<div class="li"><span>${(x.amount_display ?? num(x.amount, 9))} MGR · ${new Date(x.created).toLocaleString("es-AR")}</span><b>${STATUS[x.status] || x.status}${x.tx_hash ? ` · ${x.tx_hash.slice(0, 10)}…` : ""}</b></div>`).join("") : '<div class="li">Todavía no hay solicitudes.</div>';
+  $("mgrHistory").innerHTML = M.history.length ? M.history.map(x => `<div class="li"><span>${KIND[x.kind] || x.kind}${x.detail ? ` · ${x.detail}` : ""}<br><small style="color:var(--muted)">${new Date(x.created).toLocaleString("es-AR")}</small></span><b>${String(x.mgr_delta_display ?? x.mgr_delta).startsWith("-") ? "" : "+"}${x.mgr_delta_display ?? x.mgr_delta} MGR</b></div>`).join("") : '<div class="li">Todavía no hay movimientos.</div>';
 }
 function describeMgrTonWallet(wallet) {
   if (!wallet?.account?.address) return "Wallet desconectada."; 
