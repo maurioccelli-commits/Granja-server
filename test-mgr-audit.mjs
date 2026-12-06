@@ -6,13 +6,13 @@ const db = new DatabaseSync(":memory:");
 try {
   db.exec(`
     CREATE TABLE players(id INTEGER PRIMARY KEY, mgr_balance REAL NOT NULL DEFAULT 0);
-    CREATE TABLE mgr_ledger(id INTEGER PRIMARY KEY, player_id INTEGER, kind TEXT, mgr_delta REAL);
-    CREATE TABLE mgr_withdrawals(id TEXT PRIMARY KEY, status TEXT, amount REAL);
+    CREATE TABLE mgr_ledger(id INTEGER PRIMARY KEY, player_id INTEGER, kind TEXT, mgr_delta REAL, reference TEXT, tx_hash TEXT);
+    CREATE TABLE mgr_withdrawals(id TEXT PRIMARY KEY, player_id INTEGER, status TEXT, amount REAL, tx_hash TEXT);
     CREATE TABLE mgr_daily_conversions(player_id INTEGER, day INTEGER, amount REAL);
     CREATE TABLE mgr_meta(key TEXT PRIMARY KEY, value REAL);
-    INSERT INTO players VALUES(1, 1.25), (2, 0.5);
-    INSERT INTO mgr_ledger VALUES(1,1,'convert',1.25), (2,2,'convert',0.5);
-    INSERT INTO mgr_withdrawals VALUES('w1','pending',0.25);
+    INSERT INTO players VALUES(1, 1.0), (2, 0.5);
+    INSERT INTO mgr_ledger VALUES(1,1,'convert',1.25,'conversion-1',NULL), (2,2,'convert',0.5,'conversion-2',NULL), (3,1,'withdrawal_request',-0.25,'w1',NULL);
+    INSERT INTO mgr_withdrawals VALUES('w1',1,'pending',0.25,NULL);
     INSERT INTO mgr_daily_conversions VALUES(1,1,1.25), (2,1,0.5);
     INSERT INTO mgr_meta VALUES('allocated_total',1.75);
   `);
@@ -27,6 +27,7 @@ try {
   assert.equal(ok.reconciliation.dailyConversionNano, "1750000000");
   assert.equal(ok.precisionReview.find((x) => x.table === "mgr_withdrawals").offNanoGrid, 0);
   assert.equal(ok.withdrawals[0].status, "pending");
+  assert.equal(ok.withdrawalMismatches.length, 0);
   assert.equal(ok.safeToMigrate, false, "la auditoría preliminar nunca autoriza el backfill");
   db.prepare("UPDATE players SET mgr_balance=9 WHERE id=2").run();
   const mismatch = auditMgrDatabase(db);
@@ -45,5 +46,8 @@ try {
   const precision = auditMgrDatabase(db);
   assert.equal(precision.precisionReview.find((x) => x.table === "mgr_withdrawals").offNanoGrid, 1);
   assert.ok(precision.warnings.some((x) => x.includes("cuantizarlos")));
+  db.prepare("UPDATE mgr_ledger SET mgr_delta=-0.2 WHERE reference='w1'").run();
+  const withdrawalMismatch = auditMgrDatabase(db);
+  assert.ok(withdrawalMismatch.withdrawalMismatches.some((x) => x.withdrawalId === "w1" && x.reason.includes("importe")));
 } finally { db.close(); }
 console.log("OK: auditoría MGR de solo lectura detecta desajustes y nunca autoriza el backfill.");
