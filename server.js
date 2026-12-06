@@ -3092,10 +3092,19 @@ export function createServer(db = openDb(), game = createGame(db)) {
         }
         if (req.method === "POST" && url.pathname === "/admin/db/backups/verify") {
           const body = await readBody(req, 10_000);
-          if (r2Configuration().configured) {
-            try { await hydrateIncrementalBackupFromR2(backupStorePath, String(body.id || "")); } catch {}
+          const backupId = String(body.id || "");
+          if (!/^\\d{8}T\\d{6}Z-[a-f0-9]{12}$/.test(backupId)) {
+            return json(res, 400, { ok: false, error: "Identificador de backup inválido" });
           }
-          try { return json(res, 200, verifyIncrementalBackup(backupStorePath, String(body.id || ""))); }
+          const localManifest = path.join(backupStorePath, "manifests", backupId + ".json");
+          if (!fs.existsSync(localManifest) && r2Configuration().configured) {
+            try { await hydrateIncrementalBackupFromR2(backupStorePath, backupId); }
+            catch (error) {
+              console.error("Verificación: no se pudo recuperar el backup desde R2:", error.message);
+              return json(res, 502, { ok: false, error: "No se pudo recuperar la copia desde Cloudflare R2" });
+            }
+          }
+          try { return json(res, 200, verifyIncrementalBackup(backupStorePath, backupId)); }
           catch (error) { return json(res, 400, { ok: false, error: "No se pudo verificar esa copia" }); }
         }
         if (req.method === "GET" && url.pathname === "/admin/db/backups/download") {
