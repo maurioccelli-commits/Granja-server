@@ -101,7 +101,7 @@ export function rehearseMgrMigration(db) {
     for (const row of meta) putMeta.run(row.key, toNano(row.amount).toString());
     // Reconcile the newly written integer columns before committing.
     for (const [table, , target, signed] of TABLES) {
-      const rows = db.prepare(`SELECT printf('%.9f', "${table === "players" ? "mgr_balance" : table === "mgr_ledger" ? "mgr_delta" : "amount"}") AS legacy, "${target}" AS nano FROM "${table}"`).all();
+      const rows = allBigInts(db, `SELECT printf('%.9f', "${table === "players" ? "mgr_balance" : table === "mgr_ledger" ? "mgr_delta" : "amount"}") AS legacy, "${target}" AS nano FROM "${table}"`);
       for (const row of rows) assertEqual(BigInt(row.nano), toNano(row.legacy, { signed }), `Backfill no coincide en ${table}`);
     }
     const playerNano = allBigInts(db, "SELECT id, mgr_balance_nano AS n FROM players");
