@@ -33,7 +33,7 @@ export function configureR2HealthStore(storeDir) {
   try {
     const saved = JSON.parse(fs.readFileSync(statePath, "utf8"));
     if (saved?.version === 1) {
-      if (saved.recovery && saved.recovery.status !== "running") lastResult = saved.recovery;
+      if (saved.recovery) lastResult = saved.recovery;
       if (saved.sync) lastSyncResult = saved.sync;
       if (Array.isArray(saved.history)) history = saved.history.slice(-100);
     }
