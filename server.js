@@ -9,6 +9,9 @@ import { createIncrementalBackup, listIncrementalBackups, materializeIncremental
 import { r2Configuration, syncAllIncrementalBackupsToR2, hydrateIncrementalBackupFromR2, cacheRemoteIncrementalBackupManifests, planRemoteIncrementalBackupRetention } from "./mgr-backups-r2.js";
 import { runR2RecoveryCheck, getR2RecoveryStatus, recordR2SyncStatus, getR2SyncStatus, getR2HealthHistory, configureR2HealthStore } from "./mgr-backup-recovery.js";
 import { decideStartupBackup, BACKUP_INTERVAL_MS } from "./mgr-backup-scheduler.js";
+import { verifyMGRTestnetWithdrawal } from "./mgr-withdrawal-verifier.js";
+import { verifyWithdrawalBeforeMarkPaid } from "./mgr-withdrawal-approval.js";
+import { issueTonProofChallenge, verifyAndConsumeTonWalletProof } from "./mgr-wallet-proof.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
