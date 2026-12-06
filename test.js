@@ -221,9 +221,11 @@ try {
     assert.equal(seeds[0], RULES.startSeeds + 1000);
     assert.equal(extra.mgrLocked[0], 1000, "la compensación de una compra de semillas conserva el bloqueo");
     assert.throws(() => provGame.convertirMgr(711, "MGR refunded seed purchase", { crop: 0, qty: 1000 }), /semillas elegibles para MGR/);
+    assert.throws(() => provGame.adminCompensar("mgr-refund-seed-711"), /ya fue compensado/, "la compensación no puede acreditar las mismas semillas dos veces");
 
     provGame.estado(712, "MGR welcome paid pack");
     assert.equal(provGame.acreditarBienvenida(712, "mgr-welcome-paid-712", WELCOME.stars), true);
+    assert.equal(provGame.acreditarBienvenida(712, "mgr-welcome-paid-712", WELCOME.stars), false, "el pack pagado no se acredita dos veces");
     row = dbProv.prepare("SELECT seeds,extra FROM players WHERE id=712").get();
     seeds = JSON.parse(row.seeds); extra = JSON.parse(row.extra);
     assert.equal(seeds[WELCOME.crop], WELCOME.qty);
