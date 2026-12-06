@@ -101,10 +101,10 @@ try {
   const bothSame = new Promise((resolve) => { signalSame = resolve; });
   const gateSame = new Promise((resolve) => { releaseSame = resolve; });
   verificationBarrier = { arrive: async () => { arrivalsSame++; if (arrivalsSame === 2) signalSame(); await gateSame; } };
-  const sameRace = await Promise.all([
+  const sameRace = [
     post(`/admin/mgr/${raceSameId}`, { status: "paid", txHash: "b".repeat(64) }, adminHeaders),
     post(`/admin/mgr/${raceSameId}`, { status: "paid", txHash: "b".repeat(64) }, adminHeaders),
-  ].map((p) => p));
+  ];
   await bothSame;
   releaseSame();
   const sameResults = await Promise.all(sameRace);
