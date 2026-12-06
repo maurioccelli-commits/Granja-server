@@ -29,7 +29,7 @@ export function buildR2CanonicalRequest(method, pathname, headers, payloadHash, 
 
 function signedRequest(method, key, body, env = process.env, query = "") {
   const base = endpoint(env), bucket = env.R2_BUCKET_NAME;
-  const url = new URL("/" + encodeURIComponent(bucket) + "/" + encodedKey(key), base);
+  const url = new URL("/" + encodeURIComponent(bucket) + (key ? "/" + encodedKey(key) : ""), base);
   if (query) url.search = query;
   const now = new Date(), amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, "");
   const date = amzDate.slice(0, 8), payloadHash = sha(body || Buffer.alloc(0));
