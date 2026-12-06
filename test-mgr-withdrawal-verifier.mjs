@@ -270,7 +270,7 @@ assert.equal(indexedFallback.ok, true);
 assert.equal(indexedFallback.status, "transfer_observed");
 assert.ok(v3Requests.some((url) => url.includes("/transactions?hash=" + txHash)));
 assert.ok(v3Requests.some((url) => url.includes("/transactionsByMessage?msg_hash=" + ownerOut.hash)));
-\n
+
 
 // Base64 wallet hash must be normalized to hexadecimal before querying API v3.
 const normalizedV3Queries = [];
