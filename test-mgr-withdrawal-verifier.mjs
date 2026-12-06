@@ -168,6 +168,19 @@ assert.equal(
   "transfer_mismatch"
 );
 
+// Algunos exploradores muestran el hash de la cuenta propietaria receptora.
+// Debe reconocerse como hash existente, pero nunca como pago del retiro actual.
+const recipientOwnerOnlyFetch = async (url, options = {}) => {
+  const request = JSON.parse(options.body || "{}");
+  const result = request.address === Address.parse(recipientOwner).toRawString()
+    ? [unrelatedRecipientTx]
+    : [];
+  return { ok: true, text: async () => JSON.stringify({ ok: true, result }) };
+};
+const ownerSideReuse = await verifyMGRTestnetWithdrawal({ ...args, fetchImpl: recipientOwnerOnlyFetch });
+assert.equal(ownerSideReuse.status, "transfer_mismatch");
+assert.equal(ownerSideReuse.reason, "hash_belongs_to_recipient_owner_transaction");
+
 // The treasury Jetton-wallet transaction hash is also accepted.
 assert.equal((await verifyMGRTestnetWithdrawal({ ...args, txHash })).status, "transfer_observed");
 assert.equal((await verifyMGRTestnetWithdrawal({ ...args, txHash: "ab".repeat(32) })).status, "transfer_observed");
