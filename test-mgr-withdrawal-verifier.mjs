@@ -225,4 +225,47 @@ recipientTx = structuredClone(originalRecipientTx);
 recipientSeen = false;
 assert.equal((await verifyMGRTestnetWithdrawal(args)).status, "recipient_not_confirmed");
 
-console.log("MGR withdrawal verifier tests passed: valid owner/treasury hashes, invalid hash/amount/recipient, bounced transfer, wrong sender/amount, aborted and missing recipient.");
+
+
+// TON Center v3 fallback: the v2 account-history pages may not expose an old
+// transaction, while the indexed v3 endpoints can still locate both sender
+// and treasury Jetton-wallet transactions by their transaction/message hashes.
+const ownerTxV3 = { ...ownerTx, transaction_id: undefined, hash: txHash, account: MGR_TESTNET_TREASURY_OWNER };
+const treasuryTxV3 = { ...treasuryTx, transaction_id: undefined, hash: "fa".repeat(32), account: MGR_TESTNET_TREASURY_JETTON_WALLET };
+const v3Requests = [];
+const v3FallbackFetch = async (url, options = {}) => {
+  if (options.method === "GET") {
+    v3Requests.push(String(url));
+    const parsed = new URL(String(url));
+    if (parsed.pathname.endsWith("/transactionsByMessage")) {
+      const hash = parsed.searchParams.get("msg_hash");
+      return {
+        ok: true,
+        json: async () => ({ transactions: hash === ownerOut.hash ? [treasuryTxV3] : [] }),
+      };
+    }
+    if (parsed.pathname.endsWith("/transactions")) {
+      const hash = parsed.searchParams.get("hash");
+      return {
+        ok: true,
+        json: async () => ({ transactions: hash === txHash ? [ownerTxV3] : [] }),
+      };
+    }
+    throw new Error("Unexpected TON Center v3 URL: " + url);
+  }
+  const request = JSON.parse(options.body || "{}");
+  const address = request.address;
+  const result = address === Address.parse(recipientJettonWallet).toRawString()
+    ? [recipientTx]
+    : [];
+  return { ok: true, text: async () => JSON.stringify({ ok: true, result }) };
+};
+const indexedFallback = await verifyMGRTestnetWithdrawal({
+  ...args,
+  fetchImpl: v3FallbackFetch,
+});
+assert.equal(indexedFallback.ok, true);
+assert.equal(indexedFallback.status, "transfer_observed");
+assert.ok(v3Requests.some((url) => url.includes("/transactions?hash=" + txHash)));
+assert.ok(v3Requests.some((url) => url.includes("/transactionsByMessage?msg_hash=" + ownerOut.hash)));
+\nconsole.log("MGR withdrawal verifier tests passed: valid owner/treasury hashes, invalid hash/amount/recipient, bounced transfer, wrong sender/amount, aborted and missing recipient.");
