@@ -113,7 +113,7 @@ export function rehearseMgrMigration(db) {
     assertEqual(BigInt(convertNano.n), BigInt(allocatedNano.value), "Ledger de conversiones y allocated_total nano no concilian");
     db.exec("PRAGMA user_version=1");
     db.exec("COMMIT");
-    return { migrated: true, before, precision, userVersion: 1, allocatedNano: String(allocatedNano.value), withdrawals: db.prepare("SELECT status, COUNT(*) AS count, SUM(amount_nano) AS amountNano FROM mgr_withdrawals GROUP BY status ORDER BY status").all().map((r) => ({ status: r.status, count: Number(r.count), amountNano: String(r.amountNano) })) };
+    return { migrated: true, before, precision, userVersion: 1, allocatedNano: String(allocatedNano.value), withdrawals: allBigInts(db, "SELECT status, COUNT(*) AS count, SUM(amount_nano) AS amountNano FROM mgr_withdrawals GROUP BY status ORDER BY status").map((r) => ({ status: r.status, count: Number(r.count), amountNano: String(r.amountNano) })) };
   } catch (error) {
     try { db.exec("ROLLBACK"); } catch {}
     throw error;
