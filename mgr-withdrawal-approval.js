@@ -32,3 +32,29 @@ export async function verifyWithdrawalBeforeMarkPaid({ row, txHash, verifier }) 
   }
   return { ok: true, status: "verified", verification: result };
 }
+
+/**
+ * Atomically finalize a previously verified payout and its matching ledger row.
+ * Returns false when another request has already finalized the withdrawal.
+ */
+export function finalizeVerifiedWithdrawal(db, { withdrawalId, txHash, now = Date.now() }) {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const changed = db.prepare(`UPDATE mgr_withdrawals
+      SET status='paid',tx_hash=?,updated=?
+      WHERE id=? AND status='pending'`).run(txHash, now, withdrawalId).changes;
+    if (changed !== 1) {
+      db.exec("ROLLBACK");
+      return false;
+    }
+    const ledgerChanged = db.prepare(`UPDATE mgr_ledger
+      SET kind='withdrawal_paid',tx_hash=?
+      WHERE reference=? AND kind='withdrawal_request'`).run(txHash, withdrawalId).changes;
+    if (ledgerChanged !== 1) throw new Error("El asiento de solicitud no existe o no es único; se revirtió la aprobación");
+    db.exec("COMMIT");
+    return true;
+  } catch (error) {
+    try { db.exec("ROLLBACK"); } catch {}
+    throw error;
+  }
+}
