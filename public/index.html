@@ -727,9 +727,13 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 </main>
 
 <!-- ============ PANTALLA: MINI TOKEN ============ -->
-<main id="viewMgr" hidden>
+<main id="viewMgr" hidden inert aria-disabled="true">
+  <div class="mgrbox" role="status" aria-live="polite" style="border-color:#d6a84b;background:linear-gradient(135deg,#55421c,#3a321f)">
+    <strong>🔒 Modo preparación · Mainnet</strong>
+    <p class="note" style="margin-bottom:0">Esta pantalla está visible para revisión. Todas las operaciones están temporalmente deshabilitadas: no se conecta ninguna wallet, no se convierten semillas, no se solicitan retiros y no se envían transacciones. Las funciones se habilitarán individualmente después de completar sus validaciones.</p>
+  </div>
   <div class="mgrhero">
-    <small>MINI TOKEN · MGR · TON TESTNET</small>
+    <small>MINI TOKEN · MGR · PANEL DE PREPARACIÓN</small>
     <div class="big"><span id="mgrBalance">0</span> MGR</div>
     <div class="sub">Saldo interno pendiente de distribución desde tesorería</div>
   </div>
@@ -737,8 +741,8 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <div class="mgrbox">
     <h2>Tu wallet TON</h2>
     <button class="mgrbtn" id="mgrConnect">🔗 Conectar wallet con TON Connect</button>
-    <div class="mgrstatus" id="mgrWallet">Todavía no conectaste una wallet.</div>
-    <p class="note">La wallet se registra como pendiente. La titularidad se revisa manualmente antes de habilitar retiros. Usá TON Testnet.</p>
+    <div class="mgrstatus" id="mgrWallet">Todavía no hay una wallet conectada.</div>
+    <p class="note">La conexión de wallets está deshabilitada durante la preparación de Mainnet.</p>
   </div>
 
   <div class="mgrbox">
@@ -756,14 +760,14 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
     <h2>Solicitar retiro</h2>
     <input id="mgrWithdrawAmount" type="number" inputmode="decimal" min="0.0001" step="0.0001" placeholder="Cantidad de MGR">
     <button class="mgrbtn" id="mgrWithdraw">Solicitar retiro manual</button>
-    <p class="note">Los retiros no son automáticos. La tesorería revisa la solicitud y registra el hash de la transferencia en Testnet.</p>
+    <p class="note">Los retiros permanecerán deshabilitados hasta completar la configuración y las pruebas de Mainnet.</p>
   </div>
 
   <h2>Solicitudes recientes</h2>
   <div class="list" id="mgrWithdrawals"><div class="li">Todavía no hay solicitudes.</div></div>
   <h2>Historial MGR</h2>
   <div class="list" id="mgrHistory"><div class="li">Todavía no hay movimientos.</div></div>
-  <p class="note">Suministro máximo del proyecto: 1.000.000.000 MGR. La conversión interna no crea ni transfiere tokens on-chain: para recibir MGR en una wallet, la tesorería debe tener el Jetton desplegado y enviarlo manualmente. Por ahora es una prueba en Testnet, sin valor real.</p>
+  <p class="note">Suministro máximo del proyecto: 1.000.000.000 MGR. La conversión interna no crea ni transfiere tokens on-chain: para recibir MGR en una wallet, la tesorería debe tener el Jetton desplegado y enviarlo manualmente. La pantalla se habilitará por etapas. No se realizan operaciones reales mientras permanezca en modo preparación.</p>
 <div class="brand-credit" aria-label="Desarrollado por Rikc &amp; Associates"><svg class="brand-inline-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Rikc &amp; Associates RA"><circle cx="80" cy="80" r="72" fill="#07172c" stroke="#164b83" stroke-width="3"/><path d="M22 95C42 18 124 17 144 68M12 104C55 145 124 125 148 57" fill="none" stroke="#087bff" stroke-width="6" stroke-linecap="round"/><path d="M35 48V112M35 49H78Q101 49 101 72Q101 94 78 94H35M77 94L108 119M88 119L116 42L145 119M98 91H134" fill="none" stroke="#AEBDCE" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="143" cy="57" r="6" fill="#69DCFF"/></svg><div><b>Desarrollado por Rikc &amp; Associates</b><small>DEVELOP • INNOVATE • PLAY</small></div></div>
 </main>
 
