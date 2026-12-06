@@ -40,6 +40,30 @@ try {
   insertMgrWithdrawalNano(db, { id: "wd-test", playerId: 1, amount: 1000000n, walletAddress: "test-wallet", created: 2 });
   assert.equal(getWithdrawalMgrNano(db, "wd-test"), 1000000n);
   assert.equal(getWithdrawalMgrNano(db, "missing"), null);
+
+  // Full withdrawal accounting cycle: debit, request ledger, rejection refund.
+  const beforeWithdrawal = getPlayerMgrNano(db, 1);
+  const withdrawal = 250000n;
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    adjustPlayerMgrNano(db, 1, -withdrawal);
+    insertMgrWithdrawalNano(db, { id: "wd-cycle", playerId: 1, amount: withdrawal, walletAddress: "test-wallet", created: 3 });
+    appendMgrLedgerNano(db, { playerId: 1, kind: "withdrawal_request", delta: -withdrawal, reference: "wd-cycle", created: 3 });
+    db.exec("COMMIT");
+  } catch (error) { db.exec("ROLLBACK"); throw error; }
+  assert.equal(getPlayerMgrNano(db, 1), beforeWithdrawal - withdrawal);
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const amount = getWithdrawalMgrNano(db, "wd-cycle");
+    adjustPlayerMgrNano(db, 1, amount);
+    appendMgrLedgerNano(db, { playerId: 1, kind: "withdrawal_refund", delta: amount, reference: "refund_wd-cycle", created: 4 });
+    db.prepare("UPDATE mgr_withdrawals SET status='rejected' WHERE id=? AND status='pending'").run("wd-cycle");
+    db.exec("COMMIT");
+  } catch (error) { db.exec("ROLLBACK"); throw error; }
+  assert.equal(getPlayerMgrNano(db, 1), beforeWithdrawal);
+  assert.equal(db.prepare("SELECT SUM(mgr_delta_nano) AS total FROM mgr_ledger WHERE player_id=1").get().total, 1250000000);
+  assert.equal(db.prepare("SELECT status FROM mgr_withdrawals WHERE id='wd-cycle'").get().status, "rejected");
+
   setPlayerMgrNano(db, 1, 900000000000000000n);
   assert.equal(getPlayerMgrNano(db, 1), 900000000000000000n);
   assert.throws(() => setAllocatedMgrNano(db, -1n), /no puede ser negativo/);
