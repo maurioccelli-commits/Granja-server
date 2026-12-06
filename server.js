@@ -14,6 +14,7 @@ import { rehearseMgrMigration } from "./scripts/mgr-migration-dryrun.mjs";
 import {
   requireMgrNanoSchema, calculateMgrConversionNano, adjustPlayerMgrNano,
   adjustAllocatedMgrNano, addDailyConvertedMgrNano, appendMgrLedgerNano,
+  getPlayerMgrNano, insertMgrWithdrawalNano, getWithdrawalMgrNano,
 } from "./mgr-accounting.js";
 import { parseMgrUnits, formatMgrUnits } from "./mgr-amounts.js";
 
@@ -2399,22 +2400,32 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           if (amountText.length > 17 || !/^\d+(?:\.\d{1,9})?$/.test(amountText)) throw badReq("Ingresá una cantidad válida (hasta 9 decimales)");
           const [whole, fraction = ""] = amountText.split(".");
           const units = BigInt(`${whole}${fraction.padEnd(9, "0")}`);
-          if (units <= 0n || units > BigInt(Number.MAX_SAFE_INTEGER)) throw badReq("La cantidad de retiro está fuera del rango permitido");
-          const cant = Number(units) / 1e9;
+          if (units <= 0n || units > BigInt("9223372036854775807")) throw badReq("La cantidad de retiro está fuera del rango permitido");
+          const nanoSchema = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
           const wallet = db.prepare("SELECT address,status,proof_verified FROM mgr_wallets WHERE player_id=?").get(id);
           if (!wallet || wallet.status !== "approved" || wallet.proof_verified !== 1) throw badReq("Primero verificá tu wallet con TON Proof y esperá su aprobación manual");
           const requestId = `mgr_${crypto.randomUUID()}`;
           db.exec("BEGIN IMMEDIATE");
           try {
-            const p = db.prepare("SELECT mgr_balance FROM players WHERE id=?").get(id);
-            if (!p) throw badReq("Jugador no encontrado");
-            // Los saldos MGR se contabilizan a 9 decimales: comparar unidades enteras evita que una tolerancia flotante permita sobregiros de 1 nano-MGR.
-            const balanceParts = Number(p.mgr_balance || 0).toFixed(9).split(".");
-            const balanceUnits = BigInt(balanceParts[0] + balanceParts[1]);
-            if (balanceUnits < units) throw badReq("Saldo MGR insuficiente");
-            db.prepare("UPDATE players SET mgr_balance=MAX(0,mgr_balance-?) WHERE id=?").run(cant, id);
-            db.prepare("INSERT INTO mgr_withdrawals(id,player_id,amount,wallet_address,status,created,updated) VALUES(?,?,?,?,'pending',?,?)").run(requestId, id, cant, wallet.address, Date.now(), Date.now());
-            db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_request',?,?,?)").run(id, -cant, requestId, Date.now());
+            if (nanoSchema) {
+              requireMgrNanoSchema(db);
+              const balance = getPlayerMgrNano(db, id);
+              if (balance === null) throw badReq("Jugador no encontrado");
+              if (balance < units) throw badReq("Saldo MGR insuficiente");
+              adjustPlayerMgrNano(db, id, -units);
+              insertMgrWithdrawalNano(db, { id: requestId, playerId: id, amount: units, walletAddress: wallet.address, created: Date.now() });
+              appendMgrLedgerNano(db, { playerId: id, kind: "withdrawal_request", delta: -units, reference: requestId, created: Date.now() });
+            } else {
+              const p = db.prepare("SELECT mgr_balance FROM players WHERE id=?").get(id);
+              if (!p) throw badReq("Jugador no encontrado");
+              const balanceParts = Number(p.mgr_balance || 0).toFixed(9).split(".");
+              const balanceUnits = BigInt(balanceParts[0] + balanceParts[1]);
+              if (balanceUnits < units) throw badReq("Saldo MGR insuficiente");
+              const cant = Number(units) / 1e9;
+              db.prepare("UPDATE players SET mgr_balance=MAX(0,mgr_balance-?) WHERE id=?").run(cant, id);
+              db.prepare("INSERT INTO mgr_withdrawals(id,player_id,amount,wallet_address,status,created,updated) VALUES(?,?,?,?,'pending',?,?)").run(requestId, id, cant, wallet.address, Date.now(), Date.now());
+              db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_request',?,?,?)").run(id, -cant, requestId, Date.now());
+            }
             db.exec("COMMIT");
           } catch (e) { db.exec("ROLLBACK"); throw e; }
           return json(res, 200, await mgrSummaryWithOnchain(db, id));
@@ -2830,8 +2841,13 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (req.method === "GET" && url.pathname === "/admin/mgr/pendientes") {
           const wallets = db.prepare("SELECT player_id,address,network,proof_verified,updated FROM mgr_wallets WHERE status='pending' ORDER BY updated").all();
           const walletsAprobadas = db.prepare("SELECT player_id,address,network,proof_verified,updated FROM mgr_wallets WHERE status='approved' ORDER BY updated DESC").all();
-          const withdrawals = db.prepare("SELECT id,player_id,amount,wallet_address,created FROM mgr_withdrawals WHERE status='pending' ORDER BY created").all();
-          const history = db.prepare("SELECT id,player_id,amount,wallet_address,status,tx_hash,created,updated FROM mgr_withdrawals WHERE status IN ('paid','rejected') ORDER BY updated DESC LIMIT 100").all();
+          const nanoSchema = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
+          const withdrawals = nanoSchema
+            ? db.prepare("SELECT id,player_id,CAST(amount_nano AS TEXT) AS amount_nano,wallet_address,created FROM mgr_withdrawals WHERE status='pending' ORDER BY created").all().map((w) => ({...w, amount: formatMgrUnits(BigInt(w.amount_nano))}))
+            : db.prepare("SELECT id,player_id,amount,wallet_address,created FROM mgr_withdrawals WHERE status='pending' ORDER BY created").all();
+          const history = nanoSchema
+            ? db.prepare("SELECT id,player_id,CAST(amount_nano AS TEXT) AS amount_nano,wallet_address,status,tx_hash,created,updated FROM mgr_withdrawals WHERE status IN ('paid','rejected') ORDER BY updated DESC LIMIT 100").all().map((w) => ({...w, amount: formatMgrUnits(BigInt(w.amount_nano))}))
+            : db.prepare("SELECT id,player_id,amount,wallet_address,status,tx_hash,created,updated FROM mgr_withdrawals WHERE status IN ('paid','rejected') ORDER BY updated DESC LIMIT 100").all();
           return json(res, 200, { wallets, walletsAprobadas, withdrawals, history });
         }
         // Aprobar / rechazar solo wallets verificadas criptográficamente
@@ -2857,10 +2873,14 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (req.method === "POST" && url.pathname === "/admin/mgr/verify") {
           const body = await readBody(req);
           const rid = String(body.id || "");
-          const row = db.prepare("SELECT id,amount,wallet_address,status FROM mgr_withdrawals WHERE id=? AND status='pending'").get(rid);
+          const nanoSchema = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
+          const row = nanoSchema
+            ? db.prepare("SELECT id,CAST(amount_nano AS TEXT) AS amount_nano,wallet_address,status FROM mgr_withdrawals WHERE id=? AND status='pending'").get(rid)
+            : db.prepare("SELECT id,amount,wallet_address,status FROM mgr_withdrawals WHERE id=? AND status='pending'").get(rid);
           if (!row) return json(res, 404, { error: "Solicitud pendiente no encontrada" });
+          const verifyAmount = nanoSchema ? formatMgrUnits(BigInt(row.amount_nano)) : row.amount;
           try {
-            const verification = await verifyMGRTestnetWithdrawal({ txHash: body.txHash, recipientOwner: row.wallet_address, amount: row.amount });
+            const verification = await verifyMGRTestnetWithdrawal({ txHash: body.txHash, recipientOwner: row.wallet_address, amount: verifyAmount });
             return json(res, 200, verification);
           } catch (error) {
             console.warn("[MGR Testnet] Error verificando retiro:", error?.message || error);
@@ -2885,11 +2905,15 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           }
           // Un retiro solo puede marcarse pagado si la transferencia exacta fue observada en TON Testnet.
           if (body.status === "paid") {
-            const pending = db.prepare("SELECT amount,wallet_address FROM mgr_withdrawals WHERE id=? AND status='pending'").get(rid);
+            const nanoSchema = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
+            const pending = nanoSchema
+              ? db.prepare("SELECT CAST(amount_nano AS TEXT) AS amount_nano,wallet_address FROM mgr_withdrawals WHERE id=? AND status='pending'").get(rid)
+              : db.prepare("SELECT amount,wallet_address FROM mgr_withdrawals WHERE id=? AND status='pending'").get(rid);
             if (!pending) return json(res, 404, { error: "Solicitud pendiente no encontrada" });
+            const verifyAmount = nanoSchema ? formatMgrUnits(BigInt(pending.amount_nano)) : pending.amount;
             try {
               const verification = await verifyMGRTestnetWithdrawal({
-                txHash: body.txHash, recipientOwner: pending.wallet_address, amount: pending.amount
+                txHash: body.txHash, recipientOwner: pending.wallet_address, amount: verifyAmount
               });
               if (!verification.ok) return json(res, 409, {
                 error: "La transferencia no pudo verificarse en TON Testnet. El retiro sigue pendiente.",
