@@ -9,6 +9,7 @@ import { verifyTonProof, isWalletTgStateInit } from "./ton-proof.js";
 import { inspectTestnetWallet } from "./ton-testnet.js";
 import { getOnchainMGRBalance } from "./mgr-onchain.js";
 import { verifyMGRTestnetWithdrawal, normalizeMGRTransactionHash } from "./mgr-withdrawal-verifier.js";
+import { auditMgrDatabase } from "./mgr-audit.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -2550,6 +2551,10 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         const a = Buffer.from(String(req.headers["x-mgr-admin-secret"] || "")), b = Buffer.from(CFG.mgrAdminSecret);
         if (!CFG.mgrAdminSecret || a.length !== b.length || !crypto.timingSafeEqual(a, b)) return json(res, 401, { error: "No autorizado" });
         const pid = () => { const n = Number(url.searchParams.get("id")); if (!Number.isSafeInteger(n) || n <= 0) throw badReq("Id inválido"); return n; };
+        if (req.method === "GET" && url.pathname === "/admin/mgr/audit") {
+          try { return json(res, 200, auditMgrDatabase(db)); }
+          catch (e) { console.error("MGR audit:", e.message); return json(res, 500, { error: "No se pudo completar la auditoría de solo lectura" }); }
+        }
         // Recibe una copia SQLite en el volumen persistente. No toca la base activa.
         if (req.method === "PUT" && url.pathname === "/admin/db/restore") {
           const dir = path.dirname(CFG.dbPath);
