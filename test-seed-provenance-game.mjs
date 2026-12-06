@@ -5,8 +5,9 @@ const old = { value: CFG.mgrValuePerToken, min: CFG.mgrMinConvert, market: MERCA
 CFG.mgrValuePerToken = 1;
 CFG.mgrMinConvert = 1;
 MERCADO.activo = true;
+let now = 1_900_000_000_000;
 const db = openDb(":memory:");
-const game = createGame(db, () => 1_900_000_000_000, () => 1);
+const game = createGame(db, () => now, () => 1);
 const convert = (id, qty) => game.convertirMgr(id, "Provenance test", { crop: 0, qty });
 
 try {
@@ -56,6 +57,37 @@ try {
     requestId: "prov-market-buy-seed-7107", listingId: harvestOffer.listingId, qty: 2,
   });
   assert.throws(() => convert(7106, 1), /gratuitas elegibles/i);
+
+  // Farmer storage and withdrawals preserve the exact source lot.
+  game.estado(7108, "Granjero elegible");
+  game.granjeroSemillas(7108, "Granjero elegible", { crop: 0, qty: 2 });
+  game.granjeroSemillas(7108, "Granjero elegible", { crop: 0, qty: -1 });
+  convert(7108, 1);
+
+  game.estado(7109, "Granjero excluido");
+  game.adminDar(7109, { crop: 0, qty: 2, nota: "farmer excluded stock" });
+  game.granjeroSemillas(7109, "Granjero excluido", { crop: 0, qty: 2 });
+  game.granjeroSemillas(7109, "Granjero excluido", { crop: 0, qty: -2 });
+  assert.throws(() => convert(7109, 1), /gratuitas elegibles/i);
+
+  // Staking yield inherits the eligible/excluded ratio of its capital.
+  game.estado(7110, "Staking procedencia");
+  game.adminDar(7110, { crop: 0, qty: 2, nota: "mixed staking capital" });
+  game.stake(7110, "Staking procedencia", { crop: 0, qty: 2 }); // consumes excluded capital first
+  now += 6 * 60 * 60 * 1000;
+  game.estado(7110);
+  const accrued = db.prepare("SELECT stakes,earned,extra FROM players WHERE id=?").get(7110);
+  const accruedExtra = JSON.parse(accrued.extra);
+  assert.ok(accruedExtra.earnedProv[0].excluded > 0, "staking rewards from excluded capital stay excluded");
+  assert.equal(accruedExtra.earnedProv[0].eligible, 0);
+  game.unstake(7110, "Staking procedencia", { crop: 0, qty: 2 });
+  now += 6 * 60 * 60 * 1000;
+  game.cobrar(7110, "Staking procedencia", { crop: 0 });
+  const claimed = db.prepare("SELECT seeds,extra FROM players WHERE id=?").get(7110);
+  const claimedExtra = JSON.parse(claimed.extra);
+  const claimedSeeds = JSON.parse(claimed.seeds);
+  assert.ok(claimedExtra.seedProv[0].excluded > 2, "claimed yield retains excluded provenance");
+  assert.ok(claimedSeeds[0] >= claimedExtra.seedProv[0].excluded);
 
   console.log("Game provenance integration: initial grants, admin gifts, shop, Stars and marketplace transfer/payment: OK");
 } finally {
