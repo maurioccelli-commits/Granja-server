@@ -110,6 +110,40 @@ async function getTransactionsPage(address, { fetchImpl, apiKey, cursor }) {
 
 // Busca por páginas antiguas usando el par lt/hash de la transacción más vieja.
 // El límite evita consultas ilimitadas y protege el endpoint administrativo.
+async function findV3TransactionsByHash(hash, { fetchImpl, apiKey }) {
+  const base = TESTNET_API.replace("/api/v2", "/api/v3");
+  const headers = { ...(apiKey ? { "X-API-Key": apiKey } : {}) };
+  const queries = [
+    new URLSearchParams({ msg_hash: hash, limit: "100" }),
+    new URLSearchParams({ hash, limit: "100" }),
+  ];
+  const found = [];
+  for (const query of queries) {
+    const response = await fetchImpl(base + (query.has("msg_hash") ? "/transactionsByMessage?" : "/transactions?") + query.toString(), {
+      method: "GET",
+      headers,
+    });
+    if (!response.ok) {
+      const detail = String(await response.text()).replace(/\\s+/g, " ").slice(0, 180);
+      throw new Error(`TON Center Testnet API v3 HTTP ${response.status}: ${detail || "sin detalle"}`);
+    }
+    const data = await response.json();
+    if (data?.code && data.code !== 0) throw new Error(String(data.error || "Respuesta inválida de TON Center v3."));
+    const transactions = Array.isArray(data?.transactions) ? data.transactions : [];
+    for (const tx of transactions) {
+      const normalized = {
+        ...tx,
+        transaction_id: tx.transaction_id || { hash: tx.hash, lt: tx.lt },
+      };
+      if (!found.some((item) =>
+        normalizeHash(item.transaction_id?.hash) === normalizeHash(normalized.transaction_id?.hash) &&
+        String(item.account || "") === String(normalized.account || "")
+      )) found.push(normalized);
+    }
+  }
+  return found;
+}
+
 async function findTransaction(address, predicate, { fetchImpl, apiKey }) {
   let cursor = null;
   const seen = new Set();
@@ -180,7 +214,7 @@ export async function verifyMGRTestnetWithdrawal({
     (tx) => transactionMatchesHash(tx, expectedHash),
     apiOptions,
   );
-  const ownerTx = ownerSearch.transaction;
+  let ownerTx = ownerSearch.transaction;
 
   // También aceptamos el hash de la transacción interna de la Jetton wallet.
   let treasurySearch = await findTransaction(
@@ -207,6 +241,58 @@ export async function verifyMGRTestnetWithdrawal({
     treasuryTx = treasurySearch.transaction;
   }
   if (!treasuryTx) {
+    // Búsqueda indexada global por hash: API v3 encuentra mensajes aunque
+    // la paginación v2 de la wallet no los alcance o exponga otro formato.
+    let indexedTransactions = [];
+    try {
+      indexedTransactions = await findV3TransactionsByHash(txHash, apiOptions);
+    } catch {
+      // La ruta v2 sigue siendo válida; un fallo del índice no se interpreta como pago.
+    }
+    for (const tx of indexedTransactions) {
+      const account = tx.account;
+      if (account && sameAddress(account, treasuryJettonWallet.toRawString())) {
+        treasuryTx = tx;
+      } else if (account && sameAddress(account, treasuryOwner.toRawString())) {
+        ownerTx = tx;
+      } else if (
+        account && (
+          sameAddress(account, recipient.toRawString()) ||
+          sameAddress(account, recipientJettonWallet.toRawString())
+        )
+      ) {
+        return { ok: false, status: "transfer_mismatch", reason: "hash_belongs_to_recipient_transaction" };
+      } else {
+        return { ok: false, status: "transfer_mismatch", reason: "hash_found_on_unrelated_account" };
+      }
+    }
+
+    if (ownerTx && !treasuryTx) {
+      transferMessage = (ownerTx.out_msgs || []).find((message) => {
+        const decoded = readJettonTransfer(message);
+        return decoded && !message.bounced &&
+          sameAddress(message.destination, treasuryJettonWallet.toRawString()) &&
+          sameAddress(decoded.destination.toRawString(), recipient.toRawString()) &&
+          decoded.amount === expectedUnits;
+      }) || null;
+      if (!transferMessage) return { ok: false, status: "transfer_mismatch" };
+      let indexedTreasury = [];
+      try {
+        indexedTreasury = await findV3TransactionsByHash(transferMessage.hash, apiOptions);
+      } catch {}
+      treasuryTx = indexedTreasury.find((tx) =>
+        tx.account && sameAddress(tx.account, treasuryJettonWallet.toRawString())
+      ) || null;
+      if (!treasuryTx) {
+        treasurySearch = await findTransaction(
+          treasuryJettonWallet.toRawString(),
+          (tx) => normalizeHash(tx?.in_msg?.hash) === normalizeHash(transferMessage.hash),
+          apiOptions,
+        );
+        treasuryTx = treasurySearch.transaction;
+      }
+    }
+
     if (ownerSearch.limitReached || treasurySearch.limitReached) {
       return { ok: false, status: "history_limit_reached", searchedPages: TRANSACTION_MAX_PAGES };
     }
