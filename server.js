@@ -3180,14 +3180,22 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const pendingRestore = path.join(path.dirname(CFG.dbPath), "restore.pending");
   if (fs.existsSync(pendingRestore)) {
     const check = new DatabaseSync(pendingRestore, { readOnly: true });
+    let restoreValidated = false;
     try {
       const report = validatePendingMgrRestore(check);
       console.log("Copia pendiente validada: esquema nano-MGR v1 y conciliación contable correcta.", {
         playersChecked: report.reconciliation.playersChecked,
         withdrawalsChecked: report.withdrawals.reduce((total, item) => total + item.count, 0),
       });
+      restoreValidated = true;
+    } catch (error) {
+      // Una copia antigua o inválida nunca debe impedir abrir la base activa ni reemplazarla.
+      console.error("Restauración pendiente bloqueada y conservada; no se aplicará:", error.message);
+      if (!fs.existsSync(CFG.dbPath)) {
+        throw new Error("No se puede iniciar de forma segura: restore.pending no es válida y no existe una base activa. Se conserva la copia pendiente.");
+      }
     } finally { check.close(); }
-    if (fs.existsSync(CFG.dbPath)) {
+    if (restoreValidated && fs.existsSync(CFG.dbPath)) {
       const current = new DatabaseSync(CFG.dbPath);
       let empty = false;
       try {
@@ -3221,7 +3229,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         console.error("Restauración pendiente conservada: la base destino contiene datos. Se inicia sin sobrescribirla para permitir una conciliación segura.");
       }
     }
-    if (!fs.existsSync(CFG.dbPath)) {
+    if (restoreValidated && !fs.existsSync(CFG.dbPath)) {
       for (const suffix of ["-wal", "-shm", "-journal"]) {
         if (fs.existsSync(CFG.dbPath + suffix)) throw new Error("Restauración bloqueada: hay un sidecar SQLite huérfano junto a la ruta destino; se conserva restore.pending para revisión");
       }
