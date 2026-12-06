@@ -187,7 +187,12 @@ export async function verifyMGRTestnetWithdrawal({
     );
     treasuryTx = treasurySearch.transaction;
   }
-  if (!treasuryTx) return { ok: false, status: "transaction_not_found" };
+  if (!treasuryTx) {
+    if (ownerSearch.limitReached || treasurySearch.limitReached) {
+      return { ok: false, status: "history_limit_reached", searchedPages: TRANSACTION_MAX_PAGES };
+    }
+    return { ok: false, status: "transaction_not_found" };
+  }
 
   const transfer = (treasuryTx.out_msgs || []).map((message) => ({
     message, decoded: readInternalTransfer(message),
@@ -213,7 +218,12 @@ export async function verifyMGRTestnetWithdrawal({
     apiOptions,
   );
   const inbound = recipientSearch.transaction;
-  if (!inbound) return { ok: false, status: "recipient_not_confirmed" };
+  if (!inbound) {
+    if (recipientSearch.limitReached) {
+      return { ok: false, status: "recipient_history_limit_reached", searchedPages: TRANSACTION_MAX_PAGES };
+    }
+    return { ok: false, status: "recipient_not_confirmed" };
+  }
 
   return {
     ok: true,
