@@ -146,6 +146,16 @@ try {
       { status: 200 }
     );
     await assert.rejects(() => listRemoteIncrementalBackupIds(env), /no devolvió continuation token/);
+    let repeatedPages = 0;
+    globalThis.fetch = async () => {
+      repeatedPages++;
+      return new Response(
+        "<ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>same</NextContinuationToken></ListBucketResult>",
+        { status: 200 }
+      );
+    };
+    await assert.rejects(() => listRemoteIncrementalBackupIds(env), /repitió un continuation token/);
+    assert.equal(repeatedPages, 2);
   } finally {
     globalThis.fetch = backupFetch;
   }
