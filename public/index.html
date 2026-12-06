@@ -903,10 +903,19 @@ function dur(hours) {
   return `${num(hours / 24, 1)} días`;
 }
 
+let devAccessSecret = "";
 async function api(path, body) {
   const headers = { "content-type": "application/json", "x-init-data": tgw?.initData || "" };
-  // Solo funciona si el servidor está en DEV_MODE=1 (pruebas en PC sin Telegram)
-  if (!tgw?.initData) headers["x-dev-user"] = "1";
+  // En el entorno de pruebas, el acceso sin Telegram requiere una clave privada.
+  if (!tgw?.initData) {
+    if (!devAccessSecret) {
+      const entered = window.prompt("Clave privada de acceso al entorno de pruebas:");
+      if (!entered) throw new Error("Acceso de pruebas cancelado");
+      devAccessSecret = entered.trim();
+    }
+    headers["x-dev-user"] = "1";
+    headers["x-dev-access-secret"] = devAccessSecret;
+  }
   const r = await fetch("/api/" + path, { method: body === undefined && path === "estado" ? "GET" : "POST", headers, body: body === undefined ? undefined : JSON.stringify(body) });
   const j = await r.json();
   if (!r.ok) throw new Error([j.error || "Error", j.diagnostic?.reason, j.diagnostic?.accountState ? `Estado: ${j.diagnostic.accountState}` : "", j.diagnostic?.provider ? `Proveedor: ${j.diagnostic.provider}` : ""].filter(Boolean).join(" · "));
