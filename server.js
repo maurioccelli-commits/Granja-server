@@ -780,7 +780,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   };
   // ---- Granjero premium: siembra, cosecha, riega y alimenta animales con lo que el jugador le dejó ----
   // Trabaja "en diferido": al abrir el juego se reconstruye, evento por evento, lo que hizo desde la última vez
-  const fmNuevo = (t) => ({ until: 0, lt: t, crop: 0, sd: zeros(), on: { pl: 1, co: 1, re: 1, al: 1, cu: 1 }, cnt: { co: 0, si: 0, re: 0, al: 0 }, tr: false });
+  const fmNuevo = (t) => ({ until: 0, lt: t, crop: 0, sd: zeros(), sp: Array.from({ length: N }, () => ({ eligible: 0, excluded: 0 })), on: { pl: 1, co: 1, re: 1, al: 1, cu: 1 }, cnt: { co: 0, si: 0, re: 0, al: 0 }, tr: false });
   const fmActivo = (p) => !!(p.extra.fm && p.extra.fm.until > nowReal());
   // semilla que va a sembrar: la elegida y, si no le queda, cualquiera que tenga en su stock (-1 = ninguna)
   const fmSemilla = (f) => ((f.sd[f.crop] || 0) >= 1 ? f.crop : f.sd.findIndex((x) => x >= 1));
@@ -820,7 +820,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       }
       const sc = !p.plots[i] && f.on.pl ? fmSemilla(f) : -1;
       if (sc >= 0) { // sembrar con las semillas del granjero (la elegida o, si no queda, cualquier otra)
-        f.sd[sc] -= 1; f.cnt.si++; hecho = true;
+        const fp = normalizeSeedProvenance(f.sd, f.sp, N); const seedLot = takeSeedProvenance(fp, sc, 1); if (!seedLot) throw new Error("Procedencia del stock del granjero inválida"); f.sp = fp; f.sd[sc] -= 1; f.cnt.si++; hecho = true;
         p.plots[i] = sembrada(sc, t); trackF(p, "sembrar");
       }
       const q = p.plots[i];
@@ -1385,12 +1385,14 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (!Number.isInteger(qty) || qty === 0 || Math.abs(qty) > 1e6) fail("Cantidad inválida");
       if (qty > 0 && !cropDesbloqueado(p,c)) fail(`Desbloqueás ${CROPS[c].name} al alcanzar el nivel ${Math.max(1,c)}`);
       const f = p.extra.fm || (p.extra.fm = fmNuevo(now()));
+      f.sp = normalizeSeedProvenance(f.sd, f.sp, N);
       if (qty > 0) {
         if (Math.floor(p.seeds[c] + 1e-9) < qty) fail(`Solo tenés ${Math.floor(p.seeds[c] + 1e-9)} semillas de ${CROPS[c].name}`);
-        p.seeds[c] -= qty; f.sd[c] += qty;
+        const lot = takeSeeds(p, c, qty); addSeedProvenance(f.sp, c, lot.eligible, "eligible"); addSeedProvenance(f.sp, c, lot.excluded, "excluded"); p.seeds[c] -= 0; f.sd[c] += qty;
       } else {
         if (f.sd[c] < -qty) fail(`El granjero solo tiene ${f.sd[c]} semillas de ${CROPS[c].name}`);
-        f.sd[c] += qty; p.seeds[c] -= qty;
+        const lot = takeSeedProvenance(f.sp, c, -qty); if (!lot) fail("Procedencia del stock del granjero inválida");
+        f.sd[c] += qty; addSeeds(p, c, lot.eligible, "eligible"); addSeeds(p, c, lot.excluded, "excluded");
       }
     }),
     puedeAlquilarGranjero: (days) => !!RULES.farmer.plans[days],
