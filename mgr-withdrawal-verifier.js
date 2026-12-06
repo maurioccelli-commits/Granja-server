@@ -72,16 +72,20 @@ const TRANSACTION_PAGE_SIZE = 100;
 const TRANSACTION_MAX_PAGES = 20;
 
 async function getTransactionsPage(address, { fetchImpl, apiKey, cursor }) {
-  const url = new URL(TESTNET_API + "/getTransactions");
-  url.searchParams.set("address", address);
-  url.searchParams.set("limit", String(TRANSACTION_PAGE_SIZE));
-  url.searchParams.set("archival", "true");
-  if (cursor?.lt && cursor?.hash) {
-    url.searchParams.set("lt", cursor.lt);
-    url.searchParams.set("hash", cursor.hash);
-  }
+  const url = TESTNET_API + "/getTransactions";
+  const body = {
+    address,
+    limit: TRANSACTION_PAGE_SIZE,
+    archival: true,
+    ...(cursor?.lt && cursor?.hash ? { lt: cursor.lt, hash: cursor.hash } : {}),
+  };
   const response = await fetchImpl(url, {
-    headers: apiKey ? { "X-API-Key": apiKey } : {},
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(apiKey ? { "X-API-Key": apiKey } : {}),
+    },
+    body: JSON.stringify(body),
   });
   if (!response.ok) throw new Error("TON Center Testnet no respondió correctamente.");
   const data = await response.json();
