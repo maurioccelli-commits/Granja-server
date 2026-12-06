@@ -266,7 +266,8 @@ export async function planRemoteIncrementalBackupRetention(env = process.env, op
   }
   manifests.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id.localeCompare(a.id));
   const cutoff = now - retentionDays * 86400000;
-  const keep = manifests.filter((m, index) => Date.parse(m.createdAt) >= cutoff && index < maxBackups);
+  // Unión de políticas: conservar las últimas N copias O todas las copias dentro de la ventana temporal.
+  const keep = manifests.filter((m, index) => Date.parse(m.createdAt) >= cutoff || index < maxBackups);
   const keepIds = new Set(keep.map(m => m.id));
   const retainedObjects = new Set(keep.flatMap(m => m.chunks.map(chunk => chunk.hash)));
   const removed = manifests.filter(m => !keepIds.has(m.id));
@@ -276,6 +277,7 @@ export async function planRemoteIncrementalBackupRetention(env = process.env, op
   }
   return {
     dryRun: true,
+    policy: "retain-latest-or-within-window",
     retentionDays,
     maxBackups,
     discovered: manifests.length,

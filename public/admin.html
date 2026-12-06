@@ -48,7 +48,7 @@ async function stats(){const s=await api("stats"),j=s.jugadores,e=s.economia;
  <h2>💎 MGR</h2><div class="grid">${k("Asignado",typeof s.mgr.asignado==="string"?mgrText(s.mgr.asignado):n(s.mgr.asignado,9))}${k("Wallets pendientes",s.mgr.walletsPendientes)}${k("Retiros pendientes",s.mgr.retirosPendientes)}</div>
  <h2>🚨 Alertas</h2><div id="alerts"></div>
  <h2>💾 Copia de seguridad y restauración</h2><div class="card"><p class="mut">Descargá la copia antes de migrar. Después de montar el volumen, seleccioná ese mismo archivo para restaurarlo.</p><div class="row"><button class="g" onclick="descargarBackup()">⬇ Descargar copia de seguridad</button><button class="s" onclick="compararBases()">🔎 Comparar bases</button></div><div id="db-compare"></div><label class="mut">Archivo SQLite guardado<input id="restore-file" type="file" accept=".sqlite,.db,application/vnd.sqlite3"></label><div class="row"><button class="s" onclick="subirRestore()">⬆ Cargar copia al volumen persistente</button></div><p id="backup-msg" class="mut"></p></div>
- <h2>🗄️ Backups automáticos e incrementales</h2><div class="card"><p class="mut">Se crea un snapshot SQLite consistente cada 6 horas. El almacenamiento deduplica bloques idénticos entre copias; cada punto de restauración es independiente. Retención local: 30 días o 120 copias. Los bloques se guardan localmente y, si Cloudflare R2 está configurado, se sincronizan también fuera de Railway. La copia local se conserva si falla la sincronización. Las copias remotas no se eliminan automáticamente.</p><div class="row"><button class="g" onclick="crearBackupIncremental()">＋ Crear backup ahora</button><button class="s" onclick="cargarBackups()">↻ Actualizar lista</button><button class="s" onclick="previsualizarRetencionR2()">🧹 Previsualizar retención R2</button><button class="s" onclick="probarRecuperacionR2()">🧪 Probar recuperación real R2</button></div><div id="backups-list" class="mut">Cargando backups…</div><p id="incremental-msg" class="mut"></p></div>
+ <h2>🗄️ Backups automáticos e incrementales</h2><div class="card"><p class="mut">Se crea un snapshot SQLite consistente cada 6 horas. El almacenamiento deduplica bloques idénticos entre copias; cada punto de restauración es independiente. Retención local: 30 días o 120 copias. Los bloques se guardan localmente y, si Cloudflare R2 está configurado, se sincronizan también fuera de Railway. La copia local se conserva si falla la sincronización. Las copias remotas no se eliminan automáticamente.</p><div class="row"><button class="g" onclick="crearBackupIncremental()">＋ Crear backup ahora</button><button class="s" onclick="cargarBackups()">↻ Actualizar lista</button><button class="s" onclick="previsualizarRetencionR2()">🧹 Previsualizar retención R2</button><button class="s" onclick="probarRecuperacionR2()">🧪 Probar recuperación real R2</button></div><div id="r2-health" class="mut">Estado de recuperación R2: consultando…</div><div id="backups-list" class="mut">Cargando backups…</div><p id="incremental-msg" class="mut"></p></div>
  <div class="row" style="margin-top:12px"><button class="s" onclick="stats()">↻ Actualizar</button></div>`;
  cargarBackups();
  const al=await api("alertas");$("alerts").innerHTML=al.length?al.map((x)=>`<div class="card"><b>${esc(x.kind)}</b> · ${esc(x.name||"Jugador")} <span class="mut">(ID ${x.player_id})</span><br>${esc(x.detail)}<br><span class="mut">${new Date(x.ts).toLocaleString("es-AR")}</span></div>`).join(""):'<p class="mut">Sin alertas. Acá aparecen jugadores con demasiados videos, intentos fallidos de códigos o que chocan con el límite diario.</p>'}
@@ -113,6 +113,26 @@ async function cargarBackups(){
  const el=$("backups-list");if(!el)return;el.textContent="Consultando historial…";
  try{
   const j=await api("db/backups");
+  const healthEl=$("r2-health");
+  if(healthEl){
+   try{
+    const health=await api("db/backups/r2-health");
+    const state=health.recovery||{};
+    if(!health.configured)healthEl.textContent="R2 no está configurado.";
+    else if(state.status==="success")healthEl.innerHTML="<b>✓ Recuperación R2 verificada</b> · "+esc(state.sourceId||"")+
+      " · última comprobación: "+esc(state.completedAt?fecha(Date.parse(state.completedAt)):"sin fecha")+
+      " · SQLite: "+esc(state.integrity||"ok")+" · "+n(state.tables||0,0)+" tablas · carpeta temporal eliminada.";
+    else if(state.status==="failed")healthEl.innerHTML="<b class=bad>⚠ Falló la última comprobación R2</b> · "+esc(state.error||"Error")+
+      " · "+esc(state.completedAt?fecha(Date.parse(state.completedAt)):"");
+    else healthEl.textContent=state.status==="running"?"Comprobación de recuperación R2 en curso…":"Comprobación automática R2 pendiente; se ejecuta al iniciar y cada 24 horas.";
+    const sync=health.sync||{};
+    const syncText=sync.status==="success"?"✓ última sincronización R2 correcta · "+esc(sync.completedAt?fecha(Date.parse(sync.completedAt)):""):
+      sync.status==="failed"?"⚠ última sincronización R2 fallida · "+esc(sync.error||"Error")+
+      " · "+esc(sync.completedAt?fecha(Date.parse(sync.completedAt)):""):
+      "Sincronización R2 todavía sin resultado registrado";
+    healthEl.innerHTML+="<br>"+syncText;
+   }catch{healthEl.textContent="No se pudo consultar el estado de recuperación R2."}
+  }
   const ext=!j.external?.configured?"Cloudflare R2 pendiente de configurar · solo almacenamiento local":j.external?.catalog?.available?"Cloudflare R2 conectado · catálogo remoto: "+j.external.catalog.discovered+" copias":"Cloudflare R2 configurado, pero no se pudo consultar el catálogo remoto";
   el.innerHTML="<p class=mut>"+esc(ext)+"</p>"+(j.backups.length?j.backups.map(b=>'<div class="card"><b>'+esc(fecha(Date.parse(b.createdAt)))+'</b><br><span class="mut">'+n(Math.ceil(b.size/1024))+' KB · '+b.chunks+' bloques · '+esc(b.type)+'</span><br><code>'+esc(b.id)+'</code><div class="row"><button class="s" onclick="verificarBackup(\''+esc(b.id)+'\')">Verificar</button><button class="s" onclick="descargarBackupIncremental(\''+esc(b.id)+'\')">Descargar</button><button class="r" onclick="restaurarBackupIncremental(\''+esc(b.id)+'\')">Preparar restauración</button></div></div>').join(""):'<p class="mut">Todavía no hay copias incrementales. Se generará una automáticamente al iniciar el servicio.</p>');
  }catch(e){el.textContent=e.message;el.className="bad"}

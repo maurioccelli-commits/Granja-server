@@ -13,6 +13,7 @@ import { verifyMGRTestnetWithdrawal, normalizeMGRTransactionHash } from "./mgr-w
 import { auditMgrDatabase } from "./mgr-audit.js";
 import { createIncrementalBackup, listIncrementalBackups, materializeIncrementalBackup, verifyIncrementalBackup } from "./mgr-backups.js";
 import { r2Configuration, syncAllIncrementalBackupsToR2, hydrateIncrementalBackupFromR2, cacheRemoteIncrementalBackupManifests, planRemoteIncrementalBackupRetention, listRemoteIncrementalBackupIds } from "./mgr-backups-r2.js";
+import { runR2RecoveryCheck, getR2RecoveryStatus, recordR2SyncStatus, getR2SyncStatus } from "./mgr-backup-recovery.js";
 import { rehearseMgrMigration } from "./scripts/mgr-migration-dryrun.mjs";
 import {
   requireMgrNanoSchema, calculateMgrConversionNano, adjustPlayerMgrNano,
@@ -2688,44 +2689,23 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             return json(res, 502, { error: "No se pudo calcular la retención remota; no se modificó ningún objeto" });
           }
         }
-        // Prueba real de recuperación R2 en un directorio temporal; nunca toca la base activa ni el almacén local.
+        if (req.method === "GET" && url.pathname === "/admin/db/backups/r2-health") {
+          return json(res, 200, { configured: r2Configuration().configured, recovery: getR2RecoveryStatus(), sync: getR2SyncStatus() });
+        }
+        // Prueba real y automatizada de recuperación R2 en un directorio temporal aislado.
         if (req.method === "POST" && url.pathname === "/admin/db/backups/r2-recovery-test") {
           if (backupOperationRunning) return json(res, 409, { error: "Ya hay otra operación de backup en curso" });
           if (!r2Configuration().configured) return json(res, 503, { error: "Cloudflare R2 no está configurado" });
           backupOperationRunning = true;
-          let trialDir;
           try {
-            trialDir = fs.mkdtempSync(path.join(os.tmpdir(), "mgr-r2-recovery-"));
-            const ids = await listRemoteIncrementalBackupIds(process.env);
-            if (!ids.length) return json(res, 404, { error: "R2 no contiene copias remotas para probar" });
-            const sourceId = ids[ids.length - 1];
-            const trialStore = path.join(trialDir, "store");
-            const trialDbPath = path.join(trialDir, "recovered.sqlite");
-            const hydrated = await hydrateIncrementalBackupFromR2(trialStore, sourceId, process.env);
-            const manifest = materializeIncrementalBackup(trialStore, sourceId, trialDbPath);
-            const checkDb = new DatabaseSync(trialDbPath, { readOnly: true });
-            let integrity, tableCount, pageCount;
-            try {
-              integrity = checkDb.prepare("PRAGMA integrity_check").get()?.integrity_check;
-              tableCount = checkDb.prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").get()?.count;
-              pageCount = checkDb.prepare("PRAGMA page_count").get()?.page_count;
-            } finally { checkDb.close(); }
-            if (integrity !== "ok" || !Number.isSafeInteger(tableCount) || tableCount < 1 || !Number.isSafeInteger(pageCount) || pageCount < 1) {
-              throw new Error("La copia reconstruida no superó las comprobaciones SQLite");
+            const result = await runR2RecoveryCheck(process.env);
+            if (!result.ok) {
+              console.error("Alerta de recuperación R2:", JSON.stringify({ status: result.status, error: result.error, at: result.completedAt }));
+              return json(res, 502, { error: result.error || "Falló la recuperación temporal desde R2", recovery: result });
             }
-            return json(res, 200, {
-              ok: true, sourceId, chunks: hydrated.chunks, bytes: manifest.size,
-              integrity, tables: tableCount, pages: pageCount,
-              temporaryRecovery: true, activeDatabaseChanged: false,
-              localBackupStoreChanged: false, originalRemoteBackupChanged: false
-            });
-          } catch (e) {
-            console.error("Prueba de recuperación R2:", e.message);
-            return json(res, 502, { error: "Falló la recuperación temporal desde R2; no se modificaron la base activa, los backups locales ni los objetos remotos" });
-          } finally {
-            if (trialDir) { try { fs.rmSync(trialDir, { recursive: true, force: true }); } catch (e) { console.error("Limpieza de prueba R2:", e.message); } }
-            backupOperationRunning = false;
-          }
+            console.log("Recuperación R2 verificada:", JSON.stringify({ sourceId: result.sourceId, bytes: result.bytes, chunks: result.chunks, tables: result.tables, pages: result.pages }));
+            return json(res, 200, result);
+          } finally { backupOperationRunning = false; }
         }
         // Backups automáticos e incrementales por bloques SHA-256 deduplicados.
         if (req.method === "GET" && url.pathname === "/admin/db/backups") {
@@ -2745,8 +2725,15 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             const result = createIncrementalBackup(db, CFG.dbPath, backupStorePath, { retentionDays: 30, maxBackups: 120 });
             let external = { configured: false, synced: false };
             if (r2Configuration().configured) {
-              try { external = { configured: true, synced: true, ...(await syncAllIncrementalBackupsToR2(backupStorePath)) }; }
-              catch (e) { console.error("Backup R2:", e.message); external = { configured: true, synced: false, error: "No se pudo confirmar la copia externa; la copia local se conserva." }; }
+              try {
+                const synced = await syncAllIncrementalBackupsToR2(backupStorePath);
+                recordR2SyncStatus({ status: "success", ok: true, ...synced });
+                external = { configured: true, synced: true, ...synced };
+              } catch (e) {
+                recordR2SyncStatus({ status: "failed", ok: false, error: String(e.message || "Error R2").slice(0, 240) });
+                console.error("ALERTA: sincronización manual R2 falló:", e.message);
+                external = { configured: true, synced: false, error: "No se pudo confirmar la copia externa; la copia local se conserva." };
+              }
             }
             return json(res, 200, { ok: true, backup: result, external });
           } catch (e) {
@@ -3289,12 +3276,41 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
   }
   const db = openDb(), game = createGame(db);
+  const scheduledR2RecoveryCheck = async () => {
+    if (!r2Configuration().configured) return;
+    const result = await runR2RecoveryCheck(process.env);
+    if (result.ok) {
+      console.log("Comprobación periódica de recuperación R2 correcta:", JSON.stringify({
+        sourceId: result.sourceId, bytes: result.bytes, chunks: result.chunks,
+        integrity: result.integrity, tables: result.tables, pages: result.pages,
+        temporaryDirectoryRemoved: result.temporaryDirectoryRemoved
+      }));
+    } else {
+      console.error("ALERTA: comprobación periódica de recuperación R2 fallida:", JSON.stringify({
+        error: result.error, completedAt: result.completedAt,
+        temporaryDirectoryRemoved: result.temporaryDirectoryRemoved
+      }));
+    }
+  };
+  // Primera comprobación después de la copia inicial; luego una vez cada 24 horas.
+  const initialR2RecoveryTimer = setTimeout(scheduledR2RecoveryCheck, 120_000);
+  initialR2RecoveryTimer.unref?.();
+  const periodicR2RecoveryTimer = setInterval(scheduledR2RecoveryCheck, 24 * 60 * 60 * 1000);
+  periodicR2RecoveryTimer.unref?.();
   const backupTimer = setInterval(() => {
     try {
       const store = path.join(path.dirname(CFG.dbPath), "backups");
       const result = createIncrementalBackup(db, CFG.dbPath, store, { retentionDays: 30, maxBackups: 120 });
       console.log("Backup incremental automático:", result.id, result.size, "bytes");
-      if (r2Configuration().configured) syncAllIncrementalBackupsToR2(store).then(x => console.log("Backups externos R2 sincronizados:", x.backups, "copias;", x.uploaded, "bloques nuevos")).catch(e => console.error("Sincronización R2 falló; se reintentará en el próximo ciclo:", e.message));
+      if (r2Configuration().configured) syncAllIncrementalBackupsToR2(store)
+        .then(x => {
+          recordR2SyncStatus({ status: "success", ok: true, ...x });
+          console.log("Sincronización R2 correcta:", JSON.stringify({ backups: x.backups, uploaded: x.uploaded, reused: x.reused }));
+        })
+        .catch(e => {
+          recordR2SyncStatus({ status: "failed", ok: false, error: String(e.message || "Error R2").slice(0, 240) });
+          console.error("ALERTA: sincronización R2 falló; se reintentará en el próximo ciclo:", e.message);
+        });
     } catch (e) { console.error("Backup incremental automático falló:", e.message); }
   }, 6 * 60 * 60 * 1000);
   backupTimer.unref?.();
@@ -3303,7 +3319,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const store = path.join(path.dirname(CFG.dbPath), "backups");
       const result = createIncrementalBackup(db, CFG.dbPath, store, { retentionDays: 30, maxBackups: 120 });
       console.log("Backup inicial automático:", result.id, result.size, "bytes");
-      if (r2Configuration().configured) syncAllIncrementalBackupsToR2(store).then(x => console.log("Backups externos R2 sincronizados:", x.backups, "copias;") ).catch(e => console.error("Sincronización R2 falló; se reintentará en el próximo ciclo:", e.message));
+      if (r2Configuration().configured) syncAllIncrementalBackupsToR2(store)
+        .then(x => {
+          recordR2SyncStatus({ status: "success", ok: true, ...x });
+          console.log("Sincronización inicial R2 correcta:", JSON.stringify({ backups: x.backups, uploaded: x.uploaded, reused: x.reused }));
+        })
+        .catch(e => {
+          recordR2SyncStatus({ status: "failed", ok: false, error: String(e.message || "Error R2").slice(0, 240) });
+          console.error("ALERTA: sincronización inicial R2 falló; se reintentará en el próximo ciclo:", e.message);
+        });
     } catch (e) { console.error("Backup inicial automático falló:", e.message); }
   }, 30_000);
   initialBackupTimer.unref?.();

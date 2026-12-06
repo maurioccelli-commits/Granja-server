@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createIncrementalBackup, listIncrementalBackups, materializeIncrementalBackup, verifyIncrementalBackup } from "./mgr-backups.js";
+import { createIncrementalBackup, listIncrementalBackups, materializeIncrementalBackup, verifyIncrementalBackup, pruneIncrementalBackups } from "./mgr-backups.js";
 
 const dir = mkdtempSync(join(tmpdir(), "mgr-backups-"));
 const dbPath = join(dir, "game.sqlite");
@@ -28,6 +28,14 @@ try {
   assert.equal(restored.prepare("SELECT COUNT(*) AS n FROM players").get().n, 1);
   restored.close();
 
+  // La retención local conserva la unión: las últimas N copias y todas las de la ventana temporal.
+  const firstManifestPath = join(store, "manifests", first.id + ".json");
+  const firstManifest = JSON.parse(fs.readFileSync(firstManifestPath, "utf8"));
+  firstManifest.createdAt = new Date(Date.now() - 31 * 86400000).toISOString();
+  fs.writeFileSync(firstManifestPath, JSON.stringify(firstManifest));
+  const pruned = pruneIncrementalBackups(store, 30, 1);
+  assert.equal(pruned.retained, 1);
+  assert.deepEqual(listIncrementalBackups(store).map(item => item.id), [second.id]);
   const objectCount = readdirSync(join(store, "objects")).reduce((n, prefix) => n + readdirSync(join(store, "objects", prefix)).length, 0);
   assert.ok(objectCount >= 1);
   console.log("OK: backups SQLite consistentes, bloques SHA-256 deduplicados, verificación y reconstrucción independientes.");

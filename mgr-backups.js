@@ -129,7 +129,8 @@ export function pruneIncrementalBackups(storeDir, retentionDays = 30, maxBackups
   ensureStore(storeDir);
   const manifests = listIncrementalBackups(storeDir);
   const cutoff = Date.now() - Math.max(1, retentionDays) * 86400000;
-  const keep = manifests.filter((m, index) => Date.parse(m.createdAt) >= cutoff && index < maxBackups);
+  // Unión de políticas: conservar las últimas N copias O todas las copias dentro de la ventana temporal.
+  const keep = manifests.filter((m, index) => Date.parse(m.createdAt) >= cutoff || index < maxBackups);
   const keepIds = new Set(keep.map(m => m.id));
   for (const item of manifests) {
     if (!keepIds.has(item.id)) {
