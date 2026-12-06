@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { createIncrementalBackup, listIncrementalBackups, materializeIncrementalBackup, verifyIncrementalBackup } from "./mgr-backups.js";
 import { r2Configuration, syncAllIncrementalBackupsToR2, hydrateIncrementalBackupFromR2, cacheRemoteIncrementalBackupManifests, planRemoteIncrementalBackupRetention } from "./mgr-backups-r2.js";
 import { runR2RecoveryCheck, getR2RecoveryStatus, recordR2SyncStatus, getR2SyncStatus, getR2HealthHistory, configureR2HealthStore } from "./mgr-backup-recovery.js";
+import { decideStartupBackup, BACKUP_INTERVAL_MS } from "./mgr-backup-scheduler.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -3322,7 +3323,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log(`Granja escuchando en el puerto ${CFG.port}${CFG.dev ? " (MODO DEV)" : ""}`);
     const backupStorePath = path.join(path.dirname(CFG.dbPath), "backups");
     configureR2HealthStore(backupStorePath);
-    const BACKUP_INTERVAL_MS = 6 * 60 * 60 * 1000;
     let backupOperationRunning = false;
     const automaticBackup = async (label, createSnapshot = true) => {
       if (backupOperationRunning) {
@@ -3364,10 +3364,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     };
     const runScheduledBackup = async () => {
       const backups = listIncrementalBackups(backupStorePath);
-      const latest = backups[0];
-      const latestAt = latest ? Date.parse(latest.createdAt) : NaN;
-      const age = Number.isFinite(latestAt) ? Math.max(0, Date.now() - latestAt) : Infinity;
-      const needsSnapshot = !latest || age >= BACKUP_INTERVAL_MS;
+      const decision = decideStartupBackup(backups);
+      const needsSnapshot = decision.createSnapshot;
       const result = await automaticBackup(needsSnapshot ? (latest ? "por antigüedad" : "inicial") : "sincronización de arranque", needsSnapshot);
       // El próximo backup se ancla a la última copia real, no al reinicio del proceso.
       const refreshed = listIncrementalBackups(backupStorePath);
