@@ -49,7 +49,6 @@ export async function verifyAndConsumeTonWalletProof({
     address,
     network: String(chain),
     public_key: publicKey || undefined,
-    proof,
     proof: { ...proof, state_init: stateInit },
   }, expectedDomain);
   if (!valid) return { ok: false, status: "proof_invalid" };
