@@ -300,4 +300,46 @@ assert.equal(v3Base64Result.status, "transfer_observed");
 assert.ok(normalizedV3Queries.includes(txHash));
 assert.ok(!normalizedV3Queries.includes(txHashBase64));
 
+
+ 
+// A v3 treasury hit takes precedence over an exhausted v2 history window.
+const v3AfterLimitFetch = async (url, options = {}) => {
+  if (options.method === "GET") {
+    const parsed = new URL(String(url));
+    if (parsed.pathname.endsWith("/transactionsByMessage")) {
+      return { ok: true, json: async () => ({ transactions: [treasuryTxV3] }) };
+    }
+    return { ok: true, json: async () => ({ transactions: [] }) };
+  }
+  const request = JSON.parse(options.body || "{}");
+  if (request.address === Address.parse(recipientJettonWallet).toRawString()) {
+    return { ok: true, text: async () => JSON.stringify({ ok: true, result: [recipientTx] }) };
+  }
+  const page = request.lt ? Number(request.lt) : 100000;
+  const result = Array.from({ length: 100 }, (_, index) => ({
+    transaction_id: { lt: String(page - index), hash: (page - index).toString(16).padStart(64, "0") },
+    in_msg: null,
+    out_msgs: [],
+  }));
+  return { ok: true, text: async () => JSON.stringify({ ok: true, result }) };
+};
+const v3BeatsLimit = await verifyMGRTestnetWithdrawal({ ...args, fetchImpl: v3AfterLimitFetch });
+assert.equal(v3BeatsLimit.ok, true);
+assert.equal(v3BeatsLimit.status, "transfer_observed");
+
+// One unavailable v3 index must not prevent trying the alternate endpoint.
+const v3AlternateEndpointFetch = async (url, options = {}) => {
+  if (options.method === "GET") {
+    const parsed = new URL(String(url));
+    if (parsed.pathname.endsWith("/transactionsByMessage")) {
+      return { ok: false, status: 503, text: async () => "temporary index outage" };
+    }
+    return { ok: true, json: async () => ({ transactions: [treasuryTxV3] }) };
+  }
+  return { ok: true, text: async () => JSON.stringify({ ok: true, result: [] }) };
+};
+const v3AlternateEndpoint = await verifyMGRTestnetWithdrawal({ ...args, fetchImpl: v3AlternateEndpointFetch });
+assert.equal(v3AlternateEndpoint.ok, true);
+assert.equal(v3AlternateEndpoint.status, "transfer_observed");
+
 console.log("MGR withdrawal verifier tests passed: valid owner/treasury hashes, invalid hash/amount/recipient, bounced transfer, wrong sender/amount, aborted and missing recipient.");
