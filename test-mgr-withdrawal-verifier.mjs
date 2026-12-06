@@ -336,7 +336,11 @@ const v3AlternateEndpointFetch = async (url, options = {}) => {
     }
     return { ok: true, json: async () => ({ transactions: [treasuryTxV3] }) };
   }
-  return { ok: true, text: async () => JSON.stringify({ ok: true, result: [] }) };
+  const request = JSON.parse(options.body || "{}");
+  const result = request.address === Address.parse(recipientJettonWallet).toRawString()
+    ? [recipientTx]
+    : [];
+  return { ok: true, text: async () => JSON.stringify({ ok: true, result }) };
 };
 const v3AlternateEndpoint = await verifyMGRTestnetWithdrawal({ ...args, fetchImpl: v3AlternateEndpointFetch });
 assert.equal(v3AlternateEndpoint.ok, true);
