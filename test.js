@@ -98,6 +98,12 @@ try {
     assert.equal(dbMgr.prepare("SELECT mgr_balance FROM players WHERE id=?").get(700).mgr_balance, 2.05);
     assert.equal(dbMgr.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get().value, 2.05);
     assert.equal(dbMgr.prepare("SELECT COUNT(*) n FROM mgr_ledger WHERE player_id=? AND kind='convert'").get(700).n, 3);
+    const ledgerBalance = dbMgr.prepare("SELECT COALESCE(SUM(mgr_delta),0) total FROM mgr_ledger WHERE player_id=?").get(700).total;
+    const playerBalance = dbMgr.prepare("SELECT mgr_balance FROM players WHERE id=?").get(700).mgr_balance;
+    const convertedTotal = dbMgr.prepare("SELECT COALESCE(SUM(mgr_delta),0) total FROM mgr_ledger WHERE kind='convert'").get().total;
+    const allocatedTotal = dbMgr.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get().value;
+    assert.ok(Math.abs(ledgerBalance - playerBalance) < 1e-9, "el libro MGR reconcilia exactamente con el saldo del jugador");
+    assert.ok(Math.abs(convertedTotal - allocatedTotal) < 1e-9, "el suministro asignado reconcilia con todas las conversiones");
   } finally {
     dbMgr.close();
   }
