@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  addSeedProvenance, assertSeedProvenance, emptySeedProvenance,
+  addSeedProvenance, addSeedProvenanceLot, assertSeedProvenance, emptySeedProvenance,
   normalizeSeedProvenance, takeEligibleSeedProvenance, takeSeedProvenance,
 } from "./seed-provenance.js";
 
@@ -46,4 +46,28 @@ test("se conserva procedencia fraccionaria de recompensas de staking", () => {
   assert.deepEqual(moved, { eligible: 0.25, excluded: 1 });
   assert.deepEqual(p[0], { eligible: 0.5, excluded: 0 });
   assert.throws(() => assertSeedProvenance([1], p), /Descuadre/);
+});
+
+test("mercado: una venta parcial transfiere cada procedencia sin mezclarla", () => {
+  const seller = [{ eligible: 7, excluded: 13 }];
+  const buyer = [{ eligible: 0, excluded: 0 }];
+  // La oferta reserva 8 unidades; la compra retira solo 3 y deja 5 en la oferta.
+  const listedLot = takeSeedProvenance(seller, 0, 8);
+  assert.deepEqual(listedLot, { eligible: 0, excluded: 8 });
+  const soldLot = takeSeedProvenance([listedLot], 0, 3);
+  assert.deepEqual(soldLot, { eligible: 0, excluded: 3 });
+  addSeedProvenanceLot(buyer, 0, soldLot);
+  assert.deepEqual(buyer[0], { eligible: 0, excluded: 3 });
+  assert.deepEqual(listedLot, { eligible: 0, excluded: 8 });
+  assert.deepEqual(seller[0], { eligible: 7, excluded: 5 });
+});
+
+test("el lote de pago de semillas conserva procedencia al acreditarse al vendedor", () => {
+  const buyer = [{ eligible: 6, excluded: 4 }];
+  const seller = [{ eligible: 0, excluded: 0 }];
+  const payment = takeSeedProvenance(buyer, 0, 5);
+  assert.deepEqual(payment, { eligible: 1, excluded: 4 });
+  addSeedProvenanceLot(seller, 0, payment);
+  assert.deepEqual(seller[0], { eligible: 1, excluded: 4 });
+  assertSeedProvenance([5], seller);
 });
