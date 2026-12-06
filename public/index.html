@@ -651,6 +651,12 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   </div>
 
   <div class="mgrbox">
+    <h2>Saldo real de MGR en TON</h2>
+    <div class="mgrstatus" id="mgrOnchainBalance">Conectá una wallet de TON Testnet para consultar tu saldo.</div>
+    <p class="note">Consulta de solo lectura en TON Testnet. No firma, no envía y no mueve tokens. Este saldo es independiente del saldo interno del juego.</p>
+  </div>
+
+  <div class="mgrbox">
     <h2>Convertir semillas a MGR</h2>
     <p class="note" style="margin-top:0">Elegí una planta y cuántas semillas querés convertir. MGR se calcula según el valor que produce cada semilla al cosechar; los cultivos de mayor rendimiento generan más MGR.</p>
     <select id="mgrCrop"></select>
@@ -1008,6 +1014,12 @@ function renderMgr() {
   const w = M.wallet;
   $("mgrWallet").textContent = w ? `${w.address} · ${w.network} · Verificación: ${w.proof_verified ? "TON Proof válida" : "pendiente"} · Estado: ${w.status === "approved" ? "Aprobada" : w.status === "rejected" ? "Rechazada" : "Pendiente de revisión"}` : "Todavía no conectaste una wallet.";
   $("mgrTonCapabilities").textContent = mgrTonCapabilities || "Diagnóstico de compatibilidad: conectá una wallet para comprobar la red y sendTransaction. Esta pantalla no firma ni envía operaciones.";
+  const chain = M.onchainMGR;
+  $("mgrOnchainBalance").textContent = chain?.ok
+    ? `${chain.balance} MGR · TON Testnet${chain.walletDeployed ? "" : " · wallet Jetton aún sin activar"}`
+    : chain?.status === "unavailable"
+      ? "No se pudo consultar el saldo en este momento. El saldo interno no se ve afectado."
+      : "Conectá y verificá una wallet de TON Testnet para consultar el saldo real.";
   $("mgrWithdraw").disabled = !w || w.status !== "approved" || w.proof_verified !== 1;
   const sel$ = $("mgrCrop"), keep = sel$.value;
   sel$.innerHTML = S.crops.map((c) => `<option value="${c.id}">${EMOJI[c.id]} ${c.name} · tenés ${num(M.seeds[c.id])} · compra 🌾${num(c.price)} / cosecha 🌾${num(c.reward)}</option>`).join("");
