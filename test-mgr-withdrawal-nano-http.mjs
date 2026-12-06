@@ -41,7 +41,7 @@ try {
     const response = await fetch(base + path, { method: "POST", headers, body: JSON.stringify(body) });
     return { status: response.status, body: await response.json() };
   };
-  const balance = () => db.prepare("SELECT mgr_balance_nano AS n FROM players WHERE id=?").get(playerId).n;
+  const balance = () => { const q = db.prepare("SELECT mgr_balance_nano AS n FROM players WHERE id=?"); q.setReadBigInts(true); return q.get(playerId).n; };
   const withdrawal = (id) => db.prepare("SELECT status,amount_nano,tx_hash FROM mgr_withdrawals WHERE id=?").get(id);
 
   assert.equal((await fetch(base + "/api/ton/retirar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ amount: "1" }) })).status, 401);
@@ -111,6 +111,6 @@ try {
 
   console.log("OK: HTTP nano-MGR withdrawal lifecycle, exact debit, pending list, rejection/refund once, verification gate, paid ledger, hash reuse, and atomic rejection on ledger mismatch.");
 } finally {
-  if (server) await new Promise((resolve) => server.close(resolve));
+  if (server) { server.closeAllConnections?.(); await new Promise((resolve) => server.close(resolve)); }
   db.close();
 }
