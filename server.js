@@ -1435,7 +1435,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     puedeAdorno: (id, did) => { const p = get(id); return !!DECOR.find((x) => x.id === did) && !((p && p.extra.dc) || []).includes(did); },
     acreditarAdorno: (id, chargeId, stars, did) => { const d = DECOR.find((x) => x.id === did); if (!d || stars !== d.stars) return false; return pagoUnico(id, chargeId, stars, (p) => { const dc = p.extra.dc || (p.extra.dc = []); if (dc.includes(did)) return false; dc.push(did); }); },
     puedeBienvenida: (id) => { const p = get(id); return !(p && p.extra.wp); },
-    acreditarBienvenida: (id, chargeId, stars) => stars === WELCOME.stars && pagoUnico(id, chargeId, stars, (p) => { if (p.extra.wp) return false; p.extra.wp = 1; darPremio(p, WELCOME); }),
+    acreditarBienvenida: (id, chargeId, stars) => stars === WELCOME.stars && pagoUnico(id, chargeId, stars, (p) => { if (p.extra.wp) return false; p.extra.wp = 1; darPremio(p, WELCOME); mgrLocks(p).stock[WELCOME.crop] += WELCOME.qty; }),
     adminAlertas: () => db.prepare("SELECT a.id, a.ts, a.player_id, a.kind, a.detail, p.name FROM alerts a LEFT JOIN players p ON p.id=a.player_id ORDER BY a.id DESC LIMIT 50").all(),
     // ---- Temas ----
     comprarTema: (id, name, { theme }) => act(id, name, (p) => {
@@ -1599,9 +1599,9 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         if ((x=/^sem:(\d+)(?::(\d+))?$/.exec(payload))) {
           const c=Number(x[1]), q=x[2]?Number(x[2]):RULES.packSize;
           if (!Number.isInteger(c)||c<0||c>=N||!Number.isInteger(q)||q<1||q>1000) fail("Factura de semillas no reconocida");
-          p.seeds[c]+=q; benefit=`${q} semillas de ${CROPS[c].name}`;
+          p.seeds[c]+=q; mgrLocks(p).stock[c]+=q; benefit=`${q} semillas de ${CROPS[c].name}`;
         } else if (payload==="semillas10") {
-          p.seeds[0]+=RULES.packSize; benefit=`${RULES.packSize} semillas de ${CROPS[0].name}`;
+          p.seeds[0]+=RULES.packSize; mgrLocks(p).stock[0]+=RULES.packSize; benefit=`${RULES.packSize} semillas de ${CROPS[0].name}`;
         } else if ((x=/^rmd:(\d+)$/.exec(payload))) {
           const q=Number(x[1]); if(!Number.isInteger(q)||q<1||q>100) fail("Cantidad de remedios inválida");
           p.extra.rm=(p.extra.rm||0)+q; benefit=`${q} remedios`;
@@ -1633,7 +1633,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         } else if (payload==="wel") {
           if(p.extra.wp) fail("El pack de bienvenida ya figura como entregado");
           if(p.plots.length+WELCOME.parcelas>RULES.maxPlots) fail("No hay espacio para la parcela del pack de bienvenida");
-          p.extra.wp=1; darPremio(p,WELCOME); benefit="Pack de bienvenida completo";
+          p.extra.wp=1; darPremio(p,WELCOME); mgrLocks(p).stock[WELCOME.crop]+=WELCOME.qty; benefit="Pack de bienvenida completo";
         } else if ((x=/^acel:(\d+)$/.exec(payload))) {
           const plot=Number(x[1]); stepPlots(p); const cropPlot=p.plots[plot];
           if(!Number.isInteger(plot)||!creciendo(cropPlot)) fail("La parcela ya no admite la aceleración; requiere revisión");
@@ -1679,7 +1679,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
           if (aqty > 0) for (let k = 0; k < aqty; k++) sumarAnimal(a);
           else { a.n += aqty; if (a.n === 0) { a.fu = 0; a.st = 0; a.wa = 0; a.an = []; } else { normAni(a); a.an.length = a.n; } }
         }
-        p.harv = Math.max(0, p.harv + harv); if (qty) p.seeds[c] = Math.max(0, p.seeds[c] + qty);
+        p.harv = Math.max(0, p.harv + harv); if (qty > 0) { p.seeds[c] += qty; mgrLocks(p).stock[c] += qty; } else if (qty < 0) { const locked = mgrLocks(p).stock[c]; mgrLocks(p).stock[c] = Math.max(0, locked - Math.min(locked, -qty)); p.seeds[c] = Math.max(0, p.seeds[c] + qty); }
         if (aguas) p.extra.ag = (p.extra.ag || 0) + aguas;
         if (remedios) p.extra.rm = (p.extra.rm || 0) + remedios;
       }, true);
