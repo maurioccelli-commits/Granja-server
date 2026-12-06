@@ -422,7 +422,7 @@ export function openDb(file = CFG.dbPath) {
     CREATE TABLE IF NOT EXISTS admin_log (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, action TEXT NOT NULL, player_id INTEGER, detail TEXT);
     CREATE TABLE IF NOT EXISTS codes (
       code TEXT PRIMARY KEY, rewards TEXT NOT NULL, max_uses INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0,
-      starts INTEGER NOT NULL DEFAULT 0, ends INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'active', note TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, posted INTEGER NOT NULL DEFAULT 1
+      starts INTEGER NOT NULL DEFAULT 0, ends INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'active', note TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, posted INTEGER NOT NULL DEFAULT 1, seed_eligible INTEGER NOT NULL DEFAULT 0
     );
     CREATE TABLE IF NOT EXISTS monthly (month INTEGER NOT NULL, player_id INTEGER NOT NULL, score REAL NOT NULL DEFAULT 0, PRIMARY KEY (month, player_id));
     CREATE TABLE IF NOT EXISTS coops (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL COLLATE NOCASE UNIQUE, owner INTEGER NOT NULL, created INTEGER NOT NULL);
@@ -432,6 +432,7 @@ export function openDb(file = CFG.dbPath) {
   `);
   try { db.exec("ALTER TABLE mgr_ledger ADD COLUMN detail TEXT"); } catch { /* ya existe */ }
   try { db.exec("ALTER TABLE codes ADD COLUMN posted INTEGER NOT NULL DEFAULT 1"); } catch { /* ya existe */ }
+  try { db.exec("ALTER TABLE codes ADD COLUMN seed_eligible INTEGER NOT NULL DEFAULT 0"); } catch { /* ya existe */ }
   try { db.exec("ALTER TABLE events ADD COLUMN starts INTEGER NOT NULL DEFAULT 0"); } catch { /* ya existe */ }
   for (const col of ["status TEXT NOT NULL DEFAULT 'open'", "review_note TEXT NOT NULL DEFAULT ''", "reviewed_at INTEGER NOT NULL DEFAULT 0"]) {
     try { db.exec(`ALTER TABLE market_risk_events ADD COLUMN ${col}`); } catch { /* ya existe */ }
@@ -641,10 +642,10 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   // ---- Avisos por Telegram: cultivo listo / se terminó el agua ----
   // Eventos futuros de las parcelas, proyectados desde el último cálculo guardado (s.lt)
   // ---- Premios genéricos, logros, cooperativas, alertas ----
-  const darPremio = (p, r) => {
+  const darPremio = (p, r, seedSource = "eligible") => {
     const det = [];
     if (r.harv > 0) { p.harv += r.harv; det.push(`${r.harv} 🌾`); }
-    if (r.qty > 0) { addSeeds(p, r.crop, r.qty, "eligible"); det.push(`${r.qty} × ${CROPS[r.crop].name}`); }
+    if (r.qty > 0) { addSeeds(p, r.crop, r.qty, seedSource); det.push(`${r.qty} × ${CROPS[r.crop].name}`); }
     if (r.aguas > 0) { p.extra.ag = (p.extra.ag || 0) + r.aguas; det.push(`${r.aguas} 💧`); }
     if (r.remedios > 0) { p.extra.rm = (p.extra.rm || 0) + r.remedios; det.push(`${r.remedios} 💊`); }
     if (r.parcelas > 0) {
@@ -1631,7 +1632,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     puedeAdorno: (id, did) => { const p = get(id); return !!DECOR.find((x) => x.id === did) && !((p && p.extra.dc) || []).includes(did); },
     acreditarAdorno: (id, chargeId, stars, did) => { const d = DECOR.find((x) => x.id === did); if (!d || stars !== d.stars) return false; return pagoUnico(id, chargeId, stars, (p) => { const dc = p.extra.dc || (p.extra.dc = []); if (!dc.includes(did)) dc.push(did); }); },
     puedeBienvenida: (id) => { const p = get(id); return !(p && p.extra.wp); },
-    acreditarBienvenida: (id, chargeId, stars) => stars === WELCOME.stars && pagoUnico(id, chargeId, stars, (p) => { if (p.extra.wp) return false; p.extra.wp = 1; darPremio(p, WELCOME); }),
+    acreditarBienvenida: (id, chargeId, stars) => stars === WELCOME.stars && pagoUnico(id, chargeId, stars, (p) => { if (p.extra.wp) return false; p.extra.wp = 1; darPremio(p, WELCOME, "excluded"); }),
     adminAlertas: () => db.prepare("SELECT a.id, a.ts, a.player_id, a.kind, a.detail, p.name FROM alerts a LEFT JOIN players p ON p.id=a.player_id ORDER BY a.id DESC LIMIT 50").all(),
     // ---- Temas ----
     comprarTema: (id, name, { theme }) => act(id, name, (p) => {
@@ -1665,7 +1666,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
           if (db.prepare("SELECT 1 FROM redemptions WHERE code=? AND player_id=?").get(code, id)) fail("Ya canjeaste este código");
           const r = JSON.parse(c.rewards), det = [];
           if (r.harv > 0) { p.harv += r.harv; det.push(`${r.harv} 🌾`); }
-          if (r.qty > 0) { addSeeds(p, r.crop, r.qty, "excluded"); det.push(`${r.qty} × ${CROPS[r.crop].name}`); }
+          if (r.qty > 0) { addSeeds(p, r.crop, r.qty, c.seed_eligible ? "eligible" : "excluded"); det.push(`${r.qty} × ${CROPS[r.crop].name}`); }
           if (r.aguas > 0) { p.extra.ag = (p.extra.ag || 0) + r.aguas; det.push(`${r.aguas} 💧`); }
           if (r.remedios > 0) { p.extra.rm = (p.extra.rm || 0) + r.remedios; det.push(`${r.remedios} 💊`); }
           if (r.parcelas > 0) {
@@ -1731,7 +1732,9 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       const t = now(), last = db.prepare("SELECT MAX(created) m FROM codes WHERE note='auto'").get().m || 0;
       if (t - last < AUTOCODE.everyH * HOUR) return null;
       const w = AUTOCODE.rewards[Math.floor(rng() * AUTOCODE.rewards.length)];
-      return this.adminCodigoCrear({ code: "GRANJA" + Array.from(crypto.randomBytes(5), (b) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 32]).join(""), ...w, maxUses: AUTOCODE.maxUses, durationH: AUTOCODE.validH, note: "auto", publicar: true });
+      const code = this.adminCodigoCrear({ code: "GRANJA" + Array.from(crypto.randomBytes(5), (b) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 32]).join(""), ...w, maxUses: AUTOCODE.maxUses, durationH: AUTOCODE.validH, note: "auto", publicar: true });
+      db.prepare("UPDATE codes SET seed_eligible=1 WHERE code=?").run(code);
+      return code;
     },
     adminCodigoAuto: (on) => { db.prepare("INSERT OR REPLACE INTO mgr_meta(key,value) VALUES('auto_codes_off',?)").run(on ? 0 : 1); return !!on; },
     codigoPublicado: (code, error) => {
