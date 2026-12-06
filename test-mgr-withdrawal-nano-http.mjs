@@ -1,0 +1,116 @@
+import assert from "node:assert/strict";
+import { CFG, openDb, createGame } from "./server.js";
+
+const db = openDb(":memory:");
+const playerId = 7002;
+const devSecret = "nano-http-test-secret-0123456789";
+const adminSecret = "nano-http-admin-secret-0123456789";
+let verification = { ok: false, status: "not_found" };
+let verificationCalls = 0;
+let server;
+
+try {
+  const game = createGame(db, () => Date.UTC(2026, 11, 6, 12), () => 0.5);
+  game.estado(playerId, "Nano HTTP");
+  db.exec(`
+    ALTER TABLE players ADD COLUMN mgr_balance_nano INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE mgr_ledger ADD COLUMN mgr_delta_nano INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE mgr_withdrawals ADD COLUMN amount_nano INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE mgr_daily_conversions ADD COLUMN amount_nano INTEGER NOT NULL DEFAULT 0;
+    CREATE TABLE mgr_meta_nano(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    INSERT INTO mgr_meta_nano(key,value) VALUES('allocated_total','10000000000');
+    PRAGMA user_version=1;
+  `);
+  db.prepare("UPDATE players SET mgr_balance_nano=? WHERE id=?").run(10000000000n, playerId);
+  db.prepare("INSERT INTO mgr_wallets(player_id,address,network,status,proof_verified,updated) VALUES(?,?,'testnet','approved',1,?)")
+    .run(playerId, "0:" + "a".repeat(64), Date.now());
+
+  CFG.dev = true;
+  CFG.devAccessSecret = devSecret;
+  CFG.mgrAdminSecret = adminSecret;
+
+  server = createServer(db, game, async () => ({ ok: true }), {
+    verifyWithdrawal: async (args) => { verificationCalls++; return verification; },
+    getOnchainBalance: async () => ({ ok: true, balance: "0" }),
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const playerHeaders = { "content-type": "application/json", "x-dev-user": String(playerId), "x-dev-access-secret": devSecret };
+  const adminHeaders = { "content-type": "application/json", "x-mgr-admin-secret": adminSecret };
+  const post = async (path, body, headers = playerHeaders) => {
+    const response = await fetch(base + path, { method: "POST", headers, body: JSON.stringify(body) });
+    return { status: response.status, body: await response.json() };
+  };
+  const balance = () => db.prepare("SELECT mgr_balance_nano AS n FROM players WHERE id=?").get(playerId).n;
+  const withdrawal = (id) => db.prepare("SELECT status,amount_nano,tx_hash FROM mgr_withdrawals WHERE id=?").get(id);
+
+  assert.equal((await fetch(base + "/api/ton/retirar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ amount: "1" }) })).status, 401);
+
+  let result = await post("/api/ton/retirar", { amount: "1.25" });
+  assert.equal(result.status, 200);
+  assert.equal(balance(), 8750000000n);
+  let pending = db.prepare("SELECT id FROM mgr_withdrawals WHERE player_id=? AND status='pending'").get(playerId);
+  const rejectedId = pending.id;
+  assert.equal(withdrawal(rejectedId).amount_nano, 1250000000);
+  const adminList = await fetch(base + "/admin/mgr/pendientes", { headers: adminHeaders });
+  assert.equal(adminList.status, 200);
+  const listed = await adminList.json();
+  assert.equal(listed.withdrawals.find((w) => w.id === rejectedId).amount, "1.25");
+
+  result = await post(`/admin/mgr/${rejectedId}`, { status: "rejected" }, adminHeaders);
+  assert.equal(result.status, 200);
+  assert.equal(withdrawal(rejectedId).status, "rejected");
+  assert.equal(balance(), 10000000000n);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM mgr_ledger WHERE reference=? AND kind='withdrawal_refund'").get(`refund_${rejectedId}`).n, 1);
+  result = await post(`/admin/mgr/${rejectedId}`, { status: "rejected" }, adminHeaders);
+  assert.equal(result.status, 404);
+  assert.equal(balance(), 10000000000n);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM mgr_ledger WHERE reference=? AND kind='withdrawal_refund'").get(`refund_${rejectedId}`).n, 1);
+
+  result = await post("/api/ton/retirar", { amount: "2.5" });
+  assert.equal(result.status, 200);
+  pending = db.prepare("SELECT id FROM mgr_withdrawals WHERE player_id=? AND status='pending'").get(playerId);
+  const paidId = pending.id;
+  assert.equal(balance(), 7500000000n);
+  verification = { ok: false, status: "not_found" };
+  result = await post(`/admin/mgr/${paidId}`, { status: "paid", txHash: "a".repeat(64) }, adminHeaders);
+  assert.equal(result.status, 409);
+  assert.equal(withdrawal(paidId).status, "pending");
+  assert.equal(balance(), 7500000000n);
+
+  verification = { ok: true, status: "verified" };
+  result = await post(`/admin/mgr/${paidId}`, { status: "paid", txHash: "a".repeat(64) }, adminHeaders);
+  assert.equal(result.status, 200);
+  assert.equal(withdrawal(paidId).status, "paid");
+  assert.equal(withdrawal(paidId).tx_hash, "a".repeat(64));
+  assert.equal(balance(), 7500000000n);
+  assert.equal(db.prepare("SELECT kind,tx_hash FROM mgr_ledger WHERE reference=?").get(paidId).kind, "withdrawal_paid");
+  assert.equal(verificationCalls, 2);
+
+  result = await post("/api/ton/retirar", { amount: "1" });
+  assert.equal(result.status, 200);
+  pending = db.prepare("SELECT id FROM mgr_withdrawals WHERE player_id=? AND status='pending'").get(playerId);
+  const duplicateId = pending.id;
+  result = await post(`/admin/mgr/${duplicateId}`, { status: "paid", txHash: "a".repeat(64) }, adminHeaders);
+  assert.equal(result.status, 409);
+  assert.equal(withdrawal(duplicateId).status, "pending");
+  result = await post(`/admin/mgr/${duplicateId}`, { status: "rejected" }, adminHeaders);
+  assert.equal(result.status, 200);
+
+  result = await post("/api/ton/retirar", { amount: "0.5" });
+  assert.equal(result.status, 200);
+  pending = db.prepare("SELECT id FROM mgr_withdrawals WHERE player_id=? AND status='pending'").get(playerId);
+  const brokenId = pending.id;
+  db.prepare("DELETE FROM mgr_ledger WHERE reference=? AND kind='withdrawal_request'").run(brokenId);
+  const beforeBrokenClose = balance();
+  result = await post(`/admin/mgr/${brokenId}`, { status: "rejected" }, adminHeaders);
+  assert.equal(result.status, 409);
+  assert.equal(withdrawal(brokenId).status, "pending");
+  assert.equal(balance(), beforeBrokenClose);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM mgr_ledger WHERE reference=? AND kind='withdrawal_refund'").get(`refund_${brokenId}`).n, 0);
+
+  console.log("OK: HTTP nano-MGR withdrawal lifecycle, exact debit, pending list, rejection/refund once, verification gate, paid ledger, hash reuse, and atomic rejection on ledger mismatch.");
+} finally {
+  if (server) await new Promise((resolve) => server.close(resolve));
+  db.close();
+}
