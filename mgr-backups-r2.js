@@ -21,9 +21,9 @@ function encodedKey(key) {
 }
 export function buildR2CanonicalRequest(method, pathname, headers, payloadHash) {
   const names = Object.keys(headers).map(name => name.toLowerCase()).sort();
-  const canonicalHeaders = names.map(name => name + ":" + String(headers[name]).trim() + "\\n").join("");
+  const canonicalHeaders = names.map(name => name + ":" + String(headers[name]).trim() + "\n").join("");
   const signedHeaders = names.join(";");
-  return [method, pathname, "", canonicalHeaders, signedHeaders, payloadHash].join("\\n");
+  return [method, pathname, "", canonicalHeaders, signedHeaders, payloadHash].join("\n");
 }
 
 function signedRequest(method, key, body, env = process.env) {
