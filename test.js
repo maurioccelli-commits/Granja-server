@@ -126,7 +126,7 @@ try {
       CFG.mgrMinConvert = 0.000000001;
       assert.throws(() => nanoGame.convertirMgr(705, "MGR nano daily cap", { crop: 0, qty: 1 }), /Límite diario/,
         "el límite diario rechaza incluso un nano-MGR adicional");
-      assert.equal(nanoGame.estado(705).seeds[0], 1, "la conversión excedente no consume semillas");
+      assert.equal(nanoGame.estado(705).seeds[0], RULES.startSeeds + 1, "la conversión excedente no consume semillas");
     } finally {
       CFG.mgrValuePerToken = savedValue;
       CFG.mgrMinConvert = savedMin;
@@ -148,7 +148,7 @@ try {
       CFG.mgrMinConvert = 0.000000001;
       assert.throws(() => supplyGame.convertirMgr(706, "MGR nano supply cap", { crop: 0, qty: 1 }), /suministro máximo/,
         "el suministro global rechaza incluso un nano-MGR adicional");
-      assert.equal(supplyGame.estado(706).seeds[0], 1, "la conversión excedente no consume semillas");
+      assert.equal(supplyGame.estado(706).seeds[0], RULES.startSeeds + 1, "la conversión excedente no consume semillas");
     } finally {
       supplyDb.close();
       CFG.mgrMaxSupply = savedMax;
