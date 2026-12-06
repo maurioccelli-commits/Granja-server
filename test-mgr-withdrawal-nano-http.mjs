@@ -42,7 +42,7 @@ try {
     return { status: response.status, body: await response.json() };
   };
   const balance = () => { const q = db.prepare("SELECT mgr_balance_nano AS n FROM players WHERE id=?"); q.setReadBigInts(true); return q.get(playerId).n; };
-  const withdrawal = (id) => db.prepare("SELECT status,amount_nano,tx_hash FROM mgr_withdrawals WHERE id=?").get(id);
+  const withdrawal = (id) => db.prepare("SELECT status,amount,amount_nano,tx_hash FROM mgr_withdrawals WHERE id=?").get(id);
 
   assert.equal((await fetch(base + "/api/ton/retirar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ amount: "1" }) })).status, 401);
 
@@ -52,6 +52,7 @@ try {
   let pending = db.prepare("SELECT id FROM mgr_withdrawals WHERE player_id=? AND status='pending'").get(playerId);
   const rejectedId = pending.id;
   assert.equal(withdrawal(rejectedId).amount_nano, 1250000000);
+  assert.equal(withdrawal(rejectedId).amount, 0, "la columna histórica debe permanecer neutra en esquema v1");
   const adminList = await fetch(base + "/admin/mgr/pendientes", { headers: adminHeaders });
   assert.equal(adminList.status, 200);
   const listed = await adminList.json();
