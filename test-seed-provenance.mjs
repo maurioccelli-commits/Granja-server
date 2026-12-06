@@ -14,7 +14,7 @@ test("inventario historico sin procedencia queda excluido por defecto", () => {
 
 test("faltantes de trazabilidad se excluyen y los excesos se rechazan", () => {
   assert.deepEqual(normalizeSeedProvenance([10], [{ eligible: 3, excluded: 2 }]),
-    [{ eligible: 3, excluded: 5 }]);
+    [{ eligible: 3, excluded: 7 }]);
   assert.throws(() => normalizeSeedProvenance([4], [{ eligible: 3, excluded: 2 }]), /supera/);
 });
 
