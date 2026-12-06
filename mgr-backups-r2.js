@@ -34,7 +34,11 @@ function signedRequest(method, key, body, env = process.env, query = "") {
   const now = new Date(), amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, "");
   const date = amzDate.slice(0, 8), payloadHash = sha(body || Buffer.alloc(0));
   const headers = { host: url.host, "x-amz-content-sha256": payloadHash, "x-amz-date": amzDate };
-  if (body) headers["content-type"] = "application/octet-stream";
+  if (body) {
+    headers["content-type"] = "application/octet-stream";
+    headers["x-amz-meta-sha256"] = sha(body);
+    headers["x-amz-meta-size"] = String(body.length);
+  }
   const names = Object.keys(headers).sort();
   const canonicalHeaders = names.map(n => n + ":" + headers[n].trim()).join("\n");
   const signedHeaders = names.join(";");
@@ -56,11 +60,12 @@ async function get(key, env) {
   if (!response.ok) throw new Error("R2 GET " + response.status + " para " + key);
   return Buffer.from(await response.arrayBuffer());
 }
-async function head(key, env) {
+async function head(key, expectedHash, expectedSize, env) {
   const response = await signedRequest("HEAD", key, null, env);
   if (response.status === 404) return false;
   if (!response.ok) throw new Error("R2 HEAD " + response.status + " para " + key);
-  return true;
+  return response.headers.get("x-amz-meta-sha256") === expectedHash &&
+    response.headers.get("x-amz-meta-size") === String(expectedSize);
 }
 
 export async function syncIncrementalBackupToR2(storeDir, id, env = process.env, knownObjects = new Map()) {
@@ -77,7 +82,7 @@ export async function syncIncrementalBackupToR2(storeDir, id, env = process.env,
     if (data.length !== chunk.size || sha(data) !== chunk.hash) throw new Error("Bloque local corrupto");
     const key = "objects/" + chunk.hash.slice(0, 2) + "/" + chunk.hash;
     let exists = knownObjects.get(chunk.hash);
-    if (exists === undefined) { exists = await head(key, env); knownObjects.set(chunk.hash, exists); }
+    if (exists === undefined) { exists = await head(key, chunk.hash, chunk.size, env); knownObjects.set(chunk.hash, exists); }
     if (exists) reused++;
     else { await put(key, data, env); uploaded++; knownObjects.set(chunk.hash, true); }
   }
