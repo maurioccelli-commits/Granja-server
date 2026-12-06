@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "node --no-warnings server.js",
-    "test": "node --no-warnings test.js && node --no-warnings test-market.mjs && node --no-warnings test-mgr-onchain.mjs && node --no-warnings test-ton-proof.mjs && node --no-warnings test-mgr-withdrawal-verifier.mjs && npm run test:sqlite-bigint && npm run test:mgr-amounts && node --no-warnings test-mgr-audit.mjs && node --no-warnings test-mgr-audit-nano.mjs && node --no-warnings test-mgr-migration-dryrun.mjs && node --no-warnings test-mgr-accounting.mjs",
+    "test": "node --no-warnings test.js && node --no-warnings test-market.mjs && node --no-warnings test-mgr-onchain.mjs && node --no-warnings test-ton-proof.mjs && node --no-warnings test-mgr-withdrawal-verifier.mjs && npm run test:sqlite-bigint && npm run test:mgr-amounts && node --no-warnings test-mgr-audit.mjs && node --no-warnings test-mgr-audit-nano.mjs && node --no-warnings test-mgr-migration-dryrun.mjs && node --no-warnings test-mgr-accounting.mjs && node --no-warnings test-mgr-nano-game-flow.mjs",
     "build:jetton": "blueprint build MgrJetton && blueprint build MgrJettonWallet",
     "test:jetton": "node --no-warnings test-mgr-jetton.mjs",
     "test:prepare:jetton": "node --no-warnings test-prepare-mgr-testnet.mjs",
