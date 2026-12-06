@@ -129,18 +129,36 @@ export async function syncAllIncrementalBackupsToR2(storeDir, env = process.env)
     reused: results.reduce((n, item) => n + item.reused, 0), ids: results.map(item => item.id) };
 }
 
+function awsEncode(value) {
+  return encodeURIComponent(String(value)).replace(/[!'()*]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+}
+function canonicalQuery(params) {
+  return Object.entries(params).sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, value]) => awsEncode(key) + "=" + awsEncode(value)).join("&");
+}
+function decodeXml(value) {
+  return value.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+}
 export async function listRemoteIncrementalBackupIds(env = process.env) {
   endpoint(env);
-  const query = "list-type=2&max-keys=1000&prefix=manifests%2F";
-  const response = await signedRequest("GET", "", null, env, query);
-  if (!response.ok) throw new Error("R2 LIST " + response.status);
-  const xml = await response.text();
-  if (/<IsTruncated>\s*true\s*<\/IsTruncated>/i.test(xml)) throw new Error("El índice remoto supera 1000 manifiestos; requiere paginación");
   const ids = [];
-  for (const match of xml.matchAll(/<Key>manifests\/([a-zA-Z0-9T-]+)\.json<\/Key>/g)) {
-    const id = match[1];
-    if (/^\d{8}T\d{6}Z-[a-f0-9]{12}$/.test(id)) ids.push(id);
-  }
+  let token = null;
+  do {
+    const params = { "list-type": "2", "max-keys": "1000", prefix: "manifests/" };
+    if (token) params["continuation-token"] = token;
+    const response = await signedRequest("GET", "", null, env, canonicalQuery(params));
+    if (!response.ok) throw new Error("R2 LIST " + response.status);
+    const xml = await response.text();
+    for (const match of xml.matchAll(/<Key>manifests\/([a-zA-Z0-9T-]+)\.json<\/Key>/g)) {
+      const id = match[1];
+      if (/^\d{8}T\d{6}Z-[a-f0-9]{12}$/.test(id)) ids.push(id);
+    }
+    const truncated = /<IsTruncated>\s*true\s*<\/IsTruncated>/i.test(xml);
+    const next = xml.match(/<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/i);
+    token = truncated && next ? decodeXml(next[1]) : null;
+    if (truncated && !token) throw new Error("R2 indicó más resultados pero no devolvió continuation token");
+  } while (token);
   return [...new Set(ids)].sort();
 }
 
