@@ -3037,6 +3037,44 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
   });
 }
 
+// Valida una copia restaurable antes de permitir que sustituya la base activa.
+export function validatePendingMgrRestore(db) {
+  const integrity = db.prepare("PRAGMA integrity_check").get()?.integrity_check;
+  if (integrity !== "ok") throw new Error("La copia pendiente no superó integrity_check");
+  const version = Number(db.prepare("PRAGMA user_version").get()?.user_version);
+  if (version !== 1) throw new Error("Restauración bloqueada: se requiere una copia ya migrada al esquema nano-MGR versión 1; ejecutá primero el ensayo de migración");
+  const requiredColumns = {
+    players: ["id", "mgr_balance_nano"],
+    mgr_wallets: ["player_id", "address", "network", "status", "proof_verified", "updated"],
+    mgr_ledger: ["id", "player_id", "kind", "mgr_delta_nano", "reference", "tx_hash"],
+    mgr_withdrawals: ["id", "player_id", "status", "amount_nano", "tx_hash"],
+    mgr_daily_conversions: ["player_id", "day", "amount_nano"],
+    mgr_meta: ["key", "value"],
+    mgr_meta_nano: ["key", "value"],
+  };
+  for (const [table, columns] of Object.entries(requiredColumns)) {
+    const exists = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table);
+    if (!exists) throw new Error("Restauración bloqueada: falta la tabla " + table);
+    const actual = new Set(db.prepare('PRAGMA table_info("' + table + '")').all().map(row => row.name));
+    for (const column of columns) {
+      if (!actual.has(column)) throw new Error("Restauración bloqueada: falta la columna " + table + "." + column);
+    }
+  }
+  const report = auditMgrDatabase(db);
+  const reconciliation = report.reconciliation || {};
+  const invalidNanoRows = (report.precisionReview || []).reduce((total, item) => total + Number(item.invalidRows || 0), 0);
+  if (report.integrity !== "ok" ||
+      reconciliation.balanceMismatches !== 0 ||
+      reconciliation.dailyConversionMismatches !== 0 ||
+      reconciliation.allocationMatches !== true ||
+      Number(report.orphanLedgerRows || 0) !== 0 ||
+      (report.withdrawalMismatches || []).length !== 0 ||
+      invalidNanoRows !== 0) {
+    throw new Error("Restauración bloqueada: la auditoría MGR detectó diferencias contables; la copia pendiente se conserva para revisión");
+  }
+  return report;
+}
+
 // ---- Arranque ----
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (!CFG.botToken && !CFG.dev) { console.error("Falta BOT_TOKEN en .env"); process.exit(1); }
@@ -3044,10 +3082,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // recién inicializada y vacía; cualquier dato de juego, wallet o pagos bloquea el proceso.
   const pendingRestore = path.join(path.dirname(CFG.dbPath), "restore.pending");
   if (fs.existsSync(pendingRestore)) {
-    const check = new DatabaseSync(pendingRestore);
+    const check = new DatabaseSync(pendingRestore, { readOnly: true });
     try {
-      const result = check.prepare("PRAGMA integrity_check").get();
-      if (!result || result.integrity_check !== "ok") throw new Error("La copia pendiente no superó integrity_check");
+      const report = validatePendingMgrRestore(check);
+      console.log("Copia pendiente validada: esquema nano-MGR v1 y conciliación contable correcta.", {
+        playersChecked: report.reconciliation.playersChecked,
+        withdrawalsChecked: report.withdrawals.reduce((total, item) => total + item.count, 0),
+      });
     } finally { check.close(); }
     if (fs.existsSync(CFG.dbPath)) {
       const current = new DatabaseSync(CFG.dbPath);
