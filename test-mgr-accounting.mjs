@@ -4,7 +4,7 @@ import {
   requireMgrNanoSchema, getPlayerMgrNano, setPlayerMgrNano, adjustPlayerMgrNano,
   getAllocatedMgrNano, setAllocatedMgrNano, adjustAllocatedMgrNano,
   getDailyConvertedMgrNano, addDailyConvertedMgrNano, appendMgrLedgerNano,
-  insertMgrWithdrawalNano, getWithdrawalMgrNano,
+  insertMgrWithdrawalNano, getWithdrawalMgrNano, calculateMgrConversionNano,
 } from "./mgr-accounting.js";
 
 const db = new DatabaseSync(":memory:");
@@ -20,6 +20,10 @@ try {
     PRAGMA user_version=1;
   `);
   assert.equal(requireMgrNanoSchema(db), true);
+  assert.equal(calculateMgrConversionNano({ qty: 1000, reward: 120, valuePerToken: 120000 }), 1000000000n);
+  assert.equal(calculateMgrConversionNano({ qty: 1, reward: 1, valuePerToken: 3 }), 333333333n);
+  assert.equal(calculateMgrConversionNano({ qty: 1, reward: 2, valuePerToken: 3 }), 666666667n);
+  assert.throws(() => calculateMgrConversionNano({ qty: 0, reward: 1, valuePerToken: 1 }), /inválidos/);
   assert.equal(getAllocatedMgrNano(db), 4000000n);
   const balance = getPlayerMgrNano(db, 1);
   assert.equal(balance, 4000000n);
