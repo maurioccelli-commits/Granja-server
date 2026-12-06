@@ -48,7 +48,7 @@ async function stats(){const s=await api("stats"),j=s.jugadores,e=s.economia;
  <h2>💎 MGR</h2><div class="grid">${k("Asignado",typeof s.mgr.asignado==="string"?mgrText(s.mgr.asignado):n(s.mgr.asignado,9))}${k("Wallets pendientes",s.mgr.walletsPendientes)}${k("Retiros pendientes",s.mgr.retirosPendientes)}</div>
  <h2>🚨 Alertas</h2><div id="alerts"></div>
  <h2>💾 Copia de seguridad y restauración</h2><div class="card"><p class="mut">Descargá la copia antes de migrar. Después de montar el volumen, seleccioná ese mismo archivo para restaurarlo.</p><div class="row"><button class="g" onclick="descargarBackup()">⬇ Descargar copia de seguridad</button><button class="s" onclick="compararBases()">🔎 Comparar bases</button></div><div id="db-compare"></div><label class="mut">Archivo SQLite guardado<input id="restore-file" type="file" accept=".sqlite,.db,application/vnd.sqlite3"></label><div class="row"><button class="s" onclick="subirRestore()">⬆ Cargar copia al volumen persistente</button></div><p id="backup-msg" class="mut"></p></div>
- <h2>🗄️ Backups automáticos e incrementales</h2><div class="card"><p class="mut">Se crea un snapshot SQLite consistente cada 6 horas. El almacenamiento deduplica bloques idénticos entre copias; cada punto de restauración es independiente. Retención local: 30 días o 120 copias. Los bloques se guardan localmente y, si Cloudflare R2 está configurado, se sincronizan también fuera de Railway. La copia local se conserva si falla la sincronización. Las copias remotas no se eliminan automáticamente.</p><div class="row"><button class="g" onclick="crearBackupIncremental()">＋ Crear backup ahora</button><button class="s" onclick="cargarBackups()">↻ Actualizar lista</button><button class="s" onclick="previsualizarRetencionR2()">🧹 Previsualizar retención R2</button></div><div id="backups-list" class="mut">Cargando backups…</div><p id="incremental-msg" class="mut"></p></div>
+ <h2>🗄️ Backups automáticos e incrementales</h2><div class="card"><p class="mut">Se crea un snapshot SQLite consistente cada 6 horas. El almacenamiento deduplica bloques idénticos entre copias; cada punto de restauración es independiente. Retención local: 30 días o 120 copias. Los bloques se guardan localmente y, si Cloudflare R2 está configurado, se sincronizan también fuera de Railway. La copia local se conserva si falla la sincronización. Las copias remotas no se eliminan automáticamente.</p><div class="row"><button class="g" onclick="crearBackupIncremental()">＋ Crear backup ahora</button><button class="s" onclick="cargarBackups()">↻ Actualizar lista</button><button class="s" onclick="previsualizarRetencionR2()">🧹 Previsualizar retención R2</button><button class="s" onclick="probarRecuperacionR2()">🧪 Probar recuperación real R2</button></div><div id="backups-list" class="mut">Cargando backups…</div><p id="incremental-msg" class="mut"></p></div>
  <div class="row" style="margin-top:12px"><button class="s" onclick="stats()">↻ Actualizar</button></div>`;
  cargarBackups();
  const al=await api("alertas");$("alerts").innerHTML=al.length?al.map((x)=>`<div class="card"><b>${esc(x.kind)}</b> · ${esc(x.name||"Jugador")} <span class="mut">(ID ${x.player_id})</span><br>${esc(x.detail)}<br><span class="mut">${new Date(x.ts).toLocaleString("es-AR")}</span></div>`).join(""):'<p class="mut">Sin alertas. Acá aparecen jugadores con demasiados videos, intentos fallidos de códigos o que chocan con el límite diario.</p>'}
@@ -127,6 +127,17 @@ async function previsualizarRetencionR2(){
   msg.className="mut";
   msg.innerHTML="<b>Vista previa solamente · no se borró nada</b><br>Copias remotas detectadas: "+n(p.discovered,0)+" · conservar: "+p.retainedManifests.length+" · candidatas a retirar: "+p.removableManifests.length+"<br><br><b>Manifiestos candidatos:</b><br>"+dateIds+"<br><br><b>Bloques sin referencias en copias retenidas:</b><br>"+hashes+"<br><br><span class=mut>La política propuesta conserva las últimas 120 copias y las de los últimos 30 días. La eliminación remota todavía no está habilitada.</span>";
  }catch(e){msg.textContent=e.message;msg.className="bad"}
+}
+async function probarRecuperacionR2(){
+ const msg=$("incremental-msg");
+ if(!confirm("Se descargará la copia remota más reciente a una carpeta temporal, se reconstruirá y se comprobará SQLite. No se tocarán la base activa, los backups locales ni los objetos R2. ¿Continuar?"))return;
+ msg.textContent="Descargando desde R2 y verificando una recuperación temporal…";
+ msg.className="mut";
+ try{
+  const j=await api("db/backups/r2-recovery-test",{});
+  msg.textContent="✓ Recuperación real desde Cloudflare R2 correcta · copia "+j.sourceId+" · "+n(Math.ceil(j.bytes/1024))+" KB · "+j.chunks+" bloques · SQLite: "+j.integrity+" · "+j.tables+" tablas · "+j.pages+" páginas. La carpeta temporal se eliminó. Base activa, backups locales y R2: sin modificaciones.";
+  msg.className="ok";
+ }catch(e){msg.textContent="Prueba R2 no completada: "+e.message+" · No se modificaron la base activa ni los objetos remotos.";msg.className="bad"}
 }
 async function crearBackupIncremental(){
  const msg=$("incremental-msg");msg.textContent="Creando snapshot y deduplicando bloques…";
