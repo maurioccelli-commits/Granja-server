@@ -203,6 +203,22 @@ export async function verifyMGRTestnetWithdrawal({
     if (ownerSearch.limitReached || treasurySearch.limitReached) {
       return { ok: false, status: "history_limit_reached", searchedPages: TRANSACTION_MAX_PAGES };
     }
+
+    // Un hash reutilizado puede corresponder a la transacción de recepción
+    // del destinatario y no a la operación de salida de la tesorería.
+    // Lo buscamos también allí para distinguir "hash existente pero ajeno
+    // a este retiro" de "hash que no aparece en las wallets relacionadas".
+    const recipientHashSearch = await findTransaction(
+      recipientJettonWallet.toRawString(),
+      (tx) => normalizeHash(tx?.transaction_id?.hash) === expectedHash,
+      apiOptions,
+    );
+    if (recipientHashSearch.transaction) {
+      return { ok: false, status: "transfer_mismatch", reason: "hash_belongs_to_recipient_transaction" };
+    }
+    if (recipientHashSearch.limitReached) {
+      return { ok: false, status: "history_limit_reached", searchedPages: TRANSACTION_MAX_PAGES };
+    }
     return { ok: false, status: "transaction_not_found" };
   }
 
