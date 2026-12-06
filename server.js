@@ -10,6 +10,7 @@ import { inspectTestnetWallet } from "./ton-testnet.js";
 import { getOnchainMGRBalance } from "./mgr-onchain.js";
 import { verifyMGRTestnetWithdrawal, normalizeMGRTransactionHash } from "./mgr-withdrawal-verifier.js";
 import { auditMgrDatabase } from "./mgr-audit.js";
+import { rehearseMgrMigration } from "./scripts/mgr-migration-dryrun.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -2554,6 +2555,56 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (req.method === "GET" && url.pathname === "/admin/mgr/audit") {
           try { return json(res, 200, auditMgrDatabase(db)); }
           catch (e) { console.error("MGR audit:", e.message); return json(res, 500, { error: "No se pudo completar la auditoría de solo lectura" }); }
+        }
+        // Ensayo de migración sobre una copia temporal subida por el administrador.
+        // Nunca abre ni modifica CFG.dbPath; elimina los archivos temporales al finalizar.
+        if (req.method === "PUT" && url.pathname === "/admin/mgr/migration-rehearsal") {
+          const maxBytes = 150 * 1024 * 1024;
+          const declared = Number(req.headers["content-length"] || 0);
+          if (declared > maxBytes) return json(res, 413, { error: "La copia supera el límite de 150 MB" });
+          const dir = path.join(path.dirname(CFG.dbPath), ".mgr-migration-rehearsal");
+          const sourcePath = path.join(dir, "source-" + crypto.randomUUID() + ".sqlite");
+          const trialPath = path.join(dir, "trial-" + crypto.randomUUID() + ".sqlite");
+          let trialDb;
+          try {
+            fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+            await new Promise((resolve, reject) => {
+              let size = 0, settled = false;
+              const out = fs.createWriteStream(sourcePath, { flags: "wx", mode: 0o600 });
+              const fail = (err) => { if (settled) return; settled = true; out.destroy(); reject(err); };
+              req.on("data", (chunk) => {
+                size += chunk.length;
+                if (size > maxBytes) { const e = new Error("La copia supera el límite de 150 MB"); e.status = 413; fail(e); req.destroy(); }
+              });
+              req.on("aborted", () => fail(new Error("Carga interrumpida")));
+              out.on("error", fail);
+              out.on("finish", () => { if (!settled) { settled = true; resolve(size); } });
+              req.pipe(out);
+            });
+            const fd = fs.openSync(sourcePath, "r");
+            const header = Buffer.alloc(16);
+            fs.readSync(fd, header, 0, 16, 0);
+            fs.closeSync(fd);
+            if (header.toString("binary") !== "SQLite format 3\u0000") throw badReq("El archivo no es una base SQLite válida");
+            const sourceDb = new DatabaseSync(sourcePath, { readOnly: true });
+            try {
+              const integrity = sourceDb.prepare("PRAGMA integrity_check").get()?.integrity_check;
+              if (integrity !== "ok") throw badReq("La copia no superó la verificación de integridad SQLite");
+            } finally { sourceDb.close(); }
+            fs.copyFileSync(sourcePath, trialPath, fs.constants.COPYFILE_EXCL);
+            trialDb = new DatabaseSync(trialPath);
+            trialDb.exec("PRAGMA journal_mode=DELETE");
+            const report = rehearseMgrMigration(trialDb);
+            trialDb.close(); trialDb = null;
+            return json(res, 200, { ok: true, migrationAuthorized: false, activeDatabaseChanged: false, sourceBackupChanged: false, report });
+          } catch (e) {
+            console.error("MGR migration rehearsal:", e.message);
+            return json(res, e.status || 400, { error: e.status ? e.message : "El ensayo se abortó; la copia original y la base activa permanecen intactas" });
+          } finally {
+            try { trialDb?.close(); } catch {}
+            try { fs.unlinkSync(sourcePath); } catch {}
+            try { fs.unlinkSync(trialPath); } catch {}
+          }
         }
         // Recibe una copia SQLite en el volumen persistente. No toca la base activa.
         if (req.method === "PUT" && url.pathname === "/admin/db/restore") {
