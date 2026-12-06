@@ -24,7 +24,7 @@ function fixture({ mismatch = false } = {}) {
       ('wd-paid',7,0.25,'paid','hash-paid'),
       ('wd-2',8,0.25,'rejected',NULL);
     INSERT INTO mgr_daily_conversions VALUES(7,1,1.25), (8,1,0.5), (9,1,4000000);
-    INSERT INTO mgr_meta VALUES('allocated_total',1000000001.75), ('other_counter',3);
+    INSERT INTO mgr_meta VALUES('allocated_total',4000001.75), ('other_counter',3);
   `);
   if (mismatch) db.prepare("UPDATE mgr_daily_conversions SET amount=0.4 WHERE player_id=8").run();
   return db;
