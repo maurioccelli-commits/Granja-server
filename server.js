@@ -11,7 +11,7 @@ import { getOnchainMGRBalance } from "./mgr-onchain.js";
 import { verifyMGRTestnetWithdrawal, normalizeMGRTransactionHash } from "./mgr-withdrawal-verifier.js";
 import { auditMgrDatabase } from "./mgr-audit.js";
 import { createIncrementalBackup, listIncrementalBackups, materializeIncrementalBackup, verifyIncrementalBackup } from "./mgr-backups.js";
-import { r2Configuration, syncAllIncrementalBackupsToR2, hydrateIncrementalBackupFromR2 } from "./mgr-backups-r2.js";
+import { r2Configuration, syncAllIncrementalBackupsToR2, hydrateIncrementalBackupFromR2, cacheRemoteIncrementalBackupManifests } from "./mgr-backups-r2.js";
 import { rehearseMgrMigration } from "./scripts/mgr-migration-dryrun.mjs";
 import {
   requireMgrNanoSchema, calculateMgrConversionNano, adjustPlayerMgrNano,
@@ -2678,6 +2678,10 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         }
         // Backups automáticos e incrementales por bloques SHA-256 deduplicados.
         if (req.method === "GET" && url.pathname === "/admin/db/backups") {
+          if (r2Configuration().configured) {
+            try { await cacheRemoteIncrementalBackupManifests(backupStorePath); }
+            catch (e) { console.error("No se pudo consultar el catálogo R2:", e.message); }
+          }
           return json(res, 200, { ok: true, strategy: "incremental-deduplicated", retentionDays: 30,
             intervalHours: 6, external: r2Configuration(), backups: listIncrementalBackups(backupStorePath) });
         }
