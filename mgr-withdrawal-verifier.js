@@ -204,10 +204,22 @@ export async function verifyMGRTestnetWithdrawal({
       return { ok: false, status: "history_limit_reached", searchedPages: TRANSACTION_MAX_PAGES };
     }
 
-    // Un hash reutilizado puede corresponder a la transacción de recepción
-    // del destinatario y no a la operación de salida de la tesorería.
-    // Lo buscamos también allí para distinguir "hash existente pero ajeno
-    // a este retiro" de "hash que no aparece en las wallets relacionadas".
+    // El explorador o la wallet pueden mostrar el hash de la cuenta
+    // propietaria receptora, no el de su Jetton wallet.
+    const recipientOwnerHashSearch = await findTransaction(
+      recipient.toRawString(),
+      (tx) => normalizeHash(tx?.transaction_id?.hash) === expectedHash,
+      apiOptions,
+    );
+    if (recipientOwnerHashSearch.transaction) {
+      return { ok: false, status: "transfer_mismatch", reason: "hash_belongs_to_recipient_owner_transaction" };
+    }
+    if (recipientOwnerHashSearch.limitReached) {
+      return { ok: false, status: "history_limit_reached", searchedPages: TRANSACTION_MAX_PAGES };
+    }
+
+    // También comprobamos el historial de la Jetton wallet receptora:
+    // un hash previo allí no puede pagar el retiro actual.
     const recipientHashSearch = await findTransaction(
       recipientJettonWallet.toRawString(),
       (tx) => normalizeHash(tx?.transaction_id?.hash) === expectedHash,
