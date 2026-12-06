@@ -100,8 +100,9 @@ function fakeClient({ state = "active", actualOwner = owner, actualMaster = mast
 
 // Los errores 429 reciben reintento automático sin cambiar a otra red ni firmar.
 {
-  const fake = fakeClient({ rateLimitOnce: true });
-  const result = await getOnchainMGRBalance("0:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", {
+  const retryOwner = "0:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
+  const fake = fakeClient({ rateLimitOnce: true, actualOwner: Address.parse(retryOwner) });
+  const result = await getOnchainMGRBalance(retryOwner, {
     clientFactory: () => fake.client,
   });
   assert.equal(result.balance, "100");
