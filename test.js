@@ -10,6 +10,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openDb, createGame, createServer, validarTelegram, CFG, CROPS, RULES } from "./server.js";
+import { normalizeMGRTransactionHash } from "./mgr-withdrawal-verifier.js";
 
 const TOKEN = "123:TEST";
 function firmar(user, authDate = Math.floor(Date.now() / 1000), token = TOKEN) {
@@ -219,6 +220,21 @@ try {
   assert.equal(withdrawRes.status, 200);
   const withdrawal = (await withdrawRes.json()).withdrawals[0];
   assert.equal(withdrawal.amount, 0.123456789, "el retiro conserva sus 9 decimales");
+  // Un hash pagado en Base64 no puede reutilizarse en hex para otro retiro,
+  // aunque coincidan wallet e importe.
+  const reusedHexHash = "ab".repeat(32);
+  const reusedBase64Hash = Buffer.from(reusedHexHash, "hex").toString("base64");
+  assert.equal(normalizeMGRTransactionHash(reusedBase64Hash), reusedHexHash);
+  httpDb.prepare("INSERT INTO mgr_withdrawals(id,player_id,amount,wallet_address,status,tx_hash,created,updated) VALUES(?,99,?,?,'paid',?,?,?)")
+    .run("mgr_paid_hash_fixture", withdrawal.amount, "A".repeat(48), reusedBase64Hash, Date.now(), Date.now());
+  const reusedPaid = await fetch(base + "/admin/mgr/" + withdrawal.id, {
+    method: "POST", headers: adminHeaders,
+    body: JSON.stringify({ status: "paid", txHash: reusedHexHash }),
+  });
+  assert.equal(reusedPaid.status, 409, "un hash pagado no puede justificar otro retiro con la misma wallet e importe");
+  assert.equal(httpDb.prepare("SELECT status FROM mgr_withdrawals WHERE id=?").get(withdrawal.id).status, "pending",
+    "el intento de reutilizar el hash conserva el retiro pendiente");
+
   const paidBody = JSON.stringify({ status: "paid", txHash: "0x" + "a".repeat(64) });
   const paidRes = await fetch(base + "/admin/mgr/" + withdrawal.id, { method: "POST", headers: adminHeaders, body: paidBody });
   assert.equal(paidRes.status, 409, "un retiro no se marca pagado si TON Testnet no confirma la transferencia exacta");
