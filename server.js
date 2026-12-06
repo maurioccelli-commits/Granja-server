@@ -9,6 +9,8 @@ import { createIncrementalBackup, listIncrementalBackups, materializeIncremental
 import { r2Configuration, syncAllIncrementalBackupsToR2, hydrateIncrementalBackupFromR2, cacheRemoteIncrementalBackupManifests, planRemoteIncrementalBackupRetention } from "./mgr-backups-r2.js";
 import { runR2RecoveryCheck, getR2RecoveryStatus, recordR2SyncStatus, getR2SyncStatus, getR2HealthHistory, configureR2HealthStore } from "./mgr-backup-recovery.js";
 import { decideStartupBackup, BACKUP_INTERVAL_MS } from "./mgr-backup-scheduler.js";
+import { verifyMGRTestnetWithdrawal } from "./mgr-withdrawal-verifier.js";
+import { verifyWithdrawalBeforeMarkPaid } from "./mgr-withdrawal-approval.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -3283,7 +3285,16 @@ export function createServer(db = openDb(), game = createGame(db)) {
           const row = db.prepare("SELECT * FROM mgr_withdrawals WHERE id=?").get(rid);
           if (!row || row.status !== "pending") return json(res, 404, { error: "Solicitud pendiente no encontrada" });
           if (body.status === "paid") {
-            if (typeof body.txHash !== "string" || body.txHash.length < 20 || body.txHash.length > 200) return json(res, 400, { error: "Hash de transacción inválido" });
+            const verification = await verifyWithdrawalBeforeMarkPaid({
+              row, txHash: body.txHash, verifier: verifyMGRTestnetWithdrawal,
+            });
+            if (!verification.ok) {
+              return json(res, 400, {
+                error: "El retiro no se puede marcar como pagado: la transferencia no quedó verificada en TON Testnet.",
+                verification: verification.status,
+                reason: verification.reason || undefined,
+              });
+            }
             db.prepare("UPDATE mgr_withdrawals SET status='paid',tx_hash=?,updated=? WHERE id=? AND status='pending'").run(body.txHash, Date.now(), rid);
             db.prepare("UPDATE mgr_ledger SET kind='withdrawal_paid',tx_hash=? WHERE reference=?").run(body.txHash, rid);
           } else if (body.status === "rejected") {
