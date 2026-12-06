@@ -3322,26 +3322,62 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log(`Granja escuchando en el puerto ${CFG.port}${CFG.dev ? " (MODO DEV)" : ""}`);
     const backupStorePath = path.join(path.dirname(CFG.dbPath), "backups");
     configureR2HealthStore(backupStorePath);
-    const automaticBackup = async (label) => {
+    const BACKUP_INTERVAL_MS = 6 * 60 * 60 * 1000;
+    let backupOperationRunning = false;
+    const automaticBackup = async (label, createSnapshot = true) => {
+      if (backupOperationRunning) {
+        console.warn("Backup omitido: ya hay una operación en curso");
+        return { created: false, synced: false, busy: true };
+      }
+      backupOperationRunning = true;
+      let created = false, syncedOk = !r2Configuration().configured;
       try {
-        const backup = createIncrementalBackup(db, CFG.dbPath, backupStorePath, { retentionDays: 30, maxBackups: 120 });
-        console.log("Backup incremental " + label + ":", backup.id, backup.size, "bytes");
+        if (createSnapshot) {
+          const backup = createIncrementalBackup(db, CFG.dbPath, backupStorePath, { retentionDays: 30, maxBackups: 120 });
+          created = true;
+          console.log("Backup incremental " + label + ":", backup.id, backup.size, "bytes");
+        } else {
+          console.log("Backup incremental " + label + ": ya existe una copia reciente; no se crea otra");
+        }
         if (r2Configuration().configured) {
           try {
             const synced = await syncAllIncrementalBackupsToR2(backupStorePath);
             recordR2SyncStatus({ status: "success", ok: true, ...synced });
+            syncedOk = true;
             console.log("Sincronización R2 correcta:", JSON.stringify({ backups: synced.backups, uploaded: synced.uploaded, reused: synced.reused }));
           } catch (error) {
             recordR2SyncStatus({ status: "failed", ok: false, error: String(error.message || "Error R2").slice(0, 240) });
             console.error("ALERTA: sincronización R2 falló; la copia local se conserva:", error.message);
           }
         }
-      } catch (error) { console.error("Backup incremental " + label + " falló:", error.message); }
+        return { created, synced: syncedOk, busy: false };
+      } catch (error) {
+        console.error("Backup incremental " + label + " falló:", error.message);
+        return { created, synced: false, busy: false, error };
+      } finally {
+        backupOperationRunning = false;
+      }
     };
-    const initialBackupTimer = setTimeout(() => automaticBackup("inicial"), 30_000);
+    const scheduleNextBackup = (delay) => {
+      const timer = setTimeout(runScheduledBackup, Math.max(1_000, delay));
+      timer.unref?.();
+    };
+    const runScheduledBackup = async () => {
+      const backups = listIncrementalBackups(backupStorePath);
+      const latest = backups[0];
+      const latestAt = latest ? Date.parse(latest.createdAt) : NaN;
+      const age = Number.isFinite(latestAt) ? Math.max(0, Date.now() - latestAt) : Infinity;
+      const needsSnapshot = !latest || age >= BACKUP_INTERVAL_MS;
+      const result = await automaticBackup(needsSnapshot ? (latest ? "por antigüedad" : "inicial") : "sincronización de arranque", needsSnapshot);
+      // El próximo backup se ancla a la última copia real, no al reinicio del proceso.
+      const refreshed = listIncrementalBackups(backupStorePath);
+      const refreshedAt = refreshed[0] ? Date.parse(refreshed[0].createdAt) : NaN;
+      const remaining = Number.isFinite(refreshedAt) ? BACKUP_INTERVAL_MS - (Date.now() - refreshedAt) : 5 * 60 * 1000;
+      // Si falla la operación, reintentar pronto; si no, respetar el ciclo de seis horas.
+      scheduleNextBackup(result.error || result.busy ? 5 * 60 * 1000 : Math.max(60_000, remaining));
+    };
+    const initialBackupTimer = setTimeout(runScheduledBackup, 30_000);
     initialBackupTimer.unref?.();
-    const backupTimer = setInterval(() => automaticBackup("automático"), 6 * 60 * 60 * 1000);
-    backupTimer.unref?.();
     const recoveryTimer = setTimeout(async () => {
       if (r2Configuration().configured) {
         const result = await runR2RecoveryCheck(process.env);
