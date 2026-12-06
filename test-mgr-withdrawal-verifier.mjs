@@ -124,7 +124,7 @@ assert.ok(cursorRequests.some((request) => request.lt === "901" && request.hash)
 const limitFetch = async (url) => {
   const parsed = new URL(url);
   const page = parsed.searchParams.has("lt")
-    ? Math.floor((100000 - Number(parsed.searchParams.get("lt"))) / 100)
+    ? Math.ceil((100000 - Number(parsed.searchParams.get("lt"))) / 100)
     : 0;
   const result = Array.from({ length: 100 }, (_, index) => ({
     transaction_id: {
