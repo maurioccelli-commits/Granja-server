@@ -3093,7 +3093,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (req.method === "POST" && url.pathname === "/admin/db/backups/verify") {
           const body = await readBody(req, 10_000);
           const backupId = String(body.id || "");
-          if (!/^\\d{8}T\\d{6}Z-[a-f0-9]{12}$/.test(backupId)) {
+          if (!/^\d{8}T\d{6}Z-[a-f0-9]{12}$/.test(backupId)) {
             return json(res, 400, { ok: false, error: "Identificador de backup inválido" });
           }
           const localManifest = path.join(backupStorePath, "manifests", backupId + ".json");
