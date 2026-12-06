@@ -84,7 +84,7 @@ async function getTransactions(address, { fetchImpl, apiKey }) {
 
 /**
  * Read-only check for a transfer made by the configured MGR Testnet treasury.
- * The supplied hash must identify the treasury Jetton-wallet transaction.
+ * Accepts the sender wallet transaction hash shown by Gram Wallet, or the treasury Jetton-wallet transaction hash.
  * It never signs, broadcasts, changes balances, or marks a withdrawal as paid.
  */
 export async function verifyMGRTestnetWithdrawal({
