@@ -1396,7 +1396,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       f.sp = normalizeSeedProvenance(f.sd, f.sp, N);
       if (qty > 0) {
         if (Math.floor(p.seeds[c] + 1e-9) < qty) fail(`Solo tenés ${Math.floor(p.seeds[c] + 1e-9)} semillas de ${CROPS[c].name}`);
-        const lot = takeSeeds(p, c, qty); addSeedProvenance(f.sp, c, lot.eligible, "eligible"); addSeedProvenance(f.sp, c, lot.excluded, "excluded"); p.seeds[c] -= 0; f.sd[c] += qty;
+        const lot = takeSeeds(p, c, qty); addSeedProvenance(f.sp, c, lot.eligible, "eligible"); addSeedProvenance(f.sp, c, lot.excluded, "excluded"); f.sd[c] += qty;
       } else {
         if (f.sd[c] < -qty) fail(`El granjero solo tiene ${f.sd[c]} semillas de ${CROPS[c].name}`);
         const lot = takeSeedProvenance(f.sp, c, -qty); if (!lot) fail("Procedencia del stock del granjero inválida");
@@ -2092,7 +2092,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
           const p = ensure(id); nivelGranjero(p);
           if (!cropDesbloqueado(p,c)) fail(`Desbloqueás ${CROPS[c].name} al alcanzar el nivel ${Math.max(1,c)}`);
           db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
-          accrue(p); p.seeds[c] += qty; put(p);
+          accrue(p); addSeeds(p, c, qty, "excluded"); put(p);
         }
         db.exec("COMMIT"); return !ya;
       } catch (e) { db.exec("ROLLBACK"); throw e; }
