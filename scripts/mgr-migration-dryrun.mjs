@@ -45,7 +45,7 @@ function allBigInts(db, sql) { const statement = db.prepare(sql); statement.setR
 function getBigInts(db, sql) { const statement = db.prepare(sql); statement.setReadBigInts(true); return statement.get(); }
 
 function validateWithdrawalLedgerLegacy(db) {
-  const withdrawals = db.prepare("SELECT id, player_id, status, printf('%.9f', amount) AS amount FROM mgr_withdrawals ORDER BY id").all();
+  const withdrawals = db.prepare("SELECT id, player_id, status, printf('%.9f', amount) AS amount, tx_hash FROM mgr_withdrawals ORDER BY id").all();
   const ledger = db.prepare("SELECT id, player_id, kind, printf('%.9f', mgr_delta) AS delta, reference, tx_hash FROM mgr_ledger WHERE kind IN ('withdrawal_request','withdrawal_paid','withdrawal_refund') ORDER BY id").all();
   const used = new Set(), mismatches = [];
   const add = (id, reason) => mismatches.push({ withdrawalId: String(id), reason });
