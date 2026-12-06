@@ -16,6 +16,46 @@ const sumBig = (db, sql, ...args) => {
   return row.total === null ? 0n : asNano(row.total, "SUM nano-MGR");
 };
 
+function auditWithdrawalLedger(db) {
+  const withdrawals = db.prepare("SELECT id, player_id, status, amount_nano, tx_hash FROM mgr_withdrawals ORDER BY id").all();
+  const stmt = db.prepare("SELECT id, player_id, kind, mgr_delta_nano, reference, tx_hash FROM mgr_ledger WHERE kind IN ('withdrawal_request','withdrawal_paid','withdrawal_refund') ORDER BY id");
+  stmt.setReadBigInts(true);
+  const ledger = stmt.all(), used = new Set(), mismatches = [];
+  const add = (id, reason) => mismatches.push({ withdrawalId: String(id), reason });
+  const match = (w, kind, reference, expected) => {
+    const rows = ledger.filter(r => r.kind === kind && String(r.reference ?? "") === reference);
+    if (rows.length !== 1) { add(w.id, kind + ": se esperaba exactamente un asiento; encontrados " + rows.length); return null; }
+    const row = rows[0]; used.add(String(row.id));
+    if (Number(row.player_id) !== Number(w.player_id)) add(w.id, kind + ": jugador del asiento no coincide");
+    if (asNano(row.mgr_delta_nano, "retiro ledger", { signed: true }) !== expected) add(w.id, kind + ": importe del asiento no coincide");
+    return row;
+  };
+  for (const w of withdrawals) {
+    let amount;
+    try { amount = asNano(w.amount_nano, "retiro " + w.id, { signed: false, positive: true }); }
+    catch (e) { add(w.id, e.message); continue; }
+    const ref = String(w.id);
+    if (w.status === "pending") {
+      const request = match(w, "withdrawal_request", ref, -amount);
+      if (ledger.some(r => r.kind === "withdrawal_paid" && String(r.reference ?? "") === ref)) add(w.id, "pending tiene asiento de pago");
+      if (ledger.some(r => r.kind === "withdrawal_refund" && String(r.reference ?? "") === "refund_" + ref)) add(w.id, "pending tiene devolución");
+      if (w.tx_hash || request?.tx_hash) add(w.id, "pending conserva hash de transacción");
+    } else if (w.status === "paid") {
+      const paid = match(w, "withdrawal_paid", ref, -amount);
+      if (ledger.some(r => r.kind === "withdrawal_request" && String(r.reference ?? "") === ref)) add(w.id, "paid conserva asiento withdrawal_request");
+      if (ledger.some(r => r.kind === "withdrawal_refund" && String(r.reference ?? "") === "refund_" + ref)) add(w.id, "paid tiene devolución");
+      if (!w.tx_hash || !paid?.tx_hash || String(w.tx_hash) !== String(paid.tx_hash)) add(w.id, "hash de retiro y asiento pagado no coinciden");
+    } else if (w.status === "rejected") {
+      match(w, "withdrawal_request", ref, -amount);
+      match(w, "withdrawal_refund", "refund_" + ref, amount);
+      if (w.tx_hash) add(w.id, "rejected conserva hash de transacción");
+      if (ledger.some(r => r.kind === "withdrawal_paid" && String(r.reference ?? "") === ref)) add(w.id, "rejected tiene asiento de pago");
+    } else add(w.id, "estado de retiro desconocido: " + String(w.status));
+  }
+  for (const row of ledger) if (!used.has(String(row.id))) add(row.reference ?? row.id, "asiento de retiro huérfano o duplicado");
+  return mismatches;
+}
+
 export function auditNanoMgrDatabase(db, report) {
   const requiredColumns = {
     players: ["mgr_balance_nano"],
@@ -72,6 +112,8 @@ export function auditNanoMgrDatabase(db, report) {
   if (report.reconciliation.dailyConversionMismatches) report.warnings.push("Las conversiones diarias no concilian con los asientos convert por jugador");
   if (!report.reconciliation.allocationMatches) report.warnings.push("Las conversiones no concilian con allocated_total");
 
+  report.withdrawalMismatches = auditWithdrawalLedger(db);
+  if (report.withdrawalMismatches.length) report.warnings.push("Hay retiros que no concilian individualmente con sus asientos de ledger");
   const wdStmt = db.prepare("SELECT status, COUNT(*) AS count, SUM(amount_nano) AS amount FROM mgr_withdrawals GROUP BY status ORDER BY status");
   wdStmt.setReadBigInts(true);
   report.withdrawals = wdStmt.all().map((r) => ({
