@@ -3,7 +3,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 
 const CHUNK_BYTES = 1024 * 1024;
-const ID_RE = /^\\d{8}T\\d{6}Z-[a-f0-9]{12}$/;
+const ID_RE = /^\d{8}T\d{6}Z-[a-f0-9]{12}$/;
 
 function ensureStore(storeDir) {
   fs.mkdirSync(path.join(storeDir, "objects"), { recursive: true, mode: 0o700 });
@@ -49,7 +49,7 @@ export function createIncrementalBackup(db, dbPath, storeDir, options = {}) {
   ensureStore(storeDir);
   const snapshotPath = path.join(storeDir, ".snapshot-" + crypto.randomUUID() + ".sqlite");
   const now = new Date();
-  const id = now.toISOString().replace(/[-:]/g, "").replace(/\\.\\d{3}Z$/, "Z") + "-" + crypto.randomBytes(6).toString("hex");
+  const id = now.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z") + "-" + crypto.randomBytes(6).toString("hex");
   const chunks = [];
   const whole = crypto.createHash("sha256");
   let size = 0;
