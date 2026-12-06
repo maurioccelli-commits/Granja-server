@@ -34,10 +34,11 @@ function fakeClient({ state = "active", actualOwner = owner, actualMaster = mast
           return { stack: { readAddress: () => jettonWallet } };
         }
         assert.equal(method, "get_wallet_data");
-        const values = [balanceUnits, actualOwner, actualMaster];
+        let addressIndex = 0;
+        const addresses = [actualOwner, actualMaster];
         return { stack: {
-          readBigNumber: () => values[0],
-          readAddress: () => values.shift() && values.shift(),
+          readBigNumber: () => balanceUnits,
+          readAddress: () => addresses[addressIndex++],
         }};
       },
       async getContractState() {
@@ -85,7 +86,7 @@ function fakeClient({ state = "active", actualOwner = owner, actualMaster = mast
   );
 }
 
-// Una Jetton wallet todavía no desplegada equivale a saldo cero.
+// Una wallet Jetton todavía no desplegada equivale a saldo cero.
 {
   const fake = fakeClient({ state: "uninit" });
   const result = await getOnchainMGRBalance("0:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", {
