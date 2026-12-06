@@ -119,29 +119,35 @@ async function findV3TransactionsByHash(hash, { fetchImpl, apiKey }) {
     new URLSearchParams({ hash, limit: "100" }),
   ];
   const found = [];
+  const errors = [];
   for (const query of queries) {
-    const response = await fetchImpl(base + (query.has("msg_hash") ? "/transactionsByMessage?" : "/transactions?") + query.toString(), {
-      method: "GET",
-      headers,
-    });
-    if (!response.ok) {
-      const detail = String(await response.text()).replace(/\\s+/g, " ").slice(0, 180);
-      throw new Error(`TON Center Testnet API v3 HTTP ${response.status}: ${detail || "sin detalle"}`);
-    }
-    const data = await response.json();
-    if (data?.code && data.code !== 0) throw new Error(String(data.error || "Respuesta inválida de TON Center v3."));
-    const transactions = Array.isArray(data?.transactions) ? data.transactions : [];
-    for (const tx of transactions) {
-      const normalized = {
-        ...tx,
-        transaction_id: tx.transaction_id || { hash: tx.hash, lt: tx.lt },
-      };
-      if (!found.some((item) =>
-        normalizeHash(item.transaction_id?.hash) === normalizeHash(normalized.transaction_id?.hash) &&
-        String(item.account || "") === String(normalized.account || "")
-      )) found.push(normalized);
+    try {
+      const response = await fetchImpl(base + (query.has("msg_hash") ? "/transactionsByMessage?" : "/transactions?") + query.toString(), {
+        method: "GET",
+        headers,
+      });
+      if (!response.ok) {
+        const detail = String(await response.text()).replace(/\\s+/g, " ").slice(0, 180);
+        throw new Error(`TON Center Testnet API v3 HTTP ${response.status}: ${detail || "sin detalle"}`);
+      }
+      const data = await response.json();
+      if (data?.code && data.code !== 0) throw new Error(String(data.error || "Respuesta inválida de TON Center v3."));
+      const transactions = Array.isArray(data?.transactions) ? data.transactions : [];
+      for (const tx of transactions) {
+        const normalized = {
+          ...tx,
+          transaction_id: tx.transaction_id || { hash: tx.hash, lt: tx.lt },
+        };
+        if (!found.some((item) =>
+          normalizeHash(item.transaction_id?.hash) === normalizeHash(normalized.transaction_id?.hash) &&
+          String(item.account || "") === String(normalized.account || "")
+        )) found.push(normalized);
+      }
+    } catch (error) {
+      errors.push(error);
     }
   }
+  if (!found.length && errors.length === queries.length) throw errors[errors.length - 1];
   return found;
 }
 
@@ -294,7 +300,7 @@ export async function verifyMGRTestnetWithdrawal({
       }
     }
 
-    if (ownerSearch.limitReached || treasurySearch.limitReached) {
+    if (!treasuryTx && (ownerSearch.limitReached || treasurySearch.limitReached)) {
       return { ok: false, status: "history_limit_reached", searchedPages: TRANSACTION_MAX_PAGES };
     }
 
