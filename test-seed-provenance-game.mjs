@@ -77,6 +77,7 @@ try {
   assert.throws(() => convert(7112, 1), /gratuitas elegibles/i);
 
   // Only the internal automatic-code generator can mark a code reward eligible.
+  now += 7 * 60 * 60 * 1000; // the manually named "auto" code must not block the real generator cooldown
   const autoGame = createGame(db, () => now, () => 0.4); // AUTOCODE reward index 2 contains 3 free seeds
   game.estado(7113, "Código automático");
   convert(7113, RULES.startSeeds);
