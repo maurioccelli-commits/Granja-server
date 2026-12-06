@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: [main, mgr-jetton-development, mgr-withdrawal-hardening, mgr-testnet-chain-verification, mgr-fixed-supply-jetton, mgr-tonconnect-restore-testnet-wallet, mgr-gramwallet-tonproof-final, mgr-testnet-integrated, desarrollo/mgr-seguridad-integrada]
   push:
-    branches: [mgr-jetton-development, mgr-withdrawal-hardening, mgr-ton-proof-valid-test, mgr-testnet-chain-verification, mgr-fixed-supply-jetton, mgr-gramwallet-tonproof-final, mgr-testnet-integrated, desarrollo/mgr-seguridad-integrada]
+    branches: [mgr-jetton-development, mgr-withdrawal-hardening, mgr-ton-proof-valid-test, mgr-testnet-chain-verification, mgr-fixed-supply-jetton, mgr-gramwallet-tonproof-final, mgr-testnet-integrated, desarrollo/mgr-seguridad-integrada, feature/mgr-testnet-readonly-balance]
 
 jobs:
   test:
