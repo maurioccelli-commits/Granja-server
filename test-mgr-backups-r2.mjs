@@ -70,6 +70,21 @@ try {
   const hydrated = await hydrateIncrementalBackupFromR2(store, backup.id, env);
   assert.equal(hydrated.id, backup.id);
   assert.ok(fs.existsSync(localManifest));
+  // Rechaza un manifiesto remoto cuyo tamaño declarado no coincide con sus bloques
+  // antes de crear archivos locales o dejar una copia parcial en el catálogo.
+  const remoteManifestKey = "manifests/" + backup.id + ".json";
+  const validRemoteManifest = Buffer.from(objects.get(remoteManifestKey));
+  const invalidRemoteManifest = JSON.parse(validRemoteManifest.toString("utf8"));
+  invalidRemoteManifest.size += 1;
+  objects.set(remoteManifestKey, Buffer.from(JSON.stringify(invalidRemoteManifest)));
+  const invalidStore = path.join(root, "invalid-recovery");
+  await assert.rejects(
+    () => hydrateIncrementalBackupFromR2(invalidStore, backup.id, env),
+    /tamaño de bloques no coincide/
+  );
+  assert.equal(fs.existsSync(path.join(invalidStore, "manifests", backup.id + ".json")), false);
+  assert.equal(fs.existsSync(path.join(invalidStore, "objects")), false);
+  objects.set(remoteManifestKey, validRemoteManifest);
   db.exec("INSERT INTO sample VALUES ('second-backup')");
   const second = createIncrementalBackup(db, dbPath, store);
   const all = await syncAllIncrementalBackupsToR2(store, env);
