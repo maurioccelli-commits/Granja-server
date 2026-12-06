@@ -68,8 +68,9 @@ let recipientTx = {
   in_msg: { ...treasuryTx.out_msgs[0], source: MGR_TESTNET_TREASURY_JETTON_WALLET },
 };
 let recipientSeen = true;
-const fetchImpl = async (url) => {
-  const address = new URL(url).searchParams.get("address");
+const fetchImpl = async (url, options = {}) => {
+  const request = JSON.parse(options.body || "{}");
+  const address = request.address;
   const result = address === Address.parse(MGR_TESTNET_TREASURY_OWNER).toRawString()
     ? [ownerTx]
     : address === Address.parse(MGR_TESTNET_TREASURY_JETTON_WALLET).toRawString()
@@ -101,9 +102,9 @@ assert.equal(valid.amount, "0.002");
 // the matching transfer is available only on the next lt/hash page.
 const cursorRequests = [];
 const pagedFetch = async (url, options) => {
-  const parsed = new URL(url);
-  cursorRequests.push({ address: parsed.searchParams.get("address"), lt: parsed.searchParams.get("lt"), hash: parsed.searchParams.get("hash") });
-  if (!parsed.searchParams.has("lt")) {
+  const request = JSON.parse(options.body || "{}");
+  cursorRequests.push({ address: request.address, lt: request.lt, hash: request.hash });
+  if (!request.lt) {
     const filler = Array.from({ length: 100 }, (_, index) => ({
       transaction_id: { lt: String(1000 - index), hash: (index + 1).toString(16).padStart(2, "0").repeat(32) },
       in_msg: null,
@@ -121,10 +122,10 @@ assert.ok(cursorRequests.some((request) => request.lt === "901" && request.hash)
 
 // If the transaction is older than the bounded search window, return an
 // explicit history-limit status rather than a misleading "not found".
-const limitFetch = async (url) => {
-  const parsed = new URL(url);
-  const page = parsed.searchParams.has("lt")
-    ? Math.ceil((100000 - Number(parsed.searchParams.get("lt"))) / 100)
+const limitFetch = async (url, options = {}) => {
+  const request = JSON.parse(options.body || "{}");
+  const page = request.lt
+    ? Math.ceil((100000 - Number(request.lt)) / 100)
     : 0;
   const result = Array.from({ length: 100 }, (_, index) => ({
     transaction_id: {
