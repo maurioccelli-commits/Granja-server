@@ -7,7 +7,7 @@ const TESTNET_API = "https://testnet.toncenter.com/api/v2";
 const JETTON_TRANSFER = 0x0f8a7ea5;
 const INTERNAL_TRANSFER = 0x178d4519;
 
-function normalizeHash(value) {
+export function normalizeMGRTransactionHash(value) {
   const raw = String(value || "").trim();
   if (/^[0-9a-fA-F]{64}$/.test(raw)) return raw.toLowerCase();
   try {
@@ -17,6 +17,7 @@ function normalizeHash(value) {
     return "";
   }
 }
+const normalizeHash = normalizeMGRTransactionHash;
 
 function bodyCell(message) {
   const body = message?.msg_data?.body;
