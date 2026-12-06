@@ -58,7 +58,7 @@ export function auditNanoMgrDatabase(db, report) {
   const conversionTotal = sumBig(db, "SELECT SUM(mgr_delta_nano) AS total FROM mgr_ledger WHERE kind='convert'");
   const dailyTotal = sumBig(db, "SELECT SUM(amount_nano) AS total FROM mgr_daily_conversions");
   const meta = db.prepare("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'").get();
-  if (!meta || !/^(0|[1-9]\\d*)$/.test(String(meta.value))) {
+  if (!meta || !/^(0|[1-9][0-9]*)$/.test(String(meta.value))) {
     report.warnings.push("allocated_total nano-MGR falta o no es decimal canónico");
     return report;
   }
