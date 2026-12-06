@@ -107,7 +107,7 @@ async function findTransaction(address, predicate, { fetchImpl, apiKey }) {
     const oldest = transactions[transactions.length - 1];
     const lt = oldest?.transaction_id?.lt;
     const hash = oldest?.transaction_id?.hash;
-    if (!lt || !hash || seen.has(normalizeHash(hash))) return { transaction: null, limitReached: false };
+    if (!lt || !hash || (cursor && normalizeHash(hash) === normalizeHash(cursor.hash))) return { transaction: null, limitReached: false };
     cursor = { lt: String(lt), hash: String(hash) };
   }
   return { transaction: null, limitReached: true };
