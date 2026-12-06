@@ -1762,7 +1762,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
             reference, created: now(), detail: `${qty} × ${cr.name}`,
           });
           p.seeds[c] = Math.max(0, p.seeds[c] - qty);
-          mgr = Number(formatMgrUnits(mgrUnits));
+          mgr = formatMgrUnits(mgrUnits);
           if (dailyNext > dailyLimitUnits) fail("Se excedió el límite diario de conversión MGR");
         } else {
           // Compatibilidad temporal: las bases sin migrar continúan usando el esquema histórico.
