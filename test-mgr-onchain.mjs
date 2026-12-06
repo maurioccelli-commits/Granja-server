@@ -67,7 +67,8 @@ function fakeClient({ state = "active", actualOwner = owner, actualMaster = mast
 {
   const cacheOwner = "0:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
   let factories = 0;
-  const fake = fakeClient();
+  const cacheAddress = Address.parse(cacheOwner);
+  const fake = fakeClient({ actualOwner: cacheAddress });
   const options = { clientFactory: () => { factories += 1; return fake.client; } };
   const first = await getOnchainMGRBalance(cacheOwner, options);
   const second = await getOnchainMGRBalance(cacheOwner, options);
