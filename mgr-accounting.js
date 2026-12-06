@@ -4,8 +4,9 @@ import { SQLITE_INT64_MAX, SQLITE_INT64_MIN } from "./mgr-amounts.js";
 
 function assertNano(value, { signed = true, positive = false } = {}) {
   if (typeof value !== "bigint") throw new TypeError("Nano-MGR debe ser BigInt");
-  if ((!signed && value < 0n) || (positive && value <= 0n)) throw new RangeError("Importe nano-MGR inválido");
   if (value < SQLITE_INT64_MIN || value > SQLITE_INT64_MAX) throw new RangeError("Importe fuera del rango INTEGER int64");
+  if (!signed && value < 0n) throw new RangeError("El importe nano-MGR no puede ser negativo");
+  if (positive && value <= 0n) throw new RangeError("El importe nano-MGR debe ser positivo");
   return value;
 }
 
@@ -60,7 +61,7 @@ export function adjustPlayerMgrNano(db, playerId, delta) {
 
 export function getAllocatedMgrNano(db) {
   const row = db.prepare("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'").get();
-  if (!row || !/^(0|[1-9]\\d*)$/.test(String(row.value))) throw new Error("allocated_total nano-MGR inválido");
+  if (!row || !/^(0|[1-9]\d*)$/.test(String(row.value))) throw new Error("allocated_total nano-MGR inválido");
   return assertNano(BigInt(row.value), { signed: false });
 }
 
