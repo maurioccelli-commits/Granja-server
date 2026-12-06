@@ -270,4 +270,34 @@ assert.equal(indexedFallback.ok, true);
 assert.equal(indexedFallback.status, "transfer_observed");
 assert.ok(v3Requests.some((url) => url.includes("/transactions?hash=" + txHash)));
 assert.ok(v3Requests.some((url) => url.includes("/transactionsByMessage?msg_hash=" + ownerOut.hash)));
-\nconsole.log("MGR withdrawal verifier tests passed: valid owner/treasury hashes, invalid hash/amount/recipient, bounced transfer, wrong sender/amount, aborted and missing recipient.");
+\n
+
+// Base64 wallet hash must be normalized to hexadecimal before querying API v3.
+const normalizedV3Queries = [];
+const v3Base64Fetch = async (url, options = {}) => {
+  if (options.method === "GET") {
+    const parsed = new URL(String(url));
+    normalizedV3Queries.push(parsed.searchParams.get("hash") || parsed.searchParams.get("msg_hash"));
+    if (parsed.pathname.endsWith("/transactionsByMessage")) {
+      const hash = parsed.searchParams.get("msg_hash");
+      return { ok: true, json: async () => ({ transactions: hash === ownerOut.hash ? [treasuryTxV3] : [] }) };
+    }
+    const hash = parsed.searchParams.get("hash");
+    return { ok: true, json: async () => ({ transactions: hash === txHash ? [ownerTxV3] : [] }) };
+  }
+  const request = JSON.parse(options.body || "{}");
+  const address = request.address;
+  const result = address === Address.parse(recipientJettonWallet).toRawString() ? [recipientTx] : [];
+  return { ok: true, text: async () => JSON.stringify({ ok: true, result }) };
+};
+const v3Base64Result = await verifyMGRTestnetWithdrawal({
+  ...args,
+  txHash: txHashBase64,
+  fetchImpl: v3Base64Fetch,
+});
+assert.equal(v3Base64Result.ok, true);
+assert.equal(v3Base64Result.status, "transfer_observed");
+assert.ok(normalizedV3Queries.includes(txHash));
+assert.ok(!normalizedV3Queries.includes(txHashBase64));
+
+console.log("MGR withdrawal verifier tests passed: valid owner/treasury hashes, invalid hash/amount/recipient, bounced transfer, wrong sender/amount, aborted and missing recipient.");
