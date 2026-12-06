@@ -2138,14 +2138,14 @@ function mgrSummary(db, playerId) {
       allocatedExact: nanoSchema ? formatMgrUnits(BigInt(allocatedExact)) : null, network: CFG.tonNetwork },
   };
 }
-async function mgrSummaryWithOnchain(db, playerId) {
+async function mgrSummaryWithOnchain(db, playerId, getBalance = getOnchainMGRBalance) {
   const summary = mgrSummary(db, playerId);
   const wallet = summary.wallet;
   if (!wallet || wallet.network !== "testnet" || wallet.proof_verified !== 1) {
     return { ...summary, onchainMGR: { ok: false, status: "not_connected" } };
   }
   try {
-    const onchainMGR = await getOnchainBalance(wallet.address);
+    const onchainMGR = await getBalance(wallet.address);
     return { ...summary, onchainMGR };
   } catch (error) {
     console.warn("[MGR Testnet] No se pudo leer el saldo on-chain:", error?.message || error);
@@ -2368,7 +2368,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (r === "mercado/comprar") return json(res,200,game.mercadoComprar(id,name,body));
         if (r === "mercado/cancelar") return json(res,200,game.mercadoCancelar(id,name,body));
         if (r === "mercado/calificar") return json(res,200,game.mercadoCalificar(id,body));
-        if (r === "ton/status") { game.estado(id, name); return json(res, 200, await mgrSummaryWithOnchain(db, id)); }
+        if (r === "ton/status") { game.estado(id, name); return json(res, 200, await mgrSummaryWithOnchain(db, id, getOnchainBalance)); }
         if (r === "ton/proof/payload") {
           game.estado(id, name);
           const payload = crypto.randomBytes(32).toString("hex");
@@ -2401,9 +2401,9 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             db.prepare("INSERT INTO mgr_wallets(player_id,address,network,status,proof_verified,updated) VALUES(?,?,'testnet','pending',1,?) ON CONFLICT(player_id) DO UPDATE SET address=excluded.address,network='testnet',status='pending',proof_verified=1,updated=excluded.updated").run(id, body.address, Date.now());
             db.exec("COMMIT");
           } catch (e) { db.exec("ROLLBACK"); throw e; }
-          return json(res, 200, await mgrSummaryWithOnchain(db, id));
+          return json(res, 200, await mgrSummaryWithOnchain(db, id, getOnchainBalance));
         }
-        if (r === "ton/convertir") { game.convertirMgr(id, name, body); return json(res, 200, await mgrSummaryWithOnchain(db, id)); }
+        if (r === "ton/convertir") { game.convertirMgr(id, name, body); return json(res, 200, await mgrSummaryWithOnchain(db, id, getOnchainBalance)); }
         if (r === "ton/retirar") {
           const amountText = String(body.amount ?? "").trim();
           if (amountText.length > 17 || !/^\d+(?:\.\d{1,9})?$/.test(amountText)) throw badReq("Ingresá una cantidad válida (hasta 9 decimales)");
@@ -2437,7 +2437,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             }
             db.exec("COMMIT");
           } catch (e) { db.exec("ROLLBACK"); throw e; }
-          return json(res, 200, await mgrSummaryWithOnchain(db, id));
+          return json(res, 200, await mgrSummaryWithOnchain(db, id, getOnchainBalance));
         }
         if (r === "sembrar") return json(res, 200, game.sembrar(id, name, body));
         if (r === "cosechar") return json(res, 200, game.cosechar(id, name, body));
