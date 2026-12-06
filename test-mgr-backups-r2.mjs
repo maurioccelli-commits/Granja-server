@@ -123,7 +123,7 @@ try {
     if (token === null) {
       return new Response(
         "<ListBucketResult><Key>manifests/20261206T120000Z-aaaaaaaaaaaa.json</Key>" +
-        "<IsTruncated>true</IsTruncated><NextContinuationToken>page&amp;two</NextContinuationToken></ListBucketResult>",
+        "<IsTruncated>true</IsTruncated><NextContinuationToken>page&#x26;two</NextContinuationToken></ListBucketResult>",
         { status: 200 }
       );
     }
