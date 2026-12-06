@@ -42,7 +42,7 @@ function signedRequest(method, key, body, env = process.env, query = "") {
   const names = Object.keys(headers).sort();
   const canonicalHeaders = names.map(n => n + ":" + headers[n].trim()).join("\n");
   const signedHeaders = names.join(";");
-  const canonical = [method, url.pathname, "", canonicalHeaders, signedHeaders, payloadHash].join("\n");
+  const canonical = [method, url.pathname, query, canonicalHeaders, signedHeaders, payloadHash].join("\n");
   const scope = date + "/auto/s3/aws4_request";
   const toSign = ["AWS4-HMAC-SHA256", amzDate, scope, sha(canonical)].join("\n");
   const kDate = hmac("AWS4" + env.R2_SECRET_ACCESS_KEY, date);
