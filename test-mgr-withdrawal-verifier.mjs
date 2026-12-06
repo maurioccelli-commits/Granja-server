@@ -12,29 +12,21 @@ const txHash = "ab".repeat(32);
 const messageHash = "cd".repeat(32);
 const amountUnits = 2_000_000n;
 
-const body = beginCell()
-  .storeUint(0x178d4519, 32)
-  .storeUint(7, 64)
-  .storeCoins(amountUnits)
-  .storeAddress(Address.parse(MGR_TESTNET_TREASURY_OWNER))
-  .storeAddress(Address.parse(MGR_TESTNET_TREASURY_OWNER))
-  .storeCoins(0)
-  .storeBit(0)
-  .endCell()
-  .toBoc()
-  .toString("base64");
+function makeInternalBody(amount = amountUnits, sender = MGR_TESTNET_TREASURY_OWNER) {
+  return beginCell()
+    .storeUint(0x178d4519, 32)
+    .storeUint(7, 64)
+    .storeCoins(amount)
+    .storeAddress(Address.parse(sender))
+    .storeAddress(Address.parse(MGR_TESTNET_TREASURY_OWNER))
+    .storeCoins(0)
+    .storeBit(0)
+    .endCell()
+    .toBoc()
+    .toString("base64");
+}
 
-const internalBody = beginCell()
-  .storeUint(0x178d4519, 32)
-  .storeUint(7, 64)
-  .storeCoins(amountUnits)
-  .storeAddress(Address.parse(MGR_TESTNET_TREASURY_OWNER))
-  .storeAddress(Address.parse(MGR_TESTNET_TREASURY_OWNER))
-  .storeCoins(0)
-  .storeBit(0)
-  .endCell()
-  .toBoc()
-  .toString("base64");
+const internalBody = makeInternalBody();
 const ownerTransferBody = beginCell()
   .storeUint(0x0f8a7ea5, 32)
   .storeUint(7, 64)
@@ -55,7 +47,7 @@ const ownerOut = {
   bounced: false,
   msg_data: { "@type": "msg.dataRaw", body: ownerTransferBody },
 };
-const treasuryTx = {
+let treasuryTx = {
   transaction_id: { hash: "ab".repeat(32) },
   in_msg: { hash: ownerOut.hash },
   out_msgs: [{
@@ -66,11 +58,11 @@ const treasuryTx = {
     msg_data: { "@type": "msg.dataRaw", body: internalBody },
   }],
 };
-const ownerTx = {
+let ownerTx = {
   transaction_id: { hash: txHash },
   out_msgs: [ownerOut],
 };
-const recipientTx = {
+let recipientTx = {
   transaction_id: { hash: "ef".repeat(32) },
   description: { aborted: false, compute_ph: { success: true }, action: { success: true } },
   in_msg: { ...treasuryTx.out_msgs[0], source: MGR_TESTNET_TREASURY_JETTON_WALLET },
@@ -89,6 +81,9 @@ const clientFactory = () => ({
   runMethod: async () => ({ stack: { readAddress: () => Address.parse(recipientJettonWallet) } }),
 });
 
+const originalTreasuryTx = structuredClone(treasuryTx);
+const originalRecipientTx = structuredClone(recipientTx);
+
 const args = {
   txHash,
   recipientOwner,
@@ -104,8 +99,34 @@ assert.equal(valid.amount, "0.002");
 assert.equal((await verifyMGRTestnetWithdrawal({ ...args, amount: "0.003" })).status, "transfer_mismatch");
 assert.equal((await verifyMGRTestnetWithdrawal({ ...args, txHash: "not-a-hash" })).status, "invalid_hash");
 assert.equal((await verifyMGRTestnetWithdrawal({ ...args, amount: "0" })).status, "invalid_amount");
+assert.equal((await verifyMGRTestnetWithdrawal({ ...args, recipientOwner: "not-an-address" })).status, "invalid_recipient");
 
+// The treasury Jetton-wallet transaction hash is also accepted.
+assert.equal((await verifyMGRTestnetWithdrawal({ ...args, txHash })).status, "transfer_observed");
+assert.equal((await verifyMGRTestnetWithdrawal({ ...args, txHash: "ab".repeat(32) })).status, "transfer_observed");
+
+// A bounced outgoing transfer must never be accepted.
+treasuryTx = structuredClone(originalTreasuryTx);
+treasuryTx.out_msgs[0].bounced = true;
+assert.equal((await verifyMGRTestnetWithdrawal(args)).status, "transfer_mismatch");
+
+// Wrong sender and wrong amount are rejected.
+treasuryTx = structuredClone(originalTreasuryTx);
+treasuryTx.out_msgs[0].msg_data.body = makeInternalBody(amountUnits, recipientOwner);
+assert.equal((await verifyMGRTestnetWithdrawal(args)).status, "transfer_mismatch");
+treasuryTx = structuredClone(originalTreasuryTx);
+treasuryTx.out_msgs[0].msg_data.body = makeInternalBody(3_000_000n);
+assert.equal((await verifyMGRTestnetWithdrawal(args)).status, "transfer_mismatch");
+
+// A recipient-side aborted transaction is not proof of payment.
+treasuryTx = structuredClone(originalTreasuryTx);
+recipientTx = structuredClone(originalRecipientTx);
+recipientTx.description.aborted = true;
+assert.equal((await verifyMGRTestnetWithdrawal(args)).status, "recipient_not_confirmed");
+
+// Missing recipient transaction is rejected.
+recipientTx = structuredClone(originalRecipientTx);
 recipientSeen = false;
 assert.equal((await verifyMGRTestnetWithdrawal(args)).status, "recipient_not_confirmed");
 
-console.log("MGR withdrawal verifier tests passed: hash, treasury transfer, recipient and amount checks.");
+console.log("MGR withdrawal verifier tests passed: valid owner/treasury hashes, invalid hash/amount/recipient, bounced transfer, wrong sender/amount, aborted and missing recipient.");
