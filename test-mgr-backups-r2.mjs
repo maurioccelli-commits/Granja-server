@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { createIncrementalBackup } from "./mgr-backups.js";
-import { r2Configuration, buildR2CanonicalRequest, syncIncrementalBackupToR2, hydrateIncrementalBackupFromR2 } from "./mgr-backups-r2.js";
+import { r2Configuration, buildR2CanonicalRequest, syncIncrementalBackupToR2, syncAllIncrementalBackupsToR2, hydrateIncrementalBackupFromR2 } from "./mgr-backups-r2.js";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "mgr-r2-test-"));
 const store = path.join(root, "backups");
@@ -52,7 +52,13 @@ try {
   const hydrated = await hydrateIncrementalBackupFromR2(store, backup.id, env);
   assert.equal(hydrated.id, backup.id);
   assert.ok(fs.existsSync(localManifest));
-  console.log("OK: sincronización R2, firma SigV4, reutilización de bloques y recuperación desde almacenamiento remoto");
+  db.exec("INSERT INTO sample VALUES ('second-backup')");
+  const second = createIncrementalBackup(db, dbPath, store);
+  const all = await syncAllIncrementalBackupsToR2(store, env);
+  assert.equal(all.backups, 2);
+  assert.ok(objects.has("manifests/" + backup.id + ".json"));
+  assert.ok(objects.has("manifests/" + second.id + ".json"));
+  console.log("OK: firma SigV4, sincronización/reintento de todos los manifiestos, deduplicación y recuperación remota");
 } finally {
   globalThis.fetch = originalFetch;
   db.close();
