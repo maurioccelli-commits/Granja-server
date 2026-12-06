@@ -2678,12 +2678,14 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         }
         // Backups automáticos e incrementales por bloques SHA-256 deduplicados.
         if (req.method === "GET" && url.pathname === "/admin/db/backups") {
+          let remoteCatalog = { available: false };
           if (r2Configuration().configured) {
-            try { await cacheRemoteIncrementalBackupManifests(backupStorePath); }
-            catch (e) { console.error("No se pudo consultar el catálogo R2:", e.message); }
+            try { remoteCatalog = { available: true, ...(await cacheRemoteIncrementalBackupManifests(backupStorePath)) }; }
+            catch (e) { console.error("No se pudo consultar el catálogo R2:", e.message); remoteCatalog = { available: false, error: "No se pudo consultar el catálogo externo" }; }
           }
           return json(res, 200, { ok: true, strategy: "incremental-deduplicated", retentionDays: 30,
-            intervalHours: 6, external: r2Configuration(), backups: listIncrementalBackups(backupStorePath) });
+            intervalHours: 6, external: { ...r2Configuration(), catalog: remoteCatalog },
+            backups: listIncrementalBackups(backupStorePath) });
         }
         if (req.method === "POST" && url.pathname === "/admin/db/backups/create") {
           if (backupOperationRunning) return json(res, 409, { error: "Ya hay una operación de backup en curso" });
