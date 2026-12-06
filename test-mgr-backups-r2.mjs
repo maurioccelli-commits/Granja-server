@@ -5,6 +5,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { createIncrementalBackup } from "./mgr-backups.js";
 import { r2Configuration, buildR2CanonicalRequest, syncIncrementalBackupToR2, syncAllIncrementalBackupsToR2, hydrateIncrementalBackupFromR2, cacheRemoteIncrementalBackupManifests, listRemoteIncrementalBackupIds } from "./mgr-backups-r2.js";
+import { runR2RecoveryCheck, getR2RecoveryStatus } from "./mgr-backup-recovery.js";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "mgr-r2-test-"));
 const store = path.join(root, "backups");
@@ -62,6 +63,15 @@ try {
   assert.equal(synced.id, backup.id);
   assert.ok(calls.length >= backup.chunks + 1);
   assert.ok(calls.every(call => call.authorization?.startsWith("AWS4-HMAC-SHA256 ")));
+  const liveCheck = await runR2RecoveryCheck(env);
+  assert.equal(liveCheck.ok, true);
+  assert.equal(liveCheck.status, "success");
+  assert.equal(liveCheck.integrity, "ok");
+  assert.equal(liveCheck.temporaryDirectoryRemoved, true);
+  assert.equal(liveCheck.activeDatabaseChanged, false);
+  assert.equal(liveCheck.localBackupStoreChanged, false);
+  assert.equal(liveCheck.originalRemoteBackupChanged, false);
+  assert.equal(getR2RecoveryStatus().sourceId, backup.id);
   const localManifest = path.join(store, "manifests", backup.id + ".json");
   fs.unlinkSync(localManifest);
   for (const chunk of JSON.parse(Buffer.from(objects.get("manifests/" + backup.id + ".json")).toString()).chunks) {
@@ -116,7 +126,8 @@ try {
   if (!recentRemote.chunks.some(chunk => chunk.hash === sharedChunk.hash)) recentRemote.chunks.push(sharedChunk);
   objects.set("manifests/" + backup.id + ".json", Buffer.from(JSON.stringify(oldRemote)));
   objects.set("manifests/" + second.id + ".json", Buffer.from(JSON.stringify(recentRemote)));
-  const safePlan = await planRemoteIncrementalBackupRetention(env, { retentionDays: 30, maxBackups: 120, now: Date.now() });
+  const safePlan = await planRemoteIncrementalBackupRetention(env, { retentionDays: 30, maxBackups: 1, now: Date.now() });
+  assert.equal(safePlan.policy, "retain-latest-or-within-window");
   assert.deepEqual(safePlan.retainedManifests, [second.id]);
   assert.deepEqual(safePlan.removableManifests, [backup.id]);
   assert.ok(!safePlan.removableObjectHashes.includes(sharedChunk.hash));
