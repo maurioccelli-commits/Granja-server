@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { CFG, openDb, createGame } from "./server.js";
+import { CFG, openDb, createGame, createServer } from "./server.js";
 
 const db = openDb(":memory:");
 const playerId = 7002;
