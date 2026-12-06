@@ -87,3 +87,14 @@ export function assertSeedProvenance(seeds, provenance) {
   }
   return true;
 }
+
+// Reingresa a un inventario una porción previamente separada (p. ej. compra parcial de mercado).
+export function addSeedProvenanceLot(provenance, crop, lot) {
+  if (!Number.isInteger(crop) || crop < 0 || crop >= provenance.length ||
+      !lot || !validQty(lot.eligible) || !validQty(lot.excluded)) {
+    throw new TypeError("Lote de procedencia inválido");
+  }
+  provenance[crop].eligible += lot.eligible;
+  provenance[crop].excluded += lot.excluded;
+  return provenance;
+}
