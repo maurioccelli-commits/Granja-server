@@ -1577,13 +1577,20 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         stars: { pagos: q("SELECT COUNT(*) n FROM payments").n, total: q("SELECT COALESCE(SUM(stars),0) n FROM payments").n,
           total24h: q("SELECT COALESCE(SUM(stars),0) n FROM payments WHERE created>?", t - 24 * HOUR).n, total7d: q("SELECT COALESCE(SUM(stars),0) n FROM payments WHERE created>?", t - 7 * 24 * HOUR).n },
         videos: { total: q("SELECT COUNT(*) n FROM ad_log").n, h24: q("SELECT COUNT(*) n FROM ad_log WHERE ts>?", t - 24 * HOUR).n, configurado: adsProviderStatus().enabledAny, adsgram: adsProviderStatus().adsgram, monetag: adsProviderStatus().monetag },
-        mgr: { asignado: Number(q("SELECT value FROM mgr_meta WHERE key='allocated_total'")?.value || 0), walletsPendientes: q("SELECT COUNT(*) n FROM mgr_wallets WHERE status='pending'").n, retirosPendientes: q("SELECT COUNT(*) n FROM mgr_withdrawals WHERE status='pending'").n },
+        mgr: { asignado: Number(db.prepare("PRAGMA user_version").get().user_version) === 1
+          ? formatMgrUnits(BigInt(q("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'")?.value || "0"))
+          : Number(q("SELECT value FROM mgr_meta WHERE key='allocated_total'")?.value || 0),
+          walletsPendientes: q("SELECT COUNT(*) n FROM mgr_wallets WHERE status='pending'").n, retirosPendientes: q("SELECT COUNT(*) n FROM mgr_withdrawals WHERE status='pending'").n },
       };
     },
     adminJugadores: (texto = "") => {
       const t = String(texto).trim().slice(0, 40), like = `%${t}%`;
-      return db.prepare("SELECT id,name,harv,stake_t,created,banned,mgr_balance FROM players WHERE ?='' OR CAST(id AS TEXT) LIKE ? OR name LIKE ? ORDER BY stake_t DESC LIMIT 30").all(t, like, like)
-        .map((r) => ({ id: r.id, name: r.name, harv: Math.floor(r.harv), activo: r.stake_t, creado: r.created, suspendido: !!r.banned, mgr: r.mgr_balance }));
+      const nanoSchema = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
+      const rows = nanoSchema
+        ? db.prepare("SELECT id,name,harv,stake_t,created,banned,CAST(mgr_balance_nano AS TEXT) AS mgr_balance_nano FROM players WHERE ?='' OR CAST(id AS TEXT) LIKE ? OR name LIKE ? ORDER BY stake_t DESC LIMIT 30").all(t, like, like)
+        : db.prepare("SELECT id,name,harv,stake_t,created,banned,mgr_balance FROM players WHERE ?='' OR CAST(id AS TEXT) LIKE ? OR name LIKE ? ORDER BY stake_t DESC LIMIT 30").all(t, like, like);
+      return rows.map((r) => ({ id: r.id, name: r.name, harv: Math.floor(r.harv), activo: r.stake_t, creado: r.created, suspendido: !!r.banned,
+        mgr: nanoSchema ? formatMgrUnits(BigInt(r.mgr_balance_nano)) : r.mgr_balance }));
     },
     adminCompensaciones: () => db.prepare(`
       SELECT r.charge_id,r.player_id,r.stars,r.created,r.detail,r.invoice_payload,p.name
@@ -1661,7 +1668,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       const p = get(id); if (!p) return null;
       const pagos = db.prepare("SELECT charge_id,stars,created FROM payments WHERE player_id=? ORDER BY created DESC LIMIT 20").all(id);
       return {
-        id: p.id, name: p.name, creado: p.created, activo: p.stake_t, suspendido: !!p.banned, harv: Math.floor(p.harv), mgr: p.mgr_balance,
+        id: p.id, name: p.name, creado: p.created, activo: p.stake_t, suspendido: !!p.banned, harv: Math.floor(p.harv), mgr: Number(db.prepare("PRAGMA user_version").get().user_version) === 1 ? formatMgrUnits(BigInt(p.mgr_balance_nano)) : p.mgr_balance,
         semillas: p.seeds.map((x) => Math.floor(x + 1e-9)), stakes: p.stakes, ganancia: p.earned.map((x) => Math.round(x * 1e4) / 1e4),
         parcelas: p.plots.length, plantadas: p.plots.filter(Boolean).length, animales: p.animals.map((a) => a.n), animalesInfo: ANIMALS.map((d) => ({ name: d.name, max: d.max })), aguas: p.extra.ag || 0, remedios: p.extra.rm || 0, enfermos: { parcelas: p.plots.filter((x) => x && x.en).length, animales: p.animals.reduce((x, a) => x + enfermos(a), 0) }, secas: p.plots.filter((x) => x && x.dead).length, stock: ANIMALS.map((d, i) => ({ name: d.product, q: Math.floor(((p.extra.pr || [])[i] || 0) + 1e-9) })), pedidos: (() => { const o = pedidosSemana(p); return { hechos: o.l.filter((x) => x.dn).length, total: RULES.orders.count }; })(), calendario: (p.extra.cal && p.extra.cal.m === monthOf(now()) ? p.extra.cal.d.length : 0), diasMes: daysIn(now()), granjero: { activo: fmActivo(p), hasta: (p.extra.fm && p.extra.fm.until) || 0 }, racha: p.extra.st || 0, pagos,
         cultivos: CROPS.map((c) => c.name),
