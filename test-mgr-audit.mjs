@@ -42,7 +42,7 @@ try {
   db.prepare("UPDATE mgr_daily_conversions SET amount=0.4 WHERE player_id=2").run();
   const dailyMismatch = auditMgrDatabase(db);
   assert.equal(dailyMismatch.reconciliation.dailyConversionMismatches, 1);
-  db.prepare("INSERT INTO mgr_withdrawals VALUES('w2','rejected',0.1234567891)").run();
+  db.prepare("INSERT INTO mgr_withdrawals(id,player_id,status,amount,tx_hash) VALUES('w2',1,'rejected',0.1234567891,NULL)").run();
   const precision = auditMgrDatabase(db);
   assert.equal(precision.precisionReview.find((x) => x.table === "mgr_withdrawals").offNanoGrid, 1);
   assert.ok(precision.warnings.some((x) => x.includes("cuantizarlos")));
