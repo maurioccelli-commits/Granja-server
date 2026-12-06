@@ -47,4 +47,17 @@ function fixture({ mismatch = false } = {}) {
   } finally { db.close(); }
 }
 
-console.log("OK: ensayo MGR, conciliación nano, estados de retiro e idempotencia; fallo sin cambios.");
+
+{
+  const db = fixture();
+  try {
+    db.exec("CREATE TRIGGER force_backfill_failure BEFORE UPDATE ON players BEGIN SELECT RAISE(ABORT, 'forced backfill failure'); END");
+    assert.throws(() => rehearseMgrMigration(db), /forced backfill failure/);
+    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 0);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM pragma_table_info('players') WHERE name='mgr_balance_nano'").get().n, 0);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name='mgr_meta_nano'").get().n, 0);
+    assert.equal(db.prepare("SELECT mgr_balance FROM players WHERE id=7").get().mgr_balance, 1.25);
+  } finally { db.close(); }
+}
+
+console.log("OK: ensayo MGR, conciliación nano, estados de retiro, idempotencia y rollback transaccional.");
