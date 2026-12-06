@@ -13,7 +13,7 @@ import { verifyMGRTestnetWithdrawal, normalizeMGRTransactionHash } from "./mgr-w
 import { auditMgrDatabase } from "./mgr-audit.js";
 import { createIncrementalBackup, listIncrementalBackups, materializeIncrementalBackup, verifyIncrementalBackup } from "./mgr-backups.js";
 import { r2Configuration, syncAllIncrementalBackupsToR2, hydrateIncrementalBackupFromR2, cacheRemoteIncrementalBackupManifests, planRemoteIncrementalBackupRetention, listRemoteIncrementalBackupIds } from "./mgr-backups-r2.js";
-import { runR2RecoveryCheck, getR2RecoveryStatus } from "./mgr-backup-recovery.js";
+import { runR2RecoveryCheck, getR2RecoveryStatus, recordR2SyncStatus, getR2SyncStatus } from "./mgr-backup-recovery.js";
 import { rehearseMgrMigration } from "./scripts/mgr-migration-dryrun.mjs";
 import {
   requireMgrNanoSchema, calculateMgrConversionNano, adjustPlayerMgrNano,
@@ -2690,7 +2690,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           }
         }
         if (req.method === "GET" && url.pathname === "/admin/db/backups/r2-health") {
-          return json(res, 200, { configured: r2Configuration().configured, recovery: getR2RecoveryStatus() });
+          return json(res, 200, { configured: r2Configuration().configured, recovery: getR2RecoveryStatus(), sync: getR2SyncStatus() });
         }
         // Prueba real y automatizada de recuperación R2 en un directorio temporal aislado.
         if (req.method === "POST" && url.pathname === "/admin/db/backups/r2-recovery-test") {
@@ -2725,8 +2725,15 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             const result = createIncrementalBackup(db, CFG.dbPath, backupStorePath, { retentionDays: 30, maxBackups: 120 });
             let external = { configured: false, synced: false };
             if (r2Configuration().configured) {
-              try { external = { configured: true, synced: true, ...(await syncAllIncrementalBackupsToR2(backupStorePath)) }; }
-              catch (e) { console.error("Backup R2:", e.message); external = { configured: true, synced: false, error: "No se pudo confirmar la copia externa; la copia local se conserva." }; }
+              try {
+                const synced = await syncAllIncrementalBackupsToR2(backupStorePath);
+                recordR2SyncStatus({ status: "success", ok: true, ...synced });
+                external = { configured: true, synced: true, ...synced };
+              } catch (e) {
+                recordR2SyncStatus({ status: "failed", ok: false, error: String(e.message || "Error R2").slice(0, 240) });
+                console.error("ALERTA: sincronización manual R2 falló:", e.message);
+                external = { configured: true, synced: false, error: "No se pudo confirmar la copia externa; la copia local se conserva." };
+              }
             }
             return json(res, 200, { ok: true, backup: result, external });
           } catch (e) {
@@ -3295,7 +3302,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const store = path.join(path.dirname(CFG.dbPath), "backups");
       const result = createIncrementalBackup(db, CFG.dbPath, store, { retentionDays: 30, maxBackups: 120 });
       console.log("Backup incremental automático:", result.id, result.size, "bytes");
-      if (r2Configuration().configured) syncAllIncrementalBackupsToR2(store).then(x => console.log("Backups externos R2 sincronizados:", x.backups, "copias;", x.uploaded, "bloques nuevos")).catch(e => console.error("Sincronización R2 falló; se reintentará en el próximo ciclo:", e.message));
+      if (r2Configuration().configured) syncAllIncrementalBackupsToR2(store)
+        .then(x => {
+          recordR2SyncStatus({ status: "success", ok: true, ...x });
+          console.log("Sincronización R2 correcta:", JSON.stringify({ backups: x.backups, uploaded: x.uploaded, reused: x.reused }));
+        })
+        .catch(e => {
+          recordR2SyncStatus({ status: "failed", ok: false, error: String(e.message || "Error R2").slice(0, 240) });
+          console.error("ALERTA: sincronización R2 falló; se reintentará en el próximo ciclo:", e.message);
+        });
     } catch (e) { console.error("Backup incremental automático falló:", e.message); }
   }, 6 * 60 * 60 * 1000);
   backupTimer.unref?.();
@@ -3304,7 +3319,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const store = path.join(path.dirname(CFG.dbPath), "backups");
       const result = createIncrementalBackup(db, CFG.dbPath, store, { retentionDays: 30, maxBackups: 120 });
       console.log("Backup inicial automático:", result.id, result.size, "bytes");
-      if (r2Configuration().configured) syncAllIncrementalBackupsToR2(store).then(x => console.log("Backups externos R2 sincronizados:", x.backups, "copias;") ).catch(e => console.error("Sincronización R2 falló; se reintentará en el próximo ciclo:", e.message));
+      if (r2Configuration().configured) syncAllIncrementalBackupsToR2(store)
+        .then(x => {
+          recordR2SyncStatus({ status: "success", ok: true, ...x });
+          console.log("Sincronización inicial R2 correcta:", JSON.stringify({ backups: x.backups, uploaded: x.uploaded, reused: x.reused }));
+        })
+        .catch(e => {
+          recordR2SyncStatus({ status: "failed", ok: false, error: String(e.message || "Error R2").slice(0, 240) });
+          console.error("ALERTA: sincronización inicial R2 falló; se reintentará en el próximo ciclo:", e.message);
+        });
     } catch (e) { console.error("Backup inicial automático falló:", e.message); }
   }, 30_000);
   initialBackupTimer.unref?.();
