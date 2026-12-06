@@ -2585,7 +2585,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             const header = Buffer.alloc(16);
             fs.readSync(fd, header, 0, 16, 0);
             fs.closeSync(fd);
-            if (header.toString("binary") !== "SQLite format 3\\u0000") throw badReq("El archivo no es una base SQLite válida");
+            if (header.toString("binary") !== "SQLite format 3\u0000") throw badReq("El archivo no es una base SQLite válida");
             const sourceDb = new DatabaseSync(sourcePath);
             try {
               const integrity = sourceDb.prepare("PRAGMA integrity_check").get()?.integrity_check;
