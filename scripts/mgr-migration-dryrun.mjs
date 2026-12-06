@@ -41,6 +41,8 @@ function assertEqual(actual, expected, message) {
   if (actual !== expected) throw new Error(`${message}: ${actual} != ${expected}`);
 }
 function sum(values) { return values.reduce((a, b) => a + b, 0n); }
+function allBigInts(db, sql) { const statement = db.prepare(sql); statement.setReadBigInts(true); return statement.all(); }
+function getBigInts(db, sql) { const statement = db.prepare(sql); statement.setReadBigInts(true); return statement.get(); }
 
 function validatePreMigration(db) {
   const players = readAmounts(db, "players", "mgr_balance");
@@ -100,12 +102,12 @@ export function rehearseMgrMigration(db) {
       const rows = db.prepare(`SELECT printf('%.9f', "${table === "players" ? "mgr_balance" : table === "mgr_ledger" ? "mgr_delta" : "amount"}") AS legacy, "${target}" AS nano FROM "${table}"`).all();
       for (const row of rows) assertEqual(BigInt(row.nano), toNano(row.legacy, { signed }), `Backfill no coincide en ${table}`);
     }
-    const playerNano = db.prepare("SELECT id, mgr_balance_nano AS n FROM players").all();
-    const ledgerNano = db.prepare("SELECT player_id, SUM(mgr_delta_nano) AS n FROM mgr_ledger GROUP BY player_id").all();
+    const playerNano = allBigInts(db, "SELECT id, mgr_balance_nano AS n FROM players");
+    const ledgerNano = allBigInts(db, "SELECT player_id, SUM(mgr_delta_nano) AS n FROM mgr_ledger GROUP BY player_id");
     const ledgerMap = new Map(ledgerNano.map((r) => [Number(r.player_id), BigInt(r.n)]));
     for (const row of playerNano) assertEqual(BigInt(row.n), ledgerMap.get(Number(row.id)) || 0n, `Conciliación nano falló para jugador ${row.id}`);
-    const convertNano = db.prepare("SELECT COALESCE(SUM(mgr_delta_nano),0) AS n FROM mgr_ledger WHERE kind='convert'").get();
-    const dailyNano = db.prepare("SELECT COALESCE(SUM(amount_nano),0) AS n FROM mgr_daily_conversions").get();
+    const convertNano = getBigInts(db, "SELECT COALESCE(SUM(mgr_delta_nano),0) AS n FROM mgr_ledger WHERE kind='convert'");
+    const dailyNano = getBigInts(db, "SELECT COALESCE(SUM(amount_nano),0) AS n FROM mgr_daily_conversions");
     const allocatedNano = db.prepare("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'").get();
     assertEqual(BigInt(convertNano.n), BigInt(dailyNano.n), "Ledger de conversiones y conversiones diarias no concilian");
     assertEqual(BigInt(convertNano.n), BigInt(allocatedNano.value), "Ledger de conversiones y allocated_total nano no concilian");
