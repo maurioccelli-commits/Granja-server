@@ -156,6 +156,10 @@ try {
     };
     await assert.rejects(() => listRemoteIncrementalBackupIds(env), /repitió un continuation token/);
     assert.equal(repeatedPages, 2);
+    globalThis.fetch = async () => new Response("<Error><Code>AccessDenied</Code></Error>", { status: 200 });
+    await assert.rejects(() => listRemoteIncrementalBackupIds(env), /catálogo XML inválido/);
+    globalThis.fetch = async () => new Response("<ListBucketResult></ListBucketResult>", { status: 200 });
+    await assert.rejects(() => listRemoteIncrementalBackupIds(env), /sin IsTruncated válido/);
   } finally {
     globalThis.fetch = backupFetch;
   }
