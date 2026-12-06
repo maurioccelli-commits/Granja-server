@@ -59,5 +59,14 @@ try {
   db.prepare("UPDATE mgr_ledger SET mgr_delta_nano=100000000 WHERE reference='refund_w-rejected'").run();
   db.prepare("UPDATE mgr_ledger SET player_id=2 WHERE reference='w-paid'").run();
   assert.ok(auditMgrDatabase(db).withdrawalMismatches.some((x) => x.withdrawalId === "w-paid"));
+  db.prepare("UPDATE mgr_ledger SET player_id=1 WHERE reference='w-paid'").run();
+  db.exec("INSERT INTO players(id,mgr_balance,mgr_balance_nano) VALUES(2,0,1)");
+  db.exec("INSERT INTO mgr_ledger(id,player_id,kind,mgr_delta,mgr_delta_nano,reference) VALUES" +
+    "(6,2,'audit_probe',0,9223372036854775807,'probe-max')," +
+    "(7,2,'audit_probe',0,1,'probe-plus-one')," +
+    "(8,2,'audit_probe',0,-9223372036854775807,'probe-min')");
+  const aggregate = auditMgrDatabase(db);
+  assert.equal(aggregate.reconciliation.balanceMismatches, 0, "la suma acumulada no debe desbordar SQLite SUM");
+  assert.equal(aggregate.orphanLedgerRows, 0);
 } finally { db.close(); }
 console.log("OK: auditoría nano-MGR exacta, conciliación individual de retiros pending/paid/rejected y detección de importes y jugadores incorrectos.");
