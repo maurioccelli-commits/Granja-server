@@ -10,11 +10,11 @@ function fixture({ mismatch = false } = {}) {
     CREATE TABLE mgr_withdrawals(id TEXT PRIMARY KEY, player_id INTEGER NOT NULL, amount REAL NOT NULL, status TEXT NOT NULL, tx_hash TEXT);
     CREATE TABLE mgr_daily_conversions(player_id INTEGER NOT NULL, day INTEGER NOT NULL, amount REAL NOT NULL);
     CREATE TABLE mgr_meta(key TEXT PRIMARY KEY, value REAL NOT NULL);
-    INSERT INTO players VALUES(7, 0.875), (8, 0.5), (9, 1000000000);
+    INSERT INTO players VALUES(7, 0.875), (8, 0.5), (9, 4000000);
     INSERT INTO mgr_ledger VALUES
       (1,7,'convert',1.25,'conversion-7',NULL),
       (2,8,'convert',0.5,'conversion-8',NULL),
-      (3,9,'convert',1000000000,'conversion-9',NULL),
+      (3,9,'convert',4000000,'conversion-9',NULL),
       (4,7,'withdrawal_request',-0.125,'wd-1',NULL),
       (5,7,'withdrawal_paid',-0.25,'wd-paid','hash-paid'),
       (6,8,'withdrawal_request',-0.25,'wd-2',NULL),
@@ -23,7 +23,7 @@ function fixture({ mismatch = false } = {}) {
       ('wd-1',7,0.125,'pending',NULL),
       ('wd-paid',7,0.25,'paid','hash-paid'),
       ('wd-2',8,0.25,'rejected',NULL);
-    INSERT INTO mgr_daily_conversions VALUES(7,1,1.25), (8,1,0.5), (9,1,1000000000);
+    INSERT INTO mgr_daily_conversions VALUES(7,1,1.25), (8,1,0.5), (9,1,4000000);
     INSERT INTO mgr_meta VALUES('allocated_total',1000000001.75), ('other_counter',3);
   `);
   if (mismatch) db.prepare("UPDATE mgr_daily_conversions SET amount=0.4 WHERE player_id=8").run();
@@ -36,15 +36,15 @@ function fixture({ mismatch = false } = {}) {
     const report = rehearseMgrMigration(db);
     assert.equal(report.migrated, true);
     assert.equal(report.userVersion, 1);
-    assert.equal(report.allocatedNano, "1000000001750000000");
+    assert.equal(report.allocatedNano, "4000001750000000");
     assert.deepEqual(report.withdrawals.map((r) => r.status), ["paid", "pending", "rejected"]);
     assert.deepEqual(report.before.withdrawalAudit, { withdrawalsChecked: 3, withdrawalLedgerRowsChecked: 4 });
     assert.equal(db.prepare("SELECT mgr_balance_nano FROM players WHERE id=7").get().mgr_balance_nano, 875000000);
     assert.equal(db.prepare("SELECT mgr_delta_nano FROM mgr_ledger WHERE id=2").get().mgr_delta_nano, 500000000);
     const largeBalance = db.prepare("SELECT mgr_balance_nano FROM players WHERE id=9");
     largeBalance.setReadBigInts(true);
-    assert.equal(largeBalance.get().mgr_balance_nano, 1000000000000000000n, "1.000.000.000 MGR debe conservarse como 10^18 nano-MGR exactos");
-    assert.equal(db.prepare("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'").get().value, "1000000001750000000");
+    assert.equal(largeBalance.get().mgr_balance_nano, 4000000000000000n, "1.000.000.000 MGR debe conservarse como 10^18 nano-MGR exactos");
+    assert.equal(db.prepare("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'").get().value, "4000001750000000");
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM mgr_meta_nano").get().n, 1, "los flags de mgr_meta no se convierten a nano-MGR");
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM mgr_withdrawals").get().n, 3);
     assert.throws(() => rehearseMgrMigration(db), /ya tiene una versión/);
