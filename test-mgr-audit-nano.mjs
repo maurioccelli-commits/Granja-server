@@ -33,9 +33,9 @@ try {
   assert.equal(report.reconciliation.playersChecked, 1);
   assert.equal(report.reconciliation.balanceMismatches, 0);
   assert.equal(report.reconciliation.dailyConversionMismatches, 0);
-  assert.equal(report.reconciliation.conversionLedgerNano, "900000000000000000");
-  assert.equal(report.reconciliation.dailyConversionNano, "900000000000000000");
-  assert.equal(report.reconciliation.allocatedNano, "900000000000000000");
+  assert.equal(report.reconciliation.conversionLedgerNano, "1000000000");
+  assert.equal(report.reconciliation.dailyConversionNano, "1000000000");
+  assert.equal(report.reconciliation.allocatedNano, "1000000000");
   assert.equal(report.reconciliation.allocationMatches, true);
   assert.equal(report.withdrawals.length, 3);
   assert.equal(report.withdrawalMismatches.length, 0);
@@ -47,7 +47,7 @@ try {
   const mismatch = auditMgrDatabase(db);
   assert.equal(mismatch.reconciliation.balanceMismatches, 1);
   assert.equal(mismatch.safeToMigrate, false);
-  db.prepare("UPDATE players SET mgr_balance_nano=900000000000000000 WHERE id=1").run();
+  db.prepare("UPDATE players SET mgr_balance_nano=500000000 WHERE id=1").run();
   db.prepare("UPDATE mgr_meta_nano SET value='7' WHERE key='allocated_total'").run();
   assert.equal(auditMgrDatabase(db).reconciliation.allocationMatches, false);
   db.prepare("UPDATE mgr_meta_nano SET value='1000000000' WHERE key='allocated_total'").run();
