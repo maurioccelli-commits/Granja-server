@@ -11,7 +11,7 @@ import { getOnchainMGRBalance } from "./mgr-onchain.js";
 import { verifyMGRTestnetWithdrawal, normalizeMGRTransactionHash } from "./mgr-withdrawal-verifier.js";
 import { auditMgrDatabase } from "./mgr-audit.js";
 import { createIncrementalBackup, listIncrementalBackups, materializeIncrementalBackup, verifyIncrementalBackup } from "./mgr-backups.js";
-import { r2Configuration, syncIncrementalBackupToR2, hydrateIncrementalBackupFromR2 } from "./mgr-backups-r2.js";
+import { r2Configuration, syncIncrementalBackupToR2, syncAllIncrementalBackupsToR2, hydrateIncrementalBackupFromR2 } from "./mgr-backups-r2.js";
 import { rehearseMgrMigration } from "./scripts/mgr-migration-dryrun.mjs";
 import {
   requireMgrNanoSchema, calculateMgrConversionNano, adjustPlayerMgrNano,
@@ -2688,7 +2688,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             const result = createIncrementalBackup(db, CFG.dbPath, backupStorePath, { retentionDays: 30, maxBackups: 120 });
             let external = { configured: false, synced: false };
             if (r2Configuration().configured) {
-              try { external = { configured: true, synced: true, ...(await syncIncrementalBackupToR2(backupStorePath, result.id)) }; }
+              try { external = { configured: true, synced: true, ...(await syncAllIncrementalBackupsToR2(backupStorePath)) }; }
               catch (e) { console.error("Backup R2:", e.message); external = { configured: true, synced: false, error: "No se pudo confirmar la copia externa; la copia local se conserva." }; }
             }
             return json(res, 200, { ok: true, backup: result, external });
@@ -3229,7 +3229,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const store = path.join(path.dirname(CFG.dbPath), "backups");
       const result = createIncrementalBackup(db, CFG.dbPath, store, { retentionDays: 30, maxBackups: 120 });
       console.log("Backup incremental automático:", result.id, result.size, "bytes");
-      if (r2Configuration().configured) syncIncrementalBackupToR2(store, result.id).then(x => console.log("Backup externo R2 confirmado:", x.id)).catch(e => console.error("Backup externo R2 falló:", e.message));
+      if (r2Configuration().configured) syncAllIncrementalBackupsToR2(store).then(x => console.log("Backups externos R2 sincronizados:", x.backups, "copias;", x.uploaded, "bloques nuevos")).catch(e => console.error("Sincronización R2 falló; se reintentará en el próximo ciclo:", e.message));
     } catch (e) { console.error("Backup incremental automático falló:", e.message); }
   }, 6 * 60 * 60 * 1000);
   backupTimer.unref?.();
