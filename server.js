@@ -10,6 +10,7 @@ import { inspectTestnetWallet } from "./ton-testnet.js";
 import { getOnchainMGRBalance } from "./mgr-onchain.js";
 import { verifyMGRTestnetWithdrawal, normalizeMGRTransactionHash } from "./mgr-withdrawal-verifier.js";
 import { auditMgrDatabase } from "./mgr-audit.js";
+import { createIncrementalBackup, listIncrementalBackups, materializeIncrementalBackup, verifyIncrementalBackup } from "./mgr-backups.js";
 import { rehearseMgrMigration } from "./scripts/mgr-migration-dryrun.mjs";
 import {
   requireMgrNanoSchema, calculateMgrConversionNano, adjustPlayerMgrNano,
@@ -2219,6 +2220,8 @@ export function iniciarCodigos(game, enviar = (c) => tg("sendMessage", {
 export function createServer(db = openDb(), game = createGame(db), telegram = tg, options = {}) {
   const verifyWithdrawal = options.verifyWithdrawal || verifyMGRTestnetWithdrawal;
   const getOnchainBalance = options.getOnchainBalance || getOnchainMGRBalance;
+  const backupStorePath = path.join(path.dirname(CFG.dbPath), "backups");
+  let backupOperationRunning = false;
   const json = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
   const readBody = (req) => new Promise((ok, no) => {
     let s = ""; req.on("data", (c) => { s += c; if (s.length > 1e5) { no(new Error("grande")); req.destroy(); } });
@@ -2671,6 +2674,60 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             try { fs.unlinkSync(sourcePath); } catch {}
             try { fs.unlinkSync(trialPath); } catch {}
           }
+        }
+        // Backups automáticos e incrementales por bloques SHA-256 deduplicados.
+        if (req.method === "GET" && url.pathname === "/admin/db/backups") {
+          return json(res, 200, { ok: true, strategy: "incremental-deduplicated", retentionDays: 30,
+            intervalHours: 6, backups: listIncrementalBackups(backupStorePath) });
+        }
+        if (req.method === "POST" && url.pathname === "/admin/db/backups/create") {
+          if (backupOperationRunning) return json(res, 409, { error: "Ya hay una operación de backup en curso" });
+          backupOperationRunning = true;
+          try {
+            const result = createIncrementalBackup(db, CFG.dbPath, backupStorePath, { retentionDays: 30, maxBackups: 120 });
+            return json(res, 200, { ok: true, backup: result });
+          } catch (e) {
+            console.error("Backup incremental:", e.message);
+            return json(res, 500, { error: "No se pudo completar y guardar el backup incremental" });
+          } finally { backupOperationRunning = false; }
+        }
+        if (req.method === "POST" && url.pathname === "/admin/db/backups/verify") {
+          const body = await readBody(req);
+          try { return json(res, 200, verifyIncrementalBackup(backupStorePath, body.id)); }
+          catch (e) { return json(res, 400, { error: "La copia no superó la verificación: " + e.message }); }
+        }
+        if (req.method === "GET" && url.pathname === "/admin/db/backups/download") {
+          const id = url.searchParams.get("id");
+          const temp = path.join(backupStorePath, ".download-" + crypto.randomUUID() + ".sqlite");
+          try {
+            const manifest = materializeIncrementalBackup(backupStorePath, id, temp);
+            const stat = fs.statSync(temp), stream = fs.createReadStream(temp);
+            const cleanup = () => { try { fs.unlinkSync(temp); } catch {} };
+            res.on("finish", cleanup); res.on("close", cleanup);
+            res.writeHead(200, { "content-type": "application/vnd.sqlite3", "content-length": stat.size,
+              "content-disposition": "attachment; filename=mini-granja-" + manifest.id + ".sqlite",
+              "cache-control": "no-store", "x-content-type-options": "nosniff" });
+            stream.on("error", e => { cleanup(); if (!res.headersSent) json(res, 500, { error: "No se pudo descargar el backup" }); else res.destroy(e); });
+            stream.pipe(res); return;
+          } catch (e) { cleanup(); return json(res, 404, { error: "No se pudo reconstruir el backup solicitado" }); }
+        }
+        if (req.method === "POST" && url.pathname === "/admin/db/backups/restore") {
+          if (backupOperationRunning) return json(res, 409, { error: "Hay otra operación de backup en curso" });
+          const body = await readBody(req);
+          const dir = path.dirname(CFG.dbPath), pending = path.join(dir, "restore.pending");
+          const temp = path.join(dir, ".restore-backup-" + crypto.randomUUID() + ".sqlite");
+          if (fs.existsSync(pending)) return json(res, 409, { error: "Ya existe una restauración pendiente" });
+          backupOperationRunning = true;
+          try {
+            materializeIncrementalBackup(backupStorePath, body.id, temp);
+            const check = new DatabaseSync(temp, { readOnly: true });
+            try { validatePendingMgrRestore(check); } finally { check.close(); }
+            fs.renameSync(temp, pending);
+            return json(res, 200, { ok: true, pending: true, message: "Backup reconstruido y validado; queda pendiente de restauración tras reiniciar el servicio." });
+          } catch (e) {
+            try { fs.unlinkSync(temp); } catch {}
+            return json(res, 400, { error: "Restauración no preparada: el backup no pasó las validaciones contables y SQLite." });
+          } finally { backupOperationRunning = false; }
         }
         // Recibe una copia SQLite en el volumen persistente. No toca la base activa.
         if (req.method === "PUT" && url.pathname === "/admin/db/restore") {
@@ -3155,6 +3212,20 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
   }
   const db = openDb(), game = createGame(db);
+  const backupTimer = setInterval(() => {
+    try {
+      const result = createIncrementalBackup(db, CFG.dbPath, path.join(path.dirname(CFG.dbPath), "backups"), { retentionDays: 30, maxBackups: 120 });
+      console.log("Backup incremental automático:", result.id, result.size, "bytes");
+    } catch (e) { console.error("Backup incremental automático falló:", e.message); }
+  }, 6 * 60 * 60 * 1000);
+  backupTimer.unref?.();
+  const initialBackupTimer = setTimeout(() => {
+    try {
+      const result = createIncrementalBackup(db, CFG.dbPath, path.join(path.dirname(CFG.dbPath), "backups"), { retentionDays: 30, maxBackups: 120 });
+      console.log("Backup inicial automático:", result.id, result.size, "bytes");
+    } catch (e) { console.error("Backup inicial automático falló:", e.message); }
+  }, 30_000);
+  initialBackupTimer.unref?.();
   createServer(db, game).listen(CFG.port, async () => {
     console.log(`Granja escuchando en el puerto ${CFG.port}${CFG.dev ? " (MODO DEV)" : ""}`);
     if (CFG.botToken) { iniciarAvisos(game); console.log("Avisos por Telegram activados"); }
