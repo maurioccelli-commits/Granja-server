@@ -2332,7 +2332,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           } catch (e) { db.exec("ROLLBACK"); throw e; }
           return json(res, 200, await mgrSummaryWithOnchain(db, id));
         }
-        if (r === "ton/convertir") { game.convertirMgr(id, name, body); return json(res, 200, mgrSummary(db, id)); }
+        if (r === "ton/convertir") { game.convertirMgr(id, name, body); return json(res, 200, await mgrSummaryWithOnchain(db, id)); }
         if (r === "ton/retirar") {
           const amountText = String(body.amount ?? "").trim();
           if (!/^\d+(?:\.\d{1,9})?$/.test(amountText)) throw badReq("Ingresá una cantidad válida (hasta 9 decimales)");
@@ -2352,7 +2352,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_request',?,?,?)").run(id, -cant, requestId, Date.now());
             db.exec("COMMIT");
           } catch (e) { db.exec("ROLLBACK"); throw e; }
-          return json(res, 200, mgrSummary(db, id));
+          return json(res, 200, await mgrSummaryWithOnchain(db, id));
         }
         if (r === "sembrar") return json(res, 200, game.sembrar(id, name, body));
         if (r === "cosechar") return json(res, 200, game.cosechar(id, name, body));
