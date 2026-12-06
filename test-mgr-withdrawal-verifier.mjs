@@ -76,7 +76,7 @@ const fetchImpl = async (url, options = {}) => {
     : address === Address.parse(MGR_TESTNET_TREASURY_JETTON_WALLET).toRawString()
       ? [treasuryTx]
       : recipientSeen ? [recipientTx] : [];
-  return { ok: true, json: async () => ({ ok: true, result }) };
+  return { ok: true, text: async () => JSON.stringify({ ok: true, result }) };
 };
 const clientFactory = () => ({
   runMethod: async () => ({ stack: { readAddress: () => Address.parse(recipientJettonWallet) } }),
@@ -110,7 +110,7 @@ const pagedFetch = async (url, options) => {
       in_msg: null,
       out_msgs: [],
     }));
-    return { ok: true, json: async () => ({ ok: true, result: filler }) };
+    return { ok: true, text: async () => JSON.stringify({ ok: true, result: filler }) };
   }
   return fetchImpl(url, options);
 };
@@ -135,7 +135,7 @@ const limitFetch = async (url, options = {}) => {
     in_msg: null,
     out_msgs: [],
   }));
-  return { ok: true, json: async () => ({ ok: true, result }) };
+  return { ok: true, text: async () => JSON.stringify({ ok: true, result }) };
 };
 const capped = await verifyMGRTestnetWithdrawal({ ...args, fetchImpl: limitFetch });
 assert.equal(capped.ok, false);
@@ -148,6 +148,25 @@ assert.equal((await verifyMGRTestnetWithdrawal({ ...args, amount: "0.003" })).st
 assert.equal((await verifyMGRTestnetWithdrawal({ ...args, txHash: "not-a-hash" })).status, "invalid_hash");
 assert.equal((await verifyMGRTestnetWithdrawal({ ...args, amount: "0" })).status, "invalid_amount");
 assert.equal((await verifyMGRTestnetWithdrawal({ ...args, recipientOwner: "not-an-address" })).status, "invalid_recipient");
+
+// Un hash existente en la wallet Jetton del destinatario, pero que no
+// corresponde a una salida verificable de tesorería, debe marcarse como reutilizado.
+const unrelatedRecipientTx = structuredClone(originalRecipientTx);
+unrelatedRecipientTx.transaction_id.hash = txHash;
+const recipientOnlyFetch = async (url, options = {}) => {
+  const request = JSON.parse(options.body || "{}");
+  const address = request.address;
+  const result = address === Address.parse(MGR_TESTNET_TREASURY_OWNER).toRawString()
+    ? []
+    : address === Address.parse(MGR_TESTNET_TREASURY_JETTON_WALLET).toRawString()
+      ? []
+      : [unrelatedRecipientTx];
+  return { ok: true, text: async () => JSON.stringify({ ok: true, result }) };
+};
+assert.equal(
+  (await verifyMGRTestnetWithdrawal({ ...args, fetchImpl: recipientOnlyFetch })).status,
+  "transfer_mismatch"
+);
 
 // The treasury Jetton-wallet transaction hash is also accepted.
 assert.equal((await verifyMGRTestnetWithdrawal({ ...args, txHash })).status, "transfer_observed");
