@@ -246,7 +246,7 @@ export async function verifyMGRTestnetWithdrawal({
     // la paginación v2 de la wallet no los alcance o exponga otro formato.
     let indexedTransactions = [];
     try {
-      indexedTransactions = await findV3TransactionsByHash(txHash, apiOptions);
+      indexedTransactions = await findV3TransactionsByHash(expectedHash, apiOptions);
     } catch {
       // La ruta v2 sigue siendo válida; un fallo del índice no se interpreta como pago.
     }
