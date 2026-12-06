@@ -12,7 +12,7 @@ try {
   db.exec(`
     CREATE TABLE players(id INTEGER PRIMARY KEY, mgr_balance_nano INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE mgr_ledger(id INTEGER PRIMARY KEY, player_id INTEGER, kind TEXT, seeds_delta INTEGER DEFAULT 0, mgr_delta_nano INTEGER NOT NULL, reference TEXT, created INTEGER, detail TEXT, tx_hash TEXT);
-    CREATE TABLE mgr_withdrawals(id TEXT PRIMARY KEY, player_id INTEGER, amount_nano INTEGER NOT NULL, wallet_address TEXT, status TEXT, created INTEGER, updated INTEGER);
+    CREATE TABLE mgr_withdrawals(id TEXT PRIMARY KEY, player_id INTEGER, amount REAL NOT NULL, amount_nano INTEGER NOT NULL, wallet_address TEXT, status TEXT, created INTEGER, updated INTEGER);
     CREATE TABLE mgr_daily_conversions(player_id INTEGER, day INTEGER, amount_nano INTEGER NOT NULL, PRIMARY KEY(player_id,day));
     CREATE TABLE mgr_meta_nano(key TEXT PRIMARY KEY, value TEXT NOT NULL);
     INSERT INTO players VALUES(1, 4000000);
