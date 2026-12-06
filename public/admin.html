@@ -125,6 +125,12 @@ async function cargarBackups(){
     else if(state.status==="failed")healthEl.innerHTML="<b class=bad>⚠ Falló la última comprobación R2</b> · "+esc(state.error||"Error")+
       " · "+esc(state.completedAt?fecha(Date.parse(state.completedAt)):"");
     else healthEl.textContent=state.status==="running"?"Comprobación de recuperación R2 en curso…":"Comprobación automática R2 pendiente; se ejecuta al iniciar y cada 24 horas.";
+    const sync=health.sync||{};
+    const syncText=sync.status==="success"?"✓ última sincronización R2 correcta · "+esc(sync.completedAt?fecha(Date.parse(sync.completedAt)):""):
+      sync.status==="failed"?"⚠ última sincronización R2 fallida · "+esc(sync.error||"Error")+
+      " · "+esc(sync.completedAt?fecha(Date.parse(sync.completedAt)):""):
+      "Sincronización R2 todavía sin resultado registrado";
+    healthEl.innerHTML+="<br>"+syncText;
    }catch{healthEl.textContent="No se pudo consultar el estado de recuperación R2."}
   }
   const ext=!j.external?.configured?"Cloudflare R2 pendiente de configurar · solo almacenamiento local":j.external?.catalog?.available?"Cloudflare R2 conectado · catálogo remoto: "+j.external.catalog.discovered+" copias":"Cloudflare R2 configurado, pero no se pudo consultar el catálogo remoto";
