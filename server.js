@@ -11,7 +11,7 @@ import { getOnchainMGRBalance } from "./mgr-onchain.js";
 import { verifyMGRTestnetWithdrawal, normalizeMGRTransactionHash } from "./mgr-withdrawal-verifier.js";
 import { auditMgrDatabase } from "./mgr-audit.js";
 import { createIncrementalBackup, listIncrementalBackups, materializeIncrementalBackup, verifyIncrementalBackup } from "./mgr-backups.js";
-import { r2Configuration, syncAllIncrementalBackupsToR2, hydrateIncrementalBackupFromR2, cacheRemoteIncrementalBackupManifests } from "./mgr-backups-r2.js";
+import { r2Configuration, syncAllIncrementalBackupsToR2, hydrateIncrementalBackupFromR2, cacheRemoteIncrementalBackupManifests, planRemoteIncrementalBackupRetention } from "./mgr-backups-r2.js";
 import { rehearseMgrMigration } from "./scripts/mgr-migration-dryrun.mjs";
 import {
   requireMgrNanoSchema, calculateMgrConversionNano, adjustPlayerMgrNano,
@@ -2674,6 +2674,17 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             try { trialDb?.close(); } catch {}
             try { fs.unlinkSync(sourcePath); } catch {}
             try { fs.unlinkSync(trialPath); } catch {}
+          }
+        }
+        // Vista previa de retención R2: consulta metadatos y nunca borra objetos.
+        if (req.method === "GET" && url.pathname === "/admin/db/backups/retention-preview") {
+          if (!r2Configuration().configured) return json(res, 503, { error: "Cloudflare R2 no está configurado" });
+          try {
+            const plan = await planRemoteIncrementalBackupRetention(process.env, { retentionDays: 30, maxBackups: 120 });
+            return json(res, 200, { ok: true, plan });
+          } catch (e) {
+            console.error("Vista previa de retención R2:", e.message);
+            return json(res, 502, { error: "No se pudo calcular la retención remota; no se modificó ningún objeto" });
           }
         }
         // Backups automáticos e incrementales por bloques SHA-256 deduplicados.
