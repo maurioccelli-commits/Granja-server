@@ -1,4 +1,4 @@
-name: Tests # validate isolated MGR migration rehearsal
+name: Tests # validate exact nano-MGR migration and isolated upload
 
 on:
   workflow_dispatch:
