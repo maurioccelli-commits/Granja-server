@@ -7,6 +7,15 @@ import { hydrateIncrementalBackupFromR2, listRemoteIncrementalBackupIds, r2Confi
 
 let running = false;
 let lastResult = { status: "not_run", ok: null, startedAt: null, completedAt: null };
+let lastSyncResult = { status: "not_run", ok: null, completedAt: null };
+
+export function recordR2SyncStatus(result) {
+  lastSyncResult = { ...result, completedAt: new Date().toISOString() };
+}
+
+export function getR2SyncStatus() {
+  return { ...lastSyncResult };
+}
 
 export function getR2RecoveryStatus() {
   return { ...lastResult, running };
