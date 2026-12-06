@@ -132,6 +132,8 @@ async function cargarBackups(){
       " · "+esc(sync.completedAt?fecha(Date.parse(sync.completedAt)):""):
       "Sincronización R2 todavía sin resultado registrado";
     healthEl.innerHTML+="<br>"+syncText;
+    const events=(health.history||[]).slice(0,6);
+    if(events.length)healthEl.innerHTML+="<br><small>Historial persistente: "+events.map(e=>esc(fecha(Date.parse(e.at)))+" · "+esc(e.type)+" · "+esc(e.status)+(e.error?" · "+esc(e.error):"")).join(" | ")+"</small>";
    }catch{healthEl.textContent="No se pudo consultar el estado de recuperación R2."}
   }
   const ext=!j.external?.configured?"Cloudflare R2 pendiente de configurar · solo almacenamiento local":j.external?.catalog?.available?"Cloudflare R2 conectado · catálogo remoto: "+j.external.catalog.discovered+" copias":"Cloudflare R2 configurado, pero no se pudo consultar el catálogo remoto";
