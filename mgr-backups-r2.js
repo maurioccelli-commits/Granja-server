@@ -144,12 +144,32 @@ export async function listRemoteIncrementalBackupIds(env = process.env) {
   return [...new Set(ids)].sort();
 }
 
-export async function restoreRemoteIncrementalBackupsToLocal(storeDir, env = process.env) {
+export async function cacheRemoteIncrementalBackupManifests(storeDir, env = process.env) {
   const ids = await listRemoteIncrementalBackupIds(env);
-  const restored = [], failed = [];
+  const dir = path.join(storeDir, "manifests");
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const cached = [], failed = [];
   for (const id of ids) {
-    try { await hydrateIncrementalBackupFromR2(storeDir, id, env); restored.push(id); }
-    catch (error) { failed.push({ id, error: error.message }); }
+    try {
+      const bytes = await get("manifests/" + id + ".json", env);
+      const manifest = JSON.parse(bytes.toString("utf8"));
+      if (manifest.version !== 1 || manifest.id !== id || !Array.isArray(manifest.chunks) ||
+          !Number.isSafeInteger(manifest.size) || manifest.size < 0 || !/^[a-f0-9]{64}$/.test(manifest.sha256)) {
+        throw new Error("Manifiesto remoto inválido");
+      }
+      for (const chunk of manifest.chunks) {
+        if (!/^[a-f0-9]{64}$/.test(chunk.hash) || !Number.isSafeInteger(chunk.size) || chunk.size < 0) {
+          throw new Error("Referencia de bloque inválida");
+        }
+      }
+      const target = path.join(dir, id + ".json");
+      if (!fs.existsSync(target)) {
+        const temp = target + ".tmp-" + crypto.randomUUID();
+        fs.writeFileSync(temp, bytes, { flag: "wx", mode: 0o600 });
+        fs.renameSync(temp, target);
+      }
+      cached.push(id);
+    } catch (error) { failed.push({ id, error: error.message }); }
   }
-  return { discovered: ids.length, restored: restored.length, failed };
+  return { discovered: ids.length, cached: cached.length, failed };
 }
