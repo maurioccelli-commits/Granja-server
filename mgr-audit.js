@@ -1,10 +1,24 @@
-import { parseMgrUnits, formatMgrUnits } from "./mgr-amounts.js";
+import { parseMgrUnits } from "./mgr-amounts.js";
+import { auditNanoMgrDatabase } from "./mgr-audit-nano.js";
 
 const hasTable = (db, name) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name);
 const countRows = (db, name) => hasTable(db, name) ? Number(db.prepare('SELECT COUNT(*) AS n FROM "' + name + '"').get().n) : 0;
 const decimalUnits = (value) => parseMgrUnits(String(value ?? "0"), { signed: true });
 
 export function auditMgrDatabase(db) {
+  if (Number(db.prepare("PRAGMA user_version").get().user_version) === 1) {
+    const integrity = db.prepare("PRAGMA integrity_check").get()?.integrity_check || "sin resultado";
+    const required = ["players", "mgr_ledger", "mgr_withdrawals", "mgr_daily_conversions", "mgr_meta"];
+    const report = {
+      readOnly: true, schemaVersion: 1, integrity,
+      tables: Object.fromEntries(required.map((name) => [name, countRows(db, name)])),
+      reconciliation: { playersChecked: 0, balanceMismatches: 0, dailyConversionMismatches: 0, conversionLedgerNano: "0", dailyConversionNano: "0", allocatedNano: "0", allocationMatches: false },
+      precisionReview: [], withdrawals: [], warnings: [], orphanLedgerRows: 0, safeToMigrate: false,
+    };
+    if (integrity !== "ok") { report.warnings.push("SQLite no supera integrity_check"); return report; }
+    if (required.some((name) => !hasTable(db, name))) { report.warnings.push("Faltan tablas contables requeridas"); return report; }
+    return auditNanoMgrDatabase(db, report);
+  }
   const integrity = db.prepare("PRAGMA integrity_check").get()?.integrity_check || "sin resultado";
   const required = ["players", "mgr_ledger", "mgr_withdrawals", "mgr_daily_conversions", "mgr_meta"];
   const missing = required.filter((name) => !hasTable(db, name));
