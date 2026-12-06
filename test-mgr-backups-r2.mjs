@@ -74,13 +74,13 @@ try {
   const second = createIncrementalBackup(db, dbPath, store);
   const all = await syncAllIncrementalBackupsToR2(store, env);
   assert.equal(all.backups, 2);
-  assert.ok(calls.some(call => call.method === "GET" && call.key === ""));
   assert.ok(objects.has("manifests/" + backup.id + ".json"));
   assert.ok(objects.has("manifests/" + second.id + ".json"));
   const recoveredStore = path.join(root, "recovered-backups");
   const catalog = await cacheRemoteIncrementalBackupManifests(recoveredStore, env);
   assert.equal(catalog.discovered, 2);
   assert.equal(catalog.cached, 2);
+  assert.ok(calls.some(call => call.method === "GET" && call.key === ""));
   const recovered = await hydrateIncrementalBackupFromR2(recoveredStore, backup.id, env);
   assert.equal(recovered.id, backup.id);
   const restoredPath = path.join(root, "restored.sqlite");
