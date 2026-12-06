@@ -66,16 +66,16 @@ function validateWithdrawalLedgerLegacy(db) {
       const request = match(w, "withdrawal_request", ref, -amount);
       if (ledger.some(r => r.kind === "withdrawal_paid" && String(r.reference ?? "") === ref)) add(w.id, "pending tiene asiento de pago");
       if (ledger.some(r => r.kind === "withdrawal_refund" && String(r.reference ?? "") === "refund_" + ref)) add(w.id, "pending tiene devolución");
-      if (request?.tx_hash) add(w.id, "pending conserva hash de pago");
+      if (w.tx_hash || request?.tx_hash) add(w.id, "pending conserva hash de pago");
     } else if (w.status === "paid") {
       const paid = match(w, "withdrawal_paid", ref, -amount);
       if (ledger.some(r => r.kind === "withdrawal_request" && String(r.reference ?? "") === ref)) add(w.id, "paid conserva asiento withdrawal_request");
       if (ledger.some(r => r.kind === "withdrawal_refund" && String(r.reference ?? "") === "refund_" + ref)) add(w.id, "paid tiene devolución");
       if (!w.tx_hash || !paid?.tx_hash || String(w.tx_hash) !== String(paid.tx_hash)) add(w.id, "hash de retiro y asiento pagado no coinciden");
     } else if (w.status === "rejected") {
-      match(w, "withdrawal_request", ref, -amount);
+      const request = match(w, "withdrawal_request", ref, -amount);
       match(w, "withdrawal_refund", "refund_" + ref, amount);
-      if (w.tx_hash) add(w.id, "rejected conserva hash de transacción");
+      if (w.tx_hash || request?.tx_hash) add(w.id, "rejected conserva hash de transacción");
       if (ledger.some(r => r.kind === "withdrawal_paid" && String(r.reference ?? "") === ref)) add(w.id, "rejected tiene asiento de pago");
     } else add(w.id, "estado de retiro desconocido: " + String(w.status));
   }
