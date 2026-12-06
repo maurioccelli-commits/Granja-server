@@ -68,6 +68,13 @@ function sameAddress(left, right) {
   catch { return false; }
 }
 
+// TON wallets and explorers may expose a transaction hash or a message hash.
+function transactionMatchesHash(tx, expectedHash) {
+  if (normalizeHash(tx?.transaction_id?.hash) === expectedHash) return true;
+  if (normalizeHash(tx?.in_msg?.hash) === expectedHash) return true;
+  return (tx?.out_msgs || []).some((message) => normalizeHash(message?.hash) === expectedHash);
+}
+
 const TRANSACTION_PAGE_SIZE = 100;
 const TRANSACTION_MAX_PAGES = 20;
 
@@ -170,7 +177,7 @@ export async function verifyMGRTestnetWithdrawal({
   const apiOptions = { fetchImpl, apiKey: process.env.TONCENTER_TESTNET_API_KEY };
   const ownerSearch = await findTransaction(
     treasuryOwner.toRawString(),
-    (tx) => normalizeHash(tx?.transaction_id?.hash) === expectedHash,
+    (tx) => transactionMatchesHash(tx, expectedHash),
     apiOptions,
   );
   const ownerTx = ownerSearch.transaction;
@@ -178,7 +185,7 @@ export async function verifyMGRTestnetWithdrawal({
   // También aceptamos el hash de la transacción interna de la Jetton wallet.
   let treasurySearch = await findTransaction(
     treasuryJettonWallet.toRawString(),
-    (tx) => normalizeHash(tx?.transaction_id?.hash) === expectedHash,
+    (tx) => transactionMatchesHash(tx, expectedHash),
     apiOptions,
   );
   let treasuryTx = treasurySearch.transaction;
@@ -208,7 +215,7 @@ export async function verifyMGRTestnetWithdrawal({
     // propietaria receptora, no el de su Jetton wallet.
     const recipientOwnerHashSearch = await findTransaction(
       recipient.toRawString(),
-      (tx) => normalizeHash(tx?.transaction_id?.hash) === expectedHash,
+      (tx) => transactionMatchesHash(tx, expectedHash),
       apiOptions,
     );
     if (recipientOwnerHashSearch.transaction) {
@@ -222,7 +229,7 @@ export async function verifyMGRTestnetWithdrawal({
     // un hash previo allí no puede pagar el retiro actual.
     const recipientHashSearch = await findTransaction(
       recipientJettonWallet.toRawString(),
-      (tx) => normalizeHash(tx?.transaction_id?.hash) === expectedHash,
+      (tx) => transactionMatchesHash(tx, expectedHash),
       apiOptions,
     );
     if (recipientHashSearch.transaction) {
