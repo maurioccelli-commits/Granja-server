@@ -87,9 +87,17 @@ async function getTransactionsPage(address, { fetchImpl, apiKey, cursor }) {
     },
     body: JSON.stringify(body),
   });
-  if (!response.ok) throw new Error("TON Center Testnet no respondió correctamente.");
-  const data = await response.json();
-  if (!data?.ok || !Array.isArray(data.result)) throw new Error(data?.error || "Respuesta inválida de TON Center.");
+  const responseText = await response.text();
+  if (!response.ok) {
+    const detail = String(responseText || "").replace(/\s+/g, " ").slice(0, 240);
+    throw new Error(`TON Center Testnet HTTP ${response.status}: ${detail || "sin detalle"}`);
+  }
+  let data;
+  try { data = JSON.parse(responseText); }
+  catch { throw new Error("TON Center Testnet devolvió JSON inválido."); }
+  if (!data?.ok || !Array.isArray(data.result)) {
+    throw new Error(String(data?.error || "Respuesta inválida de TON Center.").slice(0, 240));
+  }
   return data.result;
 }
 
