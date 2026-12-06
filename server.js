@@ -2757,6 +2757,23 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           if (body.status === "paid" && (typeof body.txHash !== "string" || body.txHash.length < 20 || body.txHash.length > 200)) {
             return json(res, 400, { error: "Hash de transacción inválido" });
           }
+          // Un retiro solo puede marcarse pagado si la transferencia exacta fue observada en TON Testnet.
+          if (body.status === "paid") {
+            const pending = db.prepare("SELECT amount,wallet_address FROM mgr_withdrawals WHERE id=? AND status='pending'").get(rid);
+            if (!pending) return json(res, 404, { error: "Solicitud pendiente no encontrada" });
+            try {
+              const verification = await verifyMGRTestnetWithdrawal({
+                txHash: body.txHash, recipientOwner: pending.wallet_address, amount: pending.amount
+              });
+              if (!verification.ok) return json(res, 409, {
+                error: "La transferencia no pudo verificarse en TON Testnet. El retiro sigue pendiente.",
+                verification
+              });
+            } catch (error) {
+              console.warn("[MGR Testnet] No se pudo verificar antes del cierre:", error?.message || error);
+              return json(res, 503, { error: "No se pudo consultar TON Testnet. El retiro sigue pendiente." });
+            }
+          }
           db.exec("BEGIN IMMEDIATE");
           try {
             const row = db.prepare("SELECT * FROM mgr_withdrawals WHERE id=? AND status='pending'").get(rid);
