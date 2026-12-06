@@ -20,7 +20,8 @@ export function normalizeMGRTransactionHash(value) {
 const normalizeHash = normalizeMGRTransactionHash;
 
 function bodyCell(message) {
-  const body = message?.msg_data?.body;
+  // TON Center v2 exposes msg_data.body; API v3 exposes message_content.body.
+  const body = message?.msg_data?.body || message?.message_content?.body;
   if (typeof body !== "string" || !body) return null;
   try {
     const cells = Cell.fromBoc(Buffer.from(body, "base64"));
