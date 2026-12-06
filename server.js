@@ -11,6 +11,7 @@ import { getOnchainMGRBalance } from "./mgr-onchain.js";
 import { verifyMGRTestnetWithdrawal, normalizeMGRTransactionHash } from "./mgr-withdrawal-verifier.js";
 import { auditMgrDatabase } from "./mgr-audit.js";
 import { createIncrementalBackup, listIncrementalBackups, materializeIncrementalBackup, verifyIncrementalBackup } from "./mgr-backups.js";
+import { r2Configuration, syncIncrementalBackupToR2, hydrateIncrementalBackupFromR2 } from "./mgr-backups-r2.js";
 import { rehearseMgrMigration } from "./scripts/mgr-migration-dryrun.mjs";
 import {
   requireMgrNanoSchema, calculateMgrConversionNano, adjustPlayerMgrNano,
@@ -2678,14 +2679,19 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         // Backups automáticos e incrementales por bloques SHA-256 deduplicados.
         if (req.method === "GET" && url.pathname === "/admin/db/backups") {
           return json(res, 200, { ok: true, strategy: "incremental-deduplicated", retentionDays: 30,
-            intervalHours: 6, backups: listIncrementalBackups(backupStorePath) });
+            intervalHours: 6, external: r2Configuration(), backups: listIncrementalBackups(backupStorePath) });
         }
         if (req.method === "POST" && url.pathname === "/admin/db/backups/create") {
           if (backupOperationRunning) return json(res, 409, { error: "Ya hay una operación de backup en curso" });
           backupOperationRunning = true;
           try {
             const result = createIncrementalBackup(db, CFG.dbPath, backupStorePath, { retentionDays: 30, maxBackups: 120 });
-            return json(res, 200, { ok: true, backup: result });
+            let external = { configured: false, synced: false };
+            if (r2Configuration().configured) {
+              try { external = { configured: true, synced: true, ...(await syncIncrementalBackupToR2(backupStorePath, result.id)) }; }
+              catch (e) { console.error("Backup R2:", e.message); external = { configured: true, synced: false, error: "No se pudo confirmar la copia externa; la copia local se conserva." }; }
+            }
+            return json(res, 200, { ok: true, backup: result, external });
           } catch (e) {
             console.error("Backup incremental:", e.message);
             return json(res, 500, { error: "No se pudo completar y guardar el backup incremental" });
@@ -2693,14 +2699,19 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         }
         if (req.method === "POST" && url.pathname === "/admin/db/backups/verify") {
           const body = await readBody(req);
-          try { return json(res, 200, verifyIncrementalBackup(backupStorePath, body.id)); }
-          catch (e) { return json(res, 400, { error: "La copia no superó la verificación: " + e.message }); }
+          try {
+            if (r2Configuration().configured) {
+              try { await hydrateIncrementalBackupFromR2(backupStorePath, body.id); } catch {}
+            }
+            return json(res, 200, verifyIncrementalBackup(backupStorePath, body.id));
+          } catch (e) { return json(res, 400, { error: "La copia no superó la verificación: " + e.message }); }
         }
         if (req.method === "GET" && url.pathname === "/admin/db/backups/download") {
           const id = url.searchParams.get("id");
           const temp = path.join(backupStorePath, ".download-" + crypto.randomUUID() + ".sqlite");
           const cleanup = () => { try { fs.unlinkSync(temp); } catch {} };
           try {
+            if (r2Configuration().configured) { try { await hydrateIncrementalBackupFromR2(backupStorePath, id); } catch {} }
             const manifest = materializeIncrementalBackup(backupStorePath, id, temp);
             const stat = fs.statSync(temp), stream = fs.createReadStream(temp);
             res.on("finish", cleanup); res.on("close", cleanup);
@@ -2719,6 +2730,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           if (fs.existsSync(pending)) return json(res, 409, { error: "Ya existe una restauración pendiente" });
           backupOperationRunning = true;
           try {
+            if (r2Configuration().configured) { try { await hydrateIncrementalBackupFromR2(backupStorePath, body.id); } catch {} }
             materializeIncrementalBackup(backupStorePath, body.id, temp);
             const check = new DatabaseSync(temp, { readOnly: true });
             try { validatePendingMgrRestore(check); } finally { check.close(); }
@@ -3214,15 +3226,19 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const db = openDb(), game = createGame(db);
   const backupTimer = setInterval(() => {
     try {
-      const result = createIncrementalBackup(db, CFG.dbPath, path.join(path.dirname(CFG.dbPath), "backups"), { retentionDays: 30, maxBackups: 120 });
+      const store = path.join(path.dirname(CFG.dbPath), "backups");
+      const result = createIncrementalBackup(db, CFG.dbPath, store, { retentionDays: 30, maxBackups: 120 });
       console.log("Backup incremental automático:", result.id, result.size, "bytes");
+      if (r2Configuration().configured) syncIncrementalBackupToR2(store, result.id).then(x => console.log("Backup externo R2 confirmado:", x.id)).catch(e => console.error("Backup externo R2 falló:", e.message));
     } catch (e) { console.error("Backup incremental automático falló:", e.message); }
   }, 6 * 60 * 60 * 1000);
   backupTimer.unref?.();
   const initialBackupTimer = setTimeout(() => {
     try {
-      const result = createIncrementalBackup(db, CFG.dbPath, path.join(path.dirname(CFG.dbPath), "backups"), { retentionDays: 30, maxBackups: 120 });
+      const store = path.join(path.dirname(CFG.dbPath), "backups");
+      const result = createIncrementalBackup(db, CFG.dbPath, store, { retentionDays: 30, maxBackups: 120 });
       console.log("Backup inicial automático:", result.id, result.size, "bytes");
+      if (r2Configuration().configured) syncIncrementalBackupToR2(store, result.id).then(x => console.log("Backup externo R2 confirmado:", x.id)).catch(e => console.error("Backup externo R2 falló:", e.message));
     } catch (e) { console.error("Backup inicial automático falló:", e.message); }
   }, 30_000);
   initialBackupTimer.unref?.();
