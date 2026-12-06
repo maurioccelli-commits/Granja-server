@@ -510,7 +510,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   // Cada semilla stakeada rinde rate por hora, en semillas de su misma planta. La ganancia queda pendiente (earned) hasta cobrarla o retirar
   const accrue = (p) => {
     const h = Math.max(0, now() - p.stake_t) / HOUR;
-    for (let c = 0; c < N; c++) if (p.stakes[c] > 0) { const reward = p.stakes[c] * CROPS[c].rate * h; const capital = pool(p, "stake", p.stakes)[c]; const eligible = reward * capital.eligible / p.stakes[c]; addSeedProvenance(pool(p, "earned", p.earned), c, eligible, "eligible"); addSeedProvenance(pool(p, "earned", p.earned), c, reward - eligible, "excluded"); p.earned[c] += reward; }
+    for (let c = 0; c < N; c++) if (p.stakes[c] > 0) { const reward = p.stakes[c] * CROPS[c].rate * h; const capital = pool(p, "stake", p.stakes)[c]; const eligible = reward * capital.eligible / p.stakes[c]; const earnedPool = pool(p, "earned", p.earned); addSeedProvenance(earnedPool, c, eligible, "eligible"); addSeedProvenance(earnedPool, c, reward - eligible, "excluded"); p.earned[c] += reward; }
     p.stake_t = now();
     stepPlots(p);
     // animales: cada uno tiene su propio estado (enfermedad, producción doble). Producen solo con comida Y agua.
@@ -1271,7 +1271,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (!cropDesbloqueado(p,c)) fail(`Desbloqueás ${cr.name} al alcanzar el nivel ${Math.max(1,c)}`);
       if (!Number.isInteger(qty) || qty < 1) fail("Cantidad inválida");
       if (p.seeds[c] < qty - 1e-9) fail(`No tenés ${qty} semilla${qty > 1 ? "s" : ""} de ${cr.name}`);
-      const lot = takeSeeds(p, c, qty); addSeedProvenance(pool(p, "stake", p.stakes), c, lot.eligible, "eligible"); addSeedProvenance(pool(p, "stake", p.stakes), c, lot.excluded, "excluded"); p.stakes[c] += qty; track(p, "stakear");
+      const lot = takeSeeds(p, c, qty); const stakePool = pool(p, "stake", p.stakes); addSeedProvenance(stakePool, c, lot.eligible, "eligible"); addSeedProvenance(stakePool, c, lot.excluded, "excluded"); p.stakes[c] += qty; track(p, "stakear");
     }),
     // Retirar el capital: siempre disponible. Devuelve solo las semillas stakeadas; la ganancia pendiente queda guardada
     // (no crece más al no haber capital) y se cobra cuando termine el enfriamiento de esa planta
