@@ -112,6 +112,51 @@ try {
     t += 24 * 3600e3;
     assert.equal(guardGame.convertirMgr(701, "MGR daily limit", { crop: 0, qty: 1000 }), 1, "el límite se reinicia al día siguiente de Argentina");
 
+    // Un nano-MGR adicional no debe atravesar el límite diario exacto.
+    const savedValue = CFG.mgrValuePerToken, savedMin = CFG.mgrMinConvert;
+    try {
+      const nanoGame = createGame(dbGuard, () => t);
+      nanoGame.estado(705, "MGR nano daily cap");
+      nanoGame.adminDar(705, { crop: 0, qty: 2, nota: "nano daily cap fixture" });
+      CFG.mgrDailyLimit = 1;
+      CFG.mgrValuePerToken = 120;
+      CFG.mgrMinConvert = 1;
+      assert.equal(nanoGame.convertirMgr(705, "MGR nano daily cap", { crop: 0, qty: 1 }), 1);
+      CFG.mgrValuePerToken = 120000000000;
+      CFG.mgrMinConvert = 0.000000001;
+      assert.throws(() => nanoGame.convertirMgr(705, "MGR nano daily cap", { crop: 0, qty: 1 }), /Límite diario/,
+        "el límite diario rechaza incluso un nano-MGR adicional");
+      assert.equal(nanoGame.estado(705).seeds[0], 1, "la conversión excedente no consume semillas");
+    } finally {
+      CFG.mgrValuePerToken = savedValue;
+      CFG.mgrMinConvert = savedMin;
+    }
+
+    // El tope global también debe bloquear el nano-MGR que excede el suministro.
+    const savedMax = CFG.mgrMaxSupply, savedDaily = CFG.mgrDailyLimit;
+    const supplyDb = openDb(":memory:");
+    try {
+      const supplyGame = createGame(supplyDb, () => t);
+      supplyGame.estado(706, "MGR nano supply cap");
+      supplyGame.adminDar(706, { crop: 0, qty: 2, nota: "nano supply cap fixture" });
+      CFG.mgrMaxSupply = 1;
+      CFG.mgrDailyLimit = 2;
+      CFG.mgrValuePerToken = 120;
+      CFG.mgrMinConvert = 1;
+      assert.equal(supplyGame.convertirMgr(706, "MGR nano supply cap", { crop: 0, qty: 1 }), 1);
+      CFG.mgrValuePerToken = 120000000000;
+      CFG.mgrMinConvert = 0.000000001;
+      assert.throws(() => supplyGame.convertirMgr(706, "MGR nano supply cap", { crop: 0, qty: 1 }), /suministro máximo/,
+        "el suministro global rechaza incluso un nano-MGR adicional");
+      assert.equal(supplyGame.estado(706).seeds[0], 1, "la conversión excedente no consume semillas");
+    } finally {
+      supplyDb.close();
+      CFG.mgrMaxSupply = savedMax;
+      CFG.mgrDailyLimit = savedDaily;
+      CFG.mgrValuePerToken = savedValue;
+      CFG.mgrMinConvert = savedMin;
+    }
+
     guardGame.estado(702, "MGR purchased seeds");
     guardGame.adminDar(702, { harv: 1000000, nota: "fund seed purchase test" });
     guardGame.comprarSemilla(702, "MGR purchased seeds", { crop: 0, qty: 1000 });
