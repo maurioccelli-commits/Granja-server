@@ -1,0 +1,101 @@
+import { SQLITE_INT64_MAX, SQLITE_INT64_MIN, formatMgrUnits } from "./mgr-amounts.js";
+
+const hasTable = (db, name) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name);
+const countRows = (db, name) => Number(db.prepare('SELECT COUNT(*) AS n FROM "' + name + '"').get().n);
+const asNano = (value, label, { signed = true, positive = false } = {}) => {
+  if (typeof value !== "bigint") throw new Error(label + " no está almacenado como INTEGER");
+  if (value < SQLITE_INT64_MIN || value > SQLITE_INT64_MAX) throw new Error(label + " fuera de int64");
+  if (!signed && value < 0n) throw new Error(label + " negativo");
+  if (positive && value <= 0n) throw new Error(label + " no positivo");
+  return value;
+};
+const sumBig = (db, sql, ...args) => {
+  const stmt = db.prepare(sql);
+  stmt.setReadBigInts(true);
+  const row = stmt.get(...args);
+  return row.total === null ? 0n : asNano(row.total, "SUM nano-MGR");
+};
+
+export function auditNanoMgrDatabase(db, report) {
+  const requiredColumns = {
+    players: ["mgr_balance_nano"],
+    mgr_ledger: ["mgr_delta_nano"],
+    mgr_withdrawals: ["amount_nano"],
+    mgr_daily_conversions: ["amount_nano"],
+  };
+  for (const [table, columns] of Object.entries(requiredColumns)) {
+    if (!hasTable(db, table)) { report.warnings.push("Falta tabla " + table); return report; }
+    const actual = new Set(db.prepare('PRAGMA table_info("' + table + '")').all().map((r) => r.name));
+    for (const col of columns) if (!actual.has(col)) report.warnings.push("Falta columna " + table + "." + col);
+  }
+  if (!hasTable(db, "mgr_meta_nano")) report.warnings.push("Falta tabla mgr_meta_nano");
+  if (report.warnings.length) return report;
+
+  report.schemaVersion = 1;
+  report.tables.mgr_meta_nano = countRows(db, "mgr_meta_nano");
+  const playersStmt = db.prepare("SELECT id, mgr_balance_nano AS amount FROM players ORDER BY id");
+  playersStmt.setReadBigInts(true);
+  const ledgerStmt = db.prepare("SELECT player_id, SUM(mgr_delta_nano) AS amount FROM mgr_ledger GROUP BY player_id");
+  ledgerStmt.setReadBigInts(true);
+  const ledgerByPlayer = new Map(ledgerStmt.all().map((r) => [Number(r.player_id), asNano(r.amount, "saldo ledger")]));
+  for (const row of playersStmt.all()) {
+    report.reconciliation.playersChecked++;
+    const balance = asNano(row.amount, "saldo jugador", { signed: false });
+    if (balance !== (ledgerByPlayer.get(Number(row.id)) ?? 0n)) report.reconciliation.balanceMismatches++;
+  }
+  report.orphanLedgerRows = Number(db.prepare("SELECT COUNT(*) AS n FROM mgr_ledger l LEFT JOIN players p ON p.id=l.player_id WHERE p.id IS NULL").get().n);
+  if (report.orphanLedgerRows) report.warnings.push("Hay asientos contables sin jugador asociado");
+
+  const convStmt = db.prepare("SELECT player_id, SUM(mgr_delta_nano) AS amount FROM mgr_ledger WHERE kind='convert' GROUP BY player_id");
+  convStmt.setReadBigInts(true);
+  const dailyStmt = db.prepare("SELECT player_id, SUM(amount_nano) AS amount FROM mgr_daily_conversions GROUP BY player_id");
+  dailyStmt.setReadBigInts(true);
+  const convMap = new Map(convStmt.all().map((r) => [Number(r.player_id), asNano(r.amount, "conversiones ledger", { signed: false })]));
+  const dailyMap = new Map(dailyStmt.all().map((r) => [Number(r.player_id), asNano(r.amount, "conversiones diarias", { signed: false })]));
+  for (const id of new Set([...convMap.keys(), ...dailyMap.keys()])) {
+    if ((convMap.get(id) ?? 0n) !== (dailyMap.get(id) ?? 0n)) report.reconciliation.dailyConversionMismatches++;
+  }
+  const conversionTotal = sumBig(db, "SELECT SUM(mgr_delta_nano) AS total FROM mgr_ledger WHERE kind='convert'");
+  const dailyTotal = sumBig(db, "SELECT SUM(amount_nano) AS total FROM mgr_daily_conversions");
+  const meta = db.prepare("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'").get();
+  if (!meta || !/^(0|[1-9]\\d*)$/.test(String(meta.value))) {
+    report.warnings.push("allocated_total nano-MGR falta o no es decimal canónico");
+    return report;
+  }
+  const allocated = BigInt(meta.value);
+  if (allocated > SQLITE_INT64_MAX) report.warnings.push("allocated_total excede int64");
+  report.reconciliation.conversionLedgerNano = conversionTotal.toString();
+  report.reconciliation.dailyConversionNano = dailyTotal.toString();
+  report.reconciliation.allocatedNano = allocated.toString();
+  report.reconciliation.allocationMatches = conversionTotal === allocated;
+  if (report.reconciliation.balanceMismatches) report.warnings.push("Hay saldos de jugadores que no concilian con su libro contable");
+  if (report.reconciliation.dailyConversionMismatches) report.warnings.push("Las conversiones diarias no concilian con los asientos convert por jugador");
+  if (!report.reconciliation.allocationMatches) report.warnings.push("Las conversiones no concilian con allocated_total");
+
+  const wdStmt = db.prepare("SELECT status, COUNT(*) AS count, SUM(amount_nano) AS amount FROM mgr_withdrawals GROUP BY status ORDER BY status");
+  wdStmt.setReadBigInts(true);
+  report.withdrawals = wdStmt.all().map((r) => ({
+    status: String(r.status), count: Number(r.count),
+    amount: formatMgrUnits(asNano(r.amount ?? 0n, "importe de retiros", { signed: false })),
+  }));
+  const invalid = [
+    ["players", "mgr_balance_nano", "nonnegative"],
+    ["mgr_ledger", "mgr_delta_nano", "signed"],
+    ["mgr_withdrawals", "amount_nano", "positive"],
+    ["mgr_daily_conversions", "amount_nano", "nonnegative"],
+  ];
+  for (const [table, col, rule] of invalid) {
+    const rows = db.prepare('SELECT "' + col + '" AS amount FROM "' + table + '"').all();
+    let bad = 0;
+    for (const row of rows) {
+      try { asNano(row.amount, table + "." + col, { signed: rule === "signed", positive: rule === "positive" }); }
+      catch { bad++; }
+    }
+    report.precisionReview.push({ table, column: col, rowsChecked: rows.length, offNanoGrid: 0, invalidRows: bad });
+    if (bad) report.warnings.push("Hay importes nano inválidos en " + table + "." + col);
+  }
+  report.precisionReview.push({ table: "mgr_meta_nano", column: "allocated_total", rowsChecked: 1, offNanoGrid: 0, invalidRows: 0 });
+  report.warnings.push("Auditoría exacta de esquema nano versión 1; el resultado no autoriza por sí solo ninguna operación de migración.");
+  report.safeToMigrate = false;
+  return report;
+}
