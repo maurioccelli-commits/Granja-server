@@ -2926,11 +2926,16 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           }
           db.exec("BEGIN IMMEDIATE");
           try {
+            const nanoSchema = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
             const row = db.prepare("SELECT * FROM mgr_withdrawals WHERE id=? AND status='pending'").get(rid);
             if (!row) {
               db.exec("ROLLBACK");
               return json(res, 404, { error: "Solicitud pendiente no encontrada" });
             }
+            const withdrawalAmount = nanoSchema
+              ? getWithdrawalMgrNano(db, rid)
+              : parseMgrUnits(String(row.amount)); 
+            const withdrawalAmountText = formatMgrUnits(withdrawalAmount);
             if (body.status === "paid") {
               const duplicate = db.prepare("SELECT id,tx_hash FROM mgr_withdrawals WHERE status='paid' AND tx_hash IS NOT NULL").all()
                 .some((item) => normalizeMGRTransactionHash(item.tx_hash) === normalizedTxHash);
@@ -2954,16 +2959,21 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
                 return json(res, 409, { error: "El asiento contable del retiro no existe o no es único; no se cerró la solicitud." });
               }
             } else {
-              const refunded = db.prepare("UPDATE players SET mgr_balance=mgr_balance+? WHERE id=?").run(row.amount, row.player_id).changes;
-              if (refunded !== 1) {
-                db.exec("ROLLBACK");
-                return json(res, 409, { error: "No se pudo localizar la cuenta para devolver el saldo; el retiro sigue pendiente." });
+              if (nanoSchema) {
+                adjustPlayerMgrNano(db, row.player_id, withdrawalAmount);
+                appendMgrLedgerNano(db, { playerId: row.player_id, kind: "withdrawal_refund", delta: withdrawalAmount, reference: `refund_${rid}`, created: updated });
+              } else {
+                const refunded = db.prepare("UPDATE players SET mgr_balance=mgr_balance+? WHERE id=?").run(row.amount, row.player_id).changes;
+                if (refunded !== 1) {
+                  db.exec("ROLLBACK");
+                  return json(res, 409, { error: "No se pudo localizar la cuenta para devolver el saldo; el retiro sigue pendiente." });
+                }
+                db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_refund',?,?,?)").run(row.player_id, row.amount, `refund_${rid}`, updated);
               }
-              db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_refund',?,?,?)").run(row.player_id, row.amount, `refund_${rid}`, updated);
             }
             db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)")
               .run(updated, body.status === "paid" ? "MGR retiro pagado" : "MGR retiro rechazado y reembolsado",
-                row.player_id, `${rid} · ${row.amount} MGR · wallet ${row.wallet_address}${body.txHash ? " · tx " + normalizedTxHash : ""} · acción realizada por administrador autenticado`);
+                row.player_id, `${rid} · ${withdrawalAmountText} MGR · wallet ${row.wallet_address}${body.txHash ? " · tx " + normalizedTxHash : ""} · acción realizada por administrador autenticado`);
             db.exec("COMMIT");
           } catch (e) { db.exec("ROLLBACK"); throw e; }
           return json(res, 200, { ok: true, id: rid, status: body.status });
