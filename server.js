@@ -11,6 +11,11 @@ import { getOnchainMGRBalance } from "./mgr-onchain.js";
 import { verifyMGRTestnetWithdrawal, normalizeMGRTransactionHash } from "./mgr-withdrawal-verifier.js";
 import { auditMgrDatabase } from "./mgr-audit.js";
 import { rehearseMgrMigration } from "./scripts/mgr-migration-dryrun.mjs";
+import {
+  requireMgrNanoSchema, calculateMgrConversionNano, adjustPlayerMgrNano,
+  adjustAllocatedMgrNano, addDailyConvertedMgrNano, appendMgrLedgerNano,
+} from "./mgr-accounting.js";
+import { parseMgrUnits, formatMgrUnits } from "./mgr-amounts.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -1726,31 +1731,57 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         if (!Number.isSafeInteger(qty) || qty < 1) fail("Cantidad inválida");
         const eligibleSeeds = Math.max(0, p.seeds[c] - mgrLocks(p).stock[c]);
         if (eligibleSeeds < qty - 1e-9) fail("No tenés suficientes semillas elegibles para MGR; las semillas compradas no se pueden convertir");
-        mgr = Math.round(qty * cr.reward / CFG.mgrValuePerToken * 1e9) / 1e9;
-        if (mgr < CFG.mgrMinConvert - 1e-12) {
-          const min = Math.ceil(CFG.mgrMinConvert * CFG.mgrValuePerToken / cr.reward);
-          fail(`Mínimo ${CFG.mgrMinConvert} MGR: necesitás al menos ${min} semillas de ${cr.name}`);
-        }
         const day = dayOf(now());
-        const daily = db.prepare("SELECT amount FROM mgr_daily_conversions WHERE player_id=? AND day=?").get(id, day)?.amount || 0;
-        // Los límites diario y global se comparan en nano-MGR enteros; no se permite sobrepasarlos por una tolerancia flotante.
-        const mgrUnits = BigInt(mgr.toFixed(9).replace(".", ""));
-        const dailyUnits = BigInt(Number(daily).toFixed(9).replace(".", ""));
-        const dailyLimitUnits = BigInt(Number(CFG.mgrDailyLimit).toFixed(9).replace(".", ""));
-        if (dailyUnits + mgrUnits > dailyLimitUnits) {
-          const remaining = Math.max(0, CFG.mgrDailyLimit - daily);
-          fail("Límite diario de conversión: " + CFG.mgrDailyLimit + " MGR. Te quedan " + remaining.toFixed(9) + " MGR hoy");
+        const schemaVersion = Number(db.prepare("PRAGMA user_version").get().user_version);
+        if (schemaVersion === 1) {
+          requireMgrNanoSchema(db);
+          const mgrUnits = calculateMgrConversionNano({ qty, reward: cr.reward, valuePerToken: CFG.mgrValuePerToken });
+          const minimumUnits = parseMgrUnits(String(CFG.mgrMinConvert));
+          if (mgrUnits < minimumUnits) {
+            const numerator = minimumUnits * BigInt(CFG.mgrValuePerToken);
+            const denominator = BigInt(cr.reward) * 1_000_000_000n;
+            const minSeeds = Number((numerator + denominator - 1n) / denominator);
+            fail(`Mínimo ${CFG.mgrMinConvert} MGR: necesitás al menos ${minSeeds} semillas de ${cr.name}`);
+          }
+          const dailyLimitUnits = parseMgrUnits(String(CFG.mgrDailyLimit));
+          const maxSupplyUnits = parseMgrUnits(String(CFG.mgrMaxSupply));
+          const dailyNext = addDailyConvertedMgrNano(db, id, day, mgrUnits, { limit: dailyLimitUnits });
+          adjustAllocatedMgrNano(db, mgrUnits, { max: maxSupplyUnits });
+          adjustPlayerMgrNano(db, id, mgrUnits);
+          const reference = `conv_${id}_${crypto.randomUUID()}`;
+          appendMgrLedgerNano(db, {
+            playerId: id, kind: "convert", delta: mgrUnits, seedsDelta: -qty,
+            reference, created: now(), detail: `${qty} × ${cr.name}`,
+          });
+          p.seeds[c] = Math.max(0, p.seeds[c] - qty);
+          mgr = Number(formatMgrUnits(mgrUnits));
+          if (dailyNext > dailyLimitUnits) fail("Se excedió el límite diario de conversión MGR");
+        } else {
+          // Compatibilidad temporal: las bases sin migrar continúan usando el esquema histórico.
+          mgr = Math.round(qty * cr.reward / CFG.mgrValuePerToken * 1e9) / 1e9;
+          if (mgr < CFG.mgrMinConvert - 1e-12) {
+            const min = Math.ceil(CFG.mgrMinConvert * CFG.mgrValuePerToken / cr.reward);
+            fail(`Mínimo ${CFG.mgrMinConvert} MGR: necesitás al menos ${min} semillas de ${cr.name}`);
+          }
+          const daily = db.prepare("SELECT amount FROM mgr_daily_conversions WHERE player_id=? AND day=?").get(id, day)?.amount || 0;
+          const mgrUnits = BigInt(mgr.toFixed(9).replace(".", ""));
+          const dailyUnits = BigInt(Number(daily).toFixed(9).replace(".", ""));
+          const dailyLimitUnits = BigInt(Number(CFG.mgrDailyLimit).toFixed(9).replace(".", ""));
+          if (dailyUnits + mgrUnits > dailyLimitUnits) {
+            const remaining = Math.max(0, CFG.mgrDailyLimit - daily);
+            fail("Límite diario de conversión: " + CFG.mgrDailyLimit + " MGR. Te quedan " + remaining.toFixed(9) + " MGR hoy");
+          }
+          const allocated = db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0;
+          const allocatedUnits = BigInt(Number(allocated).toFixed(9).replace(".", ""));
+          const maxSupplyUnits = BigInt(Number(CFG.mgrMaxSupply).toFixed(9).replace(".", ""));
+          if (allocatedUnits + mgrUnits > maxSupplyUnits) fail("Se alcanzó el suministro máximo de MGR");
+          p.seeds[c] = Math.max(0, p.seeds[c] - qty);
+          db.prepare("UPDATE players SET mgr_balance=mgr_balance+? WHERE id=?").run(mgr, id);
+          db.prepare("UPDATE mgr_meta SET value=value+? WHERE key='allocated_total'").run(mgr);
+          db.prepare("INSERT INTO mgr_daily_conversions(player_id,day,amount) VALUES(?,?,?) ON CONFLICT(player_id,day) DO UPDATE SET amount=amount+excluded.amount").run(id, day, mgr);
+          db.prepare("INSERT INTO mgr_ledger(player_id,kind,seeds_delta,mgr_delta,reference,created,detail) VALUES(?,'convert',?,?,?,?,?)")
+            .run(id, -qty, mgr, `conv_${id}_${crypto.randomUUID()}`, now(), `${qty} × ${cr.name}`);
         }
-        const allocated = db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0;
-        const allocatedUnits = BigInt(Number(allocated).toFixed(9).replace(".", ""));
-        const maxSupplyUnits = BigInt(Number(CFG.mgrMaxSupply).toFixed(9).replace(".", ""));
-        if (allocatedUnits + mgrUnits > maxSupplyUnits) fail("Se alcanzó el suministro máximo de MGR");
-        p.seeds[c] = Math.max(0, p.seeds[c] - qty);
-        db.prepare("UPDATE players SET mgr_balance=mgr_balance+? WHERE id=?").run(mgr, id);
-        db.prepare("UPDATE mgr_meta SET value=value+? WHERE key='allocated_total'").run(mgr);
-        db.prepare("INSERT INTO mgr_daily_conversions(player_id,day,amount) VALUES(?,?,?) ON CONFLICT(player_id,day) DO UPDATE SET amount=amount+excluded.amount").run(id, day, mgr);
-        db.prepare("INSERT INTO mgr_ledger(player_id,kind,seeds_delta,mgr_delta,reference,created,detail) VALUES(?,'convert',?,?,?,?,?)")
-          .run(id, -qty, mgr, `conv_${id}_${crypto.randomUUID()}`, now(), `${qty} × ${cr.name}`);
       });
       return mgr;
     },
