@@ -173,10 +173,9 @@ export async function verifyMGRTestnetWithdrawal({
     !tx.in_msg?.bounced &&
     readInternalTransfer(tx.in_msg)?.amount === expectedUnits &&
     readInternalTransfer(tx.in_msg)?.from?.equals(treasuryOwner) &&
-    tx.description?.aborted !== true &&
-    tx.description?.compute_ph?.success !== false &&
-    tx.description?.action?.success !== false &&
-    tx.description?.action_ph?.success !== false
+    tx.description?.aborted === false &&
+    tx.description?.compute_ph?.success === true &&
+    tx.description?.action?.success === true
   );
   if (!inbound) return { ok: false, status: "recipient_not_confirmed" };
 
