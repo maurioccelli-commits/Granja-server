@@ -43,7 +43,7 @@ function fixture({ mismatch = false } = {}) {
     assert.equal(db.prepare("SELECT mgr_delta_nano FROM mgr_ledger WHERE id=2").get().mgr_delta_nano, 500000000);
     const largeBalance = db.prepare("SELECT mgr_balance_nano FROM players WHERE id=9");
     largeBalance.setReadBigInts(true);
-    assert.equal(largeBalance.get().mgr_balance_nano, 4000000000000000n, "1.000.000.000 MGR debe conservarse como 10^18 nano-MGR exactos");
+    assert.equal(largeBalance.get().mgr_balance_nano, 4000000000000000n, "4.000.000 MGR debe conservarse como nano-MGR exactos dentro del límite seguro de REAL");
     assert.equal(db.prepare("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'").get().value, "4000001750000000");
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM mgr_meta_nano").get().n, 1, "los flags de mgr_meta no se convierten a nano-MGR");
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM mgr_withdrawals").get().n, 3);
