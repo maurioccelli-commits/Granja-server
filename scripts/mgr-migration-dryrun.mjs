@@ -156,14 +156,13 @@ export function rehearseMgrMigration(db) {
       for (const row of rows) assertEqual(BigInt(row.nano), toNano(row.legacy, { signed }), `Backfill no coincide en ${table}`);
     }
     const playerNano = allBigInts(db, "SELECT id, mgr_balance_nano AS n FROM players");
-    const ledgerNanoRows = allBigInts(db, "SELECT player_id, mgr_delta_nano FROM mgr_ledger ORDER BY id");
+    const ledgerNanoRows = allBigInts(db, "SELECT player_id, kind, mgr_delta_nano FROM mgr_ledger ORDER BY id");
     const ledgerMap = new Map(), convertMapNano = new Map();
     let convertTotalNano = 0n;
     for (const row of ledgerNanoRows) {
       const playerId = Number(row.player_id), delta = BigInt(row.mgr_delta_nano);
       ledgerMap.set(playerId, (ledgerMap.get(playerId) || 0n) + delta);
-      const kind = db.prepare("SELECT kind FROM mgr_ledger WHERE rowid=?").get(Number(row.rowid));
-      if (kind?.kind === "convert") {
+      if (row.kind === "convert") {
         convertMapNano.set(playerId, (convertMapNano.get(playerId) || 0n) + delta);
         convertTotalNano += delta;
       }
