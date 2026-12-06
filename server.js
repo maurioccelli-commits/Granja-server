@@ -2822,9 +2822,17 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
               return json(res, 404, { error: "Solicitud pendiente no encontrada" });
             }
             if (body.status === "paid") {
-              db.prepare("UPDATE mgr_ledger SET kind='withdrawal_paid',tx_hash=? WHERE reference=?").run(normalizedTxHash, rid);
+              const ledgerChanged = db.prepare("UPDATE mgr_ledger SET kind='withdrawal_paid',tx_hash=? WHERE reference=? AND kind='withdrawal_request'").run(normalizedTxHash, rid).changes;
+              if (ledgerChanged !== 1) {
+                db.exec("ROLLBACK");
+                return json(res, 409, { error: "El asiento contable del retiro no existe o no es único; no se cerró la solicitud." });
+              }
             } else {
-              db.prepare("UPDATE players SET mgr_balance=mgr_balance+? WHERE id=?").run(row.amount, row.player_id);
+              const refunded = db.prepare("UPDATE players SET mgr_balance=mgr_balance+? WHERE id=?").run(row.amount, row.player_id).changes;
+              if (refunded !== 1) {
+                db.exec("ROLLBACK");
+                return json(res, 409, { error: "No se pudo localizar la cuenta para devolver el saldo; el retiro sigue pendiente." });
+              }
               db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_refund',?,?,?)").run(row.player_id, row.amount, `refund_${rid}`, updated);
             }
             db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)")
