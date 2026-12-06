@@ -58,7 +58,7 @@ test("mercado: una venta parcial transfiere cada procedencia sin mezclarla", () 
   assert.deepEqual(soldLot, { eligible: 0, excluded: 3 });
   addSeedProvenanceLot(buyer, 0, soldLot);
   assert.deepEqual(buyer[0], { eligible: 0, excluded: 3 });
-  assert.deepEqual(listedLot, { eligible: 0, excluded: 8 });
+  assert.deepEqual(listedLot, { eligible: 0, excluded: 5 });
   assert.deepEqual(seller[0], { eligible: 7, excluded: 5 });
 });
 
