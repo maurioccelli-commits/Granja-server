@@ -90,4 +90,13 @@ function fixture({ mismatch = false } = {}) {
     assert.equal(db.prepare("PRAGMA user_version").get().user_version, 0);
   } finally { db.close(); }
 }
-console.log("OK: ensayo MGR con conciliación individual pending/paid/rejected, detección de ledger inconsistente y rollback transaccional.");
+{
+  const db = fixture();
+  try {
+    db.prepare("UPDATE players SET mgr_balance=5000000 WHERE id=9").run();
+    assert.throws(() => rehearseMgrMigration(db), /límite seguro de migración/);
+    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 0);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM pragma_table_info('players') WHERE name='mgr_balance_nano'").get().n, 0);
+  } finally { db.close(); }
+}
+console.log("OK: ensayo MGR, conciliación individual, rollback y bloqueo de REAL sin resolución nano demostrable.");
