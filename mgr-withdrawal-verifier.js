@@ -68,11 +68,18 @@ function sameAddress(left, right) {
   catch { return false; }
 }
 
-async function getTransactions(address, { fetchImpl, apiKey }) {
+const TRANSACTION_PAGE_SIZE = 100;
+const TRANSACTION_MAX_PAGES = 20;
+
+async function getTransactionsPage(address, { fetchImpl, apiKey, cursor }) {
   const url = new URL(TESTNET_API + "/getTransactions");
   url.searchParams.set("address", address);
-  url.searchParams.set("limit", "100");
+  url.searchParams.set("limit", String(TRANSACTION_PAGE_SIZE));
   url.searchParams.set("archival", "true");
+  if (cursor?.lt && cursor?.hash) {
+    url.searchParams.set("lt", cursor.lt);
+    url.searchParams.set("hash", cursor.hash);
+  }
   const response = await fetchImpl(url, {
     headers: apiKey ? { "X-API-Key": apiKey } : {},
   });
@@ -80,6 +87,30 @@ async function getTransactions(address, { fetchImpl, apiKey }) {
   const data = await response.json();
   if (!data?.ok || !Array.isArray(data.result)) throw new Error(data?.error || "Respuesta inválida de TON Center.");
   return data.result;
+}
+
+// Busca por páginas antiguas usando el par lt/hash de la transacción más vieja.
+// El límite evita consultas ilimitadas y protege el endpoint administrativo.
+async function findTransaction(address, predicate, { fetchImpl, apiKey }) {
+  let cursor = null;
+  const seen = new Set();
+  for (let page = 0; page < TRANSACTION_MAX_PAGES; page += 1) {
+    const transactions = await getTransactionsPage(address, { fetchImpl, apiKey, cursor });
+    for (const tx of transactions) {
+      const hash = normalizeHash(tx?.transaction_id?.hash);
+      if (hash && !seen.has(hash)) {
+        seen.add(hash);
+        if (predicate(tx)) return { transaction: tx, limitReached: false };
+      }
+    }
+    if (transactions.length < TRANSACTION_PAGE_SIZE) return { transaction: null, limitReached: false };
+    const oldest = transactions[transactions.length - 1];
+    const lt = oldest?.transaction_id?.lt;
+    const hash = oldest?.transaction_id?.hash;
+    if (!lt || !hash || (cursor && normalizeHash(hash) === normalizeHash(cursor.hash))) return { transaction: null, limitReached: false };
+    cursor = { lt: String(lt), hash: String(hash) };
+  }
+  return { transaction: null, limitReached: true };
 }
 
 /**
@@ -124,20 +155,21 @@ export async function verifyMGRTestnetWithdrawal({
 
   // Gram Wallet suele mostrar el hash de la transacción de la wallet propietaria.
   // Primero localizamos esa operación y su mensaje hacia la Jetton wallet de tesorería.
-  const ownerTransactions = await getTransactions(treasuryOwner.toRawString(), {
-    fetchImpl, apiKey: process.env.TONCENTER_TESTNET_API_KEY,
-  });
-  const ownerTx = ownerTransactions.find((tx) =>
-    normalizeHash(tx?.transaction_id?.hash) === expectedHash
+  const apiOptions = { fetchImpl, apiKey: process.env.TONCENTER_TESTNET_API_KEY };
+  const ownerSearch = await findTransaction(
+    treasuryOwner.toRawString(),
+    (tx) => normalizeHash(tx?.transaction_id?.hash) === expectedHash,
+    apiOptions,
   );
+  const ownerTx = ownerSearch.transaction;
 
   // También aceptamos el hash de la transacción interna de la Jetton wallet.
-  const treasuryTransactions = await getTransactions(treasuryJettonWallet.toRawString(), {
-    fetchImpl, apiKey: process.env.TONCENTER_TESTNET_API_KEY,
-  });
-  let treasuryTx = treasuryTransactions.find((tx) =>
-    normalizeHash(tx?.transaction_id?.hash) === expectedHash
+  let treasurySearch = await findTransaction(
+    treasuryJettonWallet.toRawString(),
+    (tx) => normalizeHash(tx?.transaction_id?.hash) === expectedHash,
+    apiOptions,
   );
+  let treasuryTx = treasurySearch.transaction;
   let transferMessage = null;
   if (ownerTx) {
     transferMessage = (ownerTx.out_msgs || []).find((message) => {
@@ -148,9 +180,12 @@ export async function verifyMGRTestnetWithdrawal({
         decoded.amount === expectedUnits;
     }) || null;
     if (!transferMessage) return { ok: false, status: "transfer_mismatch" };
-    treasuryTx = treasuryTransactions.find((tx) =>
-      normalizeHash(tx?.in_msg?.hash) === normalizeHash(transferMessage.hash)
-    ) || null;
+    treasurySearch = await findTransaction(
+      treasuryJettonWallet.toRawString(),
+      (tx) => normalizeHash(tx?.in_msg?.hash) === normalizeHash(transferMessage.hash),
+      apiOptions,
+    );
+    treasuryTx = treasurySearch.transaction;
   }
   if (!treasuryTx) return { ok: false, status: "transaction_not_found" };
 
@@ -165,18 +200,19 @@ export async function verifyMGRTestnetWithdrawal({
   );
   if (!transfer) return { ok: false, status: "transfer_mismatch" };
 
-  const recipientTransactions = await getTransactions(recipientJettonWallet.toRawString(), {
-    fetchImpl, apiKey: process.env.TONCENTER_TESTNET_API_KEY,
-  });
-  const inbound = recipientTransactions.find((tx) =>
-    normalizeHash(tx?.in_msg?.hash) === normalizeHash(transfer.message.hash) &&
-    !tx.in_msg?.bounced &&
-    readInternalTransfer(tx.in_msg)?.amount === expectedUnits &&
-    readInternalTransfer(tx.in_msg)?.from?.equals(treasuryOwner) &&
-    tx.description?.aborted === false &&
-    tx.description?.compute_ph?.success === true &&
-    tx.description?.action?.success === true
+  const recipientSearch = await findTransaction(
+    recipientJettonWallet.toRawString(),
+    (tx) =>
+      normalizeHash(tx?.in_msg?.hash) === normalizeHash(transfer.message.hash) &&
+      !tx.in_msg?.bounced &&
+      readInternalTransfer(tx.in_msg)?.amount === expectedUnits &&
+      readInternalTransfer(tx.in_msg)?.from?.equals(treasuryOwner) &&
+      tx.description?.aborted === false &&
+      tx.description?.compute_ph?.success === true &&
+      tx.description?.action?.success === true,
+    apiOptions,
   );
+  const inbound = recipientSearch.transaction;
   if (!inbound) return { ok: false, status: "recipient_not_confirmed" };
 
   return {

@@ -94,7 +94,30 @@ const args = {
 const valid = await verifyMGRTestnetWithdrawal(args);
 assert.equal(valid.ok, true);
 assert.equal(valid.status, "transfer_observed");
+
 assert.equal(valid.amount, "0.002");
+
+// Pagination: all three accounts return 100 newer transactions first;
+// the matching transfer is available only on the next lt/hash page.
+const cursorRequests = [];
+const pagedFetch = async (url, options) => {
+  const parsed = new URL(url);
+  cursorRequests.push({ address: parsed.searchParams.get("address"), lt: parsed.searchParams.get("lt"), hash: parsed.searchParams.get("hash") });
+  if (!parsed.searchParams.has("lt")) {
+    const filler = Array.from({ length: 100 }, (_, index) => ({
+      transaction_id: { lt: String(1000 - index), hash: (index + 1).toString(16).padStart(2, "0").repeat(32) },
+      in_msg: null,
+      out_msgs: [],
+    }));
+    return { ok: true, json: async () => ({ ok: true, result: filler }) };
+  }
+  return fetchImpl(url, options);
+};
+const paged = await verifyMGRTestnetWithdrawal({ ...args, fetchImpl: pagedFetch });
+assert.equal(paged.ok, true);
+assert.equal(paged.status, "transfer_observed");
+assert.ok(cursorRequests.some((request) => request.lt === "901" && request.hash));
+
 
 assert.equal((await verifyMGRTestnetWithdrawal({ ...args, amount: "0.003" })).status, "transfer_mismatch");
 assert.equal((await verifyMGRTestnetWithdrawal({ ...args, txHash: "not-a-hash" })).status, "invalid_hash");
