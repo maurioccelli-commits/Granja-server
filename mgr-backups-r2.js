@@ -21,8 +21,9 @@ function encodedKey(key) {
   return key.split("/").map(part => encodeURIComponent(part).replace(/[!'()*]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase())).join("/");
 }
 export function buildR2CanonicalRequest(method, pathname, headers, payloadHash, query = "") {
-  const names = Object.keys(headers).map(name => name.toLowerCase()).sort();
-  const canonicalHeaders = names.map(name => name + ":" + String(headers[name]).trim() + "\n").join("");
+  const normalized = Object.fromEntries(Object.entries(headers).map(([name, value]) => [name.toLowerCase(), value]));
+  const names = Object.keys(normalized).sort();
+  const canonicalHeaders = names.map(name => name + ":" + String(normalized[name]).trim() + "\n").join("");
   const signedHeaders = names.join(";");
   return [method, pathname, query, canonicalHeaders, signedHeaders, payloadHash].join("\n");
 }
@@ -39,10 +40,9 @@ function signedRequest(method, key, body, env = process.env, query = "") {
     headers["x-amz-meta-sha256"] = sha(body);
     headers["x-amz-meta-size"] = String(body.length);
   }
+  const canonical = buildR2CanonicalRequest(method, url.pathname, headers, payloadHash, query);
   const names = Object.keys(headers).sort();
-  const canonicalHeaders = names.map(n => n + ":" + headers[n].trim()).join("\n");
   const signedHeaders = names.join(";");
-  const canonical = [method, url.pathname, query, canonicalHeaders, signedHeaders, payloadHash].join("\n");
   const scope = date + "/auto/s3/aws4_request";
   const toSign = ["AWS4-HMAC-SHA256", amzDate, scope, sha(canonical)].join("\n");
   const kDate = hmac("AWS4" + env.R2_SECRET_ACCESS_KEY, date);
