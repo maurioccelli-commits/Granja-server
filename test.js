@@ -214,12 +214,31 @@ try {
   httpDb.prepare("INSERT INTO mgr_wallets(player_id,address,network,status,proof_verified,updated) VALUES(99,?,'testnet','approved',1,?)").run("A".repeat(48), Date.now());
   httpDb.prepare("UPDATE players SET mgr_balance=1.25 WHERE id=?").run(99);
 
+  // Las cantidades inválidas o superiores al saldo no deben crear solicitudes ni tocar el balance.
+  for (const amount of ["0", "-1", "1.1234567890", "1.250000001", "NaN"]) {
+    const invalid = await fetch(base + "/api/ton/retirar", {
+      method: "POST", headers: userHeaders, body: JSON.stringify({ amount }),
+    });
+    assert.equal(invalid.status, 400, `cantidad inválida rechazada: ${amount}`);
+  }
+  assert.equal(httpDb.prepare("SELECT COUNT(*) n FROM mgr_withdrawals WHERE player_id=99").get().n, 0,
+    "las cantidades inválidas no crean retiros");
+  assert.equal(httpDb.prepare("SELECT mgr_balance FROM players WHERE id=99").get().mgr_balance, 1.25,
+    "las cantidades inválidas no modifican el saldo");
+  
   const withdrawRes = await fetch(base + "/api/ton/retirar", {
     method: "POST", headers: userHeaders, body: JSON.stringify({ amount: "0.123456789" }),
   });
   assert.equal(withdrawRes.status, 200);
   const withdrawal = (await withdrawRes.json()).withdrawals[0];
   assert.equal(withdrawal.amount, 0.123456789, "el retiro conserva sus 9 decimales");
+  const unauthReject = await fetch(base + "/admin/mgr/" + withdrawal.id, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ status: "rejected" }),
+  });
+  assert.equal(unauthReject.status, 401, "un cierre de retiro sin secreto administrativo se rechaza");
+  assert.equal(httpDb.prepare("SELECT status FROM mgr_withdrawals WHERE id=?").get(withdrawal.id).status, "pending",
+    "una petición administrativa no autorizada no altera el retiro");
   // Un hash pagado en Base64 no puede reutilizarse en hex para otro retiro,
   // aunque coincidan wallet e importe.
   const reusedHexHash = "ab".repeat(32);
@@ -253,6 +272,18 @@ try {
   assert.equal(rejectAgain.status, 404, "un retiro rechazado no puede reembolsarse dos veces");
   assert.ok(Math.abs(httpDb.prepare("SELECT mgr_balance FROM players WHERE id=?").get(99).mgr_balance - 1.126543211) < 1e-9,
     "el rechazo devuelve el saldo una sola vez");
+  assert.equal(httpDb.prepare("SELECT COUNT(*) n FROM mgr_ledger WHERE player_id=99 AND kind='withdrawal_refund' AND reference=?")
+    .get(`refund_${rejectedWithdrawal.id}`).n, 1, "el ledger registra exactamente un reembolso");
+  assert.equal(httpDb.prepare("SELECT COUNT(*) n FROM mgr_ledger WHERE player_id=99 AND kind='withdrawal_request' AND reference=?")
+    .get(rejectedWithdrawal.id).n, 1, "el asiento original del retiro se conserva en el historial");
+  const adminHistory = await fetch(base + "/admin/mgr/pendientes", { headers: adminHeaders });
+  const historyPayload = await adminHistory.json();
+  assert.ok(historyPayload.history.some((item) => item.id === rejectedWithdrawal.id && item.status === "rejected"),
+    "el historial administrativo muestra el retiro rechazado");
+  const userHistory = await fetch(base + "/api/ton/status", { headers: userHeaders });
+  const userHistoryPayload = await userHistory.json();
+  assert.ok(userHistoryPayload.history.some((item) => item.reference === `refund_${rejectedWithdrawal.id}` && item.kind === "withdrawal_refund"),
+    "el historial del jugador muestra el reembolso");
 
 } finally {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
