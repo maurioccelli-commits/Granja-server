@@ -11,6 +11,7 @@ import { runR2RecoveryCheck, getR2RecoveryStatus, recordR2SyncStatus, getR2SyncS
 import { decideStartupBackup, BACKUP_INTERVAL_MS } from "./mgr-backup-scheduler.js";
 import { verifyMGRTestnetWithdrawal } from "./mgr-withdrawal-verifier.js";
 import { verifyWithdrawalBeforeMarkPaid } from "./mgr-withdrawal-approval.js";
+import { issueTonProofChallenge, verifyAndConsumeTonWalletProof } from "./mgr-wallet-proof.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -2826,9 +2827,30 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (r === "mercado/calificar") return json(res,200,game.mercadoCalificar(id,body));
         if (r === "ton/status") { game.estado(id, name); return json(res, 200, mgrSummary(db, id)); }
         if (r.startsWith("ton/") && r !== "ton/status" && !MGR.activo) throw badReq("El Mini Token MGR todavía no está disponible");
+        if (r === "ton/proof-payload") {
+          return json(res, 200, issueTonProofChallenge(db, id));
+        }
         if (r === "ton/wallet") {
           if (!validTonAddress(body.address)) throw badReq("Dirección TON inválida");
           if (String(body.chain) !== "-3") throw badReq("Solo se aceptan wallets de TON Testnet");
+          let expectedDomain;
+          try { expectedDomain = new URL(CFG.publicUrl).hostname; } catch { throw badReq("PUBLIC_URL debe estar configurada para verificar TON Proof"); }
+          const proofResult = await verifyAndConsumeTonWalletProof({
+            db, playerId: id, address: body.address, chain: String(body.chain),
+            publicKey: body.public_key, proof: body.proof, stateInit: body.state_init,
+            expectedDomain,
+          });
+          if (!proofResult.ok) {
+            const messages = {
+              wrong_network: "Solo se aceptan wallets de TON Testnet",
+              missing_proof: "La wallet no entregó una prueba TON Proof válida",
+              domain_not_configured: "El dominio de TON Proof no está configurado",
+              challenge_invalid_or_expired: "La solicitud de verificación venció. Volvé a conectar la wallet",
+              challenge_already_used: "La prueba ya fue utilizada. Volvé a conectar la wallet",
+              proof_invalid: "No se pudo verificar que seas el titular de la wallet",
+            };
+            throw badReq(messages[proofResult.status] || "No se pudo verificar la wallet");
+          }
           game.estado(id, name);
           db.prepare(`INSERT INTO mgr_wallets(player_id,address,network,status,updated) VALUES(?,?,'testnet','pending',?)
             ON CONFLICT(player_id) DO UPDATE SET address=excluded.address,network='testnet',status='pending',updated=excluded.updated`).run(id, body.address, Date.now());
