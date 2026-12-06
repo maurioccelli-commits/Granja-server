@@ -2353,7 +2353,11 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           db.exec("BEGIN IMMEDIATE");
           try {
             const p = db.prepare("SELECT mgr_balance FROM players WHERE id=?").get(id);
-            if (!p || p.mgr_balance + 1e-9 < cant) throw badReq("Saldo MGR insuficiente");
+            if (!p) throw badReq("Jugador no encontrado");
+            // Los saldos MGR se contabilizan a 9 decimales: comparar unidades enteras evita que una tolerancia flotante permita sobregiros de 1 nano-MGR.
+            const balanceParts = Number(p.mgr_balance || 0).toFixed(9).split(".");
+            const balanceUnits = BigInt(balanceParts[0] + balanceParts[1]);
+            if (balanceUnits < units) throw badReq("Saldo MGR insuficiente");
             db.prepare("UPDATE players SET mgr_balance=MAX(0,mgr_balance-?) WHERE id=?").run(cant, id);
             db.prepare("INSERT INTO mgr_withdrawals(id,player_id,amount,wallet_address,status,created,updated) VALUES(?,?,?,?,'pending',?,?)").run(requestId, id, cant, wallet.address, Date.now(), Date.now());
             db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_request',?,?,?)").run(id, -cant, requestId, Date.now());
