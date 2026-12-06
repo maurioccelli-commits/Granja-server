@@ -2,6 +2,7 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 import crypto from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
@@ -11,7 +12,7 @@ import { getOnchainMGRBalance } from "./mgr-onchain.js";
 import { verifyMGRTestnetWithdrawal, normalizeMGRTransactionHash } from "./mgr-withdrawal-verifier.js";
 import { auditMgrDatabase } from "./mgr-audit.js";
 import { createIncrementalBackup, listIncrementalBackups, materializeIncrementalBackup, verifyIncrementalBackup } from "./mgr-backups.js";
-import { r2Configuration, syncAllIncrementalBackupsToR2, hydrateIncrementalBackupFromR2, cacheRemoteIncrementalBackupManifests, planRemoteIncrementalBackupRetention } from "./mgr-backups-r2.js";
+import { r2Configuration, syncAllIncrementalBackupsToR2, hydrateIncrementalBackupFromR2, cacheRemoteIncrementalBackupManifests, planRemoteIncrementalBackupRetention, listRemoteIncrementalBackupIds } from "./mgr-backups-r2.js";
 import { rehearseMgrMigration } from "./scripts/mgr-migration-dryrun.mjs";
 import {
   requireMgrNanoSchema, calculateMgrConversionNano, adjustPlayerMgrNano,
@@ -2685,6 +2686,44 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           } catch (e) {
             console.error("Vista previa de retención R2:", e.message);
             return json(res, 502, { error: "No se pudo calcular la retención remota; no se modificó ningún objeto" });
+          }
+        }
+        // Prueba real de recuperación R2 en un directorio temporal; nunca toca la base activa ni el almacén local.
+        if (req.method === "POST" && url.pathname === "/admin/db/backups/r2-recovery-test") {
+          if (backupOperationRunning) return json(res, 409, { error: "Ya hay otra operación de backup en curso" });
+          if (!r2Configuration().configured) return json(res, 503, { error: "Cloudflare R2 no está configurado" });
+          backupOperationRunning = true;
+          const trialDir = fs.mkdtempSync(path.join(os.tmpdir(), "mgr-r2-recovery-"));
+          try {
+            const ids = await listRemoteIncrementalBackupIds(process.env);
+            if (!ids.length) return json(res, 404, { error: "R2 no contiene copias remotas para probar" });
+            const sourceId = ids[ids.length - 1];
+            const trialStore = path.join(trialDir, "store");
+            const trialDbPath = path.join(trialDir, "recovered.sqlite");
+            const hydrated = await hydrateIncrementalBackupFromR2(trialStore, sourceId, process.env);
+            const manifest = materializeIncrementalBackup(trialStore, sourceId, trialDbPath);
+            const checkDb = new DatabaseSync(trialDbPath, { readOnly: true });
+            let integrity, tableCount, pageCount;
+            try {
+              integrity = checkDb.prepare("PRAGMA integrity_check").get()?.integrity_check;
+              tableCount = checkDb.prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").get()?.count;
+              pageCount = checkDb.prepare("PRAGMA page_count").get()?.page_count;
+            } finally { checkDb.close(); }
+            if (integrity !== "ok" || !Number.isSafeInteger(tableCount) || tableCount < 1 || !Number.isSafeInteger(pageCount) || pageCount < 1) {
+              throw new Error("La copia reconstruida no superó las comprobaciones SQLite");
+            }
+            return json(res, 200, {
+              ok: true, sourceId, chunks: hydrated.chunks, bytes: manifest.size,
+              integrity, tables: tableCount, pages: pageCount,
+              temporaryRecovery: true, activeDatabaseChanged: false,
+              localBackupStoreChanged: false, originalRemoteBackupChanged: false
+            });
+          } catch (e) {
+            console.error("Prueba de recuperación R2:", e.message);
+            return json(res, 502, { error: "Falló la recuperación temporal desde R2; no se modificaron la base activa, los backups locales ni los objetos remotos" });
+          } finally {
+            try { fs.rmSync(trialDir, { recursive: true, force: true }); } catch (e) { console.error("Limpieza de prueba R2:", e.message); }
+            backupOperationRunning = false;
           }
         }
         // Backups automáticos e incrementales por bloques SHA-256 deduplicados.
