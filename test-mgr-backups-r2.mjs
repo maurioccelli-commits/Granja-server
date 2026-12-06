@@ -24,6 +24,12 @@ try {
     "x-amz-content-sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "x-amz-date": "20261206T120000Z"
   }, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+  const canonicalList = buildR2CanonicalRequest("GET", "/bucket", {
+    host: "example.r2.cloudflarestorage.com",
+    "x-amz-content-sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "x-amz-date": "20261206T120000Z"
+  }, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "list-type=2&max-keys=1000&prefix=manifests%2F");
+  assert.ok(canonicalList.includes("\nlist-type=2&max-keys=1000&prefix=manifests%2F\n"));
   assert.equal(canonical, [
     "GET", "/bucket/key", "",
     "host:example.r2.cloudflarestorage.com\n" +
@@ -61,6 +67,7 @@ try {
   const second = createIncrementalBackup(db, dbPath, store);
   const all = await syncAllIncrementalBackupsToR2(store, env);
   assert.equal(all.backups, 2);
+  assert.ok(calls.some(call => call.method === "GET" && call.key === ""));
   assert.ok(objects.has("manifests/" + backup.id + ".json"));
   assert.ok(objects.has("manifests/" + second.id + ".json"));
   const recoveredStore = path.join(root, "recovered-backups");
