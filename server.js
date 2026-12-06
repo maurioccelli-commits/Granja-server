@@ -12,6 +12,7 @@ import { decideStartupBackup, BACKUP_INTERVAL_MS } from "./mgr-backup-scheduler.
 import { verifyMGRTestnetWithdrawal } from "./mgr-withdrawal-verifier.js";
 import { verifyWithdrawalBeforeMarkPaid, finalizeVerifiedWithdrawal } from "./mgr-withdrawal-approval.js";
 import { issueTonProofChallenge, verifyAndConsumeTonWalletProof } from "./mgr-wallet-proof.js";
+import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEligibleSeedProvenance, addSeedProvenanceLot } from "./seed-provenance.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -483,8 +484,16 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     if (!r) return r;
     const an = animalesVacios(); (r.animals ? JSON.parse(r.animals) : []).forEach((a, i) => { if (an[i]) an[i] = a; });
     const cl = zeros(); if (r.collects) JSON.parse(r.collects).forEach((x, i) => { if (i < N) cl[i] = x; }); else if (r.collect_t > 0) cl.fill(r.collect_t);
-    return { ...r, collects: cl, plots: JSON.parse(r.plots), seeds: JSON.parse(r.seeds), stakes: JSON.parse(r.stakes), earned: JSON.parse(r.earned), animals: an, extra: r.extra ? JSON.parse(r.extra) : {} };
+    const p = { ...r, collects: cl, plots: JSON.parse(r.plots), seeds: JSON.parse(r.seeds), stakes: JSON.parse(r.stakes), earned: JSON.parse(r.earned), animals: an, extra: r.extra ? JSON.parse(r.extra) : {} };
+    p.extra.seedProv = normalizeSeedProvenance(p.seeds, p.extra.seedProv, N);
+    p.extra.stakeProv = normalizeSeedProvenance(p.stakes, p.extra.stakeProv, N);
+    p.extra.earnedProv = normalizeSeedProvenance(p.earned, p.extra.earnedProv, N);
+    return p;
   };
+  const pool = (p, key, values) => { const prop = `${key}Prov`; p.extra[prop] = normalizeSeedProvenance(values, p.extra[prop], N); return p.extra[prop]; };
+  const addSeeds = (p, c, qty, source = "eligible") => { if (!Number.isFinite(qty) || qty < 0) fail("Cantidad de semillas inválida"); addSeedProvenance(pool(p, "seed", p.seeds), c, qty, source); p.seeds[c] += qty; };
+  const takeSeeds = (p, c, qty, preferred = "excluded") => { const lot = takeSeedProvenance(pool(p, "seed", p.seeds), c, qty, preferred); if (!lot) fail("No hay semillas suficientes con esa procedencia"); p.seeds[c] = Math.max(0, p.seeds[c] - qty); return lot; };
+  const takeEligibleSeeds = (p, c, qty) => { const lot = takeEligibleSeedProvenance(pool(p, "seed", p.seeds), c, qty); if (!lot) return null; p.seeds[c] = Math.max(0, p.seeds[c] - qty); return lot; };
   const put = (p) => db.prepare("UPDATE players SET name=?,harv=?,stake_t=?,plots=?,seeds=?,stakes=?,earned=?,collects=?,animals=?,extra=?,nt_at=? WHERE id=?")
     .run(p.name, p.harv, p.stake_t, JSON.stringify(p.plots), JSON.stringify(p.seeds), JSON.stringify(p.stakes), JSON.stringify(p.earned), JSON.stringify(p.collects), JSON.stringify(p.animals), JSON.stringify(p.extra || {}), proximoAviso(p), p.id);
   // Cobrar intereses: cada planta tiene su propio enfriamiento de CFG.stakeCooldownH horas
@@ -499,7 +508,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   // Cada semilla stakeada rinde rate por hora, en semillas de su misma planta. La ganancia queda pendiente (earned) hasta cobrarla o retirar
   const accrue = (p) => {
     const h = Math.max(0, now() - p.stake_t) / HOUR;
-    for (let c = 0; c < N; c++) if (p.stakes[c] > 0) p.earned[c] += p.stakes[c] * CROPS[c].rate * h;
+    for (let c = 0; c < N; c++) if (p.stakes[c] > 0) { const reward = p.stakes[c] * CROPS[c].rate * h; const capital = pool(p, "stake", p.stakes)[c]; const eligible = reward * capital.eligible / p.stakes[c]; addSeedProvenance(pool(p, "earned", p.earned), c, eligible, "eligible"); addSeedProvenance(pool(p, "earned", p.earned), c, reward - eligible, "excluded"); p.earned[c] += reward; }
     p.stake_t = now();
     stepPlots(p);
     // animales: cada uno tiene su propio estado (enfermedad, producción doble). Producen solo con comida Y agua.
@@ -589,7 +598,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     }
     return null;
   };
-  const dar = (p, r) => { if (r.harv) p.harv += r.harv; if (r.q) p.seeds[r.c] += r.q; };
+  const dar = (p, r) => { if (r.harv) p.harv += r.harv; if (r.q) addSeeds(p, r.c, r.q, "eligible"); };
   // Riego: el cultivo guarda cuánto le falta (rem) y solo avanza mientras la parcela tiene agua (extra.wa[i] = hasta cuándo)
   const stepPlots = (p) => {
     const t = now(), wa = p.extra.wa || (p.extra.wa = []);
@@ -627,7 +636,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   const darPremio = (p, r) => {
     const det = [];
     if (r.harv > 0) { p.harv += r.harv; det.push(`${r.harv} 🌾`); }
-    if (r.qty > 0) { p.seeds[r.crop] += r.qty; det.push(`${r.qty} × ${CROPS[r.crop].name}`); }
+    if (r.qty > 0) { addSeeds(p, r.crop, r.qty, "eligible"); det.push(`${r.qty} × ${CROPS[r.crop].name}`); }
     if (r.aguas > 0) { p.extra.ag = (p.extra.ag || 0) + r.aguas; det.push(`${r.aguas} 💧`); }
     if (r.remedios > 0) { p.extra.rm = (p.extra.rm || 0) + r.remedios; det.push(`${r.remedios} 💊`); }
     if (r.parcelas > 0) {
@@ -872,7 +881,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       const sd = zeros(); sd[0] = RULES.startSeeds;
       db.prepare("INSERT INTO players (id,name,harv,seed,stake,stake_t,plots,created,seeds,stakes,earned,extra) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
         .run(id, name || "", 0, 0, 0, now(), JSON.stringify(Array(RULES.startPlots).fill(null)), now(),
-          JSON.stringify(sd), JSON.stringify(zeros()), JSON.stringify(zeros()), JSON.stringify({ wa: Array(RULES.startPlots).fill(now() + RULES.startWaterH * HOUR) }));
+          JSON.stringify(sd), JSON.stringify(zeros()), JSON.stringify(zeros()), JSON.stringify({ wa: Array(RULES.startPlots).fill(now() + RULES.startWaterH * HOUR), seedProv: Array.from({ length: N }, (_, i) => ({ eligible: i === 0 ? RULES.startSeeds : 0, excluded: 0 })), stakeProv: Array.from({ length: N }, () => ({ eligible: 0, excluded: 0 })), earnedProv: Array.from({ length: N }, () => ({ eligible: 0, excluded: 0 })) }));
     }
     return get(id);
   };
@@ -1193,7 +1202,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (db.prepare("SELECT COUNT(*) n FROM referrals WHERE inviter=?").get(inv).n >= REFERIDOS.max) fail("Esa persona ya llegó al máximo de invitados");
       if (db.prepare("SELECT 1 FROM referrals WHERE invitee=? AND inviter=?").get(inv, id)) fail("Enlace inválido");   // no vale invitarse entre sí
       db.prepare("INSERT INTO referrals (invitee, inviter, ts) VALUES (?,?,?)").run(id, inv, now());
-      const I = REFERIDOS.invitado; p.seeds[I.crop] += I.qty; p.extra.ag = (p.extra.ag || 0) + I.aguas;
+      const I = REFERIDOS.invitado; addSeeds(p, I.crop, I.qty, "eligible"); p.extra.ag = (p.extra.ag || 0) + I.aguas;
       premio = `${I.qty} ${CROPS[I.crop].name} · ${I.aguas} 💧`;
     }); return { ...v, premio }; },
     cobrarReferidoCosecha: (id, name) => { let premio = ""; const v = act(id, name, (p) => {
@@ -1217,7 +1226,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (!Number.isInteger(plot) || plot < 0 || plot >= p.plots.length) fail("Parcela inválida");
       if (p.plots[plot]) fail("La parcela está ocupada");
       if (p.seeds[c] < 1 - 1e-9) fail(`No tenés semillas de ${cr.name}`);
-      p.seeds[c] -= 1; p.plots[plot] = sembrada(c, now()); track(p, "sembrar");
+      takeSeeds(p, c, 1); p.plots[plot] = sembrada(c, now()); track(p, "sembrar");
     }),
     tirar: (id, name, { plot, todas } = {}) => act(id, name, (p) => {
       const lista = todas ? p.plots.map((s, i) => (s && s.dead ? i : -1)).filter((i) => i >= 0) : [plot];
@@ -1246,7 +1255,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (!Number.isInteger(qty) || qty < 1 || qty > 1000) fail("Cantidad inválida");
       const costo = Math.ceil(cr.price * qty * (1 - mods().sdisc) - 1e-9);
       if (p.harv < costo) fail(`Necesitás ${costo} 🌾 para ${qty} semilla${qty > 1 ? "s" : ""} de ${cr.name}`);
-      p.harv -= costo; p.seeds[c] += qty;
+      p.harv -= costo; addSeeds(p, c, qty, "excluded");
     }),
     // Staking con semillas, de a 1: stakeás semillas de una planta y ganás semillas de ESA planta
     stake: (id, name, { crop: c, qty }) => act(id, name, (p) => {
@@ -1254,7 +1263,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (!cropDesbloqueado(p,c)) fail(`Desbloqueás ${cr.name} al alcanzar el nivel ${Math.max(1,c)}`);
       if (!Number.isInteger(qty) || qty < 1) fail("Cantidad inválida");
       if (p.seeds[c] < qty - 1e-9) fail(`No tenés ${qty} semilla${qty > 1 ? "s" : ""} de ${cr.name}`);
-      p.seeds[c] = Math.max(0, p.seeds[c] - qty); p.stakes[c] += qty; track(p, "stakear");
+      const lot = takeSeeds(p, c, qty); addSeedProvenance(pool(p, "stake", p.stakes), c, lot.eligible, "eligible"); addSeedProvenance(pool(p, "stake", p.stakes), c, lot.excluded, "excluded"); p.stakes[c] += qty; track(p, "stakear");
     }),
     // Retirar el capital: siempre disponible. Devuelve solo las semillas stakeadas; la ganancia pendiente queda guardada
     // (no crece más al no haber capital) y se cobra cuando termine el enfriamiento de esa planta
@@ -1263,7 +1272,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (p.stakes[c] <= 0) fail(`No tenés semillas de ${cr.name} stakeadas`);
       const q = qty === undefined || qty === null ? p.stakes[c] : qty;
       if (!Number.isInteger(q) || q < 1 || q > p.stakes[c]) fail("Cantidad inválida");
-      p.stakes[c] -= q; p.seeds[c] += q;
+      const lot = takeSeedProvenance(pool(p, "stake", p.stakes), c, q); if (!lot) fail("Procedencia del staking inválida"); p.stakes[c] -= q; addSeeds(p, c, lot.eligible, "eligible"); addSeeds(p, c, lot.excluded, "excluded");
     }),
     // Cobrar la ganancia sin retirar lo stakeado: una planta, o todas las que estén habilitadas si no se indica
     cobrar: (id, name, { crop: c } = {}) => act(id, name, (p) => {
@@ -1274,7 +1283,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       }
       const lista = c === undefined || c === null ? [...Array(N).keys()].filter((i) => p.earned[i] > 1e-9 && falta(p, i) === 0) : [c];
       if (!lista.length) fail(p.earned.some((x) => x > 1e-9) ? "Tus ganancias están en enfriamiento" : "Todavía no hay ganancia para cobrar");
-      for (const i of lista) { p.seeds[i] += p.earned[i]; p.earned[i] = 0; p.collects[i] = now(); }
+      for (const i of lista) { const lot = takeSeedProvenance(pool(p, "earned", p.earned), i, p.earned[i], "eligible"); if (!lot) fail("Procedencia de ganancias inválida"); p.earned[i] = 0; addSeeds(p, i, lot.eligible, "eligible"); addSeeds(p, i, lot.excluded, "excluded"); p.collects[i] = now(); }
       track(p, "cobrar");
     }),
     // ---- Misiones, racha y premio semanal ----
@@ -1461,7 +1470,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (tipo === "semillas") {
         const c = elegirPlantaVideo(rng());
         const q = Math.round(CFG.adReward * mods().vid);
-        p.seeds[c] += q;
+        addSeeds(p, c, q, "eligible");
         lastAd.set(id, { crop: c, qty: q, ts: now() });
       } else if (tipo === "remedio") {
         const q = Math.round(RULES.adRemedy * mods().vid);
@@ -1549,7 +1558,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       const eg = p.extra.eg || (p.extra.eg = []);
       if (eg.includes(e.id)) fail("Ya reclamaste este regalo");
       const q = JSON.parse(e.params);
-      if (q.qty > 0) p.seeds[q.crop] += q.qty;
+      if (q.qty > 0) addSeeds(p, q.crop, q.qty, "eligible");
       if (q.harv > 0) p.harv += q.harv;
       eg.push(e.id); if (eg.length > 40) eg.shift();
     }),
@@ -1640,7 +1649,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
           if (db.prepare("SELECT 1 FROM redemptions WHERE code=? AND player_id=?").get(code, id)) fail("Ya canjeaste este código");
           const r = JSON.parse(c.rewards), det = [];
           if (r.harv > 0) { p.harv += r.harv; det.push(`${r.harv} 🌾`); }
-          if (r.qty > 0) { p.seeds[r.crop] += r.qty; det.push(`${r.qty} × ${CROPS[r.crop].name}`); }
+          if (r.qty > 0) { addSeeds(p, r.crop, r.qty, "excluded"); det.push(`${r.qty} × ${CROPS[r.crop].name}`); }
           if (r.aguas > 0) { p.extra.ag = (p.extra.ag || 0) + r.aguas; det.push(`${r.aguas} 💧`); }
           if (r.remedios > 0) { p.extra.rm = (p.extra.rm || 0) + r.remedios; det.push(`${r.remedios} 💊`); }
           if (r.parcelas > 0) {
@@ -1796,7 +1805,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
           if (aqty > 0) for (let k = 0; k < aqty; k++) sumarAnimal(a);
           else { a.n += aqty; if (a.n === 0) { a.fu = 0; a.st = 0; a.wa = 0; a.an = []; } else { normAni(a); a.an.length = a.n; } }
         }
-        p.harv = Math.max(0, p.harv + harv); if (qty) p.seeds[c] = Math.max(0, p.seeds[c] + qty);
+        p.harv = Math.max(0, p.harv + harv); if (qty > 0) addSeeds(p, c, qty, "excluded"); else if (qty < 0) takeSeeds(p, c, -qty, "excluded");
         if (aguas) p.extra.ag = (p.extra.ag || 0) + aguas;
         if (remedios) p.extra.rm = (p.extra.rm || 0) + remedios;
       }, true);
@@ -1878,7 +1887,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         }
         const allocated = db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0;
         if (allocated + mgr > CFG.mgrMaxSupply) fail("Se alcanzó el suministro máximo de MGR");
-        p.seeds[c] = Math.max(0, p.seeds[c] - qty);
+        if (!takeEligibleSeeds(p, c, qty)) fail("Solo podés convertir semillas gratuitas elegibles; las compradas, administrativas o sin historial están excluidas");
         db.prepare("UPDATE players SET mgr_balance=mgr_balance+? WHERE id=?").run(mgr, id);
         db.prepare("UPDATE mgr_meta SET value=value+? WHERE key='allocated_total'").run(mgr);
         db.prepare("INSERT INTO mgr_ledger(player_id,kind,seeds_delta,mgr_delta,reference,created,detail) VALUES(?,'convert',?,?,?,?,?)")
