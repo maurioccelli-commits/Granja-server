@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { createIncrementalBackup } from "./mgr-backups.js";
-import { r2Configuration, syncIncrementalBackupToR2, hydrateIncrementalBackupFromR2 } from "./mgr-backups-r2.js";
+import { r2Configuration, buildR2CanonicalRequest, syncIncrementalBackupToR2, hydrateIncrementalBackupFromR2 } from "./mgr-backups-r2.js";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "mgr-r2-test-"));
 const store = path.join(root, "backups");
@@ -19,6 +19,19 @@ try {
   const env = { R2_ACCOUNT_ID: "account", R2_ACCESS_KEY_ID: "access", R2_SECRET_ACCESS_KEY: "secret", R2_BUCKET_NAME: "mgr-test" };
   assert.equal(r2Configuration({}).configured, false);
   assert.equal(r2Configuration(env).configured, true);
+  const canonical = buildR2CanonicalRequest("GET", "/bucket/key", {
+    host: "example.r2.cloudflarestorage.com",
+    "x-amz-content-sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "x-amz-date": "20261206T120000Z"
+  }, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+  assert.equal(canonical, [
+    "GET", "/bucket/key", "",
+    "host:example.r2.cloudflarestorage.com\\n" +
+    "x-amz-content-sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\\n" +
+    "x-amz-date:20261206T120000Z\\n",
+    "host;x-amz-content-sha256;x-amz-date",
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  ].join("\\n"));
   globalThis.fetch = async (url, options) => {
     const key = new URL(url).pathname.split("/").slice(2).join("/");
     calls.push({ method: options.method, key, authorization: options.headers.authorization });
