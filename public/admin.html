@@ -48,7 +48,9 @@ async function stats(){const s=await api("stats"),j=s.jugadores,e=s.economia;
  <h2>💎 MGR</h2><div class="grid">${k("Asignado",typeof s.mgr.asignado==="string"?mgrText(s.mgr.asignado):n(s.mgr.asignado,9))}${k("Wallets pendientes",s.mgr.walletsPendientes)}${k("Retiros pendientes",s.mgr.retirosPendientes)}</div>
  <h2>🚨 Alertas</h2><div id="alerts"></div>
  <h2>💾 Copia de seguridad y restauración</h2><div class="card"><p class="mut">Descargá la copia antes de migrar. Después de montar el volumen, seleccioná ese mismo archivo para restaurarlo.</p><div class="row"><button class="g" onclick="descargarBackup()">⬇ Descargar copia de seguridad</button><button class="s" onclick="compararBases()">🔎 Comparar bases</button></div><div id="db-compare"></div><label class="mut">Archivo SQLite guardado<input id="restore-file" type="file" accept=".sqlite,.db,application/vnd.sqlite3"></label><div class="row"><button class="s" onclick="subirRestore()">⬆ Cargar copia al volumen persistente</button></div><p id="backup-msg" class="mut"></p></div>
+ <h2>🗄️ Backups automáticos e incrementales</h2><div class="card"><p class="mut">Se crea un snapshot SQLite consistente cada 6 horas. El almacenamiento deduplica bloques idénticos entre copias; cada punto de restauración es independiente. Retención: 30 días o 120 copias. Los backups se guardan en el volumen persistente.</p><div class="row"><button class="g" onclick="crearBackupIncremental()">＋ Crear backup ahora</button><button class="s" onclick="cargarBackups()">↻ Actualizar lista</button></div><div id="backups-list" class="mut">Cargando backups…</div><p id="incremental-msg" class="mut"></p></div>
  <div class="row" style="margin-top:12px"><button class="s" onclick="stats()">↻ Actualizar</button></div>`;
+ cargarBackups();
  const al=await api("alertas");$("alerts").innerHTML=al.length?al.map((x)=>`<div class="card"><b>${esc(x.kind)}</b> · ${esc(x.name||"Jugador")} <span class="mut">(ID ${x.player_id})</span><br>${esc(x.detail)}<br><span class="mut">${new Date(x.ts).toLocaleString("es-AR")}</span></div>`).join(""):'<p class="mut">Sin alertas. Acá aparecen jugadores con demasiados videos, intentos fallidos de códigos o que chocan con el límite diario.</p>'}
 async function compararBases(){
  const msg=$("backup-msg"),el=$("db-compare");
@@ -106,6 +108,39 @@ async function descargarBackup(){
   setTimeout(()=>URL.revokeObjectURL(url),60000);
   msg.textContent="Copia generada ("+Math.ceil(blob.size/1024)+" KB). Confirmá que el archivo quedó guardado en tu dispositivo antes de continuar.";
  }catch(e){msg.textContent=e.message;msg.className="bad"}
+}
+async function cargarBackups(){
+ const el=$("backups-list");if(!el)return;el.textContent="Consultando historial…";
+ try{
+  const j=await api("db/backups");
+  el.innerHTML=j.backups.length?j.backups.map(b=>'<div class="card"><b>'+esc(fecha(Date.parse(b.createdAt)))+'</b><br><span class="mut">'+n(Math.ceil(b.size/1024))+' KB · '+b.chunks+' bloques · '+esc(b.type)+'</span><br><code>'+esc(b.id)+'</code><div class="row"><button class="s" onclick="verificarBackup(\''+esc(b.id)+'\')">Verificar</button><button class="s" onclick="descargarBackupIncremental(\''+esc(b.id)+'\')">Descargar</button><button class="r" onclick="restaurarBackupIncremental(\''+esc(b.id)+'\')">Preparar restauración</button></div></div>').join(""):'<p class="mut">Todavía no hay copias incrementales. Se generará una automáticamente al iniciar el servicio.</p>';
+ }catch(e){el.textContent=e.message;el.className="bad"}
+}
+async function crearBackupIncremental(){
+ const msg=$("incremental-msg");msg.textContent="Creando snapshot y deduplicando bloques…";
+ try{const j=await api("db/backups/create",{});msg.textContent="Backup creado: "+j.backup.id+" · "+n(Math.ceil(j.backup.size/1024))+" KB · "+j.backup.chunks+" bloques.";await cargarBackups()}
+ catch(e){msg.textContent=e.message;msg.className="bad"}
+}
+async function verificarBackup(id){
+ const msg=$("incremental-msg");msg.textContent="Verificando todos los bloques y el hash completo…";
+ try{const j=await api("db/backups/verify",{id});msg.textContent=j.ok?"Verificación correcta: "+id+" · SHA-256 "+j.sha256:"Verificación fallida";msg.className=j.ok?"ok":"bad"}
+ catch(e){msg.textContent=e.message;msg.className="bad"}
+}
+async function descargarBackupIncremental(id){
+ const msg=$("incremental-msg");msg.textContent="Reconstruyendo copia para descargar…";
+ try{
+  const r=await fetch("/admin/db/backups/download?id="+encodeURIComponent(id),{headers:{"x-mgr-admin-secret":KEY}});
+  if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||"No se pudo descargar")}
+  const blob=await r.blob();if(!blob.size)throw new Error("La copia está vacía");
+  const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download="mini-granja-"+id+".sqlite";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
+  msg.textContent="Descarga preparada ("+n(Math.ceil(blob.size/1024))+" KB). Guardala fuera de Railway para protección ante pérdida del volumen.";
+ }catch(e){msg.textContent=e.message;msg.className="bad"}
+}
+async function restaurarBackupIncremental(id){
+ if(!confirm("Se reconstruirá y validará el backup "+id+". No se reemplazará la base activa ahora; quedará restore.pending para aplicar en el siguiente reinicio. ¿Continuar?"))return;
+ const msg=$("incremental-msg");msg.textContent="Reconstruyendo y conciliando la copia…";
+ try{const j=await api("db/backups/restore",{id});msg.textContent=j.message;msg.className="ok"}
+ catch(e){msg.textContent=e.message;msg.className="bad"}
 }
 async function players(){const el=$("p-players");
  if(!el.dataset.ok){el.dataset.ok=1;el.innerHTML=`<h2>Jugadores</h2><div class="row"><input id="q" placeholder="Buscar por nombre o ID de Telegram"><button id="qb" style="flex:0 0 90px">Buscar</button></div><div id="plist"></div><div id="pdet"></div>`;
