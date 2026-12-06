@@ -280,7 +280,7 @@ try {
   const historyPayload = await adminHistory.json();
   assert.ok(historyPayload.history.some((item) => item.id === rejectedWithdrawal.id && item.status === "rejected"),
     "el historial administrativo muestra el retiro rechazado");
-  const userHistory = await fetch(base + "/api/ton/status", { headers: userHeaders });
+  const userHistory = await fetch(base + "/api/ton/status", { method: "POST", headers: userHeaders, body: "{}" });
   const userHistoryPayload = await userHistory.json();
   assert.ok(userHistoryPayload.history.some((item) => item.reference === `refund_${rejectedWithdrawal.id}` && item.kind === "withdrawal_refund"),
     "el historial del jugador muestra el reembolso");
