@@ -2834,7 +2834,11 @@ export function createServer(db = openDb(), game = createGame(db)) {
           if (!validTonAddress(body.address)) throw badReq("Dirección TON inválida");
           if (String(body.chain) !== "-3") throw badReq("Solo se aceptan wallets de TON Testnet");
           let expectedDomain;
-          try { expectedDomain = new URL(CFG.publicUrl).hostname; } catch { throw badReq("PUBLIC_URL debe estar configurada para verificar TON Proof"); }
+          try {
+            const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "public", "tonconnect-manifest.json"), "utf8"));
+            expectedDomain = new URL(manifest.url).hostname;
+            if (!expectedDomain) throw new Error("Dominio vacío");
+          } catch { throw badReq("No se pudo obtener el dominio de tonconnect-manifest.json"); }
           const proofResult = await verifyAndConsumeTonWalletProof({
             db, playerId: id, address: body.address, chain: String(body.chain),
             publicKey: body.public_key, proof: body.proof, stateInit: body.state_init,
