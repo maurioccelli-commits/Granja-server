@@ -44,11 +44,52 @@ function sum(values) { return values.reduce((a, b) => a + b, 0n); }
 function allBigInts(db, sql) { const statement = db.prepare(sql); statement.setReadBigInts(true); return statement.all(); }
 function getBigInts(db, sql) { const statement = db.prepare(sql); statement.setReadBigInts(true); return statement.get(); }
 
+function validateWithdrawalLedgerLegacy(db) {
+  const withdrawals = db.prepare("SELECT id, player_id, status, printf('%.9f', amount) AS amount FROM mgr_withdrawals ORDER BY id").all();
+  const ledger = db.prepare("SELECT id, player_id, kind, printf('%.9f', mgr_delta) AS delta, reference, tx_hash FROM mgr_ledger WHERE kind IN ('withdrawal_request','withdrawal_paid','withdrawal_refund') ORDER BY id").all();
+  const used = new Set(), mismatches = [];
+  const add = (id, reason) => mismatches.push({ withdrawalId: String(id), reason });
+  const match = (w, kind, reference, expected) => {
+    const rows = ledger.filter(r => r.kind === kind && String(r.reference ?? "") === reference);
+    if (rows.length !== 1) { add(w.id, kind + ": se esperaba exactamente un asiento; encontrados " + rows.length); return null; }
+    const row = rows[0]; used.add(String(row.id));
+    if (Number(row.player_id) !== Number(w.player_id)) add(w.id, kind + ": jugador del asiento no coincide");
+    if (toNano(row.delta, { signed: true }) !== expected) add(w.id, kind + ": importe del asiento no coincide");
+    return row;
+  };
+  for (const w of withdrawals) {
+    let amount;
+    try { amount = toNano(w.amount, { positive: true }); }
+    catch (e) { add(w.id, e.message); continue; }
+    const ref = String(w.id);
+    if (w.status === "pending") {
+      const request = match(w, "withdrawal_request", ref, -amount);
+      if (ledger.some(r => r.kind === "withdrawal_paid" && String(r.reference ?? "") === ref)) add(w.id, "pending tiene asiento de pago");
+      if (ledger.some(r => r.kind === "withdrawal_refund" && String(r.reference ?? "") === "refund_" + ref)) add(w.id, "pending tiene devolución");
+      if (request?.tx_hash) add(w.id, "pending conserva hash de pago");
+    } else if (w.status === "paid") {
+      const paid = match(w, "withdrawal_paid", ref, -amount);
+      if (ledger.some(r => r.kind === "withdrawal_request" && String(r.reference ?? "") === ref)) add(w.id, "paid conserva asiento withdrawal_request");
+      if (ledger.some(r => r.kind === "withdrawal_refund" && String(r.reference ?? "") === "refund_" + ref)) add(w.id, "paid tiene devolución");
+      if (!w.tx_hash || !paid?.tx_hash || String(w.tx_hash) !== String(paid.tx_hash)) add(w.id, "hash de retiro y asiento pagado no coinciden");
+    } else if (w.status === "rejected") {
+      match(w, "withdrawal_request", ref, -amount);
+      match(w, "withdrawal_refund", "refund_" + ref, amount);
+      if (w.tx_hash) add(w.id, "rejected conserva hash de transacción");
+      if (ledger.some(r => r.kind === "withdrawal_paid" && String(r.reference ?? "") === ref)) add(w.id, "rejected tiene asiento de pago");
+    } else add(w.id, "estado de retiro desconocido: " + String(w.status));
+  }
+  for (const row of ledger) if (!used.has(String(row.id))) add(row.reference ?? row.id, "asiento de retiro huérfano o duplicado");
+  if (mismatches.length) throw new Error("Retiros no concilian con ledger: " + mismatches.map(m => m.withdrawalId + " (" + m.reason + ")").join("; "));
+  return { withdrawalsChecked: withdrawals.length, withdrawalLedgerRowsChecked: ledger.length };
+}
+
 function validatePreMigration(db) {
   const players = readAmounts(db, "players", "mgr_balance");
   const ledger = readAmounts(db, "mgr_ledger", "mgr_delta", { signed: true });
   const withdrawals = readAmounts(db, "mgr_withdrawals", "amount", { positive: true });
   const daily = readAmounts(db, "mgr_daily_conversions", "amount");
+  const withdrawalAudit = validateWithdrawalLedgerLegacy(db);
   const ledgerByPlayer = db.prepare("SELECT player_id, printf('%.9f', SUM(mgr_delta)) AS amount FROM mgr_ledger GROUP BY player_id").all();
   const playerIds = new Set(db.prepare("SELECT id FROM players").all().map((r) => Number(r.id)));
   for (const row of ledgerByPlayer) {
@@ -70,7 +111,7 @@ function validatePreMigration(db) {
   if (!allocated) throw new Error("Falta mgr_meta.allocated_total");
   assertEqual(sum(convertByPlayer.map((r) => toNano(r.amount))), toNano(allocated.amount), "Conversiones no concilian con allocated_total");
   // Keep references alive in this scope: every historical monetary row was parsed and range-checked.
-  return { counts: { players: players.length, ledger: ledger.length, withdrawals: withdrawals.length, daily: daily.length }, allocatedNano: toNano(allocated.amount).toString() };
+  return { counts: { players: players.length, ledger: ledger.length, withdrawals: withdrawals.length, daily: daily.length }, withdrawalAudit, allocatedNano: toNano(allocated.amount).toString() };
 }
 
 export function rehearseMgrMigration(db) {
