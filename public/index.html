@@ -82,7 +82,7 @@ h2{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;le
 .act.hot{background:#3a6a2f;border-color:var(--gold)}
 
 /* --- pestañas --- */
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:8;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:#0f2514;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:8;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));background:#0f2514;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 .tab{background:transparent;padding:8px 0 7px;color:var(--muted);font-size:10.5px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;white-space:nowrap}
 .tab b{font-size:18px;line-height:1}
 .tab.on{color:var(--gold)}
@@ -256,7 +256,7 @@ body.v-farm{padding-bottom:calc(200px + env(safe-area-inset-bottom))}
 /* ---- corral ---- */
 body.v-ani,body.v-farmer{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 /* Accesos principales en una sola fila. */
-.tabs{grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-flow:row;overflow:hidden}
+.tabs{grid-template-columns:repeat(8,minmax(0,1fr));grid-auto-flow:row;overflow:hidden}
 .tab{font-size:clamp(8px,2.65vw,10.5px);padding:8px 1px 7px;min-height:52px}
 #evBar:empty{display:none}
 #evBar{padding:0 12px;position:relative;z-index:4}
@@ -816,6 +816,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <button class="tab" id="tQuest"><b>🎯</b>Misiones</button>
   <button class="tab" id="tMarket"><b>🤝</b>Mercado</button>
   <button class="tab" id="tActivity"><b>📖</b>Mi Granja</button>
+  <button class="tab" id="tMgr"><b>🪙</b>MGR</button>
 </nav>
 
 <script>
@@ -2272,7 +2273,7 @@ $("mkPublish").onclick=()=>{
   marketAction("mercado/publicar",{itemType,itemId,qty,payType,payId,unitPrice},"Oferta publicada; el inventario quedó reservado.");
 };
 /* ---- pestañas ---- */
-const VIEWS = { farm: ["viewFarm", "tFarm"], farmer: ["viewFarmer", "tFarm"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], market: ["viewMarket", "tMarket"], activity: ["viewActivity", "tActivity"] };
+const VIEWS = { farm: ["viewFarm", "tFarm"], mgr: ["viewMgr", "tMgr"], farmer: ["viewFarmer", "tFarm"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], market: ["viewMarket", "tMarket"], activity: ["viewActivity", "tActivity"] };
 function show(v) {
   view = v;
   for (const [k, [m, t]] of Object.entries(VIEWS)) { $(m).hidden = k !== v; $(t).classList.toggle("on", k === v); }
@@ -2290,6 +2291,7 @@ function show(v) {
 }
 $("bHelp").onclick = abrirAyuda;
 $("tFarm").onclick = () => show("farm");
+$("tMgr").onclick = () => show("mgr");
 $("tShop").onclick = () => show("shop");
 $("tAni").onclick = () => show("ani");
 $("tStake").onclick = () => show("stake");
