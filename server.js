@@ -1009,9 +1009,9 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     else if(type==="product"){const pr=p.extra.pr||(p.extra.pr=ANIMALS.map(()=>0));if(Math.floor((pr[aid]||0)+1e-9)<qty)fail("No tenés suficientes productos en stock");pr[aid]-=qty;}
     else fail("Recurso no permitido");
   };
-  const marketGive=(p,type,aid,qty)=>{
+  const marketGive=(p,type,aid,qty,{lockSeed=false}={})=>{
     if(type==="harv")p.harv+=qty;
-    else if(type==="seed")p.seeds[aid]+=qty;
+    else if(type==="seed"){p.seeds[aid]+=qty;if(lockSeed)mgrLocks(p).stock[aid]+=qty;}
     else if(type==="product"){const pr=p.extra.pr||(p.extra.pr=ANIMALS.map(()=>0));pr[aid]=(pr[aid]||0)+qty;}
     else fail("Recurso no permitido");
   };
@@ -2015,7 +2015,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         const buyer=ensure(id,name),seller=get(l.seller_id);if(!seller)fail("El vendedor ya no existe");if(buyer.banned||seller.banned)fail("Una de las cuentas no puede operar en el mercado");
         for(const p of [buyer,seller]){granjeroTrabaja(p);accrue(p);roll(p);fmLimpiar(p);pedidosSemana(p);}
         const total=qty*l.unit_price;if(!Number.isSafeInteger(total)||total>1e12)fail("El total de la compra supera el límite");
-        marketTake(buyer,l.pay_type,l.pay_id,total);marketGive(buyer,l.item_type,l.item_id,qty);
+        marketTake(buyer,l.pay_type,l.pay_id,total);marketGive(buyer,l.item_type,l.item_id,qty,{lockSeed:l.item_type==="seed"});
         const fee=Math.floor(total*0.02),net=total-fee;if(net>0)marketGive(seller,l.pay_type,l.pay_id,net);
         put(buyer);put(seller);
         const left=l.qty_left-qty,status=left===0?"filled":"active";
