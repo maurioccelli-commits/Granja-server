@@ -69,7 +69,7 @@ async function compararBases(){
    pair("Jugadores",val(c.key.players),val(p.key.players))+
    pair("Wallets TON",wallet(c.key.mgrWallets),wallet(p.key.mgrWallets))+
    pair("Movimientos MGR",ledger(c.key.mgrLedger),ledger(p.key.mgrLedger))+
-   pair("Meta / MGR asignado",meta(c.key.mgrMeta),meta(p.key.mgrMeta))+
+   pair("Meta legacy",meta(c.key.mgrMeta),meta(p.key.mgrMeta))+pair("Meta nano / MGR asignado",meta(c.key.mgrMetaNano),meta(p.key.mgrMetaNano))+
    pair("Retiros",withdrawals(c.key.mgrWithdrawals),withdrawals(p.key.mgrWithdrawals))+
    pair("Pagos con Stars",val(c.key.payments),val(p.key.payments))+
    pair("Reembolsos",val(c.key.paymentRefunds),val(p.key.paymentRefunds))+
