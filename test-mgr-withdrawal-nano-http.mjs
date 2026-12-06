@@ -3,13 +3,46 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { CFG, openDb, createGame, createServer } from "./server.js";
+import { CFG, openDb, createGame, createServer, validatePendingMgrRestore } from "./server.js";
 import { auditMgrDatabase } from "./mgr-audit.js";
 
 const previousDbPath = CFG.dbPath;
 const tempDir = mkdtempSync(join(tmpdir(), "mgr-restore-compare-"));
 CFG.dbPath = join(tempDir, "active.sqlite");
 const db = openDb(":memory:");
+
+function makeRestoreGuardDb() {
+  const guard = new DatabaseSync(":memory:");
+  guard.exec(`
+    CREATE TABLE players(id INTEGER PRIMARY KEY, mgr_balance_nano INTEGER NOT NULL);
+    CREATE TABLE mgr_wallets(player_id INTEGER PRIMARY KEY, address TEXT, network TEXT, status TEXT, proof_verified INTEGER, updated INTEGER);
+    CREATE TABLE mgr_ledger(id INTEGER PRIMARY KEY, player_id INTEGER, kind TEXT, mgr_delta_nano INTEGER, reference TEXT, tx_hash TEXT);
+    CREATE TABLE mgr_withdrawals(id TEXT PRIMARY KEY, player_id INTEGER, status TEXT, amount_nano INTEGER, tx_hash TEXT);
+    CREATE TABLE mgr_daily_conversions(player_id INTEGER, day INTEGER, amount_nano INTEGER);
+    CREATE TABLE mgr_meta(key TEXT PRIMARY KEY, value REAL);
+    CREATE TABLE mgr_meta_nano(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    INSERT INTO mgr_meta(key,value) VALUES('allocated_total',0);
+    INSERT INTO mgr_meta_nano(key,value) VALUES('allocated_total','0');
+    PRAGMA user_version=1;
+  `);
+  return guard;
+}
+
+const restoreGuardDb = makeRestoreGuardDb();
+try {
+  const report = validatePendingMgrRestore(restoreGuardDb);
+  assert.equal(report.integrity, "ok");
+  assert.equal(report.reconciliation.allocationMatches, true);
+  restoreGuardDb.exec("INSERT INTO players(id,mgr_balance_nano) VALUES(1,1)");
+  assert.throws(() => validatePendingMgrRestore(restoreGuardDb), /auditoría MGR detectó diferencias/,
+    "no debe permitir restaurar saldos que no concilian con el ledger");
+  restoreGuardDb.exec("DELETE FROM players");
+  restoreGuardDb.exec("PRAGMA user_version=0");
+  assert.throws(() => validatePendingMgrRestore(restoreGuardDb), /esquema nano-MGR versión 1/,
+    "no debe aplicar automáticamente copias legacy sin migrar");
+} finally {
+  restoreGuardDb.close();
+}
 const playerId = 7002;
 const devSecret = "nano-http-test-secret-0123456789";
 const adminSecret = "nano-http-admin-secret-0123456789";
