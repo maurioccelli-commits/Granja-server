@@ -48,8 +48,10 @@ function signedRequest(method, key, body, env = process.env, query = "") {
   const kDate = hmac("AWS4" + env.R2_SECRET_ACCESS_KEY, date);
   const kRegion = hmac(kDate, "auto"), kService = hmac(kRegion, "s3"), kSigning = hmac(kService, "aws4_request");
   const signature = hmac(kSigning, toSign, "hex");
-  headers.authorization = "AWS4-HMAC-SHA256 Credential=" + env.R2_ACCESS_KEY_ID + "/" + scope + ", SignedHeaders=" + signedHeaders + ", Signature=" + signature;
-  return fetch(url, { method, headers, body: body || undefined });
+  const requestHeaders = { ...headers };
+  delete requestHeaders.host; // fetch deriva Host del endpoint; coincide con el host firmado.
+  requestHeaders.authorization = "AWS4-HMAC-SHA256 Credential=" + env.R2_ACCESS_KEY_ID + "/" + scope + ", SignedHeaders=" + signedHeaders + ", Signature=" + signature;
+  return fetch(url, { method, headers: requestHeaders, body: body || undefined });
 }
 async function put(key, body, env) {
   const response = await signedRequest("PUT", key, body, env);
