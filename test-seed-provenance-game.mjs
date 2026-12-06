@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { openDb, createGame, CFG, RULES, MERCADO } from "./server.js";
+import { openDb, createGame, CFG, RULES, MERCADO, WELCOME } from "./server.js";
 
 const old = { value: CFG.mgrValuePerToken, min: CFG.mgrMinConvert, market: MERCADO.activo };
 CFG.mgrValuePerToken = 1;
@@ -57,6 +57,27 @@ try {
     requestId: "prov-market-buy-seed-7107", listingId: harvestOffer.listingId, qty: 2,
   });
   assert.throws(() => convert(7106, 1), /gratuitas elegibles/i);
+
+  // The paid welcome pack is excluded; an admin code cannot become eligible by naming it "auto".
+  game.estado(7111, "Pack Stars");
+  convert(7111, RULES.startSeeds);
+  assert.equal(game.acreditarBienvenida(7111, "welcome-provenance-7111", WELCOME.stars), true);
+  assert.throws(() => game.convertirMgr(7111, "Pack Stars", { crop: WELCOME.crop, qty: 1 }), /gratuitas elegibles/i);
+
+  game.estado(7112, "Código manual");
+  convert(7112, RULES.startSeeds);
+  const manualCode = game.adminCodigoCrear({ code: "MANUALAUTO", crop: 0, qty: 3, maxUses: 1, note: "auto" });
+  game.canjear(7112, "Código manual", { code: manualCode });
+  assert.throws(() => convert(7112, 1), /gratuitas elegibles/i);
+
+  // Only the internal automatic-code generator can mark a code reward eligible.
+  const autoGame = createGame(db, () => now, () => 0.4); // AUTOCODE reward index 2 contains 3 free seeds
+  game.estado(7113, "Código automático");
+  convert(7113, RULES.startSeeds);
+  const autoCode = autoGame.codigoAuto();
+  assert.ok(autoCode);
+  autoGame.canjear(7113, "Código automático", { code: autoCode });
+  convert(7113, 3);
 
   // Farmer storage and withdrawals preserve the exact source lot.
   game.estado(7108, "Granjero elegible");
