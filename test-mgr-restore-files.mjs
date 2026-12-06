@@ -10,10 +10,13 @@ const dir = mkdtempSync(join(tmpdir(), "mgr-restore-files-"));
 const dbPath = join(dir, "active.sqlite");
 const pendingPath = join(dir, "restore.pending");
 try {
-  const db = new DatabaseSync(dbPath);
-  db.exec("PRAGMA journal_mode=WAL; CREATE TABLE empty_target(id INTEGER);");
-  db.close();
-  fs.writeFileSync(pendingPath, "validated-restore-placeholder");
+  const active = new DatabaseSync(dbPath);
+  active.exec("PRAGMA journal_mode=WAL; CREATE TABLE empty_target(id INTEGER);");
+  active.close();
+
+  const pending = new DatabaseSync(pendingPath);
+  pending.exec("CREATE TABLE restored_marker(value TEXT); INSERT INTO restored_marker VALUES('validated-copy');");
+  pending.close();
 
   // Interrupción después del archivado y antes de instalar: la copia pendiente sigue intacta.
   const archived = archiveEmptyRestoreTarget(dbPath);
@@ -27,13 +30,14 @@ try {
 
   // El siguiente arranque puede completar la instalación de forma idempotente.
   fs.renameSync(pendingPath, dbPath);
-  assert.equal(fs.readFileSync(dbPath, "utf8"), "validated-restore-placeholder");
+  const restored = new DatabaseSync(dbPath, { readOnly: true });
+  assert.equal(restored.prepare("SELECT value FROM restored_marker").get().value, "validated-copy");
+  restored.close();
   assert.equal(fs.existsSync(archived), true, "el archivo anterior permanece como respaldo");
 
   // Un sidecar huérfano se detecta y no se confunde con la base restaurada.
   const orphanPath = join(dir, "orphan.sqlite-wal");
   fs.writeFileSync(orphanPath, "stale");
-  assert.equal(fs.existsSync(orphanPath), true);
   assert.ok(readdirSync(dir).includes("orphan.sqlite-wal"));
   console.log("OK: archivado SQLite elimina WAL/SHM antes del rename, conserva restore.pending ante interrupción y mantiene el archivo previo.");
 } finally {
