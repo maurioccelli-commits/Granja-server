@@ -393,6 +393,29 @@ try {
   assert.ok(userHistoryPayload.history.some((item) => item.reference === `refund_${rejectedWithdrawal.id}` && item.kind === "withdrawal_refund"),
     "el historial del jugador muestra el reembolso");
 
+  // Si la cuenta desaparece o queda inconsistente, no se marca el retiro rechazado
+  // ni se registra un reembolso contable sin haber acreditado el saldo.
+  const user100Headers = { "x-init-data": firmar({ id: 100, first_name: "B" }), "content-type": "application/json" };
+  const create100 = await fetch(base + "/api/estado", { headers: user100Headers });
+  assert.equal(create100.status, 200);
+  httpDb.prepare("INSERT INTO mgr_wallets(player_id,address,network,status,proof_verified,updated) VALUES(100,?,'testnet','approved',1,?)")
+    .run("B".repeat(48), Date.now());
+  httpDb.prepare("UPDATE players SET mgr_balance=0.5 WHERE id=100").run();
+  const orphanReq = await fetch(base + "/api/ton/retirar", {
+    method: "POST", headers: user100Headers, body: JSON.stringify({ amount: "0.1" }),
+  });
+  assert.equal(orphanReq.status, 200);
+  const orphanWithdrawal = (await orphanReq.json()).withdrawals[0];
+  httpDb.prepare("DELETE FROM players WHERE id=100").run();
+  const orphanReject = await fetch(base + "/admin/mgr/" + orphanWithdrawal.id, {
+    method: "POST", headers: adminHeaders, body: JSON.stringify({ status: "rejected" }),
+  });
+  assert.equal(orphanReject.status, 409, "sin cuenta de destino, el reembolso no puede cerrarse");
+  assert.equal(httpDb.prepare("SELECT status FROM mgr_withdrawals WHERE id=?").get(orphanWithdrawal.id).status, "pending",
+    "un reembolso imposible deja el retiro pendiente para revisión");
+  assert.equal(httpDb.prepare("SELECT COUNT(*) n FROM mgr_ledger WHERE reference=?").get(`refund_${orphanWithdrawal.id}`).n, 0,
+    "no se crea un asiento de devolución sin acreditar el saldo");
+
 } finally {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   httpDb.close();
