@@ -11,7 +11,7 @@ import { getOnchainMGRBalance } from "./mgr-onchain.js";
 import { verifyMGRTestnetWithdrawal, normalizeMGRTransactionHash } from "./mgr-withdrawal-verifier.js";
 import { auditMgrDatabase } from "./mgr-audit.js";
 import { createIncrementalBackup, listIncrementalBackups, materializeIncrementalBackup, verifyIncrementalBackup } from "./mgr-backups.js";
-import { r2Configuration, syncIncrementalBackupToR2, syncAllIncrementalBackupsToR2, hydrateIncrementalBackupFromR2 } from "./mgr-backups-r2.js";
+import { r2Configuration, syncAllIncrementalBackupsToR2, hydrateIncrementalBackupFromR2 } from "./mgr-backups-r2.js";
 import { rehearseMgrMigration } from "./scripts/mgr-migration-dryrun.mjs";
 import {
   requireMgrNanoSchema, calculateMgrConversionNano, adjustPlayerMgrNano,
@@ -3238,7 +3238,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const store = path.join(path.dirname(CFG.dbPath), "backups");
       const result = createIncrementalBackup(db, CFG.dbPath, store, { retentionDays: 30, maxBackups: 120 });
       console.log("Backup inicial automático:", result.id, result.size, "bytes");
-      if (r2Configuration().configured) syncIncrementalBackupToR2(store, result.id).then(x => console.log("Backup externo R2 confirmado:", x.id)).catch(e => console.error("Backup externo R2 falló:", e.message));
+      if (r2Configuration().configured) syncAllIncrementalBackupsToR2(store).then(x => console.log("Backups externos R2 sincronizados:", x.backups, "copias;") ).catch(e => console.error("Sincronización R2 falló; se reintentará en el próximo ciclo:", e.message));
     } catch (e) { console.error("Backup inicial automático falló:", e.message); }
   }, 30_000);
   initialBackupTimer.unref?.();
