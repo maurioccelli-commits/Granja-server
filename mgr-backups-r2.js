@@ -219,7 +219,8 @@ export async function planRemoteIncrementalBackupRetention(env = process.env, op
     const manifest = JSON.parse(bytes.toString("utf8"));
     if (manifest.version !== 1 || manifest.id !== id || !Array.isArray(manifest.chunks) ||
         !Number.isSafeInteger(manifest.size) || manifest.size < 0 ||
-        !/^[a-f0-9]{64}$/.test(manifest.sha256) || !Number.isFinite(Date.parse(manifest.createdAt))) {
+        !/^[a-f0-9]{64}$/.test(manifest.sha256) || typeof manifest.createdAt !== "string" ||
+        !Number.isFinite(Date.parse(manifest.createdAt))) {
       throw new Error("Manifiesto remoto inválido: " + id);
     }
     for (const chunk of manifest.chunks) {
@@ -229,7 +230,7 @@ export async function planRemoteIncrementalBackupRetention(env = process.env, op
     }
     manifests.push(manifest);
   }
-  manifests.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
+  manifests.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id.localeCompare(a.id));
   const cutoff = now - retentionDays * 86400000;
   const keep = manifests.filter((m, index) => Date.parse(m.createdAt) >= cutoff && index < maxBackups);
   const keepIds = new Set(keep.map(m => m.id));
