@@ -160,13 +160,18 @@ export async function listRemoteIncrementalBackupIds(env = process.env) {
     const response = await signedRequest("GET", "", null, env, canonicalQuery(params));
     if (!response.ok) throw new Error("R2 LIST " + response.status);
     const xml = await response.text();
+    if (!/<ListBucketResult(?:\s[^>]*)?>[\s\S]*<\/ListBucketResult>/i.test(xml)) {
+      throw new Error("R2 devolvió un catálogo XML inválido");
+    }
+    const truncation = xml.match(/<IsTruncated>\s*(true|false)\s*<\/IsTruncated>/i);
+    if (!truncation) throw new Error("R2 devolvió un catálogo sin IsTruncated válido");
     for (const match of xml.matchAll(/<Key>manifests\/([a-zA-Z0-9T-]+)\.json<\/Key>/g)) {
       const id = match[1];
       if (/^\d{8}T\d{6}Z-[a-f0-9]{12}$/.test(id)) ids.push(id);
     }
-    const truncated = /<IsTruncated>\s*true\s*<\/IsTruncated>/i.test(xml);
+    const truncated = truncation[1].toLowerCase() === "true";
     const next = xml.match(/<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/i);
-    token = truncated && next ? decodeXml(next[1]) : null;
+    token = truncated && next ? decodeXml(next[1]).trim() : null;
     if (truncated && !token) throw new Error("R2 indicó más resultados pero no devolvió continuation token");
     if (token && seenTokens.has(token)) throw new Error("R2 repitió un continuation token; catálogo incompleto");
     if (token) seenTokens.add(token);
