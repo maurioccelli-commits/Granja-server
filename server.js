@@ -3349,72 +3349,48 @@ export function archiveEmptyRestoreTarget(dbPath) {
   return archived;
 }
 
+// Elimina solo una restore.pending obsoleta después de crear y recuperar desde R2
+// una copia nueva de la base activa. Ante cualquier duda, conserva el archivo.
+export async function cleanupObsoletePendingRestore(db, dbPath, backupStorePath, env = process.env) {
+  const pendingPath = path.join(path.dirname(dbPath), "restore.pending");
+  if (!fs.existsSync(pendingPath)) return { status: "absent" };
+  const pendingStat = fs.lstatSync(pendingPath);
+  if (!pendingStat.isFile() || pendingStat.isSymbolicLink()) throw new Error("restore.pending no es un archivo regular; se conserva");
+  if (pendingStat.size <= 0 || pendingStat.size > 150 * 1024 * 1024) throw new Error("restore.pending tiene un tamaño inesperado; se conserva");
+  const pendingHash = crypto.createHash("sha256").update(fs.readFileSync(pendingPath)).digest("hex");
+  const integrity = db.prepare("PRAGMA integrity_check").get()?.integrity_check;
+  if (integrity !== "ok") throw new Error("La base activa no supera integrity_check; se conserva restore.pending");
+  const players = Number(db.prepare("SELECT COUNT(*) AS n FROM players").get()?.n || 0);
+  if (players < 1) throw new Error("La base activa no contiene jugadores; se conserva restore.pending");
+  if (!r2Configuration(env).configured) throw new Error("Cloudflare R2 no está configurado; no se elimina restore.pending");
+  const backup = createIncrementalBackup(db, dbPath, backupStorePath, { retentionDays: 30, maxBackups: 120 });
+  const sync = await syncAllIncrementalBackupsToR2(backupStorePath, env);
+  if (!sync.ids?.includes(backup.id)) throw new Error("R2 no confirmó la copia recién creada; se conserva restore.pending");
+  const recovery = await runR2RecoveryCheck(env);
+  if (!recovery.ok || recovery.sourceId !== backup.id || recovery.integrity !== "ok") {
+    throw new Error("La recuperación R2 no verificó exactamente la copia nueva; se conserva restore.pending");
+  }
+  if (!fs.existsSync(pendingPath)) return { status: "already_absent", backupId: backup.id };
+  const currentStat = fs.lstatSync(pendingPath);
+  if (!currentStat.isFile() || currentStat.isSymbolicLink() ||
+      crypto.createHash("sha256").update(fs.readFileSync(pendingPath)).digest("hex") !== pendingHash) {
+    throw new Error("restore.pending cambió durante la verificación; no se elimina");
+  }
+  fs.unlinkSync(pendingPath);
+  return { status: "deleted", backupId: backup.id, backupBytes: backup.size,
+    r2Recovery: "ok", players, pendingBytes: pendingStat.size, pendingSha256: pendingHash };
+}
+
 // ---- Arranque ----
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (!CFG.botToken && !CFG.dev) { console.error("Falta BOT_TOKEN en .env"); process.exit(1); }
-  // La restauración se aplica antes de abrir SQLite. Solo permite reemplazar una base
-  // recién inicializada y vacía; cualquier dato de juego, wallet o pagos bloquea el proceso.
-  const pendingRestore = path.join(path.dirname(CFG.dbPath), "restore.pending");
-  if (fs.existsSync(pendingRestore)) {
-    const check = new DatabaseSync(pendingRestore, { readOnly: true });
-    let restoreValidated = false;
-    try {
-      const report = validatePendingMgrRestore(check);
-      console.log("Copia pendiente validada: esquema nano-MGR v1 y conciliación contable correcta.", {
-        playersChecked: report.reconciliation.playersChecked,
-        withdrawalsChecked: report.withdrawals.reduce((total, item) => total + item.count, 0),
-      });
-      restoreValidated = true;
-    } catch (error) {
-      // Una copia antigua o inválida nunca debe impedir abrir la base activa ni reemplazarla.
-      console.error("Restauración pendiente bloqueada y conservada; no se aplicará:", error.message);
-      if (!fs.existsSync(CFG.dbPath)) {
-        throw new Error("No se puede iniciar de forma segura: restore.pending no es válida y no existe una base activa. Se conserva la copia pendiente.");
-      }
-    } finally { check.close(); }
-    if (restoreValidated && fs.existsSync(CFG.dbPath)) {
-      const current = new DatabaseSync(CFG.dbPath);
-      let empty = false;
-      try {
-        const tables = current.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all().map(x => x.name);
-        empty = true;
-        for (const table of tables) {
-          if (table === "mgr_meta") {
-            const rows = current.prepare("SELECT key,value FROM mgr_meta").all();
-            const allowed = new Map([["allocated_total", [0]], ["staking_semillas", [1]], ["mgr_seed_provenance_v1", [1]], ["auto_codes_off", [0, 1]]]);
-            if (rows.some(row => !allowed.has(row.key) || !allowed.get(row.key).includes(Number(row.value)))) {
-              console.error("Restauración: metadato no vacío en mgr_meta:", rows.filter(row => !allowed.has(row.key) || !allowed.get(row.key).includes(Number(row.value))).map(row => row.key).join(", "));
-              empty = false; break;
-            }
-          } else if (table === "mgr_meta_nano") {
-            const rows = current.prepare("SELECT key,value FROM mgr_meta_nano").all();
-            if (rows.some(row => row.key !== "allocated_total" || String(row.value) !== "0")) {
-              console.error("Restauración: metadato nano no vacío en mgr_meta_nano");
-              empty = false; break;
-            }
-          } else {
-            const quoted = '"' + table.replace(/"/g, '""') + '"';
-            const count = Number(current.prepare("SELECT COUNT(*) AS n FROM " + quoted).get().n);
-            if (count !== 0) { console.error("Restauración: tabla con registros en destino:", table, "filas:", count); empty = false; break; }
-          }
-        }
-      } finally { current.close(); }
-      if (empty) {
-        const archived = archiveEmptyRestoreTarget(CFG.dbPath);
-        console.log("Base inicial vacía archivada antes de restaurar:", path.basename(archived));
-      } else {
-        console.error("Restauración pendiente conservada: la base destino contiene datos. Se inicia sin sobrescribirla para permitir una conciliación segura.");
-      }
-    }
-    if (restoreValidated && !fs.existsSync(CFG.dbPath)) {
-      for (const suffix of ["-wal", "-shm", "-journal"]) {
-        if (fs.existsSync(CFG.dbPath + suffix)) throw new Error("Restauración bloqueada: hay un sidecar SQLite huérfano junto a la ruta destino; se conserva restore.pending para revisión");
-      }
-      fs.renameSync(pendingRestore, CFG.dbPath);
-      console.log("Copia SQLite restaurada desde el volumen persistente.");
-    }
-  }
   const db = openDb(), game = createGame(db);
+  const obsoletePendingCleanup = cleanupObsoletePendingRestore(db, CFG.dbPath,
+    path.join(path.dirname(CFG.dbPath), "backups"));
+  obsoletePendingCleanup.then(result => {
+    if (result.status === "deleted") console.log("restore.pending obsoleta eliminada tras backup activo y recuperación R2 verificados:", JSON.stringify(result));
+    else if (result.status === "absent") console.log("No existe restore.pending; no se requiere limpieza.");
+  }).catch(error => console.error("No se eliminó restore.pending; la copia pendiente se conserva:", String(error?.message || error).slice(0, 240)));
   const scheduledR2RecoveryCheck = async () => {
     if (!r2Configuration().configured) return;
     const result = await runR2RecoveryCheck(process.env);
