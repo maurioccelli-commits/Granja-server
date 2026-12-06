@@ -77,13 +77,14 @@ try {
   }), /mismo recurso/, "no se puede ofrecer y cobrar el mismo recurso");
 
   // Las rutas HTTP quedan protegidas por la autenticación del Mini App y el panel de auditoría por secreto admin.
-  const oldDev = CFG.dev, oldSecret = CFG.mgrAdminSecret;
-  CFG.dev = true; CFG.mgrAdminSecret = "market-test-secret";
+  const oldDev = CFG.dev, oldDevAccessSecret = CFG.devAccessSecret, oldSecret = CFG.mgrAdminSecret;
+  const marketDevAccessSecret = "market-test-dev-access-secret-2026";
+  CFG.dev = true; CFG.devAccessSecret = marketDevAccessSecret; CFG.mgrAdminSecret = "market-test-secret";
   const http = createServer(db, game).listen(0);
   await new Promise(resolve => http.once("listening", resolve));
   try {
     const base = `http://127.0.0.1:${http.address().port}`;
-    const headers = (id) => ({ "x-dev-user": String(id), "content-type": "application/json" });
+    const headers = (id) => ({ "x-dev-user": String(id), "x-dev-access-secret": marketDevAccessSecret, "content-type": "application/json" });
     game.estado(503, "API seller"); game.estado(504, "API buyer");
     game.adminDar(503, { crop: 1, qty: 5, nota: "api fixture" });
     const pub = await fetch(base + "/api/mercado/publicar", { method: "POST", headers: headers(503), body: JSON.stringify({
@@ -124,7 +125,7 @@ try {
     assert.ok(Array.isArray((await audit.json()).ledger));
   } finally {
     await new Promise(resolve => http.close(resolve));
-    CFG.dev = oldDev; CFG.mgrAdminSecret = oldSecret;
+    CFG.dev = oldDev; CFG.devAccessSecret = oldDevAccessSecret; CFG.mgrAdminSecret = oldSecret;
   }
 
   // Una oferta vencida devuelve automáticamente la reserva al abrir el mercado.
