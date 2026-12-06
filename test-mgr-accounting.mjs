@@ -20,11 +20,12 @@ try {
     PRAGMA user_version=1;
   `);
   assert.equal(requireMgrNanoSchema(db), true);
+  assert.equal(getAllocatedMgrNano(db), 4000000n);
   const balance = getPlayerMgrNano(db, 1);
   assert.equal(balance, 4000000n);
   assert.equal(getPlayerMgrNano(db, 999), null);
   assert.equal(adjustPlayerMgrNano(db, 1, 2500000000n), 2504000000n);
-  assert.throws(() => adjustPlayerMgrNano(db, 1, -3000000000n), /rango INTEGER/);
+  assert.throws(() => adjustPlayerMgrNano(db, 1, -3000000000n), /no puede ser negativo/);
   assert.equal(adjustAllocatedMgrNano(db, 500000000n, { max: 5000000000n }), 504000000n);
   assert.throws(() => adjustAllocatedMgrNano(db, 1n, { max: 504000000n }), /suministro/);
   assert.equal(addDailyConvertedMgrNano(db, 1, 20261206, 1250000000n, { limit: 2000000000n }), 1250000000n);
@@ -37,6 +38,6 @@ try {
   assert.equal(getWithdrawalMgrNano(db, "missing"), null);
   setPlayerMgrNano(db, 1, 900000000000000000n);
   assert.equal(getPlayerMgrNano(db, 1), 900000000000000000n);
-  assert.throws(() => setAllocatedMgrNano(db, -1n), /inválido/);
+  assert.throws(() => setAllocatedMgrNano(db, -1n), /no puede ser negativo/);
 } finally { db.close(); }
 console.log("OK: primitives contables nano-MGR, límites enteros, conversiones diarias y retiros.");
