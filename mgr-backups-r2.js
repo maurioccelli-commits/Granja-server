@@ -53,6 +53,31 @@ function signedRequest(method, key, body, env = process.env, query = "") {
   requestHeaders.authorization = "AWS4-HMAC-SHA256 Credential=" + env.R2_ACCESS_KEY_ID + "/" + scope + ", SignedHeaders=" + signedHeaders + ", Signature=" + signature;
   return fetch(url, { method, headers: requestHeaders, body: body || undefined });
 }
+function validateRemoteManifest(manifest, id) {
+  if (!manifest || typeof manifest !== "object" || manifest.version !== 1 || manifest.id !== id ||
+      !Array.isArray(manifest.chunks) || manifest.chunks.length === 0 ||
+      !Number.isSafeInteger(manifest.size) || manifest.size <= 0 ||
+      !/^[a-f0-9]{64}$/.test(manifest.sha256) || typeof manifest.createdAt !== "string" ||
+      !Number.isFinite(Date.parse(manifest.createdAt))) {
+    throw new Error("Manifiesto remoto inválido");
+  }
+  let total = 0;
+  const sizes = new Map();
+  for (const chunk of manifest.chunks) {
+    if (!/^[a-f0-9]{64}$/.test(chunk.hash) || !Number.isSafeInteger(chunk.size) ||
+        chunk.size <= 0 || chunk.size > 1024 * 1024) {
+      throw new Error("Referencia de bloque remota inválida");
+    }
+    const previous = sizes.get(chunk.hash);
+    if (previous !== undefined && previous !== chunk.size) throw new Error("Tamaño inconsistente para bloque remoto");
+    sizes.set(chunk.hash, chunk.size);
+    total += chunk.size;
+    if (!Number.isSafeInteger(total)) throw new Error("Tamaño total del manifiesto remoto fuera de rango");
+  }
+  if (total !== manifest.size) throw new Error("El tamaño de bloques no coincide con el manifiesto remoto");
+  return manifest;
+}
+
 async function put(key, body, env) {
   const response = await signedRequest("PUT", key, body, env);
   if (!response.ok) throw new Error("R2 PUT " + response.status + " para " + key);
@@ -97,8 +122,7 @@ export async function hydrateIncrementalBackupFromR2(storeDir, id, env = process
   endpoint(env);
   if (!/^\d{8}T\d{6}Z-[a-f0-9]{12}$/.test(String(id))) throw new Error("Identificador de backup inválido");
   const manifestBytes = await get("manifests/" + id + ".json", env);
-  const manifest = JSON.parse(manifestBytes.toString("utf8"));
-  if (manifest.version !== 1 || manifest.id !== id || !Array.isArray(manifest.chunks)) throw new Error("Manifiesto remoto inválido");
+  const manifest = validateRemoteManifest(JSON.parse(manifestBytes.toString("utf8")), id);
   const manifestsDir = path.join(storeDir, "manifests");
   const objectsDir = path.join(storeDir, "objects");
   fs.mkdirSync(manifestsDir, { recursive: true, mode: 0o700 });
