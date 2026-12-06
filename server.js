@@ -10,7 +10,7 @@ import { r2Configuration, syncAllIncrementalBackupsToR2, hydrateIncrementalBacku
 import { runR2RecoveryCheck, getR2RecoveryStatus, recordR2SyncStatus, getR2SyncStatus, getR2HealthHistory, configureR2HealthStore } from "./mgr-backup-recovery.js";
 import { decideStartupBackup, BACKUP_INTERVAL_MS } from "./mgr-backup-scheduler.js";
 import { verifyMGRTestnetWithdrawal } from "./mgr-withdrawal-verifier.js";
-import { verifyWithdrawalBeforeMarkPaid } from "./mgr-withdrawal-approval.js";
+import { verifyWithdrawalBeforeMarkPaid, finalizeVerifiedWithdrawal } from "./mgr-withdrawal-approval.js";
 import { issueTonProofChallenge, verifyAndConsumeTonWalletProof } from "./mgr-wallet-proof.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -3321,8 +3321,10 @@ export function createServer(db = openDb(), game = createGame(db)) {
                 reason: verification.reason || undefined,
               });
             }
-            db.prepare("UPDATE mgr_withdrawals SET status='paid',tx_hash=?,updated=? WHERE id=? AND status='pending'").run(body.txHash, Date.now(), rid);
-            db.prepare("UPDATE mgr_ledger SET kind='withdrawal_paid',tx_hash=? WHERE reference=?").run(body.txHash, rid);
+            const finalized = finalizeVerifiedWithdrawal(db, {
+              withdrawalId: rid, txHash: body.txHash, now: Date.now(),
+            });
+            if (!finalized) return json(res, 409, { error: "El retiro ya fue procesado por otra solicitud. Actualizá el panel." });
           } else if (body.status === "rejected") {
             db.exec("BEGIN IMMEDIATE");
             try {
