@@ -2342,7 +2342,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (r === "ton/convertir") { game.convertirMgr(id, name, body); return json(res, 200, await mgrSummaryWithOnchain(db, id)); }
         if (r === "ton/retirar") {
           const amountText = String(body.amount ?? "").trim();
-          if (!/^\d+(?:\.\d{1,9})?$/.test(amountText)) throw badReq("Ingresá una cantidad válida (hasta 9 decimales)");
+          if (amountText.length > 17 || !/^\d+(?:\.\d{1,9})?$/.test(amountText)) throw badReq("Ingresá una cantidad válida (hasta 9 decimales)");
           const [whole, fraction = ""] = amountText.split(".");
           const units = BigInt(`${whole}${fraction.padEnd(9, "0")}`);
           if (units <= 0n || units > BigInt(Number.MAX_SAFE_INTEGER)) throw badReq("La cantidad de retiro está fuera del rango permitido");
