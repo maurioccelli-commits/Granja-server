@@ -30,6 +30,7 @@ code{font-size:11px;word-break:break-all}[hidden]{display:none!important}
 const $=(i)=>document.getElementById(i);let KEY=sessionStorage.getItem("k")||"";
 const esc=(x)=>String(x??"").replace(/[&<>"]/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const n=(x,d=0)=>Number(x).toLocaleString("es-AR",{maximumFractionDigits:d});
+const mgrText=(x)=>String(x??"0").replace(".",",");
 const fecha=(t)=>t?new Date(t).toLocaleString("es-AR",{dateStyle:"short",timeStyle:"short"}):"—";
 async function api(path,body){const r=await fetch("/admin/"+path,{method:body?"POST":"GET",headers:{"x-mgr-admin-secret":KEY,"content-type":"application/json"},body:body?JSON.stringify(body):undefined});
  const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||"Error"),{status:r.status});return j}
@@ -44,10 +45,12 @@ async function stats(){const s=await api("stats"),j=s.jugadores,e=s.economia;
  <h2>⭐ Stars</h2><div class="grid">${k("Total recibido",n(s.stars.total)+" ⭐")}${k("Últimas 24 h",n(s.stars.total24h)+" ⭐")}${k("Últimos 7 días",n(s.stars.total7d)+" ⭐")}${k("Pagos",n(s.stars.pagos))}</div>
  <h2>Economía</h2><div class="grid">${k("🌾 en circulación",n(e.cosecha))}${k("🌱 semillas",n(e.semillas))}${k("🔒 stakeado (en 🌾)",n(e.stakeadoEnCosecha))}${k("🐔 animales",n(e.animales))}</div>
  <h2>Videos</h2><div class="grid">${k("Vistos 24 h",n(s.videos.h24))}${k("Total",n(s.videos.total))}</div><p class="mut">${s.videos.configurado?"Adsgram configurado":"Adsgram sin configurar (falta ADSGRAM_BLOCK_ID)"}</p>
- <h2>💎 MGR</h2><div class="grid">${k("Asignado",n(s.mgr.asignado,4))}${k("Wallets pendientes",s.mgr.walletsPendientes)}${k("Retiros pendientes",s.mgr.retirosPendientes)}</div>
+ <h2>💎 MGR</h2><div class="grid">${k("Asignado",typeof s.mgr.asignado==="string"?mgrText(s.mgr.asignado):n(s.mgr.asignado,9))}${k("Wallets pendientes",s.mgr.walletsPendientes)}${k("Retiros pendientes",s.mgr.retirosPendientes)}</div>
  <h2>🚨 Alertas</h2><div id="alerts"></div>
  <h2>💾 Copia de seguridad y restauración</h2><div class="card"><p class="mut">Descargá la copia antes de migrar. Después de montar el volumen, seleccioná ese mismo archivo para restaurarlo.</p><div class="row"><button class="g" onclick="descargarBackup()">⬇ Descargar copia de seguridad</button><button class="s" onclick="compararBases()">🔎 Comparar bases</button></div><div id="db-compare"></div><label class="mut">Archivo SQLite guardado<input id="restore-file" type="file" accept=".sqlite,.db,application/vnd.sqlite3"></label><div class="row"><button class="s" onclick="subirRestore()">⬆ Cargar copia al volumen persistente</button></div><p id="backup-msg" class="mut"></p></div>
+ <h2>🗄️ Backups automáticos e incrementales</h2><div class="card"><p class="mut">Se crea un snapshot SQLite consistente cada 6 horas. El almacenamiento deduplica bloques idénticos entre copias; cada punto de restauración es independiente. Retención local: 30 días o 120 copias. Los bloques se guardan localmente y, si Cloudflare R2 está configurado, se sincronizan también fuera de Railway. La copia local se conserva si falla la sincronización. Las copias remotas no se eliminan automáticamente.</p><div class="row"><button class="g" onclick="crearBackupIncremental()">＋ Crear backup ahora</button><button class="s" onclick="cargarBackups()">↻ Actualizar lista</button><button class="s" onclick="previsualizarRetencionR2()">🧹 Previsualizar retención R2</button></div><div id="backups-list" class="mut">Cargando backups…</div><p id="incremental-msg" class="mut"></p></div>
  <div class="row" style="margin-top:12px"><button class="s" onclick="stats()">↻ Actualizar</button></div>`;
+ cargarBackups();
  const al=await api("alertas");$("alerts").innerHTML=al.length?al.map((x)=>`<div class="card"><b>${esc(x.kind)}</b> · ${esc(x.name||"Jugador")} <span class="mut">(ID ${x.player_id})</span><br>${esc(x.detail)}<br><span class="mut">${new Date(x.ts).toLocaleString("es-AR")}</span></div>`).join(""):'<p class="mut">Sin alertas. Acá aparecen jugadores con demasiados videos, intentos fallidos de códigos o que chocan con el límite diario.</p>'}
 async function compararBases(){
  const msg=$("backup-msg"),el=$("db-compare");
@@ -69,7 +72,7 @@ async function compararBases(){
    pair("Jugadores",val(c.key.players),val(p.key.players))+
    pair("Wallets TON",wallet(c.key.mgrWallets),wallet(p.key.mgrWallets))+
    pair("Movimientos MGR",ledger(c.key.mgrLedger),ledger(p.key.mgrLedger))+
-   pair("Meta / MGR asignado",meta(c.key.mgrMeta),meta(p.key.mgrMeta))+
+   pair("Meta legacy",meta(c.key.mgrMeta),meta(p.key.mgrMeta))+pair("Meta nano / MGR asignado",meta(c.key.mgrMetaNano),meta(p.key.mgrMetaNano))+
    pair("Retiros",withdrawals(c.key.mgrWithdrawals),withdrawals(p.key.mgrWithdrawals))+
    pair("Pagos con Stars",val(c.key.payments),val(p.key.payments))+
    pair("Reembolsos",val(c.key.paymentRefunds),val(p.key.paymentRefunds))+
@@ -106,6 +109,51 @@ async function descargarBackup(){
   msg.textContent="Copia generada ("+Math.ceil(blob.size/1024)+" KB). Confirmá que el archivo quedó guardado en tu dispositivo antes de continuar.";
  }catch(e){msg.textContent=e.message;msg.className="bad"}
 }
+async function cargarBackups(){
+ const el=$("backups-list");if(!el)return;el.textContent="Consultando historial…";
+ try{
+  const j=await api("db/backups");
+  const ext=!j.external?.configured?"Cloudflare R2 pendiente de configurar · solo almacenamiento local":j.external?.catalog?.available?"Cloudflare R2 conectado · catálogo remoto: "+j.external.catalog.discovered+" copias":"Cloudflare R2 configurado, pero no se pudo consultar el catálogo remoto";
+  el.innerHTML="<p class=mut>"+esc(ext)+"</p>"+(j.backups.length?j.backups.map(b=>'<div class="card"><b>'+esc(fecha(Date.parse(b.createdAt)))+'</b><br><span class="mut">'+n(Math.ceil(b.size/1024))+' KB · '+b.chunks+' bloques · '+esc(b.type)+'</span><br><code>'+esc(b.id)+'</code><div class="row"><button class="s" onclick="verificarBackup(\''+esc(b.id)+'\')">Verificar</button><button class="s" onclick="descargarBackupIncremental(\''+esc(b.id)+'\')">Descargar</button><button class="r" onclick="restaurarBackupIncremental(\''+esc(b.id)+'\')">Preparar restauración</button></div></div>').join(""):'<p class="mut">Todavía no hay copias incrementales. Se generará una automáticamente al iniciar el servicio.</p>');
+ }catch(e){el.textContent=e.message;el.className="bad"}
+}
+async function previsualizarRetencionR2(){
+ const msg=$("incremental-msg");msg.textContent="Analizando manifiestos R2 y referencias compartidas…";
+ try{
+  const j=await api("db/backups/retention-preview");
+  const p=j.plan;
+  const dateIds=(p.removableManifests||[]).map(x=>"<code>"+esc(x)+"</code>").join("<br>")||"Ninguno";
+  const hashes=(p.removableObjectHashes||[]).map(x=>"<code>"+esc(x)+"</code>").join("<br>")||"Ninguno";
+  msg.className="mut";
+  msg.innerHTML="<b>Vista previa solamente · no se borró nada</b><br>Copias remotas detectadas: "+n(p.discovered,0)+" · conservar: "+p.retainedManifests.length+" · candidatas a retirar: "+p.removableManifests.length+"<br><br><b>Manifiestos candidatos:</b><br>"+dateIds+"<br><br><b>Bloques sin referencias en copias retenidas:</b><br>"+hashes+"<br><br><span class=mut>La política propuesta conserva las últimas 120 copias y las de los últimos 30 días. La eliminación remota todavía no está habilitada.</span>";
+ }catch(e){msg.textContent=e.message;msg.className="bad"}
+}
+async function crearBackupIncremental(){
+ const msg=$("incremental-msg");msg.textContent="Creando snapshot y deduplicando bloques…";
+ try{const j=await api("db/backups/create",{});msg.textContent="Backup creado: "+j.backup.id+" · "+n(Math.ceil(j.backup.size/1024))+" KB · "+j.backup.chunks+" bloques. "+(j.external?.synced?"Copia externa R2 confirmada.":j.external?.configured?"ATENCIÓN: R2 no confirmó la sincronización; se conserva la copia local.":"R2 todavía no está configurado.");await cargarBackups()}
+ catch(e){msg.textContent=e.message;msg.className="bad"}
+}
+async function verificarBackup(id){
+ const msg=$("incremental-msg");msg.textContent="Verificando todos los bloques y el hash completo…";
+ try{const j=await api("db/backups/verify",{id});msg.textContent=j.ok?"Verificación correcta: "+id+" · SHA-256 "+j.sha256:"Verificación fallida";msg.className=j.ok?"ok":"bad"}
+ catch(e){msg.textContent=e.message;msg.className="bad"}
+}
+async function descargarBackupIncremental(id){
+ const msg=$("incremental-msg");msg.textContent="Reconstruyendo copia para descargar…";
+ try{
+  const r=await fetch("/admin/db/backups/download?id="+encodeURIComponent(id),{headers:{"x-mgr-admin-secret":KEY}});
+  if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||"No se pudo descargar")}
+  const blob=await r.blob();if(!blob.size)throw new Error("La copia está vacía");
+  const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download="mini-granja-"+id+".sqlite";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
+  msg.textContent="Descarga preparada ("+n(Math.ceil(blob.size/1024))+" KB). Guardala fuera de Railway para protección ante pérdida del volumen.";
+ }catch(e){msg.textContent=e.message;msg.className="bad"}
+}
+async function restaurarBackupIncremental(id){
+ if(!confirm("Se reconstruirá y validará el backup "+id+". No se reemplazará la base activa ahora; quedará restore.pending para aplicar en el siguiente reinicio. ¿Continuar?"))return;
+ const msg=$("incremental-msg");msg.textContent="Reconstruyendo y conciliando la copia…";
+ try{const j=await api("db/backups/restore",{id});msg.textContent=j.message;msg.className="ok"}
+ catch(e){msg.textContent=e.message;msg.className="bad"}
+}
 async function players(){const el=$("p-players");
  if(!el.dataset.ok){el.dataset.ok=1;el.innerHTML=`<h2>Jugadores</h2><div class="row"><input id="q" placeholder="Buscar por nombre o ID de Telegram"><button id="qb" style="flex:0 0 90px">Buscar</button></div><div id="plist"></div><div id="pdet"></div>`;
   $("qb").onclick=lista;$("q").onkeydown=(e)=>e.key==="Enter"&&lista();el.insertAdjacentHTML("afterbegin","<h2>Compensaciones pendientes de Stars</h2><div class=\"card\"><p class=\"mut\">Pagos cuyo reembolso de Telegram falló. La entrega usa el contenido original de la factura y solo puede ejecutarse una vez.</p><div class=\"row\"><button class=\"s\" onclick=\"cargarCompensaciones()\">↻ Actualizar pendientes</button></div><div id=\"comp-list\"></div></div>")}lista();cargarCompensaciones()}
@@ -115,7 +163,7 @@ async function det(id){const p=await api("jugador?id="+id);
  const sem=p.semillas.map((x,i)=>x?`${esc(p.cultivos[i])}: ${x}`:"").filter(Boolean).join(" · ")||"ninguna";
  const stk=p.stakes.map((x,i)=>x?`${esc(p.cultivos[i])}: ${x}`:"").filter(Boolean).join(" · ")||"nada";
  $("pdet").innerHTML=`<div class="card"><h2 style="margin-top:0">${esc(p.name||"(sin nombre)")} <span class="mut">#${p.id}</span></h2>
- <div class="li"><span>🌾 Cosecha</span><b>${n(p.harv)}</b></div><div class="li"><span>💎 MGR</span><b>${n(p.mgr,4)}</b></div>
+ <div class="li"><span>🌾 Cosecha</span><b>${n(p.harv)}</b></div><div class="li"><span>💎 MGR</span><b>${typeof p.mgr==="string"?mgrText(p.mgr):n(p.mgr,9)}</b></div>
  <div class="li"><span>Parcelas</span><b>${p.plantadas} / ${p.parcelas}</b></div><div class="li"><span>Racha</span><b>${p.racha}</b></div>
  <div class="li"><span>Última actividad</span><b>${fecha(p.activo)}</b></div><div class="li"><span>Registro</span><b>${fecha(p.creado)}</b></div>
  <p class="mut" style="margin-top:8px">🌱 Semillas: ${sem}</p><p class="mut">🔒 Stakeadas: ${stk}</p><p class="mut">🐔 Animales: ${p.animalesInfo.map((d,i)=>esc(d.name)+" "+p.animales[i]).join(" · ")}</p><p class="mut">📺 Videos vistos: <b>${p.videos.total}</b> (hoy ${p.videos.h24||0} · 7 días ${p.videos.d7||0}${p.videos.ultimo?" · último "+new Date(p.videos.ultimo).toLocaleString("es-AR"):""})</p><p class="mut">💧 Aguas en stock: ${p.aguas} · 💊 Remedios: ${p.remedios} · 🤒 Enfermos: ${p.enfermos.parcelas} parcela(s), ${p.enfermos.animales} animal(es) · 🥀 Plantas secas: ${p.secas}</p><p class="mut">📦 Stock: ${p.stock.map(x=>esc(x.name)+" "+x.q).join(" · ")} · 📋 Pedidos de la semana: <b>${p.pedidos.hechos}</b> / ${p.pedidos.total} · 🔥 Calendario del mes: <b>${p.calendario}</b> / ${p.diasMes} días cobrados</p>
@@ -292,8 +340,8 @@ async function mgr(){
  const m=await api("mgr/pendientes");
  const aprobadas=(m.walletsAprobadas||[]).map((w)=>'<div class="card"><b>Jugador #'+esc(w.player_id)+'</b> <span class="ok">✓ Aprobada</span><br><code>'+esc(w.address)+'</code><br><span class="mut">Red: '+esc(w.network)+' · TON Proof: '+(w.proof_verified===1?'Válida':'No válida')+' · Revisada: '+fecha(w.updated)+'</span></div>').join("")||'<p class="mut">Ninguna wallet aprobada.</p>';
  const pendientes=(m.wallets||[]).map((w)=>'<div class="card"><b>Jugador #'+esc(w.player_id)+'</b><br><code>'+esc(w.address)+'</code><br><span class="mut">Red: '+esc(w.network)+' · TON Proof: '+(w.proof_verified===1?'Válida':'No válida')+'</span><div class="row"><button onclick="wal('+Number(w.player_id)+',\'approved\')">Aprobar</button><button class="r" onclick="wal('+Number(w.player_id)+',\'rejected\')">Rechazar</button></div></div>').join("")||'<p class="mut">Ninguna.</p>';
- const retiros=(m.withdrawals||[]).map((w)=>'<div class="card"><b>'+n(w.amount,4)+' MGR</b> · jugador #'+esc(w.player_id)+'<br><code>'+esc(w.wallet_address)+'</code><br><span class="mut">'+fecha(w.created)+'</span><input id="tx-'+esc(w.id)+'" placeholder="Hash de la transacción (TON Testnet)"><div class="row"><button class="s" onclick="verificarMGR(\''+esc(w.id)+'\')">🔎 Verificar en TON</button></div><p id="verify-'+esc(w.id)+'" class="mut"></p><div class="row"><button class="g" onclick="ret(\''+esc(w.id)+'\',\'paid\')">Marcar pagado</button><button class="r" onclick="ret(\''+esc(w.id)+'\',\'rejected\')">Rechazar y devolver</button></div></div>').join("")||'<p class="mut">Ninguno.</p>';
- const historial=(m.history||[]).map(w=>'<div class="card"><b>'+n(w.amount,4)+' MGR</b> · jugador #'+esc(w.player_id)+'<br><span class="'+(w.status==='paid'?'ok':'mut')+'">'+(w.status==='paid'?'✓ Pagado':'↩ Rechazado y devuelto')+'</span><br><code>'+esc(w.wallet_address)+'</code><br><span class="mut">Solicitado: '+fecha(w.created)+' · Actualizado: '+fecha(w.updated)+'</span>'+(w.tx_hash?'<br><small class="mut">TX: <code>'+esc(w.tx_hash)+'</code></small>':'')+'</div>').join('')||'<p class="mut">Todavía no hay retiros finalizados.</p>';
+ const retiros=(m.withdrawals||[]).map((w)=>'<div class="card"><b>'+n(w.amount,9)+' MGR</b> · jugador #'+esc(w.player_id)+'<br><code>'+esc(w.wallet_address)+'</code><br><span class="mut">'+fecha(w.created)+'</span><input id="tx-'+esc(w.id)+'" placeholder="Hash de la transacción (TON Testnet)"><div class="row"><button class="s" onclick="verificarMGR(\''+esc(w.id)+'\')">🔎 Verificar en TON</button></div><p id="verify-'+esc(w.id)+'" class="mut"></p><div class="row"><button class="g" onclick="ret(\''+esc(w.id)+'\',\'paid\')">Marcar pagado</button><button class="r" onclick="ret(\''+esc(w.id)+'\',\'rejected\')">Rechazar y devolver</button></div></div>').join("")||'<p class="mut">Ninguno.</p>';
+ const historial=(m.history||[]).map(w=>'<div class="card"><b>'+n(w.amount,9)+' MGR</b> · jugador #'+esc(w.player_id)+'<br><span class="'+(w.status==='paid'?'ok':'mut')+'">'+(w.status==='paid'?'✓ Pagado':'↩ Rechazado y devuelto')+'</span><br><code>'+esc(w.wallet_address)+'</code><br><span class="mut">Solicitado: '+fecha(w.created)+' · Actualizado: '+fecha(w.updated)+'</span>'+(w.tx_hash?'<br><small class="mut">TX: <code>'+esc(w.tx_hash)+'</code></small>':'')+'</div>').join('')||'<p class="mut">Todavía no hay retiros finalizados.</p>';
  $("p-mgr").innerHTML='<h2>Ensayo de migración nano-MGR</h2><div class="card"><p class="mut">Seleccioná el backup SQLite descargado. Se ensaya sobre una copia temporal aislada; no restaura ni modifica la base activa ni el archivo original. Los archivos temporales se eliminan al terminar. El resultado no autoriza una migración real.</p><label class="mut">Backup SQLite<input id="mgr-migration-file" type="file" accept=".sqlite,.db,application/vnd.sqlite3"></label><div class="row"><button class="s" onclick="ensayarMigracionMGR()">🧪 Ejecutar ensayo sobre copia</button></div><p id="mgr-migration-result" class="mut"></p></div><h2>Auditoría contable MGR</h2><div class="card"><p class="mut">Consulta de solo lectura: concilia saldos y ledger, conversiones y suministro asignado, e informa retiros. No modifica la base.</p><button class="s" onclick="auditarMGR()">🔎 Ejecutar auditoría MGR</button><div id="mgr-audit"></div></div><h2>Despliegue del contrato MGR · Testnet</h2><div class="card"><p class="mut">Esta operación solicita únicamente el despliegue del contrato. No emite tokens ni ejecuta Genesis.</p><div class="row"><button class="s" onclick="conectarMGR()">Conectar Gram Wallet</button></div><p id="ton-deploy-wallet" class="mut">Conectá la wallet de tesorería en TON Testnet.</p><pre id="ton-wallet-diagnostics" class="mut" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">Esperando datos de compatibilidad de Gram Wallet.</pre><p class="mut">Registro técnico de TON Connect (no contiene claves ni frase semilla):</p><pre id="ton-event-diagnostics" class="mut" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">Todavía no hay eventos registrados.</pre><div class="li"><span>Red</span><b>TON Testnet</b></div><div class="li"><span>Destino</span><code>kQB8uhbQsH6bU4L6zuuSZ2oRnfFc2ncbI6SDRfUk3qvmvqpM</code></div><div class="li"><span>Importe</span><b>0,05 TON</b></div><div class="row"><button id="ton-verify-button" class="s" disabled onclick="desplegarMGR()">Verificar solicitud (sin firmar)</button></div><pre id="ton-deploy-preview" class="mut" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">Todavía no se consultó la solicitud.</pre><div class="row"><button id="ton-sign-button" class="g" disabled onclick="firmarMGR()">Solicitar firma de 0,05 TON</button></div><p id="ton-deploy-status" class="mut">La firma se realizará en Gram Wallet. Nunca ingreses aquí tu frase semilla.</p></div><h2>Wallets aprobadas</h2>'+aprobadas+'<h2>Wallets pendientes</h2>'+pendientes+'<h2>Retiros pendientes</h2>'+retiros+'<h2>Historial de retiros</h2>'+historial;
  initTonConnect();
 }

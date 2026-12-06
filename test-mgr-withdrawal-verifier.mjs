@@ -194,6 +194,8 @@ assert.equal(ownerSideReuse.reason, "hash_belongs_to_recipient_owner_transaction
 // The treasury Jetton-wallet transaction hash is also accepted.
 assert.equal((await verifyMGRTestnetWithdrawal({ ...args, txHash })).status, "transfer_observed");
 assert.equal((await verifyMGRTestnetWithdrawal({ ...args, txHash: "ab".repeat(32) })).status, "transfer_observed");
+const txHashBase64 = Buffer.from(txHash, "hex").toString("base64");
+assert.equal((await verifyMGRTestnetWithdrawal({ ...args, txHash: txHashBase64 })).status, "transfer_observed");
 
 // A bounced outgoing transfer must never be accepted.
 treasuryTx = structuredClone(originalTreasuryTx);
@@ -224,5 +226,134 @@ assert.equal((await verifyMGRTestnetWithdrawal(args)).status, "recipient_not_con
 recipientTx = structuredClone(originalRecipientTx);
 recipientSeen = false;
 assert.equal((await verifyMGRTestnetWithdrawal(args)).status, "recipient_not_confirmed");
+
+
+
+// TON Center v3 fallback: the v2 account-history pages may not expose an old
+// transaction, while the indexed v3 endpoints can still locate both sender
+// and treasury Jetton-wallet transactions by their transaction/message hashes.
+const toV3Message = (message) => {
+  const { msg_data, ...rest } = message;
+  return { ...rest, message_content: msg_data ? { body: msg_data.body } : message.message_content };
+};
+const ownerTxV3 = {
+  ...ownerTx, out_msgs: (ownerTx.out_msgs || []).map(toV3Message),
+  transaction_id: undefined, hash: txHash, account: MGR_TESTNET_TREASURY_OWNER,
+};
+const treasuryTxV3 = {
+  ...treasuryTx, out_msgs: (treasuryTx.out_msgs || []).map(toV3Message),
+  transaction_id: undefined, hash: "fa".repeat(32), account: MGR_TESTNET_TREASURY_JETTON_WALLET,
+};
+const v3Requests = [];
+const v3FallbackFetch = async (url, options = {}) => {
+  if (options.method === "GET") {
+    v3Requests.push(String(url));
+    const parsed = new URL(String(url));
+    if (parsed.pathname.endsWith("/transactionsByMessage")) {
+      const hash = parsed.searchParams.get("msg_hash");
+      return {
+        ok: true,
+        json: async () => ({ transactions: hash === ownerOut.hash ? [treasuryTxV3] : [] }),
+      };
+    }
+    if (parsed.pathname.endsWith("/transactions")) {
+      const hash = parsed.searchParams.get("hash");
+      return {
+        ok: true,
+        json: async () => ({ transactions: hash === txHash ? [ownerTxV3] : [] }),
+      };
+    }
+    throw new Error("Unexpected TON Center v3 URL: " + url);
+  }
+  const request = JSON.parse(options.body || "{}");
+  const address = request.address;
+  const result = address === Address.parse(recipientJettonWallet).toRawString()
+    ? [recipientTx]
+    : [];
+  return { ok: true, text: async () => JSON.stringify({ ok: true, result }) };
+};
+const indexedFallback = await verifyMGRTestnetWithdrawal({
+  ...args,
+  fetchImpl: v3FallbackFetch,
+});
+assert.equal(indexedFallback.ok, true);
+assert.equal(indexedFallback.status, "transfer_observed");
+assert.ok(v3Requests.some((url) => url.includes("/transactions?hash=" + txHash)));
+assert.ok(v3Requests.some((url) => url.includes("/transactionsByMessage?msg_hash=" + ownerOut.hash)));
+
+
+// Base64 wallet hash must be normalized to hexadecimal before querying API v3.
+const normalizedV3Queries = [];
+const v3Base64Fetch = async (url, options = {}) => {
+  if (options.method === "GET") {
+    const parsed = new URL(String(url));
+    normalizedV3Queries.push(parsed.searchParams.get("hash") || parsed.searchParams.get("msg_hash"));
+    if (parsed.pathname.endsWith("/transactionsByMessage")) {
+      const hash = parsed.searchParams.get("msg_hash");
+      return { ok: true, json: async () => ({ transactions: hash === ownerOut.hash ? [treasuryTxV3] : [] }) };
+    }
+    const hash = parsed.searchParams.get("hash");
+    return { ok: true, json: async () => ({ transactions: hash === txHash ? [ownerTxV3] : [] }) };
+  }
+  const request = JSON.parse(options.body || "{}");
+  const address = request.address;
+  const result = address === Address.parse(recipientJettonWallet).toRawString() ? [recipientTx] : [];
+  return { ok: true, text: async () => JSON.stringify({ ok: true, result }) };
+};
+const v3Base64Result = await verifyMGRTestnetWithdrawal({
+  ...args,
+  txHash: txHashBase64,
+  fetchImpl: v3Base64Fetch,
+});
+assert.equal(v3Base64Result.ok, true);
+assert.equal(v3Base64Result.status, "transfer_observed");
+assert.ok(normalizedV3Queries.includes(txHash));
+assert.ok(!normalizedV3Queries.includes(txHashBase64));
+
+
+ 
+// A v3 treasury hit takes precedence over an exhausted v2 history window.
+const v3AfterLimitFetch = async (url, options = {}) => {
+  if (options.method === "GET") {
+    const parsed = new URL(String(url));
+    if (parsed.pathname.endsWith("/transactionsByMessage")) {
+      return { ok: true, json: async () => ({ transactions: [treasuryTxV3] }) };
+    }
+    return { ok: true, json: async () => ({ transactions: [] }) };
+  }
+  const request = JSON.parse(options.body || "{}");
+  if (request.address === Address.parse(recipientJettonWallet).toRawString()) {
+    return { ok: true, text: async () => JSON.stringify({ ok: true, result: [recipientTx] }) };
+  }
+  const page = request.lt ? Number(request.lt) : 100000;
+  const result = Array.from({ length: 100 }, (_, index) => ({
+    transaction_id: { lt: String(page - index), hash: (page - index).toString(16).padStart(64, "0") },
+    in_msg: null,
+    out_msgs: [],
+  }));
+  return { ok: true, text: async () => JSON.stringify({ ok: true, result }) };
+};
+const v3BeatsLimit = await verifyMGRTestnetWithdrawal({ ...args, fetchImpl: v3AfterLimitFetch });
+assert.equal(v3BeatsLimit.ok, true);
+assert.equal(v3BeatsLimit.status, "transfer_observed");
+
+// One unavailable v3 index must not prevent trying the alternate endpoint.
+const v3AlternateEndpointFetch = async (url, options = {}) => {
+  if (options.method === "GET") {
+    const parsed = new URL(String(url));
+    if (parsed.pathname.endsWith("/transactionsByMessage")) {
+      return { ok: false, status: 503, text: async () => "temporary index outage" };
+    }
+    return { ok: true, json: async () => ({ transactions: [treasuryTxV3] }) };
+  }
+  const request = JSON.parse(options.body || "{}");
+  const result = request.address === Address.parse(recipientJettonWallet).toRawString()
+    ? [recipientTx]
+    : [];
+  return { ok: true, text: async () => JSON.stringify({ ok: true, result }) };
+};
+const v3AlternateEndpoint = await verifyMGRTestnetWithdrawal({ ...args, fetchImpl: v3AlternateEndpointFetch });
+assert.equal(v3AlternateEndpoint.ok, true);
+assert.equal(v3AlternateEndpoint.status, "transfer_observed");
 
 console.log("MGR withdrawal verifier tests passed: valid owner/treasury hashes, invalid hash/amount/recipient, bounced transfer, wrong sender/amount, aborted and missing recipient.");

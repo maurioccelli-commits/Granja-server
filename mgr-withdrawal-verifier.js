@@ -20,7 +20,8 @@ export function normalizeMGRTransactionHash(value) {
 const normalizeHash = normalizeMGRTransactionHash;
 
 function bodyCell(message) {
-  const body = message?.msg_data?.body;
+  // TON Center v2 exposes msg_data.body; API v3 exposes message_content.body.
+  const body = message?.msg_data?.body || message?.message_content?.body;
   if (typeof body !== "string" || !body) return null;
   try {
     const cells = Cell.fromBoc(Buffer.from(body, "base64"));
@@ -119,29 +120,35 @@ async function findV3TransactionsByHash(hash, { fetchImpl, apiKey }) {
     new URLSearchParams({ hash, limit: "100" }),
   ];
   const found = [];
+  const errors = [];
   for (const query of queries) {
-    const response = await fetchImpl(base + (query.has("msg_hash") ? "/transactionsByMessage?" : "/transactions?") + query.toString(), {
-      method: "GET",
-      headers,
-    });
-    if (!response.ok) {
-      const detail = String(await response.text()).replace(/\\s+/g, " ").slice(0, 180);
-      throw new Error(`TON Center Testnet API v3 HTTP ${response.status}: ${detail || "sin detalle"}`);
-    }
-    const data = await response.json();
-    if (data?.code && data.code !== 0) throw new Error(String(data.error || "Respuesta inválida de TON Center v3."));
-    const transactions = Array.isArray(data?.transactions) ? data.transactions : [];
-    for (const tx of transactions) {
-      const normalized = {
-        ...tx,
-        transaction_id: tx.transaction_id || { hash: tx.hash, lt: tx.lt },
-      };
-      if (!found.some((item) =>
-        normalizeHash(item.transaction_id?.hash) === normalizeHash(normalized.transaction_id?.hash) &&
-        String(item.account || "") === String(normalized.account || "")
-      )) found.push(normalized);
+    try {
+      const response = await fetchImpl(base + (query.has("msg_hash") ? "/transactionsByMessage?" : "/transactions?") + query.toString(), {
+        method: "GET",
+        headers,
+      });
+      if (!response.ok) {
+        const detail = String(await response.text()).replace(/\\s+/g, " ").slice(0, 180);
+        throw new Error(`TON Center Testnet API v3 HTTP ${response.status}: ${detail || "sin detalle"}`);
+      }
+      const data = await response.json();
+      if (data?.code && data.code !== 0) throw new Error(String(data.error || "Respuesta inválida de TON Center v3."));
+      const transactions = Array.isArray(data?.transactions) ? data.transactions : [];
+      for (const tx of transactions) {
+        const normalized = {
+          ...tx,
+          transaction_id: tx.transaction_id || { hash: tx.hash, lt: tx.lt },
+        };
+        if (!found.some((item) =>
+          normalizeHash(item.transaction_id?.hash) === normalizeHash(normalized.transaction_id?.hash) &&
+          String(item.account || "") === String(normalized.account || "")
+        )) found.push(normalized);
+      }
+    } catch (error) {
+      errors.push(error);
     }
   }
+  if (!found.length && errors.length === queries.length) throw errors[errors.length - 1];
   return found;
 }
 
@@ -246,7 +253,7 @@ export async function verifyMGRTestnetWithdrawal({
     // la paginación v2 de la wallet no los alcance o exponga otro formato.
     let indexedTransactions = [];
     try {
-      indexedTransactions = await findV3TransactionsByHash(txHash, apiOptions);
+      indexedTransactions = await findV3TransactionsByHash(expectedHash, apiOptions);
     } catch {
       // La ruta v2 sigue siendo válida; un fallo del índice no se interpreta como pago.
     }
@@ -294,10 +301,11 @@ export async function verifyMGRTestnetWithdrawal({
       }
     }
 
-    if (ownerSearch.limitReached || treasurySearch.limitReached) {
+    if (!treasuryTx && (ownerSearch.limitReached || treasurySearch.limitReached)) {
       return { ok: false, status: "history_limit_reached", searchedPages: TRANSACTION_MAX_PAGES };
     }
 
+    if (!treasuryTx) {
     // El explorador o la wallet pueden mostrar el hash de la cuenta
     // propietaria receptora, no el de su Jetton wallet.
     const recipientOwnerHashSearch = await findTransaction(
@@ -326,6 +334,7 @@ export async function verifyMGRTestnetWithdrawal({
       return { ok: false, status: "history_limit_reached", searchedPages: TRANSACTION_MAX_PAGES };
     }
     return { ok: false, status: "transaction_not_found" };
+    }
   }
 
   const transfer = (treasuryTx.out_msgs || []).map((message) => ({
