@@ -42,7 +42,6 @@ function assertEqual(actual, expected, message) {
 }
 function sum(values) { return values.reduce((a, b) => a + b, 0n); }
 function allBigInts(db, sql) { const statement = db.prepare(sql); statement.setReadBigInts(true); return statement.all(); }
-function getBigInts(db, sql) { const statement = db.prepare(sql); statement.setReadBigInts(true); return statement.get(); }
 
 function validateWithdrawalLedgerLegacy(db) {
   const withdrawals = db.prepare("SELECT id, player_id, status, printf('%.9f', amount) AS amount, tx_hash FROM mgr_withdrawals ORDER BY id").all();
@@ -90,26 +89,37 @@ function validatePreMigration(db) {
   const withdrawals = readAmounts(db, "mgr_withdrawals", "amount", { positive: true });
   const daily = readAmounts(db, "mgr_daily_conversions", "amount");
   const withdrawalAudit = validateWithdrawalLedgerLegacy(db);
-  const ledgerByPlayer = db.prepare("SELECT player_id, printf('%.9f', SUM(mgr_delta)) AS amount FROM mgr_ledger GROUP BY player_id").all();
+  const ledgerRows = db.prepare("SELECT player_id, kind, printf('%.9f', mgr_delta) AS amount FROM mgr_ledger ORDER BY id").all();
   const playerIds = new Set(db.prepare("SELECT id FROM players").all().map((r) => Number(r.id)));
-  for (const row of ledgerByPlayer) {
-    if (!playerIds.has(Number(row.player_id))) throw new Error("Hay asientos de ledger sin jugador");
+  const ledgerMap = new Map(), convertMap = new Map();
+  let convertTotal = 0n;
+  for (const row of ledgerRows) {
+    const playerId = Number(row.player_id);
+    if (!playerIds.has(playerId)) throw new Error("Hay asientos de ledger sin jugador");
+    const amount = toNano(row.amount, { signed: true });
+    ledgerMap.set(playerId, (ledgerMap.get(playerId) || 0n) + amount);
+    if (row.kind === "convert") {
+      if (amount <= 0n) throw new Error("Hay una conversión MGR no positiva");
+      convertMap.set(playerId, (convertMap.get(playerId) || 0n) + amount);
+      convertTotal += amount;
+    }
   }
-  const ledgerMap = new Map(ledgerByPlayer.map((r) => [Number(r.player_id), toNano(r.amount, { signed: true })]));
   const playerRows = db.prepare("SELECT id, printf('%.9f', mgr_balance) AS amount FROM players").all();
   for (const row of playerRows) {
     assertEqual(toNano(row.amount), ledgerMap.get(Number(row.id)) || 0n, `Saldo no concilia para jugador ${row.id}`);
   }
-  const convertByPlayer = db.prepare("SELECT player_id, printf('%.9f', SUM(mgr_delta)) AS amount FROM mgr_ledger WHERE kind='convert' GROUP BY player_id").all();
-  const dailyByPlayer = db.prepare("SELECT player_id, printf('%.9f', SUM(amount)) AS amount FROM mgr_daily_conversions GROUP BY player_id").all();
-  const convertMap = new Map(convertByPlayer.map((r) => [Number(r.player_id), toNano(r.amount)]));
-  const dailyMap = new Map(dailyByPlayer.map((r) => [Number(r.player_id), toNano(r.amount)]));
+  const dailyRows = db.prepare("SELECT player_id, printf('%.9f', amount) AS amount FROM mgr_daily_conversions ORDER BY player_id, day").all();
+  const dailyMap = new Map();
+  for (const row of dailyRows) {
+    const playerId = Number(row.player_id);
+    dailyMap.set(playerId, (dailyMap.get(playerId) || 0n) + toNano(row.amount));
+  }
   for (const id of new Set([...convertMap.keys(), ...dailyMap.keys()])) {
     assertEqual(convertMap.get(id) || 0n, dailyMap.get(id) || 0n, `Conversiones diarias no concilian para jugador ${id}`);
   }
   const allocated = db.prepare("SELECT printf('%.9f', value) AS amount FROM mgr_meta WHERE key='allocated_total'").get();
   if (!allocated) throw new Error("Falta mgr_meta.allocated_total");
-  assertEqual(sum(convertByPlayer.map((r) => toNano(r.amount))), toNano(allocated.amount), "Conversiones no concilian con allocated_total");
+  assertEqual(convertTotal, toNano(allocated.amount), "Conversiones no concilian con allocated_total");
   // Keep references alive in this scope: every historical monetary row was parsed and range-checked.
   return { counts: { players: players.length, ledger: ledger.length, withdrawals: withdrawals.length, daily: daily.length }, withdrawalAudit, allocatedNano: toNano(allocated.amount).toString() };
 }
@@ -146,17 +156,44 @@ export function rehearseMgrMigration(db) {
       for (const row of rows) assertEqual(BigInt(row.nano), toNano(row.legacy, { signed }), `Backfill no coincide en ${table}`);
     }
     const playerNano = allBigInts(db, "SELECT id, mgr_balance_nano AS n FROM players");
-    const ledgerNano = allBigInts(db, "SELECT player_id, SUM(mgr_delta_nano) AS n FROM mgr_ledger GROUP BY player_id");
-    const ledgerMap = new Map(ledgerNano.map((r) => [Number(r.player_id), BigInt(r.n)]));
+    const ledgerNanoRows = allBigInts(db, "SELECT player_id, mgr_delta_nano FROM mgr_ledger ORDER BY id");
+    const ledgerMap = new Map(), convertMapNano = new Map();
+    let convertTotalNano = 0n;
+    for (const row of ledgerNanoRows) {
+      const playerId = Number(row.player_id), delta = BigInt(row.mgr_delta_nano);
+      ledgerMap.set(playerId, (ledgerMap.get(playerId) || 0n) + delta);
+      const kind = db.prepare("SELECT kind FROM mgr_ledger WHERE rowid=?").get(Number(row.rowid));
+      if (kind?.kind === "convert") {
+        convertMapNano.set(playerId, (convertMapNano.get(playerId) || 0n) + delta);
+        convertTotalNano += delta;
+      }
+    }
     for (const row of playerNano) assertEqual(BigInt(row.n), ledgerMap.get(Number(row.id)) || 0n, `Conciliación nano falló para jugador ${row.id}`);
-    const convertNano = getBigInts(db, "SELECT COALESCE(SUM(mgr_delta_nano),0) AS n FROM mgr_ledger WHERE kind='convert'");
-    const dailyNano = getBigInts(db, "SELECT COALESCE(SUM(amount_nano),0) AS n FROM mgr_daily_conversions");
+    const dailyNanoRows = allBigInts(db, "SELECT player_id, amount_nano FROM mgr_daily_conversions");
+    const dailyMapNano = new Map();
+    let dailyTotalNano = 0n;
+    for (const row of dailyNanoRows) {
+      const playerId = Number(row.player_id), amount = BigInt(row.amount_nano);
+      dailyMapNano.set(playerId, (dailyMapNano.get(playerId) || 0n) + amount);
+      dailyTotalNano += amount;
+    }
+    for (const id of new Set([...convertMapNano.keys(), ...dailyMapNano.keys()])) {
+      assertEqual(convertMapNano.get(id) || 0n, dailyMapNano.get(id) || 0n, `Conversiones diarias no concilian para jugador ${id}`);
+    }
     const allocatedNano = db.prepare("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'").get();
-    assertEqual(BigInt(convertNano.n), BigInt(dailyNano.n), "Ledger de conversiones y conversiones diarias no concilian");
-    assertEqual(BigInt(convertNano.n), BigInt(allocatedNano.value), "Ledger de conversiones y allocated_total nano no concilian");
+    assertEqual(convertTotalNano, dailyTotalNano, "Ledger de conversiones y conversiones diarias no concilian");
+    assertEqual(convertTotalNano, BigInt(allocatedNano.value), "Ledger de conversiones y allocated_total nano no concilian");
     db.exec("PRAGMA user_version=1");
     db.exec("COMMIT");
-    return { migrated: true, before, precision, userVersion: 1, allocatedNano: String(allocatedNano.value), withdrawals: allBigInts(db, "SELECT status, COUNT(*) AS count, SUM(amount_nano) AS amountNano FROM mgr_withdrawals GROUP BY status ORDER BY status").map((r) => ({ status: r.status, count: Number(r.count), amountNano: String(r.amountNano) })) };
+    const withdrawalRows = allBigInts(db, "SELECT status, amount_nano FROM mgr_withdrawals ORDER BY status");
+    const withdrawalTotals = new Map();
+    for (const row of withdrawalRows) {
+      const status = String(row.status), entry = withdrawalTotals.get(status) || { count: 0, amountNano: 0n };
+      entry.count++;
+      entry.amountNano += BigInt(row.amount_nano);
+      withdrawalTotals.set(status, entry);
+    }
+    return { migrated: true, before, precision, userVersion: 1, allocatedNano: String(allocatedNano.value), withdrawals: [...withdrawalTotals.entries()].sort(([a],[b]) => a.localeCompare(b)).map(([status, entry]) => ({ status, count: entry.count, amountNano: String(entry.amountNano) })) };
   } catch (error) {
     try { db.exec("ROLLBACK"); } catch {}
     throw error;
