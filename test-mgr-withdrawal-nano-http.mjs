@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { CFG, openDb, createGame, createServer } from "./server.js";
 import { auditMgrDatabase } from "./mgr-audit.js";
 
+const previousDbPath = CFG.dbPath;
+const tempDir = mkdtempSync(join(tmpdir(), "mgr-restore-compare-"));
+CFG.dbPath = join(tempDir, "active.sqlite");
 const db = openDb(":memory:");
 const playerId = 7002;
 const devSecret = "nano-http-test-secret-0123456789";
@@ -43,6 +50,39 @@ try {
   const base = `http://127.0.0.1:${server.address().port}`;
   const playerHeaders = { "content-type": "application/json", "x-dev-user": String(playerId), "x-dev-access-secret": devSecret };
   const adminHeaders = { "content-type": "application/json", "x-mgr-admin-secret": adminSecret };
+
+  // La comparación de restauración debe sumar importes nano sin SUM(INTEGER) de SQLite.
+  const pendingPath = join(tempDir, "restore.pending");
+  const pendingDb = new DatabaseSync(pendingPath);
+  pendingDb.exec(`
+    CREATE TABLE players(id INTEGER PRIMARY KEY);
+    CREATE TABLE mgr_wallets(status TEXT, proof_verified INTEGER, network TEXT);
+    CREATE TABLE mgr_ledger(id INTEGER PRIMARY KEY, mgr_delta REAL DEFAULT 0, seeds_delta REAL DEFAULT 0, mgr_delta_nano INTEGER NOT NULL);
+    CREATE TABLE mgr_meta(key TEXT, value REAL);
+    CREATE TABLE mgr_meta_nano(key TEXT, value TEXT NOT NULL);
+    CREATE TABLE mgr_withdrawals(id TEXT PRIMARY KEY, status TEXT, amount REAL DEFAULT 0, amount_nano INTEGER NOT NULL);
+    CREATE TABLE payments(id INTEGER);
+    CREATE TABLE payment_refunds(id INTEGER);
+    CREATE TABLE payment_compensations(id INTEGER);
+    INSERT INTO players VALUES(1);
+    INSERT INTO mgr_ledger VALUES
+      (1,0,0,9223372036854775807),
+      (2,0,0,1),
+      (3,0,0,-9223372036854775807);
+    INSERT INTO mgr_withdrawals VALUES
+      ('w1','pending',0,6000000000000000000),
+      ('w2','pending',0,6000000000000000000);
+    INSERT INTO mgr_meta_nano VALUES('allocated_total','1');
+    PRAGMA user_version=1;
+  `);
+  pendingDb.close();
+  const compareResponse = await fetch(base + "/admin/db/compare", { headers: adminHeaders });
+  assert.equal(compareResponse.status, 200);
+  const compareBody = await compareResponse.json();
+  assert.equal(compareBody.pending.key.mgrLedgerNano.mgrDeltaNano, "1",
+    "la suma de ledger nano debe sobrevivir a un desbordamiento intermedio de SQLite");
+  assert.equal(compareBody.pending.key.mgrWithdrawals.find((row) => row.status === "pending").amountNano, "12000000000000000000",
+    "los retiros agrupados deben sumar exactamente aunque el total exceda int64");
   const post = async (path, body, headers = playerHeaders) => {
     const response = await fetch(base + path, { method: "POST", headers, body: JSON.stringify(body) });
     return { status: response.status, body: await response.json() };
@@ -196,4 +236,6 @@ try {
 } finally {
   if (server) { server.closeAllConnections?.(); await new Promise((resolve) => server.close(resolve)); }
   db.close();
+  CFG.dbPath = previousDbPath;
+  rmSync(tempDir, { recursive: true, force: true });
 }
