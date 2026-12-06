@@ -298,6 +298,7 @@ export async function verifyMGRTestnetWithdrawal({
       return { ok: false, status: "history_limit_reached", searchedPages: TRANSACTION_MAX_PAGES };
     }
 
+    if (!treasuryTx) {
     // El explorador o la wallet pueden mostrar el hash de la cuenta
     // propietaria receptora, no el de su Jetton wallet.
     const recipientOwnerHashSearch = await findTransaction(
@@ -326,6 +327,7 @@ export async function verifyMGRTestnetWithdrawal({
       return { ok: false, status: "history_limit_reached", searchedPages: TRANSACTION_MAX_PAGES };
     }
     return { ok: false, status: "transaction_not_found" };
+    }
   }
 
   const transfer = (treasuryTx.out_msgs || []).map((message) => ({
