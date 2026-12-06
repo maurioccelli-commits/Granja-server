@@ -49,5 +49,9 @@ try {
   db.prepare("UPDATE mgr_ledger SET mgr_delta=-0.2 WHERE reference='w1'").run();
   const withdrawalMismatch = auditMgrDatabase(db);
   assert.ok(withdrawalMismatch.withdrawalMismatches.some((x) => x.withdrawalId === "w1" && x.reason.includes("importe")));
+  db.prepare("UPDATE players SET mgr_balance=5000000 WHERE id=2").run();
+  const unsafePrecision = auditMgrDatabase(db);
+  assert.equal(unsafePrecision.precisionReview.find((x) => x.table === "players").unsafeNanoPrecision, 1);
+  assert.ok(unsafePrecision.warnings.some((x) => x.includes("resolución de 1 nano-MGR")));
 } finally { db.close(); }
 console.log("OK: auditoría MGR de solo lectura detecta desajustes y nunca autoriza el backfill.");
