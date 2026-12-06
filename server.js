@@ -2118,15 +2118,15 @@ function mgrSummary(db, playerId) {
     : "SELECT seeds, mgr_balance FROM players WHERE id=?").get(playerId);
   const wallet = db.prepare("SELECT address,status,network,proof_verified FROM mgr_wallets WHERE player_id=?").get(playerId) || null;
   const withdrawals = nanoSchema
-    ? db.prepare("SELECT id,CAST(amount_nano AS TEXT) AS amount_nano,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId).map((w) => ({...w, amount: formatMgrUnits(BigInt(w.amount_nano))}))
-    : db.prepare("SELECT id,amount,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId);
+    ? db.prepare("SELECT id,CAST(amount_nano AS TEXT) AS amount_nano,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId).map((w) => ({...w, amount: formatMgrUnits(BigInt(w.amount_nano)), amount_display: formatMgrUnits(BigInt(w.amount_nano))}))
+    : db.prepare("SELECT id,amount,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId).map((w) => ({...w, amount_display: Number(w.amount).toFixed(9)}));
   const allocatedLegacy = db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0;
   const allocatedExact = nanoSchema
     ? db.prepare("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'").get()?.value || "0"
     : null;
   const history = nanoSchema
-    ? db.prepare("SELECT kind,detail,seeds_delta,CAST(mgr_delta_nano AS TEXT) AS mgr_delta_nano,reference,tx_hash,created FROM mgr_ledger WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId).map((h) => ({...h, mgr_delta: formatMgrUnits(BigInt(h.mgr_delta_nano))}))
-    : db.prepare("SELECT kind,detail,seeds_delta,mgr_delta,reference,tx_hash,created FROM mgr_ledger WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId);
+    ? db.prepare("SELECT kind,detail,seeds_delta,CAST(mgr_delta_nano AS TEXT) AS mgr_delta_nano,reference,tx_hash,created FROM mgr_ledger WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId).map((h) => ({...h, mgr_delta: formatMgrUnits(BigInt(h.mgr_delta_nano)), mgr_delta_display: formatMgrUnits(BigInt(h.mgr_delta_nano))}))
+    : db.prepare("SELECT kind,detail,seeds_delta,mgr_delta,reference,tx_hash,created FROM mgr_ledger WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId).map((h) => ({...h, mgr_delta_display: Number(h.mgr_delta).toFixed(9)}));
   const seeds = p ? JSON.parse(p.seeds).map((x) => Math.floor(x + 1e-9)) : zeros();
   const balanceExact = nanoSchema && p ? formatMgrUnits(BigInt(p.mgr_balance_nano)) : null;
   return {
