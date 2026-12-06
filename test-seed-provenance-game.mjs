@@ -65,6 +65,7 @@ try {
   convert(7108, 1);
 
   game.estado(7109, "Granjero excluido");
+  convert(7109, RULES.startSeeds);
   game.adminDar(7109, { crop: 0, qty: 2, nota: "farmer excluded stock" });
   game.granjeroSemillas(7109, "Granjero excluido", { crop: 0, qty: 2 });
   game.granjeroSemillas(7109, "Granjero excluido", { crop: 0, qty: -2 });
