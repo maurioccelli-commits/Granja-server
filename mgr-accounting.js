@@ -110,3 +110,15 @@ export function getWithdrawalMgrNano(db, withdrawalId) {
   const row = bigIntGet(db, "SELECT amount_nano AS amount FROM mgr_withdrawals WHERE id=?", withdrawalId);
   return row ? assertNano(row.amount, { signed: false, positive: true }) : null;
 }
+
+
+export function calculateMgrConversionNano({ qty, reward, valuePerToken }) {
+  if (!Number.isSafeInteger(qty) || qty < 1 || !Number.isSafeInteger(reward) || reward < 1 ||
+      !Number.isSafeInteger(valuePerToken) || valuePerToken < 1) {
+    throw new TypeError("Parámetros de conversión MGR inválidos");
+  }
+  const numerator = BigInt(qty) * BigInt(reward) * 1_000_000_000n;
+  const denominator = BigInt(valuePerToken);
+  // Round half up to the nearest nano-MGR, matching the former Math.round rule exactly.
+  return (numerator + denominator / 2n) / denominator;
+}
