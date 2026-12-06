@@ -4,6 +4,7 @@ import { auditNanoMgrDatabase } from "./mgr-audit-nano.js";
 const hasTable = (db, name) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name);
 const countRows = (db, name) => hasTable(db, name) ? Number(db.prepare('SELECT COUNT(*) AS n FROM "' + name + '"').get().n) : 0;
 const decimalUnits = (value) => parseMgrUnits(String(value ?? "0"), { signed: true });
+const MAX_EXACT_LEGACY_NANO = 4_503_599_627_370_495n;
 
 function auditLegacyWithdrawalLedger(db) {
   const wc = new Set(db.prepare("PRAGMA table_info('mgr_withdrawals')").all().map(r => r.name));
@@ -128,11 +129,19 @@ export function auditMgrDatabase(db) {
     const result = db.prepare(`SELECT COUNT(*) AS total,
       SUM(CASE WHEN ${column} IS NOT NULL AND ${column} != CAST(printf('%.9f', ${column}) AS REAL) THEN 1 ELSE 0 END) AS offNanoGrid
       FROM "${table}"`).get();
-    report.precisionReview.push({ table, column, rowsChecked: Number(result.total), offNanoGrid: Number(result.offNanoGrid || 0) });
+    const values = db.prepare(`SELECT printf('%.9f', COALESCE("${column}",0)) AS amount FROM "${table}"`).all();
+    const unsafeNanoPrecision = values.filter((row) => {
+      const nano = decimalUnits(row.amount);
+      return nano > MAX_EXACT_LEGACY_NANO || nano < -MAX_EXACT_LEGACY_NANO;
+    }).length;
+    report.precisionReview.push({ table, column, rowsChecked: Number(result.total), offNanoGrid: Number(result.offNanoGrid || 0), unsafeNanoPrecision });
   }
   const metaPrecision = db.prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN value IS NOT NULL AND value != CAST(printf('%.9f', value) AS REAL) THEN 1 ELSE 0 END) AS offNanoGrid FROM mgr_meta WHERE key='allocated_total'").get();
-  report.precisionReview.push({ table: "mgr_meta", column: "allocated_total", rowsChecked: Number(metaPrecision.total), offNanoGrid: Number(metaPrecision.offNanoGrid || 0) });
+  const metaValues = db.prepare("SELECT printf('%.9f', COALESCE(value,0)) AS amount FROM mgr_meta WHERE key='allocated_total'").all();
+  const metaUnsafe = metaValues.filter((row) => decimalUnits(row.amount) > MAX_EXACT_LEGACY_NANO).length;
+  report.precisionReview.push({ table: "mgr_meta", column: "allocated_total", rowsChecked: Number(metaPrecision.total), offNanoGrid: Number(metaPrecision.offNanoGrid || 0), unsafeNanoPrecision: metaUnsafe });
   if (report.precisionReview.some((item) => item.offNanoGrid > 0)) report.warnings.push("Hay importes REAL que cambian al cuantizarlos a 9 decimales; requieren revisión individual");
+  if (report.precisionReview.some((item) => item.unsafeNanoPrecision > 0)) report.warnings.push("Hay importes REAL demasiado grandes para garantizar resolución de 1 nano-MGR; no se debe migrar sin una fuente exacta alternativa");
 
   const allocated = db.prepare("SELECT printf('%.9f', COALESCE(value,0)) AS total FROM mgr_meta WHERE key='allocated_total'").get();
   const conversionUnits = conversionTotal;
