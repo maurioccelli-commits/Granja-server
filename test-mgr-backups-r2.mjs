@@ -12,6 +12,7 @@ const dbPath = path.join(root, "game.sqlite");
 const db = new DatabaseSync(dbPath);
 const originalFetch = globalThis.fetch;
 const objects = new Map();
+const metadata = new Map();
 const calls = [];
 try {
   db.exec("CREATE TABLE sample (value TEXT); INSERT INTO sample VALUES ('r2-backup-test')");
@@ -46,8 +47,14 @@ try {
       const keys = [...objects.keys()].filter(k => k.startsWith("manifests/")).map(k => "<Key>" + k + "</Key>").join("");
       return new Response("<ListBucketResult>" + keys + "<IsTruncated>false</IsTruncated></ListBucketResult>", { status: 200 });
     }
-    if (options.method === "HEAD") return new Response(null, { status: objects.has(key) ? 200 : 404 });
-    if (options.method === "PUT") { objects.set(key, Buffer.from(options.body)); return new Response(null, { status: 200 }); }
+    if (options.method === "HEAD") {
+      return objects.has(key) ? new Response(null, { status: 200, headers: metadata.get(key) }) : new Response(null, { status: 404 });
+    }
+    if (options.method === "PUT") {
+      objects.set(key, Buffer.from(options.body));
+      metadata.set(key, { "x-amz-meta-sha256": options.headers["x-amz-meta-sha256"], "x-amz-meta-size": options.headers["x-amz-meta-size"] });
+      return new Response(null, { status: 200 });
+    }
     if (options.method === "GET") return objects.has(key) ? new Response(objects.get(key), { status: 200 }) : new Response(null, { status: 404 });
     return new Response(null, { status: 204 });
   };
