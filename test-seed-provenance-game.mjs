@@ -58,6 +58,12 @@ try {
   });
   assert.throws(() => convert(7106, 1), /gratuitas elegibles/i);
 
+  // Existing player records without provenance history fail closed.
+  game.estado(7114, "Inventario legado");
+  db.prepare("UPDATE players SET extra='{}' WHERE id=?").run(7114);
+  game.estado(7114);
+  assert.throws(() => convert(7114, 1), /gratuitas elegibles/i);
+
   // The paid welcome pack is excluded; an admin code cannot become eligible by naming it "auto".
   game.estado(7111, "Pack Stars");
   convert(7111, RULES.startSeeds);
