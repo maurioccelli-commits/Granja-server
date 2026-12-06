@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { verifyWithdrawalBeforeMarkPaid } from "./mgr-withdrawal-approval.js";
+import { Address } from "@ton/core";
 
 const row = { id: "mgr_1", amount: 2, wallet_address: "0:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" };
 let calls = 0;
@@ -36,4 +37,20 @@ const wrongRecipient = await verifyWithdrawalBeforeMarkPaid({
   verifier: async () => ({ ok: true, status: "transfer_observed", network: "testnet", amount: "2", recipient: "0:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" }),
 });
 assert.equal(wrongRecipient.ok, false);
-console.log("MGR payout approval gate: only exact Testnet transfer, amount and recipient are accepted.");
+
+const friendlyRow = {
+  ...row,
+  wallet_address: Address.parse(row.wallet_address).toString({ bounceable: true, urlSafe: true }),
+};
+const rawRecipient = Address.parse(row.wallet_address).toRawString();
+const friendlyValid = await verifyWithdrawalBeforeMarkPaid({
+  row: friendlyRow,
+  txHash: "ab".repeat(32),
+  verifier: async () => ({
+    ok: true, status: "transfer_observed", network: "testnet",
+    amount: "2", recipient: rawRecipient,
+  }),
+});
+assert.equal(friendlyValid.ok, true, "friendly and raw TON address formats must compare by account identity");
+
+console.log("MGR payout approval gate: Testnet, amount and normalized recipient identity checks passed.");

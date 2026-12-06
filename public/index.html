@@ -1155,16 +1155,37 @@ function renderMgr() {
 }
 async function initTonConnect() {
   if (!window.TON_CONNECT_UI?.TonConnectUI) throw new Error("No se pudo cargar TON Connect. Recargá la aplicación.");
+  const challenge = await api("ton/proof-payload", {});
   if (!tonConnectUI) {
     tonConnectUI = new TON_CONNECT_UI.TonConnectUI({ manifestUrl: location.origin + "/tonconnect-manifest.json" });
     tonConnectUI.uiOptions = { language: "es", theme: "DARK" };
+    tonConnectUI.setConnectionNetwork("-3");
     tonConnectUI.onStatusChange(async (wallet) => {
       if (!wallet?.account?.address) return;
       if (String(wallet.account.chain) !== "-3") return toast("Conectá una wallet configurada en TON Testnet", true);
-      try { M = await api("ton/wallet", { address: wallet.account.address, chain: String(wallet.account.chain) }); renderMgr(); toast("Wallet Testnet registrada: pendiente de aprobación manual"); }
-      catch (e) { toast(e.message, true); }
+      const item = wallet.connectItems?.tonProof;
+      if (!item || !("proof" in item)) {
+        toast("Esta wallet no entregó TON Proof. Probá con una wallet compatible.", true);
+        try { await tonConnectUI.disconnect(); } catch {}
+        return;
+      }
+      try {
+        M = await api("ton/wallet", {
+          address: wallet.account.address,
+          chain: String(wallet.account.chain),
+          public_key: wallet.account.publicKey,
+          proof: item.proof,
+          state_init: wallet.account.walletStateInit,
+        });
+        renderMgr();
+        toast("Titularidad verificada · wallet pendiente de aprobación administrativa");
+      } catch (e) {
+        toast(e.message, true);
+        try { await tonConnectUI.disconnect(); } catch {}
+      }
     });
   }
+  tonConnectUI.setConnectRequestParameters({ state: "ready", value: { tonProof: challenge.payload } });
   await tonConnectUI.openModal();
 }
 $("mgrConnect").onclick = async () => { try { await initTonConnect(); } catch (e) { toast(e.message, true); } };
