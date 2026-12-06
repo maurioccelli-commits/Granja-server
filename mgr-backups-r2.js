@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { listIncrementalBackups } from "./mgr-backups.js";
 
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const hmac = (key, value, encoding) => crypto.createHmac("sha256", key).update(value).digest(encoding);
@@ -61,7 +62,7 @@ async function head(key, env) {
   return true;
 }
 
-export async function syncIncrementalBackupToR2(storeDir, id, env = process.env) {
+export async function syncIncrementalBackupToR2(storeDir, id, env = process.env, knownObjects = new Map()) {
   endpoint(env);
   if (!/^\d{8}T\d{6}Z-[a-f0-9]{12}$/.test(String(id))) throw new Error("Identificador de backup inválido");
   const manifestPath = path.join(storeDir, "manifests", id + ".json");
@@ -74,8 +75,10 @@ export async function syncIncrementalBackupToR2(storeDir, id, env = process.env)
     const data = fs.readFileSync(local);
     if (data.length !== chunk.size || sha(data) !== chunk.hash) throw new Error("Bloque local corrupto");
     const key = "objects/" + chunk.hash.slice(0, 2) + "/" + chunk.hash;
-    if (await head(key, env)) reused++;
-    else { await put(key, data, env); uploaded++; }
+    let exists = knownObjects.get(chunk.hash);
+    if (exists === undefined) { exists = await head(key, env); knownObjects.set(chunk.hash, exists); }
+    if (exists) reused++;
+    else { await put(key, data, env); uploaded++; knownObjects.set(chunk.hash, true); }
   }
   const manifestBytes = Buffer.from(JSON.stringify(manifest));
   await put("manifests/" + id + ".json", manifestBytes, env);
@@ -112,3 +115,15 @@ export async function hydrateIncrementalBackupFromR2(storeDir, id, env = process
   return { id, chunks: manifest.chunks.length, size: manifest.size };
 }
 
+
+export async function syncAllIncrementalBackupsToR2(storeDir, env = process.env) {
+  endpoint(env);
+  const backups = listIncrementalBackups(storeDir);
+  const knownObjects = new Map();
+  const results = [];
+  for (const backup of [...backups].reverse()) {
+    results.push(await syncIncrementalBackupToR2(storeDir, backup.id, env, knownObjects));
+  }
+  return { backups: results.length, uploaded: results.reduce((n, item) => n + item.uploaded, 0),
+    reused: results.reduce((n, item) => n + item.reused, 0), ids: results.map(item => item.id) };
+}
