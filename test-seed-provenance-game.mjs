@@ -42,6 +42,8 @@ try {
     requestId: "prov-market-buy-7105", listingId: offer.listingId, qty: 2,
   });
   convert(7105, 2); // el lote gratuito conserva su elegibilidad al cambiar de dueño
+  game.mercadoCancelar(7104, "Vendedor gratis", { requestId: "prov-market-cancel-7104", listingId: offer.listingId });
+  convert(7104, 2); // la parte restante de la oferta conserva su procedencia al cancelarse
 
   // Excluded seeds used as market payment cannot be laundered into the seller's balance.
   game.estado(7106, "Vendedor pago");
@@ -117,6 +119,18 @@ try {
   const claimedSeeds = JSON.parse(claimed.seeds);
   assert.ok(claimedExtra.seedProv[0].excluded > 2, "claimed yield retains excluded provenance");
   assert.ok(claimedSeeds[0] >= claimedExtra.seedProv[0].excluded);
+
+  // Mixed staking capital produces a proportionally mixed reward lot.
+  game.estado(7115, "Staking mixto");
+  game.adminDar(7115, { crop: 0, qty: 2, nota: "mixed provenance capital" });
+  game.stake(7115, "Staking mixto", { crop: 0, qty: 4 });
+  now += 6 * 60 * 60 * 1000;
+  game.estado(7115);
+  const mixedExtra = JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(7115).extra);
+  assert.ok(mixedExtra.earnedProv[0].eligible > 0);
+  assert.ok(mixedExtra.earnedProv[0].excluded > 0);
+  assert.ok(Math.abs(mixedExtra.earnedProv[0].eligible - mixedExtra.earnedProv[0].excluded) < 1e-8,
+    "equal eligible/excluded capital yields equal provenance shares");
 
   console.log("Game provenance integration: initial grants, admin gifts, shop, Stars and marketplace transfer/payment: OK");
 } finally {
