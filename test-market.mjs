@@ -6,11 +6,19 @@ let now = 1_800_000_000_000;
 const db = openDb(":memory:");
 const game = createGame(db, () => now, () => 1);
 const req = () => crypto.randomUUID();
+function grantEligibleSeeds(database, playerId, crop, qty) {
+  const row = database.prepare("SELECT seeds FROM players WHERE id=?").get(playerId);
+  const seeds = JSON.parse(row.seeds || "[]");
+  seeds[crop] += qty;
+  database.prepare("UPDATE players SET seeds=? WHERE id=?").run(JSON.stringify(seeds), playerId);
+}
 try {
   game.estado(501, "Vendedor");
   game.estado(502, "Comprador");
-  game.adminDar(501, { harv: 1000, crop: 0, qty: 30, nota: "market fixture" });
-  game.adminDar(502, { harv: 1000, crop: 0, qty: 50, nota: "market fixture" });
+  game.adminDar(501, { harv: 1000, nota: "market fixture" });
+  grantEligibleSeeds(db, 501, 0, 30);
+  game.adminDar(502, { harv: 1000, nota: "market fixture" });
+  grantEligibleSeeds(db, 502, 0, 50);
   const beforeSeller = game.estado(501).seeds[0];
 
   const publishId = req();
@@ -86,7 +94,7 @@ try {
     const base = `http://127.0.0.1:${http.address().port}`;
     const headers = (id) => ({ "x-dev-user": String(id), "x-dev-access-secret": marketDevAccessSecret, "content-type": "application/json" });
     game.estado(503, "API seller"); game.estado(504, "API buyer");
-    game.adminDar(503, { crop: 1, qty: 5, nota: "api fixture" });
+    grantEligibleSeeds(db, 503, 1, 5);
     const pub = await fetch(base + "/api/mercado/publicar", { method: "POST", headers: headers(503), body: JSON.stringify({
       requestId: req(), itemType: "seed", itemId: 1, qty: 2, payType: "harv", payId: 0, unitPrice: 10,
     }) });
@@ -133,7 +141,7 @@ try {
   try {
     const expGame = createGame(expireDb, () => now, () => 1);
     expGame.estado(601, "Expira");
-    expGame.adminDar(601, { crop: 0, qty: 8, nota: "expiry fixture" });
+    grantEligibleSeeds(expireDb, 601, 0, 8);
     const initial = expGame.estado(601).seeds[0];
     const expOffer = expGame.mercadoPublicar(601, "Expira", {
       requestId: req(), itemType: "seed", itemId: 0, qty: 4, payType: "harv", payId: 0, unitPrice: 10,
