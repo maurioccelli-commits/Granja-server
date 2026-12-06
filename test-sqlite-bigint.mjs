@@ -32,7 +32,7 @@ try {
   assert.equal(check.get().total, supply + 1_123_456_788n);
 
   // La suma no debe salir del rango INTEGER firmado de SQLite.
-  assert.throws(() => insert.run(9_223_372_036_854_775_808n), /range|represent/i);
+  assert.throws(() => insert.run(9_223_372_036_854_775_808n), /too large|range|represent/i);
   console.log("OK: node:sqlite conserva nano-MGR con BigInt en INSERT, SELECT y SUM.");
 } finally {
   db.close();
