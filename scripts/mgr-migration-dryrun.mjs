@@ -1,0 +1,149 @@
+// Offline, copy-only MGR REAL -> nano-MGR migration rehearsal.
+// Usage: node scripts/mgr-migration-dryrun.mjs --source backup.sqlite --output rehearsal.sqlite
+// The source file is never opened for writing. Never point --output at the source.
+import { copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { parseMgrUnits, formatMgrUnits, SQLITE_INT64_MAX, SQLITE_INT64_MIN } from "../mgr-amounts.js";
+
+const REQUIRED = ["players", "mgr_ledger", "mgr_withdrawals", "mgr_daily_conversions", "mgr_meta"];
+const TABLES = [
+  ["players", "mgr_balance", "mgr_balance_nano", false],
+  ["mgr_ledger", "mgr_delta", "mgr_delta_nano", true],
+  ["mgr_withdrawals", "amount", "amount_nano", false],
+  ["mgr_daily_conversions", "amount", "amount_nano", false],
+];
+
+function columns(db, table) {
+  return new Set(db.prepare(`PRAGMA table_info("${table}")`).all().map((r) => r.name));
+}
+function requireSchema(db) {
+  for (const table of REQUIRED) {
+    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table)) {
+      throw new Error(`Falta la tabla requerida: ${table}`);
+    }
+  }
+  for (const [table, source] of [["players", "mgr_balance"], ["mgr_ledger", "mgr_delta"], ["mgr_withdrawals", "amount"], ["mgr_daily_conversions", "amount"], ["mgr_meta", "value"]]) {
+    if (!columns(db, table).has(source)) throw new Error(`Falta la columna ${table}.${source}`);
+  }
+}
+function toNano(text, { signed = false, positive = false } = {}) {
+  const value = parseMgrUnits(String(text), { signed });
+  if (positive && value <= 0n) throw new Error("Se encontró un importe que no es positivo");
+  if (value < SQLITE_INT64_MIN || value > SQLITE_INT64_MAX) throw new Error("Importe fuera del rango INTEGER int64");
+  return value;
+}
+function readAmounts(db, table, column, { signed = false, positive = false } = {}) {
+  return db.prepare(`SELECT rowid AS rid, printf('%.9f', "${column}") AS amount FROM "${table}" ORDER BY rowid`).all()
+    .map((row) => ({ id: row.rid, nano: toNano(row.amount, { signed, positive }) }));
+}
+function assertEqual(actual, expected, message) {
+  if (actual !== expected) throw new Error(`${message}: ${actual} != ${expected}`);
+}
+function sum(values) { return values.reduce((a, b) => a + b, 0n); }
+
+function validatePreMigration(db) {
+  const players = readAmounts(db, "players", "mgr_balance");
+  const ledger = readAmounts(db, "mgr_ledger", "mgr_delta", { signed: true });
+  const withdrawals = readAmounts(db, "mgr_withdrawals", "amount", { positive: true });
+  const daily = readAmounts(db, "mgr_daily_conversions", "amount");
+  const ledgerByPlayer = db.prepare("SELECT player_id, printf('%.9f', SUM(mgr_delta)) AS amount FROM mgr_ledger GROUP BY player_id").all();
+  const playerIds = new Set(db.prepare("SELECT id FROM players").all().map((r) => Number(r.id)));
+  for (const row of ledgerByPlayer) {
+    if (!playerIds.has(Number(row.player_id))) throw new Error("Hay asientos de ledger sin jugador");
+  }
+  const ledgerMap = new Map(ledgerByPlayer.map((r) => [Number(r.player_id), toNano(r.amount, { signed: true })]));
+  const playerRows = db.prepare("SELECT id, printf('%.9f', mgr_balance) AS amount FROM players").all();
+  for (const row of playerRows) {
+    assertEqual(toNano(row.amount), ledgerMap.get(Number(row.id)) || 0n, `Saldo no concilia para jugador ${row.id}`);
+  }
+  const convertByPlayer = db.prepare("SELECT player_id, printf('%.9f', SUM(mgr_delta)) AS amount FROM mgr_ledger WHERE kind='convert' GROUP BY player_id").all();
+  const dailyByPlayer = db.prepare("SELECT player_id, printf('%.9f', SUM(amount)) AS amount FROM mgr_daily_conversions GROUP BY player_id").all();
+  const convertMap = new Map(convertByPlayer.map((r) => [Number(r.player_id), toNano(r.amount)]));
+  const dailyMap = new Map(dailyByPlayer.map((r) => [Number(r.player_id), toNano(r.amount)]));
+  for (const id of new Set([...convertMap.keys(), ...dailyMap.keys()])) {
+    assertEqual(convertMap.get(id) || 0n, dailyMap.get(id) || 0n, `Conversiones diarias no concilian para jugador ${id}`);
+  }
+  const allocated = db.prepare("SELECT printf('%.9f', value) AS amount FROM mgr_meta WHERE key='allocated_total'").get();
+  if (!allocated) throw new Error("Falta mgr_meta.allocated_total");
+  assertEqual(sum(convertByPlayer.map((r) => toNano(r.amount))), toNano(allocated.amount), "Conversiones no concilian con allocated_total");
+  // Keep references alive in this scope: every historical monetary row was parsed and range-checked.
+  return { counts: { players: players.length, ledger: ledger.length, withdrawals: withdrawals.length, daily: daily.length }, allocatedNano: toNano(allocated.amount).toString() };
+}
+
+export function rehearseMgrMigration(db) {
+  requireSchema(db);
+  if (Number(db.prepare("PRAGMA user_version").get().user_version) !== 0) throw new Error("La copia ya tiene una versión de migración; se rechaza repetir el backfill");
+  const precision = [];
+  for (const [table, column] of [["players","mgr_balance"],["mgr_ledger","mgr_delta"],["mgr_withdrawals","amount"],["mgr_daily_conversions","amount"],["mgr_meta","value"]]) {
+    const result = db.prepare(`SELECT COUNT(*) AS total, SUM(CASE WHEN "${column}" IS NOT NULL AND "${column}" != CAST(printf('%.9f', "${column}") AS REAL) THEN 1 ELSE 0 END) AS off FROM "${table}"`).get();
+    precision.push({ table, checked: Number(result.total), offNanoGrid: Number(result.off || 0) });
+  }
+  if (precision.some((r) => r.offNanoGrid > 0)) throw new Error("Hay importes REAL fuera de la grilla de 9 decimales; no se hace backfill");
+  const before = validatePreMigration(db);
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    for (const [table, , target] of TABLES) {
+      if (!columns(db, table).has(target)) db.exec(`ALTER TABLE "${table}" ADD COLUMN "${target}" INTEGER NOT NULL DEFAULT 0`);
+    }
+    for (const [table, source, target, signed] of TABLES) {
+      const rows = db.prepare(`SELECT rowid AS rid, printf('%.9f', "${source}") AS amount FROM "${table}" ORDER BY rowid`).all();
+      const update = db.prepare(`UPDATE "${table}" SET "${target}"=? WHERE rowid=?`);
+      for (const row of rows) update.run(toNano(row.amount, { signed }), row.rid);
+    }
+    db.exec("CREATE TABLE IF NOT EXISTS mgr_meta_nano (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+    const meta = db.prepare("SELECT key, printf('%.9f', value) AS amount FROM mgr_meta").all();
+    const putMeta = db.prepare("INSERT INTO mgr_meta_nano(key,value) VALUES(?,?)");
+    for (const row of meta) putMeta.run(row.key, toNano(row.amount).toString());
+    // Reconcile the newly written integer columns before committing.
+    for (const [table, , target, signed] of TABLES) {
+      const rows = db.prepare(`SELECT printf('%.9f', "${table === "players" ? "mgr_balance" : table === "mgr_ledger" ? "mgr_delta" : "amount"}") AS legacy, "${target}" AS nano FROM "${table}"`).all();
+      for (const row of rows) assertEqual(BigInt(row.nano), toNano(row.legacy, { signed }), `Backfill no coincide en ${table}`);
+    }
+    const playerNano = db.prepare("SELECT id, mgr_balance_nano AS n FROM players").all();
+    const ledgerNano = db.prepare("SELECT player_id, SUM(mgr_delta_nano) AS n FROM mgr_ledger GROUP BY player_id").all();
+    const ledgerMap = new Map(ledgerNano.map((r) => [Number(r.player_id), BigInt(r.n)]));
+    for (const row of playerNano) assertEqual(BigInt(row.n), ledgerMap.get(Number(row.id)) || 0n, `Conciliación nano falló para jugador ${row.id}`);
+    const convertNano = db.prepare("SELECT COALESCE(SUM(mgr_delta_nano),0) AS n FROM mgr_ledger WHERE kind='convert'").get();
+    const dailyNano = db.prepare("SELECT COALESCE(SUM(amount_nano),0) AS n FROM mgr_daily_conversions").get();
+    const allocatedNano = db.prepare("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'").get();
+    assertEqual(BigInt(convertNano.n), BigInt(dailyNano.n), "Ledger de conversiones y conversiones diarias no concilian");
+    assertEqual(BigInt(convertNano.n), BigInt(allocatedNano.value), "Ledger de conversiones y allocated_total nano no concilian");
+    db.exec("PRAGMA user_version=1");
+    db.exec("COMMIT");
+    return { migrated: true, before, precision, userVersion: 1, allocatedNano: String(allocatedNano.value), withdrawals: db.prepare("SELECT status, COUNT(*) AS count, SUM(amount_nano) AS amountNano FROM mgr_withdrawals GROUP BY status ORDER BY status").all().map((r) => ({ status: r.status, count: Number(r.count), amountNano: String(r.amountNano) })) };
+  } catch (error) {
+    try { db.exec("ROLLBACK"); } catch {}
+    throw error;
+  }
+}
+
+function cliArgs(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === "--source") out.source = argv[++i];
+    else if (argv[i] === "--output") out.output = argv[++i];
+    else throw new Error(`Argumento desconocido: ${argv[i]}`);
+  }
+  if (!out.source || !out.output) throw new Error("Uso: --source backup.sqlite --output ensayo.sqlite");
+  out.source = resolve(out.source); out.output = resolve(out.output);
+  if (out.source === out.output) throw new Error("El archivo de salida no puede ser el backup original");
+  if (existsSync(out.output)) throw new Error("El archivo de salida ya existe; elegí una ruta nueva");
+  return out;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname)) {
+  let db;
+  try {
+    const args = cliArgs(process.argv.slice(2));
+    mkdirSync(dirname(args.output), { recursive: true });
+    copyFileSync(args.source, args.output);
+    db = new DatabaseSync(args.output);
+    db.exec("PRAGMA journal_mode=DELETE");
+    const report = rehearseMgrMigration(db);
+    console.log(JSON.stringify({ source: args.source, output: args.output, ...report }, null, 2));
+  } catch (error) {
+    console.error("ENSAYO ABORTADO:", error.message);
+    process.exitCode = 1;
+  } finally { db?.close(); }
+}
