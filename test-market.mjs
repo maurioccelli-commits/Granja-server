@@ -45,6 +45,10 @@ try {
   const buyerAfter = game.estado(502);
   const sellerAfter = game.estado(501);
   assert.equal(buyerAfter.seeds[0], buyerBefore.seeds[0] + 2, "comprador recibe el artículo reservado");
+  const buyerSeedExtra = JSON.parse(db.prepare("SELECT extra FROM players WHERE id=502").get().extra);
+  assert.equal(buyerSeedExtra.mgrLocked[0], 2, "las semillas compradas en el mercado quedan bloqueadas para conversión MGR");
+  assert.throws(() => game.convertirMgr(502, "Comprador", { crop: 0, qty: 61 }), /semillas elegibles para MGR/,
+    "el comprador no puede convertir las semillas adquiridas con cosecha");
   assert.equal(buyerAfter.harv, buyerBefore.harv - 200, "comprador paga el precio exacto");
   assert.equal(sellerAfter.harv, sellerBefore.harv + 196, "vendedor recibe el precio menos la comisión");
   assert.deepEqual(game.mercadoComprar(502, "Comprador", { requestId: buyId, listingId: offer.listingId, qty: 2 }), bought, "reintento de compra es idempotente");
@@ -117,6 +121,8 @@ try {
     assert.equal(apiBuyResult.total, 10);
     assert.equal(apiBuyResult.fee, 0, "la comisión del 2% se redondea hacia abajo");
     assert.equal(game.estado(504).seeds[1], buyerApiBefore.seeds[1] + 1, "la API entrega el artículo al comprador");
+    const apiBuyerExtra = JSON.parse(db.prepare("SELECT extra FROM players WHERE id=504").get().extra);
+    assert.equal(apiBuyerExtra.mgrLocked[1], 1, "la compra HTTP también bloquea semillas adquiridas");
     assert.equal(game.estado(504).harv, buyerApiBefore.harv - 10, "la API debita el pago al comprador");
     assert.equal(game.estado(503).harv, sellerApiBefore.harv + 10, "la API acredita el pago al vendedor");
 
@@ -150,6 +156,8 @@ try {
     now += 73 * 60 * 60 * 1000;
     expGame.mercadoEstado(601);
     assert.equal(expGame.estado(601).seeds[0], initial, "la oferta vencida devuelve la reserva");
+    const expiredExtra = JSON.parse(expireDb.prepare("SELECT extra FROM players WHERE id=601").get().extra);
+    assert.equal(expiredExtra.mgrLocked[0] || 0, 0, "la devolución de una oferta vencida conserva la elegibilidad original");
     assert.equal(expireDb.prepare("SELECT status FROM market_listings WHERE id=?").get(expOffer.listingId).status, "expired");
   } finally { expireDb.close(); }
 
