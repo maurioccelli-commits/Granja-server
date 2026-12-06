@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { CFG, openDb, createGame, createServer } from "./server.js";
+import { auditMgrDatabase } from "./mgr-audit.js";
 
 const db = openDb(":memory:");
 const playerId = 7002;
@@ -23,6 +24,10 @@ try {
     PRAGMA user_version=1;
   `);
   db.prepare("UPDATE players SET mgr_balance_nano=? WHERE id=?").run(10000000000n, playerId);
+  db.prepare("INSERT INTO mgr_ledger(player_id,kind,seeds_delta,mgr_delta_nano,reference,created) VALUES(?, 'convert', 0, ?, 'fixture_initial_allocation', 1)")
+    .run(playerId, 10000000000n);
+  db.prepare("INSERT INTO mgr_daily_conversions(player_id,day,amount_nano) VALUES(?,?,?)")
+    .run(playerId, 20261206, 10000000000n);
   db.prepare("INSERT INTO mgr_wallets(player_id,address,network,status,proof_verified,updated) VALUES(?,?,'testnet','approved',1,?)")
     .run(playerId, "0:" + "a".repeat(64), Date.now());
 
@@ -150,6 +155,31 @@ try {
   result = await post(`/admin/mgr/${duplicateId}`, { status: "rejected" }, adminHeaders);
   assert.equal(result.status, 200);
 
+  // Concurrent rejection of the same pending withdrawal must refund exactly once.
+  result = await post("/api/ton/retirar", { amount: "0.6" });
+  assert.equal(result.status, 200);
+  pending = db.prepare("SELECT id FROM mgr_withdrawals WHERE player_id=? AND status='pending'").get(playerId);
+  const refundRaceId = pending.id;
+  const balanceBeforeRefundRace = balance();
+  const refundRace = await Promise.all([
+    post(`/admin/mgr/${refundRaceId}`, { status: "rejected" }, adminHeaders),
+    post(`/admin/mgr/${refundRaceId}`, { status: "rejected" }, adminHeaders),
+  ]);
+  assert.deepEqual(refundRace.map((x) => x.status).sort(), [200, 404]);
+  assert.equal(withdrawal(refundRaceId).status, "rejected");
+  assert.equal(balance(), balanceBeforeRefundRace + 600000000n);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM mgr_ledger WHERE reference=? AND kind='withdrawal_refund'").get(`refund_${refundRaceId}`).n, 1);
+
+  // Final exact audit after concurrent paid, rejected, and hash-conflict flows.
+  const audit = auditMgrDatabase(db);
+  assert.equal(audit.integrity, "ok");
+  assert.equal(audit.reconciliation.playersChecked, 1);
+  assert.equal(audit.reconciliation.balanceMismatches, 0);
+  assert.equal(audit.reconciliation.dailyConversionMismatches, 0);
+  assert.equal(audit.reconciliation.allocationMatches, true);
+  assert.equal(audit.orphanLedgerRows, 0);
+  assert.equal(audit.safeToMigrate, false);
+
   result = await post("/api/ton/retirar", { amount: "0.5" });
   assert.equal(result.status, 200);
   pending = db.prepare("SELECT id FROM mgr_withdrawals WHERE player_id=? AND status='pending'").get(playerId);
@@ -162,7 +192,7 @@ try {
   assert.equal(balance(), beforeBrokenClose);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM mgr_ledger WHERE reference=? AND kind='withdrawal_refund'").get(`refund_${brokenId}`).n, 0);
 
-  console.log("OK: HTTP nano-MGR withdrawal lifecycle, exact debit, refund once, verification gate, same-withdrawal race, cross-withdrawal hash race, paid ledger, hash reuse, and atomic rejection on ledger mismatch.");
+  console.log("OK: HTTP nano-MGR withdrawal lifecycle, exact debit, sequential and concurrent refund idempotency, verification gate, same-withdrawal race, cross-withdrawal hash race, final exact accounting audit, paid ledger, hash reuse, and atomic rejection on ledger mismatch.");
 } finally {
   if (server) { server.closeAllConnections?.(); await new Promise((resolve) => server.close(resolve)); }
   db.close();
