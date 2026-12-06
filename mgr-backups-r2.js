@@ -169,6 +169,16 @@ export async function cacheRemoteIncrementalBackupManifests(storeDir, env = proc
   const cached = [], failed = [];
   for (const id of ids) {
     try {
+      const target = path.join(dir, id + ".json");
+      try {
+        const local = JSON.parse(fs.readFileSync(target, "utf8"));
+        if (local.version === 1 && local.id === id && Array.isArray(local.chunks) &&
+            Number.isSafeInteger(local.size) && local.size >= 0 && /^[a-f0-9]{64}$/.test(local.sha256) &&
+            local.chunks.every(chunk => /^[a-f0-9]{64}$/.test(chunk.hash) && Number.isSafeInteger(chunk.size) && chunk.size >= 0)) {
+          cached.push(id);
+          continue;
+        }
+      } catch {}
       const bytes = await get("manifests/" + id + ".json", env);
       const manifest = JSON.parse(bytes.toString("utf8"));
       if (manifest.version !== 1 || manifest.id !== id || !Array.isArray(manifest.chunks) ||
@@ -180,12 +190,9 @@ export async function cacheRemoteIncrementalBackupManifests(storeDir, env = proc
           throw new Error("Referencia de bloque inválida");
         }
       }
-      const target = path.join(dir, id + ".json");
-      if (!fs.existsSync(target)) {
-        const temp = target + ".tmp-" + crypto.randomUUID();
-        fs.writeFileSync(temp, bytes, { flag: "wx", mode: 0o600 });
-        fs.renameSync(temp, target);
-      }
+      const temp = target + ".tmp-" + crypto.randomUUID();
+      fs.writeFileSync(temp, bytes, { flag: "wx", mode: 0o600 });
+      fs.renameSync(temp, target);
       cached.push(id);
     } catch (error) { failed.push({ id, error: error.message }); }
   }
