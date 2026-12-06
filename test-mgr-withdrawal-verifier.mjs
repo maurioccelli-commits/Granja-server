@@ -60,6 +60,7 @@ let treasuryTx = {
 };
 let ownerTx = {
   transaction_id: { hash: txHash },
+  in_msg: { hash: "dd".repeat(32) },
   out_msgs: [ownerOut],
 };
 let recipientTx = {
@@ -97,6 +98,12 @@ assert.equal(valid.ok, true);
 assert.equal(valid.status, "transfer_observed");
 
 assert.equal(valid.amount, "0.002");
+
+// Wallet apps/explorers may expose the external incoming message hash.
+const externalMessageHash = "dd".repeat(32);
+assert.equal((await verifyMGRTestnetWithdrawal({ ...args, txHash: externalMessageHash })).status, "transfer_observed");
+// The outgoing Jetton-transfer message hash resolves to its sender transaction.
+assert.equal((await verifyMGRTestnetWithdrawal({ ...args, txHash: ownerOut.hash })).status, "transfer_observed");
 
 // Pagination: all three accounts return 100 newer transactions first;
 // the matching transfer is available only on the next lt/hash page.
