@@ -354,7 +354,8 @@ export function openDb(file = CFG.dbPath) {
     CREATE TABLE IF NOT EXISTS market_listings (
       id TEXT PRIMARY KEY, seller_id INTEGER NOT NULL, item_type TEXT NOT NULL, item_id INTEGER NOT NULL DEFAULT 0,
       qty_total INTEGER NOT NULL, qty_left INTEGER NOT NULL, pay_type TEXT NOT NULL, pay_id INTEGER NOT NULL DEFAULT 0,
-      unit_price INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'active', created INTEGER NOT NULL, expires INTEGER NOT NULL, updated INTEGER NOT NULL
+      unit_price INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'active', created INTEGER NOT NULL, expires INTEGER NOT NULL, updated INTEGER NOT NULL,
+      item_provenance TEXT
     );
     CREATE INDEX IF NOT EXISTS market_active ON market_listings(status, expires, created);
     CREATE INDEX IF NOT EXISTS market_seller ON market_listings(seller_id, status, created);
@@ -409,6 +410,7 @@ export function openDb(file = CFG.dbPath) {
     );
     CREATE INDEX IF NOT EXISTS market_admin_decisions_time ON market_admin_decisions(player_id,created DESC);
   `);
+  try { db.exec("ALTER TABLE market_listings ADD COLUMN item_provenance TEXT"); } catch { /* ya existe */ }
   db.exec(`
     CREATE TABLE IF NOT EXISTS weekly (week INTEGER NOT NULL, player_id INTEGER NOT NULL, score REAL NOT NULL DEFAULT 0, PRIMARY KEY (week, player_id));
     CREATE INDEX IF NOT EXISTS weekly_score ON weekly(week, score DESC);
@@ -1034,17 +1036,19 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     catch (e) { db.exec("ROLLBACK"); throw e; }
   };
   const marketTake=(p,type,aid,qty)=>{
-    if(type==="harv"){if(p.harv<qty)fail("No tenés suficiente 🌾 para esta operación");p.harv-=qty;}
-    else if(type==="seed"){if(Math.floor(p.seeds[aid]+1e-9)<qty)fail("No tenés suficientes semillas");p.seeds[aid]-=qty;}
-    else if(type==="product"){const pr=p.extra.pr||(p.extra.pr=ANIMALS.map(()=>0));if(Math.floor((pr[aid]||0)+1e-9)<qty)fail("No tenés suficientes productos en stock");pr[aid]-=qty;}
+    if(type==="harv"){if(p.harv<qty)fail("No tenés suficiente 🌾 para esta operación");p.harv-=qty;return null;}
+    else if(type==="seed"){if(Math.floor(p.seeds[aid]+1e-9)<qty)fail("No tenés suficientes semillas");return takeSeeds(p,aid,qty);}
+    else if(type==="product"){const pr=p.extra.pr||(p.extra.pr=ANIMALS.map(()=>0));if(Math.floor((pr[aid]||0)+1e-9)<qty)fail("No tenés suficientes productos en stock");pr[aid]-=qty;return null;}
     else fail("Recurso no permitido");
   };
-  const marketGive=(p,type,aid,qty)=>{
+  const marketGive=(p,type,aid,qty,lot=null)=>{
     if(type==="harv")p.harv+=qty;
-    else if(type==="seed")p.seeds[aid]+=qty;
+    else if(type==="seed"){if(lot){addSeeds(p,aid,lot.eligible,"eligible");addSeeds(p,aid,lot.excluded,"excluded");}else addSeeds(p,aid,qty,"excluded");}
     else if(type==="product"){const pr=p.extra.pr||(p.extra.pr=ANIMALS.map(()=>0));pr[aid]=(pr[aid]||0)+qty;}
     else fail("Recurso no permitido");
   };
+  const splitSeedLot=(lot,part,total)=>{ if(!lot||!Number.isFinite(part)||!Number.isFinite(total)||part<0||part>total||total<=0) fail("Lote de semillas inválido"); const ratio=part/total; const eligible=lot.eligible*ratio; const excluded=lot.excluded*ratio; return {part:{eligible,excluded},rest:{eligible:lot.eligible-eligible,excluded:lot.excluded-excluded}}; };
+  const listingSeedLot=(listing)=>{ const raw=listing.item_provenance?JSON.parse(listing.item_provenance):null; const normalized=normalizeSeedProvenance([listing.qty_left],raw?[raw]:null,1)[0]; return {eligible:normalized.eligible,excluded:normalized.excluded}; };
   const crop = (c) => { if (!Number.isInteger(c) || c < 0 || c >= N) fail("Planta inválida"); return CROPS[c]; };
   const nivelGranjero = (p) => {
     if (!Number.isFinite(p.extra.gxp)) {
@@ -1068,7 +1072,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       const t=now(); db.exec("BEGIN IMMEDIATE");
       try {
         const vencidas=db.prepare("SELECT * FROM market_listings WHERE status='active' AND expires<=?").all(t);
-        for(const l of vencidas){const seller=get(l.seller_id);if(seller){marketGive(seller,l.item_type,l.item_id,l.qty_left);put(seller);}
+        for(const l of vencidas){const seller=get(l.seller_id);if(seller){marketGive(seller,l.item_type,l.item_id,l.qty_left,l.item_type==="seed"?listingSeedLot(l):null);put(seller);}
           db.prepare("UPDATE market_listings SET status='expired',updated=? WHERE id=? AND status='active'").run(t,l.id);
           db.prepare("INSERT INTO market_ledger(listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created) VALUES(?,?,?,'expired',?,?,?,?,?,?,0,?)")
             .run(l.id,l.seller_id,l.seller_id,l.item_type,l.item_id,l.qty_left,l.pay_type,l.pay_id,0,t);}
@@ -1111,10 +1115,10 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         if(n>=10)fail("Ya tenés 10 ofertas activas. Cancelá una antes de publicar");
         const recent=db.prepare("SELECT COUNT(*) n FROM market_listings WHERE seller_id=? AND created>?").get(id,now()-10*60e3).n;
         if(recent>=5)fail("Límite de publicaciones: esperá unos minutos");
-        marketTake(p,itemType,itemId,qty);put(p);
+        const itemLot=marketTake(p,itemType,itemId,qty);put(p);
         const listingId=crypto.randomUUID(),t=now(),expires=t+72*HOUR;
-        db.prepare("INSERT INTO market_listings(id,seller_id,item_type,item_id,qty_total,qty_left,pay_type,pay_id,unit_price,status,created,expires,updated) VALUES(?,?,?,?,?,?,?, ?,?,'active',?,?,?)")
-          .run(listingId,id,itemType,itemId,qty,qty,payType,payId,unitPrice,t,expires,t);
+        db.prepare("INSERT INTO market_listings(id,seller_id,item_type,item_id,qty_total,qty_left,pay_type,pay_id,unit_price,status,created,expires,updated,item_provenance) VALUES(?,?,?,?,?,?,?, ?,?,'active',?,?,?,?)")
+          .run(listingId,id,itemType,itemId,qty,qty,payType,payId,unitPrice,t,expires,t,itemLot?JSON.stringify(itemLot):null);
         db.prepare("INSERT INTO market_ledger(listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created) VALUES(?,?,?,'published',?,?,?,?,?,?,0,?)")
           .run(listingId,id,id,itemType,itemId,qty,payType,payId,0,t);
         const out={ok:true,listingId};db.prepare("INSERT INTO market_requests(request_id,actor_id,action,result,created) VALUES(?,?, 'publish',?,?)").run(requestId,id,JSON.stringify(out),t);
@@ -1137,11 +1141,15 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         if(l.item_type==="seed"&&!cropDesbloqueado(buyer,l.item_id))fail(`Desbloqueás ${CROPS[l.item_id].name} al alcanzar el nivel ${Math.max(1,l.item_id)}`);
         for(const p of [buyer,seller]){granjeroTrabaja(p);accrue(p);roll(p);fmLimpiar(p);pedidosSemana(p);}
         const total=qty*l.unit_price;if(!Number.isSafeInteger(total)||total>1e12)fail("El total de la compra supera el límite");
-        marketTake(buyer,l.pay_type,l.pay_id,total);marketGive(buyer,l.item_type,l.item_id,qty);
-        const fee=Math.floor(total*0.02),net=total-fee;if(net>0)marketGive(seller,l.pay_type,l.pay_id,net);
+        const paymentLot=marketTake(buyer,l.pay_type,l.pay_id,total);
+        let itemLot=null, remainingItemLot=null;
+        if(l.item_type==="seed"){const split=splitSeedLot(listingSeedLot(l),qty,l.qty_left);itemLot=split.part;remainingItemLot=split.rest;}
+        marketGive(buyer,l.item_type,l.item_id,qty,itemLot);
+        const fee=Math.floor(total*0.02),net=total-fee;
+        if(net>0){const sellerPaymentLot=l.pay_type==="seed"?splitSeedLot(paymentLot,net,total).part:null;marketGive(seller,l.pay_type,l.pay_id,net,sellerPaymentLot);}
         put(buyer);put(seller);
         const left=l.qty_left-qty,status=left===0?"filled":"active";
-        const changed=db.prepare("UPDATE market_listings SET qty_left=?,status=?,updated=? WHERE id=? AND status='active' AND qty_left>=?").run(left,status,now(),l.id,qty).changes;
+        const changed=db.prepare("UPDATE market_listings SET qty_left=?,status=?,updated=?,item_provenance=? WHERE id=? AND status='active' AND qty_left>=?").run(left,status,now(),remainingItemLot?JSON.stringify(remainingItemLot):null,l.id,qty).changes;
         if(changed!==1)fail("La oferta cambió durante la compra. Actualizá el mercado");
         db.prepare("INSERT INTO market_ledger(listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created) VALUES(?,?,?,'purchase',?,?,?,?,?,?,?,?)")
           .run(l.id,id,l.seller_id,l.item_type,l.item_id,qty,l.pay_type,l.pay_id,total,fee,now());
@@ -1160,7 +1168,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         if(prev){if(prev.actor_id!==id||prev.action!=="cancel")fail("Identificador de solicitud ya utilizado");const out=JSON.parse(prev.result);db.exec("COMMIT");return out;}
         const l=db.prepare("SELECT * FROM market_listings WHERE id=? AND seller_id=? AND status='active' AND expires>?").get(String(listingId||""),id,now());
         if(!l)fail("No se encontró tu oferta activa");const p=get(id);if(!p)fail("Jugador no encontrado");
-        marketGive(p,l.item_type,l.item_id,l.qty_left);put(p);
+        marketGive(p,l.item_type,l.item_id,l.qty_left,l.item_type==="seed"?listingSeedLot(l):null);put(p);
         db.prepare("UPDATE market_listings SET status='cancelled',qty_left=0,updated=? WHERE id=? AND status='active'").run(now(),l.id);
         db.prepare("INSERT INTO market_ledger(listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created) VALUES(?,?,?,'cancelled',?,?,?,?,?,?,0,?)")
           .run(l.id,id,id,l.item_type,l.item_id,l.qty_left,l.pay_type,l.pay_id,0,now());
