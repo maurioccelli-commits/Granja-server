@@ -1969,25 +1969,47 @@ function tutorial() {
   };
   paint();
 }
+function renderFarmFallback(error) {
+  console.error("No se pudo completar el render de la granja; se muestra una vista segura:", error);
+  const grid = $("grid"), title = $("plotsTitle");
+  if (!grid) return;
+  const plots = Array.isArray(S?.plots) ? S.plots : [];
+  if (title) title.textContent = `Tu granja · ${plots.length}/${S?.rules?.maxPlots ?? "—"}`;
+  grid.innerHTML = "";
+  plots.forEach((p, i) => {
+    const d = document.createElement("div");
+    d.className = "plot" + (!p ? " empty" : "");
+    const crop = p && Array.isArray(S?.crops) ? S.crops.find((c) => c.id === p.c) : null;
+    d.innerHTML = `<div class="nm">Parcela ${i + 1}</div><div class="tm">${p ? (crop?.name || "Cultivo registrado") : "Vacía"}</div>`;
+    grid.appendChild(d);
+  });
+  let warning = $("farmRenderWarning");
+  if (!warning) { warning = document.createElement("p"); warning.id = "farmRenderWarning"; warning.className = "note"; grid.after(warning); }
+  warning.textContent = "La vista completa tuvo un error. Tus parcelas y datos no fueron modificados; se muestra una vista de resguardo.";
+}
 function render() {
   if (!S) return;
-  $("bAvisos").textContent = S.avisos ? "🔔 Avisos del bot: activados" : "🔕 Avisos del bot: desactivados";
+  const safe = (name, fn) => { try { fn(); } catch (e) { console.error("Error al dibujar " + name + ":", e); } };
+  safe("resumen", () => {
+    $("bAvisos").textContent = S.avisos ? "🔔 Avisos del bot: activados" : "🔕 Avisos del bot: desactivados";
+    [["harv", S.harv], ["seed", totalSeeds()], ["stake", totalStake()]].forEach(([id, v]) => { const e = $(id); if (e) { e.textContent = num(v); e.classList.toggle("sm", e.textContent.length >= 6); } });
+  });
+  try { renderFarm(); $("farmRenderWarning")?.remove(); }
+  catch (e) { renderFarmFallback(e); }
   const now = Date.now() + offset;
-  [["harv", S.harv], ["seed", totalSeeds()], ["stake", totalStake()]].forEach(([id, v]) => { const e = $(id); e.textContent = num(v); e.classList.toggle("sm", e.textContent.length >= 6); });
-  renderFarm();
-  renderShop();
-  renderShopA();
-  renderShopW();
-  renderShopR();
-  renderShopTabs();
-  renderFarmer();
-  renderAni();
-  renderStake();
-  renderQuest();
-  if(view==="market"&&marketData)renderMarket();
-  renderEventos(now);
-  try { renderExtras(); } catch (e) { console.error(e); }
-  tick();
+  safe("tienda", renderShop);
+  safe("tienda de animales", renderShopA);
+  safe("tienda de agua", renderShopW);
+  safe("tienda de recursos", renderShopR);
+  safe("pestañas de tienda", renderShopTabs);
+  safe("granjero premium", renderFarmer);
+  safe("animales", renderAni);
+  safe("staking", renderStake);
+  safe("misiones", renderQuest);
+  if (view === "market" && marketData) safe("mercado", renderMarket);
+  safe("eventos", () => renderEventos(now));
+  safe("extras", renderExtras);
+  safe("actualización visual", tick);
 }
 // Cada segundo: cuentas regresivas, barras y semillas del staking, sin redibujar botones ni el campo de texto
 // El tiempo entre videos corre desde que el video terminó y se dio la recompensa (lo cuenta el servidor); acá solo se muestra
