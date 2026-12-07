@@ -1055,6 +1055,14 @@ main:not([hidden]) .note:empty{display:none}
   #viewFarm .plot-plant.p3{right:-3px}
 }
 
+/* Ajuste de encuadre: evitar recortar las plantas dentro de las parcelas */
+.farm-scene .plot.plot-card{clip-path:none!important}
+#viewFarm .plot-cluster{overflow:visible!important}
+#viewFarm .plot-plant{width:clamp(40px,12vw,52px)!important;height:clamp(40px,12vw,52px)!important}
+#viewFarm .plot-plant svg{width:100%!important;height:100%!important}
+#viewFarm .plot-plant.p1{left:0!important;top:10px!important}
+#viewFarm .plot-plant.p2{left:24%!important;top:7px!important}
+#viewFarm .plot-plant.p3{right:0!important;top:10px!important}
 </style>
 </head>
 <body class="v-farm auth-pending">
