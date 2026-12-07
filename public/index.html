@@ -430,20 +430,20 @@ body[data-theme="otono"] #scene .hill.near{fill:#854326}
 body[data-theme="otono"] #scene .land-tree circle{fill:#d66a35}
 body[data-theme="otono"] #scene .land-house rect:first-child{fill:#a94e32}
 body[data-theme="otono"] #scene .sun-core{fill:#ffbd62}
-body[data-theme="atardecer"] #scene #sky,body[data-theme="atardecer"] #scene rect:first-of-type{fill:#d77a78}
+body[data-theme="atardecer"] body[data-theme="atardecer"] #scene .sky-bg{fill:#d77a78}
 body[data-theme="atardecer"] #scene .hill.far{fill:#c77b73}
 body[data-theme="atardecer"] #scene .hill.mid{fill:#98536c}
 body[data-theme="atardecer"] #scene .hill.near{fill:#583b62}
 body[data-theme="atardecer"] #scene .sun-core{fill:#ff9b63}
-body[data-theme="atardecer"] #scene .sun-group .rays{stroke:#ffd0a0}
-body[data-theme="noche"] #scene rect:first-of-type{fill:#101b46}
+body[data-theme="atardecer"] #scene .rays{stroke:#ffd0a0}
+body[data-theme="noche"] #scene .sky-bg{fill:#101b46}
 body[data-theme="noche"] #scene .cl{opacity:.16}
 body[data-theme="noche"] #scene .sun-group{opacity:0}
 body[data-theme="noche"] #scene .hill.far{fill:#35436f}
 body[data-theme="noche"] #scene .hill.mid{fill:#202e57}
 body[data-theme="noche"] #scene .hill.near{fill:#111b3b}
 body[data-theme="noche"] #scene .windmill path:first-child{fill:#8792b5}
-body[data-theme="nieve"] #scene rect:first-of-type{fill:#b9d9ee}
+body[data-theme="nieve"] #scene .sky-bg{fill:#b9d9ee}
 body[data-theme="nieve"] #scene .hill.far{fill:#e7f4f8}
 body[data-theme="nieve"] #scene .hill.mid{fill:#b6d4df}
 body[data-theme="nieve"] #scene .hill.near{fill:#779eae}
@@ -478,7 +478,7 @@ body[data-theme="nieve"] #scene .windmill path:first-child{fill:#e8edf0}
     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3fb0f0"/><stop offset=".65" stop-color="#a9e0ff"/><stop offset="1" stop-color="#dff5ff"/></linearGradient>
     <radialGradient id="sun"><stop offset="0" stop-color="#fffbd0"/><stop offset=".45" stop-color="#ffe56a"/><stop offset="1" stop-color="#ffe56a00"/></radialGradient>
   </defs>
-  <rect width="400" height="260" fill="url(#sky)"/>
+  <rect class="sky-bg" width="400" height="260" fill="url(#sky)"/>
   <g class="sun-group"><circle class="sun-glow" cx="320" cy="62" r="70" fill="url(#sun)"/>
   <g class="rays" stroke="#fff3a0" stroke-width="4" stroke-linecap="round" opacity=".6">
     <path d="M320 12v-14M320 112v14M270 62h-14M370 62h14M285 27l-10-10M355 97l10 10M355 27l10-10M285 97l-10 10"/>
