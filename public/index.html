@@ -780,6 +780,69 @@ main:not([hidden]) .note:empty{display:none}
 }
 @media(prefers-reduced-motion:reduce){.farm-scene .plot,.farm-scene .plot.ready{animation:none;transition:none}}
 
+
+/* Escena isométrica integral basada en la referencia de la granja */
+.farm-scene{
+  min-height:0!important;padding:0 10px 18px!important;margin:8px -3px 12px!important;
+  border:2px solid #d7e8a8!important;border-radius:20px!important;overflow:hidden;
+  background:linear-gradient(180deg,#79b9d6 0 16%,#a5d28a 16% 29%,#79b94c 29% 68%,#669e3e 68% 100%)!important;
+  box-shadow:0 10px 24px #172d1c88,inset 0 0 0 3px #ffffff28!important;
+}
+.farm-scene:before{z-index:0!important;background:
+ radial-gradient(ellipse at 50% 43%,#d6ef9a55 0 18%,transparent 48%),
+ repeating-linear-gradient(155deg,transparent 0 40px,#ffffff12 41px 43px,transparent 44px 78px)!important}
+.farm-scene:after{z-index:0!important;bottom:-48px!important;height:115px!important;background:linear-gradient(#7fb64a,#4e8738)!important}
+.scene-sky{z-index:5!important;background:#285b36c9!important}
+.farm-horizon{display:none!important}
+.island-yard{height:260px;position:relative;z-index:1;margin:0 -10px 0;overflow:hidden;
+ background:radial-gradient(ellipse at 50% 72%,#b6d977 0 34%,transparent 66%),
+ linear-gradient(180deg,#80b9d7 0 33%,#8ecb66 34% 100%)}
+.yard-sky{position:absolute;inset:0 0 55%}
+.yard-sun{position:absolute;right:17%;top:18px;width:28px;height:28px;border-radius:50%;background:#ffe9a0;box-shadow:0 0 24px #fff2a8}
+.yard-cloud{position:absolute;top:28px;width:50px;height:13px;border-radius:20px;background:#f7fff0;box-shadow:0 4px 5px #477e8b55}
+.yard-cloud:before,.yard-cloud:after{content:"";position:absolute;bottom:2px;background:inherit;border-radius:50%}
+.yard-cloud:before{width:21px;height:21px;left:8px}.yard-cloud:after{width:16px;height:16px;left:25px}
+.yard-cloud.c1{left:12%}.yard-cloud.c2{left:58%;top:43px;transform:scale(.75)}
+.yard-hill{position:absolute;left:-12%;right:-12%;top:65px;height:160px;border-radius:50% 50% 0 0;background:linear-gradient(160deg,#9dce72,#5b9e45);box-shadow:inset 0 10px 20px #d8ef9a66}
+.yard-house{position:absolute;z-index:3;left:50%;top:62px;width:116px;height:108px;transform:translateX(-50%);filter:drop-shadow(0 8px 5px #29452c77)}
+.house-body{position:absolute;left:12px;right:12px;bottom:0;height:67px;border:3px solid #75421f;border-radius:3px;background:repeating-linear-gradient(0deg,#b87536 0 10px,#9a572b 11px 13px);box-shadow:inset 0 0 0 3px #e4a65a}
+.roof{position:absolute;z-index:2;left:4px;top:0;width:108px;height:63px;background:repeating-linear-gradient(145deg,#a85e26 0 12px,#c17a32 13px 18px);clip-path:polygon(50% 0,100% 47%,90% 58%,50% 22%,10% 58%,0 47%);filter:drop-shadow(0 3px 1px #60351e)}
+.chimney{position:absolute;z-index:1;right:18px;top:0;width:14px;height:30px;background:linear-gradient(90deg,#75432d,#a66b43);border-top:5px solid #4b342b}
+.window{position:absolute;top:13px;width:18px;height:19px;border:3px solid #71452b;background:linear-gradient(90deg,#9ad5df 45%,#74492c 46% 55%,#9ad5df 56%);box-shadow:0 0 0 1px #f3d18a}
+.w1{left:13px}.w2{right:13px}
+.door{position:absolute;bottom:0;left:50%;width:20px;height:34px;transform:translateX(-50%);background:linear-gradient(90deg,#63391f,#9b5a2c);border:2px solid #e0a15a;border-bottom:0}
+.yard-tree{position:absolute;z-index:4;font-size:36px;line-height:1;filter:drop-shadow(0 4px 3px #31532b88)}
+.yard-tree.t1{left:8%;top:123px}.yard-tree.t2{right:8%;top:125px}.yard-tree.t3{right:26%;top:150px;font-size:30px}
+.yard-bush{position:absolute;z-index:4;font-size:19px}.yard-bush.b1{left:29%;top:180px}.yard-bush.b2{right:13%;top:183px}.yard-bush.b3{left:72%;top:202px}
+.yard-path{position:absolute;z-index:2;left:34%;top:158px;width:34%;height:115px;transform:perspective(100px) rotateX(28deg) skewX(-20deg);background:repeating-linear-gradient(0deg,#d8c99b 0 13px,#b9a77d 14px 16px);clip-path:polygon(42% 0,62% 0,100% 100%,0 100%);opacity:.95}
+.yard-pond{position:absolute;z-index:2;right:2%;top:190px;width:66px;height:36px;transform:skewY(-18deg);border:5px solid #cbbd91;border-radius:5px;background:linear-gradient(145deg,#72d8df,#238fa7);box-shadow:inset 0 0 0 2px #b2f0e5}
+.yard-pond i{display:inline-block;width:8px;height:3px;margin:7px 3px;background:#d8ffff;border-radius:50%;opacity:.8}
+.yard-fence{position:absolute;z-index:1;left:0;right:0;bottom:0;height:14px;border-top:3px dashed #ead49b;opacity:.8}
+.field-caption{z-index:5!important;margin:0 -3px 8px!important;padding:6px 8px!important;background:#315f32d9;border-radius:9px;color:#fff!important}
+.farm-scene .decor-layer{z-index:3!important}
+.farm-scene .grid{
+ z-index:4!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+ gap:10px 7px!important;max-width:520px!important;padding:9px 2px 12px!important;
+}
+.farm-scene .plot{
+ max-width:142px!important;width:100%!important;height:86px!important;min-height:86px!important;
+ border:5px solid #cbbd91!important;border-radius:8px!important;clip-path:polygon(12% 0,100% 0,88% 100%,0 100%)!important;
+ background:repeating-linear-gradient(165deg,#70452b 0 8px,#855432 9px 13px,#70452b 14px 19px)!important;
+ box-shadow:inset 0 0 0 2px #e5d4a7,0 5px 4px #294a2877!important;filter:none!important;
+}
+.farm-scene .plot:before{inset:4px!important;border:1px dashed #d8ad76!important;border-radius:3px!important}
+.farm-scene .plot .em{height:36px!important;min-height:34px!important;font-size:30px!important}
+.farm-scene .plot .nm,.farm-scene .plot .tm,.farm-scene .plot .wt,.farm-scene .plot .plot-state{ text-shadow:0 1px 2px #2e1c10!important}
+.farm-scene .plot:nth-child(4n+1),.farm-scene .plot:nth-child(4n+2),.farm-scene .plot:nth-child(4n+3){transform:none!important}
+.farm-scene .plot.ready{filter:drop-shadow(0 0 5px #ffe36d)!important}
+@media(max-width:390px){
+ .island-yard{height:235px}.yard-house{top:58px;transform:translateX(-50%) scale(.9)}
+ .farm-scene .grid{gap:8px 4px!important}
+ .farm-scene .plot{height:78px!important;min-height:78px!important;border-width:4px!important}
+ .farm-scene .plot .em{height:30px!important;font-size:26px!important}
+ .yard-pond{top:176px;width:56px}
+}
+
 </style>
 </head>
 <body class="v-farm auth-pending">
@@ -828,7 +891,15 @@ main:not([hidden]) .note:empty{display:none}
   <button class="btn" id="bCureAll" hidden style="margin:2px 0 8px;background:linear-gradient(#e6c8ff,#b58cff);color:#2a0f4a"></button>
   <section class="farm-scene" id="farmScene">
     <div class="scene-sky"><span class="scene-label">🌿 Tu granja</span><span class="scene-theme" id="sceneTheme">Pradera</span></div>
-    <div class="farm-horizon" aria-hidden="true"><span class="farm-sun"></span><span class="farm-cloud cloud-a"></span><span class="farm-cloud cloud-b"></span><span class="farm-mountain mountain-a"></span><span class="farm-mountain mountain-b"></span><span class="farm-house">🏡</span><span class="farm-tree tree-a">🌳</span><span class="farm-tree tree-b">🌲</span><span class="farm-fence">╱ ╱ ╱ ╱ ╱ ╱ ╱ ╱ ╱</span></div>
+    <div class="island-yard" aria-hidden="true">
+      <div class="yard-sky"><i class="yard-cloud c1"></i><i class="yard-cloud c2"></i><i class="yard-sun"></i></div>
+      <div class="yard-hill"></div>
+      <div class="yard-house"><span class="chimney"></span><span class="roof"></span><span class="house-body"><i class="window w1"></i><i class="window w2"></i><i class="door"></i></span></div>
+      <span class="yard-tree t1">🌳</span><span class="yard-tree t2">🍎🌳</span><span class="yard-tree t3">🌲</span>
+      <span class="yard-bush b1">🌿</span><span class="yard-bush b2">🌼</span><span class="yard-bush b3">🌿</span>
+      <div class="yard-path"></div><div class="yard-pond"><i></i><i></i><i></i></div>
+      <div class="yard-fence"></div>
+    </div>
     <div class="decor-layer" id="decorRow" aria-label="Adornos integrados en el paisaje"></div>
     <div class="field-caption"><span>🌱 Tus canteros</span><span>Tocá uno para cuidarlo</span></div>
     <div class="grid" id="grid" aria-label="Parcelas interactivas de la granja"></div>
