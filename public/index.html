@@ -275,7 +275,7 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
 @media(max-width:380px){.farm-scene{padding:7px}.farm-scene .grid{gap:7px}.farm-scene .plot{padding:8px 5px;min-height:142px}}
 
 @keyframes pul{50%{box-shadow:0 0 0 5px #ffd54f88}}#codeIn.pulse{animation:pul 1s 3;border-color:#ffb92e!important}
-.wx{display:flex;align-items:center;gap:8px;background:#0c2a18e6;color:#fff;border:1px solid #ffffff33;position:relative;z-index:2;border-radius:14px;padding:8px 12px;margin-bottom:8px;font-size:13px}.wx b{font-size:20px}.wx small{color:#cfe6d4;display:block;font-size:11.5px}.wx .nx{margin-left:auto;font-size:12px;color:#e6f2e8;text-align:right}
+.wx{display:flex;align-items:center;gap:8px;background:linear-gradient(110deg,#214b2d,#173d25);color:#fff;border:1px solid #5aa466;position:relative;z-index:2;border-radius:13px;padding:7px 10px;margin:5px 0 8px;font-size:12px;width:100%;text-align:left;cursor:pointer;box-shadow:0 2px 0 #0c2a14}.wx:focus-visible{outline:2px solid var(--gold);outline-offset:2px}.wx b{font-size:21px}.wx small{color:#cfe6d4;display:block;font-size:10.5px}.wx .nx{margin-left:auto;font-size:10.5px;color:#e6f2e8;text-align:right}.wx .wx-open{font-size:10px;color:var(--gold);white-space:nowrap}
 body[data-wx=lluvia]::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:3;opacity:.28;background:repeating-linear-gradient(100deg,transparent 0 13px,#cfe8ff 13px 14px);background-size:46px 130px;animation:rain .45s linear infinite}
 @keyframes rain{to{background-position:-14px 130px}}
 .decor{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;font-size:34px;margin:14px 0 4px;min-height:0}.decor span{display:inline-block;transform-origin:50% 100%;animation:flut 4.5s ease-in-out infinite;filter:drop-shadow(0 3px 2px #0006)}
@@ -592,7 +592,7 @@ main:not([hidden]) .note:empty{display:none}
 
 <!-- ============ PANTALLA: GRANJA ============ -->
 <main id="viewFarm">
-  <div class="wx" id="wxBar"></div>
+  <button type="button" class="wx" id="wxBar" aria-label="Ver pronóstico extendido"></button>
   <button type="button" id="levelPanel" class="box level-card" aria-label="Ver nivel y progreso de granjero" style="margin:8px 0;padding:8px 11px;width:100%;text-align:left;cursor:pointer"></button>
   <div class="crops" id="crops" aria-label="Elegir cultivo"></div>
   <div class="ptRow"><h2 id="plotsTitle">Tu granja</h2><button class="act hot" id="bPlot2">Nueva parcela</button></div>
@@ -616,6 +616,21 @@ main:not([hidden]) .note:empty{display:none}
     <button class="act hot" id="adbtnMW" style="display:none"><span>📺</span>Video</button>
   </div>
 </div>
+
+<!-- ============ PANTALLA: PRONÓSTICO DEL CLIMA ============ -->
+<main id="viewWeather" hidden>
+  <button class="btn ghost" id="weatherBack">← Volver a la granja</button>
+  <div class="box" style="margin-top:10px;padding:13px">
+    <div style="text-align:center;font-size:38px" id="weatherCurrentIcon">🌤️</div>
+    <h2 style="text-align:center;margin:4px 0 2px">Clima de la granja</h2>
+    <p id="weatherCurrent" style="text-align:center;margin:4px 0"></p>
+    <p class="note" id="weatherCurrentDesc" style="text-align:center;margin:4px 0"></p>
+    <p class="note" id="weatherChange" style="text-align:center"></p>
+  </div>
+  <h2>Pronóstico extendido · próximas 48 horas</h2>
+  <div id="weatherForecast" class="list"></div>
+  <p class="note">El pronóstico corresponde al clima del juego. Se actualiza en bloques de 6 horas y es igual para todos los granjeros.</p>
+</main>
 
 <!-- ============ PANTALLA: NIVEL DE GRANJERO ============ -->
 <main id="viewLevel" hidden>
@@ -908,6 +923,7 @@ main:not([hidden]) .note:empty{display:none}
 
 <nav class="tabs">
   <button class="tab on" id="tFarm"><b>🌱</b>Granja</button>
+  <button class="tab" id="tWeather" style="display:none" aria-hidden="true" tabindex="-1"></button>
   <button class="tab" id="tShop"><b>🛒</b>Tienda</button>
   <button class="tab" id="tAni"><b>🐔</b>Corral</button>
   <button class="tab" id="tStake"><b>🔒</b>Staking</button>
@@ -1820,6 +1836,8 @@ function renderShop() {
 const fmLeft = (nowMs) => Math.max(0, S.farmer.until - nowMs);
 $("fmBack").onclick = () => show("farm");
 $("levelPanel").onclick = () => show("level");
+$("wxBar").onclick = () => show("weather");
+$("weatherBack").onclick = () => show("farm");
 $("levelBack").onclick = () => show("farm");
 $("fmTrial").onclick = () => call("granjero/prueba").then((ok) => ok && toast(`🧑‍🌾 ¡Granjero activo por ${S.farmer.trialDays} días!`));
 function renderFarmer() {
@@ -2142,7 +2160,12 @@ const esc = (x) => String(x).replace(/[<>&"]/g, "");
 let tutShown = false, coopList = null;
 function renderExtras() {
   const w = S.weather; document.body.dataset.wx = w.k;
-  $("wxBar").innerHTML = `<b>${w.icon}</b><span>${w.name}<small>${w.desc}</small></span><span class="nx">Cambia en ${fmt(w.until - (Date.now() + offset))}<br>Luego: ${w.next}</span>`;
+  $("wxBar").innerHTML = `<b>${w.icon}</b><span><strong>${w.name}</strong><small>${w.desc}</small></span><span class="nx">Cambia en ${fmt(w.until - (Date.now() + offset))}</span><span class="wx-open">Ver 48 h →</span>`;
+  $("weatherCurrentIcon").textContent = w.icon;
+  $("weatherCurrent").innerHTML = `<b>${w.name}</b>`;
+  $("weatherCurrentDesc").textContent = w.desc;
+  $("weatherChange").textContent = `Este clima cambia en ${fmt(w.until - (Date.now() + offset))}.`;
+  $("weatherForecast").innerHTML = (w.forecast || []).map((f,i) => `<div class="li"><span style="font-size:21px">${f.icon}</span><span style="flex:1"><b>${i===0?"Ahora":new Date(f.at).toLocaleString("es-AR",{weekday:"short",hour:"2-digit",minute:"2-digit"})}</b><small style="display:block;color:var(--muted)">${f.name} · ${f.desc}</small></span>${i===0?"<small>Actual</small>":""}</div>`).join("");
   $("decorRow").innerHTML = S.decor.owned.map((id) => { const d = S.decor.defs.find((x) => x.id === id); return d ? `<span class="decor-item decor-${d.id}" title="${d.name}" aria-label="${d.name}">${d.icon}</span>` : ""; }).join("");
   const activeTheme = S.themes?.defs?.find((t) => t.id === S.themes.active); $("sceneTheme").textContent = activeTheme ? `${activeTheme.icon} ${activeTheme.name}` : "Pradera";
   const wl = S.welcome, wb = $("welBox"); wb.hidden = !wl.available;
@@ -2336,7 +2359,7 @@ $("mkPublish").onclick=()=>{
   marketAction("mercado/publicar",{itemType,itemId,qty,payType,payId,unitPrice},"Oferta publicada; el inventario quedó reservado.");
 };
 /* ---- pestañas ---- */
-const VIEWS = { farm: ["viewFarm", "tFarm"], level: ["viewLevel", "tLevel"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], market: ["viewMarket", "tMarket"], mgr: ["viewMgr", "tMgr"], farmer: ["viewFarmer", "tFarmer"] };
+const VIEWS = { farm: ["viewFarm", "tFarm"], weather: ["viewWeather", "tWeather"], level: ["viewLevel", "tLevel"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], market: ["viewMarket", "tMarket"], mgr: ["viewMgr", "tMgr"], farmer: ["viewFarmer", "tFarmer"] };
 function show(v) {
   view = v;
   for (const [k, [m, t]] of Object.entries(VIEWS)) { $(m).hidden = k !== v; $(t).classList.toggle("on", k === v); }
@@ -2418,7 +2441,7 @@ setInterval(refrescar, 60000); // por si algo cambió afuera (video, pago)
    algún módulo de la inicialización principal. */
 (() => {
   const routes = {
-    tFarm:["farm","viewFarm"], tLevel:["level","viewLevel"], tShop:["shop","viewShop"],
+    tFarm:["farm","viewFarm"], tWeather:["weather","viewWeather"], tLevel:["level","viewLevel"], tShop:["shop","viewShop"],
     tAni:["ani","viewAni"], tStake:["stake","viewStake"],
     tQuest:["quest","viewQuest"], tMarket:["market","viewMarket"],
     tMgr:["mgr","viewMgr"], tFarmer:["farmer","viewFarmer"]
