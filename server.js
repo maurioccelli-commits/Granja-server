@@ -1508,7 +1508,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     puedeAdorno: (id, did) => { const p = get(id); return !!DECOR.find((x) => x.id === did) && !((p && p.extra.dc) || []).includes(did); },
     acreditarAdorno: (id, chargeId, stars, did) => { const d = DECOR.find((x) => x.id === did); if (!d || stars !== d.stars) return false; return pagoUnico(id, chargeId, stars, (p) => { const dc = p.extra.dc || (p.extra.dc = []); if (dc.includes(did)) return false; dc.push(did); }); },
     colocarAdorno: (id, name, { slot, did }) => act(id, name, (p) => {
-      if (!Number.isInteger(slot) || slot < 0 || slot >= 15) fail("Espacio decorativo inválido");
+      if (!Number.isInteger(slot) || slot < 0 || slot >= 50) fail("Espacio decorativo inválido");
       if (!DECOR.some((d) => d.id === did) || !(p.extra.dc || []).includes(did)) fail("Todavía no tenés ese adorno");
       const placed = p.extra.dp || (p.extra.dp = []);
       if (placed.some((x) => x.id === did && x.slot !== slot)) fail("Ese adorno ya está colocado en otro camino");
@@ -1516,7 +1516,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       placed.push({ slot, id: did });
     }),
     retirarAdorno: (id, name, { slot }) => act(id, name, (p) => {
-      if (!Number.isInteger(slot) || slot < 0 || slot >= 15) fail("Espacio decorativo inválido");
+      if (!Number.isInteger(slot) || slot < 0 || slot >= 50) fail("Espacio decorativo inválido");
       const placed = p.extra.dp || (p.extra.dp = []), at = placed.findIndex((x) => x.slot === slot);
       if (at < 0) fail("Ese espacio ya está vacío"); placed.splice(at, 1);
     }),
