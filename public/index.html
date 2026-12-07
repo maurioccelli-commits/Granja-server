@@ -1555,12 +1555,15 @@ const ART = (() => {
   };
 })();
 
-/* Tres plantas grandes en una misma hilera visual.
+/* Tres ejemplares del cultivo elegido, con arte y etapa propios.
+   ART ya contiene una ilustración específica para cada uno de los 25 cultivos.
    El estado y la cosecha siguen perteneciendo a una única parcela. */
 function plotCropArt(id, stage = 3, state = "") {
   const positions = ["p1","p2","p3"];
+  const cropId = Math.max(0, Math.min(24, Number(id) || 0));
+  const growthStage = Math.max(0, Math.min(3, Number(stage) || 0));
   return `<div class="plot-cluster ${state}" aria-hidden="true">${positions.map((pos) =>
-    `<span class="plot-plant ${pos}">${ART(id, true)}</span>`
+    `<span class="plot-plant ${pos}">${ART(cropId, growthStage, false, state)}</span>`
   ).join("")}</div>`;
 }
 
@@ -2925,7 +2928,7 @@ function tick() {
     // la planta crece por etapas
     const st = stageOf(1 - left / total);
     if (+d.dataset.stage !== st) { d.dataset.stage = st; d.querySelector(".em").innerHTML = plotCropArt(+d.dataset.c, st, agua > 0 ? "wet" : "dry"); }
-    const sv = d.querySelector("svg.art"); if (sv) { sv.classList.toggle("wet", agua > 0); sv.classList.toggle("dry", agua <= 0); }
+    d.querySelectorAll("svg.art").forEach((sv) => { sv.classList.toggle("wet", agua > 0); sv.classList.toggle("dry", agua <= 0); });
   });
   if (terminado) render();
 }
