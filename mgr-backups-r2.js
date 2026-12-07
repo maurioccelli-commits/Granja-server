@@ -82,6 +82,10 @@ async function put(key, body, env) {
   const response = await signedRequest("PUT", key, body, env);
   if (!response.ok) throw new Error("R2 PUT " + response.status + " para " + key);
 }
+async function remove(key, env) {
+  const response = await signedRequest("DELETE", key, null, env);
+  if (!response.ok && response.status !== 404) throw new Error("R2 DELETE " + response.status + " para " + key);
+}
 async function get(key, env) {
   const response = await signedRequest("GET", key, null, env);
   if (!response.ok) throw new Error("R2 GET " + response.status + " para " + key);
@@ -286,5 +290,68 @@ export async function planRemoteIncrementalBackupRetention(env = process.env, op
     retainedObjectCount: retainedObjects.size,
     removableObjectHashes: [...removableObjects].sort(),
     deletionPerformed: false
+  };
+}
+
+
+export async function listRemoteIncrementalBackupObjectKeys(env = process.env) {
+  endpoint(env);
+  const keys = [];
+  let token = null;
+  const seenTokens = new Set();
+  do {
+    const params = { "list-type": "2", "max-keys": "1000", prefix: "objects/" };
+    if (token) params["continuation-token"] = token;
+    const response = await signedRequest("GET", "", null, env, canonicalQuery(params));
+    if (!response.ok) throw new Error("R2 LIST objetos " + response.status);
+    const xml = await response.text();
+    if (!/<ListBucketResult(?:\s[^>]*)?>[\s\S]*<\/ListBucketResult>/i.test(xml)) throw new Error("R2 devolvió un catálogo de objetos XML inválido");
+    const truncation = xml.match(/<IsTruncated>\s*(true|false)\s*<\/IsTruncated>/i);
+    if (!truncation) throw new Error("R2 devolvió un catálogo de objetos sin IsTruncated válido");
+    for (const match of xml.matchAll(/<Key>([\s\S]*?)<\/Key>/g)) {
+      const key = decodeXml(match[1]);
+      if (key.startsWith("objects/")) keys.push(key);
+    }
+    const truncated = truncation[1].toLowerCase() === "true";
+    const next = xml.match(/<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/i);
+    token = truncated && next ? decodeXml(next[1]).trim() : null;
+    if (truncated && !token) throw new Error("R2 indicó más objetos pero no devolvió continuation token");
+    if (token && seenTokens.has(token)) throw new Error("R2 repitió un continuation token de objetos");
+    if (token) seenTokens.add(token);
+  } while (token);
+  return [...new Set(keys)].sort();
+}
+
+// Aplica la retención remota solo después de validar todos los manifiestos.
+// Primero elimina manifiestos vencidos; luego vuelve a leer el catálogo retenido
+// y solo elimina bloques que ya no estén referenciados por ninguna copia restante.
+export async function applyRemoteIncrementalBackupRetention(env = process.env, options = {}) {
+  const plan = await planRemoteIncrementalBackupRetention(env, options);
+  for (const id of plan.removableManifests) await remove("manifests/" + id + ".json", env);
+
+  const remainingIds = await listRemoteIncrementalBackupIds(env);
+  const referenced = new Set();
+  for (const id of remainingIds) {
+    const bytes = await get("manifests/" + id + ".json", env);
+    const manifest = validateRemoteManifest(JSON.parse(bytes.toString("utf8")), id);
+    for (const chunk of manifest.chunks) referenced.add(chunk.hash);
+  }
+  const remoteObjects = await listRemoteIncrementalBackupObjectKeys(env);
+  let removedObjects = 0;
+  for (const key of remoteObjects) {
+    const match = key.match(/^objects\/([a-f0-9]{2})\/([a-f0-9]{64})$/);
+    if (!match || match[2].slice(0, 2) !== match[1]) continue;
+    if (!referenced.has(match[2])) {
+      await remove(key, env);
+      removedObjects++;
+    }
+  }
+  return {
+    policy: plan.policy,
+    discovered: plan.discovered,
+    retainedManifests: plan.retainedManifests.length,
+    removedManifests: plan.removableManifests.length,
+    removedObjects,
+    deletionPerformed: plan.removableManifests.length > 0 || removedObjects > 0
   };
 }
