@@ -3499,7 +3499,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const backups = listIncrementalBackups(backupStorePath);
       const decision = decideStartupBackup(backups);
       const needsSnapshot = decision.createSnapshot;
-      const result = await automaticBackup(needsSnapshot ? (latest ? "por antigüedad" : "inicial") : "sincronización de arranque", needsSnapshot);
+      const result = await automaticBackup(needsSnapshot ? (decision.latest ? "por antigüedad" : "inicial") : "sincronización de arranque", needsSnapshot);
       // El próximo backup se ancla a la última copia real, no al reinicio del proceso.
       const refreshed = listIncrementalBackups(backupStorePath);
       const refreshedAt = refreshed[0] ? Date.parse(refreshed[0].createdAt) : NaN;
