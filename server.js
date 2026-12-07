@@ -179,11 +179,11 @@ export const WEATHER = [
 // Catálogo botánico: adornos vivos y propios de una huerta, comprados con Stars.
 export const DECOR = [
   { id: "girasoles", name: "Girasoles", icon: "🌻", stars: 25 },
-  { id: "margaritas", name: "Margaritas", icon: "🌼", stars: 35 },
-  { id: "helechos", name: "Helechos", icon: "🌿", stars: 45 },
-  { id: "magnolias", name: "Magnolias", icon: "🤍", stars: 70 },
-  { id: "orquideas", name: "Orquídeas", icon: "🪷", stars: 90 },
-  { id: "lavandas", name: "Lavandas", icon: "🪻", stars: 110 },
+  { id: "margaritas", name: "Margaritas", icon: "🌼", stars: 25 },
+  { id: "helechos", name: "Helechos", icon: "🌿", stars: 25 },
+  { id: "magnolias", name: "Magnolias", icon: "🤍", stars: 25 },
+  { id: "orquideas", name: "Orquídeas", icon: "🪷", stars: 25 },
+  { id: "lavandas", name: "Lavandas", icon: "🪻", stars: 25 },
 ];
 
 // Pack de bienvenida: una sola compra por jugador
