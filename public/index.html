@@ -1985,7 +1985,8 @@ function renderFarmFallback(error) {
   });
   let warning = $("farmRenderWarning");
   if (!warning) { warning = document.createElement("p"); warning.id = "farmRenderWarning"; warning.className = "note"; grid.after(warning); }
-  warning.textContent = "La vista completa tuvo un error. Tus parcelas y datos no fueron modificados; se muestra una vista de resguardo.";
+  const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error ?? "Error desconocido");
+  warning.textContent = `La vista completa tuvo un error. Tus parcelas y datos no fueron modificados; se muestra una vista de resguardo. Diagnóstico: ${detail.slice(0, 220)}`;
 }
 function render() {
   if (!S) return;
