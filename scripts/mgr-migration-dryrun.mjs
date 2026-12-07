@@ -7,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { parseMgrUnits, SQLITE_INT64_MAX, SQLITE_INT64_MIN } from "../mgr-amounts.js";
 
 const MAX_EXACT_LEGACY_NANO = 4_503_599_627_370_495n;
+const MAX_FIXED_SUPPLY_NANO = 1_000_000_000_000_000_000n;
 const REQUIRED = ["players", "mgr_ledger", "mgr_withdrawals", "mgr_daily_conversions", "mgr_meta"];
 const TABLES = [
   ["players", "mgr_balance", "mgr_balance_nano", false],
@@ -127,6 +128,7 @@ function validatePreMigration(db) {
   if (!allocated) throw new Error("Falta mgr_meta.allocated_total");
   const allocatedNano = toNano(allocated.amount);
   if (allocatedNano > MAX_EXACT_LEGACY_NANO) throw new Error("No se puede garantizar precisión de 1 nano-MGR en mgr_meta.allocated_total; supera el límite seguro de migración");
+  if (allocatedNano > MAX_FIXED_SUPPLY_NANO || convertTotal > MAX_FIXED_SUPPLY_NANO) throw new Error("El suministro asignado o convertido supera el máximo fijo de 1.000.000.000 MGR; se aborta la migración");
   assertEqual(convertTotal, allocatedNano, "Conversiones no concilian con allocated_total");
   // Keep references alive in this scope: every historical monetary row was parsed and range-checked.
   return { counts: { players: players.length, ledger: ledger.length, withdrawals: withdrawals.length, daily: daily.length }, withdrawalAudit, allocatedNano: toNano(allocated.amount).toString() };
