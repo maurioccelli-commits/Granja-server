@@ -2243,8 +2243,6 @@ function abrirRiego(plot) {
     <button class="btn ghost" id="sheetNo" style="margin-top:12px">Cancelar</button></div>`;
   d.onclick = (e) => { if (e.target === d) cerrarRiego(); };
   document.body.appendChild(d);
-  if (!p) renderCrops("plotCrops", sel, (id) => { sel = id; abrirParcelaSheet(i); },
-    (crop) => `${hrsT(crop)} · 🌾${was(crop.reward, rw(crop))}<br><span class="own ${own(crop.id) < 1 ? "zero" : ""}">🌱 ${own(crop.id)}${fracTag(crop.id)}</span>`);
   $("sheetNo").onclick = cerrarRiego;
   d.querySelectorAll("[data-h]").forEach((b) => b.onclick = async () => {
     const hours = +b.dataset.h;
@@ -2290,6 +2288,8 @@ function abrirParcelaSheet(i) {
   d.innerHTML = `<div class="in"><h3>${title}</h3><p>${summary}</p>${actions}${close}</div>`;
   d.onclick = e => { if (e.target === d) cerrarRiego(); };
   document.body.appendChild(d);
+  if (!p) renderCrops("plotCrops", sel, (id) => { sel = id; abrirParcelaSheet(i); },
+    (crop) => `${hrsT(crop)} · 🌾${was(crop.reward, rw(crop))}<br><span class="own ${own(crop.id) < 1 ? "zero" : ""}">🌱 ${own(crop.id)}${fracTag(crop.id)}</span>`);
   $("sheetNo").onclick = cerrarRiego;
   const bind = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
   bind("plotPlant", async () => {
