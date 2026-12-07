@@ -46,6 +46,18 @@ h2{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;le
 /* --- selector de plantas (granja y staking) --- */
 .crops{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x proximity}
 .crops::-webkit-scrollbar{display:none}
+/* Selector lateral desplegable: ocupa poco espacio cerrado y aparece sobre las parcelas al abrir */
+.crop-picker-row{display:flex;justify-content:flex-end;align-items:center;margin:7px 0 8px}
+.farm-crop-picker{position:relative}
+.farm-crop-picker>summary{display:flex;align-items:center;gap:12px;list-style:none;cursor:pointer;padding:8px 13px;border:1px solid #72b77b;border-radius:13px;background:linear-gradient(#347b43,#245d32);color:#fff;font:700 13px var(--display);box-shadow:0 3px 0 #123b1d;user-select:none}
+.farm-crop-picker>summary::-webkit-details-marker{display:none}
+.farm-crop-picker .crop-chevron{font-size:15px;color:#ffe28a;transition:transform .18s ease}
+.farm-crop-picker[open]>summary .crop-chevron{transform:rotate(180deg)}
+.crop-picker-pop{position:absolute;right:0;top:calc(100% + 7px);z-index:24;width:min(330px,calc(100vw - 24px));max-height:48vh;overflow:auto;padding:9px;background:linear-gradient(#285d34,#173d24);border:1px solid #78b77d;border-radius:15px;box-shadow:0 8px 24px #0009}
+.crop-picker-pop .crops{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:none;overflow:visible;padding:0}
+.crop-picker-pop .crop{width:auto;min-width:0;padding:7px 4px}
+.crop-picker-pop .crop .e{font-size:24px}
+.crop-picker-pop .crop .n{font-size:11px}
 .crop{flex:0 0 auto;width:96px;scroll-snap-align:start;background:var(--card);border:2px solid transparent;border-radius:14px;padding:8px 6px;text-align:center}
 .crop .e{font-size:28px;line-height:1.1}
 .crop .n{font-size:12px;font-weight:600;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -564,8 +576,12 @@ body.v-shop,body.v-quest{padding-bottom:calc(116px + env(safe-area-inset-bottom)
 <main id="viewFarm">
   <div class="wx" id="wxBar"></div>
   <div id="levelPanel" class="box" style="margin:8px 0;padding:12px 14px"></div>
-  <h2>¿Qué querés sembrar?</h2>
-  <div class="crops" id="crops" aria-label="Elegir cultivo"></div>
+  <div class="crop-picker-row">
+    <details class="farm-crop-picker">
+      <summary><span>🌱 Cultivos</span><span class="crop-chevron" aria-hidden="true">▾</span></summary>
+      <div class="crop-picker-pop"><div class="crops" id="crops" aria-label="Elegir cultivo"></div></div>
+    </details>
+  </div>
 
   <div class="ptRow"><h2 id="plotsTitle">Tu granja</h2><button class="act hot" id="bPlot2">Nueva parcela</button></div>
   <button class="btn" id="bWaterAll" hidden style="margin:2px 0 8px"></button>
@@ -2430,6 +2446,7 @@ setInterval(refrescar, 60000); // por si algo cambió afuera (video, pago)
       if(control && control.tagName==="BUTTON") panel.open=false;
     });
   };
+  closeOnPick(".farm-crop-picker",".crop");
   closeOnPick(".shop-category-panel",".seg button");
   closeOnPick(".quest-category-panel",".seg button");
 })();
