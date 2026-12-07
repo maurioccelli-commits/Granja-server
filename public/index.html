@@ -1679,12 +1679,12 @@ function renderShop() {
   $("packSize").textContent = R.packSize;
   $("vidQty").innerHTML = was(S.ads.baseReward, S.ads.reward);
   const picker = $("seedCropSelect");
-  const unlockedCrops = S.crops;
+  const unlockedCrops = S.crops.filter((c) => cropUnlocked(c.id));
   if (!seedShopCropId || !unlockedCrops.some((c) => c.id === seedShopCropId)) {
     seedShopCropId = unlockedCrops[0]?.id ?? null;
   }
   picker.innerHTML = S.crops.map((c) => {
-    const unlocked = true;
+    const unlocked = cropUnlocked(c.id);
     return `<option value="${c.id}" ${unlocked ? "" : "disabled"}>${EMOJI[c.id]} ${c.name}${unlocked ? "" : ` · 🔒 Nivel ${Math.max(1,c.id)}`}</option>`;
   }).join("");
   if (!picker.dataset.bound) {
@@ -1714,7 +1714,7 @@ function renderShop() {
     list.appendChild(d);
   }
   if (c && list.firstElementChild) {
-    const d = list.firstElementChild, unlocked = true;
+    const d = list.firstElementChild, unlocked = cropUnlocked(c.id);
     d.querySelector(".a").textContent = `Tenés ${own(c.id)} semilla${own(c.id) === 1 ? "" : "s"}`;
     { const ds = MD().sdisc; d.querySelector(".sinfo").innerHTML = unlocked ? `Semilla ${ds > 0 ? `<s>🌾${num(c.price)}</s> ` : ""}🌾${num(sCost(c, 1))}${ds > 0 ? ` <b style="color:#ffd84a">-${Math.round(ds * 100)}%</b>` : ""} · paga 🌾${was(c.reward, rw(c))} en ${hrsT(c)}` : "Cultivo bloqueado por nivel"; }
     const q = qtyOf(c.id), tot = q > 0 ? sCost(c, q) : 0, st = q > 0 ? starsDe(c, q) : 0;
