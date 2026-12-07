@@ -114,7 +114,8 @@ function fixture({ mismatch = false } = {}) {
       addLedger.run(100 + i, playerId, "conversion-" + playerId);
       addDaily.run(playerId);
     }
-    db.prepare("UPDATE mgr_meta SET value=1008000001.75 WHERE key='allocated_total'").run();
+    // Keep the legacy REAL metadata counter within its stricter precision ceiling;
+    // the aggregate conversion ledger itself must independently trip the fixed-supply guard.
     assert.throws(() => rehearseMgrMigration(db), /máximo fijo de 1\\.000\\.000\\.000 MGR/);
     assert.equal(db.prepare("PRAGMA user_version").get().user_version, 0);
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM pragma_table_info('players') WHERE name='mgr_balance_nano'").get().n, 0);
