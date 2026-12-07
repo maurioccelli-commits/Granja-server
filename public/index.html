@@ -1478,7 +1478,7 @@ function abrirRiegoAni(i) {
     <button class="btn ghost" id="sheetNo" style="margin-top:12px">Cancelar</button></div>`;
   d.onclick = (e) => { if (e.target === d) cerrarRiego(); };
   document.body.appendChild(d);
-  $("sheetNo").onclick = cerrarRiego;
+  d.querySelector("#sheetNo").onclick = cerrarRiego;
   d.querySelectorAll("[data-h]").forEach((b) => b.onclick = async () => {
     const hours = +b.dataset.h;
     if (b.dataset.m === "aguas") {
@@ -1757,7 +1757,7 @@ function renderFarm() {
   const L = S.level || { nivel: 1, xp: 0, xpNivel: 0, xpSiguiente: 50, maximo: 100, unlockedCrop: 1 };
   const need = Math.max(1, L.xpSiguiente - L.xpNivel), progress = L.nivel >= L.maximo ? 100 : Math.max(0, Math.min(100, (L.xp - L.xpNivel) / need * 100));
   const nextCrop = L.unlockedCrop >= 24 ? "todos desbloqueados" : S.crops[L.unlockedCrop + 1]?.name || "—";
-  $("levelPanel").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>⭐ Nivel ${L.nivel}</b><span style="color:var(--gold);font-size:11px;font-weight:700">Ver ›</span></div><div style="height:5px;background:#0005;border-radius:9px;overflow:hidden;margin-top:6px"><div style="height:100%;width:${progress}%;background:var(--gold);border-radius:9px"></div></div>`;
+  $("levelPanel").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>⭐ Nivel de granjero ${L.nivel}</b><span style="color:var(--gold);font-size:11px;font-weight:700">Ver ›</span></div><div style="height:5px;background:#0005;border-radius:9px;overflow:hidden;margin-top:6px"><div style="height:100%;width:${progress}%;background:var(--gold);border-radius:9px"></div></div>`;
   $("levelDetails").innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px"><b>Nivel ${L.nivel} de ${L.maximo}</b><b>${num(L.xp)} XP</b></div><div style="height:10px;background:#0005;border-radius:9px;overflow:hidden;margin:9px 0"><div style="height:100%;width:${progress}%;background:var(--gold);border-radius:9px"></div></div><p>${L.nivel >= L.maximo ? "¡Alcanzaste el nivel máximo!" : `Te faltan <b>${num(L.xpSiguiente - L.xp)} XP</b> para llegar al nivel ${L.nivel + 1}.`}</p><p>🌱 Próximo cultivo: <b>${nextCrop}</b></p>`;
   { const mx = S.plots.length >= S.rules.maxPlots; $("bPlot2").textContent = mx ? "Máximo" : `＋ Parcela · ${num(S.rules.plotBaseCost * S.plots.length)} 🌾`; $("bPlot2").classList.toggle("off", mx); }
   $("plotsTitle").textContent = `Parcelas · ${S.plots.length}/${S.rules.maxPlots}`;
