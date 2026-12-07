@@ -496,6 +496,16 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     // Procedencia fail-closed. Inventario guardado con el modelo anterior de bloqueos (mgrLocked): lo bloqueado queda excluido y el resto conserva su estado.
     const fromLocks = (vals, locked) => vals.map((v, i) => { const l = Math.min(Math.max(0, Number(locked?.[i]) || 0), Math.max(0, Number(v) || 0)); return { eligible: Math.max(0, Number(v) - l), excluded: l }; });
     const x = p.extra;
+    // Limpieza definitiva del catálogo anterior: solo conserva compras y colocaciones botánicas.
+    const decorOwnedBefore = Array.isArray(x.dc) ? x.dc : [];
+    const decorPlacedBefore = Array.isArray(x.dp) ? x.dp : [];
+    const decorOwnedClean = decorOwnedBefore.filter((id) => DECOR.some((d) => d.id === id));
+    const decorPlacedClean = decorPlacedBefore.filter((item) => item && DECOR.some((d) => d.id === item.id));
+    if (decorOwnedClean.length !== decorOwnedBefore.length || decorPlacedClean.length !== decorPlacedBefore.length) {
+      x.dc = decorOwnedClean;
+      x.dp = decorPlacedClean;
+      db.prepare("UPDATE players SET extra=? WHERE id=?").run(JSON.stringify(x), id);
+    }
     if (!Array.isArray(x.seedProv) && Array.isArray(x.mgrLocked)) x.seedProv = fromLocks(p.seeds, x.mgrLocked);
     if (!Array.isArray(x.stakeProv) && Array.isArray(x.mgrStakeLocked)) x.stakeProv = fromLocks(p.stakes, x.mgrStakeLocked);
     if (x.fm && Array.isArray(x.fm.sd) && !Array.isArray(x.fm.sp) && Array.isArray(x.fm.mgrLocked)) x.fm.sp = fromLocks(x.fm.sd, x.fm.mgrLocked);
