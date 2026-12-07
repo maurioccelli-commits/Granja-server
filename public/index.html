@@ -485,50 +485,18 @@ body[data-theme="nieve"] #scene .windmill path:first-child{fill:#e8edf0}
 .shop-details summary span{font-size:12px;color:var(--gold);white-space:nowrap}
 .shop-details[open] summary{margin-bottom:10px}
 .shop-details .wrap{margin-top:8px}
-/* Menús de Misiones desplazables horizontalmente en móviles */
-#viewQuest>.seg:first-child{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:5px;touch-action:pan-x}
-#viewQuest>.seg:first-child::-webkit-scrollbar{display:none}
-#viewQuest>.seg:first-child button{flex:0 0 auto;min-width:86px;padding:10px 9px;white-space:nowrap}
-#viewQuest>.seg:not(:first-child){display:flex;flex-wrap:nowrap;gap:6px}
-#viewQuest>.seg:not(:first-child) button{flex:1;min-width:0}
-
-
-/* Selectores integrados a la barra inferior: sin tarjetas flotantes */
-.ui-bottom-panel{position:fixed;left:0;right:0;bottom:calc(60px + env(safe-area-inset-bottom));z-index:7;width:100%;max-width:none;margin:0;border:0;border-top:1px solid #5aa466;border-radius:0;background:linear-gradient(180deg,#285b34,#153b20);box-shadow:0 -5px 16px #0005;overflow:visible}
-.ui-bottom-panel>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:8px max(14px,calc((100vw - 540px)/2 + 14px));cursor:pointer;font-family:var(--display);font-weight:700;color:#f5fff0}
-.ui-bottom-panel>summary::-webkit-details-marker{display:none}
-.ui-bottom-panel>summary::after{content:"⌃";font-size:20px;color:var(--gold)}
-.ui-bottom-panel:not([open])>summary::after{content:"⌄"}
-.ui-bottom-panel>summary small{margin-left:auto;color:#c5e7c5;font-size:11px;font-weight:500;text-align:right}
-.ui-panel-content{position:absolute;left:0;right:0;bottom:100%;max-height:min(58vh,430px);overflow-y:auto;overscroll-behavior:contain;padding:12px max(14px,calc((100vw - 540px)/2 + 14px));background:linear-gradient(160deg,#2d6638,#173d23);border-top:1px solid #75b77b;box-shadow:0 -10px 25px #0008}
-.ui-panel-content .crops{max-height:48vh;overflow-y:auto;flex-wrap:wrap;justify-content:center}
-.ui-panel-content .seg{margin:0;display:flex;flex-wrap:wrap;gap:7px}
-.ui-panel-content .seg button{flex:1 1 42%;min-width:110px;min-height:42px}
-.farm-crop-panel{position:relative;left:auto;right:auto;bottom:auto;width:100%;max-width:540px;margin:0 auto 7px;border:1px solid #5aa466;border-radius:13px;background:linear-gradient(160deg,#2d6638,#173d23);box-shadow:0 3px 0 #0a2411;z-index:auto}
-.farm-crop-panel>summary{padding:7px 12px;min-height:42px}
-.farm-crop-panel .ui-panel-content{bottom:calc(100% + 6px);border:1px solid #75b77b;border-radius:14px;padding:12px;background:linear-gradient(160deg,#2d6638,#173d23)}
-body.v-farm .farm-crop-panel,body.v-shop .shop-category-panel,body.v-quest .quest-category-panel{display:block}
-body:not(.v-farm) .farm-crop-panel,body:not(.v-shop) .shop-category-panel,body:not(.v-quest) .quest-category-panel{display:none}
-body.v-farm{padding-bottom:calc(200px + env(safe-area-inset-bottom))}
-body.v-shop,body.v-quest{padding-bottom:calc(116px + env(safe-area-inset-bottom))}
-@media(max-width:380px){.ui-panel-content{max-height:52vh}.ui-panel-content .seg button{min-width:100px}}
-
-
-/* Selectores laterales destacados para Tienda y Misiones */
-.side-category-panel{position:fixed!important;left:auto!important;right:0!important;top:42%!important;bottom:auto!important;transform:translateY(-50%);width:auto!important;max-width:none!important;margin:0!important;border:1px solid #f4d35e!important;border-right:0!important;border-radius:16px 0 0 16px!important;background:linear-gradient(160deg,#397b43,#173d22)!important;box-shadow:0 4px 18px #0009,0 0 0 2px #173d22!important;z-index:20!important;overflow:visible!important}
-.side-category-panel>summary{writing-mode:vertical-rl;display:flex!important;flex-direction:row;align-items:center;justify-content:center;gap:6px;min-height:96px!important;padding:9px 7px!important;border-radius:14px 0 0 14px;font-size:12px;letter-spacing:.3px;text-shadow:0 1px 2px #0008}
-.side-category-panel>summary span{font-size:14px}
-.side-category-panel>summary small{display:none!important}
-.side-category-panel>summary::after{content:"‹"!important;font-size:25px!important;color:#ffe27a!important}
-.side-category-panel:not([open])>summary::after{content:"‹"!important}
-.side-category-panel[open]>summary::after{content:"›"!important}
-.side-category-panel[open]{z-index:30!important}
-.side-category-panel .ui-panel-content{position:fixed!important;left:auto!important;right:42px!important;top:42%!important;bottom:auto!important;transform:translateY(-50%);width:min(218px,calc(100vw - 56px));max-height:48vh!important;overflow-y:auto;padding:10px!important;border:1px solid #f4d35e!important;border-radius:14px!important;background:linear-gradient(160deg,#397b43,#173d22)!important;box-shadow:0 8px 24px #000b!important}
-.side-category-panel .ui-panel-content .seg{display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;gap:9px!important}
-.side-category-panel .ui-panel-content .seg button{flex:0 0 auto!important;width:100%;min-height:40px!important;padding:9px 10px!important;border:1px solid #80b887!important;border-radius:10px!important;background:#214c2b!important;color:#f5fff0!important;text-align:left!important;font-size:13px!important;font-weight:800!important;box-shadow:0 2px 0 #102e18}
-.side-category-panel .ui-panel-content .seg button.on{background:linear-gradient(135deg,#ffe17a,#e9b83e)!important;color:#392900!important;border-color:#fff0a8!important}
-@media(max-width:380px){.side-category-panel>summary{min-height:88px!important;padding:8px 6px!important}.side-category-panel .ui-panel-content{right:40px!important;width:min(205px,calc(100vw - 52px));max-height:44vh!important}}
-
+/* Navegación compacta integrada al contenido: sin paneles flotantes ni barras superpuestas */
+.shop-nav,.quest-nav{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:5px;margin:8px 0 12px;touch-action:pan-x}
+.shop-nav::-webkit-scrollbar,.quest-nav::-webkit-scrollbar{display:none}
+.shop-nav button,.quest-nav button{flex:0 0 auto;min-width:max-content;min-height:38px;padding:8px 11px;border-radius:11px;background:#ffffff1c;border:1px solid #ffffff20;color:var(--text);font-size:12px;font-weight:700;white-space:nowrap}
+.shop-nav button.on,.quest-nav button.on{background:linear-gradient(135deg,#ffe17a,#e9b83e);color:#392900;border-color:#fff0a8}
+#viewFarm>#crops{margin:8px 0 4px}
+#viewFarm>#crops .crop{width:86px;padding:6px 5px}
+#viewFarm>#crops .crop .e{font-size:25px}
+#viewFarm>#crops .crop .n{font-size:11.5px}
+body.v-farm{padding-bottom:calc(250px + env(safe-area-inset-bottom))}
+body.v-shop,body.v-quest{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+@media(max-width:380px){.shop-nav button,.quest-nav button{padding:8px 9px;font-size:11.5px}}
 </style>
 </head>
 <body class="v-farm auth-pending">
@@ -571,8 +539,7 @@ body.v-shop,body.v-quest{padding-bottom:calc(116px + env(safe-area-inset-bottom)
 <main id="viewFarm">
   <div class="wx" id="wxBar"></div>
   <div id="levelPanel" class="box" style="margin:8px 0;padding:12px 14px"></div>
-  <!-- El selector de cultivos vive dentro del dock inferior -->
-
+  <div class="crops" id="crops" aria-label="Elegir cultivo"></div>
   <div class="ptRow"><h2 id="plotsTitle">Tu granja</h2><button class="act hot" id="bPlot2">Nueva parcela</button></div>
   <button class="btn" id="bWaterAll" hidden style="margin:2px 0 8px"></button>
   <button class="btn" id="bDeadAll" hidden style="margin:2px 0 8px;background:linear-gradient(#d9c2a0,#a8845a);color:#3a2410"></button>
@@ -587,10 +554,6 @@ body.v-shop,body.v-quest{padding-bottom:calc(116px + env(safe-area-inset-bottom)
 </main>
 
 <div class="dock" id="dock">
-  <details class="ui-bottom-panel farm-crop-panel">
-    <summary><span>🌱 Elegir cultivo</span><small id="cropPanelCurrent">Tocá para seleccionar</small></summary>
-    <div class="ui-panel-content"><div class="crops" id="crops"></div></div>
-  </details>
   <div class="row" id="dockRow">
     <button class="act hot" id="adbtn" style="display:none"><span>📺</span>Video</button>
     <button class="act hot" id="adbtnW" style="display:none"><span>📺</span>Video</button>
@@ -623,10 +586,7 @@ body.v-shop,body.v-quest{padding-bottom:calc(116px + env(safe-area-inset-bottom)
 </main>
 <main id="viewShop" hidden>
   <div class="welcome" id="welBox" hidden></div>
-  <details class="ui-bottom-panel side-category-panel shop-category-panel">
-    <summary><span>🛒 TIENDA</span><small>Elegir categoría</small></summary>
-    <div class="ui-panel-content"><div class="seg s4"><button id="shSegS" class="on">🌱 Semillas</button><button id="shSegA">🐔 Animales</button><button id="shSegW">💧 Agua y 💊</button><button id="shSegD">🎨 Adornos</button></div></div>
-  </details>
+  <div class="seg s4 shop-nav" aria-label="Categorías de tienda"><button id="shSegS" class="on">🌱 Semillas</button><button id="shSegA">🐔 Animales</button><button id="shSegW">💧 Agua y 💊</button><button id="shSegD">🎨 Adornos</button></div>
   <div id="shS">
   <h2>Semillas</h2>
   <p class="note" style="margin-top:0">Cada planta tiene su propia semilla y su propio precio. Sembrar gasta 1 semilla de esa planta. Escribí cuántas querés y comprálas con 🌾 o con ⭐ Stars.<span id="packSize" hidden>10</span></p>
@@ -837,10 +797,7 @@ body.v-shop,body.v-quest{padding-bottom:calc(116px + env(safe-area-inset-bottom)
 
 <!-- ============ PANTALLA: MISIONES Y RANKING ============ -->
 <main id="viewQuest" hidden>
-  <details class="ui-bottom-panel side-category-panel quest-category-panel">
-    <summary><span>🎯 MISIONES</span><small>Elegir período o ranking</small></summary>
-    <div class="ui-panel-content"><div class="seg"><button id="qSegQ" class="on">🎯 Hoy</button><button id="qSegW">📅 Semanal</button><button id="qSegB">🗓️ Quincenal</button><button id="qSegM">📆 Mensual</button><button id="qSegR">🏆 Ranking</button></div></div>
-  </details>
+  <div class="seg quest-nav" aria-label="Período de misiones"><button id="qSegQ" class="on">🎯 Hoy</button><button id="qSegW">📅 Semanal</button><button id="qSegB">🗓️ Quincenal</button><button id="qSegM">📆 Mensual</button><button id="qSegR">🏆 Ranking</button></div>
   <div id="pMain" hidden></div>
   <div id="qMain">
     <div class="racha" id="rcBox">
@@ -2418,31 +2375,7 @@ setInterval(refrescar, 60000); // por si algo cambió afuera (video, pago)
 </script>
 
 
-<script>
-/* Comportamiento de paneles inferiores: cerrar al elegir y reflejar la selección */
-(() => {
-  const closeOnPick = (panelSelector, contentSelector) => {
-    const panel=document.querySelector(panelSelector);
-    if(!panel)return;
-    // Capturamos la selección y cerramos después de que se ejecuten los
-    // controladores de la categoría, incluso si alguno detiene la propagación.
-    panel.addEventListener("click",(event)=>{
-      const control=event.target.closest(contentSelector);
-      if(control && control.tagName==="BUTTON") setTimeout(()=>{ panel.open=false; },0);
-    },true);
-  };
-  closeOnPick(".farm-crop-panel",".crop");
-  closeOnPick(".shop-category-panel",".seg button");
-  closeOnPick(".quest-category-panel",".seg button");
-  const syncCropLabel=()=>{
-    const label=document.getElementById("cropPanelCurrent");
-    const selected=document.querySelector("#crops .crop.sel");
-    if(label && selected) label.textContent=selected.querySelector(".n")?.textContent || "Cultivo seleccionado";
-  };
-  const crops=document.getElementById("crops");
-  if(crops){new MutationObserver(syncCropLabel).observe(crops,{subtree:true,attributes:true,attributeFilter:["class"],childList:true});syncCropLabel();}
-})();
-</script>
+
 
 </body>
 </html>
