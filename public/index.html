@@ -69,6 +69,10 @@ h2{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;le
 .btn.ghost{background:transparent;border:2px solid var(--gold);color:var(--gold)}
 .btn.off{background:#ffffff26;color:#ffd7cc}
 .video-preview{background:linear-gradient(135deg,#294f35,#1c3927)!important;color:#d9f2d7!important;border:1px dashed #8bb78b!important;opacity:1!important;cursor:default!important;text-align:left}.video-preview:disabled{opacity:1!important}.video-preview small{display:block;font-size:10px;font-weight:500;color:#b8d5b8;margin-top:3px}
+.dock .video-preview{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:54px;padding:7px 10px;border-radius:13px;font-family:var(--display);font-size:12px;line-height:1.2;box-shadow:0 3px 0 #0c2a14;background:linear-gradient(135deg,#294f35,#1c3927)!important;border:1px dashed #8bb78b!important;color:#e4f5e2!important}
+.dock .video-preview>span{display:none}
+.dock .video-preview small{display:block;font-size:10px;font-weight:500;color:#b8d5b8;margin-top:2px}
+.dock .row{grid-template-columns:repeat(2,minmax(0,1fr));}
 .btn.ghost.lock{border-color:#ffffff44;color:#ffffff99}
 .mini{background:#ffffff22;border-radius:9px;padding:6px 6px;font-size:11.5px;width:100%;color:#fff}
 .mini.pay{background:#ffd54f33;color:#fff2c0}
@@ -2338,12 +2342,22 @@ function renderFarm() {
   $("levelDetails").innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px"><b>Nivel ${L.nivel} de ${L.maximo}</b><b>${num(L.xp)} XP</b></div><div style="height:10px;background:#0005;border-radius:9px;overflow:hidden;margin:9px 0"><div style="height:100%;width:${progress}%;background:var(--gold);border-radius:9px"></div></div><p>${L.nivel >= L.maximo ? "¡Alcanzaste el nivel máximo!" : `Te faltan <b>${num(L.xpSiguiente - L.xp)} XP</b> para llegar al nivel ${L.nivel + 1}.`}</p><p>🌱 Próximo cultivo: <b>${nextCrop}</b></p>`;
   { const mx = S.plots.length >= S.rules.maxPlots; $("bPlot2").textContent = mx ? "Máximo" : `＋ Parcela · ${num(S.rules.plotBaseCost * S.plots.length)} 🌾`; $("bPlot2").classList.toggle("off", mx); }
   $("plotsTitle").textContent = `Parcelas · ${S.plots.length}/${S.rules.maxPlots}`;
-  const mo = a.monetag;
-  const vb = (id, on, txt, left) => { const b = $(id); b.style.display = on ? "" : "none"; if (on) b.innerHTML = `<span>📺</span>${txt}<small>quedan ${left}</small>`; return on ? 1 : 0; };
-  const nv = vb("adbtn", a.enabled, `+${was(a.baseReward, a.reward)} 🌱`, a.left) + vb("adbtnW", a.enabled, `+${was(S.rules.adWater, S.rules.adWater * MD().vid)} 💧`, a.left)
-    + vb("adbtnM", mo, `+${was(a.baseReward, a.reward)} 🌱`, mo && mo.left) + vb("adbtnMW", mo, `+${was(S.rules.adWater, S.rules.adWater * MD().vid)} 💧`, mo && mo.left);
-  $("dockRow").style.gridTemplateColumns = `repeat(${Math.max(1, nv)},1fr)`;
-  $("dock").style.display = nv ? "" : "none";
+  // Testnet: mostrar las cuatro ubicaciones de video como tarjetas visuales.
+  // Permanecen desactivadas hasta configurar proveedores propios del entorno.
+  const preview = (id, provider, detail) => {
+    const b = $(id); if (!b) return;
+    b.disabled = true;
+    b.style.display = "";
+    b.classList.add("video-preview");
+    b.innerHTML = `<span>📺</span>${provider}<small>${detail} · Vista previa</small>`;
+    b.setAttribute("aria-label", `${provider}: ${detail}. Vista previa sin conexión`);
+  };
+  preview("adbtn", "AdsGram", `Semillas · +${was(a.baseReward, a.reward)} 🌱`);
+  preview("adbtnW", "AdsGram", `Agua · +${was(S.rules.adWater, S.rules.adWater * MD().vid)} 💧`);
+  preview("adbtnM", "Monetag", `Semillas · +${was(a.baseReward, a.reward)} 🌱`);
+  preview("adbtnMW", "Monetag", `Agua · +${was(S.rules.adWater, S.rules.adWater * MD().vid)} 💧`);
+  $("dockRow").style.gridTemplateColumns = "repeat(2,minmax(0,1fr))";
+  $("dock").style.display = "";
   renderCrops("crops", sel, (id) => { sel = id; render(); },
     (c) => `${hrsT(c)} · 🌾${was(c.reward, rw(c))}<br><span class="own ${own(c.id) < 1 ? "zero" : ""}">🌱 ${own(c.id)}${fracTag(c.id)}</span>`);
   const secas = sinAguaIdx(now);
