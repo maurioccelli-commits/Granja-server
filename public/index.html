@@ -1570,8 +1570,10 @@ const ART = (() => {
     const d = DEFS[id % DEFS.length]; let body;
     if (stage < 0) body = "";
     else if (stage === 0) body = `<ellipse cx="50" cy="78" rx="5" ry="3.4" transform="rotate(-20 50 78)" fill="#d7b27a" stroke="#6b4a2a"/>`;
-    else if (stage === 1) body = `<g transform="translate(50 86) scale(.58) translate(-50 -86)">${d(false)}</g>`;
-    else if (stage === 2) body = `<g transform="translate(50 86) scale(.84) translate(-50 -86)">${d(false)}</g>`;
+    // El follaje y los frutos aparecen y crecen juntos durante todo el ciclo.
+    // Brote: conjunto pequeño; maduración: conjunto intermedio; cosecha: tamaño completo.
+    else if (stage === 1) body = `<g transform="translate(50 86) scale(.58) translate(-50 -86)">${d(true)}</g>`;
+    else if (stage === 2) body = `<g transform="translate(50 86) scale(.84) translate(-50 -86)">${d(true)}</g>`;
     else body = d(true);
     return `<svg class="art st${stage} ${st}" style="--sd:${(3 + Math.random() * 1.8).toFixed(1)}s;--dl:${(-Math.random() * 4).toFixed(1)}s" viewBox="0 0 100 100" aria-hidden="true">${SHADE((soil ? mound + cracks : "") + `<g class="sway">${body}</g>` + (soil && stage >= 1 ? drops : ""))}</svg>`;
   };
