@@ -243,6 +243,16 @@ h2{font-family:var(--display);font-weight:600;font-size:14px;letter-spacing:.6px
 @keyframes fly{0%{opacity:1;transform:translate(0,0) scale(.6)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.2) rotate(120deg)}}
 @media (prefers-reduced-motion:reduce){.art .lw,.cr .bob{animation:none!important}#scene .rays,#scene .cl,#scene .wm,#scene .birds,.plot .sway,.spk{animation:none!important}}
 
+/* Estadísticas desplegables por parcela */
+.plot{cursor:pointer}
+.plot .plot-stats{width:100%;text-align:left;background:#102d1dcc;border:1px solid #ffffff35;border-radius:10px;padding:8px;margin-top:5px;font-size:10.5px;line-height:1.35;display:grid;grid-template-columns:1fr 1fr;gap:5px 8px;cursor:default}
+.plot .plot-stats b{color:#ffe49a;font-size:11px}
+.plot .plot-stats .ps-head{grid-column:1/-1;font-size:11px;font-weight:800;color:#fff;border-bottom:1px solid #ffffff30;padding-bottom:4px}
+.plot .plot-stats .ps-wide{grid-column:1/-1}
+.plot .plot-more{font-size:9px;color:#ffe49a;opacity:.9;margin-top:2px}
+.plot.stats-open{border-color:#f3d16b;box-shadow:0 0 0 2px #f3d16b55,0 5px 12px #0005}
+.plot .plot-stats .ps-muted{color:#d1dfcf}
+
 /* espacio al final de la granja para que la última parcela no quede bajo la barra de acciones y el menú */
 body.v-farm{padding-bottom:calc(200px + env(safe-area-inset-bottom))}
 /* ---- corral ---- */
@@ -1691,6 +1701,7 @@ $("bDeadAll").onclick = () => call("tirar", { todas: true }).then((ok) => ok && 
 $("bCureAll").onclick = () => curar({ todas: true }, nSick(Date.now() + offset));
 
 
+let expandedPlotStats = null;
 function renderFarm() {
   const a = S.ads, now = Date.now() + offset;
   const L = S.level || { nivel: 1, xp: 0, xpNivel: 0, xpSiguiente: 50, maximo: 100, unlockedCrop: 1 };
@@ -1757,6 +1768,33 @@ function renderFarm() {
         if (!a.enabled && !a.monetag) d.querySelector(".v").style.display = "none";
       }
     }
+    if (expandedPlotStats === i) {
+      d.classList.add("stats-open");
+      const stats = document.createElement("div");
+      stats.className = "plot-stats";
+      if (!p) {
+        const crop = S.crops[sel];
+        stats.innerHTML = `<div class="ps-head">📊 Estadísticas · Parcela ${i + 1}</div><div><span class="ps-muted">Estado</span><br><b>Vacía</b></div><div><span class="ps-muted">Cultivo elegido</span><br><b>${EMOJI[crop.id]} ${crop.name}</b></div><div><span class="ps-muted">Semillas disponibles</span><br><b>${num(own(sel))}</b></div><div><span class="ps-muted">Costo de semilla</span><br><b>🌾 ${num(sCost(crop,1))}</b></div><div class="ps-wide ps-muted">Elegí una semilla arriba y tocá Sembrar para ocupar esta parcela.</div>`;
+      } else {
+        const crop = S.crops[p.c], total = plotTot(i), elapsed = Math.max(0, total - left), pct = Math.max(0,Math.min(100, total ? elapsed / total * 100 : 0));
+        const dead = plotDead(i, now), sick = plotSick(i, now), ready = left <= 0 && !dead;
+        const water = waterLeft(i, now);
+        const status = dead ? "Seca" : ready ? "Lista para cosechar" : sick ? "Enferma" : water > 0 ? "Creciendo · con agua" : "Pausada · sin agua";
+        const yieldValue = pago(crop,p);
+        stats.innerHTML = `<div class="ps-head">📊 Estadísticas · Parcela ${i + 1}</div><div><span class="ps-muted">Cultivo</span><br><b>${EMOJI[crop.id]} ${crop.name}</b></div><div><span class="ps-muted">Estado</span><br><b>${status}</b></div><div><span class="ps-muted">Progreso</span><br><b>${dead ? "Interrumpido" : Math.round(pct)+"%"}</b></div><div><span class="ps-muted">Tiempo restante</span><br><b>${dead ? "—" : ready ? "Completado" : fmt(left)}</b></div><div><span class="ps-muted">Agua disponible</span><br><b>${dead ? "—" : water > 0 ? fmt(water) : "Sin agua"}</b></div><div><span class="ps-muted">Duración del cultivo</span><br><b>${fmt(total)}</b></div><div><span class="ps-muted">Rendimiento estimado</span><br><b>🌾 ${num(yieldValue)}${p.x ? " · x2 ✨" : ""}</b></div><div><span class="ps-muted">Tiempo de crecimiento</span><br><b>${fmt(elapsed)}</b></div>`;
+      }
+      const close = document.createElement("div"); close.className = "plot-more"; close.textContent = "Tocá la parcela para cerrar";
+      stats.appendChild(close);
+      d.appendChild(stats);
+    }
+    d.onclick = (ev) => {
+      if (ev.target.closest("button") || ev.target.closest(".plot-stats")) return;
+      expandedPlotStats = expandedPlotStats === i ? null : i;
+      renderFarm();
+    };
+    d.setAttribute("role","button"); d.setAttribute("tabindex","0");
+    d.setAttribute("aria-expanded",String(expandedPlotStats === i));
+    d.onkeydown = (ev) => { if ((ev.key === "Enter" || ev.key === " ") && !ev.target.closest("button")) { ev.preventDefault(); expandedPlotStats = expandedPlotStats === i ? null : i; renderFarm(); } };
     g.appendChild(d);
   });
 }
