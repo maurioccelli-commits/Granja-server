@@ -2249,8 +2249,8 @@ function abrirParcelaSheet(i) {
     else if (ready) actions = '<button class="btn gold" id="plotHarvest">🌾 Cosechar</button>';
     else if (sick) actions = '<button class="btn" id="plotCure">💊 Curar cultivo</button>';
     else {
-      actions = '<button class="btn" id="plotWater">💧 Regar</button><div class="opt"><button class="btn" id="plotVideo">📺 Acelerar con video</button><button class="btn gold" id="plotStars">⚡ Acelerar con ⭐</button></div>';
-      if (!S.ads.enabled && !S.ads.monetag) actions = actions.replace('<button class="btn" id="plotVideo">📺 Acelerar con video</button>', '<button class="btn off" id="plotVideo" hidden>📺 Acelerar con video</button>');
+      actions = `<button class="btn" id="plotWater">💧 Regar</button><div class="opt"><button class="btn" id="plotVideo">📺 Ver video · -${S.ads.accelMin || 30} min</button><button class="btn gold" id="plotStars">⚡ -${S.accel.hours} h · ${S.accel.stars} ⭐ Stars</button></div>`;
+      if (!S.ads.enabled && !S.ads.monetag) actions = actions.replace(/<button class="btn" id="plotVideo">[\\s\\S]*?<\\/button>/, '<button class="btn off" id="plotVideo" hidden>📺 Ver video</button>');
     }
   }
   d.innerHTML = `<div class="in"><h3>${title}</h3><p>${summary}</p>${actions}${close}</div>`;
