@@ -970,6 +970,28 @@ for (const [id, route] of Object.entries(earlyTabRoutes)) {
   const tab = $(id);
   if (tab) tab.addEventListener("click", () => show(route));
 }
+// Las categorías de Tienda se enlazan aquí, antes de cualquier módulo que pueda fallar.
+// Así Semillas, Animales, Agua/Remedios y Adornos siguen respondiendo aunque otro render falle.
+let shTab = "s";
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("#shSegS, #shSegA, #shSegW, #shSegD");
+  if (!button) return;
+  const key = { shSegS:"s", shSegA:"a", shSegW:"w", shSegD:"d" }[button.id];
+  if (!key) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  shTab = key;
+  for (const [k, id] of [["s","shS"],["a","shA"],["w","shW"],["d","shD"]]) {
+    const panel = $(id);
+    if (panel) panel.hidden = shTab !== k;
+    const tab = $("shSeg" + k.toUpperCase());
+    if (tab) {
+      tab.classList.toggle("on", shTab === k);
+      tab.setAttribute("aria-pressed", shTab === k ? "true" : "false");
+    }
+  }
+  window.scrollTo(0, 0);
+}, true);
 function setState(s) { S = s; offset = s.now - Date.now(); document.body.dataset.theme = s.themes ? s.themes.active : "pradera"; document.body.classList.remove("auth-pending"); render(); }
 async function call(path, body = {}) {
   if (busy) return;
@@ -1618,11 +1640,10 @@ function renderFarmer() {
 }
 
 /* ---- tienda: pestañas Semillas / Animales / Agua ---- */
-let shTab = "s";
 function renderShopTabs() {
   for (const [k, id] of [["s", "shS"], ["a", "shA"], ["w", "shW"], ["d", "shD"]]) { $(id).hidden = shTab !== k; $("shSeg" + k.toUpperCase()).classList.toggle("on", shTab === k); }
 }
-["s", "a", "w", "d"].forEach((k) => $("shSeg" + k.toUpperCase()).onclick = () => { shTab = k; renderShopTabs(); window.scrollTo(0, 0); });
+// Los eventos de categorías se registran al inicio del script.
 $("shVidS").onclick = () => verAnuncio("semillas", undefined, "adsgram");
 $("shVidW").onclick = () => verAnuncio("agua", undefined, "adsgram");
 $("shVidR").onclick = () => verAnuncio("remedio", undefined, "adsgram");
