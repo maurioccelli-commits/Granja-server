@@ -23,8 +23,8 @@ assert.ok(html.includes(".ui-bottom-panel{position:fixed;left:0;right:0;bottom:c
 assert.ok(!html.includes("farm-crop-panel{bottom:calc(132px"), "El selector de cultivos no debe quedar flotando a media altura");
 assert.equal((html.match(/id="crops"/g) || []).length, 1, "Debe existir un único selector de cultivos");
 
-assert.match(html, /<details class="ui-bottom-panel shop-category-panel">/, "Las categorías de Tienda deben estar en un panel inferior");
-assert.match(html, /<details class="ui-bottom-panel quest-category-panel">/, "Los períodos de Misiones deben estar en un panel inferior");
+assert.match(html, /<details class="ui-bottom-panel side-category-panel shop-category-panel">/, "Las categorías de Tienda deben estar en un panel lateral compacto");
+assert.match(html, /<details class="ui-bottom-panel side-category-panel quest-category-panel">/, "Los períodos de Misiones deben estar en un panel lateral compacto");
 for (const id of ["crops","shSegS","shSegA","shSegW","shSegD","qSegQ","qSegW","qSegB","qSegM","qSegR"]) {
   assert.match(html, new RegExp('id="' + id + '"'), "El panel debe conservar el selector " + id);
 }
