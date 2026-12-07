@@ -16,6 +16,17 @@ assert.match(html, /picker\.onchange\s*=/, "El selector debe responder al cambio
 assert.match(html, /seedShopCropId = Number\(picker\.value\)/, "El cambio debe actualizar la semilla elegida");
 assert.match(html, /\$\("shopList"\)\.innerHTML = ""/, "Al cambiar de semilla debe reconstruirse el artículo de compra");
 
+assert.match(html, /<details class="ui-bottom-panel farm-crop-panel">/, "El selector de cultivos debe estar en un panel inferior");
+assert.match(html, /<details class="ui-bottom-panel shop-category-panel">/, "Las categorías de Tienda deben estar en un panel inferior");
+assert.match(html, /<details class="ui-bottom-panel quest-category-panel">/, "Los períodos de Misiones deben estar en un panel inferior");
+for (const id of ["crops","shSegS","shSegA","shSegW","shSegD","qSegQ","qSegW","qSegB","qSegM","qSegR"]) {
+  assert.match(html, new RegExp('id="' + id + '"'), "El panel debe conservar el selector " + id);
+}
+assert.match(html, /closeOnPick\("\.farm-crop-panel","\.crop"\)/, "El panel de cultivos debe cerrarse al seleccionar");
+assert.match(html, /closeOnPick\("\.shop-category-panel","\.seg button"\)/, "El panel de Tienda debe cerrarse al elegir categoría");
+assert.match(html, /closeOnPick\("\.quest-category-panel","\.seg button"\)/, "El panel de Misiones debe cerrarse al elegir período");
+
+
 const ids = new Set([...html.matchAll(/\bid=["']([^"']+)["']/g)].map((m) => m[1]));
 const dynamicIds = new Set(["sheet", "sr", "sw", "farmRenderWarning"]);
 const referenced = new Set([...html.matchAll(/\$\(["']([^"']+)["']\)/g)].map((m) => m[1]));
