@@ -90,6 +90,7 @@ export const CROPS = NAMES.map((name, i) => ({
   rate: BASE_RATE + RATE_STEP * i,     // fracción por hora que rinde cada semilla stakeada, pagada en semillas de la misma planta
   starsPack: Math.round(CFG.starsPrice * PRICES[i] / PRICES[0]), // Stars por un pack: mismo valor por ⭐ en todas las plantas
 }));
+export const esImporteAceleradorValido = (amount) => Number.isInteger(amount) && amount === CFG.accelStars;
 export const XP_POR_COSECHA = 10;
 export const NIVEL_MAXIMO_GRANJERO = 100;
 export const xpParaNivel = (nivel) => {
@@ -1899,11 +1900,12 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       return creciendo(s);
     },
     acelerar: (id, plot, chargeId, stars) => {
+      if (!esImporteAceleradorValido(stars) || !Number.isInteger(plot) || plot < 0) return false;
       db.exec("BEGIN IMMEDIATE");
       try {
         const ya = db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId);
         let aplicado = false;
-        if (!ya && stars === CFG.accelStars) {
+        if (!ya) {
           const p = get(id); if (p) accrue(p);
           const s = p && Number.isInteger(plot) ? p.plots[plot] : null;
           if (creciendo(s)) {
