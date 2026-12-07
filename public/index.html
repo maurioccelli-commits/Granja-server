@@ -1123,6 +1123,10 @@ main:not([hidden]) .note:empty{display:none}
 #viewFarm .plot-plant.p1{left:0!important;top:2px!important}
 #viewFarm .plot-plant.p2{left:26%!important;top:0!important}
 #viewFarm .plot-plant.p3{right:0!important;top:2px!important}
+
+/* Fotografía real de girasol: integración orgánica en la mini parcela y la tienda */
+.decor-photo{display:block;width:100%;height:100%;min-height:46px;max-height:58px;object-fit:cover;object-position:50% 37%;border-radius:10px;filter:drop-shadow(0 2px 2px #1b2a16aa)}
+.decor-photo-thumb{display:block;width:46px;height:46px;object-fit:cover;object-position:50% 37%;border-radius:11px;box-shadow:0 2px 5px #0005}
 </style>
 </head>
 <body class="v-farm auth-pending">
@@ -2378,6 +2382,7 @@ function bindFarmModuleControls() {
   }, {passive:true});
 }
 function decorPlantArt(id) {
+  if (id === "girasoles") return '<img class="decor-photo" src="/assets/decor/girasoles.jpg" alt="Girasol">';
   const common = 'viewBox="0 0 100 76" role="img" aria-hidden="true"';
   const stem = '<path d="M50 70 Q48 48 51 22" fill="none" stroke="#315d32" stroke-width="3.5" stroke-linecap="round"/>';
   const leaves = '<path d="M49 53 Q27 48 27 35 Q43 35 49 48 M51 45 Q72 40 73 27 Q57 28 51 41 M49 62 Q34 57 31 49 Q44 48 50 58" fill="#477b3d" stroke="#315d32" stroke-width="1.4"/>';
@@ -2969,8 +2974,8 @@ function renderExtras() {
   const wl = S.welcome, wb = $("welBox"); wb.hidden = !wl.available;
   if (wl.available) wb.innerHTML = `<b>🎁 Pack de bienvenida</b><p>${rwTxt(wl.r)} · ¡una sola vez!</p><button class="btn" id="welBtn">Comprar por ⭐ ${wl.stars}</button>`;
   if (wl.available) $("welBtn").onclick = async () => { try { openInvoice((await api("bienvenida/comprar-stars", {})).link); } catch (e) { toast(e.message, true); } };
-  $("decorShop").innerHTML = S.decor.defs.map((d) => { const own = S.decor.owned.includes(d.id);
-    return `<div class="box thm"><div style="font-size:34px;width:46px;text-align:center">${d.icon}</div><div style="flex:1"><b>${d.name}</b><br><small style="color:var(--muted)">⭐ ${d.stars}</small></div><button class="btn ${own ? "" : "gold"}" data-d="${d.id}" ${own ? "disabled" : ""}>${own ? "✔ Tuyo" : "Comprar"}</button></div>`; }).join("");
+  $("decorShop").innerHTML = S.decor.defs.map((d) => { const own = S.decor.owned.includes(d.id); const preview = d.id === "girasoles" ? '<img class="decor-photo-thumb" src="/assets/decor/girasoles.jpg" alt="Girasol">' : d.icon;
+    return `<div class="box thm"><div style="width:46px;height:46px;display:grid;place-items:center;text-align:center">${preview}</div><div style="flex:1"><b>${d.name}</b><br><small style="color:var(--muted)">⭐ ${d.stars}</small></div><button class="btn ${own ? "" : "gold"}" data-d="${d.id}" ${own ? "disabled" : ""}>${own ? "✔ Tuyo" : "Comprar"}</button></div>`; }).join("");
   $("decorShop").querySelectorAll("button[data-d]").forEach((b) => b.onclick = async () => { try { openInvoice((await api("adorno/comprar-stars", { id: b.dataset.d })).link); } catch (e) { toast(e.message, true); } });
   // racha: hitos
   $("rcMs").innerHTML = `<div class="ms">${S.milestones.map((m) => `<button data-d="${m.d}" class="${m.claimed ? "done" : m.ok ? "ok" : ""}">${m.claimed ? "✅" : m.ok ? "🎁 Cobrar" : "🔒"} ${m.d} días<br>${rwTxt(m.r)}</button>`).join("")}</div>`;
