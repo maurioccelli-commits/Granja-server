@@ -1903,7 +1903,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         if (!Number.isSafeInteger(qty) || qty < 1) fail("Cantidad inválida");
         if (p.seeds[c] < qty - 1e-9) fail(`No tenés ${qty} semillas de ${cr.name}`);
         mgrNano = calculateMgrConversionNano({ qty, reward: cr.price, valuePerToken: CFG.mgrValuePerToken });
-        const minimum = parseMgrUnits(String(CFG.mgrMinConvert));
+        const minimum = parseMgrUnits(Number(CFG.mgrMinConvert).toFixed(9));
         if (mgrNano < minimum) {
           const min = Math.ceil(CFG.mgrMinConvert * CFG.mgrValuePerToken / cr.price);
           fail(`Mínimo ${CFG.mgrMinConvert} MGR: necesitás al menos ${min} semillas de ${cr.name}`);
