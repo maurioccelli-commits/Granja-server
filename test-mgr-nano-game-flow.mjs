@@ -20,7 +20,7 @@ try {
 
   const seeds = Array(25).fill(0);
   seeds[0] = 2000;
-  const extra = { mgrLocked: Array(25).fill(0) };
+  const extra = { seedProv: seeds.map((n) => ({ eligible: n, excluded: 0 })) };
   db.prepare("UPDATE players SET seeds=?,extra=?,mgr_balance_nano=0 WHERE id=?")
     .run(JSON.stringify(seeds), JSON.stringify(extra), 7001);
 

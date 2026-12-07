@@ -3,6 +3,7 @@ import nacl from "tweetnacl";
 import { beginCell, Cell, contractAddress, storeStateInit } from "@ton/core";
 import { WalletContractV4 } from "@ton/ton";
 import { sha256 } from "@ton/crypto";
+import { normalizeSeedProvenance } from "./seed-provenance.js";
 import { verifyTonProof, isWalletTgStateInit } from "./ton-proof.js";
 import { verifyTestnetWallet, inspectTestnetWallet } from "./ton-testnet.js";
 import crypto from "node:crypto";
@@ -15,11 +16,13 @@ import { normalizeMGRTransactionHash } from "./mgr-withdrawal-verifier.js";
 const TOKEN = "123:TEST";
 // Fixture: agrega semillas de procedencia ganada (no comprada ni entregada por administración).
 function addEligibleSeeds(db, playerId, crop, qty) {
-  const row = db.prepare("SELECT seeds FROM players WHERE id=?").get(playerId);
+  const row = db.prepare("SELECT seeds,extra FROM players WHERE id=?").get(playerId);
   assert.ok(row, "el jugador del fixture debe existir");
   const seeds = JSON.parse(row.seeds || "[]");
-  seeds[crop] += qty;
-  db.prepare("UPDATE players SET seeds=? WHERE id=?").run(JSON.stringify(seeds), playerId);
+  const extra = row.extra ? JSON.parse(row.extra) : {};
+  const prov = normalizeSeedProvenance(seeds, extra.seedProv, seeds.length);
+  seeds[crop] += qty; prov[crop].eligible += qty; extra.seedProv = prov;
+  db.prepare("UPDATE players SET seeds=?,extra=? WHERE id=?").run(JSON.stringify(seeds), JSON.stringify(extra), playerId);
 }
 
 function firmar(user, authDate = Math.floor(Date.now() / 1000), token = TOKEN) {
@@ -175,19 +178,21 @@ try {
     guardGame.estado(702, "MGR purchased seeds");
     guardGame.adminDar(702, { harv: 1000000, nota: "fund seed purchase test" });
     guardGame.comprarSemilla(702, "MGR purchased seeds", { crop: 0, qty: 1000 });
-    assert.throws(() => guardGame.convertirMgr(702, "MGR purchased seeds", { crop: 0, qty: 1000 }), /semillas elegibles para MGR/, "semillas compradas con cosecha excluidas");
+    assert.throws(() => guardGame.convertirMgr(702, "MGR purchased seeds", { crop: 0, qty: 1000 }), /gratuitas elegibles/, "semillas compradas con cosecha excluidas");
     guardGame.stake(702, "MGR purchased seeds", { crop: 0, qty: 1000 });
     guardGame.unstake(702, "MGR purchased seeds", { crop: 0, qty: 1000 });
-    assert.throws(() => guardGame.convertirMgr(702, "MGR purchased seeds", { crop: 0, qty: 1000 }), /semillas elegibles para MGR/, "el bloqueo persiste al pasar por staking");
+    assert.throws(() => guardGame.convertirMgr(702, "MGR purchased seeds", { crop: 0, qty: 1000 }), /gratuitas elegibles/, "el bloqueo persiste al pasar por staking");
     guardGame.granjeroSemillas(702, "MGR purchased seeds", { crop: 0, qty: 1000 });
     guardGame.granjeroSemillas(702, "MGR purchased seeds", { crop: 0, qty: -1000 });
-    assert.throws(() => guardGame.convertirMgr(702, "MGR purchased seeds", { crop: 0, qty: 1000 }), /semillas elegibles para MGR/, "el bloqueo persiste al pasar por el granjero premium");
-    assert.throws(() => guardGame.mercadoPublicar(702, "MGR purchased seeds", { requestId: "mgr-market-locked-seeds", itemType: "seed", itemId: 0, qty: 1000, payType: "harv", unitPrice: 1 }), /semillas elegibles para el mercado/, "el mercado no permite lavar semillas compradas");
+    assert.throws(() => guardGame.convertirMgr(702, "MGR purchased seeds", { crop: 0, qty: 1000 }), /gratuitas elegibles/, "el bloqueo persiste al pasar por el granjero premium");
+    const launder = guardGame.mercadoPublicar(702, "MGR purchased seeds", { requestId: "mgr-market-locked-seeds", itemType: "seed", itemId: 0, qty: 1000, payType: "harv", unitPrice: 1 });
+    guardGame.mercadoCancelar(702, "MGR purchased seeds", { requestId: "mgr-market-locked-seeds-cancel", listingId: launder.listingId });
+    assert.throws(() => guardGame.convertirMgr(702, "MGR purchased seeds", { crop: 0, qty: 1000 }), /gratuitas elegibles/, "publicar y cancelar en el mercado no lava semillas compradas");
 
     guardGame.estado(703, "MGR Stars seeds");
     addEligibleSeeds(dbGuard, 703, 0, 990);
     assert.equal(guardGame.acreditarPago(703, "mgr-stars-seeds-test", 50), true);
-    assert.throws(() => guardGame.convertirMgr(703, "MGR Stars seeds", { crop: 0, qty: 1000 + RULES.packSize }), /semillas elegibles para MGR/, "las semillas compradas con Stars no se convierten");
+    assert.throws(() => guardGame.convertirMgr(703, "MGR Stars seeds", { crop: 0, qty: 1000 + RULES.packSize }), /gratuitas elegibles/, "las semillas compradas con Stars no se convierten");
   } finally {
     dbGuard.close();
     CFG.mgrDailyLimit = oldMgrDaily;
@@ -204,13 +209,13 @@ try {
     let row = dbProv.prepare("SELECT seeds,extra FROM players WHERE id=710").get();
     let seeds = JSON.parse(row.seeds), extra = JSON.parse(row.extra);
     assert.equal(seeds[0], RULES.startSeeds + 1000);
-    assert.equal(extra.mgrLocked[0], 1000, "las semillas otorgadas por administración quedan bloqueadas");
-    assert.throws(() => provGame.convertirMgr(710, "MGR admin seeds", { crop: 0, qty: 1000 }), /semillas elegibles para MGR/);
+    assert.equal(extra.seedProv[0].excluded, 1000, "las semillas otorgadas por administración quedan bloqueadas");
+    assert.throws(() => provGame.convertirMgr(710, "MGR admin seeds", { crop: 0, qty: 1000 }), /gratuitas elegibles/);
     provGame.adminDar(710, { crop: 0, qty: -500, nota: "ajuste administrativo" });
     row = dbProv.prepare("SELECT seeds,extra FROM players WHERE id=710").get();
     seeds = JSON.parse(row.seeds); extra = JSON.parse(row.extra);
     assert.equal(seeds[0], RULES.startSeeds + 500);
-    assert.equal(extra.mgrLocked[0], 500, "un ajuste negativo reduce primero el inventario bloqueado");
+    assert.equal(extra.seedProv[0].excluded, 500, "un ajuste negativo reduce primero el inventario bloqueado");
 
     provGame.estado(711, "MGR refunded seed purchase");
     dbProv.prepare("INSERT INTO payment_refunds(charge_id,player_id,stars,status,created,detail,invoice_payload) VALUES(?,711,50,'failed',?,'test','sem:0:1000')")
@@ -219,8 +224,8 @@ try {
     row = dbProv.prepare("SELECT seeds,extra FROM players WHERE id=711").get();
     seeds = JSON.parse(row.seeds); extra = JSON.parse(row.extra);
     assert.equal(seeds[0], RULES.startSeeds + 1000);
-    assert.equal(extra.mgrLocked[0], 1000, "la compensación de una compra de semillas conserva el bloqueo");
-    assert.throws(() => provGame.convertirMgr(711, "MGR refunded seed purchase", { crop: 0, qty: 1000 }), /semillas elegibles para MGR/);
+    assert.equal(extra.seedProv[0].excluded, 1000, "la compensación de una compra de semillas conserva el bloqueo");
+    assert.throws(() => provGame.convertirMgr(711, "MGR refunded seed purchase", { crop: 0, qty: 1000 }), /gratuitas elegibles/);
     assert.throws(() => provGame.adminCompensar("mgr-refund-seed-711"), /ya fue compensado/, "la compensación no puede acreditar las mismas semillas dos veces");
 
     provGame.estado(712, "MGR welcome paid pack");
@@ -229,7 +234,7 @@ try {
     row = dbProv.prepare("SELECT seeds,extra FROM players WHERE id=712").get();
     seeds = JSON.parse(row.seeds); extra = JSON.parse(row.extra);
     assert.equal(seeds[WELCOME.crop], WELCOME.qty);
-    assert.equal(extra.mgrLocked[WELCOME.crop], WELCOME.qty, "el pack de bienvenida pagado queda bloqueado");
+    assert.equal(extra.seedProv[WELCOME.crop].excluded, WELCOME.qty, "el pack de bienvenida pagado queda bloqueado");
 
     provGame.estado(713, "MGR welcome compensation");
     dbProv.prepare("INSERT INTO payment_refunds(charge_id,player_id,stars,status,created,detail,invoice_payload) VALUES(?,713,?,'failed',?,'test','wel')")
@@ -238,7 +243,7 @@ try {
     row = dbProv.prepare("SELECT seeds,extra FROM players WHERE id=713").get();
     seeds = JSON.parse(row.seeds); extra = JSON.parse(row.extra);
     assert.equal(seeds[WELCOME.crop], WELCOME.qty);
-    assert.equal(extra.mgrLocked[WELCOME.crop], WELCOME.qty, "la compensación del pack de bienvenida queda bloqueada");
+    assert.equal(extra.seedProv[WELCOME.crop].excluded, WELCOME.qty, "la compensación del pack de bienvenida queda bloqueada");
   } finally { dbProv.close(); }
 }
 
@@ -258,7 +263,7 @@ try {
   try {
     const migratedGame = createGame(legacyDb, () => t);
     assert.equal(legacyDb.prepare("SELECT status FROM market_listings WHERE item_type='seed'").get().status, "cancelled");
-    assert.throws(() => migratedGame.convertirMgr(704, "MGR legacy inventory", { crop: 0, qty: 1000 }), /semillas elegibles para MGR/, "inventario histórico de procedencia desconocida bloqueado");
+    assert.throws(() => migratedGame.convertirMgr(704, "MGR legacy inventory", { crop: 0, qty: 1000 }), /gratuitas elegibles/, "inventario histórico de procedencia desconocida bloqueado");
     assert.equal(migratedGame.estado(704).seeds[0], 1000, "las semillas de ofertas antiguas vuelven al propietario");
   } finally {
     legacyDb.close();
