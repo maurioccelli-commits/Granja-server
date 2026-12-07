@@ -57,7 +57,10 @@ jobs:
           session=requests.Session()
           session.headers.update({"User-Agent":"MiniGranja/1.0 botanical local asset import"})
           out=Path("public/assets/decor"); out.mkdir(parents=True,exist_ok=True)
-          attr=out/"ATTRIBUTION.md"\n          credits=attr.read_text(encoding="utf-8").splitlines() if attr.exists() else ["# Créditos de fotografías botánicas","","Imágenes alojadas localmente. Se conservan autoría, licencia y enlace a la ficha original de Commons."]\n          credits += ["","## Fotografías aportadas por el usuario","- Girasoles, margaritas, helechos, magnolias, orquídeas y lavandas: archivos proporcionados directamente por el usuario para este proyecto."]
+          attr=out/"ATTRIBUTION.md"
+          credits=attr.read_text(encoding="utf-8").splitlines() if attr.exists() else ["# Créditos de fotografías botánicas","","Imágenes alojadas localmente. Se conservan autoría, licencia y enlace a la ficha original de Commons."]
+          if "## Fotografías aportadas por el usuario" not in credits:
+            credits += ["","## Fotografías aportadas por el usuario","- Girasoles, margaritas, helechos, magnolias, orquídeas y lavandas: archivos proporcionados directamente por el usuario para este proyecto."]
           for slug,query,display in items:
             if (out/f"{slug}.jpg").exists():
               print(f"SKIP existente {slug}",flush=True); continue
@@ -87,6 +90,8 @@ jobs:
             if not chosen: raise RuntimeError(f"No se encontró imagen reutilizable para {display}: {last}")
             p,ii,lic,meta=chosen
             original=ii["url"]
+            parts=urlsplit(original)
+            clean_original=urlunsplit((parts.scheme,parts.netloc,parts.path,"",""))
             response=None
             for attempt in range(7):
               try:
@@ -99,8 +104,17 @@ jobs:
               except Exception as e:
                 last=str(e); time.sleep(10*(attempt+1))
             if response is None:
-              proxy="https://wsrv.nl/?url="+quote_plus(original)+"&output=jpg"
-              response=session.get(proxy,timeout=120); response.raise_for_status()
+              proxy="https://wsrv.nl/"
+              for proxy_attempt in range(5):
+                try:
+                  response=session.get(proxy,params={"url":clean_original,"output":"jpg"},timeout=120)
+                  response.raise_for_status()
+                  Image.open(BytesIO(response.content)).verify()
+                  break
+                except Exception as e:
+                  last=str(e)
+                  if proxy_attempt==4: raise RuntimeError(f"No se pudo descargar {display}: {last}")
+                  time.sleep(15*(proxy_attempt+1))
             image=Image.open(BytesIO(response.content)).convert("RGB")
             if min(image.size)<600: raise RuntimeError(f"Resolución baja para {display}: {image.size}")
             image.thumbnail((1600,1600),Image.Resampling.LANCZOS)
