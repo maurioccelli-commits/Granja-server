@@ -909,7 +909,7 @@ main:not([hidden]) .note:empty{display:none}
 .farm-modules-track{display:flex;width:100%;will-change:transform}
 .farm-module{flex:0 0 100%;min-width:0;width:100%;scroll-snap-align:start}
 .farm-module>.grid{width:100%;min-height:320px}
-.decor-road{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:-3px 18px 14px;padding:7px 10px;border-radius:14px;background:linear-gradient(90deg,#806344,#a58a61 18%,#8b704e 50%,#a58a61 82%,#806344);box-shadow:inset 0 2px 5px #4b321f88,0 2px 4px #0003}
+.decor-road{grid-column:1 / -1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 4px;padding:7px 10px;min-height:66px;border-radius:14px;background:linear-gradient(90deg,#806344,#a58a61 18%,#8b704e 50%,#a58a61 82%,#806344);box-shadow:inset 0 2px 5px #4b321f88,0 2px 4px #0003}
 .decor-plot{min-height:48px;border:2px solid #c2a77d;border-radius:12px;background:radial-gradient(ellipse at 50% 25%,#9a714b,#65452f 78%);box-shadow:inset 0 2px 4px #0005,0 2px 0 #533923;color:#f7e7c8;display:flex;align-items:center;justify-content:center;gap:4px;flex-direction:column;font-size:24px;padding:2px;position:relative}
 .decor-plot small{font-size:9px;line-height:1;color:#f0dfbd;font-weight:700}
 .decor-plot.filled{background:radial-gradient(ellipse at 50% 25%,#b08a57,#745037 78%);border-color:#e0c18a}
@@ -947,7 +947,7 @@ main:not([hidden]) .note:empty{display:none}
 #viewFarm .farm-modules-viewport,
 #viewFarm .farm-modules-track,
 #viewFarm .farm-module{box-sizing:border-box;min-width:0}
-#viewFarm .farm-module{height:630px;min-height:630px;max-height:630px;overflow:visible}
+#viewFarm .farm-module{height:650px;min-height:650px;max-height:650px;overflow:visible}
 #viewFarm .farm-module>.grid{
   box-sizing:border-box!important;
   height:556px!important;
@@ -995,13 +995,13 @@ main:not([hidden]) .note:empty{display:none}
 }
 #viewFarm .farm-module>.grid .plot .bar{flex:0 0 5px!important;width:78%!important}
 /* La composición 2 + 2 + 1 se conserva en móvil y escritorio */
-#viewFarm .farm-module>.grid .plot-card:nth-child(5n){
+#viewFarm .farm-module>.grid .plot-card:last-child{
   grid-column:1 / span 2!important;
   width:calc(50% - 10px)!important;
   justify-self:center!important;
 }
 @media(min-width:420px){
-  #viewFarm .farm-module{height:630px;min-height:630px;max-height:630px;overflow:visible}
+  #viewFarm .farm-module{height:650px;min-height:650px;max-height:650px;overflow:visible}
   #viewFarm .farm-module>.grid{
     height:556px!important;
     min-height:556px!important;
@@ -1009,7 +1009,7 @@ main:not([hidden]) .note:empty{display:none}
     grid-template-columns:repeat(2,minmax(0,1fr))!important;
     grid-template-rows:repeat(3,164px)!important;
   }
-  #viewFarm .farm-module>.grid .plot-card:nth-child(5n){
+  #viewFarm .farm-module>.grid .plot-card:last-child{
     grid-column:1 / span 2!important;
     width:calc(50% - 12px)!important;
   }
@@ -2345,7 +2345,7 @@ function bindFarmModuleControls() {
     }
   }, {passive:true});
 }
-function renderDecorRoad(slide, module) {
+function renderDecorRoad(grid, module) {
   const road = document.createElement("div"); road.className = "decor-road";
   road.setAttribute("aria-label", "Mini parcelas decorativas del camino");
   const placed = S.decor?.placed || [];
@@ -2358,7 +2358,7 @@ function renderDecorRoad(slide, module) {
     b.setAttribute("aria-label", def ? `${def.name}, tocar para cambiar o retirar` : "Espacio decorativo vacío, tocar para decorar");
     b.onclick = () => abrirDecorSlot(slot); road.appendChild(b);
   }
-  slide.appendChild(road);
+  grid.insertBefore(road, grid.children[2] || null);
 }
 function abrirDecorSlot(slot) {
   const current = (S.decor?.placed || []).find(x => x.slot === slot);
@@ -2419,7 +2419,6 @@ function renderFarm() {
     if (module === 0) g.id = "grid";
     g.setAttribute("aria-label", `Parcelas del módulo ${module + 1}`);
     slide.appendChild(g);
-    renderDecorRoad(slide, module);
     track.appendChild(slide);
   }
   S.plots.slice(0, totalSlots).forEach((p, i) => {
@@ -2461,6 +2460,10 @@ function renderFarm() {
     d.innerHTML = `<div class="em" aria-hidden="true">🔒</div><div class="nm">Parcela ${i + 1}</div><div class="plot-state">Bloqueada · comprá una parcela para desbloquear</div>`;
     const moduleGrid = track.children[Math.floor(i / 5)]?.querySelector(".grid");
     if (moduleGrid) moduleGrid.appendChild(d);
+  }
+  for (let module = 0; module < totalModules; module++) {
+    const moduleGrid = track.children[module]?.querySelector(".grid");
+    if (moduleGrid) renderDecorRoad(moduleGrid, module);
   }
   bindFarmModuleControls();
   updateFarmModuleCarousel(false);
