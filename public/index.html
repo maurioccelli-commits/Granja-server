@@ -2944,3 +2944,58 @@ closeOnPick(".quest-category-panel",".seg button");
 </script>
 </body>
 </html>
+
+
+/* Dimensiones uniformes: todas las parcelas iguales en todos los módulos */
+#viewFarm .farm-modules-viewport,
+#viewFarm .farm-modules-track,
+#viewFarm .farm-module{box-sizing:border-box;min-width:0}
+#viewFarm .farm-module>.grid{
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  grid-auto-rows:164px!important;
+  align-items:stretch!important;
+}
+#viewFarm .farm-module>.grid .plot,
+#viewFarm .farm-module>.grid .plot.plot-card,
+#viewFarm .farm-module>.grid .plot.locked{
+  box-sizing:border-box!important;
+  width:100%!important;
+  min-width:0!important;
+  min-height:164px!important;
+  height:164px!important;
+  max-height:164px!important;
+  margin:0!important;
+  justify-self:stretch!important;
+  align-self:stretch!important;
+  padding:9px 7px!important;
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:4px!important;
+  overflow:hidden!important;
+}
+#viewFarm .farm-module>.grid .plot .em{
+  box-sizing:border-box!important;
+  flex:0 0 60px!important;
+  width:100%!important;
+  height:60px!important;
+  min-height:60px!important;
+  max-height:60px!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+}
+#viewFarm .farm-module>.grid .plot .nm,
+#viewFarm .farm-module>.grid .plot .tm,
+#viewFarm .farm-module>.grid .plot .wt,
+#viewFarm .farm-module>.grid .plot .plot-state{
+  flex:0 0 auto!important;
+  max-width:100%!important;
+  line-height:1.15!important;
+}
+#viewFarm .farm-module>.grid .plot .bar{flex:0 0 5px!important;width:78%!important}
+@media(min-width:420px){
+  #viewFarm .farm-module>.grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+}
+
