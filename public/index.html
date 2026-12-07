@@ -1027,23 +1027,31 @@ main:not([hidden]) .note:empty{display:none}
 }
 
 
-/* Cultivo abundante: cinco plantas visuales por parcela, sin alterar la economía */
+/* Tres plantas por parcela: ilustraciones completas, proporcionadas y agrupadas en una hilera */
 #viewFarm .farm-module>.grid .plot .em{
-  position:relative!important;flex:0 0 88px!important;height:88px!important;
-  min-height:88px!important;max-height:88px!important;width:100%!important;
+  position:relative!important;flex:0 0 94px!important;height:94px!important;
+  min-height:94px!important;max-height:94px!important;width:100%!important;
   overflow:visible!important;display:block!important;
 }
 #viewFarm .plot-cluster{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-#viewFarm .plot-plant{position:absolute;display:block;width:46px;height:61px;transform-origin:50% 88%}
-#viewFarm .plot-plant svg{display:block;width:100%;height:100%;overflow:visible}
-#viewFarm .plot-plant.p1{left:0;top:8px;transform:rotate(-5deg) scale(.98)}
-#viewFarm .plot-plant.p2{left:25%;top:0;transform:scale(1.08)}
-#viewFarm .plot-plant.p3{right:0;top:8px;transform:rotate(5deg) scale(.98)}
-#viewFarm .plot-cluster.ripe .plot-plant{filter:saturate(1.08)}
+#viewFarm .plot-cluster:after{
+  content:"";position:absolute;z-index:0;left:8%;right:8%;bottom:5px;height:15px;
+  border-radius:50%;background:radial-gradient(ellipse,#6a472b88 0%,#8b633d55 58%,transparent 76%);
+}
+#viewFarm .plot-plant{
+  position:absolute;display:block;width:68px;height:68px;
+  transform-origin:50% 88%;z-index:1;
+}
+#viewFarm .plot-plant svg{display:block;width:68px;height:68px;overflow:visible}
+#viewFarm .plot-plant.p1{left:-1%;top:3px;transform:rotate(-7deg) scale(.94)}
+#viewFarm .plot-plant.p2{left:26%;top:-2px;transform:scale(1.06);z-index:2}
+#viewFarm .plot-plant.p3{right:-1%;top:3px;transform:rotate(7deg) scale(.94)}
+#viewFarm .plot-cluster.ripe .plot-plant{filter:saturate(1.12)}
 @media(max-width:380px){
-  #viewFarm .plot-plant{width:43px;height:58px}
-  #viewFarm .plot-plant.p1{left:-2px}
-  #viewFarm .plot-plant.p3{right:-2px}
+  #viewFarm .plot-plant{width:62px;height:62px}
+  #viewFarm .plot-plant svg{width:62px;height:62px}
+  #viewFarm .plot-plant.p1{left:-3px}
+  #viewFarm .plot-plant.p3{right:-3px}
 }
 
 </style>
@@ -1547,12 +1555,12 @@ const ART = (() => {
   };
 })();
 
-/* Tres plantas grandes del mismo cultivo por parcela.
+/* Tres plantas grandes en una misma hilera visual.
    El estado y la cosecha siguen perteneciendo a una única parcela. */
 function plotCropArt(id, stage = 3, state = "") {
   const positions = ["p1","p2","p3"];
   return `<div class="plot-cluster ${state}" aria-hidden="true">${positions.map((pos) =>
-    `<span class="plot-plant ${pos}">${ART(id, stage, true, state)}</span>`
+    `<span class="plot-plant ${pos}">${ART(id, true)}</span>`
   ).join("")}</div>`;
 }
 
