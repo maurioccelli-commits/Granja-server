@@ -255,7 +255,7 @@ h2{font-family:var(--display);font-weight:600;font-size:14px;letter-spacing:.6px
 
 
 /* Las estadísticas se muestran fuera de la tarjeta para no recortar ni desplazar las parcelas */
-.plot-stats-panel{grid-column:1/-1;width:100%;margin:9px 0 12px;padding:10px;border:1px solid #f3d16b88;border-radius:13px;background:linear-gradient(145deg,#183d27,#102d1d);box-shadow:0 4px 12px #0004}
+.plot-stats-panel{grid-column:1/-1;position:relative;z-index:2;width:100%;min-width:0;margin:9px 0 12px;padding:10px;border:1px solid #f3d16b88;border-radius:13px;background:linear-gradient(145deg,#183d27,#102d1d);box-shadow:0 4px 12px #0004}
 .plot-stats-panel .plot-stats{width:100%;text-align:left;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px;font-size:11px;line-height:1.4}
 .plot-stats-panel .ps-head{grid-column:1/-1;font-size:12px;font-weight:800;border-bottom:1px solid #ffffff30;padding-bottom:6px}
 .plot-stats-panel .ps-wide{grid-column:1/-1}
@@ -1735,7 +1735,7 @@ function renderFarm() {
   const nd = S.plots.filter((_, i) => plotDead(i, now)).length; $("bDeadAll").hidden = !nd; $("bDeadAll").textContent = `🗑️ Tirar las ${nd} planta${nd === 1 ? "" : "s"} seca${nd === 1 ? "" : "s"}`;
   const ns = nSick(now); $("bCureAll").hidden = !ns; $("bCureAll").textContent = `💊 Curar todo lo enfermo (${ns})`;
   const g = $("grid"); g.innerHTML = "";
-  let statsPanel = null;
+  let statsPanel = null, selectedPlotNode = null;
   S.plots.forEach((p, i) => {
     const d = document.createElement("div"); d.className = "plot";
     if (!p) {
@@ -1787,6 +1787,7 @@ function renderFarm() {
     d.setAttribute("aria-expanded",String(expandedPlotStats === i));
     d.onkeydown = (ev) => { if ((ev.key === "Enter" || ev.key === " ") && !ev.target.closest("button")) { ev.preventDefault(); expandedPlotStats = expandedPlotStats === i ? null : i; renderFarm(); } };
     g.appendChild(d);
+    if (i === expandedPlotStats) selectedPlotNode = d;
   });
   if (expandedPlotStats !== null && expandedPlotStats >= 0 && expandedPlotStats < S.plots.length) {
     const i = expandedPlotStats, p = S.plots[i], nowStats = Date.now() + offset;
@@ -1816,7 +1817,7 @@ function renderFarm() {
   }
   const oldStats = $("plotStatsPanel");
   if (oldStats) oldStats.remove();
-  if (statsPanel) { statsPanel.id = "plotStatsPanel"; g.insertAdjacentElement("afterend", statsPanel); }
+  if (statsPanel) { statsPanel.id = "plotStatsPanel"; if (selectedPlotNode) selectedPlotNode.insertAdjacentElement("afterend", statsPanel); else g.appendChild(statsPanel); }
 }
 
 /* ---- dibujo: tienda de semillas ---- */
