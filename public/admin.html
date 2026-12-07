@@ -239,6 +239,14 @@ async function det(id){const p=await api("jugador?id="+id);
  <div class="row"><input id="gw" type="number" placeholder="💧 Aguas (±)"><input id="gr" type="number" placeholder="💊 Remedios (±)"></div>
  <div class="row"><select id="ga">${p.animalesInfo.map((d,i)=>`<option value="${i}">${esc(d.name)} (máx. ${d.max})</option>`).join("")}</select><input id="gaq" type="number" placeholder="Animales (±)"></div>
  <div class="row"><input id="gn" placeholder="Motivo (opcional)"></div><div class="row"><button class="g" onclick="dar(${p.id})">Aplicar</button></div>
+ <h2>🎨 Temas y adornos</h2>
+ <p class="mut">Temas de granja y adornos exclusivos de la tienda. Esta gestión no cobra ni devuelve 🌾 o ⭐.</p>
+ <p class="mut">🌿 Temas disponibles: ${p.themes.owned.map(id=>{const x=p.themes.defs.find(t=>t.id===id);return x?esc(x.name):esc(id)}).join(" · ")||"ninguno"} · Activo: ${esc((p.themes.defs.find(t=>t.id===p.themes.active)||{}).name||"Pradera")}</p>
+ <div class="row"><select id="gtheme">${p.themes.defs.filter(x=>x.id!=="pradera").map(x=>`<option value="${esc(x.id)}">${esc(x.icon)} ${esc(x.name)} · ${n(x.price)} 🌾</option>`).join("")}</select></div>
+ <div class="row"><button class="g" onclick="cosmetico(${p.id},'tema','dar')">Dar tema</button><button class="r" onclick="cosmetico(${p.id},'tema','quitar')">Quitar tema</button></div>
+ <p class="mut">⭐ Adornos disponibles: ${p.decor.owned.map(id=>{const x=p.decor.defs.find(d=>d.id===id);return x?esc(x.name):esc(id)}).join(" · ")||"ninguno"}</p>
+ <div class="row"><select id="gdecor">${p.decor.defs.map(x=>`<option value="${esc(x.id)}">${esc(x.icon)} ${esc(x.name)} · ${n(x.stars)} ⭐</option>`).join("")}</select></div>
+ <div class="row"><button class="g" onclick="cosmetico(${p.id},'adorno','dar')">Dar adorno</button><button class="r" onclick="cosmetico(${p.id},'adorno','quitar')">Quitar adorno</button></div>
  <h2>🧑‍🌾 Granjero premium</h2><p class="mut">${p.granjero.activo?"Activo hasta "+fecha(p.granjero.hasta):p.granjero.hasta?"Vencido el "+fecha(p.granjero.hasta):"Sin granjero"}</p>
  <div class="row"><input id="gd" type="number" step="1" placeholder="Cantidad de días"></div>
  <div class="row"><button class="g" onclick="grj(${p.id},1)">Dar días</button><button class="s" onclick="grj(${p.id},-1)">Quitar días</button></div>
@@ -250,6 +258,13 @@ async function compensar(chargeId,playerId){if(!confirm("Se entregará al jugado
 async function dar(id){const harv=Number($("gh").value)||0,qty=Number($("gq").value)||0,aguas=Number($("gw").value)||0,remedios=Number($("gr").value)||0,aqty=Number($("gaq").value)||0;if(!harv&&!qty&&!aguas&&!aqty&&!remedios)return alert("Escribí una cantidad");
  if(!confirm("¿Aplicar el cambio al jugador #"+id+"?"))return;
  try{await api("dar",{id,harv,crop:Number($("gc").value),qty,aguas,remedios,animal:Number($("ga").value),aqty,nota:$("gn").value});alert("Listo");det(id)}catch(e){alert(e.message)}}
+async function cosmetico(id,tipo,accion){
+ const item=$(tipo==="tema"?"gtheme":"gdecor").value;
+ const nombre=tipo==="tema"?"tema":"adorno";
+ if(!item)return alert("Seleccioná un elemento");
+ if(!confirm((accion==="dar"?"¿Dar ":"¿Quitar ")+nombre+" "+item+" al jugador #"+id+"?"))return;
+ try{await api("cosmeticos",{id,tipo,item,accion,nota:"Gestión desde consola administrativa"});alert("Cambio aplicado");det(id)}catch(e){alert(e.message)}
+}
 async function grj(id,sg){const d=Math.abs(Number($("gd").value));if(!d)return alert("Escribí la cantidad de días");
  if(!confirm((sg>0?"¿Dar ":"¿Quitar ")+d+" día(s) de granjero al jugador #"+id+"?"))return;
  try{await api("granjero",{id,dias:sg*d});det(id)}catch(e){alert(e.message)}}
