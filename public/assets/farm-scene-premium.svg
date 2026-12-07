@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" role="img" aria-label="Escenario ilustrado de granja">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#80c9ee"/><stop offset="1" stop-color="#e3f4d1"/></linearGradient>
+ <linearGradient id="grass" x2=".2" y2="1"><stop stop-color="#9bd65d"/><stop offset=".55" stop-color="#69b34a"/><stop offset="1" stop-color="#397b3b"/></linearGradient>
+ <linearGradient id="cliff" x2="0" y2="1"><stop stop-color="#a6a18a"/><stop offset="1" stop-color="#615b50"/></linearGradient>
+ <linearGradient id="roof" x2="0" y2="1"><stop stop-color="#e77b3e"/><stop offset="1" stop-color="#a83f28"/></linearGradient>
+ <linearGradient id="wood" x2="0" y2="1"><stop stop-color="#d99a55"/><stop offset="1" stop-color="#9b5b31"/></linearGradient>
+ <linearGradient id="soil" x2="0" y2="1"><stop stop-color="#9a6036"/><stop offset="1" stop-color="#694027"/></linearGradient>
+ <linearGradient id="water" x2="0" y2="1"><stop stop-color="#6ce0e7"/><stop offset="1" stop-color="#168da9"/></linearGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur stdDeviation="9"/></filter>
+ <g id="tree"><ellipse cx="0" cy="17" rx="38" ry="12" fill="#214d2c" opacity=".25"/><path d="M-7 15L-2-22H9L8 16Z" fill="#80502e"/><circle cx="-17" cy="-19" r="25" fill="#347b38"/><circle cx="12" cy="-31" r="27" fill="#4d963d"/><circle cx="27" cy="-9" r="23" fill="#2f7137"/><circle cx="-4" cy="-3" r="24" fill="#65ad45"/><g fill="#b4d95c"><circle cx="-24" cy="-26" r="5"/><circle cx="4" cy="-42" r="5"/><circle cx="25" cy="-12" r="4"/><circle cx="-7" cy="-3" r="4"/></g></g>
+ <g id="flower"><path d="M0 0V-14" stroke="#397b39" stroke-width="3"/><g fill="#ffdb67"><circle cy="-18" r="5"/><circle cx="-6" cy="-13" r="5"/><circle cx="6" cy="-13" r="5"/><circle cy="-8" r="5"/></g><circle cy="-13" r="3" fill="#9e5d32"/></g>
+</defs>
+<rect width="1200" height="800" fill="url(#sky)"/>
+<path d="M0 230L150 85 240 175 350 55 490 218 620 95 770 215 930 70 1080 200 1200 105V360H0Z" fill="#7da8b3" opacity=".72"/>
+<path d="M0 260L160 110 240 208 355 78 495 260 640 130 780 260 930 105 1090 245 1200 155V390H0Z" fill="#e8f2e7" opacity=".9"/>
+<path d="M0 330Q190 250 370 315T740 300T1200 285V510H0Z" fill="#76ad69"/>
+<ellipse cx="600" cy="580" rx="570" ry="205" fill="#284f2c" opacity=".25" filter="url(#shadow)"/>
+<!-- floating island rock edge -->
+<path d="M28 385Q125 305 285 330Q440 278 590 330Q760 275 930 330Q1080 310 1172 395L1140 650Q1020 700 900 730L650 790 360 755 120 680Z" fill="url(#cliff)" stroke="#544d43" stroke-width="10"/>
+<path d="M35 390Q150 310 290 340Q440 290 600 335Q770 290 930 340Q1080 320 1165 400L1125 505Q1000 460 900 510Q740 470 600 525Q430 480 290 520Q140 470 55 515Z" fill="url(#grass)" stroke="#4f8d3f" stroke-width="13"/>
+<path d="M70 420Q250 355 390 390T700 390T1120 410" fill="none" stroke="#c7e68a" stroke-width="12" opacity=".4"/>
+<!-- paths -->
+<path d="M500 345Q565 390 620 425T770 510L890 600" fill="none" stroke="#b99c6c" stroke-width="62" stroke-linecap="round"/>
+<path d="M500 345Q565 390 620 425T770 510L890 600" fill="none" stroke="#e2c995" stroke-width="48" stroke-linecap="round" stroke-dasharray="5 18"/>
+<path d="M210 490Q360 440 520 475" fill="none" stroke="#b99c6c" stroke-width="48" stroke-linecap="round"/>
+<path d="M210 490Q360 440 520 475" fill="none" stroke="#e2c995" stroke-width="36" stroke-linecap="round" stroke-dasharray="5 16"/>
+<!-- house -->
+<ellipse cx="605" cy="305" rx="170" ry="35" fill="#244c2d" opacity=".22"/>
+<path d="M475 245L595 150 745 245V335H475Z" fill="url(#wood)" stroke="#714323" stroke-width="8"/>
+<path d="M445 245L595 128 770 245 738 260 595 175 480 260Z" fill="url(#roof)" stroke="#853d29" stroke-width="8"/>
+<path d="M470 245L595 158 750 245" fill="none" stroke="#f3a05a" stroke-width="8"/>
+<path d="M530 205L530 150 565 125 565 215Z" fill="#a8a18e" stroke="#645c4f" stroke-width="7"/>
+<rect x="495" y="270" width="42" height="42" rx="4" fill="#8bd5df" stroke="#70482e" stroke-width="8"/><path d="M516 270V312M495 291H537" stroke="#70482e" stroke-width="5"/>
+<rect x="675" y="270" width="42" height="42" rx="4" fill="#8bd5df" stroke="#70482e" stroke-width="8"/><path d="M696 270V312M675 291H717" stroke="#70482e" stroke-width="5"/>
+<rect x="580" y="265" width="58" height="70" rx="5" fill="#754126" stroke="#e9b56d" stroke-width="7"/><circle cx="625" cy="301" r="4" fill="#f7d27d"/>
+<path d="M465 340H755" stroke="#e4c28a" stroke-width="14" stroke-linecap="round"/>
+<!-- well and cart -->
+<path d="M250 355V300H335V355" fill="none" stroke="#80502e" stroke-width="12"/><path d="M235 300L292 260 350 300Z" fill="#c86c37" stroke="#784326" stroke-width="7"/><ellipse cx="292" cy="355" rx="53" ry="18" fill="#8d603c" stroke="#d2b47a" stroke-width="8"/><ellipse cx="292" cy="350" rx="40" ry="10" fill="#55b9c4"/>
+<path d="M385 340L455 340 480 375 400 375Z" fill="#b77b40" stroke="#704326" stroke-width="6"/><circle cx="410" cy="382" r="13" fill="#67432d"/><circle cx="465" cy="382" r="13" fill="#67432d"/>
+<!-- pond -->
+<path d="M910 400Q1015 355 1125 405Q1160 455 1105 510Q1005 550 920 495Q875 450 910 400Z" fill="#c8bd91" stroke="#817b60" stroke-width="12"/>
+<path d="M925 408Q1015 372 1110 414Q1138 455 1098 493Q1008 526 935 484Q900 448 925 408Z" fill="url(#water)"/>
+<path d="M950 435Q1000 415 1045 432M1000 470Q1050 450 1090 465" fill="none" stroke="#c5ffff" stroke-width="6" stroke-linecap="round" opacity=".7"/>
+<path d="M1080 480L1160 520 1135 540 1055 500Z" fill="#a96e3c" stroke="#6f482c" stroke-width="6"/><path d="M1070 487L1145 525M1085 478L1160 516" stroke="#e4b16e" stroke-width="5"/>
+<!-- beds, six empty soil plots with stone borders -->
+<g stroke="#75644c" stroke-width="8" stroke-linejoin="round">
+ <path d="M465 405L565 365 670 408 565 455Z" fill="#c9b78b"/><path d="M477 405L565 376 657 408 565 444Z" fill="url(#soil)" stroke="#8e7a56" stroke-width="4"/>
+ <path d="M170 505L278 465 390 510 278 557Z" fill="#c9b78b"/><path d="M182 505L278 476 378 510 278 545Z" fill="url(#soil)" stroke="#8e7a56" stroke-width="4"/>
+ <path d="M525 510L645 465 765 512 645 562Z" fill="#c9b78b"/><path d="M538 510L645 478 751 512 645 550Z" fill="url(#soil)" stroke="#8e7a56" stroke-width="4"/>
+ <path d="M110 615L225 570 345 618 225 668Z" fill="#c9b78b"/><path d="M123 615L225 584 332 618 225 655Z" fill="url(#soil)" stroke="#8e7a56" stroke-width="4"/>
+ <path d="M405 650L530 600 650 650 530 702Z" fill="#c9b78b"/><path d="M418 650L530 614 637 650 530 688Z" fill="url(#soil)" stroke="#8e7a56" stroke-width="4"/>
+ <path d="M750 610L875 560 1000 610 875 662Z" fill="#c9b78b"/><path d="M763 610L875 575 987 610 875 648Z" fill="url(#soil)" stroke="#8e7a56" stroke-width="4"/>
+</g>
+<!-- trees and orchard -->
+<use href="#tree" x="120" y="380"/><use href="#tree" x="365" y="330"/><use href="#tree" x="820" y="330"/><use href="#tree" x="1090" y="350"/><use href="#tree" x="80" y="590"/><use href="#tree" x="1070" y="620"/>
+<g fill="#d84d36"><circle cx="100" cy="355" r="6"/><circle cx="135" cy="370" r="6"/><circle cx="370" cy="300" r="6"/><circle cx="395" cy="320" r="6"/></g>
+<!-- flowering borders -->
+<use href="#flower" x="170" y="430"/><use href="#flower" x="205" y="440"/><use href="#flower" x="850" y="370"/><use href="#flower" x="880" y="390"/><use href="#flower" x="1020" y="550"/><use href="#flower" x="990" y="560"/><use href="#flower" x="350" y="700"/><use href="#flower" x="380" y="710"/>
+<!-- fencing -->
+<path d="M60 535L165 585M1020 350L1140 385M930 680L1050 640" fill="none" stroke="#80502e" stroke-width="8" stroke-linecap="round"/>
+<g stroke="#d8ad70" stroke-width="7"><path d="M75 530V558M115 550V578M155 570V598M1030 345V373M1075 360V388M1120 375V402"/></g>
+<!-- farmer -->
+<circle cx="790" cy="365" r="17" fill="#f2bd8c"/><path d="M773 360Q790 335 808 360L812 366H770Z" fill="#d99b43" stroke="#86552d" stroke-width="4"/><path d="M779 382L802 382 812 420 770 420Z" fill="#347bb1" stroke="#244d65" stroke-width="4"/><path d="M779 390L760 415M802 390L820 414" stroke="#e9b17a" stroke-width="9" stroke-linecap="round"/><path d="M780 420L778 440M802 420L806 440" stroke="#67452f" stroke-width="9" stroke-linecap="round"/>
+<!-- stones and grass detail -->
+<g fill="#e6d6a6"><ellipse cx="450" cy="470" rx="9" ry="5"/><ellipse cx="700" cy="455" rx="8" ry="5"/><ellipse cx="855" cy="545" rx="8" ry="5"/><ellipse cx="390" cy="570" rx="8" ry="5"/><ellipse cx="690" cy="700" rx="8" ry="5"/></g>
+</svg>
