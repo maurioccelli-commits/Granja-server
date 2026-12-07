@@ -943,19 +943,23 @@ main:not([hidden]) .note:empty{display:none}
 }
 
 
-/* Altura uniforme del módulo completo: tres filas en móvil y dos en escritorio */
+/* Módulo: cuatro parcelas arriba, cuatro mini parcelas en el camino central
+   y cuatro espacios alrededor de la parcela productiva inferior. */
 #viewFarm .farm-modules-viewport,
 #viewFarm .farm-modules-track,
 #viewFarm .farm-module{box-sizing:border-box;min-width:0}
-#viewFarm .farm-module{height:630px;min-height:630px;max-height:630px;overflow:visible}
+#viewFarm .farm-module{height:760px;min-height:760px;max-height:760px;overflow:visible}
 #viewFarm .farm-module>.grid{
   box-sizing:border-box!important;
-  height:556px!important;
-  min-height:556px!important;
-  max-height:556px!important;
-  grid-template-columns:repeat(2,minmax(0,1fr))!important;
-  grid-template-rows:repeat(3,164px)!important;
-  grid-auto-rows:164px!important;
+  display:grid!important;
+  height:716px!important;
+  min-height:716px!important;
+  max-height:716px!important;
+  grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  grid-template-rows:164px 164px 76px 164px 76px!important;
+  grid-auto-rows:76px!important;
+  column-gap:8px!important;
+  row-gap:12px!important;
   align-content:start!important;
   align-items:stretch!important;
 }
@@ -1001,28 +1005,26 @@ main:not([hidden]) .note:empty{display:none}
   justify-self:center!important;
 }
 @media(min-width:420px){
-  #viewFarm .farm-module{height:650px;min-height:650px;max-height:650px;overflow:visible}
+  #viewFarm .farm-module{height:760px;min-height:760px;max-height:760px;overflow:visible}
   #viewFarm .farm-module>.grid{
-    height:556px!important;
-    min-height:556px!important;
-    max-height:556px!important;
-    grid-template-columns:repeat(2,minmax(0,1fr))!important;
-    grid-template-rows:repeat(3,164px)!important;
-  }
-  #viewFarm .farm-module>.grid .plot-with-decor:last-child{
-    grid-column:1 / span 2!important;
-    width:calc(50% - 12px)!important;
+    height:716px!important;
+    min-height:716px!important;
+    max-height:716px!important;
+    grid-template-columns:repeat(4,minmax(0,1fr))!important;
+    grid-template-rows:164px 164px 76px 164px 76px!important;
   }
 }
 
-/* Mini parcelas decorativas laterales: mayor presencia sin estrechar las parcelas productivas */
-#viewFarm .farm-module>.grid .plot-with-decor{box-sizing:border-box!important;position:relative!important;display:block!important;width:100%;min-width:0;height:164px}
-#viewFarm .farm-module>.grid .plot-with-decor>.plot{box-sizing:border-box!important;width:calc(100% - 10px)!important;min-width:0!important;justify-self:center!important}
-#viewFarm .farm-module>.grid .decor-plot.decor-side{box-sizing:border-box!important;position:absolute!important;z-index:3;top:50%;transform:translateY(-50%);width:40px!important;min-width:40px!important;height:80px!important;min-height:80px!important;padding:3px!important;border-width:2px!important;border-radius:10px!important;font-size:22px!important;line-height:1!important;gap:0!important;box-shadow:inset 0 2px 4px #0006,0 2px 0 #533923!important}
-#viewFarm .farm-module>.grid .decor-plot.decor-side:first-child{left:3px}
-#viewFarm .farm-module>.grid .decor-plot.decor-side:last-child{right:3px}
-#viewFarm .farm-module>.grid .decor-plot.decor-side small{display:none}
-#viewFarm .farm-module>.grid .decor-plot.decor-side:active{transform:translateY(calc(-50% + 1px))}
+/* Mini parcelas como espacios reales de tierra dentro de la composición */
+#viewFarm .farm-module>.grid .plot{width:calc(100% - 10px)!important;min-width:0!important;justify-self:center!important}
+#viewFarm .farm-module>.grid .decor-plot.decor-grid-slot{
+  box-sizing:border-box!important;width:100%!important;min-width:0!important;
+  height:76px!important;min-height:76px!important;max-height:76px!important;
+  padding:4px!important;border-width:2px!important;border-radius:11px!important;
+  font-size:27px!important;line-height:1!important;gap:0!important;
+  box-shadow:inset 0 2px 4px #0006,0 2px 0 #533923!important;
+}
+#viewFarm .farm-module>.grid .decor-plot.decor-grid-slot small{display:none}
 /* Corrección definitiva: ambas tarjetas comparten exactamente la misma celda y caja */
 .farm-summary-cards{
   display:grid!important;
@@ -2358,19 +2360,53 @@ function decorSideButton(slot) {
   const item = placed.find(x => x.slot === slot);
   const def = item && S.decor.defs.find(x => x.id === item.id);
   const b = document.createElement("button"); b.type = "button";
-  b.className = "decor-plot decor-side" + (def ? " filled" : "");
+  b.className = "decor-plot decor-grid-slot" + (def ? " filled" : "");
   b.innerHTML = def ? `<span>${def.icon}</span>` : "<span>＋</span>";
-  b.setAttribute("aria-label", def ? `${def.name}, adorno lateral, tocar para cambiar o retirar` : "Espacio decorativo lateral vacío, tocar para decorar");
+  b.setAttribute("aria-label", def ? `${def.name}, mini parcela decorativa, tocar para cambiar o retirar` : "Mini parcela decorativa vacía, tocar para decorar");
   b.title = def ? def.name : "Decorar";
   b.onclick = e => { e.stopPropagation(); abrirDecorSlot(slot); };
   return b;
 }
-function wrapPlotWithDecor(plot, plotIndex) {
-  const wrap = document.createElement("div"); wrap.className = "plot-with-decor";
-  wrap.appendChild(decorSideButton(plotIndex * 2));
-  wrap.appendChild(plot);
-  wrap.appendChild(decorSideButton(plotIndex * 2 + 1));
-  return wrap;
+function placeProductivePlot(moduleGrid, plot, plotIndex) {
+  const local = plotIndex % 5;
+  if (local < 4) {
+    plot.style.gridColumn = local % 2 === 0 ? "1 / span 2" : "3 / span 2";
+    plot.style.gridRow = String(Math.floor(local / 2) + 1);
+  } else {
+    plot.style.gridColumn = "2 / span 2";
+    plot.style.gridRow = "4";
+  }
+  moduleGrid.appendChild(plot);
+}
+function renderModuleDecorations(moduleGrid, moduleIndex) {
+  const base = moduleIndex * 10;
+  // Cuatro espacios en la franja central.
+  for (let col = 0; col < 4; col++) {
+    const b = decorSideButton(base + col);
+    b.style.gridColumn = String(col + 1);
+    b.style.gridRow = "3";
+    moduleGrid.appendChild(b);
+  }
+  // Cuatro espacios rodeando la parcela inferior.
+  const around = [
+    {slot:base+6,col:1,row:4},{slot:base+7,col:4,row:4},
+    {slot:base+8,col:1,row:5},{slot:base+9,col:4,row:5}
+  ];
+  for (const p of around) {
+    const b = decorSideButton(p.slot);
+    b.style.gridColumn = String(p.col);
+    b.style.gridRow = String(p.row);
+    moduleGrid.appendChild(b);
+  }
+  // Conserva visibles adornos que pudieran existir en los dos espacios antiguos restantes.
+  const placed = S.decor?.placed || [];
+  for (const p of [{slot:base+4,col:2},{slot:base+5,col:3}]) {
+    if (!placed.some(x => x.slot === p.slot)) continue;
+    const b = decorSideButton(p.slot);
+    b.style.gridColumn = String(p.col);
+    b.style.gridRow = "5";
+    moduleGrid.appendChild(b);
+  }
 }
 function abrirDecorSlot(slot) {
   const current = (S.decor?.placed || []).find(x => x.slot === slot);
@@ -2462,7 +2498,7 @@ function renderFarm() {
     d.onclick = () => abrirParcelaSheet(i);
     d.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirParcelaSheet(i); } };
     const moduleGrid = track.children[Math.floor(i / 5)]?.querySelector(".grid");
-    if (moduleGrid) moduleGrid.appendChild(wrapPlotWithDecor(d, i));
+    if (moduleGrid) placeProductivePlot(moduleGrid, d, i);
   });
   for (let i = S.plots.length; i < totalSlots; i++) {
     const d = document.createElement("div");
@@ -2475,6 +2511,7 @@ function renderFarm() {
   }
   for (let module = 0; module < totalModules; module++) {
     const moduleGrid = track.children[module]?.querySelector(".grid");
+    if (moduleGrid) renderModuleDecorations(moduleGrid, module);
   }
   bindFarmModuleControls();
   updateFarmModuleCarousel(false);
