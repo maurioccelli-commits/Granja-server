@@ -1426,6 +1426,50 @@ const rp = (n = 1) => Math.ceil(S.rules.remedy.harv * n * (1 - MD().rdisc) - 1e-
 const wp = (h, n = 1) => Math.ceil(S.rules.water[h].harv * n * (1 - MD().wdisc) - 1e-9);
 
 
+/* ---- riego ---- */
+const plotGrow = (i, nowMs) => { const p = S.plots[i]; if (p.en || p.dead) return 0; let g = Math.max(0, Math.min(nowMs, S.water[i]) - S.now); if (p.sk) g = Math.min(g, Math.max(0, p.rem - p.sk)); return g; };
+const plotTot = (i) => S.plots[i].tot || S.crops[S.plots[i].c].hours * HOUR;   // duración real (con eventos/clima)
+const plotLeft = (i, nowMs) => S.plots[i].rem - plotGrow(i, nowMs);
+const plotDead = (i, nowMs) => { const p = S.plots[i]; return !!p && p.rem > 0 && (p.dead || (!p.en && p.die > 0 && nowMs >= p.die && S.water[i] <= nowMs)); };
+const plotSick = (i, nowMs) => { const p = S.plots[i]; return !!p && (p.en || (p.sk && plotLeft(i, nowMs) <= p.sk)); };
+const nSick = (nowMs) => S.plots.filter((_, i) => plotSick(i, nowMs)).length + S.animals.reduce((x, a) => x + (a.sick || 0), 0);
+async function curar(body, n = 1) {
+  const via = S.remedios >= n ? "stock" : "harv";
+  if (via === "harv" && S.harv < rp(n)) { toast(`Necesitás ${n} remedio${n > 1 ? "s" : ""}: comprá en 🛒 Tienda › 💊`, true); return buzz("heavy"); }
+  if (await call("curar", { ...body, via })) toast("💊 ¡Curado!");
+}
+const waterLeft = (i, nowMs) => Math.max(0, S.water[i] - nowMs);
+const sinAguaIdx = (nowMs) => S.plots.map((p, i) => (p && !plotDead(i, nowMs) && plotLeft(i, nowMs) > 0 && !plotSick(i, nowMs) && S.water[i] <= nowMs ? i : -1)).filter((i) => i >= 0);
+function cerrarRiego() { const s = $("sheet"); if (s) s.remove(); }
+function abrirRiego(plot) {
+  const now = Date.now() + offset, n = plot === "todas" ? sinAguaIdx(now).length : 1;
+  if (!n) return toast("No hay parcelas sin agua", true);
+  cerrarRiego();
+  const W = S.rules.water, d = document.createElement("div"); d.id = "sheet";
+  const opts = [12, 24].map((h) => `<div class="opt"><button class="btn" data-h="${h}" data-m="harv">💧 ${h} h<br>${num(wp(h, n))} 🌾</button><button class="btn gold" data-h="${h}" data-m="stars">💧 ${h} h<br>${num(W[h].stars * n)} ⭐</button></div>`).join("");
+  const aguaOpt = `<div class="opt"><button class="btn ${S.aguas >= n ? "" : "off"}" data-h="12" data-m="aguas">💧 12 h<br>${n} agua${n === 1 ? "" : "s"}</button><button class="btn ${S.aguas >= 2 * n ? "" : "off"}" data-h="24" data-m="aguas">💧 24 h<br>${2 * n} aguas</button></div>`;
+  d.innerHTML = `<div class="in"><h3>💧 ${plot === "todas" ? `Regar ${n} parcela${n === 1 ? "" : "s"} sin agua` : `Regar la parcela ${plot + 1}`}</h3>
+    <p>El cultivo solo crece mientras tiene agua. El agua se acumula hasta ${S.rules.maxWaterH} h por parcela. ${n > 1 ? "El precio es por parcela." : ""}</p>${opts}
+    <p style="margin:12px 0 0">📺 Aguas de videos: tenés <b>${S.aguas}</b> (cada una = 12 h)</p>${aguaOpt}
+    <button class="btn ghost" id="sheetNo" style="margin-top:12px">Cancelar</button></div>`;
+  d.onclick = (e) => { if (e.target === d) cerrarRiego(); };
+  document.body.appendChild(d);
+  $("sheetNo").onclick = cerrarRiego;
+  d.querySelectorAll("[data-h]").forEach((b) => b.onclick = async () => {
+    const hours = +b.dataset.h;
+    if (b.dataset.m === "aguas") {
+      if (b.classList.contains("off")) return toast(`No te alcanzan las aguas. Mirá un video para conseguir ${(S.rules.adWater * MD().vid)} 💧`, true);
+      if (await call("regar", { plot, hours, via: "aguas" })) { cerrarRiego(); toast("💧 ¡Regado con tus aguas!"); } return;
+    }
+    if (b.dataset.m === "harv") { if (await call("regar", { plot, hours })) { cerrarRiego(); toast("💧 ¡Regado!"); } return; }
+    try { const r = await api("regar-stars", { plot, hours }); cerrarRiego(); openInvoice(r.link); } catch (e) { toast(e.message, true); }
+  });
+}
+$("bWaterAll").onclick = () => abrirRiego("todas");
+$("bDeadAll").onclick = () => call("tirar", { todas: true }).then((ok) => ok && toast("Plantas secas tiradas"));
+$("bCureAll").onclick = () => curar({ todas: true }, nSick(Date.now() + offset));
+
+
 function renderFarm() {
   const a = S.ads, now = Date.now() + offset;
   { const mx = S.plots.length >= S.rules.maxPlots; $("bPlot2").textContent = mx ? "Máximo" : `＋ Parcela · ${num(S.rules.plotBaseCost * S.plots.length)} 🌾`; $("bPlot2").classList.toggle("off", mx); }
@@ -1689,49 +1733,6 @@ async function comprarSemilla(crop, qty) {
   if (ok) toast(`+${qty} semilla${qty === 1 ? "" : "s"} de ${c.name} ${EMOJI[crop]}`);
   return !!ok;
 }
-
-/* ---- riego ---- */
-const plotGrow = (i, nowMs) => { const p = S.plots[i]; if (p.en || p.dead) return 0; let g = Math.max(0, Math.min(nowMs, S.water[i]) - S.now); if (p.sk) g = Math.min(g, Math.max(0, p.rem - p.sk)); return g; };
-const plotTot = (i) => S.plots[i].tot || S.crops[S.plots[i].c].hours * HOUR;   // duración real (con eventos/clima)
-const plotLeft = (i, nowMs) => S.plots[i].rem - plotGrow(i, nowMs);
-const plotDead = (i, nowMs) => { const p = S.plots[i]; return !!p && p.rem > 0 && (p.dead || (!p.en && p.die > 0 && nowMs >= p.die && S.water[i] <= nowMs)); };
-const plotSick = (i, nowMs) => { const p = S.plots[i]; return !!p && (p.en || (p.sk && plotLeft(i, nowMs) <= p.sk)); };
-const nSick = (nowMs) => S.plots.filter((_, i) => plotSick(i, nowMs)).length + S.animals.reduce((x, a) => x + (a.sick || 0), 0);
-async function curar(body, n = 1) {
-  const via = S.remedios >= n ? "stock" : "harv";
-  if (via === "harv" && S.harv < rp(n)) { toast(`Necesitás ${n} remedio${n > 1 ? "s" : ""}: comprá en 🛒 Tienda › 💊`, true); return buzz("heavy"); }
-  if (await call("curar", { ...body, via })) toast("💊 ¡Curado!");
-}
-const waterLeft = (i, nowMs) => Math.max(0, S.water[i] - nowMs);
-const sinAguaIdx = (nowMs) => S.plots.map((p, i) => (p && !plotDead(i, nowMs) && plotLeft(i, nowMs) > 0 && !plotSick(i, nowMs) && S.water[i] <= nowMs ? i : -1)).filter((i) => i >= 0);
-function cerrarRiego() { const s = $("sheet"); if (s) s.remove(); }
-function abrirRiego(plot) {
-  const now = Date.now() + offset, n = plot === "todas" ? sinAguaIdx(now).length : 1;
-  if (!n) return toast("No hay parcelas sin agua", true);
-  cerrarRiego();
-  const W = S.rules.water, d = document.createElement("div"); d.id = "sheet";
-  const opts = [12, 24].map((h) => `<div class="opt"><button class="btn" data-h="${h}" data-m="harv">💧 ${h} h<br>${num(wp(h, n))} 🌾</button><button class="btn gold" data-h="${h}" data-m="stars">💧 ${h} h<br>${num(W[h].stars * n)} ⭐</button></div>`).join("");
-  const aguaOpt = `<div class="opt"><button class="btn ${S.aguas >= n ? "" : "off"}" data-h="12" data-m="aguas">💧 12 h<br>${n} agua${n === 1 ? "" : "s"}</button><button class="btn ${S.aguas >= 2 * n ? "" : "off"}" data-h="24" data-m="aguas">💧 24 h<br>${2 * n} aguas</button></div>`;
-  d.innerHTML = `<div class="in"><h3>💧 ${plot === "todas" ? `Regar ${n} parcela${n === 1 ? "" : "s"} sin agua` : `Regar la parcela ${plot + 1}`}</h3>
-    <p>El cultivo solo crece mientras tiene agua. El agua se acumula hasta ${S.rules.maxWaterH} h por parcela. ${n > 1 ? "El precio es por parcela." : ""}</p>${opts}
-    <p style="margin:12px 0 0">📺 Aguas de videos: tenés <b>${S.aguas}</b> (cada una = 12 h)</p>${aguaOpt}
-    <button class="btn ghost" id="sheetNo" style="margin-top:12px">Cancelar</button></div>`;
-  d.onclick = (e) => { if (e.target === d) cerrarRiego(); };
-  document.body.appendChild(d);
-  $("sheetNo").onclick = cerrarRiego;
-  d.querySelectorAll("[data-h]").forEach((b) => b.onclick = async () => {
-    const hours = +b.dataset.h;
-    if (b.dataset.m === "aguas") {
-      if (b.classList.contains("off")) return toast(`No te alcanzan las aguas. Mirá un video para conseguir ${(S.rules.adWater * MD().vid)} 💧`, true);
-      if (await call("regar", { plot, hours, via: "aguas" })) { cerrarRiego(); toast("💧 ¡Regado con tus aguas!"); } return;
-    }
-    if (b.dataset.m === "harv") { if (await call("regar", { plot, hours })) { cerrarRiego(); toast("💧 ¡Regado!"); } return; }
-    try { const r = await api("regar-stars", { plot, hours }); cerrarRiego(); openInvoice(r.link); } catch (e) { toast(e.message, true); }
-  });
-}
-$("bWaterAll").onclick = () => abrirRiego("todas");
-$("bDeadAll").onclick = () => call("tirar", { todas: true }).then((ok) => ok && toast("Plantas secas tiradas"));
-$("bCureAll").onclick = () => curar({ todas: true }, nSick(Date.now() + offset));
 
 /* ---- dibujo: staking con semillas ---- */
 function renderStake() {
