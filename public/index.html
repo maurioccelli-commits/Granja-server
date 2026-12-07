@@ -2372,7 +2372,7 @@ function bindFarmModuleControls() {
 function decorSideButton(slot) {
   const placed = S.decor?.placed || [];
   const item = placed.find(x => x.slot === slot);
-  const def = item && S.decor.defs.find(x => x.id === item.id);
+  const def = item && [...(S.decor.defs || []), ...(S.decor.legacy || [])].find(x => x.id === item.id);
   const b = document.createElement("button"); b.type = "button";
   b.className = "decor-plot decor-grid-slot" + (def ? " filled" : "");
   b.innerHTML = def ? `<span>${def.icon}</span>` : "<span>＋</span>";
@@ -2423,7 +2423,7 @@ function renderModuleDecorations(moduleGrid, moduleIndex) {
 }
 function abrirDecorSlot(slot) {
   const current = (S.decor?.placed || []).find(x => x.slot === slot);
-  const owned = S.decor?.owned || [], defs = (S.decor?.defs || []).filter(d => owned.includes(d.id));
+  const owned = S.decor?.owned || [], defs = [...(S.decor?.defs || []), ...(S.decor?.legacy || [])].filter(d => owned.includes(d.id));
   const d = document.createElement("div"); d.id = "sheet";
   d.innerHTML = `<div class="in"><h3>🌿 Decorar el camino</h3><p>Elegí un adorno que ya hayas comprado. Las decoraciones son solo visuales y no modifican tus cultivos.</p>
     ${current ? '<button class="btn off" id="decorRemove">Retirar adorno</button>' : ""}
@@ -2941,7 +2941,7 @@ function renderExtras() {
   $("weatherCurrentDesc").textContent = w.desc;
   $("weatherChange").textContent = `Este clima cambia en ${fmt(w.until - (Date.now() + offset))}.`;
   $("weatherForecast").innerHTML = (w.forecast || []).map((f,i) => `<div class="li"><span style="font-size:21px">${f.icon}</span><span style="flex:1"><b>${i===0?"Ahora":new Date(f.at).toLocaleString("es-AR",{weekday:"short",hour:"2-digit",minute:"2-digit"})}</b><small style="display:block;color:var(--muted)">${f.name} · ${f.desc}</small></span>${i===0?"<small>Actual</small>":""}</div>`).join("");
-  $("decorRow").innerHTML = S.decor.owned.map((id) => { const d = S.decor.defs.find((x) => x.id === id); return d ? `<span class="decor-item decor-${d.id}" title="${d.name}" aria-label="${d.name}">${d.icon}</span>` : ""; }).join("");
+  $("decorRow").innerHTML = S.decor.owned.map((id) => { const d = [...(S.decor.defs || []), ...(S.decor.legacy || [])].find((x) => x.id === id); return d ? `<span class="decor-item decor-${d.id}" title="${d.name}" aria-label="${d.name}">${d.icon}</span>` : ""; }).join("");
   const activeTheme = S.themes?.defs?.find((t) => t.id === S.themes.active); $("sceneTheme").textContent = activeTheme ? `${activeTheme.icon} ${activeTheme.name}` : "Pradera";
   const wl = S.welcome, wb = $("welBox"); wb.hidden = !wl.available;
   if (wl.available) wb.innerHTML = `<b>🎁 Pack de bienvenida</b><p>${rwTxt(wl.r)} · ¡una sola vez!</p><button class="btn" id="welBtn">Comprar por ⭐ ${wl.stars}</button>`;
