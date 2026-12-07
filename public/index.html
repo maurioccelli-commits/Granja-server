@@ -939,6 +939,23 @@ async function api(path, body) {
   if (!r.ok) { if (r.status === 401 && !tgw?.initData) { devAccessSecret = ""; document.body.classList.add("auth-pending"); const e = $("authError"); if (e) e.textContent = "Clave incorrecta. La granja permanece bloqueada."; } throw new Error([j.error || "Error", j.diagnostic?.reason, j.diagnostic?.accountState ? `Estado: ${j.diagnostic.accountState}` : "", j.diagnostic?.provider ? `Proveedor: ${j.diagnostic.provider}` : ""].filter(Boolean).join(" · ")); }
   return j;
 }
+// El acceso de Testnet se enlaza inmediatamente, antes de inicializar el resto de la interfaz.
+// Así, un error posterior en otro módulo no deja el botón sin respuesta.
+const authSubmit = $("authSubmit");
+if (authSubmit) authSubmit.addEventListener("click", async () => {
+  const key = $("authKey")?.value.trim();
+  if (!key) { $("authError").textContent = "Ingresá la clave privada."; return; }
+  devAccessSecret = key;
+  $("authError").textContent = "Verificando…";
+  authSubmit.disabled = true;
+  try {
+    setState(await api("estado", {}));
+    $("authKey").value = "";
+  } catch (e) {
+    devAccessSecret = "";
+    $("authError").textContent = "No se pudo validar el acceso. Revisá la clave e intentá otra vez.";
+  } finally { authSubmit.disabled = false; }
+});
 function setState(s) { S = s; offset = s.now - Date.now(); document.body.dataset.theme = s.themes ? s.themes.active : "pradera"; document.body.classList.remove("auth-pending"); render(); }
 async function call(path, body = {}) {
   if (busy) return;
@@ -2128,7 +2145,7 @@ refrescar().then(async () => {
   if (sp.length > 2) $("codeIn").value = sp.slice(2).toUpperCase();
   setTimeout(() => { $("codeBox").scrollIntoView({ block: "center" }); $("codeIn").classList.add("pulse"); }, 300);
 });
-$("authSubmit").onclick = async () => { const v = $("authKey").value.trim(); if (!v) { $("authError").textContent = "Ingresá la clave privada."; return; } devAccessSecret = v; $("authError").textContent = "Verificando…"; try { setState(await api("estado", {})); $("authKey").value = ""; } catch (e) { devAccessSecret = ""; $("authError").textContent = "Clave incorrecta o acceso rechazado. Revisá la clave e intentá otra vez."; } };
+
 setInterval(tick, 1000);
 setInterval(refrescar, 60000); // por si algo cambió afuera (video, pago)
 </script>
