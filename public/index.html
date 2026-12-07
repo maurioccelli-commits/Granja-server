@@ -566,6 +566,15 @@ main:not([hidden]) .note:empty{display:none}
 .plot.plot-card .x2{font-size:9px;top:5px;right:5px}
 .plot.plot-card .spk{display:none}
 @media(max-width:360px){.farm-scene .grid{gap:6px}.plot.plot-card{min-height:104px}.plot.plot-card .em{min-height:50px;height:52px}}
+
+/* Paneles inferiores compactos: las categorías se despliegan y se cierran al elegir */
+.ui-bottom-panel{position:fixed;left:0;right:0;bottom:calc(60px + env(safe-area-inset-bottom));z-index:7;width:100%;max-width:none;padding:7px 10px;background:#173c22f5;border-top:1px solid var(--line);box-shadow:0 -5px 18px #0005}
+.ui-bottom-panel>summary{list-style:none;text-align:center;font-size:12px;font-weight:800;padding:5px 8px;color:var(--gold);cursor:pointer}
+.ui-bottom-panel>summary::-webkit-details-marker{display:none}
+.ui-bottom-panel[open]>summary{border-bottom:1px solid var(--line);margin-bottom:6px}
+.ui-bottom-panel .shop-nav,.ui-bottom-panel .quest-nav{margin:0;padding:2px;justify-content:center}
+.farm-crop-panel .crops{padding:4px 2px 2px}
+.side-category-panel{max-width:560px;left:50%;right:auto;transform:translateX(-50%);border:1px solid var(--line);border-radius:14px 14px 0 0}
 </style>
 </head>
 <body class="v-farm auth-pending">
@@ -691,7 +700,8 @@ main:not([hidden]) .note:empty{display:none}
 </main>
 <main id="viewShop" hidden>
   <div class="welcome" id="welBox" hidden></div>
-  <div class="seg s4 shop-nav" aria-label="Categorías de tienda"><button id="shSegS" class="on">🌱 Semillas</button><button id="shSegA">🐔 Animales</button><button id="shSegW">💧 Agua y 💊</button><button id="shSegD">🎨 Adornos</button></div>
+  <details class="ui-bottom-panel side-category-panel shop-category-panel"><summary>🛒 Categorías de tienda</summary>
+  <div class="seg s4 shop-nav" aria-label="Categorías de tienda"><button id="shSegS" class="on">🌱 Semillas</button><button id="shSegA">🐔 Animales</button><button id="shSegW">💧 Agua y 💊</button><button id="shSegD">🎨 Adornos</button></div></details>
   <div id="shS">
   <h2>Semillas</h2>
   <p class="note" style="margin-top:0">Cada planta tiene su propia semilla y su propio precio. Sembrar gasta 1 semilla de esa planta. Escribí cuántas querés y comprálas con 🌾 o con ⭐ Stars.<span id="packSize" hidden>10</span></p>
@@ -902,7 +912,8 @@ main:not([hidden]) .note:empty{display:none}
 
 <!-- ============ PANTALLA: MISIONES Y RANKING ============ -->
 <main id="viewQuest" hidden>
-  <div class="seg quest-nav" aria-label="Período de misiones"><button id="qSegQ" class="on">🎯 Hoy</button><button id="qSegW">📅 Semanal</button><button id="qSegB">🗓️ Quincenal</button><button id="qSegM">📆 Mensual</button><button id="qSegR">🏆 Ranking</button></div>
+  <details class="ui-bottom-panel side-category-panel quest-category-panel"><summary>🎯 Misiones</summary>
+  <div class="seg quest-nav" aria-label="Período de misiones"><button id="qSegQ" class="on">🎯 Hoy</button><button id="qSegW">📅 Semanal</button><button id="qSegB">🗓️ Quincenal</button><button id="qSegM">📆 Mensual</button><button id="qSegR">🏆 Ranking</button></div></details>
   <div id="pMain" hidden></div>
   <div id="qMain">
     <div class="racha" id="rcBox">
@@ -2526,5 +2537,16 @@ setInterval(refrescar, 60000); // por si algo cambió afuera (video, pago)
 
 
 
+
+<script>
+function closeOnPick(panelSelector, itemSelector){
+  document.querySelectorAll(panelSelector).forEach(panel=>{
+    panel.querySelectorAll(itemSelector).forEach(item=>item.addEventListener("click",()=>{panel.open=false;}));
+  });
+}
+closeOnPick(".farm-crop-panel",".crop");
+closeOnPick(".shop-category-panel",".seg button");
+closeOnPick(".quest-category-panel",".seg button");
+</script>
 </body>
 </html>
