@@ -1015,11 +1015,14 @@ main:not([hidden]) .note:empty{display:none}
   }
 }
 
-/* Adornos compactos: un espacio a cada costado de cada parcela */
-#viewFarm .farm-module>.grid .plot-with-decor{box-sizing:border-box!important;width:100%;min-width:0;height:164px;display:grid;grid-template-columns:22px minmax(0,1fr) 22px;align-items:center;gap:3px}
-#viewFarm .farm-module>.grid .plot-with-decor>.plot{width:100%!important;min-width:0!important;justify-self:stretch!important}
-#viewFarm .farm-module>.grid .decor-plot.decor-side{box-sizing:border-box;width:22px;min-width:22px;height:54px;min-height:54px;padding:1px;border-width:1px;border-radius:7px;font-size:13px;line-height:1;gap:0;box-shadow:inset 0 1px 2px #0005,0 1px 0 #533923}
+/* Mini parcelas decorativas laterales: mayor presencia sin estrechar las parcelas productivas */
+#viewFarm .farm-module>.grid .plot-with-decor{box-sizing:border-box!important;position:relative!important;display:block!important;width:100%;min-width:0;height:164px}
+#viewFarm .farm-module>.grid .plot-with-decor>.plot{box-sizing:border-box!important;width:calc(100% - 10px)!important;min-width:0!important;justify-self:center!important}
+#viewFarm .farm-module>.grid .decor-plot.decor-side{box-sizing:border-box!important;position:absolute!important;z-index:3;top:50%;transform:translateY(-50%);width:40px!important;min-width:40px!important;height:80px!important;min-height:80px!important;padding:3px!important;border-width:2px!important;border-radius:10px!important;font-size:22px!important;line-height:1!important;gap:0!important;box-shadow:inset 0 2px 4px #0006,0 2px 0 #533923!important}
+#viewFarm .farm-module>.grid .decor-plot.decor-side:first-child{left:3px}
+#viewFarm .farm-module>.grid .decor-plot.decor-side:last-child{right:3px}
 #viewFarm .farm-module>.grid .decor-plot.decor-side small{display:none}
+#viewFarm .farm-module>.grid .decor-plot.decor-side:active{transform:translateY(calc(-50% + 1px))}
 /* Corrección definitiva: ambas tarjetas comparten exactamente la misma celda y caja */
 .farm-summary-cards{
   display:grid!important;
