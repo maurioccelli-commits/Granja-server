@@ -956,7 +956,7 @@ main:not([hidden]) .note:empty{display:none}
   min-height:540px!important;
   max-height:540px!important;
   grid-template-columns:repeat(5,minmax(0,1fr))!important;
-  grid-template-rows:164px 164px 76px 76px!important;
+  grid-template-rows:76px 76px 76px 76px 76px 76px!important;
   grid-auto-rows:76px!important;
   column-gap:8px!important;
   row-gap:12px!important;
@@ -1011,7 +1011,7 @@ main:not([hidden]) .note:empty{display:none}
     min-height:540px!important;
     max-height:540px!important;
     grid-template-columns:repeat(5,minmax(0,1fr))!important;
-    grid-template-rows:164px 164px 76px 76px!important;
+    grid-template-rows:76px 76px 76px 76px 76px 76px!important;
   }
 }
 
@@ -2370,24 +2370,25 @@ function decorSideButton(slot) {
 function placeProductivePlot(moduleGrid, plot, plotIndex) {
   const local = plotIndex % 5;
   if (local < 4) {
-    // En cada fila: parcela grande izquierda, mini parcelas al centro, parcela grande derecha.
+    // Dos bandas: cada parcela grande ocupa la altura de dos mini parcelas.
     plot.style.gridColumn = local % 2 === 0 ? "1 / span 2" : "4 / span 2";
-    plot.style.gridRow = String(Math.floor(local / 2) + 1);
+    plot.style.gridRow = local < 2 ? "1 / span 2" : "3 / span 2";
   } else {
     // Parcela inferior centrada, con dos mini parcelas apiladas a cada lado.
     plot.style.gridColumn = "2 / span 3";
-    plot.style.gridRow = "3 / span 2";
+    plot.style.gridRow = "5 / span 2";
   }
   moduleGrid.appendChild(plot);
 }
 function renderModuleDecorations(moduleGrid, moduleIndex) {
   const base = moduleIndex * 10;
-  // Dos mini parcelas verticales entre las parcelas grandes de cada fila superior.
+  // Dos mini parcelas verticales entre cada pareja de parcelas grandes superiores.
   const positions = [
     {slot:base+0,col:3,row:1},{slot:base+1,col:3,row:2},
-    // Dos mini parcelas a cada lado de la parcela productiva inferior.
-    {slot:base+6,col:1,row:3},{slot:base+7,col:5,row:3},
-    {slot:base+8,col:1,row:4},{slot:base+9,col:5,row:4}
+    {slot:base+2,col:3,row:3},{slot:base+3,col:3,row:4},
+    // Dos mini parcelas apiladas a cada lado de la parcela inferior.
+    {slot:base+6,col:1,row:5},{slot:base+7,col:5,row:5},
+    {slot:base+8,col:1,row:6},{slot:base+9,col:5,row:6}
   ];
   for (const p of positions) {
     const b = decorSideButton(p.slot);
@@ -2395,9 +2396,9 @@ function renderModuleDecorations(moduleGrid, moduleIndex) {
     b.style.gridRow = String(p.row);
     moduleGrid.appendChild(b);
   }
-  // Mantiene visibles adornos colocados en los antiguos slots centrales.
+  // Los slots antiguos 4 y 5 se conservan si tienen adornos colocados.
   const placed = S.decor?.placed || [];
-  for (const p of [{slot:base+2,col:3,row:1},{slot:base+3,col:3,row:2},{slot:base+4,col:2,row:4},{slot:base+5,col:4,row:4}]) {
+  for (const p of [{slot:base+4,col:2,row:6},{slot:base+5,col:4,row:6}]) {
     if (!placed.some(x => x.slot === p.slot)) continue;
     const b = decorSideButton(p.slot);
     b.style.gridColumn = String(p.col);
