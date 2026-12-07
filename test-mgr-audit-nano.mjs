@@ -56,7 +56,7 @@ try {
   db.prepare("UPDATE mgr_meta_nano SET value='1000000000' WHERE key='allocated_total'").run();
   // También debe detectar exceso por suma de conversiones aunque allocated_total sea menor.
   db.prepare("UPDATE mgr_ledger SET mgr_delta_nano=1000000000000000001 WHERE reference='conversion-1'").run();
-  db.prepare("UPDATE players SET mgr_balance_nano=1000000000000000000500000000 WHERE id=1").run();
+  db.prepare("UPDATE players SET mgr_balance_nano=999999999500000001 WHERE id=1").run();
   db.prepare("UPDATE mgr_daily_conversions SET amount_nano=1000000000000000001 WHERE player_id=1").run();
   assert.ok(auditMgrDatabase(db).warnings.some((x) => x.includes("máximo fijo de 1.000.000.000 MGR")));
   db.prepare("UPDATE mgr_ledger SET mgr_delta_nano=1000000000 WHERE reference='conversion-1'").run();
