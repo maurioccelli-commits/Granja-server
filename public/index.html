@@ -956,6 +956,11 @@ if (authSubmit) authSubmit.addEventListener("click", async () => {
     $("authError").textContent = "No se pudo validar el acceso. Revisá la clave e intentá otra vez.";
   } finally { authSubmit.disabled = false; }
 });
+const earlyTabRoutes = { tFarm:"farm", tShop:"shop", tAni:"ani", tStake:"stake", tQuest:"quest", tMarket:"market", tMgr:"mgr", tFarmer:"farmer" };
+for (const [id, route] of Object.entries(earlyTabRoutes)) {
+  const tab = $(id);
+  if (tab) tab.addEventListener("click", () => show(route));
+}
 function setState(s) { S = s; offset = s.now - Date.now(); document.body.dataset.theme = s.themes ? s.themes.active : "pradera"; document.body.classList.remove("auth-pending"); render(); }
 async function call(path, body = {}) {
   if (busy) return;
@@ -2082,14 +2087,9 @@ function show(v) {
   if (v === "market") loadMarket();
   if (v === "quest" && qTab === "r") loadRanking();
 }
-$("tFarm").onclick = () => show("farm");
-$("tShop").onclick = () => show("shop");
-$("tAni").onclick = () => show("ani");
-$("tStake").onclick = () => show("stake");
-$("tQuest").onclick = () => show("quest");
-$("tMarket").onclick = () => show("market");
-$("tMgr").onclick = () => show("mgr");
-$("tFarmer").onclick = () => show("farmer");
+// Los clics de navegación se conectan al principio del script para que
+// un fallo en otro módulo no deje la barra inferior sin respuesta.
+
 
 /* ---- acciones ---- */
 $("bPlot").onclick = $("bPlot2").onclick = () => call("parcela");
