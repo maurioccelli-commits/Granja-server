@@ -2099,8 +2099,10 @@ function updateFarmModuleCarousel(animate = true) {
   if (!viewport || !track) return;
   const count = Math.max(1, track.children.length);
   farmModuleIndex = Math.max(0, Math.min(farmModuleIndex, count - 1));
+  track.style.width = `${count * 100}%`;
+  [...track.children].forEach(slide => { slide.style.flex = `0 0 ${100 / count}%`; });
   track.style.transition = animate ? "transform .28s ease" : "none";
-  track.style.transform = `translateX(-${farmModuleIndex * 100}%)`;
+  track.style.transform = `translateX(-${farmModuleIndex * 100 / count}%)`;
   $("farmModuleLabel").textContent = `Módulo ${farmModuleIndex + 1} de ${count}`;
   $("farmModulePrev").disabled = farmModuleIndex === 0;
   $("farmModuleNext").disabled = farmModuleIndex >= count - 1;
