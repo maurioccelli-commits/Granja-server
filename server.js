@@ -2081,9 +2081,9 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
           const p = ensure(id); nivelGranjero(p);
           if (!cropDesbloqueado(p,c)) fail(`Desbloqueás ${CROPS[c].name} al alcanzar el nivel ${Math.max(1,c)}`);
           db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
-          accrue(p); addSeeds(p, c, qty, "excluded"); put(p);
+          accrue(p); addSeeds(p, c, qty, "excluded"); put(p); aplicado = true;
         }
-        db.exec("COMMIT"); return !ya;
+        db.exec("COMMIT"); return aplicado;
       } catch (e) { db.exec("ROLLBACK"); throw e; }
     },
 
