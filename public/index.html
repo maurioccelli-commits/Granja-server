@@ -863,6 +863,31 @@ main:not([hidden]) .note:empty{display:none}
 /* Misiones: selector integrado al encabezado, sin panel flotante */
 #viewQuest>.quest-category-panel{position:relative;left:auto;right:auto;bottom:auto;transform:none;z-index:1;width:100%;max-width:none;margin:8px 0 12px;padding:0;background:transparent;border:0;border-radius:0;box-shadow:none}
 #viewQuest>.quest-category-panel .quest-nav{width:100%;margin:0;padding:5px 0 8px;justify-content:flex-start}
+
+/* Parcelas más compactas con caminos para futuros adornos */
+#viewFarm>.grid{
+  gap:20px 22px;
+  padding:12px 8px;
+  border-radius:18px;
+  background-color:#9b805b;
+  background-image:
+    radial-gradient(ellipse at 12px 10px,#c2a77d66 0 2px,transparent 3px),
+    radial-gradient(ellipse at 30px 28px,#6d563d55 0 2px,transparent 3px),
+    linear-gradient(90deg,#00000008 1px,transparent 1px),
+    linear-gradient(#ffffff08 1px,transparent 1px);
+  background-size:42px 38px,42px 38px,21px 21px,21px 21px;
+  box-shadow:inset 0 2px 8px #0003;
+}
+#viewFarm>.grid .plot{
+  width:calc(100% - 10px);
+  justify-self:center;
+  min-width:0;
+}
+@media(min-width:420px){
+  #viewFarm>.grid{column-gap:24px;row-gap:22px;padding:14px 10px}
+  #viewFarm>.grid .plot{width:calc(100% - 12px)}
+}
+
 </style>
 </head>
 <body class="v-farm auth-pending">
