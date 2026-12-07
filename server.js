@@ -2125,11 +2125,11 @@ function mgrSummary(db, playerId) {
   const wallet = db.prepare("SELECT address,status,network FROM mgr_wallets WHERE player_id=?").get(playerId) || null;
   const nanoReady = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
   const withdrawals = nanoReady
-    ? (() => { const q = db.prepare("SELECT id,amount_nano,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=? ORDER BY created DESC LIMIT 20"); q.setReadBigInts(true); return q.all(playerId).map(w => ({...w, amount: formatMgrUnits(w.amount_nano)})); })()
+    ? (() => { const q = db.prepare("SELECT id,amount_nano,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=? ORDER BY created DESC LIMIT 20"); q.setReadBigInts(true); return q.all(playerId).map(w => ({...w, created: Number(w.created), amount: formatMgrUnits(w.amount_nano)})); })()
     : db.prepare("SELECT id,amount,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId);
   const allocated = nanoReady ? formatMgrUnits(getAllocatedMgrNano(db)) : String(db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0);
   const history = nanoReady
-    ? (() => { const q = db.prepare("SELECT kind,detail,seeds_delta,mgr_delta_nano,reference,tx_hash,created FROM mgr_ledger WHERE player_id=? ORDER BY created DESC LIMIT 20"); q.setReadBigInts(true); return q.all(playerId).map(h => ({...h, mgr_delta: formatMgrUnits(h.mgr_delta_nano)})); })()
+    ? (() => { const q = db.prepare("SELECT kind,detail,seeds_delta,mgr_delta_nano,reference,tx_hash,created FROM mgr_ledger WHERE player_id=? ORDER BY created DESC LIMIT 20"); q.setReadBigInts(true); return q.all(playerId).map(h => ({...h, created: Number(h.created), mgr_delta: formatMgrUnits(h.mgr_delta_nano)})); })()
     : db.prepare("SELECT kind,detail,seeds_delta,mgr_delta,reference,tx_hash,created FROM mgr_ledger WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId);
   const balance = nanoReady ? formatMgrUnits(getPlayerMgrNano(db, playerId) ?? 0n) : String(Number((p?.mgr_balance || 0).toFixed(9)));
   const seeds = p ? JSON.parse(p.seeds).map((x) => Math.floor(x + 1e-9)) : zeros();
@@ -3341,7 +3341,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
           const wallets = db.prepare("SELECT player_id,address,network,updated FROM mgr_wallets WHERE status='pending' ORDER BY updated").all();
           const nanoReady = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
           const withdrawals = nanoReady
-            ? (() => { const q = db.prepare("SELECT id,player_id,amount_nano,wallet_address,created FROM mgr_withdrawals WHERE status='pending' ORDER BY created"); q.setReadBigInts(true); return q.all().map(w => ({...w, amount: formatMgrUnits(w.amount_nano)})); })()
+            ? (() => { const q = db.prepare("SELECT id,player_id,amount_nano,wallet_address,created FROM mgr_withdrawals WHERE status='pending' ORDER BY created"); q.setReadBigInts(true); return q.all().map(w => ({...w, player_id: Number(w.player_id), created: Number(w.created), amount: formatMgrUnits(w.amount_nano)})); })()
             : db.prepare("SELECT id,player_id,amount,wallet_address,created FROM mgr_withdrawals WHERE status='pending' ORDER BY created").all();
           return json(res, 200, { wallets, withdrawals });
         }
