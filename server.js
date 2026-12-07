@@ -2906,22 +2906,24 @@ export function createServer(db = openDb(), game = createGame(db)) {
         }
         if (r === "ton/convertir") { game.convertirMgr(id, name, body); return json(res, 200, mgrSummary(db, id)); }
         if (r === "ton/retirar") {
-          const amount = Number(body.amount);
-          const x = amount * 1e4;
-          if (!Number.isFinite(amount) || amount <= 0 || Math.abs(x - Math.round(x)) > 1e-6) throw badReq("Ingresá una cantidad válida (hasta 4 decimales)");
-          const cant = Math.round(x) / 1e4;
+          requireMgrNanoSchema(db);
+          let amountNano;
+          try { amountNano = parseMgrUnits(String(body.amount)); }
+          catch { throw badReq("Ingresá una cantidad válida de hasta 9 decimales"); }
+          if (amountNano <= 0n) throw badReq("El retiro debe ser mayor que cero");
           const wallet = db.prepare("SELECT address,status FROM mgr_wallets WHERE player_id=?").get(id);
           if (!wallet || wallet.status !== "approved") throw badReq("Primero tenés que registrar tu wallet y esperar su aprobación manual");
           const requestId = `mgr_${crypto.randomUUID()}`;
+          const timestamp = Date.now();
           db.exec("BEGIN IMMEDIATE");
           try {
-            const p = db.prepare("SELECT mgr_balance FROM players WHERE id=?").get(id);
-            if (!p || p.mgr_balance + 1e-9 < cant) throw badReq("Saldo MGR insuficiente");
-            db.prepare("UPDATE players SET mgr_balance=MAX(0,mgr_balance-?) WHERE id=?").run(cant, id);
-            db.prepare("INSERT INTO mgr_withdrawals(id,player_id,amount,wallet_address,status,created,updated) VALUES(?,?,?,?,'pending',?,?)").run(requestId, id, cant, wallet.address, Date.now(), Date.now());
-            db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_request',?,?,?)").run(id, -cant, requestId, Date.now());
+            const balance = getPlayerMgrNano(db, id);
+            if (balance === null || balance < amountNano) throw badReq("Saldo MGR insuficiente");
+            adjustPlayerMgrNano(db, id, -amountNano);
+            insertMgrWithdrawalNano(db, { id: requestId, playerId: id, amount: amountNano, walletAddress: wallet.address, created: timestamp });
+            appendMgrLedgerNano(db, { playerId: id, kind: "withdrawal_request", delta: -amountNano, reference: requestId, created: timestamp });
             db.exec("COMMIT");
-          } catch (e) { db.exec("ROLLBACK"); throw e; }
+          } catch (e) { try { db.exec("ROLLBACK"); } catch {} throw e; }
           return json(res, 200, mgrSummary(db, id));
         }
         if (r === "sembrar") return json(res, 200, game.sembrar(id, name, body));
@@ -3337,7 +3339,10 @@ export function createServer(db = openDb(), game = createGame(db)) {
         // Consultar wallets y retiros pendientes
         if (req.method === "GET" && url.pathname === "/admin/mgr/pendientes") {
           const wallets = db.prepare("SELECT player_id,address,network,updated FROM mgr_wallets WHERE status='pending' ORDER BY updated").all();
-          const withdrawals = db.prepare("SELECT id,player_id,amount,wallet_address,created FROM mgr_withdrawals WHERE status='pending' ORDER BY created").all();
+          const nanoReady = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
+          const withdrawals = nanoReady
+            ? (() => { const q = db.prepare("SELECT id,player_id,amount_nano,wallet_address,created FROM mgr_withdrawals WHERE status='pending' ORDER BY created"); q.setReadBigInts(true); return q.all().map(w => ({...w, amount: formatMgrUnits(w.amount_nano)})); })()
+            : db.prepare("SELECT id,player_id,amount,wallet_address,created FROM mgr_withdrawals WHERE status='pending' ORDER BY created").all();
           return json(res, 200, { wallets, withdrawals });
         }
         // Aprobar / rechazar una wallet (verificá su titularidad por fuera antes)
@@ -3354,6 +3359,8 @@ export function createServer(db = openDb(), game = createGame(db)) {
           const rid = decodeURIComponent(url.pathname.slice("/admin/mgr/".length));
           const row = db.prepare("SELECT * FROM mgr_withdrawals WHERE id=?").get(rid);
           if (!row || row.status !== "pending") return json(res, 404, { error: "Solicitud pendiente no encontrada" });
+          const nanoReady = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
+          if (nanoReady) row.amount = formatMgrUnits(getWithdrawalMgrNano(db, rid));
           if (body.status === "paid") {
             const verification = await verifyWithdrawalBeforeMarkPaid({
               row, txHash: body.txHash, verifier: verifyMGRTestnetWithdrawal,
@@ -3374,8 +3381,14 @@ export function createServer(db = openDb(), game = createGame(db)) {
             try {
               const changed = db.prepare("UPDATE mgr_withdrawals SET status='rejected',updated=? WHERE id=? AND status='pending'").run(Date.now(), rid).changes;
               if (changed) {
-                db.prepare("UPDATE players SET mgr_balance=mgr_balance+? WHERE id=?").run(row.amount, row.player_id);
-                db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_refund',?,?,?)").run(row.player_id, row.amount, `refund_${rid}`, Date.now());
+                if (nanoReady) {
+                  const amountNano = getWithdrawalMgrNano(db, rid);
+                  adjustPlayerMgrNano(db, row.player_id, amountNano);
+                  appendMgrLedgerNano(db, { playerId: row.player_id, kind: "withdrawal_refund", delta: amountNano, reference: `refund_${rid}`, created: Date.now() });
+                } else {
+                  db.prepare("UPDATE players SET mgr_balance=mgr_balance+? WHERE id=?").run(row.amount, row.player_id);
+                  db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_refund',?,?,?)").run(row.player_id, row.amount, `refund_${rid}`, Date.now());
+                }
               }
               db.exec("COMMIT");
             } catch (e) { db.exec("ROLLBACK"); throw e; }
