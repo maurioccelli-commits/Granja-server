@@ -232,6 +232,15 @@ h2{font-family:var(--display);font-weight:600;font-size:14px;letter-spacing:.6px
 .shop-nav{position:sticky;top:0;z-index:7;background:linear-gradient(180deg,#123a1fee,#123a1fcc);backdrop-filter:blur(8px);border:1px solid #ffffff1c;border-radius:14px;box-shadow:0 4px 12px #0004}
 .decor-shop-item{margin-top:8px}
 .decor-shop-item .decor-photo-thumb{width:46px;height:46px;object-fit:cover;object-position:50% 37%;border-radius:11px;box-shadow:0 2px 5px #0005}
+/* Carrusel horizontal de adornos para las mini parcelas */
+.decor-choice-list{display:flex;gap:8px;overflow-x:auto;padding:3px 2px 9px;scroll-snap-type:x proximity;overscroll-behavior-x:contain;scrollbar-width:none}
+.decor-choice-list::-webkit-scrollbar{display:none}
+.decor-choice{flex:0 0 96px;width:96px;min-height:112px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;white-space:normal}
+.decor-choice .e{width:58px;height:58px;display:grid;place-items:center;font-size:34px;line-height:1}
+.decor-choice .e img{width:58px;height:58px;display:block;object-fit:cover;object-position:50% 38%;border-radius:11px;box-shadow:0 2px 5px #0005}
+.decor-choice .n{font-size:11px;font-weight:700;line-height:1.2;white-space:normal;overflow-wrap:anywhere}
+.decor-choice.sel{border-color:var(--gold);background:#2f5c37}
+.decor-choice:disabled{opacity:.75}
 /* Tienda compacta: selector de semilla y tabla plegable */
 .seed-picker{margin:8px 0;padding:12px}
 .seed-picker label{display:block;font-family:var(--display);font-weight:700;margin-bottom:7px}
@@ -2458,10 +2467,14 @@ function renderModuleDecorations(moduleGrid, moduleIndex) {
 function abrirDecorSlot(slot) {
   const current = (S.decor?.placed || []).find(x => x.slot === slot);
   const owned = S.decor?.owned || [], defs = (S.decor?.defs || []).filter(d => owned.includes(d.id));
+  const photoIds = new Set(["girasoles","margaritas","helechos","magnolias","orquideas","lavandas","petunias","buganvillas","begonias","gardenias","iris","rosas","tulipanes","peonias","hortensias","hibiscos","camelias","jazmines","geranios","zinnias","dalias","crisantemos","claveles","lirios","gladiolos","bocasdragon","dedaleras","delfinios","lupinos","equinaceas","rudbeckias","coreopsis","verbenas","salvias","romero","menta","hostas","gramineas","bambu","boj"]);
   const d = document.createElement("div"); d.id = "sheet";
-  d.innerHTML = `<div class="in"><h3>🌿 Decorar el camino</h3><p>Elegí un adorno que ya hayas comprado. Las decoraciones son solo visuales y no modifican tus cultivos.</p>
+  d.innerHTML = `<div class="in"><h3>🌿 Decorar el camino</h3><p>Deslizá para elegir uno de tus adornos. Las decoraciones son solo visuales y no modifican tus cultivos.</p>
     ${current ? '<button class="btn off" id="decorRemove">Retirar adorno</button>' : ""}
-    <div class="decor-choice-list">${defs.map(x => `<button class="btn ghost decor-choice" data-id="${x.id}" ${current?.id === x.id ? "disabled" : ""}>${x.icon} ${x.name}</button>`).join("")}</div>
+    <div class="decor-choice-list">${defs.map(x => {
+      const photo = photoIds.has(x.id) ? `<img src="/assets/decor/${x.id}.jpg" alt="" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>${x.icon}</span>` : x.icon;
+      return `<button class="crop decor-choice ${current?.id === x.id ? "sel" : ""}" data-id="${x.id}" aria-label="${x.name}" ${current?.id === x.id ? "disabled" : ""}><div class="e">${photo}</div><div class="n">${x.name}</div><div class="i">${current?.id === x.id ? "Colocado" : "Elegir"}</div></button>`;
+    }).join("")}</div>
     ${defs.length ? "" : '<p>Todavía no tenés adornos. Podés comprarlos en la sección Extras.</p>'}
     <button class="btn ghost" id="sheetNo" style="margin-top:12px">Cerrar</button></div>`;
   d.onclick = e => { if (e.target === d) d.remove(); }; document.body.appendChild(d);
