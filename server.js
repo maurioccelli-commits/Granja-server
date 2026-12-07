@@ -176,15 +176,25 @@ export const WEATHER = [
   { k: "viento", icon: "🌬️", name: "Ventoso", w: 12, desc: "Los cultivos crecen 10 % más rápido.", grow: 1.1 },
   { k: "arcoiris", icon: "🌈", name: "Arcoíris", w: 8, desc: "+5 % de chance de producción doble.", dbl: 0.05 },
 ];
-// Adornos exclusivos: solo se compran con Stars
+// Catálogo botánico: adornos vivos y propios de una huerta, comprados con Stars.
 export const DECOR = [
   { id: "girasoles", name: "Girasoles", icon: "🌻", stars: 25 },
+  { id: "margaritas", name: "Margaritas", icon: "🌼", stars: 35 },
+  { id: "helechos", name: "Helechos", icon: "🌿", stars: 45 },
+  { id: "magnolias", name: "Magnolias", icon: "🤍", stars: 70 },
+  { id: "orquideas", name: "Orquídeas", icon: "🪷", stars: 90 },
+  { id: "lavandas", name: "Lavandas", icon: "🪻", stars: 110 },
+];
+// Elementos antiguos: solo se conservan para que quienes ya los compraron puedan retirarlos o recolocarlos.
+// No aparecen en la tienda ni se pueden comprar nuevamente.
+const LEGACY_DECOR = [
   { id: "farol", name: "Farol", icon: "🏮", stars: 40 },
   { id: "espantapajaros", name: "Espantapájaros", icon: "🧑‍🌾", stars: 60 },
   { id: "fuente", name: "Fuente", icon: "⛲", stars: 90 },
   { id: "cabana", name: "Cabaña", icon: "🏡", stars: 150 },
   { id: "arcoiris", name: "Arcoíris dorado", icon: "🌈", stars: 250 },
 ];
+const ALL_DECOR = [...DECOR, ...LEGACY_DECOR];
 // Pack de bienvenida: una sola compra por jugador
 export const WELCOME = { stars: 50, harv: 3000, aguas: 10, remedios: 3, parcelas: 1, crop: 1, qty: 5 };
 export const ANIMALS = [
@@ -716,7 +726,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     achievements: ACHIEVEMENTS.map((a) => { const pr = Math.min(a.goal, achProg(p, a.k)); return { id: a.id, icon: a.icon, name: a.name, desc: a.desc, goal: a.goal, prog: pr, done: pr >= a.goal, claimed: (p.extra.lg || []).includes(a.id), r: a.r }; }),
     milestones: STREAK_MILESTONES.map((m) => ({ d: m.d, r: m.r, ok: (p.extra.st || 0) >= m.d, claimed: (p.extra.sm || []).includes(m.d) })),
     weather: climaView(),
-    decor: { defs: DECOR, owned: p.extra.dc || [], placed: p.extra.dp || [] },
+    decor: { defs: DECOR, legacy: LEGACY_DECOR, owned: p.extra.dc || [], placed: p.extra.dp || [] },
     welcome: { available: !p.extra.wp, stars: WELCOME.stars, r: { harv: WELCOME.harv, aguas: WELCOME.aguas, remedios: WELCOME.remedios, parcelas: WELCOME.parcelas, qty: WELCOME.qty, crop: WELCOME.crop } },
     coop: coopView(p), prizeM: premioMes(p), badge: badgeDe(p.extra),
   });
@@ -1509,7 +1519,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     acreditarAdorno: (id, chargeId, stars, did) => { const d = DECOR.find((x) => x.id === did); if (!d || stars !== d.stars) return false; return pagoUnico(id, chargeId, stars, (p) => { const dc = p.extra.dc || (p.extra.dc = []); if (dc.includes(did)) return false; dc.push(did); }); },
     colocarAdorno: (id, name, { slot, did }) => act(id, name, (p) => {
       if (!Number.isInteger(slot) || slot < 0 || slot >= 50) fail("Espacio decorativo inválido");
-      if (!DECOR.some((d) => d.id === did) || !(p.extra.dc || []).includes(did)) fail("Todavía no tenés ese adorno");
+      if (!ALL_DECOR.some((d) => d.id === did) || !(p.extra.dc || []).includes(did)) fail("Todavía no tenés ese adorno");
       const placed = p.extra.dp || (p.extra.dp = []);
       if (placed.some((x) => x.id === did && x.slot !== slot)) fail("Ese adorno ya está colocado en otro camino");
       const at = placed.findIndex((x) => x.slot === slot); if (at >= 0) placed.splice(at, 1);
