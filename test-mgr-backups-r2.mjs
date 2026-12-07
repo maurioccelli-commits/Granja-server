@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { createIncrementalBackup } from "./mgr-backups.js";
-import { r2Configuration, buildR2CanonicalRequest, syncIncrementalBackupToR2, syncAllIncrementalBackupsToR2, hydrateIncrementalBackupFromR2, cacheRemoteIncrementalBackupManifests, listRemoteIncrementalBackupIds } from "./mgr-backups-r2.js";
+import { r2Configuration, buildR2CanonicalRequest, syncIncrementalBackupToR2, syncAllIncrementalBackupsToR2, hydrateIncrementalBackupFromR2, cacheRemoteIncrementalBackupManifests, listRemoteIncrementalBackupIds, applyRemoteIncrementalBackupRetention } from "./mgr-backups-r2.js";
 import { runR2RecoveryCheck, getR2RecoveryStatus, recordR2SyncStatus, getR2SyncStatus } from "./mgr-backup-recovery.js";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "mgr-r2-test-"));
@@ -45,11 +45,16 @@ try {
     const key = parsed.pathname.split("/").slice(2).join("/");
     calls.push({ method: options.method, key, authorization: options.headers.authorization });
     if (options.method === "GET" && parsed.searchParams.get("list-type") === "2") {
-      const keys = [...objects.keys()].filter(k => k.startsWith("manifests/")).map(k => "<Key>" + k + "</Key>").join("");
+      const prefix = parsed.searchParams.get("prefix") || "";
+      const keys = [...objects.keys()].filter(k => k.startsWith(prefix)).map(k => "<Key>" + k + "</Key>").join("");
       return new Response("<ListBucketResult>" + keys + "<IsTruncated>false</IsTruncated></ListBucketResult>", { status: 200 });
     }
     if (options.method === "HEAD") {
       return objects.has(key) ? new Response(null, { status: 200, headers: metadata.get(key) }) : new Response(null, { status: 404 });
+    }
+    if (options.method === "DELETE") {
+      objects.delete(key); metadata.delete(key);
+      return new Response(null, { status: 204 });
     }
     if (options.method === "PUT") {
       objects.set(key, Buffer.from(options.body));
@@ -118,7 +123,7 @@ try {
   const sharedChunk = oldRemote.chunks[0];
   oldRemote.createdAt = new Date(Date.now() - 31 * 86400000).toISOString();
   recentRemote.createdAt = new Date().toISOString();
-  if (!recentRemote.chunks.some(chunk => chunk.hash === sharedChunk.hash)) recentRemote.chunks.push(sharedChunk);
+  if (!recentRemote.chunks.some(chunk => chunk.hash === sharedChunk.hash)) { recentRemote.chunks.push(sharedChunk); recentRemote.size += sharedChunk.size; }
   objects.set("manifests/" + backup.id + ".json", Buffer.from(JSON.stringify(oldRemote)));
   objects.set("manifests/" + second.id + ".json", Buffer.from(JSON.stringify(recentRemote)));
   const retention = await planRemoteIncrementalBackupRetention(env, { retentionDays: 30, maxBackups: 1, now: Date.now() });
@@ -195,7 +200,16 @@ try {
   } finally {
     globalThis.fetch = backupFetch;
   }
-  console.log("OK: firma SigV4, sincronización, catálogo remoto y recuperación completa tras pérdida del volumen local");
+  // La limpieza real elimina manifiestos vencidos y bloques huérfanos, pero conserva
+  // cualquier bloque compartido por una copia retenida.
+  const retainedChunkHash = JSON.parse(objects.get("manifests/" + second.id + ".json").toString("utf8")).chunks[0].hash;
+  const retentionResult = await applyRemoteIncrementalBackupRetention(env, { retentionDays: 30, maxBackups: 1, now: Date.now() });
+  assert.equal(retentionResult.removedManifests, 1);
+  assert.equal(objects.has("manifests/" + backup.id + ".json"), false);
+  assert.equal(objects.has("manifests/" + second.id + ".json"), true);
+  assert.equal(objects.has("objects/" + retainedChunkHash.slice(0, 2) + "/" + retainedChunkHash), true);
+  assert.equal(retentionResult.deletionPerformed, true);
+  console.log("OK: firma SigV4, sincronización, catálogo remoto, recuperación y retención R2 segura");
 } finally {
   globalThis.fetch = originalFetch;
   db.close();
