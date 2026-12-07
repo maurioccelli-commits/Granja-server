@@ -14,6 +14,7 @@ permissions:
 jobs:
   import:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,7 +22,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Download and optimize Commons originals
+      - name: Find, verify, download and optimize remaining 29 photos
         run: |
           python -m pip install --quiet pillow requests
           python - <<'PY'
@@ -29,62 +30,86 @@ jobs:
           from urllib.parse import quote, quote_plus
           from PIL import Image
           from io import BytesIO
-          import requests, time
+          import requests, time, html, re
 
           items = [
-            ("petunias", "Petunia Flower.jpg", "CuriousSparrow", "CC BY 4.0", "https://commons.wikimedia.org/wiki/File:Petunia_Flower.jpg"),
-            ("buganvillas", "The Bougainvillea.jpg", "DheerWiki", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:The_Bougainvillea.jpg"),
-            ("begonias", "Flor de begônia.jpg", "GoncalvesMarcio", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Flor_de_beg%C3%B4nia.jpg"),
-            ("gardenias", "Gardenia flower.jpg", "Ayman Babelly", "CC BY 4.0 (confirmada en ficha)", "https://commons.wikimedia.org/wiki/File:Gardenia_flower.jpg"),
-            ("iris", "An iris flower.jpg", "Sanjib Chaudhary", "CC BY 2.5 (confirmada en ficha)", "https://commons.wikimedia.org/wiki/File:An_iris_flower.jpg"),
+            ("rosas","rose flower","Rosas"),("tulipanes","tulip flower","Tulipanes"),
+            ("peonias","peony flower","Peonías"),("hortensias","hydrangea flower","Hortensias"),
+            ("hibiscos","hibiscus flower","Hibiscos"),("camelias","camellia flower","Camelias"),
+            ("jazmines","jasmine flower","Jazmines"),("geranios","geranium flower","Geranios"),
+            ("zinnias","zinnia flower","Zinnias"),("dalias","dahlia flower","Dalias"),
+            ("crisantemos","chrysanthemum flower","Crisantemos"),("claveles","carnation flower","Claveles"),
+            ("lirios","lily flower","Lirios"),("gladiolos","gladiolus flower","Gladiolos"),
+            ("bocasdragon","snapdragon flower","Bocas de dragón"),("dedaleras","foxglove flower","Dedaleras"),
+            ("delfinios","delphinium flower","Delfinios"),("lupinos","lupine flower","Lupinos"),
+            ("equinaceas","echinacea flower","Equináceas"),("rudbeckias","rudbeckia flower","Rudbeckias"),
+            ("coreopsis","coreopsis flower","Coreopsis"),("verbenas","verbena flower","Verbenas"),
+            ("salvias","salvia flower","Salvias"),("romero","rosemary plant","Romero"),
+            ("menta","mint plant","Menta"),("hostas","hosta plant","Hostas"),
+            ("gramineas","ornamental grass plant","Gramíneas ornamentales"),
+            ("bambu","bamboo plant","Bambú"),("boj","boxwood shrub","Boj")
           ]
-          out = Path("public/assets/decor")
-          out.mkdir(parents=True, exist_ok=True)
-          session = requests.Session()
-          session.headers.update({"User-Agent":"MiniGranja/1.0 (botanical asset import; contact via repository)"})
-          credits = ["# Créditos de fotografías botánicas", "", "Copias locales obtenidas de Wikimedia Commons. Se conservan autoría y licencia."]
-          def get(url):
-            last = None
-            for attempt in range(6):
+          allowed = {"CC0","CC BY 1.0","CC BY 2.0","CC BY 2.5","CC BY 3.0","CC BY 4.0",
+                     "CC BY-SA 1.0","CC BY-SA 2.0","CC BY-SA 2.5","CC BY-SA 3.0","CC BY-SA 4.0",
+                     "Public domain","PD"}
+          session=requests.Session()
+          session.headers.update({"User-Agent":"MiniGranja/1.0 botanical local asset import"})
+          out=Path("public/assets/decor"); out.mkdir(parents=True,exist_ok=True)
+          credits=["# Créditos de fotografías botánicas","","Imágenes alojadas localmente. Se conservan autoría, licencia y enlace a la ficha original de Commons."]
+          for slug,query,display in items:
+            if (out/f"{slug}.jpg").exists():
+              print(f"SKIP existente {slug}",flush=True); continue
+            api="https://commons.wikimedia.org/w/api.php"
+            params={"action":"query","format":"json","generator":"search","gsrsearch":f'filetype:bitmap "{query}"',
+                    "gsrnamespace":6,"gsrlimit":15,"prop":"imageinfo","iiprop":"url|size|extmetadata"}
+            last=None; chosen=None
+            for attempt in range(7):
               try:
-                r = session.get(url, timeout=90, allow_redirects=True)
-                if r.status_code == 429 or r.status_code >= 500:
-                  last = RuntimeError(f"HTTP {r.status_code}")
-                  time.sleep(12 * (attempt + 1))
-                  continue
-                r.raise_for_status()
-                return r
+                r=session.get(api,params=params,timeout=90)
+                if r.status_code==429 or r.status_code>=500:
+                  time.sleep(10*(attempt+1)); continue
+                r.raise_for_status(); data=r.json()
+                pages=data.get("query",{}).get("pages",{})
+                candidates=sorted(pages.values(),key=lambda p: (query.split()[0].lower() not in p.get("title","").lower(),p.get("title","")))
+                for p in candidates:
+                  ii=p.get("imageinfo",[{}])[0]; meta=ii.get("extmetadata",{})
+                  lic=html.unescape(meta.get("LicenseShortName",{}).get("value","")).strip()
+                  if lic not in allowed: continue
+                  if int(ii.get("width",0))<600 or int(ii.get("height",0))<600: continue
+                  if not ii.get("url"): continue
+                  chosen=(p,ii,lic,meta); break
+                if chosen: break
+                last=f"no candidate with approved license and 600px+ for {query}"
+              except Exception as e: last=str(e)
+              time.sleep(8*(attempt+1))
+            if not chosen: raise RuntimeError(f"No se encontró imagen reutilizable para {display}: {last}")
+            p,ii,lic,meta=chosen
+            original=ii["url"]
+            response=None
+            for attempt in range(7):
+              try:
+                rr=session.get(original,timeout=120)
+                if rr.status_code==429 or rr.status_code>=500:
+                  time.sleep(12*(attempt+1)); continue
+                rr.raise_for_status()
+                Image.open(BytesIO(rr.content)).verify()
+                response=rr; break
               except Exception as e:
-                last = e
-                time.sleep(8 * (attempt + 1))
-            raise RuntimeError(f"No se pudo descargar {url}: {last}")
-          for index, (slug, filename, author, license_name, page) in enumerate(items):
-            title = "File:" + filename
-            api = "https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo&iiprop=url|extmetadata&titles=" + quote(title, safe="")
-            data = get(api).json()
-            pages = data["query"]["pages"]
-            entry = next(iter(pages.values()))
-            info = entry["imageinfo"][0]
-            original = info["url"]
-            metadata = info.get("extmetadata", {})
-            # Read the actual license metadata; do not publish if it is not reusable.
-            actual_license = metadata.get("LicenseShortName", {}).get("value", license_name)
-            actual_author = metadata.get("Artist", {}).get("value", author)
-            try:
-              response = get(original)
-            except Exception:
-              proxy = "https://wsrv.nl/?url=" + quote_plus(original) + "&output=jpg"
-              response = get(proxy)
-            image = Image.open(BytesIO(response.content)).convert("RGB")
-            if min(image.size) < 600:
-              raise RuntimeError(f"Resolución insuficiente: {filename} -> {image.size}")
-            image.thumbnail((1600, 1600), Image.Resampling.LANCZOS)
-            target = out / f"{slug}.jpg"
-            image.save(target, "JPEG", quality=88, optimize=True, progressive=True)
-            credits += ["", f"## {slug}", f"- Archivo original: {filename}", f"- Autor: {actual_author}", f"- Licencia: {actual_license}", f"- Fuente: {page}", f"- Copia local: public/assets/decor/{slug}.jpg"]
-            print(f"OK {slug}: {image.width}x{image.height}, {target.stat().st_size} bytes, {actual_license}", flush=True)
-            time.sleep(12)
-          (out / "ATTRIBUTION.md").write_text("\n".join(credits) + "\n", encoding="utf-8")
+                last=str(e); time.sleep(10*(attempt+1))
+            if response is None:
+              proxy="https://wsrv.nl/?url="+quote_plus(original)+"&output=jpg"
+              response=session.get(proxy,timeout=120); response.raise_for_status()
+            image=Image.open(BytesIO(response.content)).convert("RGB")
+            if min(image.size)<600: raise RuntimeError(f"Resolución baja para {display}: {image.size}")
+            image.thumbnail((1600,1600),Image.Resampling.LANCZOS)
+            target=out/f"{slug}.jpg"; image.save(target,"JPEG",quality=88,optimize=True,progressive=True)
+            author=html.unescape(meta.get("Artist",{}).get("value","Autor no indicado"))
+            author=re.sub("<[^>]+>","",author).strip()
+            source="https://commons.wikimedia.org/wiki/"+quote(p["title"].replace(" ","_"),safe=":_()")
+            credits += ["",f"## {display}",f"- Archivo: {p['title']}",f"- Autor: {author}",f"- Licencia: {lic}",f"- Fuente: {source}",f"- Copia local: public/assets/decor/{slug}.jpg"]
+            print(f"OK {slug}: {image.width}x{image.height}; {lic}; {target.stat().st_size} bytes",flush=True)
+            time.sleep(4)
+          (out/"ATTRIBUTION.md").write_text("\n".join(credits)+"\n",encoding="utf-8")
           PY
       - name: Commit local image assets
         run: |
@@ -92,5 +117,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add public/assets/decor/
           git diff --cached --quiet && exit 0
-          git commit -m "Import locally hosted botanical photos (testnet)"
+          git commit -m "Import remaining local botanical decoration photos (testnet)"
           git push origin HEAD:mgr-testnet-integrated
