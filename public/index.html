@@ -1414,6 +1414,18 @@ function renderCrops(boxId, selected, onPick, info) {
     b.innerHTML = `<div class="e">${ART(i, 3, false)}</div><div class="n">${c.name}</div><div class="i">${info(c)}</div>`;
   });
 }
+/* ---- efectos de eventos (el servidor manda S.mods) ---- */
+const MD = () => S.mods || { rew: 1, grow: 1, dbl: 0, wdisc: 0, sdisc: 0, rdisc: 0, ani: 1, vid: 1 };
+const rw = (c) => Math.round(c.reward * MD().rew);
+// muestra el valor original tachado cuando un evento o el clima lo cambia (para evitar confusiones)
+const was = (base, cur, f = num) => (base !== cur ? `<s style="opacity:.65">${f(base)}</s> ${f(cur)}` : f(cur));
+const hrs = (c) => Math.round(c.hours / MD().grow * 10) / 10, hrsT = (c) => `${was(c.hours, hrs(c), (x) => x)} h${MD().grow > 1 ? " ⚡" : ""}`;
+const pago = (c, p) => Math.round(c.reward * (p.x ? 2 : 1) * MD().rew);
+const sCost = (c, q) => Math.ceil(c.price * q * (1 - MD().sdisc) - 1e-9);
+const rp = (n = 1) => Math.ceil(S.rules.remedy.harv * n * (1 - MD().rdisc) - 1e-9);
+const wp = (h, n = 1) => Math.ceil(S.rules.water[h].harv * n * (1 - MD().wdisc) - 1e-9);
+
+
 function renderFarm() {
   const a = S.ads, now = Date.now() + offset;
   { const mx = S.plots.length >= S.rules.maxPlots; $("bPlot2").textContent = mx ? "Máximo" : `＋ Parcela · ${num(S.rules.plotBaseCost * S.plots.length)} 🌾`; $("bPlot2").classList.toggle("off", mx); }
@@ -1677,17 +1689,6 @@ async function comprarSemilla(crop, qty) {
   if (ok) toast(`+${qty} semilla${qty === 1 ? "" : "s"} de ${c.name} ${EMOJI[crop]}`);
   return !!ok;
 }
-
-/* ---- efectos de eventos (el servidor manda S.mods) ---- */
-const MD = () => S.mods || { rew: 1, grow: 1, dbl: 0, wdisc: 0, sdisc: 0, rdisc: 0, ani: 1, vid: 1 };
-const rw = (c) => Math.round(c.reward * MD().rew);
-// muestra el valor original tachado cuando un evento o el clima lo cambia (para evitar confusiones)
-const was = (base, cur, f = num) => (base !== cur ? `<s style="opacity:.65">${f(base)}</s> ${f(cur)}` : f(cur));
-const hrs = (c) => Math.round(c.hours / MD().grow * 10) / 10, hrsT = (c) => `${was(c.hours, hrs(c), (x) => x)} h${MD().grow > 1 ? " ⚡" : ""}`;
-const pago = (c, p) => Math.round(c.reward * (p.x ? 2 : 1) * MD().rew);
-const sCost = (c, q) => Math.ceil(c.price * q * (1 - MD().sdisc) - 1e-9);
-const rp = (n = 1) => Math.ceil(S.rules.remedy.harv * n * (1 - MD().rdisc) - 1e-9);
-const wp = (h, n = 1) => Math.ceil(S.rules.water[h].harv * n * (1 - MD().wdisc) - 1e-9);
 
 /* ---- riego ---- */
 const plotGrow = (i, nowMs) => { const p = S.plots[i]; if (p.en || p.dead) return 0; let g = Math.max(0, Math.min(nowMs, S.water[i]) - S.now); if (p.sk) g = Math.min(g, Math.max(0, p.rem - p.sk)); return g; };
