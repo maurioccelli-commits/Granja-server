@@ -149,6 +149,39 @@ try {
   assert.ok(Math.abs(mixedExtra.earnedProv[0].eligible - mixedExtra.earnedProv[0].excluded) < 1e-8,
     "equal eligible/excluded capital yields equal provenance shares");
 
+  // Plantar y cosechar no cambian la procedencia: la semilla excluida se consume primero y la cosecha no genera semillas.
+  game.estado(7120, "Siembra");
+  game.adminDar(7120, { crop: 0, qty: 2, nota: "excluded planting stock" });
+  game.sembrar(7120, "Siembra", { plot: 0, crop: 0 });
+  game.sembrar(7120, "Siembra", { plot: 1, crop: 0 });
+  const planted = JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(7120).extra);
+  assert.equal(planted.seedProv[0].excluded, 0, "plantar consume primero las semillas excluidas");
+  assert.equal(planted.seedProv[0].eligible, RULES.startSeeds);
+  now += 48 * 60 * 60 * 1000;
+  const seedsBeforeHarvest = JSON.parse(db.prepare("SELECT seeds FROM players WHERE id=?").get(7120).seeds)[0];
+  game.cosechar(7120, "Siembra", { plot: 0 });
+  assert.equal(JSON.parse(db.prepare("SELECT seeds FROM players WHERE id=?").get(7120).seeds)[0], seedsBeforeHarvest, "cosechar no crea semillas");
+  convert(7120, RULES.startSeeds);
+  assert.throws(() => convert(7120, 1), /No tenés|gratuitas elegibles/);
+
+  // Un ajuste administrativo negativo consume primero las semillas excluidas.
+  game.estado(7121, "Ajuste negativo");
+  game.adminDar(7121, { crop: 0, qty: 3, nota: "excluded stock" });
+  game.adminDar(7121, { crop: 0, qty: -2, nota: "negative adjustment" });
+  const adjusted = JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(7121).extra);
+  assert.equal(adjusted.seedProv[0].excluded, 1);
+  assert.equal(adjusted.seedProv[0].eligible, RULES.startSeeds);
+
+  // Migración desde el modelo anterior de bloqueos: lo bloqueado queda excluido, nada se vuelve elegible por defecto.
+  game.estado(7122, "Bloqueos antiguos");
+  db.prepare("UPDATE players SET seeds=?,extra=? WHERE id=?").run(JSON.stringify([10, ...Array(24).fill(0)]), JSON.stringify({ mgrLocked: [7, ...Array(24).fill(0)] }), 7122);
+  game.estado(7122);
+  convert(7122, 3);
+  assert.throws(() => convert(7122, 1), /gratuitas elegibles/i);
+  const migrated = JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(7122).extra);
+  assert.equal(migrated.mgrLocked, undefined);
+  assert.equal(migrated.seedProv[0].excluded, 7);
+
   console.log("Game provenance integration: initial grants, admin gifts, shop, Stars and marketplace transfer/payment: OK");
 } finally {
   db.close();
