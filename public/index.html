@@ -479,11 +479,6 @@ body[data-theme="nieve"] #scene .windmill path:first-child{fill:#e8edf0}
 .decor-layer .decor-item:nth-child(2n){animation-delay:-1.6s}
 .decor-layer .decor-item:nth-child(3n){animation-delay:-2.8s}
 .decor-layer .decor-girasoles{left:2%;bottom:0}
-.decor-layer .decor-farol{right:3%;bottom:3px}
-.decor-layer .decor-espantapajaros{left:42%;bottom:0}
-.decor-layer .decor-fuente{right:22%;bottom:0}
-.decor-layer .decor-cabana{left:12%;bottom:0}
-.decor-layer .decor-arcoiris{right:4%;top:0;font-size:46px}
 @keyframes decorFloat{0%,100%{translate:0 0}50%{translate:0 -4px}}
 .farm-scene .grid{position:relative;z-index:1;margin-top:8px}
 .farm-scene .decor-layer:empty+.grid{margin-top:0}
@@ -2394,7 +2389,7 @@ function decorPlantArt(id) {
   else if (id === "magnolias") art = stem + leaves + flower(50,24,15,"#fff5e8","#d6a65e") + flower(35,42,9,"#f7e7dc","#d6a65e");
   else if (id === "orquideas") art = '<path d="M50 70 Q48 45 52 13" stroke="#315d32" stroke-width="3" fill="none"/>' + '<path d="M49 57 Q25 52 23 42 Q43 40 50 52 M51 48 Q73 43 77 33 Q57 34 51 44" fill="#477b3d" stroke="#315d32" stroke-width="1.5"/>' + flower(51,17,10,"#c58acb","#f4d36d") + flower(38,31,8,"#d49bd4","#f4d36d") + flower(62,37,8,"#bd82c6","#f4d36d");
   else if (id === "lavandas") art = '<path d="M50 70 Q48 45 50 13 M43 70 Q39 48 35 27 M57 70 Q61 48 66 29" stroke="#315d32" stroke-width="2.5" fill="none"/>' + '<path d="M49 58 Q34 52 30 44 Q43 45 50 54 M52 55 Q66 48 70 40 Q58 43 51 51" fill="#477b3d" stroke="#315d32"/>' + Array.from({length:12},(_,i)=>`<ellipse cx="${50+(i%3-1)*5}" cy="${15+Math.floor(i/3)*8}" rx="3.2" ry="5" fill="#8963ad" transform="rotate(${(i%3-1)*18} ${50+(i%3-1)*5} ${15+Math.floor(i/3)*8})"/>`).join("");
-  else return `<svg ${common}><text x="50" y="48" text-anchor="middle" font-size="34">${id === "farol" ? "🏮" : id === "fuente" ? "⛲" : id === "cabana" ? "🏡" : id === "arcoiris" ? "🌈" : "🌱"}</text></svg>`;
+  else return `<svg ${common}><text x="50" y="48" text-anchor="middle" font-size="34">🌱</text></svg>`;
   return `<svg ${common}>${art}</svg>`;
 }
 function decorSideButton(slot) {
@@ -2451,7 +2446,7 @@ function renderModuleDecorations(moduleGrid, moduleIndex) {
 }
 function abrirDecorSlot(slot) {
   const current = (S.decor?.placed || []).find(x => x.slot === slot);
-  const owned = S.decor?.owned || [], defs = [...(S.decor?.defs || []), ...(S.decor?.legacy || [])].filter(d => owned.includes(d.id));
+  const owned = S.decor?.owned || [], defs = (S.decor?.defs || []).filter(d => owned.includes(d.id));
   const d = document.createElement("div"); d.id = "sheet";
   d.innerHTML = `<div class="in"><h3>🌿 Decorar el camino</h3><p>Elegí un adorno que ya hayas comprado. Las decoraciones son solo visuales y no modifican tus cultivos.</p>
     ${current ? '<button class="btn off" id="decorRemove">Retirar adorno</button>' : ""}
