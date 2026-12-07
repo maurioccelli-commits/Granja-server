@@ -21,7 +21,7 @@ assert.match(html, /id="plotCrops"/, "La tarjeta de parcela debe incluir el carr
 assert.match(html, /renderCrops\("plotCrops"/, "El selector debe reutilizar las tarjetas horizontales de semillas");
 assert.match(html, /\.crops\{display:flex;gap:8px;overflow-x:auto/, "Los cultivos deben desplazarse horizontalmente como un carrusel");
 assert.ok(html.includes('<div class="dock" id="dock">') && html.includes('<div class="row" id="dockRow">'), "La navegación de acciones debe conservar el dock");
-assert.ok(html.includes(".ui-bottom-panel{position:fixed;left:0;right:0;bottom:calc(60px + env(safe-area-inset-bottom);"), "Los paneles inferiores deben respetar la navegación y el área segura");
+assert.ok(html.includes(".ui-bottom-panel{position:fixed;left:0;right:0;bottom:calc(60px + env(safe-area-inset-bottom));"), "Los paneles inferiores deben respetar la navegación y el área segura");
 assert.ok(!html.includes('<details class="ui-bottom-panel farm-crop-panel">'), "No debe volver el selector flotante antiguo de cultivos");
 assert.equal((html.match(/id="plotCrops"/g) || []).length, 1, "Debe existir un único carrusel de cultivos para las parcelas");
 
