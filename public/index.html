@@ -2430,16 +2430,8 @@ setInterval(refrescar, 60000); // por si algo cambió afuera (video, pago)
       if(control && control.tagName==="BUTTON") panel.open=false;
     });
   };
-  closeOnPick(".farm-crop-panel",".crop");
   closeOnPick(".shop-category-panel",".seg button");
   closeOnPick(".quest-category-panel",".seg button");
-  const syncCropLabel=()=>{
-    const label=document.getElementById("cropPanelCurrent");
-    const selected=document.querySelector("#crops .crop.sel");
-    if(label && selected) label.textContent=selected.querySelector(".n")?.textContent || "Cultivo seleccionado";
-  };
-  const crops=document.getElementById("crops");
-  if(crops){new MutationObserver(syncCropLabel).observe(crops,{subtree:true,attributes:true,attributeFilter:["class"],childList:true});syncCropLabel();}
 })();
 </script>
 
