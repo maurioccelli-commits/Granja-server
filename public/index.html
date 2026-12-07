@@ -450,23 +450,36 @@ body[data-theme="nieve"] #scene .hill.near{fill:#779eae}
 body[data-theme="nieve"] #scene .land-tree circle{fill:#eaf5f7;stroke:#d7e9ef}
 body[data-theme="nieve"] #scene .sun-core{fill:#f5fbff}
 body[data-theme="nieve"] #scene .windmill path:first-child{fill:#e8edf0}
-/* Los adornos se ubican como elementos del paisaje, no como una fila inferior */
-.farm-scene{min-height:210px}
-.decor-layer{position:absolute;z-index:0;inset:34px 8px auto;height:92px;pointer-events:none}
+/* Los adornos ocupan una franja propia del paisaje: nunca quedan detrás de las parcelas */
+.farm-scene{min-height:230px}
+.decor-layer{position:relative;z-index:2;inset:auto;height:100px;margin:2px 0 8px;pointer-events:none;overflow:visible}
 .decor-layer:empty{display:none}
-.decor-layer .decor-item{position:absolute;display:grid;place-items:center;font-size:clamp(27px,9vw,42px);line-height:1;filter:drop-shadow(0 4px 3px #0008);transform-origin:50% 100%;animation:decorFloat 4.8s ease-in-out infinite}
+.decor-layer .decor-item{position:absolute;display:grid;place-items:center;font-size:clamp(30px,10vw,48px);line-height:1;filter:drop-shadow(0 4px 3px #0009);transform-origin:50% 100%;animation:decorFloat 4.8s ease-in-out infinite}
 .decor-layer .decor-item:nth-child(2n){animation-delay:-1.6s}
 .decor-layer .decor-item:nth-child(3n){animation-delay:-2.8s}
-.decor-layer .decor-girasoles{left:2%;bottom:2px}
-.decor-layer .decor-farol{right:3%;top:3px}
-.decor-layer .decor-espantapajaros{left:42%;top:0}
+.decor-layer .decor-girasoles{left:2%;bottom:0}
+.decor-layer .decor-farol{right:3%;bottom:3px}
+.decor-layer .decor-espantapajaros{left:42%;bottom:0}
 .decor-layer .decor-fuente{right:22%;bottom:0}
-.decor-layer .decor-cabana{left:12%;top:-4px}
-.decor-layer .decor-arcoiris{right:4%;top:-8px;font-size:44px}
+.decor-layer .decor-cabana{left:12%;bottom:0}
+.decor-layer .decor-arcoiris{right:4%;top:0;font-size:46px}
 @keyframes decorFloat{0%,100%{translate:0 0}50%{translate:0 -4px}}
-.farm-scene .grid{position:relative;z-index:1;margin-top:68px}
+.farm-scene .grid{position:relative;z-index:1;margin-top:8px}
 .farm-scene .decor-layer:empty+.grid{margin-top:0}
-@media(max-width:380px){.decor-layer{height:76px}.farm-scene .grid{margin-top:58px}}
+@media(max-width:380px){.decor-layer{height:88px}.farm-scene .grid{margin-top:6px}}
+/* La tabla de rendimiento vuelve a ser un desplegable compacto como en Producción */
+.shop-details{margin-top:18px;background:linear-gradient(#2a5d35,#21492b);border:1px solid #4c8f58;border-radius:14px;padding:10px;box-shadow:0 3px 0 #0c2a14}
+.shop-details summary{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;list-style:none;font-family:var(--display);font-weight:700;padding:4px 2px}
+.shop-details summary::-webkit-details-marker{display:none}
+.shop-details summary span{font-size:12px;color:var(--gold);white-space:nowrap}
+.shop-details[open] summary{margin-bottom:10px}
+.shop-details .wrap{margin-top:8px}
+/* Menús de Misiones desplazables horizontalmente en móviles */
+#viewQuest>.seg:first-child{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:5px;touch-action:pan-x}
+#viewQuest>.seg:first-child::-webkit-scrollbar{display:none}
+#viewQuest>.seg:first-child button{flex:0 0 auto;min-width:86px;padding:10px 9px;white-space:nowrap}
+#viewQuest>.seg:not(:first-child){display:flex;flex-wrap:nowrap;gap:6px}
+#viewQuest>.seg:not(:first-child) button{flex:1;min-width:0}
 
 </style>
 </head>
@@ -569,9 +582,11 @@ body[data-theme="nieve"] #scene .windmill path:first-child{fill:#e8edf0}
   <button class="btn gold" id="shVidS">📺 Ver video</button>
   <button class="btn gold" id="shVidSM" style="margin-top:8px;display:none">📺 Ver video</button>
 
-  <h2>Qué rinde cada semilla</h2>
-  <div class="wrap"><table class="tbl" id="cropTable"></table></div>
-  <p class="note">Cada cultivo se paga en 🌾 cosecha. “x” indica cuántas 🌾 recibís por cada 🌾 que gastás en la semilla, y “🌾/h” lo que rinde por hora de espera.</p>
+  <details class="shop-details" id="cropYieldDetails">
+    <summary>📊 Qué rinde cada semilla <span>Ver tabla</span></summary>
+    <div class="wrap"><table class="tbl" id="cropTable"></table></div>
+    <p class="note">Cada cultivo se paga en 🌾 cosecha. “x” indica cuántas 🌾 recibís por cada 🌾 que gastás en la semilla, y “🌾/h” lo que rinde por hora de espera.</p>
+  </details>
   </div>
   <div id="shA" hidden>
     <h2>Animales</h2>
@@ -1044,6 +1059,23 @@ document.addEventListener("click", (event) => {
     }
   }
   window.scrollTo(0, 0);
+}, true);
+// Navegación robusta de los submenús de Misiones: funciona aunque falle otro módulo de la pantalla.
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("#qSegQ, #qSegW, #qSegB, #qSegM, #qSegR, #rSegW, #rSegM");
+  if (!button) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (button.id === "rSegW" || button.id === "rSegM") {
+    rTab = button.id === "rSegW" ? "w" : "m";
+    renderRanking();
+    return;
+  }
+  qTab = ({ qSegQ:"q", qSegW:"w", qSegB:"b", qSegM:"m", qSegR:"r" })[button.id];
+  render();
+  if (qTab === "r") loadRanking();
+  const active = document.querySelector("#viewQuest>.seg:first-child button.on");
+  if (active) active.scrollIntoView({ block:"nearest", inline:"center", behavior:"smooth" });
 }, true);
 function setState(s) { S = s; offset = s.now - Date.now(); document.body.dataset.theme = s.themes ? s.themes.active : "pradera"; document.body.classList.remove("auth-pending"); render(); }
 async function call(path, body = {}) {
