@@ -859,6 +859,10 @@ main:not([hidden]) .note:empty{display:none}
 #viewFarm>.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;position:relative;margin:8px 0;align-items:stretch}
 #viewFarm>.grid .plot{min-height:150px;border-radius:16px;padding:10px 8px;background:linear-gradient(var(--soil),var(--soil2));border:2px solid #3b2823;box-shadow:none}
 @media(min-width:420px){#viewFarm>.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Misiones: selector integrado al encabezado, sin panel flotante */
+#viewQuest>.quest-category-panel{position:relative;left:auto;right:auto;bottom:auto;transform:none;z-index:1;width:100%;max-width:none;margin:8px 0 12px;padding:0;background:transparent;border:0;border-radius:0;box-shadow:none}
+#viewQuest>.quest-category-panel .quest-nav{width:100%;margin:0;padding:5px 0 8px;justify-content:flex-start}
 </style>
 </head>
 <body class="v-farm auth-pending">
@@ -1194,8 +1198,8 @@ main:not([hidden]) .note:empty{display:none}
 
 <!-- ============ PANTALLA: MISIONES Y RANKING ============ -->
 <main id="viewQuest" hidden>
-  <details class="ui-bottom-panel side-category-panel quest-category-panel"><summary>🎯 Misiones</summary>
-  <div class="seg quest-nav" aria-label="Período de misiones"><button id="qSegQ" class="on">🎯 Hoy</button><button id="qSegW">📅 Semanal</button><button id="qSegB">🗓️ Quincenal</button><button id="qSegM">📆 Mensual</button><button id="qSegR">🏆 Ranking</button></div></details>
+  <div class="quest-category-panel">
+  <div class="seg quest-nav" aria-label="Período de misiones"><button id="qSegQ" class="on">🎯 Hoy</button><button id="qSegW">📅 Semanal</button><button id="qSegB">🗓️ Quincenal</button><button id="qSegM">📆 Mensual</button><button id="qSegR">🏆 Ranking</button></div></div>
   <div id="pMain" hidden></div>
   <div id="qMain">
     <div class="racha" id="rcBox">
