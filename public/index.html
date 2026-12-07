@@ -1776,7 +1776,7 @@ function renderFarm() {
   const ns = nSick(now); $("bCureAll").hidden = !ns; $("bCureAll").textContent = `💊 Curar enfermas (${ns})`;
   const g = $("grid"); g.innerHTML = "";
   S.plots.forEach((p, i) => {
-    const d = document.createElement("button"); d.type = "button"; d.className = "plot plot-card"; d.dataset.plot = i; d.setAttribute("aria-label", `Abrir parcela ${i + 1}`);
+    const d = document.createElement("div"); d.className = "plot plot-card"; d.dataset.plot = i; d.setAttribute("role", "button"); d.setAttribute("tabindex", "0"); d.setAttribute("aria-label", `Abrir parcela ${i + 1}`);
     if (!p) {
       d.classList.add("empty");
       const c = S.crops[sel], tiene = own(sel) >= 1;
@@ -1802,6 +1802,7 @@ function renderFarm() {
       }
     }
     d.onclick = () => abrirParcelaSheet(i);
+    d.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirParcelaSheet(i); } };
     g.appendChild(d);
   });
 }
