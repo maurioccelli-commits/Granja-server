@@ -2,9 +2,9 @@ name: Tests
 
 on:
   push:
-    branches: [main,fix/main-tests-docs-economy,fix/staking-ads-limits,fix/codes-channel-retry,fix/codes-error-state, fix/codes-history-status]
+    branches: [main,fix/main-tests-docs-economy,fix/staking-ads-limits,fix/codes-channel-retry,fix/codes-error-state, fix/codes-history-status, "mgr/**"]
   pull_request:
-    branches: [main]
+    branches: [main, "mgr/**"]
   workflow_dispatch:
 
 jobs:

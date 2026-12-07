@@ -2,6 +2,7 @@ import { SQLITE_INT64_MAX, SQLITE_INT64_MIN, formatMgrUnits } from "./mgr-amount
 
 const hasTable = (db, name) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name);
 const countRows = (db, name) => Number(db.prepare('SELECT COUNT(*) AS n FROM "' + name + '"').get().n);
+const MAX_FIXED_SUPPLY_NANO = 1_000_000_000_000_000_000n;
 const asNano = (value, label, { signed = true, positive = false } = {}) => {
   if (typeof value !== "bigint") throw new Error(label + " no está almacenado como INTEGER");
   if (value < SQLITE_INT64_MIN || value > SQLITE_INT64_MAX) throw new Error(label + " fuera de int64");
@@ -117,6 +118,7 @@ export function auditNanoMgrDatabase(db, report) {
   }
   const allocated = BigInt(meta.value);
   if (allocated > SQLITE_INT64_MAX) report.warnings.push("allocated_total excede int64");
+  if (allocated > MAX_FIXED_SUPPLY_NANO || conversionTotal > MAX_FIXED_SUPPLY_NANO) report.warnings.push("El suministro asignado o convertido supera el máximo fijo de 1.000.000.000 MGR");
   report.reconciliation.conversionLedgerNano = conversionTotal.toString();
   report.reconciliation.dailyConversionNano = dailyTotal.toString();
   report.reconciliation.allocatedNano = allocated.toString();

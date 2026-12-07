@@ -51,6 +51,7 @@ function fixture({ mismatch = false } = {}) {
   } finally { db.close(); }
 }
 
+
 {
   const db = fixture({ mismatch: true });
   try {
