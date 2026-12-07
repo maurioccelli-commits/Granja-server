@@ -3468,12 +3468,12 @@ export async function cleanupObsoletePendingRestore(db, dbPath, backupStorePath,
   if (!r2Configuration(env).configured) throw new Error("Cloudflare R2 no está configurado; no se elimina restore.pending");
   const backup = createIncrementalBackup(db, dbPath, backupStorePath, { retentionDays: 30, maxBackups: 120 });
   const sync = await syncAllIncrementalBackupsToR2(backupStorePath, env);
-  await applyRemoteIncrementalBackupRetention(env, { retentionDays: 30, maxBackups: 120 });
   if (!sync.ids?.includes(backup.id)) throw new Error("R2 no confirmó la copia recién creada; se conserva restore.pending");
   const recovery = await runR2RecoveryCheck(env);
   if (!recovery.ok || recovery.sourceId !== backup.id || recovery.integrity !== "ok") {
     throw new Error("La recuperación R2 no verificó exactamente la copia nueva; se conserva restore.pending");
   }
+  await applyRemoteIncrementalBackupRetention(env, { retentionDays: 30, maxBackups: 120 });
   if (!fs.existsSync(pendingPath)) return { status: "already_absent", backupId: backup.id };
   const currentStat = fs.lstatSync(pendingPath);
   if (!currentStat.isFile() || currentStat.isSymbolicLink() ||
