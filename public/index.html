@@ -46,19 +46,6 @@ h2{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;le
 .crop .own.zero{color:var(--bad)}
 .crop.sel{border-color:var(--gold);background:#2f5c37}
 
-/* Parcelas limpias: el terreno es protagonista y las acciones viven en la hoja inferior */
-.plot.plot-card{appearance:none;-webkit-appearance:none;width:100%;min-height:116px;height:100%;padding:8px 6px 9px;gap:4px;cursor:pointer;justify-content:center;background:radial-gradient(120% 90% at 50% 0,#94684a 0,#6f4631 70%);border-width:2px;box-shadow:0 3px 0 #4b2f1b,0 6px 10px #0005}
-.plot.plot-card .em{min-height:58px;height:60px}
-.plot.plot-card .em svg,.plot.plot-card .empty .em svg{width:64px;height:64px}
-.plot.plot-card .nm{font-size:12px;margin-top:2px}
-.plot.plot-card .tm{font-size:11px;line-height:1.1}
-.plot.plot-card .wt,.plot.plot-card .plot-state{font-size:10px;color:#f7e3c6;line-height:1.15}
-.plot.plot-card .bar{height:5px;margin-top:2px}
-.plot.plot-card:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-.plot.plot-card:active{transform:scale(.98)}
-.plot.plot-card .x2{font-size:9px;top:5px;right:5px}
-.plot.plot-card .spk{display:none}
-@media(max-width:360px){.farm-scene .grid{gap:6px}.plot.plot-card{min-height:104px}.plot.plot-card .em{min-height:50px;height:52px}}
 /* --- parcelas --- */
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 @media(min-width:420px){.grid{grid-template-columns:repeat(3,1fr)}}
@@ -565,6 +552,20 @@ main:not([hidden]) .note:empty{display:none}
 #viewFarm>#crops .crop .i{font-size:9.5px;line-height:1.2;margin-top:1px}
 #viewFarm>#crops .crop .own{font-size:10px;margin-top:2px;padding:1px 6px}
 #viewFarm>#crops{gap:6px;padding-bottom:5px}
+
+/* Parcelas limpias: el terreno es protagonista y las acciones viven en la hoja inferior */
+.plot.plot-card{appearance:none;-webkit-appearance:none;width:100%;min-height:116px;height:100%;padding:8px 6px 9px;gap:4px;cursor:pointer;justify-content:center;background:radial-gradient(120% 90% at 50% 0,#94684a 0,#6f4631 70%);border-width:2px;box-shadow:0 3px 0 #4b2f1b,0 6px 10px #0005}
+.plot.plot-card .em{min-height:58px;height:60px}
+.plot.plot-card .em svg,.plot.plot-card .empty .em svg{width:64px;height:64px}
+.plot.plot-card .nm{font-size:12px;margin-top:2px}
+.plot.plot-card .tm{font-size:11px;line-height:1.1}
+.plot.plot-card .wt,.plot.plot-card .plot-state{font-size:10px;color:#f7e3c6;line-height:1.15}
+.plot.plot-card .bar{height:5px;margin-top:2px}
+.plot.plot-card:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.plot.plot-card:active{transform:scale(.98)}
+.plot.plot-card .x2{font-size:9px;top:5px;right:5px}
+.plot.plot-card .spk{display:none}
+@media(max-width:360px){.farm-scene .grid{gap:6px}.plot.plot-card{min-height:104px}.plot.plot-card .em{min-height:50px;height:52px}}
 </style>
 </head>
 <body class="v-farm auth-pending">
@@ -1746,7 +1747,7 @@ function abrirParcelaSheet(i) {
     const c = S.crops[p.c], reward = pago(c, p), r = $("grid").children[i].getBoundingClientRect();
     if (await call("cosechar", { plot: i })) { cerrarRiego(); fx(r, `+${num(reward)} 🌾${p.x ? " ✨" : ""}`); bump("harv"); if (p.x) toast("¡Cosecha doble! ✨"); }
   });
-  bind("plotCure", async () => { await curar({ plot: i }); if (!S.plots[i]?.en) cerrarRiego(); });
+  bind("plotCure", async () => { await curar({ plot: i }); cerrarRiego(); });
   bind("plotWater", () => abrirRiego(i));
   bind("plotVideo", () => { cerrarRiego(); verAnuncio("acelerar", i); });
   bind("plotStars", () => { cerrarRiego(); acelerar(i); });
