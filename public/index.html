@@ -253,6 +253,15 @@ h2{font-family:var(--display);font-weight:600;font-size:14px;letter-spacing:.6px
 .plot.stats-open{border-color:#f3d16b;box-shadow:0 0 0 2px #f3d16b55,0 5px 12px #0005}
 .plot .plot-stats .ps-muted{color:#d1dfcf}
 
+
+/* Las estadísticas se muestran fuera de la tarjeta para no recortar ni desplazar las parcelas */
+.plot-stats-panel{grid-column:1/-1;width:100%;margin:9px 0 12px;padding:10px;border:1px solid #f3d16b88;border-radius:13px;background:linear-gradient(145deg,#183d27,#102d1d);box-shadow:0 4px 12px #0004}
+.plot-stats-panel .plot-stats{width:100%;text-align:left;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px;font-size:11px;line-height:1.4}
+.plot-stats-panel .ps-head{grid-column:1/-1;font-size:12px;font-weight:800;border-bottom:1px solid #ffffff30;padding-bottom:6px}
+.plot-stats-panel .ps-wide{grid-column:1/-1}
+.plot-stats-panel .plot-more{grid-column:1/-1;font-size:10px;color:#ffe49a;margin-top:3px}
+.plot-stats-panel b{color:#ffe49a;font-size:11px}
+
 /* espacio al final de la granja para que la última parcela no quede bajo la barra de acciones y el menú */
 body.v-farm{padding-bottom:calc(200px + env(safe-area-inset-bottom))}
 /* ---- corral ---- */
@@ -1726,6 +1735,7 @@ function renderFarm() {
   const nd = S.plots.filter((_, i) => plotDead(i, now)).length; $("bDeadAll").hidden = !nd; $("bDeadAll").textContent = `🗑️ Tirar las ${nd} planta${nd === 1 ? "" : "s"} seca${nd === 1 ? "" : "s"}`;
   const ns = nSick(now); $("bCureAll").hidden = !ns; $("bCureAll").textContent = `💊 Curar todo lo enfermo (${ns})`;
   const g = $("grid"); g.innerHTML = "";
+  let statsPanel = null;
   S.plots.forEach((p, i) => {
     const d = document.createElement("div"); d.className = "plot";
     if (!p) {
@@ -1768,25 +1778,6 @@ function renderFarm() {
         if (!a.enabled && !a.monetag) d.querySelector(".v").style.display = "none";
       }
     }
-    if (expandedPlotStats === i) {
-      d.classList.add("stats-open");
-      const stats = document.createElement("div");
-      stats.className = "plot-stats";
-      if (!p) {
-        const crop = S.crops[sel];
-        stats.innerHTML = `<div class="ps-head">📊 Estadísticas · Parcela ${i + 1}</div><div><span class="ps-muted">Estado</span><br><b>Vacía</b></div><div><span class="ps-muted">Cultivo elegido</span><br><b>${EMOJI[crop.id]} ${crop.name}</b></div><div><span class="ps-muted">Semillas disponibles</span><br><b>${num(own(sel))}</b></div><div><span class="ps-muted">Costo de semilla</span><br><b>🌾 ${num(sCost(crop,1))}</b></div><div class="ps-wide ps-muted">Elegí una semilla arriba y tocá Sembrar para ocupar esta parcela.</div>`;
-      } else {
-        const crop = S.crops[p.c], total = plotTot(i), elapsed = Math.max(0, total - left), pct = Math.max(0,Math.min(100, total ? elapsed / total * 100 : 0));
-        const dead = plotDead(i, now), sick = plotSick(i, now), ready = left <= 0 && !dead;
-        const water = waterLeft(i, now);
-        const status = dead ? "Seca" : ready ? "Lista para cosechar" : sick ? "Enferma" : water > 0 ? "Creciendo · con agua" : "Pausada · sin agua";
-        const yieldValue = pago(crop,p);
-        stats.innerHTML = `<div class="ps-head">📊 Estadísticas · Parcela ${i + 1}</div><div><span class="ps-muted">Cultivo</span><br><b>${EMOJI[crop.id]} ${crop.name}</b></div><div><span class="ps-muted">Estado</span><br><b>${status}</b></div><div><span class="ps-muted">Progreso</span><br><b>${dead ? "Interrumpido" : Math.round(pct)+"%"}</b></div><div><span class="ps-muted">Tiempo restante</span><br><b>${dead ? "—" : ready ? "Completado" : fmt(left)}</b></div><div><span class="ps-muted">Agua disponible</span><br><b>${dead ? "—" : water > 0 ? fmt(water) : "Sin agua"}</b></div><div><span class="ps-muted">Duración del cultivo</span><br><b>${fmt(total)}</b></div><div><span class="ps-muted">Rendimiento estimado</span><br><b>🌾 ${num(yieldValue)}${p.x ? " · x2 ✨" : ""}</b></div><div><span class="ps-muted">Tiempo de crecimiento</span><br><b>${fmt(elapsed)}</b></div>`;
-      }
-      const close = document.createElement("div"); close.className = "plot-more"; close.textContent = "Tocá la parcela para cerrar";
-      stats.appendChild(close);
-      d.appendChild(stats);
-    }
     d.onclick = (ev) => {
       if (ev.target.closest("button") || ev.target.closest(".plot-stats")) return;
       expandedPlotStats = expandedPlotStats === i ? null : i;
@@ -1797,6 +1788,9 @@ function renderFarm() {
     d.onkeydown = (ev) => { if ((ev.key === "Enter" || ev.key === " ") && !ev.target.closest("button")) { ev.preventDefault(); expandedPlotStats = expandedPlotStats === i ? null : i; renderFarm(); } };
     g.appendChild(d);
   });
+  const oldStats = $("plotStatsPanel");
+  if (oldStats) oldStats.remove();
+  if (statsPanel) { statsPanel.id = "plotStatsPanel"; g.insertAdjacentElement("afterend", statsPanel); }
 }
 
 /* ---- dibujo: tienda de semillas ---- */
