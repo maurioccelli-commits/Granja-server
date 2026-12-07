@@ -501,6 +501,21 @@ body.v-shop,body.v-quest{padding-bottom:calc(86px + env(safe-area-inset-bottom))
 /* Tarjeta compacta de nivel y página interna de progreso */
 .level-card{display:block;border:1px solid #ffffff20;background:linear-gradient(110deg,#173d25,#214b2d);border-radius:13px;color:var(--text)}
 .level-card:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+/* Clima y nivel en dos tarjetas compactas, alineadas en una misma fila */
+.farm-summary-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:5px 0 9px;align-items:stretch}
+.farm-summary-cards>.wx,.farm-summary-cards>.level-card{width:100%;min-width:0;height:88px;min-height:88px;margin:0!important;padding:9px 8px!important;border-radius:14px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;text-align:left;overflow:hidden}
+.farm-summary-cards>.wx{background:linear-gradient(145deg,#285b3b,#173d25);border:1px solid #5aa466;box-shadow:0 3px 0 #0c2a14}
+.farm-summary-cards>.wx>b{font-size:22px;line-height:1}
+.farm-summary-cards>.wx>span:first-of-type{min-width:0;width:100%;line-height:1.15}
+.farm-summary-cards>.wx strong,.farm-summary-cards>.level-card b{font-family:var(--display);font-size:12px;line-height:1.2;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.farm-summary-cards>.wx small{font-size:10px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.farm-summary-cards>.wx .nx{margin:0;text-align:left;font-size:9px;line-height:1.1;color:#cfe6d4}
+.farm-summary-cards>.wx .wx-open{display:none}
+.farm-summary-cards>.level-card{background:linear-gradient(145deg,#285b3b,#173d25);border:1px solid #5aa466;box-shadow:0 3px 0 #0c2a14;color:var(--text)}
+.farm-summary-cards>.level-card>div:first-child{width:100%;min-width:0;display:block!important}
+.farm-summary-cards>.level-card>div:first-child span{display:block;text-align:left!important;font-size:9px!important;margin-top:2px}
+.farm-summary-cards>.level-card>div:last-child{width:100%;margin-top:4px!important;height:5px!important}
+@media(max-width:360px){.farm-summary-cards{gap:6px}.farm-summary-cards>.wx,.farm-summary-cards>.level-card{padding:8px 6px!important}.farm-summary-cards>.wx small{font-size:9px}}
 #viewLevel .box p{margin:7px 0;line-height:1.5}
 /* --- Limpieza visual gradual: menos ruido, mismos controles --- */
 main:not([hidden]){padding-top:2px}
@@ -1014,8 +1029,10 @@ main:not([hidden]) .note:empty{display:none}
 
 <!-- ============ PANTALLA: GRANJA ============ -->
 <main id="viewFarm">
-  <button type="button" class="wx" id="wxBar" aria-label="Ver pronóstico extendido"></button>
-  <button type="button" id="levelPanel" class="box level-card" aria-label="Ver nivel y progreso de granjero" style="margin:8px 0;padding:8px 11px;width:100%;text-align:left;cursor:pointer"></button>
+  <div class="farm-summary-cards" aria-label="Resumen del clima y nivel de granjero">
+    <button type="button" class="wx" id="wxBar" aria-label="Ver pronóstico extendido"></button>
+    <button type="button" id="levelPanel" class="box level-card" aria-label="Ver nivel y progreso de granjero"></button>
+  </div>
   <div class="ptRow"><h2 id="plotsTitle">Tu granja</h2><button class="act hot" id="bPlot2">Nueva parcela</button></div>
   <button class="btn" id="bWaterAll" hidden style="margin:2px 0 8px"></button>
   <button class="btn" id="bDeadAll" hidden style="margin:2px 0 8px;background:linear-gradient(#d9c2a0,#a8845a);color:#3a2410"></button>
