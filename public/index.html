@@ -68,6 +68,7 @@ h2{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;le
 .btn.gold{background:var(--gold);color:#3b2a00}
 .btn.ghost{background:transparent;border:2px solid var(--gold);color:var(--gold)}
 .btn.off{background:#ffffff26;color:#ffd7cc}
+.video-preview{background:linear-gradient(135deg,#294f35,#1c3927)!important;color:#d9f2d7!important;border:1px dashed #8bb78b!important;opacity:1!important;cursor:default!important;text-align:left}.video-preview:disabled{opacity:1!important}.video-preview small{display:block;font-size:10px;font-weight:500;color:#b8d5b8;margin-top:3px}
 .btn.ghost.lock{border-color:#ffffff44;color:#ffffff99}
 .mini{background:#ffffff22;border-radius:9px;padding:6px 6px;font-size:11.5px;width:100%;color:#fff}
 .mini.pay{background:#ffd54f33;color:#fff2c0}
@@ -2249,8 +2250,7 @@ function abrirParcelaSheet(i) {
     else if (ready) actions = '<button class="btn gold" id="plotHarvest">🌾 Cosechar</button>';
     else if (sick) actions = '<button class="btn" id="plotCure">💊 Curar cultivo</button>';
     else {
-      actions = `<button class="btn" id="plotWater">💧 Regar</button><div class="opt"><button class="btn" id="plotVideo">📺 Ver video · -${S.ads.accelMin || 30} min</button><button class="btn gold" id="plotStars">⚡ -${S.accel.hours} h · ${S.accel.stars} ⭐ Stars</button></div>`;
-      if (!S.ads.enabled && !S.ads.monetag) actions = actions.replace(/<button class="btn" id="plotVideo">.*?<\\/button>/, '<button class="btn off" id="plotVideo" hidden>📺 Ver video</button>');
+      actions = `<button class="btn" id="plotWater">💧 Regar</button><div class="opt"><button type="button" class="btn video-preview" disabled>📺 AdsGram · -${S.ads.accelMin || 30} min<small>Vista previa · sin conexión</small></button><button type="button" class="btn video-preview" disabled>📺 Monetag · -${S.ads.accelMin || 30} min<small>Vista previa · sin conexión</small></button><button class="btn gold" id="plotStars">⚡ -${S.accel.hours} h · ${S.accel.stars} ⭐ Stars</button></div>`;
     }
   }
   d.innerHTML = `<div class="in"><h3>${title}</h3><p>${summary}</p>${actions}${close}</div>`;
@@ -2270,7 +2270,6 @@ function abrirParcelaSheet(i) {
   });
   bind("plotCure", async () => { await curar({ plot: i }); cerrarRiego(); });
   bind("plotWater", () => abrirRiego(i));
-  bind("plotVideo", () => { cerrarRiego(); verAnuncio("acelerar", i); });
   bind("plotStars", () => { cerrarRiego(); acelerar(i); });
 }
 let farmModuleIndex = 0;
@@ -2453,6 +2452,8 @@ function renderShop() {
   const odds = [];
   for (let i = 0; i < 5; i++) odds.push(`${EMOJI[i]} ${num(100 * Math.pow(0.5, i + 1), 2)}%`);
   $("vidOdds").textContent = odds.join(" · ") + " · y así bajando hasta la planta más cara.";
+  setVideoPreview("shVidS", `AdsGram · +${S.ads.reward} 🌱`);
+  setVideoPreview("shVidSM", `Monetag · +${S.ads.reward} 🌱`);
   const t = $("cropTable");
   if (!t.dataset.built) {
     t.dataset.built = "1";
@@ -2494,6 +2495,14 @@ function renderFarmer() {
 }
 
 /* ---- tienda: pestañas Semillas / Animales / Agua ---- */
+function setVideoPreview(id, detail) {
+  const b = $(id); if (!b) return;
+  b.style.display = "";
+  b.disabled = true;
+  b.classList.add("video-preview");
+  b.innerHTML = `📺 ${detail}<small>Vista previa · sin conexión</small>`;
+  b.setAttribute("aria-label", `${detail}. Vista previa, no disponible`);
+}
 function renderShopTabs() {
   for (const [k, id] of [["s", "shS"], ["a", "shA"], ["w", "shW"], ["d", "shD"]]) { $(id).hidden = shTab !== k; $("shSeg" + k.toUpperCase()).classList.toggle("on", shTab === k); }
 }
@@ -2555,9 +2564,8 @@ function renderShopA() {
 }
 function renderShopR() {
   const R = S.rules.remedy; $("shRStock").textContent = num(S.remedios);
-  $("shVidR").style.display = S.ads.enabled ? "" : "none";
-  $("shVidR").innerHTML = `📺 Ver video: +${was(S.rules.adRemedy, Math.round(S.rules.adRemedy * MD().vid))} 💊 (quedan ${S.ads.left})`;
-  $("shVidRM").style.display = S.ads.monetag ? "" : "none"; if (S.ads.monetag) $("shVidRM").innerHTML = `📺 Ver video: +${was(S.rules.adRemedy, Math.round(S.rules.adRemedy * MD().vid))} 💊 (quedan ${S.ads.monetag.left})`;
+  setVideoPreview("shVidR", `AdsGram · +${was(S.rules.adRemedy, Math.round(S.rules.adRemedy * MD().vid))} 💊`);
+  setVideoPreview("shVidRM", `Monetag · +${was(S.rules.adRemedy, Math.round(S.rules.adRemedy * MD().vid))} 💊`);
   const list = $("shRList");
   if (!list.children.length) {
     const x = document.createElement("div"); x.className = "shopitem"; x.id = "sr";
@@ -2579,11 +2587,8 @@ function renderShopW() {
   $("bPlot").classList.toggle("off", S.plots.length >= S.rules.maxPlots);
   $("shWStock").textContent = num(S.aguas);
   $("shWSub").textContent = `${num(S.aguas * 12)} horas de riego guardadas`;
-  $("shVidW").style.display = a.enabled ? "" : "none";
-  $("shVidW").innerHTML = `📺 Ver video: +${was(S.rules.adWater, S.rules.adWater * MD().vid)} 💧 (quedan ${a.left})`;
-  $("shVidWM").style.display = a.monetag ? "" : "none"; if (a.monetag) $("shVidWM").innerHTML = `📺 Ver video: +${was(S.rules.adWater, S.rules.adWater * MD().vid)} 💧 (quedan ${a.monetag.left})`;
-  $("shVidSM").style.display = a.monetag ? "" : "none"; if (a.monetag) $("shVidSM").innerHTML = `📺 Ver video: +${was(a.baseReward, a.reward)} 🌱 (quedan ${a.monetag.left})`;
-  $("shVidS").style.display = a.enabled ? "" : "none";
+  setVideoPreview("shVidW", `AdsGram · +${was(S.rules.adWater, S.rules.adWater * MD().vid)} 💧`);
+  setVideoPreview("shVidWM", `Monetag · +${was(S.rules.adWater, S.rules.adWater * MD().vid)} 💧`);
   const list = $("shWList");
   if (!list.children.length) {
     const x = document.createElement("div"); x.className = "shopitem"; x.id = "sw";
