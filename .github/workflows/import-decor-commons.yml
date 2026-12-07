@@ -6,6 +6,8 @@ on:
       - mgr-testnet-integrated
     paths:
       - .github/workflows/import-decor-commons.yml
+      - server.js
+      - public/index.html
   workflow_dispatch:
 
 permissions:
