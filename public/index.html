@@ -1055,6 +1055,19 @@ main:not([hidden]) .note:empty{display:none}
   #viewFarm .plot-plant.p3{right:-3px}
 }
 
+/* Corrección definitiva del recorte: la parcela y el área de ilustración no deben enmascarar las plantas */
+#viewFarm .farm-module>.grid .plot.plot-card{
+  overflow:visible!important;
+  clip-path:none!important;
+}
+#viewFarm .farm-module>.grid .plot .em{
+  overflow:visible!important;
+  clip-path:none!important;
+}
+#viewFarm .farm-module>.grid .plot .em .plot-cluster{
+  overflow:visible!important;
+}
+
 /* Ajuste de encuadre: evitar recortar las plantas dentro de las parcelas */
 .farm-scene .plot.plot-card{clip-path:none!important}
 #viewFarm .plot-cluster{overflow:visible!important}
