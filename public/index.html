@@ -843,6 +843,29 @@ main:not([hidden]) .note:empty{display:none}
  .yard-pond{top:176px;width:56px}
 }
 
+
+/* Escenario ilustrado premium: arte vectorial real + parcelas vivas del juego */
+.farm-scene.premium-scene{padding:0!important;overflow:visible!important;border:0!important;background:transparent!important;box-shadow:none!important;isolation:isolate}
+.farm-scene.premium-scene:before,.farm-scene.premium-scene:after{display:none!important}
+.farm-artboard{position:relative;width:100%;aspect-ratio:3/2;overflow:hidden;border-radius:18px;box-shadow:0 10px 26px #0005;background:#77b85a}
+.farm-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;user-select:none;pointer-events:none}
+.farm-scene.premium-scene .farm-plot-layer{position:absolute!important;inset:0!important;display:block!important;width:100%;height:100%;margin:0!important;padding:0!important;z-index:2}
+.farm-scene.premium-scene .farm-plot-layer .plot{position:absolute!important;width:18.5%!important;height:12%!important;min-height:0!important;padding:2px 3px!important;gap:1px!important;overflow:visible!important;border:1px solid #e5d0a0aa!important;border-radius:9px!important;background:#55351c55!important;box-shadow:0 2px 5px #24170e55!important;justify-content:center!important;backdrop-filter:blur(1px)}
+.farm-scene.premium-scene .farm-plot-layer .plot:nth-child(1){left:47.1%;top:45.5%}
+.farm-scene.premium-scene .farm-plot-layer .plot:nth-child(2){left:14.8%;top:58.5%}
+.farm-scene.premium-scene .farm-plot-layer .plot:nth-child(3){left:45%;top:59.5%}
+.farm-scene.premium-scene .farm-plot-layer .plot:nth-child(4){left:9.5%;top:74%}
+.farm-scene.premium-scene .farm-plot-layer .plot:nth-child(5){left:35%;top:78%}
+.farm-scene.premium-scene .farm-plot-layer .plot:nth-child(6){left:63.5%;top:73%}
+.farm-scene.premium-scene .farm-plot-layer .plot .em{font-size:clamp(15px,4vw,30px)!important;min-height:0!important;line-height:1!important}
+.farm-scene.premium-scene .farm-plot-layer .plot .nm{font-size:clamp(8px,2.1vw,11px)!important;text-shadow:0 1px 3px #28170c;color:#fff;font-weight:900}
+.farm-scene.premium-scene .farm-plot-layer .plot .tm,.farm-scene.premium-scene .farm-plot-layer .plot .plot-state,.farm-scene.premium-scene .farm-plot-layer .plot .wt{font-size:clamp(7px,1.8vw,10px)!important;line-height:1.1;text-shadow:0 1px 3px #24150d;color:#fff}
+.farm-scene.premium-scene .farm-plot-layer .plot .bar{height:4px!important;max-width:90%}
+.farm-scene.premium-scene .farm-plot-layer .plot .x2{font-size:9px!important;top:-5px!important;right:-4px!important}
+.farm-scene.premium-scene .farm-plot-overflow{position:relative!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:7px!important;margin:9px 2px 0!important}
+.farm-scene.premium-scene .farm-plot-overflow .plot{min-height:112px!important}
+.farm-scene.premium-scene #decorRow{display:none!important}
+@media(max-width:390px){.farm-artboard{border-radius:13px}.farm-scene.premium-scene .farm-plot-layer .plot{width:19.5%!important;height:13%!important}.farm-scene.premium-scene .farm-plot-overflow{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 </style>
 </head>
 <body class="v-farm auth-pending">
@@ -889,20 +912,14 @@ main:not([hidden]) .note:empty{display:none}
   <button class="btn" id="bWaterAll" hidden style="margin:2px 0 8px"></button>
   <button class="btn" id="bDeadAll" hidden style="margin:2px 0 8px;background:linear-gradient(#d9c2a0,#a8845a);color:#3a2410"></button>
   <button class="btn" id="bCureAll" hidden style="margin:2px 0 8px;background:linear-gradient(#e6c8ff,#b58cff);color:#2a0f4a"></button>
-  <section class="farm-scene" id="farmScene">
-    <div class="scene-sky"><span class="scene-label">🌿 Tu granja</span><span class="scene-theme" id="sceneTheme">Pradera</span></div>
-    <div class="island-yard" aria-hidden="true">
-      <div class="yard-sky"><i class="yard-cloud c1"></i><i class="yard-cloud c2"></i><i class="yard-sun"></i></div>
-      <div class="yard-hill"></div>
-      <div class="yard-house"><span class="chimney"></span><span class="roof"></span><span class="house-body"><i class="window w1"></i><i class="window w2"></i><i class="door"></i></span></div>
-      <span class="yard-tree t1">🌳</span><span class="yard-tree t2">🍎🌳</span><span class="yard-tree t3">🌲</span>
-      <span class="yard-bush b1">🌿</span><span class="yard-bush b2">🌼</span><span class="yard-bush b3">🌿</span>
-      <div class="yard-path"></div><div class="yard-pond"><i></i><i></i><i></i></div>
-      <div class="yard-fence"></div>
+  <section class="farm-scene premium-scene" id="farmScene">
+    <span id="sceneTheme" hidden>Pradera</span>
+    <div class="farm-artboard">
+      <img class="farm-art" src="/assets/farm-scene-premium.svg" alt="Granja ilustrada con casa, huerto, árboles y estanque" draggable="false">
+      <div class="grid farm-plot-layer" id="grid" aria-label="Parcelas interactivas de la granja"></div>
     </div>
+    <div class="grid farm-plot-overflow" id="gridOverflow" aria-label="Parcelas adicionales"></div>
     <div class="decor-layer" id="decorRow" aria-label="Adornos integrados en el paisaje"></div>
-    <div class="field-caption"><span>🌱 Tus canteros</span><span>Tocá uno para cuidarlo</span></div>
-    <div class="grid" id="grid" aria-label="Parcelas interactivas de la granja"></div>
   </section>
   <details class="farm-help"><summary>💧 Cómo funciona el cultivo</summary><p>El cultivo solo crece mientras la parcela tiene agua; sin agua se frena, no se pierde nada. Las parcelas nuevas vienen con un poco de agua. A veces, al sembrar, sale una ✨ cosecha doble.</p></details>
   <div class="farm-notifications"><button class="btn ghost" id="bAvisos"></button><details class="farm-help"><summary>🔔 Avisos por Telegram</summary><p>El bot te escribe cuando un cultivo está listo o se termina el agua (no de 23 a 8 h). Para recibirlos tenés que haber iniciado el bot (/start).</p></details></div>
@@ -2063,7 +2080,7 @@ function renderFarm() {
   $("bWaterAll").textContent = `💧 Regar ${secas.length} sin agua`;
   const nd = S.plots.filter((_, i) => plotDead(i, now)).length; $("bDeadAll").hidden = !nd; $("bDeadAll").textContent = `🗑️ Retirar ${nd} secas`;
   const ns = nSick(now); $("bCureAll").hidden = !ns; $("bCureAll").textContent = `💊 Curar enfermas (${ns})`;
-  const g = $("grid"); g.innerHTML = "";
+  const g = $("grid"), overflow = $("gridOverflow"); g.innerHTML = ""; if (overflow) overflow.innerHTML = "";
   S.plots.forEach((p, i) => {
     const d = document.createElement("div"); d.className = "plot plot-card"; d.dataset.plot = i; d.setAttribute("role", "button"); d.setAttribute("tabindex", "0"); d.setAttribute("aria-label", `Abrir parcela ${i + 1}`);
     if (!p) {
@@ -2092,7 +2109,7 @@ function renderFarm() {
     }
     d.onclick = () => abrirParcelaSheet(i);
     d.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirParcelaSheet(i); } };
-    g.appendChild(d);
+    (i < 6 || !overflow ? g : overflow).appendChild(d);
   });
 }
 
