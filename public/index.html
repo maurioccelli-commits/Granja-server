@@ -2507,7 +2507,7 @@ function renderFarm() {
     d.setAttribute("aria-label", `Parcela ${i + 1} bloqueada`);
     d.innerHTML = `<div class="em" aria-hidden="true">🔒</div><div class="nm">Parcela ${i + 1}</div><div class="plot-state">Bloqueada · comprá una parcela para desbloquear</div>`;
     const moduleGrid = track.children[Math.floor(i / 5)]?.querySelector(".grid");
-    if (moduleGrid) moduleGrid.appendChild(wrapPlotWithDecor(d, i));
+    if (moduleGrid) placeProductivePlot(moduleGrid, d, i);
   }
   for (let module = 0; module < totalModules; module++) {
     const moduleGrid = track.children[module]?.querySelector(".grid");
