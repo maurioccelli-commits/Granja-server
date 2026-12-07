@@ -1788,6 +1788,32 @@ function renderFarm() {
     d.onkeydown = (ev) => { if ((ev.key === "Enter" || ev.key === " ") && !ev.target.closest("button")) { ev.preventDefault(); expandedPlotStats = expandedPlotStats === i ? null : i; renderFarm(); } };
     g.appendChild(d);
   });
+  if (expandedPlotStats !== null && expandedPlotStats >= 0 && expandedPlotStats < S.plots.length) {
+    const i = expandedPlotStats, p = S.plots[i], nowStats = Date.now() + offset;
+    statsPanel = document.createElement("section");
+    statsPanel.id = "plotStatsPanel";
+    statsPanel.className = "plot-stats-panel";
+    statsPanel.setAttribute("aria-live","polite");
+    const stats = document.createElement("div");
+    stats.className = "plot-stats";
+    if (!p) {
+      const crop = S.crops[sel];
+      stats.innerHTML = `<div class="ps-head">📊 Estadísticas · Parcela ${i + 1}</div><div><span class="ps-muted">Estado</span><br><b>Vacía</b></div><div><span class="ps-muted">Cultivo elegido</span><br><b>${EMOJI[crop.id]} ${crop.name}</b></div><div><span class="ps-muted">Semillas disponibles</span><br><b>${num(own(sel))}</b></div><div><span class="ps-muted">Costo de semilla</span><br><b>🌾 ${num(sCost(crop,1))}</b></div><div class="ps-wide ps-muted">Elegí una semilla arriba y tocá Sembrar para ocupar esta parcela.</div>`;
+    } else {
+      const crop = S.crops[p.c], total = plotTot(i), left = plotLeft(i, nowStats), elapsed = Math.max(0,total-left), pct = Math.max(0,Math.min(100,total?elapsed/total*100:0));
+      const dead = plotDead(i,nowStats), sick = plotSick(i,nowStats), ready = left <= 0 && !dead, water = waterLeft(i,nowStats);
+      const status = dead ? "Seca" : ready ? "Lista para cosechar" : sick ? "Enferma" : water > 0 ? "Creciendo · con agua" : "Pausada · sin agua";
+      stats.innerHTML = `<div class="ps-head">📊 Estadísticas · Parcela ${i + 1}</div><div><span class="ps-muted">Cultivo</span><br><b>${EMOJI[crop.id]} ${crop.name}</b></div><div><span class="ps-muted">Estado</span><br><b>${status}</b></div><div><span class="ps-muted">Progreso</span><br><b>${dead ? "Interrumpido" : Math.round(pct)+"%"}</b></div><div><span class="ps-muted">Tiempo restante</span><br><b>${dead ? "—" : ready ? "Completado" : fmt(left)}</b></div><div><span class="ps-muted">Agua disponible</span><br><b>${dead ? "—" : water > 0 ? fmt(water) : "Sin agua"}</b></div><div><span class="ps-muted">Duración del cultivo</span><br><b>${fmt(total)}</b></div><div><span class="ps-muted">Rendimiento estimado</span><br><b>🌾 ${num(pago(crop,p))}${p.x ? " · x2 ✨" : ""}</b></div><div><span class="ps-muted">Tiempo de crecimiento</span><br><b>${fmt(elapsed)}</b></div>`;
+    }
+    const close = document.createElement("div"); close.className = "plot-more"; close.textContent = "Tocá la misma parcela para cerrar";
+    stats.appendChild(close);
+    statsPanel.appendChild(stats);
+    const closeButton = document.createElement("button");
+    closeButton.type = "button"; closeButton.className = "mini"; closeButton.textContent = "Cerrar estadísticas";
+    closeButton.style.marginTop = "8px";
+    closeButton.onclick = () => { expandedPlotStats = null; renderFarm(); };
+    statsPanel.appendChild(closeButton);
+  }
   const oldStats = $("plotStatsPanel");
   if (oldStats) oldStats.remove();
   if (statsPanel) { statsPanel.id = "plotStatsPanel"; g.insertAdjacentElement("afterend", statsPanel); }
