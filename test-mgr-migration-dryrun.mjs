@@ -116,7 +116,7 @@ function fixture({ mismatch = false } = {}) {
     }
     // Keep the legacy REAL metadata counter within its stricter precision ceiling;
     // the aggregate conversion ledger itself must independently trip the fixed-supply guard.
-    assert.throws(() => rehearseMgrMigration(db), /máximo fijo de 1\\.000\\.000\\.000 MGR/);
+    assert.throws(() => rehearseMgrMigration(db), /máximo fijo de 1\.000\.000\.000 MGR/);
     assert.equal(db.prepare("PRAGMA user_version").get().user_version, 0);
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM pragma_table_info('players') WHERE name='mgr_balance_nano'").get().n, 0);
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name='mgr_meta_nano'").get().n, 0);
