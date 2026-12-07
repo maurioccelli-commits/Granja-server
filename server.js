@@ -308,7 +308,7 @@ export function openDb(file = CFG.dbPath) {
   try { db.exec("ALTER TABLE payment_refunds ADD COLUMN invoice_payload TEXT NOT NULL DEFAULT ''"); } catch { /* ya existe */ }
   try { db.exec("ALTER TABLE ad_log ADD COLUMN prov TEXT"); } catch {}   // de qué proveedor fue cada video (adsgram / monetag)
   // Migraciones para bases ya creadas
-  for (const col of ["stake_earned REAL NOT NULL DEFAULT 0", "seeds TEXT", "stakes TEXT", "earned TEXT", "collect_t INTEGER NOT NULL DEFAULT 0", "animals TEXT", "collects TEXT", "extra TEXT", "banned INTEGER NOT NULL DEFAULT 0", "nt_at INTEGER NOT NULL DEFAULT 0"]) {
+  for (const col of ["stake_earned REAL NOT NULL DEFAULT 0", "seeds TEXT", "stakes TEXT", "earned TEXT", "collect_t INTEGER NOT NULL DEFAULT 0", "animals TEXT", "collects TEXT", "extra TEXT", "banned INTEGER NOT NULL DEFAULT 0", "nt_at INTEGER NOT NULL DEFAULT 0", "last_seen INTEGER NOT NULL DEFAULT 0"]) {
     try { db.exec(`ALTER TABLE players ADD COLUMN ${col}`); } catch { /* ya existe */ }
   }
   try { db.exec("ALTER TABLE players ADD COLUMN mgr_balance REAL NOT NULL DEFAULT 0"); } catch { /* ya existe */ }
@@ -2466,8 +2466,17 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         const user = auth(req);
         if (!user) return json(res, 401, { error: "No autorizado" });
         const { id, name } = user;
+        // Actividad reciente: se actualiza en cada petición autenticada de la Mini App.
+        game.estado(id, name);
+        db.prepare("UPDATE players SET last_seen=? WHERE id=?").run(Date.now(), id);
         const r = url.pathname.slice(5);
-        if (r === "estado") return json(res, 200, game.estado(id, name));
+        if (r === "estado") {
+          const state = game.estado(id, name);
+          const now = Date.now();
+          const total = Number(db.prepare("SELECT COUNT(*) AS n FROM players").get().n || 0);
+          const active = Number(db.prepare("SELECT COUNT(*) AS n FROM players WHERE last_seen>?").get(now - 5 * 60e3).n || 0);
+          return json(res, 200, { ...state, community: { active, total, updatedAt: now } });
+        }
         if (req.method !== "POST") return json(res, 405, { error: "Método no permitido" });
         const body = await readBody(req);
         if (r === "mercado/estado") { game.estado(id,name); return json(res,200,game.mercadoEstado(id)); }
