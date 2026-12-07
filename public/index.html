@@ -1207,7 +1207,7 @@ $("mgrConvert").onclick = async () => {
 };
 $("mgrWithdraw").onclick = async () => {
   const amount = $("mgrWithdrawAmount").value.trim();
-  if (!/^(?:0|[1-9]\\d*)(?:\\.\\d{1,9})?$/.test(amount) || !/[1-9]/.test(amount)) return toast("Ingresá una cantidad de MGR válida (hasta 9 decimales)", true);
+  if (!/^(?:0|[1-9]\d*)(?:\.\d{1,9})?$/.test(amount) || !/[1-9]/.test(amount)) return toast("Ingresá una cantidad de MGR válida (hasta 9 decimales)", true);
   try { M = await api("ton/retirar", { amount }); $("mgrWithdrawAmount").value = ""; renderMgr(); toast("Solicitud guardada para revisión manual"); }
   catch (e) { toast(e.message, true); }
 };
