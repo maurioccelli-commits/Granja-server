@@ -490,9 +490,16 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     const an = animalesVacios(); (r.animals ? JSON.parse(r.animals) : []).forEach((a, i) => { if (an[i]) an[i] = a; });
     const cl = zeros(); if (r.collects) JSON.parse(r.collects).forEach((x, i) => { if (i < N) cl[i] = x; }); else if (r.collect_t > 0) cl.fill(r.collect_t);
     const p = { ...r, collects: cl, plots: JSON.parse(r.plots), seeds: JSON.parse(r.seeds), stakes: JSON.parse(r.stakes), earned: JSON.parse(r.earned), animals: an, extra: r.extra ? JSON.parse(r.extra) : {} };
-    p.extra.seedProv = normalizeSeedProvenance(p.seeds, p.extra.seedProv, N);
-    p.extra.stakeProv = normalizeSeedProvenance(p.stakes, p.extra.stakeProv, N);
-    p.extra.earnedProv = normalizeSeedProvenance(p.earned, p.extra.earnedProv, N);
+    // Procedencia fail-closed. Inventario guardado con el modelo anterior de bloqueos (mgrLocked): lo bloqueado queda excluido y el resto conserva su estado.
+    const fromLocks = (vals, locked) => vals.map((v, i) => { const l = Math.min(Math.max(0, Number(locked?.[i]) || 0), Math.max(0, Number(v) || 0)); return { eligible: Math.max(0, Number(v) - l), excluded: l }; });
+    const x = p.extra;
+    if (!Array.isArray(x.seedProv) && Array.isArray(x.mgrLocked)) x.seedProv = fromLocks(p.seeds, x.mgrLocked);
+    if (!Array.isArray(x.stakeProv) && Array.isArray(x.mgrStakeLocked)) x.stakeProv = fromLocks(p.stakes, x.mgrStakeLocked);
+    if (x.fm && Array.isArray(x.fm.sd) && !Array.isArray(x.fm.sp) && Array.isArray(x.fm.mgrLocked)) x.fm.sp = fromLocks(x.fm.sd, x.fm.mgrLocked);
+    delete x.mgrLocked; delete x.mgrStakeLocked; if (x.fm) delete x.fm.mgrLocked;
+    x.seedProv = normalizeSeedProvenance(p.seeds, x.seedProv, N);
+    x.stakeProv = normalizeSeedProvenance(p.stakes, x.stakeProv, N);
+    x.earnedProv = normalizeSeedProvenance(p.earned, x.earnedProv, N);
     return p;
   };
   const pool = (p, key, values) => { const prop = `${key}Prov`; p.extra[prop] = normalizeSeedProvenance(values, p.extra[prop], N); return p.extra[prop]; };
@@ -519,7 +526,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   // Cada semilla stakeada rinde rate por hora, en semillas de su misma planta. La ganancia queda pendiente (earned) hasta cobrarla o retirar
   const accrue = (p) => {
     const h = Math.max(0, now() - p.stake_t) / HOUR;
-    for (let c = 0; c < N; c++) if (p.stakes[c] > 0) { const reward = p.stakes[c] * CROPS[c].rate * h; const capital = pool(p, "stake", p.stakes)[c]; const eligible = reward * capital.eligible / p.stakes[c]; const earnedPool = pool(p, "earned", p.earned); addSeedProvenance(earnedPool, c, eligible, "eligible"); addSeedProvenance(earnedPool, c, reward - eligible, "excluded"); p.earned[c] += reward; }
+    for (let c = 0; c < N; c++) if (p.stakes[c] > 0) { const reward = p.stakes[c] * CROPS[c].rate * h; const capital = pool(p, "stake", p.stakes)[c]; const eligible = Math.min(reward, reward * capital.eligible / p.stakes[c]); const earnedPool = pool(p, "earned", p.earned); addSeedProvenance(earnedPool, c, eligible, "eligible"); addSeedProvenance(earnedPool, c, reward - eligible, "excluded"); p.earned[c] += reward; }
     p.stake_t = now();
     stepPlots(p);
     // animales: cada uno tiene su propio estado (enfermedad, producción doble). Producen solo con comida Y agua.

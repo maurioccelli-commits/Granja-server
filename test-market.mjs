@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import httpModule from "node:http";
+import { normalizeSeedProvenance } from "./seed-provenance.js";
 import { openDb, createGame, createServer, CFG } from "./server.js";
 import { MERCADO as __MERCADO } from "./server.js"; __MERCADO.activo = true;   // las pruebas usan el mercado habilitado
 
@@ -8,11 +9,21 @@ let now = 1_800_000_000_000;
 const db = openDb(":memory:");
 const game = createGame(db, () => now, () => 1);
 const req = () => crypto.randomUUID();
+function grantEligibleSeeds(database, playerId, crop, qty) {
+  const row = database.prepare("SELECT seeds,extra FROM players WHERE id=?").get(playerId);
+  const seeds = JSON.parse(row.seeds || "[]");
+  const extra = row.extra ? JSON.parse(row.extra) : {};
+  const prov = normalizeSeedProvenance(seeds, extra.seedProv, seeds.length);
+  seeds[crop] += qty; prov[crop].eligible += qty; extra.seedProv = prov;
+  database.prepare("UPDATE players SET seeds=?,extra=? WHERE id=?").run(JSON.stringify(seeds), JSON.stringify(extra), playerId);
+}
 try {
   game.estado(501, "Vendedor");
   game.estado(502, "Comprador");
-  game.adminDar(501, { harv: 1000, crop: 0, qty: 30, nota: "market fixture" });
-  game.adminDar(502, { harv: 1000, crop: 0, qty: 50, nota: "market fixture" });
+  game.adminDar(501, { harv: 1000, nota: "market fixture" });
+  grantEligibleSeeds(db, 501, 0, 30);
+  game.adminDar(502, { harv: 1000, nota: "market fixture" });
+  grantEligibleSeeds(db, 502, 0, 50);
   const beforeSeller = game.estado(501).seeds[0];
 
   const publishId = req();
@@ -39,6 +50,9 @@ try {
   const buyerAfter = game.estado(502);
   const sellerAfter = game.estado(501);
   assert.equal(buyerAfter.seeds[0], buyerBefore.seeds[0] + 2, "comprador recibe el artículo reservado");
+  const buyerSeedExtra = JSON.parse(db.prepare("SELECT extra FROM players WHERE id=502").get().extra);
+  assert.equal(buyerSeedExtra.seedProv[0].excluded, 0, "las semillas gratuitas elegibles conservan su procedencia al cambiar de dueño");
+  assert.ok(buyerSeedExtra.seedProv[0].eligible >= 2, "el comprador recibe las 2 semillas con procedencia elegible");
   assert.equal(buyerAfter.harv, buyerBefore.harv - 200, "comprador paga el precio exacto");
   assert.equal(sellerAfter.harv, sellerBefore.harv + 196, "vendedor recibe el precio menos la comisión");
   assert.deepEqual(game.mercadoComprar(502, "Comprador", { requestId: buyId, listingId: offer.listingId, qty: 2 }), bought, "reintento de compra es idempotente");
@@ -87,7 +101,7 @@ try {
     const base = `http://127.0.0.1:${http.address().port}`;
     const headers = (id) => ({ "x-dev-user": String(id), "content-type": "application/json" });
     game.estado(503, "API seller"); game.estado(504, "API buyer");
-    game.adminDar(503, { crop: 1, qty: 5, nota: "api fixture" });
+    grantEligibleSeeds(db, 503, 1, 5);
     const pub = await fetch(base + "/api/mercado/publicar", { method: "POST", headers: headers(503), body: JSON.stringify({
       requestId: req(), itemType: "seed", itemId: 1, qty: 2, payType: "harv", payId: 0, unitPrice: 10,
     }) });
@@ -136,6 +150,8 @@ try {
     assert.equal(apiBuyResult.total, 10);
     assert.equal(apiBuyResult.fee, 0, "la comisión del 2% se redondea hacia abajo");
     assert.equal(game.estado(504).seeds[1], buyerApiBefore.seeds[1] + 1, "la API entrega el artículo al comprador");
+    const apiBuyerExtra = JSON.parse(db.prepare("SELECT extra FROM players WHERE id=504").get().extra);
+    assert.equal(apiBuyerExtra.seedProv[1].excluded, 0, "la compra HTTP también conserva la procedencia de las semillas");
     assert.equal(game.estado(504).harv, buyerApiBefore.harv - 10, "la API debita el pago al comprador");
     assert.equal(game.estado(503).harv, sellerApiBefore.harv + 10, "la API acredita el pago al vendedor");
 
@@ -173,7 +189,7 @@ try {
   try {
     const expGame = createGame(expireDb, () => now, () => 1);
     expGame.estado(601, "Expira");
-    expGame.adminDar(601, { crop: 0, qty: 8, nota: "expiry fixture" });
+    grantEligibleSeeds(expireDb, 601, 0, 8);
     const initial = expGame.estado(601).seeds[0];
     const expOffer = expGame.mercadoPublicar(601, "Expira", {
       requestId: req(), itemType: "seed", itemId: 0, qty: 4, payType: "harv", payId: 0, unitPrice: 10,
@@ -182,6 +198,8 @@ try {
     now += 73 * 60 * 60 * 1000;
     expGame.mercadoEstado(601);
     assert.equal(expGame.estado(601).seeds[0], initial, "la oferta vencida devuelve la reserva");
+    const expiredExtra = JSON.parse(expireDb.prepare("SELECT extra FROM players WHERE id=601").get().extra);
+    assert.equal(expiredExtra.seedProv[0].excluded, 0, "la devolución de una oferta vencida conserva la elegibilidad original");
     assert.equal(expireDb.prepare("SELECT status FROM market_listings WHERE id=?").get(expOffer.listingId).status, "expired");
   } finally { expireDb.close(); }
 
