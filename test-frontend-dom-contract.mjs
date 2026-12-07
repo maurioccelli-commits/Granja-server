@@ -16,22 +16,24 @@ assert.match(html, /picker\.onchange\s*=/, "El selector debe responder al cambio
 assert.match(html, /seedShopCropId = Number\(picker\.value\)/, "El cambio debe actualizar la semilla elegida");
 assert.match(html, /\$\("shopList"\)\.innerHTML = ""/, "Al cambiar de semilla debe reconstruirse el artículo de compra");
 
-assert.match(html, /<details class="ui-bottom-panel farm-crop-panel">/, "El selector de cultivos debe estar en un panel inferior");
+assert.match(html, /class="plot-crop-picker"/, "El selector de cultivos debe aparecer dentro de la tarjeta de parcela vacía");
+assert.match(html, /id="plotCrops"/, "La tarjeta de parcela debe incluir el carrusel de cultivos");
+assert.match(html, /renderCrops\("plotCrops"/, "El selector debe reutilizar las tarjetas horizontales de semillas");
+assert.match(html, /\.crops\{display:flex;gap:8px;overflow-x:auto/, "Los cultivos deben desplazarse horizontalmente como un carrusel");
+assert.ok(html.includes('<div class="dock" id="dock">') && html.includes('<div class="row" id="dockRow">'), "La navegación de acciones debe conservar el dock");
+assert.ok(html.includes(".ui-bottom-panel{position:fixed;left:0;right:0;bottom:calc(60px + env(safe-area-inset-bottom);"), "Los paneles inferiores deben respetar la navegación y el área segura");
+assert.ok(!html.includes('<details class="ui-bottom-panel farm-crop-panel">'), "No debe volver el selector flotante antiguo de cultivos");
+assert.equal((html.match(/id="plotCrops"/g) || []).length, 1, "Debe existir un único carrusel de cultivos para las parcelas");
 
-assert.ok(html.includes('<div class="dock" id="dock">') && html.includes('<details class="ui-bottom-panel farm-crop-panel">') && html.includes('<div class="row" id="dockRow">'), "El selector de cultivos debe integrarse dentro del dock y antes de las acciones");
-assert.ok(html.includes(".ui-bottom-panel{position:fixed;left:0;right:0;bottom:calc(60px + env(safe-area-inset-bottom));z-index:7;width:100%;max-width:none"), "Los paneles de Tienda y Misiones deben ocupar el ancho útil sobre la navegación inferior");
-assert.ok(!html.includes("farm-crop-panel{bottom:calc(132px"), "El selector de cultivos no debe quedar flotando a media altura");
-assert.equal((html.match(/id="crops"/g) || []).length, 1, "Debe existir un único selector de cultivos");
-
-assert.match(html, /<details class="ui-bottom-panel side-category-panel shop-category-panel">/, "Las categorías de Tienda deben estar en un panel lateral compacto");
-assert.match(html, /<details class="ui-bottom-panel side-category-panel quest-category-panel">/, "Los períodos de Misiones deben estar en un panel lateral compacto");
-for (const id of ["crops","shSegS","shSegA","shSegW","shSegD","qSegQ","qSegW","qSegB","qSegM","qSegR"]) {
-  assert.match(html, new RegExp('id="' + id + '"'), "El panel debe conservar el selector " + id);
+assert.match(html, /<div class="seg s4 shop-nav" aria-label="Categorías de tienda">/, "Las categorías de Tienda deben permanecer integradas en su encabezado");
+assert.match(html, /<div class="quest-category-panel">/, "Los períodos de Misiones deben permanecer integrados en su encabezado");
+for (const id of ["shSegS","shSegA","shSegW","shSegD","qSegQ","qSegW","qSegB","qSegM","qSegR"]) {
+  assert.match(html, new RegExp('id="' + id + '"'), "La navegación debe conservar el selector " + id);
 }
-assert.match(html, /closeOnPick\("\.farm-crop-panel","\.crop"\)/, "El panel de cultivos debe cerrarse al seleccionar");
-assert.match(html, /closeOnPick\("\.shop-category-panel","\.seg button"\)/, "El panel de Tienda debe cerrarse al elegir categoría");
-assert.match(html, /closeOnPick\("\.quest-category-panel","\.seg button"\)/, "El panel de Misiones debe cerrarse al elegir período");
 
+assert.match(html, /\.decor-choice-list\{display:flex;gap:8px;overflow-x:auto/, "El selector de adornos de las mini parcelas debe ser un carrusel horizontal");
+assert.match(html, /decor-choice-list.*?data-id/s, "El carrusel debe ofrecer acciones para colocar los adornos");
+assert.match(html, /src="\/assets\/decor\/\$\{x\.id\}\.jpg"/, "El carrusel debe usar fotografías locales de los adornos");
 
 const ids = new Set([...html.matchAll(/\bid=["']([^"']+)["']/g)].map((m) => m[1]));
 const dynamicIds = new Set(["sheet", "sr", "sw", "farmRenderWarning"]);
