@@ -947,16 +947,15 @@ main:not([hidden]) .note:empty{display:none}
 #viewFarm .farm-modules-viewport,
 #viewFarm .farm-modules-track,
 #viewFarm .farm-module{box-sizing:border-box;min-width:0}
-#viewFarm .farm-module{height:650px;min-height:650px;max-height:650px;overflow:visible}
+#viewFarm .farm-module{height:630px;min-height:630px;max-height:630px;overflow:visible}
 #viewFarm .farm-module>.grid{
   box-sizing:border-box!important;
-  height:620px!important;
-  min-height:620px!important;
-  max-height:620px!important;
+  height:556px!important;
+  min-height:556px!important;
+  max-height:556px!important;
   grid-template-columns:repeat(2,minmax(0,1fr))!important;
-  grid-template-rows:164px 66px 164px 164px!important;
+  grid-template-rows:repeat(3,164px)!important;
   grid-auto-rows:164px!important;
-  row-gap:10px!important;
   align-content:start!important;
   align-items:stretch!important;
 }
@@ -1004,12 +1003,11 @@ main:not([hidden]) .note:empty{display:none}
 @media(min-width:420px){
   #viewFarm .farm-module{height:650px;min-height:650px;max-height:650px;overflow:visible}
   #viewFarm .farm-module>.grid{
-    height:620px!important;
-    min-height:620px!important;
-    max-height:620px!important;
+    height:556px!important;
+    min-height:556px!important;
+    max-height:556px!important;
     grid-template-columns:repeat(2,minmax(0,1fr))!important;
-    grid-template-rows:164px 66px 164px 164px!important;
-    row-gap:10px!important;
+    grid-template-rows:repeat(3,164px)!important;
   }
   #viewFarm .farm-module>.grid .plot-with-decor:last-child{
     grid-column:1 / span 2!important;
@@ -2470,7 +2468,7 @@ function renderFarm() {
     d.setAttribute("aria-label", `Parcela ${i + 1} bloqueada`);
     d.innerHTML = `<div class="em" aria-hidden="true">🔒</div><div class="nm">Parcela ${i + 1}</div><div class="plot-state">Bloqueada · comprá una parcela para desbloquear</div>`;
     const moduleGrid = track.children[Math.floor(i / 5)]?.querySelector(".grid");
-    if (moduleGrid) moduleGrid.appendChild(d);
+    if (moduleGrid) moduleGrid.appendChild(wrapPlotWithDecor(d, i));
   }
   for (let module = 0; module < totalModules; module++) {
     const moduleGrid = track.children[module]?.querySelector(".grid");
