@@ -1071,11 +1071,11 @@ main:not([hidden]) .note:empty{display:none}
 /* Ajuste de encuadre: evitar recortar las plantas dentro de las parcelas */
 .farm-scene .plot.plot-card{clip-path:none!important}
 #viewFarm .plot-cluster{overflow:visible!important}
-#viewFarm .plot-plant{width:clamp(40px,12vw,52px)!important;height:clamp(40px,12vw,52px)!important}
+#viewFarm .plot-plant{width:68px!important;height:68px!important}
 #viewFarm .plot-plant svg{width:100%!important;height:100%!important}
-#viewFarm .plot-plant.p1{left:0!important;top:10px!important}
-#viewFarm .plot-plant.p2{left:24%!important;top:7px!important}
-#viewFarm .plot-plant.p3{right:0!important;top:10px!important}
+#viewFarm .plot-plant.p1{left:0!important;top:2px!important}
+#viewFarm .plot-plant.p2{left:26%!important;top:0!important}
+#viewFarm .plot-plant.p3{right:0!important;top:2px!important}
 </style>
 </head>
 <body class="v-farm auth-pending">
@@ -1571,7 +1571,7 @@ const ART = (() => {
     if (stage < 0) body = "";
     else if (stage === 0) body = `<ellipse cx="50" cy="78" rx="5" ry="3.4" transform="rotate(-20 50 78)" fill="#d7b27a" stroke="#6b4a2a"/>`;
     else if (stage === 1) body = stem(50, 82, 50, 66, 3, GD) + lf(43, 64, 8, 4.5, -28, GL) + lf(57, 62, 8, 4.5, 28, G);
-    else if (stage === 2) body = `<g transform="translate(50 86) scale(.62) translate(-50 -86)">${d(false)}</g>`;
+    else if (stage === 2) body = `<g transform="translate(50 86) scale(.84) translate(-50 -86)">${d(false)}</g>`;
     else body = d(true);
     return `<svg class="art st${stage} ${st}" style="--sd:${(3 + Math.random() * 1.8).toFixed(1)}s;--dl:${(-Math.random() * 4).toFixed(1)}s" viewBox="0 0 100 100" aria-hidden="true">${SHADE((soil ? mound + cracks : "") + `<g class="sway">${body}</g>` + (soil && stage >= 1 ? drops : ""))}</svg>`;
   };
