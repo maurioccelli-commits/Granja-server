@@ -2384,9 +2384,9 @@ function bindFarmModuleControls() {
   }, {passive:true});
 }
 function decorPlantArt(id) {
-  const photoFiles = { girasoles:"girasoles.jpg", margaritas:"margaritas.jpg", helechos:"helechos.jpg", magnolias:"magnolias.jpg", orquideas:"orquideas.jpg", lavandas:"lavandas.jpg" };
+  const photoFiles = { girasoles:"girasoles.jpg",margaritas:"margaritas.jpg",helechos:"helechos.jpg",magnolias:"magnolias.jpg",orquideas:"orquideas.jpg",lavandas:"lavandas.jpg",petunias:"petunias.jpg",buganvillas:"buganvillas.jpg",begonias:"begonias.jpg",gardenias:"gardenias.jpg",iris:"iris.jpg",rosas:"rosas.jpg",tulipanes:"tulipanes.jpg",peonias:"peonias.jpg",hortensias:"hortensias.jpg",hibiscos:"hibiscos.jpg",camelias:"camelias.jpg",jazmines:"jazmines.jpg",geranios:"geranios.jpg",zinnias:"zinnias.jpg",dalias:"dalias.jpg",crisantemos:"crisantemos.jpg",claveles:"claveles.jpg",lirios:"lirios.jpg",gladiolos:"gladiolos.jpg",bocasdragon:"bocasdragon.jpg",dedaleras:"dedaleras.jpg",delfinios:"delfinios.jpg",lupinos:"lupinos.jpg",equinaceas:"equinaceas.jpg",rudbeckias:"rudbeckias.jpg",coreopsis:"coreopsis.jpg",verbenas:"verbenas.jpg",salvias:"salvias.jpg",romero:"romero.jpg",menta:"menta.jpg",hostas:"hostas.jpg",gramineas:"gramineas.jpg",bambu:"bambu.jpg",boj:"boj.jpg" };
   if (photoFiles[id]) {
-    const label = ({girasoles:"Girasol",margaritas:"Margaritas",helechos:"Helechos",magnolias:"Magnolias",orquideas:"Orquídeas",lavandas:"Lavandas"})[id];
+    const label = ({girasoles:"Girasoles",margaritas:"Margaritas",helechos:"Helechos",magnolias:"Magnolias",orquideas:"Orquídeas",lavandas:"Lavandas",petunias:"Petunias",buganvillas:"Buganvillas",begonias:"Begonias",gardenias:"Gardenias",iris:"Iris",rosas:"Rosas",tulipanes:"Tulipanes",peonias:"Peonías",hortensias:"Hortensias",hibiscos:"Hibiscos",camelias:"Camelias",jazmines:"Jazmines",geranios:"Geranios",zinnias:"Zinnias",dalias:"Dalias",crisantemos:"Crisantemos",claveles:"Claveles",lirios:"Lirios",gladiolos:"Gladiolos",bocasdragon:"Bocas de dragón",dedaleras:"Dedaleras",delfinios:"Delfinios",lupinos:"Lupinos",equinaceas:"Equináceas",rudbeckias:"Rudbeckias",coreopsis:"Coreopsis",verbenas:"Verbenas",salvias:"Salvias",romero:"Romero",menta:"Menta",hostas:"Hostas",gramineas:"Gramíneas ornamentales",bambu:"Bambú",boj:"Boj"})[id];
     return `<img class="decor-photo decor-photo-${id}" src="/assets/decor/${photoFiles[id]}" alt="${label}" loading="lazy">`;
   }
   const common = 'viewBox="0 0 100 76" role="img" aria-hidden="true"';
@@ -2973,7 +2973,7 @@ function renderDecorShop() {
   const owned = Array.isArray(S.decor.owned) ? S.decor.owned : [];
   box.innerHTML = S.decor.defs.map((d) => {
     const own = owned.includes(d.id);
-    const photoIds = ["girasoles","margaritas","helechos","magnolias","orquideas","lavandas"];
+    const photoIds = ["girasoles","margaritas","helechos","magnolias","orquideas","lavandas","petunias","buganvillas","begonias","gardenias","iris","rosas","tulipanes","peonias","hortensias","hibiscos","camelias","jazmines","geranios","zinnias","dalias","crisantemos","claveles","lirios","gladiolos","bocasdragon","dedaleras","delfinios","lupinos","equinaceas","rudbeckias","coreopsis","verbenas","salvias","romero","menta","hostas","gramineas","bambu","boj"];
     const preview = photoIds.includes(d.id)
       ? `<img class="decor-photo-thumb" src="/assets/decor/${d.id}.jpg" alt="${d.name}" loading="lazy">`
       : d.icon;
