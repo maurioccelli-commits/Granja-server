@@ -1129,6 +1129,7 @@ main:not([hidden]) .note:empty{display:none}
 
 /* Fotografía real de girasol: integración orgánica en la mini parcela y la tienda */
 .decor-photo{display:block;width:100%;height:100%;min-height:46px;max-height:58px;object-fit:cover;object-position:50% 37%;border-radius:10px;filter:drop-shadow(0 2px 2px #1b2a16aa)}
+.decor-photo-helechos{object-position:50% 46%}.decor-photo-margaritas{object-position:50% 42%}.decor-photo-lavandas{object-position:50% 48%}.decor-photo-magnolias{object-position:50% 38%}.decor-photo-orquideas{object-position:50% 42%}
 .decor-photo-thumb{display:block;width:46px;height:46px;object-fit:cover;object-position:50% 37%;border-radius:11px;box-shadow:0 2px 5px #0005}
 </style>
 </head>
@@ -2383,7 +2384,11 @@ function bindFarmModuleControls() {
   }, {passive:true});
 }
 function decorPlantArt(id) {
-  if (id === "girasoles") return '<img class="decor-photo" src="/assets/decor/girasoles.jpg" alt="Girasol">';
+  const photoFiles = { girasoles:"girasoles.jpg", margaritas:"margaritas.jpg", helechos:"helechos.jpg", magnolias:"magnolias.jpg", orquideas:"orquideas.jpg", lavandas:"lavandas.jpg" };
+  if (photoFiles[id]) {
+    const label = ({girasoles:"Girasol",margaritas:"Margaritas",helechos:"Helechos",magnolias:"Magnolias",orquideas:"Orquídeas",lavandas:"Lavandas"})[id];
+    return `<img class="decor-photo decor-photo-${id}" src="/assets/decor/${photoFiles[id]}" alt="${label}" loading="lazy">`;
+  }
   const common = 'viewBox="0 0 100 76" role="img" aria-hidden="true"';
   const stem = '<path d="M50 70 Q48 48 51 22" fill="none" stroke="#315d32" stroke-width="3.5" stroke-linecap="round"/>';
   const leaves = '<path d="M49 53 Q27 48 27 35 Q43 35 49 48 M51 45 Q72 40 73 27 Q57 28 51 41 M49 62 Q34 57 31 49 Q44 48 50 58" fill="#477b3d" stroke="#315d32" stroke-width="1.4"/>';
@@ -2968,8 +2973,9 @@ function renderDecorShop() {
   const owned = Array.isArray(S.decor.owned) ? S.decor.owned : [];
   box.innerHTML = S.decor.defs.map((d) => {
     const own = owned.includes(d.id);
-    const preview = d.id === "girasoles"
-      ? '<img class="decor-photo-thumb" src="/assets/decor/girasoles.jpg" alt="Girasol">'
+    const photoIds = ["girasoles","margaritas","helechos","magnolias","orquideas","lavandas"];
+    const preview = photoIds.includes(d.id)
+      ? `<img class="decor-photo-thumb" src="/assets/decor/${d.id}.jpg" alt="${d.name}" loading="lazy">`
       : d.icon;
     return `<div class="box thm decor-shop-item">
       <div style="width:46px;height:46px;display:grid;place-items:center;text-align:center;flex:none">${preview}</div>
