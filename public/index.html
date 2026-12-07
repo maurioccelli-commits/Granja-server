@@ -492,6 +492,25 @@ body[data-theme="nieve"] #scene .windmill path:first-child{fill:#e8edf0}
 #viewQuest>.seg:not(:first-child){display:flex;flex-wrap:nowrap;gap:6px}
 #viewQuest>.seg:not(:first-child) button{flex:1;min-width:0}
 
+
+/* Selectores compactos en paneles inferiores: solo ocupan espacio al abrirse */
+.ui-bottom-panel{position:fixed;left:10px;right:10px;bottom:calc(68px + env(safe-area-inset-bottom));z-index:30;max-width:540px;margin:0 auto;border:1px solid #75b77b;border-radius:16px;background:linear-gradient(160deg,#2d6638,#173d23);box-shadow:0 8px 28px #0009,0 3px 0 #0a2411;overflow:visible}
+.ui-bottom-panel>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:9px 14px;cursor:pointer;font-family:var(--display);font-weight:700;color:#f5fff0}
+.ui-bottom-panel>summary::-webkit-details-marker{display:none}
+.ui-bottom-panel>summary::after{content:"⌃";font-size:20px;color:var(--gold);transition:transform .18s}
+.ui-bottom-panel:not([open])>summary::after{content:"⌄"}
+.ui-bottom-panel>summary small{margin-left:auto;color:#c5e7c5;font-size:11px;font-weight:500;text-align:right}
+.ui-panel-content{position:absolute;left:0;right:0;bottom:calc(100% + 7px);max-height:min(58vh,430px);overflow-y:auto;overscroll-behavior:contain;padding:12px;background:linear-gradient(160deg,#2d6638,#173d23);border:1px solid #75b77b;border-radius:16px;box-shadow:0 10px 30px #0009}
+.ui-panel-content .crops{max-height:48vh;overflow-y:auto;flex-wrap:wrap;justify-content:center}
+.ui-panel-content .seg{margin:0;display:flex;flex-wrap:wrap;gap:7px}
+.ui-panel-content .seg button{flex:1 1 42%;min-width:110px;min-height:42px}
+.farm-crop-panel{bottom:calc(132px + env(safe-area-inset-bottom))}
+body.v-farm .farm-crop-panel,body.v-shop .shop-category-panel,body.v-quest .quest-category-panel{display:block}
+body:not(.v-farm) .farm-crop-panel,body:not(.v-shop) .shop-category-panel,body:not(.v-quest) .quest-category-panel{display:none}
+body.v-farm{padding-bottom:calc(310px + env(safe-area-inset-bottom))}
+body.v-shop,body.v-quest{padding-bottom:calc(142px + env(safe-area-inset-bottom))}
+@media(max-width:380px){.ui-bottom-panel{left:7px;right:7px}.ui-panel-content{max-height:52vh}.ui-panel-content .seg button{min-width:100px}}
+
 </style>
 </head>
 <body class="v-farm auth-pending">
@@ -534,8 +553,10 @@ body[data-theme="nieve"] #scene .windmill path:first-child{fill:#e8edf0}
 <main id="viewFarm">
   <div class="wx" id="wxBar"></div>
   <div id="levelPanel" class="box" style="margin:8px 0;padding:12px 14px"></div>
-  <h2>¿Qué querés sembrar?</h2>
-  <div class="crops" id="crops"></div>
+  <details class="ui-bottom-panel farm-crop-panel">
+    <summary><span>🌱 Elegir cultivo</span><small id="cropPanelCurrent">Tocá para seleccionar</small></summary>
+    <div class="ui-panel-content"><div class="crops" id="crops"></div></div>
+  </details>
 
   <div class="ptRow"><h2 id="plotsTitle">Tu granja</h2><button class="act hot" id="bPlot2">Nueva parcela</button></div>
   <button class="btn" id="bWaterAll" hidden style="margin:2px 0 8px"></button>
@@ -583,7 +604,10 @@ body[data-theme="nieve"] #scene .windmill path:first-child{fill:#e8edf0}
 </main>
 <main id="viewShop" hidden>
   <div class="welcome" id="welBox" hidden></div>
-  <div class="seg s4"><button id="shSegS" class="on">🌱 Semillas</button><button id="shSegA">🐔 Animales</button><button id="shSegW">💧 Agua y 💊</button><button id="shSegD">🎨 Adornos</button></div>
+  <details class="ui-bottom-panel shop-category-panel">
+    <summary><span>🛒 Secciones de tienda</span><small>Elegir categoría</small></summary>
+    <div class="ui-panel-content"><div class="seg s4"><button id="shSegS" class="on">🌱 Semillas</button><button id="shSegA">🐔 Animales</button><button id="shSegW">💧 Agua y 💊</button><button id="shSegD">🎨 Adornos</button></div></div>
+  </details>
   <div id="shS">
   <h2>Semillas</h2>
   <p class="note" style="margin-top:0">Cada planta tiene su propia semilla y su propio precio. Sembrar gasta 1 semilla de esa planta. Escribí cuántas querés y comprálas con 🌾 o con ⭐ Stars.<span id="packSize" hidden>10</span></p>
@@ -794,7 +818,10 @@ body[data-theme="nieve"] #scene .windmill path:first-child{fill:#e8edf0}
 
 <!-- ============ PANTALLA: MISIONES Y RANKING ============ -->
 <main id="viewQuest" hidden>
-  <div class="seg" style="flex-wrap:wrap"><button id="qSegQ" class="on">🎯 Hoy</button><button id="qSegW">📅 Semanal</button><button id="qSegB">🗓️ Quincenal</button><button id="qSegM">📆 Mensual</button><button id="qSegR">🏆 Ranking</button></div>
+  <details class="ui-bottom-panel quest-category-panel">
+    <summary><span>🎯 Secciones de misiones</span><small>Elegir período o ranking</small></summary>
+    <div class="ui-panel-content"><div class="seg" style="flex-wrap:wrap"><button id="qSegQ" class="on">🎯 Hoy</button><button id="qSegW">📅 Semanal</button><button id="qSegB">🗓️ Quincenal</button><button id="qSegM">📆 Mensual</button><button id="qSegR">🏆 Ranking</button></div></div>
+  </details>
   <div id="pMain" hidden></div>
   <div id="qMain">
     <div class="racha" id="rcBox">
@@ -2368,6 +2395,31 @@ setInterval(refrescar, 60000); // por si algo cambió afuera (video, pago)
     document.body.className = "v-" + route;
     window.scrollTo(0, 0);
   }, true);
+})();
+</script>
+
+
+<script>
+/* Comportamiento de paneles inferiores: cerrar al elegir y reflejar la selección */
+(() => {
+  const closeOnPick = (panelSelector, contentSelector) => {
+    const panel=document.querySelector(panelSelector);
+    if(!panel)return;
+    panel.addEventListener("click",(event)=>{
+      const control=event.target.closest(contentSelector);
+      if(control && control.tagName==="BUTTON") panel.open=false;
+    });
+  };
+  closeOnPick(".farm-crop-panel",".crop");
+  closeOnPick(".shop-category-panel",".seg button");
+  closeOnPick(".quest-category-panel",".seg button");
+  const syncCropLabel=()=>{
+    const label=document.getElementById("cropPanelCurrent");
+    const selected=document.querySelector("#crops .crop.sel");
+    if(label && selected) label.textContent=selected.querySelector(".n")?.textContent || "Cultivo seleccionado";
+  };
+  const crops=document.getElementById("crops");
+  if(crops){new MutationObserver(syncCropLabel).observe(crops,{subtree:true,attributes:true,attributeFilter:["class"],childList:true});syncCropLabel();}
 })();
 </script>
 
