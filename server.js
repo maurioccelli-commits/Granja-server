@@ -3504,6 +3504,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         integrity: result.integrity, tables: result.tables, pages: result.pages,
         temporaryDirectoryRemoved: result.temporaryDirectoryRemoved
       }));
+      // La limpieza se ejecuta solo después de comprobar que la última copia remota se puede recuperar.
+      try {
+        const retention = await applyRemoteIncrementalBackupRetention(process.env, { retentionDays: 30, maxBackups: 120 });
+        console.log("Retención R2 aplicada tras recuperación verificada:", JSON.stringify(retention));
+      } catch (retentionError) {
+        console.error("ALERTA: no se pudo aplicar la retención R2; no se eliminó ningún bloque no verificado:", retentionError.message);
+      }
     } else {
       console.error("ALERTA: comprobación periódica de recuperación R2 fallida:", JSON.stringify({
         error: result.error, completedAt: result.completedAt,
