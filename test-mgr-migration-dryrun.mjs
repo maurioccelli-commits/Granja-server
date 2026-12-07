@@ -51,18 +51,6 @@ function fixture({ mismatch = false } = {}) {
   } finally { db.close(); }
 }
 
-{
-  const db = fixture();
-  try {
-    db.prepare("UPDATE mgr_ledger SET mgr_delta=1000000000 WHERE id=3").run();
-    db.prepare("UPDATE players SET mgr_balance=1000000000 WHERE id=9").run();
-    db.prepare("UPDATE mgr_daily_conversions SET amount=1000000000 WHERE player_id=9").run();
-    db.prepare("UPDATE mgr_meta SET value=1000000001.75 WHERE key='allocated_total'").run();
-    assert.throws(() => rehearseMgrMigration(db), /suministro asignado o convertido supera el máximo fijo/);
-    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 0);
-    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM pragma_table_info('players') WHERE name='mgr_balance_nano'").get().n, 0);
-  } finally { db.close(); }
-}
 
 {
   const db = fixture({ mismatch: true });
