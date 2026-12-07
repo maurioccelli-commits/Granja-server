@@ -552,6 +552,29 @@ main:not([hidden]) .note:empty{display:none}
 #viewFarm>#crops .crop .i{font-size:9.5px;line-height:1.2;margin-top:1px}
 #viewFarm>#crops .crop .own{font-size:10px;margin-top:2px;padding:1px 6px}
 #viewFarm>#crops{gap:6px;padding-bottom:5px}
+
+/* Parcelas limpias: el terreno es protagonista y las acciones viven en la hoja inferior */
+.plot.plot-card{appearance:none;-webkit-appearance:none;width:100%;min-height:116px;height:100%;padding:8px 6px 9px;gap:4px;cursor:pointer;justify-content:center;background:radial-gradient(120% 90% at 50% 0,#94684a 0,#6f4631 70%);border-width:2px;box-shadow:0 3px 0 #4b2f1b,0 6px 10px #0005}
+.plot.plot-card .em{min-height:58px;height:60px}
+.plot.plot-card .em svg,.plot.plot-card .empty .em svg{width:64px;height:64px}
+.plot.plot-card .nm{font-size:12px;margin-top:2px}
+.plot.plot-card .tm{font-size:11px;line-height:1.1}
+.plot.plot-card .wt,.plot.plot-card .plot-state{font-size:10px;color:#f7e3c6;line-height:1.15}
+.plot.plot-card .bar{height:5px;margin-top:2px}
+.plot.plot-card:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.plot.plot-card:active{transform:scale(.98)}
+.plot.plot-card .x2{font-size:9px;top:5px;right:5px}
+.plot.plot-card .spk{display:none}
+@media(max-width:360px){.farm-scene .grid{gap:6px}.plot.plot-card{min-height:104px}.plot.plot-card .em{min-height:50px;height:52px}}
+
+/* Paneles inferiores compactos: las categorías se despliegan y se cierran al elegir */
+.ui-bottom-panel{position:fixed;left:0;right:0;bottom:calc(60px + env(safe-area-inset-bottom));z-index:7;width:100%;max-width:none;padding:7px 10px;background:#173c22f5;border-top:1px solid var(--line);box-shadow:0 -5px 18px #0005}
+.ui-bottom-panel>summary{list-style:none;text-align:center;font-size:12px;font-weight:800;padding:5px 8px;color:var(--gold);cursor:pointer}
+.ui-bottom-panel>summary::-webkit-details-marker{display:none}
+.ui-bottom-panel[open]>summary{border-bottom:1px solid var(--line);margin-bottom:6px}
+.ui-bottom-panel .shop-nav,.ui-bottom-panel .quest-nav{margin:0;padding:2px;justify-content:center}
+.farm-crop-panel .crops{padding:4px 2px 2px}
+.side-category-panel{max-width:560px;left:50%;right:auto;transform:translateX(-50%);border:1px solid var(--line);border-radius:14px 14px 0 0}
 </style>
 </head>
 <body class="v-farm auth-pending">
@@ -594,7 +617,6 @@ main:not([hidden]) .note:empty{display:none}
 <main id="viewFarm">
   <button type="button" class="wx" id="wxBar" aria-label="Ver pronóstico extendido"></button>
   <button type="button" id="levelPanel" class="box level-card" aria-label="Ver nivel y progreso de granjero" style="margin:8px 0;padding:8px 11px;width:100%;text-align:left;cursor:pointer"></button>
-  <div class="crops" id="crops" aria-label="Elegir cultivo"></div>
   <div class="ptRow"><h2 id="plotsTitle">Tu granja</h2><button class="act hot" id="bPlot2">Nueva parcela</button></div>
   <button class="btn" id="bWaterAll" hidden style="margin:2px 0 8px"></button>
   <button class="btn" id="bDeadAll" hidden style="margin:2px 0 8px;background:linear-gradient(#d9c2a0,#a8845a);color:#3a2410"></button>
@@ -609,6 +631,7 @@ main:not([hidden]) .note:empty{display:none}
 </main>
 
 <div class="dock" id="dock">
+  <details class="ui-bottom-panel farm-crop-panel"><summary>🌱 Cultivos</summary><div class="crops" id="crops" aria-label="Elegir cultivo"></div></details>
   <div class="row" id="dockRow">
     <button class="act hot" id="adbtn" style="display:none"><span>📺</span>Video</button>
     <button class="act hot" id="adbtnW" style="display:none"><span>📺</span>Video</button>
@@ -677,7 +700,8 @@ main:not([hidden]) .note:empty{display:none}
 </main>
 <main id="viewShop" hidden>
   <div class="welcome" id="welBox" hidden></div>
-  <div class="seg s4 shop-nav" aria-label="Categorías de tienda"><button id="shSegS" class="on">🌱 Semillas</button><button id="shSegA">🐔 Animales</button><button id="shSegW">💧 Agua y 💊</button><button id="shSegD">🎨 Adornos</button></div>
+  <details class="ui-bottom-panel side-category-panel shop-category-panel"><summary>🛒 Categorías de tienda</summary>
+  <div class="seg s4 shop-nav" aria-label="Categorías de tienda"><button id="shSegS" class="on">🌱 Semillas</button><button id="shSegA">🐔 Animales</button><button id="shSegW">💧 Agua y 💊</button><button id="shSegD">🎨 Adornos</button></div></details>
   <div id="shS">
   <h2>Semillas</h2>
   <p class="note" style="margin-top:0">Cada planta tiene su propia semilla y su propio precio. Sembrar gasta 1 semilla de esa planta. Escribí cuántas querés y comprálas con 🌾 o con ⭐ Stars.<span id="packSize" hidden>10</span></p>
@@ -888,7 +912,8 @@ main:not([hidden]) .note:empty{display:none}
 
 <!-- ============ PANTALLA: MISIONES Y RANKING ============ -->
 <main id="viewQuest" hidden>
-  <div class="seg quest-nav" aria-label="Período de misiones"><button id="qSegQ" class="on">🎯 Hoy</button><button id="qSegW">📅 Semanal</button><button id="qSegB">🗓️ Quincenal</button><button id="qSegM">📆 Mensual</button><button id="qSegR">🏆 Ranking</button></div>
+  <details class="ui-bottom-panel side-category-panel quest-category-panel"><summary>🎯 Misiones</summary>
+  <div class="seg quest-nav" aria-label="Período de misiones"><button id="qSegQ" class="on">🎯 Hoy</button><button id="qSegW">📅 Semanal</button><button id="qSegB">🗓️ Quincenal</button><button id="qSegM">📆 Mensual</button><button id="qSegR">🏆 Ranking</button></div></details>
   <div id="pMain" hidden></div>
   <div id="qMain">
     <div class="racha" id="rcBox">
@@ -1464,7 +1489,7 @@ function abrirRiegoAni(i) {
     <button class="btn ghost" id="sheetNo" style="margin-top:12px">Cancelar</button></div>`;
   d.onclick = (e) => { if (e.target === d) cerrarRiego(); };
   document.body.appendChild(d);
-  $("sheetNo").onclick = cerrarRiego;
+  d.querySelector("#sheetNo").onclick = cerrarRiego;
   d.querySelectorAll("[data-h]").forEach((b) => b.onclick = async () => {
     const hours = +b.dataset.h;
     if (b.dataset.m === "aguas") {
@@ -1691,75 +1716,106 @@ $("bDeadAll").onclick = () => call("tirar", { todas: true }).then((ok) => ok && 
 $("bCureAll").onclick = () => curar({ todas: true }, nSick(Date.now() + offset));
 
 
+function abrirParcelaSheet(i) {
+  cerrarRiego();
+  const p = S.plots[i], now = Date.now() + offset;
+  const d = document.createElement("div"); d.id = "sheet";
+  const close = '<button class="btn ghost" id="sheetNo" style="margin-top:12px">Cerrar</button>';
+  let title = `🌱 Parcela ${i + 1}`, summary = "", actions = "";
+  if (!p) {
+    const c = S.crops[sel], tiene = own(sel) >= 1;
+    title = "🌱 Parcela vacía";
+    summary = `Elegiste ${c.name}. Tenés ${num(own(sel))} semillas disponibles.`;
+    actions = `<button class="btn ${tiene ? "" : "off"}" id="plotPlant">${tiene ? "Sembrar " + EMOJI[c.id] : "Conseguir semillas"}</button>`;
+  } else {
+    const c = S.crops[p.c], left = plotLeft(i, now), dead = plotDead(i, now), sick = !dead && plotSick(i, now), ready = !dead && !sick && left <= 0;
+    const agua = waterLeft(i, now);
+    title = `${EMOJI[c.id] || "🌱"} ${c.name} · Parcela ${i + 1}`;
+    summary = dead ? "🥀 La planta se secó. Retirala para liberar esta parcela." :
+      ready ? `✨ Cultivo listo para cosechar. Recompensa: ${num(pago(c, p))} 🌾` :
+      sick ? `🤒 Cultivo enfermo. El crecimiento está detenido. Tiempo restante: ${fmt(left)}.` :
+      `⏳ Creciendo · ${fmt(left)} restantes · ${agua > 0 ? "💧 Agua " + fmt(agua) : "🥀 Sin agua"}${p.x ? " · ✨ Cosecha doble" : ""}`;
+    if (dead) actions = '<button class="btn" id="plotRemove">🗑️ Retirar planta seca</button>';
+    else if (ready) actions = '<button class="btn gold" id="plotHarvest">🌾 Cosechar</button>';
+    else if (sick) actions = '<button class="btn" id="plotCure">💊 Curar cultivo</button>';
+    else {
+      actions = '<button class="btn" id="plotWater">💧 Regar</button><div class="opt"><button class="btn" id="plotVideo">📺 Acelerar con video</button><button class="btn gold" id="plotStars">⚡ Acelerar con ⭐</button></div>';
+      if (!S.ads.enabled && !S.ads.monetag) actions = actions.replace('<button class="btn" id="plotVideo">📺 Acelerar con video</button>', '<button class="btn off" id="plotVideo" hidden>📺 Acelerar con video</button>');
+    }
+  }
+  d.innerHTML = `<div class="in"><h3>${title}</h3><p>${summary}</p>${actions}${close}</div>`;
+  d.onclick = e => { if (e.target === d) cerrarRiego(); };
+  document.body.appendChild(d);
+  $("sheetNo").onclick = cerrarRiego;
+  const bind = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
+  bind("plotPlant", async () => {
+    if (own(sel) < 1) { cerrarRiego(); show("shop"); return toast(`No tenés semillas de ${S.crops[sel].name}. Compralas en la tienda.`, true); }
+    const r = $("grid").children[i].getBoundingClientRect();
+    if (await call("sembrar", { plot: i, crop: sel })) { cerrarRiego(); fx(r, "🌱", 6); }
+  });
+  bind("plotRemove", async () => { if (await call("tirar", { plot: i })) { cerrarRiego(); toast("Parcela libre: ya podés sembrar de nuevo"); } });
+  bind("plotHarvest", async () => {
+    const c = S.crops[p.c], reward = pago(c, p), r = $("grid").children[i].getBoundingClientRect();
+    if (await call("cosechar", { plot: i })) { cerrarRiego(); fx(r, `+${num(reward)} 🌾${p.x ? " ✨" : ""}`); bump("harv"); if (p.x) toast("¡Cosecha doble! ✨"); }
+  });
+  bind("plotCure", async () => { await curar({ plot: i }); cerrarRiego(); });
+  bind("plotWater", () => abrirRiego(i));
+  bind("plotVideo", () => { cerrarRiego(); verAnuncio("acelerar", i); });
+  bind("plotStars", () => { cerrarRiego(); acelerar(i); });
+}
 function renderFarm() {
   const a = S.ads, now = Date.now() + offset;
   const L = S.level || { nivel: 1, xp: 0, xpNivel: 0, xpSiguiente: 50, maximo: 100, unlockedCrop: 1 };
   const need = Math.max(1, L.xpSiguiente - L.xpNivel), progress = L.nivel >= L.maximo ? 100 : Math.max(0, Math.min(100, (L.xp - L.xpNivel) / need * 100));
   const nextCrop = L.unlockedCrop >= 24 ? "todos desbloqueados" : S.crops[L.unlockedCrop + 1]?.name || "—";
-  $("levelPanel").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>⭐ Nivel de granjero ${L.nivel}</b><span style="color:var(--gold);font-size:11px;font-weight:700">Ver progreso ›</span></div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:3px"><small style="color:var(--muted)">${num(L.xp)} XP · ${L.nivel >= L.maximo ? "Nivel máximo" : `${num(L.xpSiguiente - L.xp)} XP para nivel ${L.nivel + 1}`}</small><small style="color:var(--muted)">${Math.round(progress)}%</small></div><div style="height:5px;background:#0005;border-radius:9px;overflow:hidden;margin-top:5px"><div style="height:100%;width:${progress}%;background:var(--gold);border-radius:9px"></div></div>`;
+  $("levelPanel").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>⭐ Nivel de granjero ${L.nivel}</b><span style="color:var(--gold);font-size:11px;font-weight:700">Ver ›</span></div><div style="height:5px;background:#0005;border-radius:9px;overflow:hidden;margin-top:6px"><div style="height:100%;width:${progress}%;background:var(--gold);border-radius:9px"></div></div>`;
   $("levelDetails").innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px"><b>Nivel ${L.nivel} de ${L.maximo}</b><b>${num(L.xp)} XP</b></div><div style="height:10px;background:#0005;border-radius:9px;overflow:hidden;margin:9px 0"><div style="height:100%;width:${progress}%;background:var(--gold);border-radius:9px"></div></div><p>${L.nivel >= L.maximo ? "¡Alcanzaste el nivel máximo!" : `Te faltan <b>${num(L.xpSiguiente - L.xp)} XP</b> para llegar al nivel ${L.nivel + 1}.`}</p><p>🌱 Próximo cultivo: <b>${nextCrop}</b></p>`;
   { const mx = S.plots.length >= S.rules.maxPlots; $("bPlot2").textContent = mx ? "Máximo" : `＋ Parcela · ${num(S.rules.plotBaseCost * S.plots.length)} 🌾`; $("bPlot2").classList.toggle("off", mx); }
-  $("plotsTitle").textContent = `Tu granja · ${S.plots.length}/${S.rules.maxPlots}`;
-  const mo = a.monetag;   // Monetag tiene sus propios límites
+  $("plotsTitle").textContent = `Parcelas · ${S.plots.length}/${S.rules.maxPlots}`;
+  const mo = a.monetag;
   const vb = (id, on, txt, left) => { const b = $(id); b.style.display = on ? "" : "none"; if (on) b.innerHTML = `<span>📺</span>${txt}<small>quedan ${left}</small>`; return on ? 1 : 0; };
   const nv = vb("adbtn", a.enabled, `+${was(a.baseReward, a.reward)} 🌱`, a.left) + vb("adbtnW", a.enabled, `+${was(S.rules.adWater, S.rules.adWater * MD().vid)} 💧`, a.left)
     + vb("adbtnM", mo, `+${was(a.baseReward, a.reward)} 🌱`, mo && mo.left) + vb("adbtnMW", mo, `+${was(S.rules.adWater, S.rules.adWater * MD().vid)} 💧`, mo && mo.left);
   $("dockRow").style.gridTemplateColumns = `repeat(${Math.max(1, nv)},1fr)`;
   $("dock").style.display = nv ? "" : "none";
   renderCrops("crops", sel, (id) => { sel = id; render(); },
-    (c) => `${hrsT(c)} · paga 🌾${was(c.reward, rw(c))}<br><span class="own ${own(c.id) < 1 ? "zero" : ""}">🌱 ${own(c.id)}${fracTag(c.id)}</span>`);
-
+    (c) => `${hrsT(c)} · 🌾${was(c.reward, rw(c))}<br><span class="own ${own(c.id) < 1 ? "zero" : ""}">🌱 ${own(c.id)}${fracTag(c.id)}</span>`);
   const secas = sinAguaIdx(now);
   $("bWaterAll").hidden = !secas.length;
-  $("bWaterAll").textContent = `💧 Regar las ${secas.length} parcela${secas.length === 1 ? "" : "s"} sin agua`;
-  const nd = S.plots.filter((_, i) => plotDead(i, now)).length; $("bDeadAll").hidden = !nd; $("bDeadAll").textContent = `🗑️ Tirar las ${nd} planta${nd === 1 ? "" : "s"} seca${nd === 1 ? "" : "s"}`;
-  const ns = nSick(now); $("bCureAll").hidden = !ns; $("bCureAll").textContent = `💊 Curar todo lo enfermo (${ns})`;
+  $("bWaterAll").textContent = `💧 Regar ${secas.length} sin agua`;
+  const nd = S.plots.filter((_, i) => plotDead(i, now)).length; $("bDeadAll").hidden = !nd; $("bDeadAll").textContent = `🗑️ Retirar ${nd} secas`;
+  const ns = nSick(now); $("bCureAll").hidden = !ns; $("bCureAll").textContent = `💊 Curar enfermas (${ns})`;
   const g = $("grid"); g.innerHTML = "";
   S.plots.forEach((p, i) => {
-    const d = document.createElement("div"); d.className = "plot";
+    const d = document.createElement("div"); d.className = "plot plot-card"; d.dataset.plot = i; d.setAttribute("role", "button"); d.setAttribute("tabindex", "0"); d.setAttribute("aria-label", `Abrir parcela ${i + 1}`);
     if (!p) {
       d.classList.add("empty");
       const c = S.crops[sel], tiene = own(sel) >= 1;
-      d.innerHTML = `<div class="em">${ART(0, -1)}</div><div class="nm">Vacía</div><button class="btn ${tiene ? "" : "off"}">${tiene ? "Sembrar " + EMOJI[c.id] : "Sin semillas"}</button>`;
-      d.querySelector("button").onclick = async () => {
-        if (tiene) { const r = d.getBoundingClientRect(); if (await call("sembrar", { plot: i, crop: sel })) fx(r, "🌱", 6); return; }
-        toast(`No tenés semillas de ${c.name}. Comprá en 🛒 Semillas`, true); buzz("heavy");
-      };
+      d.innerHTML = `<div class="em">${ART(0, -1)}</div><div class="nm">＋ Parcela ${i + 1}</div><div class="plot-state">${tiene ? "Vacía · tocar para sembrar" : "Vacía · sin semillas"}</div>`;
     } else {
-      const c = S.crops[p.c];
-      const left = plotLeft(i, now), seco = S.water[i] <= now;
-      if (plotDead(i, now)) {
+      const c = S.crops[p.c], left = plotLeft(i, now), dead = plotDead(i, now), sick = !dead && plotSick(i, now), ready = !dead && !sick && left <= 0;
+      d.dataset.i = i;
+      if (dead) {
         d.classList.add("dead");
-        d.innerHTML = `<div class="em">${ART(c.id, stageOf(1 - left / plotTot(i)), true, "dry")}</div><div class="nm">${c.name}</div><div class="dd">🥀 Se secó</div><div class="minis"><button class="mini tir">🗑️ Tirar</button></div>`;
-        d.querySelector(".tir").onclick = async () => { if (await call("tirar", { plot: i })) toast("Parcela libre: ya podés sembrar de nuevo"); };
-      } else if (left <= 0) {
+        d.innerHTML = `<div class="em">${ART(c.id, stageOf(1 - left / plotTot(i)), true, "dry")}</div><div class="nm">${c.name}</div><div class="plot-state">🥀 Seca · tocar para retirar</div>`;
+      } else if (ready) {
         d.classList.add("ready");
-        d.innerHTML = `<i class="spk s1">✦</i><i class="spk s2">✦</i><i class="spk s3">✦</i>${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, 3)}</div><div class="nm">${c.name}</div><div class="tm">¡Listo!</div><button class="btn gold">Cosechar +${num(pago(c, p))}</button>`;
-        d.querySelector("button").onclick = async () => {
-          const r = d.getBoundingClientRect();
-          if (await call("cosechar", { plot: i })) { fx(r, `+${num(pago(c, p))} 🌾${p.x ? " ✨" : ""}`); bump("harv"); if (p.x) toast("¡Cosecha doble! ✨"); }
-        };
-      } else if (plotSick(i, now)) {
+        d.innerHTML = `${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, 3)}</div><div class="nm">${c.name}</div><div class="tm">¡Lista!</div><div class="plot-state">🌾 ${num(pago(c, p))} · cosechar</div>`;
+      } else if (sick) {
         d.classList.add("sick");
-        d.innerHTML = `${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, stageOf(1 - left / plotTot(i)), true, "sick")}</div><div class="nm">${c.name}</div><div class="sk">🤒 Enferma: no crece</div><div class="tm">${fmt(left)}</div>
-          <div class="minis"><button class="mini cur">💊 Curar</button></div>`;
-        d.querySelector(".cur").onclick = () => curar({ plot: i });
+        d.innerHTML = `${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, stageOf(1 - left / plotTot(i)), true, "sick")}</div><div class="nm">${c.name}</div><div class="plot-state">🤒 Enferma · tocar para curar</div><div class="tm">${fmt(left)}</div>`;
       } else {
         d.classList.add("grow");
         d.dataset.i = i; d.dataset.total = plotTot(i); d.dataset.c = c.id;
         d.dataset.stage = stageOf(1 - left / plotTot(i));
         const agua0 = waterLeft(i, now);
-        d.innerHTML = `${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, +d.dataset.stage, true, agua0 > 0 ? "wet" : "dry")}</div><div class="nm">${c.name}</div><div class="tm"></div><div class="wt"></div><div class="bar"><i></i></div>
-          <div class="minis"><button class="mini w">💧 Regar</button><button class="mini v">📺 -${a.accelMin} min</button><button class="mini pay p">⚡ -${S.accel.hours} h · ${S.accel.stars} ⭐</button></div>`;
-        d.querySelector(".w").onclick = () => abrirRiego(i);
-        d.querySelector(".v").onclick = () => verAnuncio("acelerar", i);
-        d.querySelector(".p").onclick = () => acelerar(i);
-        if (!a.enabled && !a.monetag) d.querySelector(".v").style.display = "none";
+        d.innerHTML = `${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, +d.dataset.stage, true, agua0 > 0 ? "wet" : "dry")}</div><div class="nm">${c.name}</div><div class="tm">${fmt(left)}</div><div class="wt">${agua0 > 0 ? "💧 " + fmt(agua0) : "🥀 Sin agua"}</div><div class="bar"><i style="width:${Math.min(100, Math.max(0, (1 - left / plotTot(i)) * 100))}%"></i></div>`;
       }
     }
+    d.onclick = () => abrirParcelaSheet(i);
+    d.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirParcelaSheet(i); } };
     g.appendChild(d);
   });
-
 }
 
 /* ---- dibujo: tienda de semillas ---- */
@@ -2481,5 +2537,16 @@ setInterval(refrescar, 60000); // por si algo cambió afuera (video, pago)
 
 
 
+
+<script>
+function closeOnPick(panelSelector, itemSelector){
+  document.querySelectorAll(panelSelector).forEach(panel=>{
+    panel.querySelectorAll(itemSelector).forEach(item=>item.addEventListener("click",()=>{panel.open=false;}));
+  });
+}
+closeOnPick(".farm-crop-panel",".crop");
+closeOnPick(".shop-category-panel",".seg button");
+closeOnPick(".quest-category-panel",".seg button");
+</script>
 </body>
 </html>
