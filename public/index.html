@@ -498,6 +498,10 @@ body.v-farm{padding-bottom:calc(250px + env(safe-area-inset-bottom))}
 body.v-shop,body.v-quest{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
 @media(max-width:380px){.shop-nav button,.quest-nav button{padding:8px 9px;font-size:11.5px}}
 
+/* Tarjeta compacta de nivel y página interna de progreso */
+.level-card{display:block;border:1px solid #ffffff20;background:linear-gradient(110deg,#173d25,#214b2d);border-radius:13px;color:var(--text)}
+.level-card:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#viewLevel .box p{margin:7px 0;line-height:1.5}
 /* --- Limpieza visual gradual: menos ruido, mismos controles --- */
 main:not([hidden]){padding-top:2px}
 main:not([hidden]) h2{margin:12px 2px 6px;font-size:13px}
@@ -589,7 +593,7 @@ main:not([hidden]) .note:empty{display:none}
 <!-- ============ PANTALLA: GRANJA ============ -->
 <main id="viewFarm">
   <div class="wx" id="wxBar"></div>
-  <div id="levelPanel" class="box" style="margin:8px 0;padding:12px 14px"></div>
+  <button type="button" id="levelPanel" class="box level-card" aria-label="Ver nivel y progreso de granjero" style="margin:8px 0;padding:8px 11px;width:100%;text-align:left;cursor:pointer"></button>
   <div class="crops" id="crops" aria-label="Elegir cultivo"></div>
   <div class="ptRow"><h2 id="plotsTitle">Tu granja</h2><button class="act hot" id="bPlot2">Nueva parcela</button></div>
   <button class="btn" id="bWaterAll" hidden style="margin:2px 0 8px"></button>
@@ -612,6 +616,27 @@ main:not([hidden]) .note:empty{display:none}
     <button class="act hot" id="adbtnMW" style="display:none"><span>📺</span>Video</button>
   </div>
 </div>
+
+<!-- ============ PANTALLA: NIVEL DE GRANJERO ============ -->
+<main id="viewLevel" hidden>
+  <button class="btn ghost" id="levelBack">← Volver a la granja</button>
+  <div class="box" style="margin-top:10px;padding:14px">
+    <div style="font-size:30px;text-align:center">⭐</div>
+    <h2 style="text-align:center;margin:4px 0 8px">Nivel de granjero</h2>
+    <div id="levelDetails"></div>
+  </div>
+  <h2>Cómo ganar experiencia</h2>
+  <div class="box">
+    <p>🌾 <b>10 XP</b> por cada cosecha, manual o realizada por el Granjero automático.</p>
+    <p>🎯 <b>10 XP</b> al cobrar una misión diaria.</p>
+    <p>🎁 <b>10 XP</b> al cobrar el bonus diario.</p>
+  </div>
+  <h2>Desbloqueo de cultivos</h2>
+  <div class="box">
+    <p>Al subir de nivel desbloqueás nuevos cultivos. En el nivel 1 tenés zanahoria y papa; en el nivel 2, maíz; en el nivel 3, tomate. La progresión continúa hasta el nivel 24, que desbloquea el ananá.</p>
+    <p class="note">Los cultivos bloqueados no se pueden sembrar hasta alcanzar el nivel requerido. Tu nivel y experiencia se conservan.</p>
+  </div>
+</main>
 
 <!-- ============ PANTALLA: SEMILLAS (tienda) ============ -->
 <main id="viewFarmer" hidden>
@@ -890,6 +915,7 @@ main:not([hidden]) .note:empty{display:none}
   <button class="tab" id="tMarket"><b>🤝</b>Mercado</button>
   <button class="tab" id="tMgr"><b>💎</b>MGR</button>
   <button class="tab" id="tFarmer"><b>🧑‍🌾</b>Premium</button>
+  <button class="tab" id="tLevel" hidden aria-hidden="true" tabindex="-1">Nivel</button>
 </nav>
 
 <script>
@@ -1654,7 +1680,8 @@ function renderFarm() {
   const L = S.level || { nivel: 1, xp: 0, xpNivel: 0, xpSiguiente: 50, maximo: 100, unlockedCrop: 1 };
   const need = Math.max(1, L.xpSiguiente - L.xpNivel), progress = L.nivel >= L.maximo ? 100 : Math.max(0, Math.min(100, (L.xp - L.xpNivel) / need * 100));
   const nextCrop = L.unlockedCrop >= 24 ? "todos desbloqueados" : S.crops[L.unlockedCrop + 1]?.name || "—";
-  $("levelPanel").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>⭐ Nivel de granjero ${L.nivel}</b><small style="color:var(--muted)">${num(L.xp)} XP</small></div><div style="height:8px;background:#0005;border-radius:9px;overflow:hidden;margin:8px 0 5px"><div style="height:100%;width:${progress}%;background:var(--gold);border-radius:9px"></div></div><small style="color:var(--muted)">${L.nivel >= L.maximo ? "Nivel máximo alcanzado" : `${num(L.xpSiguiente - L.xp)} XP para nivel ${L.nivel + 1}`} · Próximo cultivo: ${nextCrop}</small><details style="margin-top:9px;color:#eaffe6;font-size:12px;line-height:1.5"><summary style="cursor:pointer;color:var(--gold);font-weight:700">¿Cómo funciona el nivel?</summary><p style="margin:7px 0 4px">Ganás <b>10 XP</b> por cada cosecha, tanto manual como del Granjero automático. También recibís <b>10 XP</b> al cobrar una misión diaria y <b>10 XP</b> al cobrar el bonus diario.</p><p style="margin:4px 0">La experiencia se acumula. Al subir de nivel desbloqueás el siguiente cultivo: en el nivel 1 tenés zanahoria y papa; en el nivel 2, maíz; en el nivel 3, tomate; y así sucesivamente hasta el nivel 24, que desbloquea el ananá.</p><p style="margin:4px 0 0">Los cultivos bloqueados no se pueden sembrar hasta alcanzar el nivel requerido. Tu nivel y experiencia se conservan.</p></details>`;
+  $("levelPanel").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>⭐ Nivel de granjero ${L.nivel}</b><span style="color:var(--gold);font-size:11px;font-weight:700">Ver progreso ›</span></div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:3px"><small style="color:var(--muted)">${num(L.xp)} XP · ${L.nivel >= L.maximo ? "Nivel máximo" : `${num(L.xpSiguiente - L.xp)} XP para nivel ${L.nivel + 1}`}</small><small style="color:var(--muted)">${Math.round(progress)}%</small></div><div style="height:5px;background:#0005;border-radius:9px;overflow:hidden;margin-top:5px"><div style="height:100%;width:${progress}%;background:var(--gold);border-radius:9px"></div></div>`;
+  $("levelDetails").innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px"><b>Nivel ${L.nivel} de ${L.maximo}</b><b>${num(L.xp)} XP</b></div><div style="height:10px;background:#0005;border-radius:9px;overflow:hidden;margin:9px 0"><div style="height:100%;width:${progress}%;background:var(--gold);border-radius:9px"></div></div><p>${L.nivel >= L.maximo ? "¡Alcanzaste el nivel máximo!" : `Te faltan <b>${num(L.xpSiguiente - L.xp)} XP</b> para llegar al nivel ${L.nivel + 1}.`}</p><p>🌱 Próximo cultivo: <b>${nextCrop}</b></p>`;
   { const mx = S.plots.length >= S.rules.maxPlots; $("bPlot2").textContent = mx ? "Máximo" : `＋ Parcela · ${num(S.rules.plotBaseCost * S.plots.length)} 🌾`; $("bPlot2").classList.toggle("off", mx); }
   $("plotsTitle").textContent = `Tu granja · ${S.plots.length}/${S.rules.maxPlots}`;
   const mo = a.monetag;   // Monetag tiene sus propios límites
@@ -1792,6 +1819,8 @@ function renderShop() {
 /* ---- granjero premium ---- */
 const fmLeft = (nowMs) => Math.max(0, S.farmer.until - nowMs);
 $("fmBack").onclick = () => show("farm");
+$("levelPanel").onclick = () => show("level");
+$("levelBack").onclick = () => show("farm");
 $("fmTrial").onclick = () => call("granjero/prueba").then((ok) => ok && toast(`🧑‍🌾 ¡Granjero activo por ${S.farmer.trialDays} días!`));
 function renderFarmer() {
   const F = S.farmer, now = Date.now() + offset;
@@ -2307,7 +2336,7 @@ $("mkPublish").onclick=()=>{
   marketAction("mercado/publicar",{itemType,itemId,qty,payType,payId,unitPrice},"Oferta publicada; el inventario quedó reservado.");
 };
 /* ---- pestañas ---- */
-const VIEWS = { farm: ["viewFarm", "tFarm"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], market: ["viewMarket", "tMarket"], mgr: ["viewMgr", "tMgr"], farmer: ["viewFarmer", "tFarmer"] };
+const VIEWS = { farm: ["viewFarm", "tFarm"], level: ["viewLevel", "tLevel"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], market: ["viewMarket", "tMarket"], mgr: ["viewMgr", "tMgr"], farmer: ["viewFarmer", "tFarmer"] };
 function show(v) {
   view = v;
   for (const [k, [m, t]] of Object.entries(VIEWS)) { $(m).hidden = k !== v; $(t).classList.toggle("on", k === v); }
@@ -2389,7 +2418,7 @@ setInterval(refrescar, 60000); // por si algo cambió afuera (video, pago)
    algún módulo de la inicialización principal. */
 (() => {
   const routes = {
-    tFarm:["farm","viewFarm"], tShop:["shop","viewShop"],
+    tFarm:["farm","viewFarm"], tLevel:["level","viewLevel"], tShop:["shop","viewShop"],
     tAni:["ani","viewAni"], tStake:["stake","viewStake"],
     tQuest:["quest","viewQuest"], tMarket:["market","viewMarket"],
     tMgr:["mgr","viewMgr"], tFarmer:["farmer","viewFarmer"]
