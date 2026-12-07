@@ -575,6 +575,94 @@ main:not([hidden]) .note:empty{display:none}
 .ui-bottom-panel .shop-nav,.ui-bottom-panel .quest-nav{margin:0;padding:2px;justify-content:center}
 .farm-crop-panel .crops{padding:4px 2px 2px}
 .side-category-panel{max-width:560px;left:50%;right:auto;transform:translateX(-50%);border:1px solid var(--line);border-radius:14px 14px 0 0}
+
+/* Parcelas mini: cuadrícula de terreno, inspirada en la referencia SEED Farm */
+.farm-scene .grid{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:7px;
+  align-items:stretch;
+}
+.farm-scene .plot.plot-card{
+  position:relative;
+  width:100%;
+  min-width:0;
+  min-height:78px;
+  height:82px;
+  padding:5px 3px 4px;
+  gap:1px;
+  justify-content:center;
+  border:1px solid #b58a58;
+  border-radius:12px;
+  background:radial-gradient(120% 90% at 50% 0,#956746 0,#67412b 76%);
+  box-shadow:0 2px 0 #422817,0 3px 5px #0004,inset 0 1px 3px #ffffff20;
+  overflow:hidden;
+}
+.farm-scene .plot.plot-card::before{
+  left:0;right:0;top:0;height:6px;
+  background:radial-gradient(circle at 7px 7px,#78bd55 5px,#0000 5.7px) 0 0/14px 8px repeat-x;
+  filter:none;
+}
+.farm-scene .plot.plot-card .em{
+  min-height:0;
+  height:47px;
+  max-height:47px;
+  width:100%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  margin-top:2px;
+}
+.farm-scene .plot.plot-card .em svg,
+.farm-scene .plot.plot-card .empty .em svg{
+  width:46px;height:46px;max-width:100%;overflow:visible;
+}
+.farm-scene .plot.plot-card .nm{
+  display:block;
+  width:100%;
+  margin:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:9px;
+  line-height:1.05;
+}
+.farm-scene .plot.plot-card .tm{
+  font-size:9px;
+  line-height:1;
+  margin:0;
+}
+.farm-scene .plot.plot-card .wt,
+.farm-scene .plot.plot-card .plot-state{
+  font-size:8px;
+  line-height:1;
+  margin:0;
+}
+.farm-scene .plot.plot-card .bar{
+  width:78%;
+  height:3px;
+  margin:1px auto 0;
+}
+.farm-scene .plot.plot-card .x2{
+  top:5px;right:4px;
+  padding:1px 3px;
+  font-size:8px;
+}
+.farm-scene .plot.plot-card.empty .em{height:42px;opacity:.5}
+.farm-scene .plot.plot-card.empty .nm{font-size:8px}
+.farm-scene .plot.plot-card.empty .plot-state{font-size:7px}
+@media(min-width:480px){
+  .farm-scene .grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+  .farm-scene .plot.plot-card{height:88px}
+}
+@media(max-width:360px){
+  .farm-scene .grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+  .farm-scene .plot.plot-card{height:74px;min-height:72px;padding:4px 2px 3px}
+  .farm-scene .plot.plot-card .em{height:42px;max-height:42px}
+  .farm-scene .plot.plot-card .em svg,
+  .farm-scene .plot.plot-card .empty .em svg{width:40px;height:40px}
+}
+
 </style>
 </head>
 <body class="v-farm auth-pending">
