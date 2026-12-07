@@ -17,7 +17,9 @@ assert.match(html, /picker\.onchange\s*=/, "El selector debe responder al cambio
 assert.match(html, /seedShopCropId = Number\(picker\.value\)/, "El cambio debe actualizar la semilla elegida");
 assert.match(html, /\$\("shopList"\)\.innerHTML = ""/, "Al cambiar de semilla debe reconstruirse el artículo de compra");
 
-assert.match(html, /<main id="viewFarm">[\\s\\S]*?<h2>¿Qué querés sembrar\?<\\/h2>[\\s\\S]*?<div class="crops" id="crops"/, "El selector de cultivos debe estar visible en la pantalla principal de Granja");
+assert.ok(html.includes('<main id="viewFarm">') && html.includes('<details class="farm-crop-picker">') && html.includes('<div class="crops" id="crops"'), "La pantalla principal debe mostrar el selector lateral desplegable de Cultivos");
+assert.match(html, /<summary><span>🌱 Cultivos<\\/span><span class="crop-chevron"/, "El selector debe mostrar el nombre Cultivos y su flecha");
+assert.match(html, /closeOnPick\("\.farm-crop-picker","\.crop"\)/, "El selector lateral debe cerrarse al elegir un cultivo");
 assert.match(html, /id="playerName"/, "La pantalla principal debe mostrar el nombre del jugador");
 assert.match(html, /id="activeFarmers"/, "La pantalla principal debe mostrar los granjeros activos");
 assert.match(html, /id="totalFarmers"/, "La pantalla principal debe mostrar los granjeros registrados");
@@ -26,8 +28,8 @@ assert.match(html, /renderCommunityCounts\(s\)/, "Los contadores deben actualiza
 assert.match(server, /last_seen INTEGER NOT NULL DEFAULT 0/, "Testnet debe migrar el marcador de última actividad");
 assert.match(server, /UPDATE players SET last_seen=\? WHERE id=\?/, "Testnet debe registrar la actividad autenticada");
 assert.match(server, /community: \{ active, total, updatedAt: now \}/, "El estado debe incluir los contadores de comunidad");
-assert.match(html, /\\.ui-bottom-panel\\{position:fixed;left:0;right:0;bottom:calc\\(60px \\+ env\\(safe-area-inset-bottom\\)\\);z-index:7;width:100%;max-width:none/, "Los paneles de Tienda y Misiones deben ocupar el ancho útil sobre la navegación inferior");
-assert.doesNotMatch(html, /farm-crop-panel\\{bottom:calc\\(132px/, "El selector de cultivos no debe quedar flotando a media altura");
+assert.ok(html.includes(".ui-bottom-panel{position:fixed;left:0;right:0;bottom:calc(60px + env(safe-area-inset-bottom));z-index:7;width:100%;max-width:none"), "Los paneles de Tienda y Misiones deben ocupar el ancho útil sobre la navegación inferior");
+assert.ok(!html.includes("farm-crop-panel{bottom:calc(132px"), "El selector de cultivos no debe quedar flotando a media altura");
 assert.equal((html.match(/id="crops"/g) || []).length, 1, "Debe existir un único selector de cultivos");
 
 assert.match(html, /<details class="ui-bottom-panel shop-category-panel">/, "Las categorías de Tienda deben estar en un panel inferior");
