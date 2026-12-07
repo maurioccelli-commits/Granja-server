@@ -909,7 +909,7 @@ main:not([hidden]) .note:empty{display:none}
 .farm-modules-track{display:flex;width:100%;will-change:transform}
 .farm-module{flex:0 0 100%;min-width:0;width:100%;scroll-snap-align:start}
 .farm-module>.grid{width:100%;min-height:320px}
-.decor-road{grid-column:1 / -1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 4px;padding:7px 10px;min-height:66px;border-radius:14px;background:linear-gradient(90deg,#806344,#a58a61 18%,#8b704e 50%,#a58a61 82%,#806344);box-shadow:inset 0 2px 5px #4b321f88,0 2px 4px #0003}
+.decor-road{display:none;border-radius:14px;background:linear-gradient(90deg,#806344,#a58a61 18%,#8b704e 50%,#a58a61 82%,#806344);box-shadow:inset 0 2px 5px #4b321f88,0 2px 4px #0003}
 .decor-plot{min-height:48px;border:2px solid #c2a77d;border-radius:12px;background:radial-gradient(ellipse at 50% 25%,#9a714b,#65452f 78%);box-shadow:inset 0 2px 4px #0005,0 2px 0 #533923;color:#f7e7c8;display:flex;align-items:center;justify-content:center;gap:4px;flex-direction:column;font-size:24px;padding:2px;position:relative}
 .decor-plot small{font-size:9px;line-height:1;color:#f0dfbd;font-weight:700}
 .decor-plot.filled{background:radial-gradient(ellipse at 50% 25%,#b08a57,#745037 78%);border-color:#e0c18a}
@@ -996,7 +996,7 @@ main:not([hidden]) .note:empty{display:none}
 }
 #viewFarm .farm-module>.grid .plot .bar{flex:0 0 5px!important;width:78%!important}
 /* La composición 2 + 2 + 1 se conserva en móvil y escritorio */
-#viewFarm .farm-module>.grid .plot-card:last-child{
+#viewFarm .farm-module>.grid .plot-with-decor:last-child{
   grid-column:1 / span 2!important;
   width:calc(50% - 10px)!important;
   justify-self:center!important;
@@ -1011,12 +1011,17 @@ main:not([hidden]) .note:empty{display:none}
     grid-template-rows:164px 66px 164px 164px!important;
     row-gap:10px!important;
   }
-  #viewFarm .farm-module>.grid .plot-card:last-child{
+  #viewFarm .farm-module>.grid .plot-with-decor:last-child{
     grid-column:1 / span 2!important;
     width:calc(50% - 12px)!important;
   }
 }
 
+/* Adornos compactos: un espacio a cada costado de cada parcela */
+#viewFarm .farm-module>.grid .plot-with-decor{box-sizing:border-box!important;width:100%;min-width:0;height:164px;display:grid;grid-template-columns:22px minmax(0,1fr) 22px;align-items:center;gap:3px}
+#viewFarm .farm-module>.grid .plot-with-decor>.plot{width:100%!important;min-width:0!important;justify-self:stretch!important}
+#viewFarm .farm-module>.grid .decor-plot.decor-side{box-sizing:border-box;width:22px;min-width:22px;height:54px;min-height:54px;padding:1px;border-width:1px;border-radius:7px;font-size:13px;line-height:1;gap:0;box-shadow:inset 0 1px 2px #0005,0 1px 0 #533923}
+#viewFarm .farm-module>.grid .decor-plot.decor-side small{display:none}
 /* Corrección definitiva: ambas tarjetas comparten exactamente la misma celda y caja */
 .farm-summary-cards{
   display:grid!important;
@@ -2347,20 +2352,24 @@ function bindFarmModuleControls() {
     }
   }, {passive:true});
 }
-function renderDecorRoad(grid, module) {
-  const road = document.createElement("div"); road.className = "decor-road";
-  road.setAttribute("aria-label", "Mini parcelas decorativas del camino");
+function decorSideButton(slot) {
   const placed = S.decor?.placed || [];
-  for (let n = 0; n < 3; n++) {
-    const slot = module * 3 + n, item = placed.find(x => x.slot === slot);
-    const def = item && S.decor.defs.find(x => x.id === item.id);
-    const b = document.createElement("button"); b.type = "button";
-    b.className = "decor-plot" + (def ? " filled" : "");
-    b.innerHTML = def ? `<span>${def.icon}</span><small>${def.name}</small>` : '<span>＋</span><small>Decorar</small>';
-    b.setAttribute("aria-label", def ? `${def.name}, tocar para cambiar o retirar` : "Espacio decorativo vacío, tocar para decorar");
-    b.onclick = () => abrirDecorSlot(slot); road.appendChild(b);
-  }
-  grid.insertBefore(road, grid.children[2] || null);
+  const item = placed.find(x => x.slot === slot);
+  const def = item && S.decor.defs.find(x => x.id === item.id);
+  const b = document.createElement("button"); b.type = "button";
+  b.className = "decor-plot decor-side" + (def ? " filled" : "");
+  b.innerHTML = def ? `<span>${def.icon}</span>` : "<span>＋</span>";
+  b.setAttribute("aria-label", def ? `${def.name}, adorno lateral, tocar para cambiar o retirar` : "Espacio decorativo lateral vacío, tocar para decorar");
+  b.title = def ? def.name : "Decorar";
+  b.onclick = e => { e.stopPropagation(); abrirDecorSlot(slot); };
+  return b;
+}
+function wrapPlotWithDecor(plot, plotIndex) {
+  const wrap = document.createElement("div"); wrap.className = "plot-with-decor";
+  wrap.appendChild(decorSideButton(plotIndex * 2));
+  wrap.appendChild(plot);
+  wrap.appendChild(decorSideButton(plotIndex * 2 + 1));
+  return wrap;
 }
 function abrirDecorSlot(slot) {
   const current = (S.decor?.placed || []).find(x => x.slot === slot);
@@ -2452,7 +2461,7 @@ function renderFarm() {
     d.onclick = () => abrirParcelaSheet(i);
     d.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirParcelaSheet(i); } };
     const moduleGrid = track.children[Math.floor(i / 5)]?.querySelector(".grid");
-    if (moduleGrid) moduleGrid.appendChild(d);
+    if (moduleGrid) moduleGrid.appendChild(wrapPlotWithDecor(d, i));
   });
   for (let i = S.plots.length; i < totalSlots; i++) {
     const d = document.createElement("div");
@@ -2465,7 +2474,6 @@ function renderFarm() {
   }
   for (let module = 0; module < totalModules; module++) {
     const moduleGrid = track.children[module]?.querySelector(".grid");
-    if (moduleGrid) renderDecorRoad(moduleGrid, module);
   }
   bindFarmModuleControls();
   updateFarmModuleCarousel(false);
