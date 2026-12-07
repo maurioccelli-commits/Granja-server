@@ -521,6 +521,25 @@ main:not([hidden]) .farm-notifications{gap:6px}
   main:not([hidden]) .crop{width:88px}
 }
 
+
+/* Segunda pasada visual: jerarquía más clara sin ocultar controles ni información */
+main:not([hidden])>h2{font-size:13px;letter-spacing:.15px;margin:13px 2px 5px}
+main:not([hidden])>p.note{max-width:680px;color:#a9c9ad;font-size:10.5px;line-height:1.35;margin:4px 2px 8px}
+main:not([hidden]) .box,main:not([hidden]) .qcard{border-radius:12px}
+main:not([hidden]) .welcome{padding:10px 12px;margin-bottom:8px}
+main:not([hidden]) .welcome p{font-size:11.5px;line-height:1.35}
+main:not([hidden]) .shopitem .name,main:not([hidden]) .shopitem b{line-height:1.2}
+main:not([hidden]) details{margin:7px 0;padding:8px 10px}
+main:not([hidden]) details>summary{min-height:28px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+main:not([hidden]) .seg{gap:4px;padding:3px}
+main:not([hidden]) .seg button{min-height:38px}
+main:not([hidden]) .note:empty{display:none}
+@media(max-width:380px){
+  main:not([hidden])>h2{margin-top:11px}
+  main:not([hidden])>p.note{font-size:10px}
+  main:not([hidden]) .welcome{padding:9px 10px}
+}
+
 </style>
 </head>
 <body class="v-farm auth-pending">
