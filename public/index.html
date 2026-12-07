@@ -844,28 +844,16 @@ main:not([hidden]) .note:empty{display:none}
 }
 
 
-/* Escenario 3D premium: fondo de granja + seis parcelas DOM interactivas */
-.farm-scene.premium-scene{padding:0!important;overflow:visible!important;border:0!important;background:transparent!important;box-shadow:none!important;isolation:isolate}
+/* Fondo 3D aprobado; parcelas restauradas al flujo normal de tarjetas */
+.farm-scene.premium-scene{padding:0!important;overflow:visible!important;border:0!important;background:transparent!important;box-shadow:none!important}
 .farm-scene.premium-scene:before,.farm-scene.premium-scene:after{display:none!important}
-.farm-artboard{position:relative;width:100%;aspect-ratio:3/2;overflow:hidden;border-radius:18px;box-shadow:0 10px 26px #0005;background:#6c8b42}
+.farm-artboard{position:relative;width:100%;aspect-ratio:3/2;overflow:hidden;border-radius:18px;box-shadow:0 10px 26px #0005;background:#6c8b42;margin-bottom:12px}
 .farm-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;user-select:none;pointer-events:none}
-.farm-scene.premium-scene .farm-plot-layer{position:absolute!important;inset:0!important;display:block!important;width:100%;height:100%;margin:0!important;padding:0!important;z-index:2}
-.farm-scene.premium-scene .farm-plot-layer .plot{position:absolute!important;width:25%!important;height:20%!important;min-height:0!important;padding:3px 4px!important;gap:1px!important;overflow:visible!important;border:1px solid #f0d6a477!important;border-radius:7px!important;background:#3d24151c!important;box-shadow:inset 0 0 12px #1e120c22!important;justify-content:center!important;backdrop-filter:none!important}
-.farm-scene.premium-scene .farm-plot-layer .plot:nth-child(1){left:9%;top:34%}
-.farm-scene.premium-scene .farm-plot-layer .plot:nth-child(2){left:37.5%;top:34%}
-.farm-scene.premium-scene .farm-plot-layer .plot:nth-child(3){left:66.5%;top:34%}
-.farm-scene.premium-scene .farm-plot-layer .plot:nth-child(4){left:9%;top:60%}
-.farm-scene.premium-scene .farm-plot-layer .plot:nth-child(5){left:37.5%;top:60%}
-.farm-scene.premium-scene .farm-plot-layer .plot:nth-child(6){left:66.5%;top:60%}
-.farm-scene.premium-scene .farm-plot-layer .plot .em{font-size:clamp(15px,4vw,30px)!important;min-height:0!important;line-height:1!important}
-.farm-scene.premium-scene .farm-plot-layer .plot .nm{font-size:clamp(8px,2.1vw,11px)!important;text-shadow:0 1px 3px #28170c;color:#fff;font-weight:900}
-.farm-scene.premium-scene .farm-plot-layer .plot .tm,.farm-scene.premium-scene .farm-plot-layer .plot .plot-state,.farm-scene.premium-scene .farm-plot-layer .plot .wt{font-size:clamp(7px,1.8vw,10px)!important;line-height:1.1;text-shadow:0 1px 3px #24150d;color:#fff}
-.farm-scene.premium-scene .farm-plot-layer .plot .bar{height:4px!important;max-width:90%}
-.farm-scene.premium-scene .farm-plot-layer .plot .x2{font-size:9px!important;top:-5px!important;right:-4px!important}
-.farm-scene.premium-scene .farm-plot-overflow{position:relative!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:7px!important;margin:9px 2px 0!important}
-.farm-scene.premium-scene .farm-plot-overflow .plot{min-height:112px!important}
+.farm-scene.premium-scene .farm-plot-layer{position:relative!important;inset:auto!important;display:grid!important;width:100%;height:auto;margin:0!important;padding:0!important;z-index:1;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+.farm-scene.premium-scene .farm-plot-layer .plot{position:relative!important;left:auto!important;top:auto!important;width:auto!important;height:auto!important;min-height:0!important;padding:10px!important;overflow:visible!important;border-radius:14px!important}
+.farm-scene.premium-scene .farm-plot-overflow{position:relative!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;margin:10px 0 0!important}
 .farm-scene.premium-scene #decorRow{display:none!important}
-@media(max-width:390px){.farm-artboard{border-radius:13px}.farm-scene.premium-scene .farm-plot-layer .plot{width:25%!important;height:20%!important;padding:2px!important}.farm-scene.premium-scene .farm-plot-overflow{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(min-width:600px){.farm-scene.premium-scene .farm-plot-layer,.farm-scene.premium-scene .farm-plot-overflow{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
 </style>
 </head>
 <body class="v-farm auth-pending">
