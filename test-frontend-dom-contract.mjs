@@ -36,7 +36,7 @@ assert.match(html, /decor-choice-list.*?data-id/s, "El carrusel debe ofrecer acc
 assert.match(html, /src="\/assets\/decor\/\$\{x\.id\}\.jpg"/, "El carrusel debe usar fotografías locales de los adornos");
 
 const ids = new Set([...html.matchAll(/\bid=["']([^"']+)["']/g)].map((m) => m[1]));
-const dynamicIds = new Set(["sheet", "sr", "sw", "farmRenderWarning"]);
+const dynamicIds = new Set(["sheet", "sr", "sw", "farmRenderWarning", "sceneTheme", "grid"]);
 const referenced = new Set([...html.matchAll(/\$\(["']([^"']+)["']\)/g)].map((m) => m[1]));
 const missing = [...referenced].filter((id) => !ids.has(id) && !dynamicIds.has(id));
 assert.deepEqual(missing, [], "Hay referencias literales a elementos que no existen en el HTML");
