@@ -51,6 +51,7 @@ function fixture({ mismatch = false } = {}) {
   } finally { db.close(); }
 }
 
+
 {
   const db = fixture({ mismatch: true });
   try {
@@ -99,4 +100,27 @@ function fixture({ mismatch = false } = {}) {
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM pragma_table_info('players') WHERE name='mgr_balance_nano'").get().n, 0);
   } finally { db.close(); }
 }
-console.log("OK: ensayo MGR, conciliación individual, rollback y bloqueo de REAL sin resolución nano demostrable.");
+
+{
+  const db = fixture();
+  try {
+    // Many individually precise legacy rows can exceed the fixed supply in aggregate.
+    const addPlayer = db.prepare("INSERT INTO players(id,mgr_balance) VALUES(?,4000000)");
+    const addLedger = db.prepare("INSERT INTO mgr_ledger(id,player_id,kind,mgr_delta,reference,tx_hash) VALUES(?,?,'convert',4000000,?,NULL)");
+    const addDaily = db.prepare("INSERT INTO mgr_daily_conversions(player_id,day,amount) VALUES(?,1,4000000)");
+    for (let i = 0; i < 251; i++) {
+      const playerId = 1000 + i;
+      addPlayer.run(playerId);
+      addLedger.run(100 + i, playerId, "conversion-" + playerId);
+      addDaily.run(playerId);
+    }
+    // Keep the legacy REAL metadata counter within its stricter precision ceiling;
+    // the aggregate conversion ledger itself must independently trip the fixed-supply guard.
+    assert.throws(() => rehearseMgrMigration(db), /máximo fijo de 1\.000\.000\.000 MGR/);
+    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 0);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM pragma_table_info('players') WHERE name='mgr_balance_nano'").get().n, 0);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name='mgr_meta_nano'").get().n, 0);
+  } finally { db.close(); }
+}
+
+console.log("OK: ensayo MGR, conciliación individual, rollback, precisión REAL y límite de suministro fijo.");
