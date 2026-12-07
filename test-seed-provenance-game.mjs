@@ -1,0 +1,146 @@
+import assert from "node:assert/strict";
+import { openDb, createGame, CFG, RULES, MERCADO, WELCOME } from "./server.js";
+
+const old = { value: CFG.mgrValuePerToken, min: CFG.mgrMinConvert, market: MERCADO.activo };
+CFG.mgrValuePerToken = 1;
+CFG.mgrMinConvert = 1;
+MERCADO.activo = true;
+let now = 1_900_000_000_000;
+const db = openDb(":memory:");
+const game = createGame(db, () => now, () => 1);
+const convert = (id, qty) => game.convertirMgr(id, "Provenance test", { crop: 0, qty });
+
+try {
+  // Initial free stock is eligible; admin gifts are not.
+  game.estado(7101, "Inicial gratis");
+  convert(7101, RULES.startSeeds);
+  game.adminDar(7101, { crop: 0, qty: 2, nota: "admin provenance test" });
+  assert.throws(() => convert(7101, 1), /gratuitas elegibles/i);
+
+  // Shop and Telegram Stars purchases remain excluded even when mixed with old free stock.
+  game.estado(7102, "Compra moneda");
+  game.adminDar(7102, { harv: 10000, nota: "shop test funding" });
+  convert(7102, RULES.startSeeds);
+  game.comprarSemilla(7102, "Compra moneda", { crop: 0, qty: 1 });
+  assert.throws(() => convert(7102, 1), /gratuitas elegibles/i);
+
+  game.estado(7103, "Compra Stars");
+  convert(7103, RULES.startSeeds);
+  assert.equal(game.acreditarPago(7103, "stars-provenance-7103", 50, 0, 2), true);
+  assert.throws(() => convert(7103, 1), /gratuitas elegibles/i);
+
+  // A free seed lot stays eligible through a partial marketplace sale.
+  game.estado(7104, "Vendedor gratis");
+  game.estado(7105, "Comprador gratis");
+  game.adminDar(7105, { harv: 1000, nota: "market payment funding" });
+  convert(7105, RULES.startSeeds);
+  const offer = game.mercadoPublicar(7104, "Vendedor gratis", {
+    requestId: "prov-market-publish-7104",
+    itemType: "seed", itemId: 0, qty: 4, payType: "harv", payId: 0, unitPrice: 10,
+  });
+  game.mercadoComprar(7105, "Comprador gratis", {
+    requestId: "prov-market-buy-7105", listingId: offer.listingId, qty: 2,
+  });
+  convert(7105, 2); // el lote gratuito conserva su elegibilidad al cambiar de dueño
+  game.mercadoCancelar(7104, "Vendedor gratis", { requestId: "prov-market-cancel-7104", listingId: offer.listingId });
+  convert(7104, 2); // la parte restante de la oferta conserva su procedencia al cancelarse
+
+  // Excluded seeds used as market payment cannot be laundered into the seller's balance.
+  game.estado(7106, "Vendedor pago");
+  convert(7106, RULES.startSeeds);
+  game.adminDar(7106, { harv: 10000, nota: "publish harvest listing" });
+  const harvestOffer = game.mercadoPublicar(7106, "Vendedor pago", {
+    requestId: "prov-market-publish-harv-7106",
+    itemType: "harv", itemId: 0, qty: 100, payType: "seed", payId: 0, unitPrice: 25,
+  });
+  game.estado(7107, "Comprador pago");
+  game.adminDar(7107, { crop: 0, qty: 40, nota: "excluded seed payment" });
+  game.mercadoComprar(7107, "Comprador pago", {
+    requestId: "prov-market-buy-seed-7107", listingId: harvestOffer.listingId, qty: 2,
+  });
+  const paidMarketSeller = JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(7106).extra);
+  assert.ok(Math.abs(paidMarketSeller.seedProv[0].eligible - 9.8) < 1e-8);
+  assert.ok(Math.abs(paidMarketSeller.seedProv[0].excluded - 39.2) < 1e-8,
+    "the 2% market fee is deducted proportionally from mixed eligible/excluded payment");
+  convert(7106, 9);
+  assert.throws(() => convert(7106, 1), /gratuitas elegibles/i);
+
+  // Existing player records without provenance history fail closed.
+  game.estado(7114, "Inventario legado");
+  db.prepare("UPDATE players SET extra='{}' WHERE id=?").run(7114);
+  game.estado(7114);
+  assert.throws(() => convert(7114, 1), /gratuitas elegibles/i);
+
+  // The paid welcome pack is excluded; an admin code cannot become eligible by naming it "auto".
+  game.estado(7111, "Pack Stars");
+  convert(7111, RULES.startSeeds);
+  assert.equal(game.acreditarBienvenida(7111, "welcome-provenance-7111", WELCOME.stars), true);
+  assert.throws(() => game.convertirMgr(7111, "Pack Stars", { crop: WELCOME.crop, qty: 1 }), /gratuitas elegibles/i);
+
+  game.estado(7112, "Código manual");
+  convert(7112, RULES.startSeeds);
+  const manualCode = game.adminCodigoCrear({ code: "MANUALAUTO", crop: 0, qty: 3, maxUses: 1, note: "auto" });
+  game.canjear(7112, "Código manual", { code: manualCode });
+  assert.throws(() => convert(7112, 1), /gratuitas elegibles/i);
+
+  // Only the internal automatic-code generator can mark a code reward eligible.
+  now += 7 * 60 * 60 * 1000; // the manually named "auto" code must not block the real generator cooldown
+  const autoGame = createGame(db, () => now, () => 0.4); // AUTOCODE reward index 2 contains 3 free seeds
+  game.estado(7113, "Código automático");
+  convert(7113, RULES.startSeeds);
+  const autoCode = autoGame.codigoAuto();
+  assert.ok(autoCode);
+  autoGame.canjear(7113, "Código automático", { code: autoCode });
+  convert(7113, 3);
+
+  // Farmer storage and withdrawals preserve the exact source lot.
+  game.estado(7108, "Granjero elegible");
+  game.granjeroSemillas(7108, "Granjero elegible", { crop: 0, qty: 2 });
+  game.granjeroSemillas(7108, "Granjero elegible", { crop: 0, qty: -1 });
+  convert(7108, 1);
+
+  game.estado(7109, "Granjero excluido");
+  convert(7109, RULES.startSeeds);
+  game.adminDar(7109, { crop: 0, qty: 2, nota: "farmer excluded stock" });
+  game.granjeroSemillas(7109, "Granjero excluido", { crop: 0, qty: 2 });
+  game.granjeroSemillas(7109, "Granjero excluido", { crop: 0, qty: -2 });
+  assert.throws(() => convert(7109, 1), /gratuitas elegibles/i);
+
+  // Staking yield inherits the eligible/excluded ratio of its capital.
+  game.estado(7110, "Staking procedencia");
+  game.adminDar(7110, { crop: 0, qty: 2, nota: "mixed staking capital" });
+  game.stake(7110, "Staking procedencia", { crop: 0, qty: 2 }); // consumes excluded capital first
+  now += 6 * 60 * 60 * 1000;
+  game.estado(7110);
+  const accrued = db.prepare("SELECT stakes,earned,extra FROM players WHERE id=?").get(7110);
+  const accruedExtra = JSON.parse(accrued.extra);
+  assert.ok(accruedExtra.earnedProv[0].excluded > 0, "staking rewards from excluded capital stay excluded");
+  assert.equal(accruedExtra.earnedProv[0].eligible, 0);
+  game.unstake(7110, "Staking procedencia", { crop: 0, qty: 2 });
+  now += 6 * 60 * 60 * 1000;
+  game.cobrar(7110, "Staking procedencia", { crop: 0 });
+  const claimed = db.prepare("SELECT seeds,extra FROM players WHERE id=?").get(7110);
+  const claimedExtra = JSON.parse(claimed.extra);
+  const claimedSeeds = JSON.parse(claimed.seeds);
+  assert.ok(claimedExtra.seedProv[0].excluded > 2, "claimed yield retains excluded provenance");
+  assert.ok(claimedSeeds[0] >= claimedExtra.seedProv[0].excluded);
+
+  // Mixed staking capital produces a proportionally mixed reward lot.
+  game.estado(7115, "Staking mixto");
+  game.adminDar(7115, { crop: 0, qty: 2, nota: "mixed provenance capital" });
+  game.stake(7115, "Staking mixto", { crop: 0, qty: 4 });
+  now += 6 * 60 * 60 * 1000;
+  game.estado(7115);
+  const mixedExtra = JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(7115).extra);
+  assert.ok(mixedExtra.earnedProv[0].eligible > 0);
+  assert.ok(mixedExtra.earnedProv[0].excluded > 0);
+  assert.ok(Math.abs(mixedExtra.earnedProv[0].eligible - mixedExtra.earnedProv[0].excluded) < 1e-8,
+    "equal eligible/excluded capital yields equal provenance shares");
+
+  console.log("Game provenance integration: initial grants, admin gifts, shop, Stars and marketplace transfer/payment: OK");
+} finally {
+  db.close();
+  CFG.mgrValuePerToken = old.value;
+  CFG.mgrMinConvert = old.min;
+  MERCADO.activo = old.market;
+}
