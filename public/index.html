@@ -608,7 +608,6 @@ main:not([hidden]) .note:empty{display:none}
 <main id="viewFarm">
   <button type="button" class="wx" id="wxBar" aria-label="Ver pronóstico extendido"></button>
   <button type="button" id="levelPanel" class="box level-card" aria-label="Ver nivel y progreso de granjero" style="margin:8px 0;padding:8px 11px;width:100%;text-align:left;cursor:pointer"></button>
-  <div class="crops" id="crops" aria-label="Elegir cultivo"></div>
   <div class="ptRow"><h2 id="plotsTitle">Tu granja</h2><button class="act hot" id="bPlot2">Nueva parcela</button></div>
   <button class="btn" id="bWaterAll" hidden style="margin:2px 0 8px"></button>
   <button class="btn" id="bDeadAll" hidden style="margin:2px 0 8px;background:linear-gradient(#d9c2a0,#a8845a);color:#3a2410"></button>
@@ -623,6 +622,7 @@ main:not([hidden]) .note:empty{display:none}
 </main>
 
 <div class="dock" id="dock">
+  <details class="ui-bottom-panel farm-crop-panel"><summary>🌱 Cultivos</summary><div class="crops" id="crops" aria-label="Elegir cultivo"></div></details>
   <div class="row" id="dockRow">
     <button class="act hot" id="adbtn" style="display:none"><span>📺</span>Video</button>
     <button class="act hot" id="adbtnW" style="display:none"><span>📺</span>Video</button>
