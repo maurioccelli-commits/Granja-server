@@ -12,7 +12,7 @@
     "build:jetton": "blueprint build MgrJetton && blueprint build MgrJettonWallet",
     "test:jetton": "node --no-warnings test-mgr-jetton.mjs",
     "test:prepare:jetton": "node --no-warnings test-prepare-mgr-testnet.mjs",
-    "test:frontend": "node --no-warnings scripts/check-inline-js.mjs",
+    "test:frontend": "node --no-warnings scripts/check-inline-js.mjs && node --no-warnings test-shop-navigation.mjs",
     "test:sqlite-bigint": "node --no-warnings test-sqlite-bigint.mjs",
     "test:mgr-amounts": "node --no-warnings test-mgr-amounts.mjs"
   },
