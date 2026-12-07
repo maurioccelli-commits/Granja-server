@@ -406,6 +406,15 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 @keyframes abob{0%,100%{transform:translateY(0) scaleY(1)}50%{transform:translateY(-2px) scaleY(1.03)}}
 @keyframes zz{0%,100%{opacity:.4;transform:translateY(0)}50%{opacity:1;transform:translateY(-4px)}}
 body.auth-pending> :not(#authGate){display:none!important}#authGate{display:none;position:fixed;inset:0;z-index:9999;background:#102616;color:#f3fbf1;align-items:center;justify-content:center;padding:24px;font-family:system-ui}body.auth-pending #authGate{display:flex}#authGate .panel{width:100%;max-width:380px;background:#254d2e;border:1px solid #55845a;border-radius:18px;padding:22px;text-align:center}#authGate input{width:100%;padding:12px;border-radius:10px;border:1px solid #7bd47e;background:#102a16;color:white;font-size:16px;margin:12px 0}#authGate button{width:100%;padding:12px;border-radius:10px;background:#ffd54f;color:#3b2a00;font-weight:800}#authGate .error{color:#ffab91;min-height:22px;font-size:13px}
+
+/* Navegación y desplazamiento robustos en pantallas móviles */
+html,body{width:100%;min-height:100%;overflow-x:hidden}
+body{height:auto;overflow-y:auto;-webkit-overflow-scrolling:touch}
+main:not([hidden]){display:block;height:auto;min-height:0;max-height:none;overflow:visible;overscroll-behavior-y:contain}
+.tabs{z-index:9998;display:flex;flex-wrap:nowrap;width:100%;max-width:100vw;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;pointer-events:auto}
+.tab{flex:0 0 68px;touch-action:manipulation;pointer-events:auto}
+#scene{pointer-events:none}
+
 </style>
 </head>
 <body class="v-farm auth-pending">
@@ -2149,5 +2158,47 @@ refrescar().then(async () => {
 setInterval(tick, 1000);
 setInterval(refrescar, 60000); // por si algo cambió afuera (video, pago)
 </script>
+
+<script>
+/* Respaldo independiente para navegación: sigue funcionando aunque falle
+   algún módulo de la inicialización principal. */
+(() => {
+  const routes = {
+    tFarm:["farm","viewFarm"], tShop:["shop","viewShop"],
+    tAni:["ani","viewAni"], tStake:["stake","viewStake"],
+    tQuest:["quest","viewQuest"], tMarket:["market","viewMarket"],
+    tMgr:["mgr","viewMgr"], tFarmer:["farmer","viewFarmer"]
+  };
+  const nav = document.querySelector(".tabs");
+  if (!nav) return;
+  nav.addEventListener("click", (event) => {
+    const tab = event.target.closest(".tab");
+    if (!tab || !routes[tab.id]) return;
+    const [route] = routes[tab.id];
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    try {
+      if (typeof window.show === "function") window.show(route);
+    } catch (error) {
+      /* El cambio visual se aplica igualmente abajo. */
+    }
+    for (const [id, [name, viewId]] of Object.entries(routes)) {
+      const section = document.getElementById(viewId);
+      const button = document.getElementById(id);
+      if (section) section.hidden = name !== route;
+      if (button) {
+        button.classList.toggle("on", name === route);
+        button.setAttribute("aria-current", name === route ? "page" : "false");
+      }
+    }
+    const dock = document.getElementById("dock");
+    if (dock) dock.hidden = route !== "farm";
+    document.body.classList.remove("auth-pending");
+    document.body.className = "v-" + route;
+    window.scrollTo(0, 0);
+  }, true);
+})();
+</script>
+
 </body>
 </html>
