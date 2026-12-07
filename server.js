@@ -12,7 +12,7 @@ import { getOnchainMGRBalance } from "./mgr-onchain.js";
 import { verifyMGRTestnetWithdrawal, normalizeMGRTransactionHash } from "./mgr-withdrawal-verifier.js";
 import { auditMgrDatabase } from "./mgr-audit.js";
 import { createIncrementalBackup, listIncrementalBackups, materializeIncrementalBackup, verifyIncrementalBackup } from "./mgr-backups.js";
-import { r2Configuration, syncAllIncrementalBackupsToR2, hydrateIncrementalBackupFromR2, cacheRemoteIncrementalBackupManifests, planRemoteIncrementalBackupRetention, listRemoteIncrementalBackupIds } from "./mgr-backups-r2.js";
+import { r2Configuration, syncAllIncrementalBackupsToR2, applyRemoteIncrementalBackupRetention, hydrateIncrementalBackupFromR2, cacheRemoteIncrementalBackupManifests, planRemoteIncrementalBackupRetention, listRemoteIncrementalBackupIds } from "./mgr-backups-r2.js";
 import { runR2RecoveryCheck, getR2RecoveryStatus, recordR2SyncStatus, getR2SyncStatus, getR2HealthHistory, configureR2HealthStore } from "./mgr-backup-recovery.js";
 import { rehearseMgrMigration } from "./scripts/mgr-migration-dryrun.mjs";
 import {
@@ -2829,7 +2829,8 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             if (r2Configuration().configured) {
               try {
                 const synced = await syncAllIncrementalBackupsToR2(backupStorePath);
-                recordR2SyncStatus({ status: "success", ok: true, ...synced });
+                const retention = await applyRemoteIncrementalBackupRetention(process.env, { retentionDays: 30, maxBackups: 120 });
+                recordR2SyncStatus({ status: "success", ok: true, ...synced, retention });
                 external = { configured: true, synced: true, ...synced };
               } catch (e) {
                 recordR2SyncStatus({ status: "failed", ok: false, error: String(e.message || "Error R2").slice(0, 240) });
@@ -3472,6 +3473,7 @@ export async function cleanupObsoletePendingRestore(db, dbPath, backupStorePath,
   if (!recovery.ok || recovery.sourceId !== backup.id || recovery.integrity !== "ok") {
     throw new Error("La recuperación R2 no verificó exactamente la copia nueva; se conserva restore.pending");
   }
+  await applyRemoteIncrementalBackupRetention(env, { retentionDays: 30, maxBackups: 120 });
   if (!fs.existsSync(pendingPath)) return { status: "already_absent", backupId: backup.id };
   const currentStat = fs.lstatSync(pendingPath);
   if (!currentStat.isFile() || currentStat.isSymbolicLink() ||
@@ -3520,9 +3522,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const result = createIncrementalBackup(db, CFG.dbPath, store, { retentionDays: 30, maxBackups: 120 });
       console.log("Backup incremental automático:", result.id, result.size, "bytes");
       if (r2Configuration().configured) syncAllIncrementalBackupsToR2(store)
-        .then(x => {
-          recordR2SyncStatus({ status: "success", ok: true, ...x });
-          console.log("Sincronización R2 correcta:", JSON.stringify({ backups: x.backups, uploaded: x.uploaded, reused: x.reused }));
+        .then(async x => {
+          const retention = await applyRemoteIncrementalBackupRetention(process.env, { retentionDays: 30, maxBackups: 120 });
+          recordR2SyncStatus({ status: "success", ok: true, ...x, retention });
+          console.log("Sincronización R2 correcta:", JSON.stringify({ backups: x.backups, uploaded: x.uploaded, reused: x.reused, retention: { retained: retention.retainedManifests, removed: retention.removedManifests, objectsRemoved: retention.removedObjects } }));
         })
         .catch(e => {
           recordR2SyncStatus({ status: "failed", ok: false, error: String(e.message || "Error R2").slice(0, 240) });
@@ -3531,23 +3534,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     } catch (e) { console.error("Backup incremental automático falló:", e.message); }
   }, 6 * 60 * 60 * 1000);
   backupTimer.unref?.();
-  const initialBackupTimer = setTimeout(() => {
-    try {
-      const store = path.join(path.dirname(CFG.dbPath), "backups");
-      const result = createIncrementalBackup(db, CFG.dbPath, store, { retentionDays: 30, maxBackups: 120 });
-      console.log("Backup inicial automático:", result.id, result.size, "bytes");
-      if (r2Configuration().configured) syncAllIncrementalBackupsToR2(store)
-        .then(x => {
-          recordR2SyncStatus({ status: "success", ok: true, ...x });
-          console.log("Sincronización inicial R2 correcta:", JSON.stringify({ backups: x.backups, uploaded: x.uploaded, reused: x.reused }));
-        })
-        .catch(e => {
-          recordR2SyncStatus({ status: "failed", ok: false, error: String(e.message || "Error R2").slice(0, 240) });
-          console.error("ALERTA: sincronización inicial R2 falló; se reintentará en el próximo ciclo:", e.message);
-        });
-    } catch (e) { console.error("Backup inicial automático falló:", e.message); }
-  }, 30_000);
-  initialBackupTimer.unref?.();
+  // No crear backups al arrancar: Railway puede reiniciar el proceso por despliegues o mantenimiento.
+
   createServer(db, game).listen(CFG.port, async () => {
     console.log(`Granja escuchando en el puerto ${CFG.port}${CFG.dev ? " (MODO DEV)" : ""}`);
     if (CFG.botToken) { iniciarAvisos(game); console.log("Avisos por Telegram activados"); }
