@@ -997,6 +997,34 @@ main:not([hidden]) .note:empty{display:none}
     width:calc(50% - 12px)!important;
   }
 }
+
+/* Corrección definitiva: ambas tarjetas comparten exactamente la misma celda y caja */
+.farm-summary-cards{
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  grid-template-rows:88px!important;
+  align-items:stretch!important;
+}
+.farm-summary-cards>#wxBar,
+.farm-summary-cards>#levelPanel{
+  box-sizing:border-box!important;
+  display:flex!important;
+  align-self:stretch!important;
+  justify-self:stretch!important;
+  width:100%!important;
+  height:88px!important;
+  min-height:88px!important;
+  max-height:88px!important;
+  margin:0!important;
+  padding:9px 8px!important;
+  position:relative!important;
+  inset:auto!important;
+  top:auto!important;
+  transform:none!important;
+  translate:none!important;
+  vertical-align:initial!important;
+}
+
 </style>
 </head>
 <body class="v-farm auth-pending">
