@@ -952,11 +952,11 @@ main:not([hidden]) .note:empty{display:none}
 #viewFarm .farm-module>.grid{
   box-sizing:border-box!important;
   display:grid!important;
-  height:716px!important;
-  min-height:716px!important;
-  max-height:716px!important;
+  height:628px!important;
+  min-height:628px!important;
+  max-height:628px!important;
   grid-template-columns:repeat(4,minmax(0,1fr))!important;
-  grid-template-rows:164px 164px 76px 164px 76px!important;
+  grid-template-rows:164px 164px 76px 76px 76px!important;
   grid-auto-rows:76px!important;
   column-gap:8px!important;
   row-gap:12px!important;
@@ -1007,11 +1007,11 @@ main:not([hidden]) .note:empty{display:none}
 @media(min-width:420px){
   #viewFarm .farm-module{height:760px;min-height:760px;max-height:760px;overflow:visible}
   #viewFarm .farm-module>.grid{
-    height:716px!important;
-    min-height:716px!important;
-    max-height:716px!important;
+    height:628px!important;
+    min-height:628px!important;
+    max-height:628px!important;
     grid-template-columns:repeat(4,minmax(0,1fr))!important;
-    grid-template-rows:164px 164px 76px 164px 76px!important;
+    grid-template-rows:164px 164px 76px 76px 76px!important;
   }
 }
 
@@ -2373,8 +2373,9 @@ function placeProductivePlot(moduleGrid, plot, plotIndex) {
     plot.style.gridColumn = local % 2 === 0 ? "1 / span 2" : "3 / span 2";
     plot.style.gridRow = String(Math.floor(local / 2) + 1);
   } else {
+    // La parcela inferior ocupa las dos filas centrales; dos mini parcelas a cada lado.
     plot.style.gridColumn = "2 / span 2";
-    plot.style.gridRow = "4";
+    plot.style.gridRow = "4 / span 2";
   }
   moduleGrid.appendChild(plot);
 }
