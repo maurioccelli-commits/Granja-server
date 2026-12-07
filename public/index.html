@@ -602,6 +602,12 @@ main:not([hidden]) .note:empty{display:none}
 .ui-bottom-panel[open]>summary{border-bottom:1px solid var(--line);margin-bottom:6px}
 .ui-bottom-panel .shop-nav,.ui-bottom-panel .quest-nav{margin:0;padding:2px;justify-content:center}
 .farm-crop-panel .crops{padding:4px 2px 2px}
+.plot-crop-picker{margin:10px 0 12px;padding:10px;background:#102f19;border:1px solid #4c8f58;border-radius:14px}
+.plot-crop-heading{font:600 13px var(--display);color:#eaffe6;margin:0 2px 8px}
+.plot-crop-picker .crops{gap:7px;padding:2px 2px 7px;max-height:210px}
+.plot-crop-picker .crop{width:88px;padding:7px 5px}
+.plot-crop-picker .crop .e svg{width:42px;height:42px}
+.plot-crop-picker .crop .i{font-size:10px}
 .side-category-panel{max-width:560px;left:50%;right:auto;transform:translateX(-50%);border:1px solid var(--line);border-radius:14px 14px 0 0}
 
 /* Parcelas mini: cuadrícula de terreno, inspirada en la referencia SEED Farm */
@@ -1145,7 +1151,6 @@ main:not([hidden]) .note:empty{display:none}
 </main>
 
 <div class="dock" id="dock">
-  <details class="ui-bottom-panel farm-crop-panel"><summary>🌱 Cultivos</summary><div class="crops" id="crops" aria-label="Elegir cultivo"></div></details>
   <div class="row" id="dockRow">
     <button class="act hot" id="adbtn" style="display:none"><span>📺</span>Video</button>
     <button class="act hot" id="adbtnW" style="display:none"><span>📺</span>Video</button>
@@ -2238,6 +2243,8 @@ function abrirRiego(plot) {
     <button class="btn ghost" id="sheetNo" style="margin-top:12px">Cancelar</button></div>`;
   d.onclick = (e) => { if (e.target === d) cerrarRiego(); };
   document.body.appendChild(d);
+  if (!p) renderCrops("plotCrops", sel, (id) => { sel = id; abrirParcelaSheet(i); },
+    (crop) => `${hrsT(crop)} · 🌾${was(crop.reward, rw(crop))}<br><span class="own ${own(crop.id) < 1 ? "zero" : ""}">🌱 ${own(crop.id)}${fracTag(crop.id)}</span>`);
   $("sheetNo").onclick = cerrarRiego;
   d.querySelectorAll("[data-h]").forEach((b) => b.onclick = async () => {
     const hours = +b.dataset.h;
@@ -2263,8 +2270,8 @@ function abrirParcelaSheet(i) {
   if (!p) {
     const c = S.crops[sel], tiene = own(sel) >= 1;
     title = "🌱 Parcela vacía";
-    summary = `Elegiste ${c.name}. Tenés ${num(own(sel))} semillas disponibles.`;
-    actions = `<button class="btn ${tiene ? "" : "off"}" id="plotPlant">${tiene ? "Sembrar " + EMOJI[c.id] : "Conseguir semillas"}</button>`;
+    summary = `Elegí qué querés cultivar en esta parcela. Tenés ${num(own(sel))} semillas de ${c.name}.`;
+    actions = `<div class="plot-crop-picker"><div class="plot-crop-heading">🌱 Elegir cultivo</div><div class="crops" id="plotCrops" aria-label="Elegir cultivo para esta parcela"></div></div><button class="btn ${tiene ? "" : "off"}" id="plotPlant">${tiene ? "Sembrar " + EMOJI[c.id] : "Conseguir semillas"}</button>`;
   } else {
     const c = S.crops[p.c], left = plotLeft(i, now), dead = plotDead(i, now), sick = !dead && plotSick(i, now), ready = !dead && !sick && left <= 0;
     const agua = waterLeft(i, now);
@@ -2358,8 +2365,6 @@ function renderFarm() {
   preview("adbtnMW", "Monetag", `Agua · +${was(S.rules.adWater, S.rules.adWater * MD().vid)} 💧`);
   $("dockRow").style.gridTemplateColumns = "repeat(4,minmax(0,1fr))";
   $("dock").style.display = "";
-  renderCrops("crops", sel, (id) => { sel = id; render(); },
-    (c) => `${hrsT(c)} · 🌾${was(c.reward, rw(c))}<br><span class="own ${own(c.id) < 1 ? "zero" : ""}">🌱 ${own(c.id)}${fracTag(c.id)}</span>`);
   const secas = sinAguaIdx(now);
   $("bWaterAll").hidden = !secas.length;
   $("bWaterAll").textContent = `💧 Regar ${secas.length} sin agua`;
