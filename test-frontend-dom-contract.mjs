@@ -17,6 +17,12 @@ assert.match(html, /seedShopCropId = Number\(picker\.value\)/, "El cambio debe a
 assert.match(html, /\$\("shopList"\)\.innerHTML = ""/, "Al cambiar de semilla debe reconstruirse el artículo de compra");
 
 assert.match(html, /<details class="ui-bottom-panel farm-crop-panel">/, "El selector de cultivos debe estar en un panel inferior");
+
+assert.match(html, /<div class="dock" id="dock">[\\s\\S]*?<details class="ui-bottom-panel farm-crop-panel">[\\s\\S]*?<div class="row" id="dockRow">/, "El selector de cultivos debe integrarse dentro del dock y antes de las acciones");
+assert.match(html, /\\.ui-bottom-panel\\{position:fixed;left:0;right:0;bottom:calc\\(60px \\+ env\\(safe-area-inset-bottom\\)\\);z-index:7;width:100%;max-width:none/, "Los paneles de Tienda y Misiones deben ocupar el ancho útil sobre la navegación inferior");
+assert.doesNotMatch(html, /farm-crop-panel\\{bottom:calc\\(132px/, "El selector de cultivos no debe quedar flotando a media altura");
+assert.equal((html.match(/id="crops"/g) || []).length, 1, "Debe existir un único selector de cultivos");
+
 assert.match(html, /<details class="ui-bottom-panel shop-category-panel">/, "Las categorías de Tienda deben estar en un panel inferior");
 assert.match(html, /<details class="ui-bottom-panel quest-category-panel">/, "Los períodos de Misiones deben estar en un panel inferior");
 for (const id of ["crops","shSegS","shSegA","shSegW","shSegD","qSegQ","qSegW","qSegB","qSegM","qSegR"]) {
