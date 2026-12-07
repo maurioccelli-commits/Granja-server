@@ -29,7 +29,7 @@ jobs:
           python -m pip install --quiet pillow requests
           python - <<'PY'
           from pathlib import Path
-          from urllib.parse import quote, quote_plus
+          from urllib.parse import quote, urlsplit, urlunsplit
           from PIL import Image
           from io import BytesIO
           import requests, time, html, re
@@ -57,7 +57,7 @@ jobs:
           session=requests.Session()
           session.headers.update({"User-Agent":"MiniGranja/1.0 botanical local asset import"})
           out=Path("public/assets/decor"); out.mkdir(parents=True,exist_ok=True)
-          credits=["# Créditos de fotografías botánicas","","Imágenes alojadas localmente. Se conservan autoría, licencia y enlace a la ficha original de Commons."]
+          attr=out/"ATTRIBUTION.md"\n          credits=attr.read_text(encoding="utf-8").splitlines() if attr.exists() else ["# Créditos de fotografías botánicas","","Imágenes alojadas localmente. Se conservan autoría, licencia y enlace a la ficha original de Commons."]\n          credits += ["","## Fotografías aportadas por el usuario","- Girasoles, margaritas, helechos, magnolias, orquídeas y lavandas: archivos proporcionados directamente por el usuario para este proyecto."]
           for slug,query,display in items:
             if (out/f"{slug}.jpg").exists():
               print(f"SKIP existente {slug}",flush=True); continue
@@ -90,7 +90,7 @@ jobs:
             response=None
             for attempt in range(7):
               try:
-                rr=session.get(original,timeout=120)
+                rr=session.get(clean_original,timeout=120)
                 if rr.status_code==429 or rr.status_code>=500:
                   time.sleep(12*(attempt+1)); continue
                 rr.raise_for_status()
