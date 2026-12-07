@@ -2125,11 +2125,11 @@ function mgrSummary(db, playerId) {
   const wallet = db.prepare("SELECT address,status,network FROM mgr_wallets WHERE player_id=?").get(playerId) || null;
   const nanoReady = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
   const withdrawals = nanoReady
-    ? db.prepare("SELECT id,amount_nano,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId).map(w => ({...w, amount: formatMgrUnits(BigInt(w.amount_nano))}))
+    ? (() => { const q = db.prepare("SELECT id,amount_nano,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=? ORDER BY created DESC LIMIT 20"); q.setReadBigInts(true); return q.all(playerId).map(w => ({...w, amount: formatMgrUnits(w.amount_nano)})); })()
     : db.prepare("SELECT id,amount,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId);
   const allocated = nanoReady ? formatMgrUnits(getAllocatedMgrNano(db)) : String(db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0);
   const history = nanoReady
-    ? db.prepare("SELECT kind,detail,seeds_delta,mgr_delta_nano,reference,tx_hash,created FROM mgr_ledger WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId).map(h => ({...h, mgr_delta: formatMgrUnits(BigInt(h.mgr_delta_nano))}))
+    ? (() => { const q = db.prepare("SELECT kind,detail,seeds_delta,mgr_delta_nano,reference,tx_hash,created FROM mgr_ledger WHERE player_id=? ORDER BY created DESC LIMIT 20"); q.setReadBigInts(true); return q.all(playerId).map(h => ({...h, mgr_delta: formatMgrUnits(h.mgr_delta_nano)})); })()
     : db.prepare("SELECT kind,detail,seeds_delta,mgr_delta,reference,tx_hash,created FROM mgr_ledger WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId);
   const balance = nanoReady ? formatMgrUnits(getPlayerMgrNano(db, playerId) ?? 0n) : String(Number((p?.mgr_balance || 0).toFixed(9)));
   const seeds = p ? JSON.parse(p.seeds).map((x) => Math.floor(x + 1e-9)) : zeros();
