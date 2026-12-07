@@ -663,6 +663,123 @@ main:not([hidden]) .note:empty{display:none}
   .farm-scene .plot.plot-card .empty .em svg{width:40px;height:40px}
 }
 
+
+/* ================= GRANJA INTERACTIVA: ESCENA Y CANTEROS ================= */
+#viewFarm{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+#viewFarm>.ptRow{margin:7px 2px 4px;align-items:center}
+#viewFarm>.ptRow h2{font-size:16px;margin:0}
+#viewFarm>.ptRow .act{width:auto;min-width:112px;padding:7px 10px}
+#levelPanel.level-card{margin:5px 0 7px!important;padding:7px 10px!important;border-radius:12px;background:#173d25d9;border-color:#ffffff22}
+.farm-scene{
+  --field-edge:#4b9b48;
+  position:relative;isolation:isolate;overflow:hidden;
+  min-height:390px;margin:7px -2px 10px;padding:0 9px 15px;
+  border:1px solid #ffffff48;border-radius:23px;
+  background:
+    radial-gradient(ellipse at 16% 52%,#a9d87944 0 12%,transparent 35%),
+    radial-gradient(ellipse at 84% 60%,#c3e68a33 0 10%,transparent 32%),
+    linear-gradient(180deg,#8bd2e7 0%,#b5e4d1 25%,#79bd59 43%,#4f9a45 72%,#32733b 100%);
+  box-shadow:inset 0 2px 12px #ffffff55,0 8px 20px #0005;
+}
+.farm-scene:before{
+  content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;
+  background:
+    radial-gradient(ellipse at 50% 39%,#e8f3bd55 0 18%,transparent 42%),
+    repeating-linear-gradient(165deg,transparent 0 34px,#ffffff0a 35px 37px,transparent 38px 68px);
+}
+.farm-scene:after{
+  content:"";position:absolute;z-index:-1;left:-8%;right:-8%;bottom:-32px;height:130px;
+  border-radius:50% 50% 0 0;background:linear-gradient(180deg,#5eaa4c,#397a3e);
+  box-shadow:0 -10px 25px #b6df7550;
+}
+.scene-sky{
+  position:relative;z-index:4;display:flex;justify-content:space-between;align-items:center;
+  margin:0 -9px 0;padding:7px 12px;background:#183f2ab8;border:0;border-radius:0;
+  font-size:10px;letter-spacing:.35px;color:#f4ffe9;
+}
+.scene-theme{color:#fff1a8}
+.farm-horizon{height:112px;position:relative;margin:0 -9px;overflow:hidden;pointer-events:none}
+.farm-sun{position:absolute;right:17%;top:13px;width:36px;height:36px;border-radius:50%;background:#ffe99a;box-shadow:0 0 26px #fff1a9a6}
+.farm-cloud{position:absolute;top:19px;width:66px;height:16px;border-radius:30px;background:#ffffffb8;filter:drop-shadow(0 2px 2px #4b8e8044)}
+.farm-cloud:before,.farm-cloud:after{content:"";position:absolute;bottom:3px;border-radius:50%;background:inherit}
+.farm-cloud:before{left:12px;width:25px;height:25px}.farm-cloud:after{left:31px;width:19px;height:19px}
+.cloud-a{left:12%}.cloud-b{left:55%;top:37px;transform:scale(.72);opacity:.75}
+.farm-mountain{position:absolute;bottom:8px;width:55%;height:68px;background:linear-gradient(135deg,#78a98a,#4f9471);clip-path:polygon(0 100%,35% 12%,53% 57%,72% 0,100% 100%)}
+.mountain-a{left:-5%}.mountain-b{right:-8%;height:57px;transform:scaleX(-1);background:linear-gradient(135deg,#94bd8c,#578d65)}
+.farm-house{position:absolute;z-index:2;left:43%;bottom:1px;font-size:45px;line-height:1;filter:drop-shadow(0 4px 3px #244c2c88)}
+.farm-tree{position:absolute;z-index:2;bottom:0;font-size:36px;line-height:1;filter:drop-shadow(0 4px 3px #244c2c88)}
+.tree-a{left:7%}.tree-b{right:8%;font-size:33px}
+.farm-fence{position:absolute;left:0;right:0;bottom:0;height:15px;overflow:hidden;color:#e2c58a;font-size:14px;letter-spacing:7px;text-shadow:0 1px 1px #65472d;opacity:.9}
+.field-caption{position:relative;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 -2px 5px;padding:4px 5px;color:#f5ffe8;text-shadow:0 1px 3px #174323;font-size:10px;font-weight:800}
+.field-caption span:last-child{font-weight:600;opacity:.86}
+.farm-scene .decor-layer{position:relative;z-index:2;min-height:0;margin:0;padding:0;border:0}
+.farm-scene .decor-layer:empty{display:none}
+.farm-scene .grid{
+  position:relative;z-index:3;display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  align-items:center;justify-items:center;gap:5px 3px;
+  width:100%;max-width:610px;margin:0 auto;padding:4px 0 7px;
+}
+.farm-scene .plot{
+  position:relative;isolation:isolate;display:flex;flex-direction:column;
+  justify-content:center;align-items:center;gap:1px;
+  width:100%;max-width:116px;min-width:0;height:88px;min-height:88px;
+  padding:7px 3px 6px;margin:0;border:0;border-radius:43% 57% 48% 52% / 42% 44% 56% 58%;
+  clip-path:polygon(50% 0%,91% 18%,100% 55%,78% 91%,49% 100%,17% 89%,0 53%,12% 19%);
+  color:#fff8df;text-align:center;overflow:hidden;cursor:pointer;touch-action:manipulation;
+  background:
+    radial-gradient(ellipse at 50% 20%,#b27a4e 0%,transparent 54%),
+    repeating-linear-gradient(168deg,#0000 0 9px,#3b241b55 10px 11px,#0000 12px 17px),
+    linear-gradient(155deg,#9b6841 0%,#70462e 55%,#523321 100%);
+  filter:drop-shadow(0 3px 2px #1e4c2a99);
+  box-shadow:none;transition:transform .16s ease,filter .16s ease;
+}
+.farm-scene .plot:before{
+  content:"";position:absolute;z-index:-1;inset:8% 9%;
+  border:1px solid #e4b47a66;border-radius:48%;pointer-events:none;
+}
+.farm-scene .plot:active{transform:scale(.95);filter:brightness(1.12) drop-shadow(0 3px 2px #1e4c2a99)}
+.farm-scene .plot:focus-visible{outline:3px solid #ffe58a;outline-offset:2px;clip-path:none;border-radius:18px}
+.farm-scene .plot .em{display:flex;align-items:center;justify-content:center;min-height:30px;height:34px;font-size:30px;line-height:1;filter:drop-shadow(0 2px 1px #402b1d88)}
+.farm-scene .plot .em svg{width:34px;height:34px;max-width:100%}
+.farm-scene .plot .nm{max-width:100%;font-size:9px;line-height:1.05;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px #3d2418}
+.farm-scene .plot .tm{font-size:9px;line-height:1.05;color:#fff0b8;font-weight:800}
+.farm-scene .plot .wt,.farm-scene .plot .plot-state{font-size:8px;line-height:1.05;color:#f4f6d4;font-weight:700;text-shadow:0 1px 2px #3d2418}
+.farm-scene .plot .bar{width:64%;height:3px;flex:none;background:#24170e99;margin-top:2px}
+.farm-scene .plot .bar i{background:linear-gradient(90deg,#b8e66d,#fff08b)}
+.farm-scene .plot .x2{top:9px;right:12px;font-size:8px;padding:1px 4px}
+.farm-scene .plot.empty{background:radial-gradient(ellipse at 50% 35%,#bd9365,#88603d 58%,#64432d);border:0}
+.farm-scene .plot.empty .em{opacity:.72}
+.farm-scene .plot.ready{background:radial-gradient(ellipse at 50% 22%,#c58a4c,#80502d 60%,#58351f);filter:drop-shadow(0 0 5px #ffe36d) drop-shadow(0 3px 2px #1e4c2a99);animation:field-ready 1.6s ease-in-out infinite}
+.farm-scene .plot.sick{background:radial-gradient(ellipse at 50% 22%,#9c765c,#60483d 62%,#49352d)}
+.farm-scene .plot.dead{background:radial-gradient(ellipse at 50% 22%,#9b7754,#654a34 62%,#493323)}
+@keyframes field-ready{50%{filter:drop-shadow(0 0 8px #ffe36d) drop-shadow(0 3px 2px #1e4c2a99)}}
+.farm-scene .plot:nth-child(4n+1){transform:translateY(2px) rotate(-1deg)}
+.farm-scene .plot:nth-child(4n+2){transform:translateY(-2px) rotate(1deg)}
+.farm-scene .plot:nth-child(4n+3){transform:translateY(1px) rotate(1.5deg)}
+.farm-scene .plot:nth-child(4n){transform:translateY(-1px) rotate(-1.2deg)}
+.farm-scene .plot:active{transform:scale(.95)}
+.farm-scene .plot.ready:active{transform:scale(.95)}
+#sheet{backdrop-filter:blur(5px)}
+#sheet .in{box-shadow:0 -12px 35px #0005}
+@media(min-width:520px){
+  .farm-scene{min-height:450px;padding-left:18px;padding-right:18px}
+  .farm-scene .grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px 9px;padding:7px 0 12px}
+  .farm-scene .plot{height:100px;min-height:100px}
+  .farm-scene .plot .em{height:40px;font-size:34px}
+  .farm-scene .plot .em svg{width:38px;height:38px}
+  .farm-horizon{height:130px}
+}
+@media(max-width:359px){
+  .farm-scene{padding-left:6px;padding-right:6px}
+  .farm-scene .grid{gap:4px 1px}
+  .farm-scene .plot{height:78px;min-height:78px;padding:5px 2px}
+  .farm-scene .plot .em{height:27px;min-height:26px;font-size:26px}
+  .farm-scene .plot .em svg{width:28px;height:28px}
+  .farm-scene .plot .nm{font-size:8px}
+}
+@media(prefers-reduced-motion:reduce){.farm-scene .plot,.farm-scene .plot.ready{animation:none;transition:none}}
+
 </style>
 </head>
 <body class="v-farm auth-pending">
@@ -710,9 +827,11 @@ main:not([hidden]) .note:empty{display:none}
   <button class="btn" id="bDeadAll" hidden style="margin:2px 0 8px;background:linear-gradient(#d9c2a0,#a8845a);color:#3a2410"></button>
   <button class="btn" id="bCureAll" hidden style="margin:2px 0 8px;background:linear-gradient(#e6c8ff,#b58cff);color:#2a0f4a"></button>
   <section class="farm-scene" id="farmScene">
-    <div class="scene-sky"><span class="scene-label">🌿 Tu paisaje</span><span class="scene-theme" id="sceneTheme">Pradera</span></div>
+    <div class="scene-sky"><span class="scene-label">🌿 Tu granja</span><span class="scene-theme" id="sceneTheme">Pradera</span></div>
+    <div class="farm-horizon" aria-hidden="true"><span class="farm-sun"></span><span class="farm-cloud cloud-a"></span><span class="farm-cloud cloud-b"></span><span class="farm-mountain mountain-a"></span><span class="farm-mountain mountain-b"></span><span class="farm-house">🏡</span><span class="farm-tree tree-a">🌳</span><span class="farm-tree tree-b">🌲</span><span class="farm-fence">╱ ╱ ╱ ╱ ╱ ╱ ╱ ╱ ╱</span></div>
     <div class="decor-layer" id="decorRow" aria-label="Adornos integrados en el paisaje"></div>
-    <div class="grid" id="grid"></div>
+    <div class="field-caption"><span>🌱 Tus canteros</span><span>Tocá uno para cuidarlo</span></div>
+    <div class="grid" id="grid" aria-label="Parcelas interactivas de la granja"></div>
   </section>
   <details class="farm-help"><summary>💧 Cómo funciona el cultivo</summary><p>El cultivo solo crece mientras la parcela tiene agua; sin agua se frena, no se pierde nada. Las parcelas nuevas vienen con un poco de agua. A veces, al sembrar, sale una ✨ cosecha doble.</p></details>
   <div class="farm-notifications"><button class="btn ghost" id="bAvisos"></button><details class="farm-help"><summary>🔔 Avisos por Telegram</summary><p>El bot te escribe cuando un cultivo está listo o se termina el agua (no de 23 a 8 h). Para recibirlos tenés que haber iniciado el bot (/start).</p></details></div>
