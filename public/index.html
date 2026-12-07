@@ -2904,7 +2904,7 @@ function render() {
 const adCool = (prov) => { const a = prov === "monetag" ? S.ads.monetag : S.ads; if (!a || !a.cooldown) return 0; return Math.max(0, Math.ceil(a.cooldown - (Date.now() + offset - S.now) / 1000)); };
 function tickAds() {
   [["adbtn", "adsgram"], ["adbtnW", "adsgram"], ["adbtnM", "monetag"], ["adbtnMW", "monetag"], ["shVidS", "adsgram"], ["shVidW", "adsgram"], ["shVidR", "adsgram"], ["shVidSM", "monetag"], ["shVidWM", "monetag"], ["shVidRM", "monetag"]].forEach(([id, prov]) => {
-    const b = $(id); if (!b || b.style.display === "none") return;
+    const b = $(id); if (!b || b.disabled || b.style.display === "none") return;
     const c = adCool(prov), sm = b.querySelector("small");
     if (sm) { if (sm.dataset.o === undefined || (c <= 0 && !sm.dataset.cd)) sm.dataset.o = sm.textContent; if (c > 0) { sm.dataset.cd = 1; sm.textContent = `⏳ ${c} s`; } else if (sm.dataset.cd) { delete sm.dataset.cd; sm.textContent = sm.dataset.o; } }
     else { if (b.dataset.cd && !b.textContent.startsWith("⏳")) delete b.dataset.cd;   // se volvió a dibujar: texto nuevo
