@@ -856,16 +856,26 @@ main:not([hidden]) .note:empty{display:none}
 
 /* Interfaz limpia de parcelas: sin escenario ilustrado */
 #farmScene,.farm-scene,.farm-artboard,.farm-art,.farm-plot-layer,.farm-plot-overflow,.decor-layer{display:none!important}
-#viewFarm>.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;position:relative;margin:8px 0;align-items:stretch}
-#viewFarm>.grid .plot{min-height:150px;border-radius:16px;padding:10px 8px;background:linear-gradient(var(--soil),var(--soil2));border:2px solid #3b2823;box-shadow:none}
-@media(min-width:420px){#viewFarm>.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#viewFarm .farm-module>.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;position:relative;margin:8px 0;align-items:stretch}
+#viewFarm .farm-module>.grid .plot{min-height:150px;border-radius:16px;padding:10px 8px;background:linear-gradient(var(--soil),var(--soil2));border:2px solid #3b2823;box-shadow:none}
+@media(min-width:420px){#viewFarm .farm-module>.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 /* Misiones: selector integrado al encabezado, sin panel flotante */
 #viewQuest>.quest-category-panel{position:relative;left:auto;right:auto;bottom:auto;transform:none;z-index:1;width:100%;max-width:none;margin:8px 0 12px;padding:0;background:transparent;border:0;border-radius:0;box-shadow:none}
 #viewQuest>.quest-category-panel .quest-nav{width:100%;margin:0;padding:5px 0 8px;justify-content:flex-start}
 
+/* Módulos de seis parcelas en carrusel */
+.farm-modules-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 6px;padding:0 2px}
+#farmModuleLabel{font-size:12px;font-weight:800;color:var(--muted);letter-spacing:.03em}
+.farm-module-controls{display:flex;gap:6px}
+.farm-module-controls .btn{width:36px;min-width:36px;height:34px;padding:0;font-size:22px;line-height:1}
+.farm-module-controls .btn:disabled{opacity:.3;cursor:default}
+.farm-modules-viewport{width:100%;overflow:hidden;touch-action:pan-y;position:relative}
+.farm-modules-track{display:flex;width:100%;will-change:transform}
+.farm-module{flex:0 0 100%;min-width:0;width:100%;scroll-snap-align:start}
+.farm-module>.grid{width:100%;min-height:320px}
 /* Parcelas más compactas con caminos para futuros adornos */
-#viewFarm>.grid{
+#viewFarm .farm-module>.grid{
   gap:20px 22px;
   padding:12px 8px;
   border-radius:18px;
@@ -878,14 +888,14 @@ main:not([hidden]) .note:empty{display:none}
   background-size:42px 38px,42px 38px,21px 21px,21px 21px;
   box-shadow:inset 0 2px 8px #0003;
 }
-#viewFarm>.grid .plot{
+#viewFarm .farm-module>.grid .plot{
   width:calc(100% - 10px);
   justify-self:center;
   min-width:0;
 }
 @media(min-width:420px){
-  #viewFarm>.grid{column-gap:24px;row-gap:22px;padding:14px 10px}
-  #viewFarm>.grid .plot{width:calc(100% - 12px)}
+  #viewFarm .farm-module>.grid{column-gap:24px;row-gap:22px;padding:14px 10px}
+  #viewFarm .farm-module>.grid .plot{width:calc(100% - 12px)}
 }
 
 </style>
@@ -934,8 +944,16 @@ main:not([hidden]) .note:empty{display:none}
   <button class="btn" id="bWaterAll" hidden style="margin:2px 0 8px"></button>
   <button class="btn" id="bDeadAll" hidden style="margin:2px 0 8px;background:linear-gradient(#d9c2a0,#a8845a);color:#3a2410"></button>
   <button class="btn" id="bCureAll" hidden style="margin:2px 0 8px;background:linear-gradient(#e6c8ff,#b58cff);color:#2a0f4a"></button>
-  <div class="grid" id="grid" aria-label="Parcelas interactivas de la granja"></div>
-  <div class="grid" id="gridOverflow" aria-label="Parcelas adicionales"></div>
+  <div class="farm-modules-head">
+    <span id="farmModuleLabel">Módulo 1 de 1</span>
+    <div class="farm-module-controls">
+      <button type="button" class="btn ghost" id="farmModulePrev" aria-label="Módulo anterior" disabled>‹</button>
+      <button type="button" class="btn ghost" id="farmModuleNext" aria-label="Módulo siguiente" disabled>›</button>
+    </div>
+  </div>
+  <div class="farm-modules-viewport" id="farmModulesViewport" aria-label="Módulos de parcelas">
+    <div class="farm-modules-track" id="farmModulesTrack"></div>
+  </div>
   <div id="decorRow" hidden></div>
   <details class="farm-help"><summary>💧 Cómo funciona el cultivo</summary><p>El cultivo solo crece mientras la parcela tiene agua; sin agua se frena, no se pierde nada. Las parcelas nuevas vienen con un poco de agua. A veces, al sembrar, sale una ✨ cosecha doble.</p></details>
   <div class="farm-notifications"><button class="btn ghost" id="bAvisos"></button><details class="farm-help"><summary>🔔 Avisos por Telegram</summary><p>El bot te escribe cuando un cultivo está listo o se termina el agua (no de 23 a 8 h). Para recibirlos tenés que haber iniciado el bot (/start).</p></details></div>
@@ -2066,13 +2084,45 @@ function abrirParcelaSheet(i) {
   });
   bind("plotRemove", async () => { if (await call("tirar", { plot: i })) { cerrarRiego(); toast("Parcela libre: ya podés sembrar de nuevo"); } });
   bind("plotHarvest", async () => {
-    const c = S.crops[p.c], reward = pago(c, p), r = $("grid").children[i].getBoundingClientRect();
+    const c = S.crops[p.c], reward = pago(c, p), card = document.querySelector(`.plot-card[data-plot="${i}"]`), r = card?.getBoundingClientRect();
     if (await call("cosechar", { plot: i })) { cerrarRiego(); fx(r, `+${num(reward)} 🌾${p.x ? " ✨" : ""}`); bump("harv"); if (p.x) toast("¡Cosecha doble! ✨"); }
   });
   bind("plotCure", async () => { await curar({ plot: i }); cerrarRiego(); });
   bind("plotWater", () => abrirRiego(i));
   bind("plotVideo", () => { cerrarRiego(); verAnuncio("acelerar", i); });
   bind("plotStars", () => { cerrarRiego(); acelerar(i); });
+}
+let farmModuleIndex = 0;
+let farmModuleControlsBound = false;
+function updateFarmModuleCarousel(animate = true) {
+  const viewport = $("farmModulesViewport"), track = $("farmModulesTrack");
+  if (!viewport || !track) return;
+  const count = Math.max(1, track.children.length);
+  farmModuleIndex = Math.max(0, Math.min(farmModuleIndex, count - 1));
+  track.style.transition = animate ? "transform .28s ease" : "none";
+  track.style.transform = `translateX(-${farmModuleIndex * 100}%)`;
+  $("farmModuleLabel").textContent = `Módulo ${farmModuleIndex + 1} de ${count}`;
+  $("farmModulePrev").disabled = farmModuleIndex === 0;
+  $("farmModuleNext").disabled = farmModuleIndex >= count - 1;
+}
+function bindFarmModuleControls() {
+  if (farmModuleControlsBound) return;
+  farmModuleControlsBound = true;
+  $("farmModulePrev").onclick = () => { farmModuleIndex--; updateFarmModuleCarousel(); };
+  $("farmModuleNext").onclick = () => { farmModuleIndex++; updateFarmModuleCarousel(); };
+  const viewport = $("farmModulesViewport");
+  let startX = 0, startY = 0;
+  viewport.addEventListener("touchstart", e => {
+    startX = e.touches[0].clientX; startY = e.touches[0].clientY;
+  }, {passive:true});
+  viewport.addEventListener("touchend", e => {
+    const dx = e.changedTouches[0].clientX - startX;
+    const dy = e.changedTouches[0].clientY - startY;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      farmModuleIndex += dx < 0 ? 1 : -1;
+      updateFarmModuleCarousel();
+    }
+  }, {passive:true});
 }
 function renderFarm() {
   const a = S.ads, now = Date.now() + offset;
@@ -2096,7 +2146,21 @@ function renderFarm() {
   $("bWaterAll").textContent = `💧 Regar ${secas.length} sin agua`;
   const nd = S.plots.filter((_, i) => plotDead(i, now)).length; $("bDeadAll").hidden = !nd; $("bDeadAll").textContent = `🗑️ Retirar ${nd} secas`;
   const ns = nSick(now); $("bCureAll").hidden = !ns; $("bCureAll").textContent = `💊 Curar enfermas (${ns})`;
-  const g = $("grid"), overflow = $("gridOverflow"); g.innerHTML = ""; if (overflow) overflow.innerHTML = "";
+  const viewport = $("farmModulesViewport"), track = $("farmModulesTrack");
+  const totalModules = Math.max(1, Math.ceil(S.plots.length / 6));
+  farmModuleIndex = Math.min(farmModuleIndex, totalModules - 1);
+  track.innerHTML = "";
+  for (let module = 0; module < totalModules; module++) {
+    const slide = document.createElement("section");
+    slide.className = "farm-module";
+    slide.setAttribute("aria-label", `Módulo ${module + 1} de ${totalModules}`);
+    const g = document.createElement("div");
+    g.className = "grid";
+    if (module === 0) g.id = "grid";
+    g.setAttribute("aria-label", `Parcelas del módulo ${module + 1}`);
+    slide.appendChild(g);
+    track.appendChild(slide);
+  }
   S.plots.forEach((p, i) => {
     const d = document.createElement("div"); d.className = "plot plot-card"; d.dataset.plot = i; d.setAttribute("role", "button"); d.setAttribute("tabindex", "0"); d.setAttribute("aria-label", `Abrir parcela ${i + 1}`);
     if (!p) {
@@ -2125,8 +2189,11 @@ function renderFarm() {
     }
     d.onclick = () => abrirParcelaSheet(i);
     d.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirParcelaSheet(i); } };
-    (i < 6 || !overflow ? g : overflow).appendChild(d);
+    const moduleGrid = track.children[Math.floor(i / 6)]?.querySelector(".grid");
+    if (moduleGrid) moduleGrid.appendChild(d);
   });
+  bindFarmModuleControls();
+  updateFarmModuleCarousel(false);
 }
 
 /* ---- dibujo: tienda de semillas ---- */
