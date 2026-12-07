@@ -948,15 +948,15 @@ main:not([hidden]) .note:empty{display:none}
 #viewFarm .farm-modules-viewport,
 #viewFarm .farm-modules-track,
 #viewFarm .farm-module{box-sizing:border-box;min-width:0}
-#viewFarm .farm-module{height:760px;min-height:760px;max-height:760px;overflow:visible}
+#viewFarm .farm-module{height:580px;min-height:580px;max-height:580px;overflow:visible}
 #viewFarm .farm-module>.grid{
   box-sizing:border-box!important;
   display:grid!important;
-  height:628px!important;
-  min-height:628px!important;
-  max-height:628px!important;
-  grid-template-columns:repeat(4,minmax(0,1fr))!important;
-  grid-template-rows:164px 164px 76px 76px 76px!important;
+  height:540px!important;
+  min-height:540px!important;
+  max-height:540px!important;
+  grid-template-columns:repeat(5,minmax(0,1fr))!important;
+  grid-template-rows:164px 164px 76px 76px!important;
   grid-auto-rows:76px!important;
   column-gap:8px!important;
   row-gap:12px!important;
@@ -1005,13 +1005,13 @@ main:not([hidden]) .note:empty{display:none}
   justify-self:center!important;
 }
 @media(min-width:420px){
-  #viewFarm .farm-module{height:760px;min-height:760px;max-height:760px;overflow:visible}
+  #viewFarm .farm-module{height:580px;min-height:580px;max-height:580px;overflow:visible}
   #viewFarm .farm-module>.grid{
-    height:628px!important;
-    min-height:628px!important;
-    max-height:628px!important;
-    grid-template-columns:repeat(4,minmax(0,1fr))!important;
-    grid-template-rows:164px 164px 76px 76px 76px!important;
+    height:540px!important;
+    min-height:540px!important;
+    max-height:540px!important;
+    grid-template-columns:repeat(5,minmax(0,1fr))!important;
+    grid-template-rows:164px 164px 76px 76px!important;
   }
 }
 
@@ -2370,42 +2370,38 @@ function decorSideButton(slot) {
 function placeProductivePlot(moduleGrid, plot, plotIndex) {
   const local = plotIndex % 5;
   if (local < 4) {
-    plot.style.gridColumn = local % 2 === 0 ? "1 / span 2" : "3 / span 2";
+    // En cada fila: parcela grande izquierda, mini parcelas al centro, parcela grande derecha.
+    plot.style.gridColumn = local % 2 === 0 ? "1 / span 2" : "4 / span 2";
     plot.style.gridRow = String(Math.floor(local / 2) + 1);
   } else {
-    // La parcela inferior ocupa las dos filas centrales; dos mini parcelas a cada lado.
-    plot.style.gridColumn = "2 / span 2";
-    plot.style.gridRow = "4 / span 2";
+    // Parcela inferior centrada, con dos mini parcelas apiladas a cada lado.
+    plot.style.gridColumn = "2 / span 3";
+    plot.style.gridRow = "3 / span 2";
   }
   moduleGrid.appendChild(plot);
 }
 function renderModuleDecorations(moduleGrid, moduleIndex) {
   const base = moduleIndex * 10;
-  // Cuatro espacios en la franja central.
-  for (let col = 0; col < 4; col++) {
-    const b = decorSideButton(base + col);
-    b.style.gridColumn = String(col + 1);
-    b.style.gridRow = "3";
-    moduleGrid.appendChild(b);
-  }
-  // Cuatro espacios rodeando la parcela inferior.
-  const around = [
-    {slot:base+6,col:1,row:4},{slot:base+7,col:4,row:4},
-    {slot:base+8,col:1,row:5},{slot:base+9,col:4,row:5}
+  // Dos mini parcelas verticales entre las parcelas grandes de cada fila superior.
+  const positions = [
+    {slot:base+0,col:3,row:1},{slot:base+1,col:3,row:2},
+    // Dos mini parcelas a cada lado de la parcela productiva inferior.
+    {slot:base+6,col:1,row:3},{slot:base+7,col:5,row:3},
+    {slot:base+8,col:1,row:4},{slot:base+9,col:5,row:4}
   ];
-  for (const p of around) {
+  for (const p of positions) {
     const b = decorSideButton(p.slot);
     b.style.gridColumn = String(p.col);
     b.style.gridRow = String(p.row);
     moduleGrid.appendChild(b);
   }
-  // Conserva visibles adornos que pudieran existir en los dos espacios antiguos restantes.
+  // Mantiene visibles adornos colocados en los antiguos slots centrales.
   const placed = S.decor?.placed || [];
-  for (const p of [{slot:base+4,col:2},{slot:base+5,col:3}]) {
+  for (const p of [{slot:base+2,col:3,row:1},{slot:base+3,col:3,row:2},{slot:base+4,col:2,row:4},{slot:base+5,col:4,row:4}]) {
     if (!placed.some(x => x.slot === p.slot)) continue;
     const b = decorSideButton(p.slot);
     b.style.gridColumn = String(p.col);
-    b.style.gridRow = "5";
+    b.style.gridRow = String(p.row);
     moduleGrid.appendChild(b);
   }
 }
