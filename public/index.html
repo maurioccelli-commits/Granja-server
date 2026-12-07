@@ -25,6 +25,11 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 button:disabled{opacity:.5}
 [hidden]{display:none!important}
 
+/* --- jugador conectado y comunidad (replicado de Producción) --- */
+.playerbar{position:relative;z-index:2;display:flex;align-items:center;gap:7px;padding:8px 14px 2px;max-width:560px;margin:0 auto;color:#eaffe6;font-family:var(--display);font-size:13px;font-weight:600;text-shadow:0 1px 3px #0008}
+.playerbar .community-counts{display:flex;align-items:center;gap:8px;margin-left:auto;font-size:10px;line-height:1.2;color:#d9f4dc;flex-wrap:wrap;justify-content:flex-end}.community-counts span{white-space:nowrap;background:#071d10a8;border:1px solid #ffffff24;border-radius:10px;padding:4px 6px}.community-counts b{font-variant-numeric:tabular-nums;color:#fff;font-size:12px}@media(max-width:390px){.playerbar{gap:6px}.community-counts{gap:4px}.community-counts span{font-size:9px;padding:3px 4px}}
+.playername{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:calc(100vw - 76px)}
+
 /* --- barra de recursos --- */
 .stats{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 12px;background:linear-gradient(#14301aee,#14301acc);backdrop-filter:blur(6px)}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 10px;text-align:center}
@@ -516,6 +521,9 @@ body.v-shop,body.v-quest{padding-bottom:calc(86px + env(safe-area-inset-bottom))
 .farm-summary-cards>.level-card>div:first-child span{display:block;text-align:left!important;font-size:9px!important;margin-top:2px}
 .farm-summary-cards>.level-card>div:last-child{width:100%;margin-top:4px!important;height:5px!important}
 @media(max-width:360px){.farm-summary-cards{gap:6px}.farm-summary-cards>.wx,.farm-summary-cards>.level-card{padding:8px 6px!important}.farm-summary-cards>.wx small{font-size:9px}}
+/* Igualar el borde superior e inferior de ambas tarjetas */
+.farm-summary-cards{grid-template-rows:88px;align-items:stretch}
+.farm-summary-cards>.wx,.farm-summary-cards>#levelPanel{box-sizing:border-box!important;align-self:stretch!important;height:88px!important;min-height:88px!important;max-height:88px!important;margin:0!important;position:relative;top:0!important;transform:none!important;vertical-align:top}
 #viewLevel .box p{margin:7px 0;line-height:1.5}
 /* --- Limpieza visual gradual: menos ruido, mismos controles --- */
 main:not([hidden]){padding-top:2px}
@@ -1020,6 +1028,7 @@ main:not([hidden]) .note:empty{display:none}
   <g><circle cx="20" cy="215" r="2.4" fill="#ff6b6b"/><circle cx="34" cy="222" r="2.4" fill="#ffd54f"/><circle cx="52" cy="217" r="2.4" fill="#fff"/><circle cx="360" cy="228" r="2.4" fill="#ff8ad8"/><circle cx="380" cy="220" r="2.4" fill="#ffd54f"/></g>
 </svg><div class="fade"></div></div>
 
+<div class="playerbar" aria-label="Jugador conectado"><span aria-hidden="true">👨‍🌾</span><span class="playername" id="playerName">Granjero</span><span class="community-counts" id="communityCounts" aria-live="polite"><span>🟢 <b id="activeFarmers">—</b> activos ahora</span><span>👥 <b id="totalFarmers">—</b> registrados</span></span></div>
 <div class="stats">
   <div class="stat"><small>COSECHA</small><span class="ico">🌾</span><b id="harv">0</b></div>
   <div class="stat"><small>SEMILLAS</small><span class="ico">🌱</span><b id="seed">0</b></div>
@@ -1385,6 +1394,10 @@ main:not([hidden]) .note:empty{display:none}
 const tgw = window.Telegram?.WebApp;
 if (tgw) { try { tgw.ready(); tgw.expand(); tgw.setHeaderColor?.("#14301a"); tgw.setBackgroundColor?.("#14301a"); } catch (e) {} }
 const $ = (id) => document.getElementById(id);
+const tgUser = tgw?.initDataUnsafe?.user;
+const telegramPlayerName = [tgUser?.first_name, tgUser?.last_name].filter(Boolean).join(" ").trim() || (tgUser?.username ? `@${tgUser.username}` : "Granjero");
+const playerNameEl = $("playerName");
+if (playerNameEl) playerNameEl.textContent = telegramPlayerName;
 /* ---- arte de las plantas: SVG dibujado por código (4 etapas: semilla, brote, creciendo, lista) ---- */
 /* ---- sombreado: convierte cada relleno plano (#rrggbb) en un degradado con luz arriba a la izquierda ---- */
 const SHADE = (() => {
@@ -1637,7 +1650,13 @@ document.addEventListener("click", (event) => {
   const active = document.querySelector("#viewQuest>.seg:first-child button.on");
   if (active) active.scrollIntoView({ block:"nearest", inline:"center", behavior:"smooth" });
 }, true);
-function setState(s) { S = s; offset = s.now - Date.now(); document.body.dataset.theme = s.themes ? s.themes.active : "pradera"; document.body.classList.remove("auth-pending"); render(); }
+function renderCommunityCounts(data) {
+  const c = data?.community;
+  if (!c) return;
+  $("activeFarmers").textContent = num(c.active);
+  $("totalFarmers").textContent = num(c.total);
+}
+function setState(s) { S = s; offset = s.now - Date.now(); document.body.dataset.theme = s.themes ? s.themes.active : "pradera"; document.body.classList.remove("auth-pending"); renderCommunityCounts(s); render(); }
 async function call(path, body = {}) {
   if (busy) return;
   busy = true; buzz();
