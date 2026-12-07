@@ -513,6 +513,21 @@ body.v-farm{padding-bottom:calc(200px + env(safe-area-inset-bottom))}
 body.v-shop,body.v-quest{padding-bottom:calc(116px + env(safe-area-inset-bottom))}
 @media(max-width:380px){.ui-panel-content{max-height:52vh}.ui-panel-content .seg button{min-width:100px}}
 
+
+/* Selectores laterales destacados para Tienda y Misiones */
+.side-category-panel{position:fixed!important;left:auto!important;right:0!important;top:42%!important;bottom:auto!important;transform:translateY(-50%);width:auto!important;max-width:none!important;margin:0!important;border:1px solid #f4d35e!important;border-right:0!important;border-radius:16px 0 0 16px!important;background:linear-gradient(160deg,#397b43,#173d22)!important;box-shadow:0 4px 18px #0009,0 0 0 2px #173d22!important;z-index:20!important;overflow:visible!important}
+.side-category-panel>summary{writing-mode:vertical-rl;display:flex!important;flex-direction:row;align-items:center;justify-content:center;gap:9px;min-height:138px!important;padding:13px 9px!important;border-radius:16px 0 0 16px;font-size:14px;letter-spacing:.4px;text-shadow:0 1px 2px #0008}
+.side-category-panel>summary span{font-size:14px}
+.side-category-panel>summary small{display:none!important}
+.side-category-panel>summary::after{content:"‹"!important;font-size:25px!important;color:#ffe27a!important}
+.side-category-panel:not([open])>summary::after{content:"‹"!important}
+.side-category-panel[open]{z-index:30!important}
+.side-category-panel .ui-panel-content{position:fixed!important;left:auto!important;right:48px!important;top:42%!important;bottom:auto!important;transform:translateY(-50%);width:min(270px,calc(100vw - 64px));max-height:65vh!important;overflow-y:auto;padding:14px!important;border:1px solid #f4d35e!important;border-radius:16px!important;background:linear-gradient(160deg,#397b43,#173d22)!important;box-shadow:0 8px 28px #000b!important}
+.side-category-panel .ui-panel-content .seg{display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;gap:9px!important}
+.side-category-panel .ui-panel-content .seg button{flex:0 0 auto!important;width:100%;min-height:48px!important;padding:12px!important;border:1px solid #80b887!important;border-radius:12px!important;background:#214c2b!important;color:#f5fff0!important;text-align:left!important;font-size:14px!important;font-weight:800!important;box-shadow:0 2px 0 #102e18}
+.side-category-panel .ui-panel-content .seg button.on{background:linear-gradient(135deg,#ffe17a,#e9b83e)!important;color:#392900!important;border-color:#fff0a8!important}
+@media(max-width:380px){.side-category-panel>summary{min-height:126px!important;padding:10px 7px!important}.side-category-panel .ui-panel-content{right:44px!important;width:min(250px,calc(100vw - 58px))}}
+
 </style>
 </head>
 <body class="v-farm auth-pending">
@@ -607,7 +622,7 @@ body.v-shop,body.v-quest{padding-bottom:calc(116px + env(safe-area-inset-bottom)
 </main>
 <main id="viewShop" hidden>
   <div class="welcome" id="welBox" hidden></div>
-  <details class="ui-bottom-panel shop-category-panel">
+  <details class="ui-bottom-panel side-category-panel shop-category-panel">
     <summary><span>🛒 Secciones de tienda</span><small>Elegir categoría</small></summary>
     <div class="ui-panel-content"><div class="seg s4"><button id="shSegS" class="on">🌱 Semillas</button><button id="shSegA">🐔 Animales</button><button id="shSegW">💧 Agua y 💊</button><button id="shSegD">🎨 Adornos</button></div></div>
   </details>
