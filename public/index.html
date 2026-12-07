@@ -415,6 +415,59 @@ main:not([hidden]){display:block;height:auto;min-height:0;max-height:none;overfl
 .tab{flex:0 0 68px;touch-action:manipulation;pointer-events:auto}
 #scene{pointer-events:none}
 
+
+/* Paisaje completo por tema: cielo, colinas, sol/luna, molino y vegetación */
+#scene svg{overflow:visible}
+#scene .hill{transition:fill .5s ease}
+#scene .sun-group{transition:opacity .4s}
+#scene .windmill path:first-child{transition:fill .4s}
+body[data-theme="pradera"] #scene .hill.far{fill:#83c96d}
+body[data-theme="pradera"] #scene .hill.mid{fill:#58b452}
+body[data-theme="pradera"] #scene .hill.near{fill:#378f43}
+body[data-theme="otono"] #scene .hill.far{fill:#d99a52}
+body[data-theme="otono"] #scene .hill.mid{fill:#b96b36}
+body[data-theme="otono"] #scene .hill.near{fill:#854326}
+body[data-theme="otono"] #scene .land-tree circle{fill:#d66a35}
+body[data-theme="otono"] #scene .land-house rect:first-child{fill:#a94e32}
+body[data-theme="otono"] #scene .sun-core{fill:#ffbd62}
+body[data-theme="atardecer"] #scene #sky,body[data-theme="atardecer"] #scene rect:first-of-type{fill:#d77a78}
+body[data-theme="atardecer"] #scene .hill.far{fill:#c77b73}
+body[data-theme="atardecer"] #scene .hill.mid{fill:#98536c}
+body[data-theme="atardecer"] #scene .hill.near{fill:#583b62}
+body[data-theme="atardecer"] #scene .sun-core{fill:#ff9b63}
+body[data-theme="atardecer"] #scene .sun-group .rays{stroke:#ffd0a0}
+body[data-theme="noche"] #scene rect:first-of-type{fill:#101b46}
+body[data-theme="noche"] #scene .cl{opacity:.16}
+body[data-theme="noche"] #scene .sun-group{opacity:0}
+body[data-theme="noche"] #scene .hill.far{fill:#35436f}
+body[data-theme="noche"] #scene .hill.mid{fill:#202e57}
+body[data-theme="noche"] #scene .hill.near{fill:#111b3b}
+body[data-theme="noche"] #scene .windmill path:first-child{fill:#8792b5}
+body[data-theme="nieve"] #scene rect:first-of-type{fill:#b9d9ee}
+body[data-theme="nieve"] #scene .hill.far{fill:#e7f4f8}
+body[data-theme="nieve"] #scene .hill.mid{fill:#b6d4df}
+body[data-theme="nieve"] #scene .hill.near{fill:#779eae}
+body[data-theme="nieve"] #scene .land-tree circle{fill:#eaf5f7;stroke:#d7e9ef}
+body[data-theme="nieve"] #scene .sun-core{fill:#f5fbff}
+body[data-theme="nieve"] #scene .windmill path:first-child{fill:#e8edf0}
+/* Los adornos se ubican como elementos del paisaje, no como una fila inferior */
+.farm-scene{min-height:210px}
+.decor-layer{position:absolute;z-index:0;inset:34px 8px auto;height:92px;pointer-events:none}
+.decor-layer:empty{display:none}
+.decor-layer .decor-item{position:absolute;display:grid;place-items:center;font-size:clamp(27px,9vw,42px);line-height:1;filter:drop-shadow(0 4px 3px #0008);transform-origin:50% 100%;animation:decorFloat 4.8s ease-in-out infinite}
+.decor-layer .decor-item:nth-child(2n){animation-delay:-1.6s}
+.decor-layer .decor-item:nth-child(3n){animation-delay:-2.8s}
+.decor-layer .decor-girasoles{left:2%;bottom:2px}
+.decor-layer .decor-farol{right:3%;top:3px}
+.decor-layer .decor-espantapajaros{left:42%;top:0}
+.decor-layer .decor-fuente{right:22%;bottom:0}
+.decor-layer .decor-cabana{left:12%;top:-4px}
+.decor-layer .decor-arcoiris{right:4%;top:-8px;font-size:44px}
+@keyframes decorFloat{0%,100%{translate:0 0}50%{translate:0 -4px}}
+.farm-scene .grid{position:relative;z-index:1;margin-top:68px}
+.farm-scene .decor-layer:empty+.grid{margin-top:0}
+@media(max-width:380px){.decor-layer{height:76px}.farm-scene .grid{margin-top:58px}}
+
 </style>
 </head>
 <body class="v-farm auth-pending">
@@ -426,21 +479,21 @@ main:not([hidden]){display:block;height:auto;min-height:0;max-height:none;overfl
     <radialGradient id="sun"><stop offset="0" stop-color="#fffbd0"/><stop offset=".45" stop-color="#ffe56a"/><stop offset="1" stop-color="#ffe56a00"/></radialGradient>
   </defs>
   <rect width="400" height="260" fill="url(#sky)"/>
-  <circle cx="320" cy="62" r="70" fill="url(#sun)"/>
+  <g class="sun-group"><circle class="sun-glow" cx="320" cy="62" r="70" fill="url(#sun)"/>
   <g class="rays" stroke="#fff3a0" stroke-width="4" stroke-linecap="round" opacity=".6">
     <path d="M320 12v-14M320 112v14M270 62h-14M370 62h14M285 27l-10-10M355 97l10 10M355 27l10-10M285 97l-10 10"/>
   </g>
-  <circle cx="320" cy="62" r="25" fill="#fff1a0"/><circle cx="320" cy="62" r="19" fill="#ffe14d"/>
+  <circle class="sun-disc" cx="320" cy="62" r="25" fill="#fff1a0"/><circle class="sun-core" cx="320" cy="62" r="19" fill="#ffe14d"/></g>
   <g class="cl" fill="#fff" opacity=".95"><ellipse cx="60" cy="52" rx="34" ry="12"/><ellipse cx="82" cy="42" rx="22" ry="14"/><ellipse cx="42" cy="46" rx="18" ry="10"/></g>
   <g class="cl b" fill="#fff" opacity=".85"><ellipse cx="60" cy="100" rx="26" ry="9"/><ellipse cx="76" cy="93" rx="17" ry="11"/></g>
   <g class="cl c" fill="#fff" opacity=".7"><ellipse cx="60" cy="26" rx="22" ry="8"/><ellipse cx="72" cy="21" rx="14" ry="9"/></g>
-  <path d="M0 170 Q60 120 130 160 T260 150 T400 165 V260 H0Z" fill="#7cc86b"/>
-  <path d="M0 195 Q90 150 190 185 T400 180 V260 H0Z" fill="#58b052"/>
-  <path d="M0 225 Q100 190 210 215 T400 210 V260 H0Z" fill="#3f9b45"/>
-  <g opacity=".9"><path d="M0 172 Q30 150 62 168 Q92 146 120 166 Q150 150 180 168" fill="#6fba66"/></g>
+  <path class="hill far" d="M0 170 Q60 120 130 160 T260 150 T400 165 V260 H0Z" fill="#7cc86b"/>
+  <path class="hill mid" d="M0 195 Q90 150 190 185 T400 180 V260 H0Z" fill="#58b052"/>
+  <path class="hill near" d="M0 225 Q100 190 210 215 T400 210 V260 H0Z" fill="#3f9b45"/>
+  <g class="hill-detail" opacity=".9"><path d="M0 172 Q30 150 62 168 Q92 146 120 166 Q150 150 180 168" fill="#6fba66"/></g>
   <g class="windmill" transform="translate(-86 -24)"><path d="M330 168 L336 128 L342 168Z" fill="#d9c7a3" stroke="#0002"/><g class="wm" style="transform-origin:336px 126px"><path d="M336 126 L326 98 L331 98Z M336 126 L364 118 L364 123Z M336 126 L346 154 L341 154Z M336 126 L308 134 L308 129Z" fill="#fff" stroke="#0003" stroke-width=".8"/></g><circle cx="336" cy="126" r="3" fill="#8d6e4a"/></g>
-  <g><rect x="60" y="148" width="36" height="24" rx="2" fill="#c0463a" stroke="#0003"/><path d="M54 150 L78 130 L102 150Z" fill="#8f2f27" stroke="#0003"/><rect x="71" y="156" width="14" height="16" fill="#6b4a2a"/><path d="M71 156 L85 172 M85 156 L71 172" stroke="#e8d4b0" stroke-width="1.2"/><circle cx="78" cy="142" r="3.2" fill="#f5e6c8" stroke="#0003"/></g>
-  <g><rect x="150" y="150" width="5" height="24" fill="#7a5a3a"/><circle cx="152" cy="140" r="15" fill="#3f9b45"/><circle cx="144" cy="146" r="10" fill="#4aa84a"/><circle cx="162" cy="146" r="10" fill="#4aa84a"/><circle cx="148" cy="136" r="4" fill="#ff8a65" opacity=".9"/><circle cx="160" cy="142" r="4" fill="#ff8a65" opacity=".9"/></g>
+  <g class="land-house"><rect x="60" y="148" width="36" height="24" rx="2" fill="#c0463a" stroke="#0003"/><path d="M54 150 L78 130 L102 150Z" fill="#8f2f27" stroke="#0003"/><rect x="71" y="156" width="14" height="16" fill="#6b4a2a"/><path d="M71 156 L85 172 M85 156 L71 172" stroke="#e8d4b0" stroke-width="1.2"/><circle cx="78" cy="142" r="3.2" fill="#f5e6c8" stroke="#0003"/></g>
+  <g class="land-tree"><rect x="150" y="150" width="5" height="24" fill="#7a5a3a"/><circle cx="152" cy="140" r="15" fill="#3f9b45"/><circle cx="144" cy="146" r="10" fill="#4aa84a"/><circle cx="162" cy="146" r="10" fill="#4aa84a"/><circle cx="148" cy="136" r="4" fill="#ff8a65" opacity=".9"/><circle cx="160" cy="142" r="4" fill="#ff8a65" opacity=".9"/></g>
   <g stroke="#b98a5a" stroke-width="2.4" stroke-linecap="round"><path d="M200 196 H300 M200 204 H300"/><path d="M206 192 V210 M226 192 V210 M246 192 V210 M266 192 V210 M286 192 V210" stroke-width="3"/></g>
   <g fill="none" stroke="#3a3a4a" stroke-width="1.6" stroke-linecap="round" class="birds"><path d="M200 40 q4 -5 8 0 q4 -5 8 0"/><path d="M232 56 q3 -4 6 0 q3 -4 6 0"/><path d="M180 70 q3 -4 6 0 q3 -4 6 0"/></g>
   <g><circle cx="20" cy="215" r="2.4" fill="#ff6b6b"/><circle cx="34" cy="222" r="2.4" fill="#ffd54f"/><circle cx="52" cy="217" r="2.4" fill="#fff"/><circle cx="360" cy="228" r="2.4" fill="#ff8ad8"/><circle cx="380" cy="220" r="2.4" fill="#ffd54f"/></g>
@@ -465,8 +518,8 @@ main:not([hidden]){display:block;height:auto;min-height:0;max-height:none;overfl
   <button class="btn" id="bCureAll" hidden style="margin:2px 0 8px;background:linear-gradient(#e6c8ff,#b58cff);color:#2a0f4a"></button>
   <section class="farm-scene" id="farmScene">
     <div class="scene-sky"><span class="scene-label">🌿 Tu paisaje</span><span class="scene-theme" id="sceneTheme">Pradera</span></div>
+    <div class="decor-layer" id="decorRow" aria-label="Adornos integrados en el paisaje"></div>
     <div class="grid" id="grid"></div>
-    <div class="decor" id="decorRow" aria-label="Adornos de tu granja"></div>
   </section>
   <details class="farm-help"><summary>💧 Cómo funciona el cultivo</summary><p>El cultivo solo crece mientras la parcela tiene agua; sin agua se frena, no se pierde nada. Las parcelas nuevas vienen con un poco de agua. A veces, al sembrar, sale una ✨ cosecha doble.</p></details>
   <div class="farm-notifications"><button class="btn ghost" id="bAvisos"></button><details class="farm-help"><summary>🔔 Avisos por Telegram</summary><p>El bot te escribe cuando un cultivo está listo o se termina el agua (no de 23 a 8 h). Para recibirlos tenés que haber iniciado el bot (/start).</p></details></div>
@@ -1935,7 +1988,7 @@ let tutShown = false, coopList = null;
 function renderExtras() {
   const w = S.weather; document.body.dataset.wx = w.k;
   $("wxBar").innerHTML = `<b>${w.icon}</b><span>${w.name}<small>${w.desc}</small></span><span class="nx">Cambia en ${fmt(w.until - (Date.now() + offset))}<br>Luego: ${w.next}</span>`;
-  $("decorRow").innerHTML = S.decor.owned.map((id) => { const d = S.decor.defs.find((x) => x.id === id); return d ? `<span title="${d.name}" aria-label="${d.name}">${d.icon}</span>` : ""; }).join("");
+  $("decorRow").innerHTML = S.decor.owned.map((id) => { const d = S.decor.defs.find((x) => x.id === id); return d ? `<span class="decor-item decor-${d.id}" title="${d.name}" aria-label="${d.name}">${d.icon}</span>` : ""; }).join("");
   const activeTheme = S.themes?.defs?.find((t) => t.id === S.themes.active); $("sceneTheme").textContent = activeTheme ? `${activeTheme.icon} ${activeTheme.name}` : "Pradera";
   const wl = S.welcome, wb = $("welBox"); wb.hidden = !wl.available;
   if (wl.available) wb.innerHTML = `<b>🎁 Pack de bienvenida</b><p>${rwTxt(wl.r)} · ¡una sola vez!</p><button class="btn" id="welBtn">Comprar por ⭐ ${wl.stars}</button>`;
