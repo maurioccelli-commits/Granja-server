@@ -13,6 +13,8 @@ import { verifyMGRTestnetWithdrawal } from "./mgr-withdrawal-verifier.js";
 import { verifyWithdrawalBeforeMarkPaid, finalizeVerifiedWithdrawal } from "./mgr-withdrawal-approval.js";
 import { issueTonProofChallenge, verifyAndConsumeTonWalletProof } from "./mgr-wallet-proof.js";
 import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEligibleSeedProvenance, assertSeedProvenance } from "./seed-provenance.js";
+import { parseMgrUnits, formatMgrUnits } from "./mgr-amounts.js";
+import { requireMgrNanoSchema, getPlayerMgrNano, adjustPlayerMgrNano, getAllocatedMgrNano, adjustAllocatedMgrNano, addDailyConvertedMgrNano, appendMgrLedgerNano, insertMgrWithdrawalNano, getWithdrawalMgrNano, calculateMgrConversionNano } from "./mgr-accounting.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -1894,25 +1896,33 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     }),
     // ---- Mini Token MGR: convierte semillas de UNA planta, por su valor en 🌾 ----
     convertirMgr: (id, name, { crop: c, qty }) => {
-      let mgr = 0;
+      let mgrNano = 0n;
       act(id, name, (p) => {
+        requireMgrNanoSchema(db);
         const cr = crop(c);
         if (!Number.isSafeInteger(qty) || qty < 1) fail("Cantidad inválida");
         if (p.seeds[c] < qty - 1e-9) fail(`No tenés ${qty} semillas de ${cr.name}`);
-        mgr = Math.round(qty * cr.price / CFG.mgrValuePerToken * 1e9) / 1e9;
-        if (mgr < CFG.mgrMinConvert - 1e-12) {
+        mgrNano = calculateMgrConversionNano({ qty, reward: cr.price, valuePerToken: CFG.mgrValuePerToken });
+        const minimum = parseMgrUnits(String(CFG.mgrMinConvert));
+        if (mgrNano < minimum) {
           const min = Math.ceil(CFG.mgrMinConvert * CFG.mgrValuePerToken / cr.price);
           fail(`Mínimo ${CFG.mgrMinConvert} MGR: necesitás al menos ${min} semillas de ${cr.name}`);
         }
-        const allocated = db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0;
-        if (allocated + mgr > CFG.mgrMaxSupply) fail("Se alcanzó el suministro máximo de MGR");
+        const maxSupplyNano = BigInt(CFG.mgrMaxSupply) * 1_000_000_000n;
+        const allocated = getAllocatedMgrNano(db);
+        if (allocated + mgrNano > maxSupplyNano) fail("Se alcanzó el suministro máximo de MGR");
         if (!takeEligibleSeeds(p, c, qty)) fail("Solo podés convertir semillas gratuitas elegibles; las compradas, administrativas o sin historial están excluidas");
-        db.prepare("UPDATE players SET mgr_balance=mgr_balance+? WHERE id=?").run(mgr, id);
-        db.prepare("UPDATE mgr_meta SET value=value+? WHERE key='allocated_total'").run(mgr);
-        db.prepare("INSERT INTO mgr_ledger(player_id,kind,seeds_delta,mgr_delta,reference,created,detail) VALUES(?,'convert',?,?,?,?,?)")
-          .run(id, -qty, mgr, `conv_${id}_${crypto.randomUUID()}`, now(), `${qty} × ${cr.name}`);
+        adjustPlayerMgrNano(db, id, mgrNano);
+        adjustAllocatedMgrNano(db, mgrNano, { max: maxSupplyNano });
+        const day = Number(new Date(now()).toISOString().slice(0, 10).replaceAll("-", ""));
+        addDailyConvertedMgrNano(db, id, day, mgrNano, { limit: 1_000_000_000n });
+        appendMgrLedgerNano(db, {
+          playerId: id, kind: "convert", delta: mgrNano,
+          reference: `conv_${id}_${crypto.randomUUID()}`, created: now(),
+          seedsDelta: -qty, detail: `${qty} × ${cr.name}`,
+        });
       });
-      return mgr;
+      return formatMgrUnits(mgrNano);
     },
     // ---- Acelerador pagado ----
     puedeAcelerar: (id, plot) => {
@@ -2113,13 +2123,19 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
 function mgrSummary(db, playerId) {
   const p = db.prepare("SELECT seeds, mgr_balance FROM players WHERE id=?").get(playerId);
   const wallet = db.prepare("SELECT address,status,network FROM mgr_wallets WHERE player_id=?").get(playerId) || null;
-  const withdrawals = db.prepare("SELECT id,amount,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId);
-  const allocated = db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0;
-  const history = db.prepare("SELECT kind,detail,seeds_delta,mgr_delta,reference,tx_hash,created FROM mgr_ledger WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId);
+  const nanoReady = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
+  const withdrawals = nanoReady
+    ? db.prepare("SELECT id,amount_nano,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId).map(w => ({...w, amount: formatMgrUnits(BigInt(w.amount_nano))}))
+    : db.prepare("SELECT id,amount,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId);
+  const allocated = nanoReady ? formatMgrUnits(getAllocatedMgrNano(db)) : String(db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0);
+  const history = nanoReady
+    ? db.prepare("SELECT kind,detail,seeds_delta,mgr_delta_nano,reference,tx_hash,created FROM mgr_ledger WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId).map(h => ({...h, mgr_delta: formatMgrUnits(BigInt(h.mgr_delta_nano))}))
+    : db.prepare("SELECT kind,detail,seeds_delta,mgr_delta,reference,tx_hash,created FROM mgr_ledger WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId);
+  const balance = nanoReady ? formatMgrUnits(getPlayerMgrNano(db, playerId) ?? 0n) : String(Number((p?.mgr_balance || 0).toFixed(9)));
   const seeds = p ? JSON.parse(p.seeds).map((x) => Math.floor(x + 1e-9)) : zeros();
   return {
-    activo: MGR.activo, seeds, mgrBalance: Number((p?.mgr_balance || 0).toFixed(9)), wallet, withdrawals, history,
-    conversion: { valuePerToken: CFG.mgrValuePerToken, minMgr: CFG.mgrMinConvert, maxSupply: CFG.mgrMaxSupply, allocated: Number(allocated), network: CFG.tonNetwork },
+    activo: MGR.activo, seeds, mgrBalance: balance, wallet, withdrawals, history,
+    conversion: { valuePerToken: CFG.mgrValuePerToken, minMgr: CFG.mgrMinConvert, maxSupply: CFG.mgrMaxSupply, allocated, network: CFG.tonNetwork },
   };
 }
 function validTonAddress(a) {
