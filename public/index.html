@@ -864,7 +864,7 @@ main:not([hidden]) .note:empty{display:none}
 #viewQuest>.quest-category-panel{position:relative;left:auto;right:auto;bottom:auto;transform:none;z-index:1;width:100%;max-width:none;margin:8px 0 12px;padding:0;background:transparent;border:0;border-radius:0;box-shadow:none}
 #viewQuest>.quest-category-panel .quest-nav{width:100%;margin:0;padding:5px 0 8px;justify-content:flex-start}
 
-/* Carrusel de toda la granja: 25 espacios, seis por vista */
+/* Carrusel de toda la granja: 25 espacios, cinco por módulo (2 + 2 + 1) */
 .farm-modules-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 6px;padding:0 2px}
 #farmModuleLabel{font-size:12px;font-weight:800;color:var(--muted);letter-spacing:.03em}
 .farm-module-controls{display:flex;gap:6px}
@@ -954,14 +954,24 @@ main:not([hidden]) .note:empty{display:none}
   line-height:1.15!important;
 }
 #viewFarm .farm-module>.grid .plot .bar{flex:0 0 5px!important;width:78%!important}
+/* La composición 2 + 2 + 1 se conserva en móvil y escritorio */
+#viewFarm .farm-module>.grid .plot-card:nth-child(5n){
+  grid-column:1 / span 2!important;
+  width:calc(50% - 10px)!important;
+  justify-self:center!important;
+}
 @media(min-width:420px){
-  #viewFarm .farm-module{height:378px;min-height:378px;max-height:378px}
+  #viewFarm .farm-module{height:556px;min-height:556px;max-height:556px}
   #viewFarm .farm-module>.grid{
-    height:378px!important;
-    min-height:378px!important;
-    max-height:378px!important;
-    grid-template-columns:repeat(3,minmax(0,1fr))!important;
-    grid-template-rows:repeat(2,164px)!important;
+    height:556px!important;
+    min-height:556px!important;
+    max-height:556px!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    grid-template-rows:repeat(3,164px)!important;
+  }
+  #viewFarm .farm-module>.grid .plot-card:nth-child(5n){
+    grid-column:1 / span 2!important;
+    width:calc(50% - 12px)!important;
   }
 }
 </style>
@@ -2216,7 +2226,7 @@ function renderFarm() {
   const ns = nSick(now); $("bCureAll").hidden = !ns; $("bCureAll").textContent = `💊 Curar enfermas (${ns})`;
   const viewport = $("farmModulesViewport"), track = $("farmModulesTrack");
   const totalSlots = Math.min(25, Math.max(S.plots.length, Number(S.rules.maxPlots) || 25));
-  const totalModules = Math.max(1, Math.ceil(totalSlots / 6));
+  const totalModules = Math.max(1, Math.ceil(totalSlots / 5));
   farmModuleIndex = Math.min(farmModuleIndex, totalModules - 1);
   track.innerHTML = "";
   for (let module = 0; module < totalModules; module++) {
@@ -2258,7 +2268,7 @@ function renderFarm() {
     }
     d.onclick = () => abrirParcelaSheet(i);
     d.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirParcelaSheet(i); } };
-    const moduleGrid = track.children[Math.floor(i / 6)]?.querySelector(".grid");
+    const moduleGrid = track.children[Math.floor(i / 5)]?.querySelector(".grid");
     if (moduleGrid) moduleGrid.appendChild(d);
   });
   for (let i = S.plots.length; i < totalSlots; i++) {
@@ -2267,7 +2277,7 @@ function renderFarm() {
     d.dataset.plot = i;
     d.setAttribute("aria-label", `Parcela ${i + 1} bloqueada`);
     d.innerHTML = `<div class="em" aria-hidden="true">🔒</div><div class="nm">Parcela ${i + 1}</div><div class="plot-state">Bloqueada · comprá una parcela para desbloquear</div>`;
-    const moduleGrid = track.children[Math.floor(i / 6)]?.querySelector(".grid");
+    const moduleGrid = track.children[Math.floor(i / 5)]?.querySelector(".grid");
     if (moduleGrid) moduleGrid.appendChild(d);
   }
   bindFarmModuleControls();
