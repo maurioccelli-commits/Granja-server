@@ -533,6 +533,7 @@ body[data-theme="nieve"] #scene .windmill path:first-child{fill:#e8edf0}
 <!-- ============ PANTALLA: GRANJA ============ -->
 <main id="viewFarm">
   <div class="wx" id="wxBar"></div>
+  <div id="levelPanel" class="box" style="margin:8px 0;padding:12px 14px"></div>
   <h2>¿Qué querés sembrar?</h2>
   <div class="crops" id="crops"></div>
 
@@ -1522,19 +1523,20 @@ function renderStock() {
 }
 
 /* ---- dibujo: granja ---- */
+const cropUnlocked = (id) => id <= (S.level?.unlockedCrop ?? 1);
 function renderCrops(boxId, selected, onPick, info) {
   const box = $(boxId);
   if (box.children.length !== S.crops.length) {
     box.innerHTML = "";
     S.crops.forEach((c) => {
       const b = document.createElement("button"); b.className = "crop"; b.dataset.id = c.id;
-      b.onclick = () => { buzz("light"); onPick(c.id); };
+      b.onclick = () => { if (!cropUnlocked(c.id)) return toast(`🔒 Desbloqueá ${c.name} en nivel ${Math.max(1,c.id)}`, true); buzz("light"); onPick(c.id); };
       box.appendChild(b);
     });
   }
   [...box.children].forEach((b, i) => {
-    const c = S.crops[i]; b.classList.toggle("sel", i === selected);
-    b.innerHTML = `<div class="e">${ART(i, 3, false)}</div><div class="n">${c.name}</div><div class="i">${info(c)}</div>`;
+    const c = S.crops[i], unlocked = cropUnlocked(i); b.classList.toggle("sel", i === selected); b.classList.toggle("lock", !unlocked); b.disabled = !unlocked;
+    b.innerHTML = `<div class="e">${unlocked ? ART(i, 3, false) : "🔒"}</div><div class="n">${c.name}</div><div class="i">${unlocked ? info(c) : `Nivel ${Math.max(1,i)} para desbloquear`}</div>`;
   });
 }
 /* ---- efectos de eventos (el servidor manda S.mods) ---- */
@@ -1595,6 +1597,10 @@ $("bCureAll").onclick = () => curar({ todas: true }, nSick(Date.now() + offset))
 
 function renderFarm() {
   const a = S.ads, now = Date.now() + offset;
+  const L = S.level || { nivel: 1, xp: 0, xpNivel: 0, xpSiguiente: 50, maximo: 100, unlockedCrop: 1 };
+  const need = Math.max(1, L.xpSiguiente - L.xpNivel), progress = L.nivel >= L.maximo ? 100 : Math.max(0, Math.min(100, (L.xp - L.xpNivel) / need * 100));
+  const nextCrop = L.unlockedCrop >= 24 ? "todos desbloqueados" : S.crops[L.unlockedCrop + 1]?.name || "—";
+  $("levelPanel").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>⭐ Nivel de granjero ${L.nivel}</b><small style="color:var(--muted)">${num(L.xp)} XP</small></div><div style="height:8px;background:#0005;border-radius:9px;overflow:hidden;margin:8px 0 5px"><div style="height:100%;width:${progress}%;background:var(--gold);border-radius:9px"></div></div><small style="color:var(--muted)">${L.nivel >= L.maximo ? "Nivel máximo alcanzado" : `${num(L.xpSiguiente - L.xp)} XP para nivel ${L.nivel + 1}`} · Próximo cultivo: ${nextCrop}</small><details style="margin-top:9px;color:#eaffe6;font-size:12px;line-height:1.5"><summary style="cursor:pointer;color:var(--gold);font-weight:700">¿Cómo funciona el nivel?</summary><p style="margin:7px 0 4px">Ganás <b>10 XP</b> por cada cosecha, tanto manual como del Granjero automático. También recibís <b>10 XP</b> al cobrar una misión diaria y <b>10 XP</b> al cobrar el bonus diario.</p><p style="margin:4px 0">La experiencia se acumula. Al subir de nivel desbloqueás el siguiente cultivo: en el nivel 1 tenés zanahoria y papa; en el nivel 2, maíz; en el nivel 3, tomate; y así sucesivamente hasta el nivel 24, que desbloquea el ananá.</p><p style="margin:4px 0 0">Los cultivos bloqueados no se pueden sembrar hasta alcanzar el nivel requerido. Tu nivel y experiencia se conservan.</p></details>`;
   { const mx = S.plots.length >= S.rules.maxPlots; $("bPlot2").textContent = mx ? "Máximo" : `＋ Parcela · ${num(S.rules.plotBaseCost * S.plots.length)} 🌾`; $("bPlot2").classList.toggle("off", mx); }
   $("plotsTitle").textContent = `Tu granja · ${S.plots.length}/${S.rules.maxPlots}`;
   const mo = a.monetag;   // Monetag tiene sus propios límites
@@ -1673,12 +1679,12 @@ function renderShop() {
   $("packSize").textContent = R.packSize;
   $("vidQty").innerHTML = was(S.ads.baseReward, S.ads.reward);
   const picker = $("seedCropSelect");
-  const unlockedCrops = S.crops;
+  const unlockedCrops = S.crops.filter((c) => cropUnlocked(c.id));
   if (!seedShopCropId || !unlockedCrops.some((c) => c.id === seedShopCropId)) {
     seedShopCropId = unlockedCrops[0]?.id ?? null;
   }
   picker.innerHTML = S.crops.map((c) => {
-    const unlocked = true;
+    const unlocked = cropUnlocked(c.id);
     return `<option value="${c.id}" ${unlocked ? "" : "disabled"}>${EMOJI[c.id]} ${c.name}${unlocked ? "" : ` · 🔒 Nivel ${Math.max(1,c.id)}`}</option>`;
   }).join("");
   if (!picker.dataset.bound) {
@@ -1708,7 +1714,7 @@ function renderShop() {
     list.appendChild(d);
   }
   if (c && list.firstElementChild) {
-    const d = list.firstElementChild, unlocked = true;
+    const d = list.firstElementChild, unlocked = cropUnlocked(c.id);
     d.querySelector(".a").textContent = `Tenés ${own(c.id)} semilla${own(c.id) === 1 ? "" : "s"}`;
     { const ds = MD().sdisc; d.querySelector(".sinfo").innerHTML = unlocked ? `Semilla ${ds > 0 ? `<s>🌾${num(c.price)}</s> ` : ""}🌾${num(sCost(c, 1))}${ds > 0 ? ` <b style="color:#ffd84a">-${Math.round(ds * 100)}%</b>` : ""} · paga 🌾${was(c.reward, rw(c))} en ${hrsT(c)}` : "Cultivo bloqueado por nivel"; }
     const q = qtyOf(c.id), tot = q > 0 ? sCost(c, q) : 0, st = q > 0 ? starsDe(c, q) : 0;

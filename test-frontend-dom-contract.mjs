@@ -4,6 +4,9 @@ import { readFileSync } from "node:fs";
 const html = readFileSync("public/index.html", "utf8");
 const farmer = html.match(/<main id="viewFarmer"[^>]*>([\s\S]*?)<\/main>/);
 assert.ok(farmer, "Debe existir la pantalla Granjero Premium");
+assert.match(html, /id="levelPanel"/, "La granja debe mostrar el panel de nivel y experiencia");
+assert.match(html, /const cropUnlocked = \(id\) => id <= \(S\.level\?\.unlockedCrop \?\? 1\)/, "La interfaz debe bloquear cultivos según el nivel informado por el servidor");
+assert.match(html, /Nivel de granjero \$\{L\.nivel\}/, "El panel debe mostrar el nivel actual");
 assert.match(farmer[1], /<button[^>]*id="fmBack"[^>]*>/, "Granjero Premium debe incluir el botón Volver");
 assert.match(html, /\$\("fmBack"\)\.onclick\s*=/, "El botón Volver debe tener su controlador");
 
