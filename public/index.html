@@ -758,7 +758,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 
   <div class="mgrbox">
     <h2>Solicitar retiro</h2>
-    <input id="mgrWithdrawAmount" type="number" inputmode="decimal" min="0.0001" step="0.0001" placeholder="Cantidad de MGR">
+    <input id="mgrWithdrawAmount" type="number" inputmode="decimal" min="0.000000001" step="0.000000001" placeholder="Cantidad de MGR">
     <button class="mgrbtn" id="mgrWithdraw">Solicitar retiro manual</button>
     <p class="note">Los retiros permanecerán deshabilitados hasta completar la configuración y las pruebas de Mainnet.</p>
   </div>
@@ -1206,8 +1206,8 @@ $("mgrConvert").onclick = async () => {
   } catch (e) { toast(e.message, true); buzz("heavy"); }
 };
 $("mgrWithdraw").onclick = async () => {
-  const amount = Number($("mgrWithdrawAmount").value);
-  if (!(amount > 0)) return toast("Ingresá una cantidad de MGR", true);
+  const amount = $("mgrWithdrawAmount").value.trim();
+  if (!/^(?:0|[1-9]\\d*)(?:\\.\\d{1,9})?$/.test(amount) || !/[1-9]/.test(amount)) return toast("Ingresá una cantidad de MGR válida (hasta 9 decimales)", true);
   try { M = await api("ton/retirar", { amount }); $("mgrWithdrawAmount").value = ""; renderMgr(); toast("Solicitud guardada para revisión manual"); }
   catch (e) { toast(e.message, true); }
 };
