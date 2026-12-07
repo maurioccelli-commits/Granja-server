@@ -2,11 +2,23 @@ import assert from "node:assert/strict";
 import { openDb, createGame, CFG, RULES, MERCADO, WELCOME } from "./server.js";
 
 const old = { value: CFG.mgrValuePerToken, min: CFG.mgrMinConvert, market: MERCADO.activo };
-CFG.mgrValuePerToken = 1;
-CFG.mgrMinConvert = 1;
+CFG.mgrValuePerToken = 1_000_000_000;
+CFG.mgrMinConvert = 0.000000001;
 MERCADO.activo = true;
 let now = 1_900_000_000_000;
 const db = openDb(":memory:");
+db.exec(`
+  ALTER TABLE players ADD COLUMN mgr_balance_nano INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE mgr_ledger ADD COLUMN mgr_delta_nano INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE mgr_withdrawals ADD COLUMN amount_nano INTEGER NOT NULL DEFAULT 0;
+  CREATE TABLE mgr_daily_conversions(
+    player_id INTEGER NOT NULL, day INTEGER NOT NULL, amount_nano INTEGER NOT NULL,
+    PRIMARY KEY(player_id,day)
+  );
+  CREATE TABLE mgr_meta_nano(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+  INSERT INTO mgr_meta_nano(key,value) VALUES('allocated_total','0');
+  PRAGMA user_version=1;
+`);
 const game = createGame(db, () => now, () => 1);
 const convert = (id, qty) => game.convertirMgr(id, "Provenance test", { crop: 0, qty });
 
