@@ -229,6 +229,9 @@ h2{font-family:var(--display);font-weight:600;font-size:14px;letter-spacing:.6px
 .tbl{border-radius:14px}
 #toast{font-family:var(--display);background:linear-gradient(#1f3a26f2,#13291af2);border:1px solid #5aa466;box-shadow:0 6px 18px #0008}
 
+.shop-nav{position:sticky;top:0;z-index:7;background:linear-gradient(180deg,#123a1fee,#123a1fcc);backdrop-filter:blur(8px);border:1px solid #ffffff1c;border-radius:14px;box-shadow:0 4px 12px #0004}
+.decor-shop-item{margin-top:8px}
+.decor-shop-item .decor-photo-thumb{width:46px;height:46px;object-fit:cover;object-position:50% 37%;border-radius:11px;box-shadow:0 2px 5px #0005}
 /* Tienda compacta: selector de semilla y tabla plegable */
 .seed-picker{margin:8px 0;padding:12px}
 .seed-picker label{display:block;font-family:var(--display);font-weight:700;margin-bottom:7px}
@@ -1260,8 +1263,7 @@ main:not([hidden]) .note:empty{display:none}
 </main>
 <main id="viewShop" hidden>
   <div class="welcome" id="welBox" hidden></div>
-  <details class="ui-bottom-panel side-category-panel shop-category-panel"><summary>🛒 Categorías de tienda</summary>
-  <div class="seg s4 shop-nav" aria-label="Categorías de tienda"><button id="shSegS" class="on">🌱 Semillas</button><button id="shSegA">🐔 Animales</button><button id="shSegW">💧 Agua y 💊</button><button id="shSegD">🎨 Adornos</button></div></details>
+  <div class="seg s4 shop-nav" aria-label="Categorías de tienda"><button id="shSegS" class="on" aria-pressed="true">🌱 Semillas</button><button id="shSegA" aria-pressed="false">🐔 Animales</button><button id="shSegW" aria-pressed="false">💧 Agua y 💊</button><button id="shSegD" aria-pressed="false">🎨 Adornos</button></div>
   <div id="shS">
   <h2>Semillas</h2>
   <p class="note" style="margin-top:0">Cada planta tiene su propia semilla y su propio precio. Sembrar gasta 1 semilla de esa planta. Escribí cuántas querés y comprálas con 🌾 o con ⭐ Stars.<span id="packSize" hidden>10</span></p>
@@ -1313,7 +1315,6 @@ main:not([hidden]) .note:empty{display:none}
     <h2 style="margin-top:18px">⭐ Adornos exclusivos</h2>
     <p class="note">Se compran con Stars y quedan en tu granja para siempre.</p>
     <div id="decorShop"></div>
-    <div class="box" style="text-align:center;padding:18px;margin-top:8px"><div style="font-size:34px">🎨</div><b>Adornos</b><br><small style="color:var(--muted)">Cercas, flores, espantapájaros… próximamente</small></div>
   </div>
 </main>
 
@@ -2961,6 +2962,26 @@ $("bAvisos").onclick = () => call("avisos", { on: !S.avisos }).then((ok) => ok &
 const rwTxt = (r) => [r.harv ? `${num(r.harv)} 🌾` : "", r.qty ? `${r.qty} ${EMOJI[r.crop]}` : "", r.aguas ? `${r.aguas} 💧` : "", r.remedios ? `${r.remedios} 💊` : "", r.parcelas ? `${r.parcelas} 🟫` : ""].filter(Boolean).join(" · ");
 const esc = (x) => String(x).replace(/[<>&"]/g, "");
 let tutShown = false, coopList = null;
+function renderDecorShop() {
+  const box = $("decorShop");
+  if (!box || !S.decor || !Array.isArray(S.decor.defs)) return;
+  const owned = Array.isArray(S.decor.owned) ? S.decor.owned : [];
+  box.innerHTML = S.decor.defs.map((d) => {
+    const own = owned.includes(d.id);
+    const preview = d.id === "girasoles"
+      ? '<img class="decor-photo-thumb" src="/assets/decor/girasoles.jpg" alt="Girasol">'
+      : d.icon;
+    return `<div class="box thm decor-shop-item">
+      <div style="width:46px;height:46px;display:grid;place-items:center;text-align:center;flex:none">${preview}</div>
+      <div style="flex:1;min-width:0"><b>${d.name}</b><br><small style="color:var(--muted)">⭐ ${d.stars}</small></div>
+      <button class="btn ${own ? "" : "gold"}" data-d="${d.id}" ${own ? "disabled" : ""}>${own ? "✔ Tuyo" : "Comprar"}</button>
+    </div>`;
+  }).join("");
+  box.querySelectorAll("button[data-d]").forEach((b) => b.onclick = async () => {
+    try { openInvoice((await api("adorno/comprar-stars", { id: b.dataset.d })).link); }
+    catch (e) { toast(e.message, true); }
+  });
+}
 function renderExtras() {
   const w = S.weather; document.body.dataset.wx = w.k;
   $("wxBar").innerHTML = `<b>${w.icon}</b><span><strong>${w.name}</strong><small>${w.desc}</small></span><span class="nx">Cambia en ${fmt(w.until - (Date.now() + offset))}</span><span class="wx-open">Ver 48 h →</span>`;
@@ -2974,9 +2995,6 @@ function renderExtras() {
   const wl = S.welcome, wb = $("welBox"); wb.hidden = !wl.available;
   if (wl.available) wb.innerHTML = `<b>🎁 Pack de bienvenida</b><p>${rwTxt(wl.r)} · ¡una sola vez!</p><button class="btn" id="welBtn">Comprar por ⭐ ${wl.stars}</button>`;
   if (wl.available) $("welBtn").onclick = async () => { try { openInvoice((await api("bienvenida/comprar-stars", {})).link); } catch (e) { toast(e.message, true); } };
-  $("decorShop").innerHTML = S.decor.defs.map((d) => { const own = S.decor.owned.includes(d.id); const preview = d.id === "girasoles" ? '<img class="decor-photo-thumb" src="/assets/decor/girasoles.jpg" alt="Girasol">' : d.icon;
-    return `<div class="box thm"><div style="width:46px;height:46px;display:grid;place-items:center;text-align:center">${preview}</div><div style="flex:1"><b>${d.name}</b><br><small style="color:var(--muted)">⭐ ${d.stars}</small></div><button class="btn ${own ? "" : "gold"}" data-d="${d.id}" ${own ? "disabled" : ""}>${own ? "✔ Tuyo" : "Comprar"}</button></div>`; }).join("");
-  $("decorShop").querySelectorAll("button[data-d]").forEach((b) => b.onclick = async () => { try { openInvoice((await api("adorno/comprar-stars", { id: b.dataset.d })).link); } catch (e) { toast(e.message, true); } });
   // racha: hitos
   $("rcMs").innerHTML = `<div class="ms">${S.milestones.map((m) => `<button data-d="${m.d}" class="${m.claimed ? "done" : m.ok ? "ok" : ""}">${m.claimed ? "✅" : m.ok ? "🎁 Cobrar" : "🔒"} ${m.d} días<br>${rwTxt(m.r)}</button>`).join("")}</div>`;
   $("rcMs").querySelectorAll("button").forEach((b) => b.onclick = () => { const m = S.milestones.find((x) => x.d === +b.dataset.d); if (!m.ok || m.claimed) return toast(m.claimed ? "Ya lo cobraste" : `Necesitás ${m.d} días de racha`, true); call("racha/hito", { d: m.d }).then((ok) => ok && toast(`🔥 ¡Hito! + ${S.premio}`)); });
@@ -3056,6 +3074,7 @@ function render() {
   catch (e) { renderFarmFallback(e); }
   const now = Date.now() + offset;
   safe("tienda", renderShop);
+  safe("adornos de tienda", renderDecorShop);
   safe("tienda de animales", renderShopA);
   safe("tienda de agua", renderShopW);
   safe("tienda de recursos", renderShopR);
