@@ -51,6 +51,9 @@ try {
   db.prepare("UPDATE mgr_meta_nano SET value='7' WHERE key='allocated_total'").run();
   assert.equal(auditMgrDatabase(db).reconciliation.allocationMatches, false);
   db.prepare("UPDATE mgr_meta_nano SET value='1000000000' WHERE key='allocated_total'").run();
+  db.prepare("UPDATE mgr_meta_nano SET value='1000000000000000001' WHERE key='allocated_total'").run();
+  assert.ok(auditMgrDatabase(db).warnings.some((x) => x.includes("máximo fijo de 1.000.000.000 MGR")));
+  db.prepare("UPDATE mgr_meta_nano SET value='1000000000' WHERE key='allocated_total'").run();
   db.prepare("UPDATE mgr_withdrawals SET amount_nano=200000001 WHERE id='w-pending'").run();
   assert.ok(auditMgrDatabase(db).withdrawalMismatches.some((x) => x.withdrawalId === "w-pending"));
   db.prepare("UPDATE mgr_withdrawals SET amount_nano=200000000 WHERE id='w-pending'").run();
