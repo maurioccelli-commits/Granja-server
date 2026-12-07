@@ -952,8 +952,9 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     for (const w of WEATHER) { if (r < w.w) return w; r -= w.w; }
     return WEATHER[0];
   };
-  const climaView = () => { const t = now(), w = RULES.weather ? climaEn(t) : WEATHER[0], fin = (Math.floor((t - TZ_OFFSET) / (6 * HOUR)) + 1) * 6 * HOUR + TZ_OFFSET;
-    return { k: w.k, icon: w.icon, name: w.name, desc: w.desc, until: fin, next: RULES.weather ? climaEn(fin + 1).icon : w.icon }; };
+  const climaView = () => { const t = now(), bloque = Math.floor((t - TZ_OFFSET) / (6 * HOUR)), fin = (bloque + 1) * 6 * HOUR + TZ_OFFSET, w = RULES.weather ? climaEn(t) : WEATHER[0];
+    const forecast = Array.from({ length: 9 }, (_, i) => { const at = (bloque + i) * 6 * HOUR + TZ_OFFSET, wx = RULES.weather ? climaEn(at + 1) : WEATHER[0]; return { at, icon: wx.icon, k: wx.k, name: wx.name, desc: wx.desc }; });
+    return { k: w.k, icon: w.icon, name: w.name, desc: w.desc, until: fin, next: RULES.weather ? climaEn(fin + 1).icon : w.icon, forecast }; };
   const mods = () => {
     const m = { rew: 1, grow: 1, dbl: 0, wdisc: 0, sdisc: 0, rdisc: 0, ani: 1, vid: 1 };
     // si el granjero trabaja "en el pasado" se usan los eventos que estaban activos en ese momento (ventana: fin - duración)
