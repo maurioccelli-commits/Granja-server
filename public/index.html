@@ -864,7 +864,7 @@ main:not([hidden]) .note:empty{display:none}
 #viewQuest>.quest-category-panel{position:relative;left:auto;right:auto;bottom:auto;transform:none;z-index:1;width:100%;max-width:none;margin:8px 0 12px;padding:0;background:transparent;border:0;border-radius:0;box-shadow:none}
 #viewQuest>.quest-category-panel .quest-nav{width:100%;margin:0;padding:5px 0 8px;justify-content:flex-start}
 
-/* Módulos de seis parcelas en carrusel */
+/* Carrusel de toda la granja: 25 espacios, seis por vista */
 .farm-modules-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 6px;padding:0 2px}
 #farmModuleLabel{font-size:12px;font-weight:800;color:var(--muted);letter-spacing:.03em}
 .farm-module-controls{display:flex;gap:6px}
@@ -874,6 +874,10 @@ main:not([hidden]) .note:empty{display:none}
 .farm-modules-track{display:flex;width:100%;will-change:transform}
 .farm-module{flex:0 0 100%;min-width:0;width:100%;scroll-snap-align:start}
 .farm-module>.grid{width:100%;min-height:320px}
+#viewFarm .farm-module>.grid .plot.locked{cursor:default;pointer-events:none;opacity:.82;border:2px dashed #d7c6a1;background:linear-gradient(145deg,#74624c,#514535);box-shadow:inset 0 0 0 2px #ffffff12;color:#f1e4c9}
+#viewFarm .farm-module>.grid .plot.locked::before{display:none}
+#viewFarm .farm-module>.grid .plot.locked .em{min-height:92px;align-items:center;font-size:34px;filter:grayscale(.35);opacity:.9}
+#viewFarm .farm-module>.grid .plot.locked .plot-state{font-size:11px;color:#e5d6b9;line-height:1.3}
 /* Parcelas más compactas con caminos para futuros adornos */
 #viewFarm .farm-module>.grid{
   gap:20px 22px;
@@ -2079,7 +2083,7 @@ function abrirParcelaSheet(i) {
   const bind = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
   bind("plotPlant", async () => {
     if (own(sel) < 1) { cerrarRiego(); show("shop"); return toast(`No tenés semillas de ${S.crops[sel].name}. Compralas en la tienda.`, true); }
-    const r = $("grid").children[i].getBoundingClientRect();
+    const card = document.querySelector(`.plot-card[data-plot="${i}"]`), r = card?.getBoundingClientRect();
     if (await call("sembrar", { plot: i, crop: sel })) { cerrarRiego(); fx(r, "🌱", 6); }
   });
   bind("plotRemove", async () => { if (await call("tirar", { plot: i })) { cerrarRiego(); toast("Parcela libre: ya podés sembrar de nuevo"); } });
@@ -2149,7 +2153,8 @@ function renderFarm() {
   const nd = S.plots.filter((_, i) => plotDead(i, now)).length; $("bDeadAll").hidden = !nd; $("bDeadAll").textContent = `🗑️ Retirar ${nd} secas`;
   const ns = nSick(now); $("bCureAll").hidden = !ns; $("bCureAll").textContent = `💊 Curar enfermas (${ns})`;
   const viewport = $("farmModulesViewport"), track = $("farmModulesTrack");
-  const totalModules = Math.max(1, Math.ceil(S.plots.length / 6));
+  const totalSlots = Math.min(25, Math.max(S.plots.length, Number(S.rules.maxPlots) || 25));
+  const totalModules = Math.max(1, Math.ceil(totalSlots / 6));
   farmModuleIndex = Math.min(farmModuleIndex, totalModules - 1);
   track.innerHTML = "";
   for (let module = 0; module < totalModules; module++) {
@@ -2163,7 +2168,7 @@ function renderFarm() {
     slide.appendChild(g);
     track.appendChild(slide);
   }
-  S.plots.forEach((p, i) => {
+  S.plots.slice(0, totalSlots).forEach((p, i) => {
     const d = document.createElement("div"); d.className = "plot plot-card"; d.dataset.plot = i; d.setAttribute("role", "button"); d.setAttribute("tabindex", "0"); d.setAttribute("aria-label", `Abrir parcela ${i + 1}`);
     if (!p) {
       d.classList.add("empty");
@@ -2194,6 +2199,15 @@ function renderFarm() {
     const moduleGrid = track.children[Math.floor(i / 6)]?.querySelector(".grid");
     if (moduleGrid) moduleGrid.appendChild(d);
   });
+  for (let i = S.plots.length; i < totalSlots; i++) {
+    const d = document.createElement("div");
+    d.className = "plot plot-card locked";
+    d.dataset.plot = i;
+    d.setAttribute("aria-label", `Parcela ${i + 1} bloqueada`);
+    d.innerHTML = `<div class="em" aria-hidden="true">🔒</div><div class="nm">Parcela ${i + 1}</div><div class="plot-state">Bloqueada · comprá una parcela para desbloquear</div>`;
+    const moduleGrid = track.children[Math.floor(i / 6)]?.querySelector(".grid");
+    if (moduleGrid) moduleGrid.appendChild(d);
+  }
   bindFarmModuleControls();
   updateFarmModuleCarousel(false);
 }
