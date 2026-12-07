@@ -1029,6 +1029,19 @@ main:not([hidden]) .note:empty{display:none}
   background-size:37px 31px,43px 39px,47px 35px,41px 43px,53px 47px,19px 23px,100% 100%!important;
   box-shadow:inset 0 2px 8px #1f351c66!important;
 }
+#viewFarm .farm-module>.grid .decor-plot.decor-grid-slot.filled{
+  padding:1px!important;
+  overflow:hidden!important;
+  border-color:#52713d!important;
+  border-radius:13px!important;
+  background:
+    radial-gradient(ellipse at 50% 85%,#4d693b 0 30%,transparent 65%),
+    linear-gradient(155deg,#8a9e59,#536f3c 70%,#3d5b34)!important;
+  box-shadow:inset 0 2px 5px #263e2780,0 2px 2px #263b2670!important;
+}
+#viewFarm .farm-module>.grid .decor-grid-slot.filled svg{
+  display:block;width:100%;height:100%;filter:drop-shadow(0 2px 1px #1c321c99);
+}
 /* Mini parcelas como espacios reales de tierra dentro de la composición */
 #viewFarm .farm-module>.grid .plot{width:calc(100% - 10px)!important;min-width:0!important;justify-self:center!important}
 #viewFarm .farm-module>.grid .decor-plot.decor-grid-slot{
@@ -2369,13 +2382,28 @@ function bindFarmModuleControls() {
     }
   }, {passive:true});
 }
+function decorPlantArt(id) {
+  const common = 'viewBox="0 0 100 76" role="img" aria-hidden="true"';
+  const stem = '<path d="M50 70 Q48 48 51 22" fill="none" stroke="#315d32" stroke-width="3.5" stroke-linecap="round"/>';
+  const leaves = '<path d="M49 53 Q27 48 27 35 Q43 35 49 48 M51 45 Q72 40 73 27 Q57 28 51 41 M49 62 Q34 57 31 49 Q44 48 50 58" fill="#477b3d" stroke="#315d32" stroke-width="1.4"/>';
+  const flower = (x,y,r,color,center) => `<g transform="translate(${x} ${y})">${Array.from({length:8},(_,i)=>`<ellipse cx="0" cy="-${r*.68}" rx="${r*.32}" ry="${r*.62}" fill="${color}" transform="rotate(${i*45})"/>`).join("")}<circle r="${r*.28}" fill="${center}"/></g>`;
+  let art = "";
+  if (id === "girasoles") art = stem + leaves + '<path d="M51 28 Q36 20 32 28 Q44 34 51 31 M51 34 Q66 21 73 27 Q64 38 52 37" fill="#4d853e" stroke="#315d32"/>' + flower(51,19,13,"#f5c52e","#563b20");
+  else if (id === "margaritas") art = stem + leaves + flower(39,29,9,"#fffdf0","#e8bd35") + flower(62,20,10,"#fffdf0","#e8bd35") + flower(53,43,8,"#fffdf0","#e8bd35");
+  else if (id === "helechos") art = '<path d="M50 70 Q47 44 51 10" stroke="#315d32" stroke-width="3" fill="none"/>' + Array.from({length:7},(_,i)=>{const y=64-i*7;return `<path d="M50 ${y} Q${27-i*1.3} ${y-10} ${25-i} ${y-2} Q${39-i*.8} ${y+1} 50 ${y+3} M50 ${y} Q${73+i*1.3} ${y-10} ${75+i} ${y-2} Q${61+i*.8} ${y+1} 50 ${y+3}" fill="#4f8a43" stroke="#315d32" stroke-width="1.2"/>`;}).join("");
+  else if (id === "magnolias") art = stem + leaves + flower(50,24,15,"#fff5e8","#d6a65e") + flower(35,42,9,"#f7e7dc","#d6a65e");
+  else if (id === "orquideas") art = '<path d="M50 70 Q48 45 52 13" stroke="#315d32" stroke-width="3" fill="none"/>' + '<path d="M49 57 Q25 52 23 42 Q43 40 50 52 M51 48 Q73 43 77 33 Q57 34 51 44" fill="#477b3d" stroke="#315d32" stroke-width="1.5"/>' + flower(51,17,10,"#c58acb","#f4d36d") + flower(38,31,8,"#d49bd4","#f4d36d") + flower(62,37,8,"#bd82c6","#f4d36d");
+  else if (id === "lavandas") art = '<path d="M50 70 Q48 45 50 13 M43 70 Q39 48 35 27 M57 70 Q61 48 66 29" stroke="#315d32" stroke-width="2.5" fill="none"/>' + '<path d="M49 58 Q34 52 30 44 Q43 45 50 54 M52 55 Q66 48 70 40 Q58 43 51 51" fill="#477b3d" stroke="#315d32"/>' + Array.from({length:12},(_,i)=>`<ellipse cx="${50+(i%3-1)*5}" cy="${15+Math.floor(i/3)*8}" rx="3.2" ry="5" fill="#8963ad" transform="rotate(${(i%3-1)*18} ${50+(i%3-1)*5} ${15+Math.floor(i/3)*8})"/>`).join("");
+  else return `<svg ${common}><text x="50" y="48" text-anchor="middle" font-size="34">${id === "farol" ? "🏮" : id === "fuente" ? "⛲" : id === "cabana" ? "🏡" : id === "arcoiris" ? "🌈" : "🌱"}</text></svg>`;
+  return `<svg ${common}>${art}</svg>`;
+}
 function decorSideButton(slot) {
   const placed = S.decor?.placed || [];
   const item = placed.find(x => x.slot === slot);
   const def = item && [...(S.decor.defs || []), ...(S.decor.legacy || [])].find(x => x.id === item.id);
   const b = document.createElement("button"); b.type = "button";
   b.className = "decor-plot decor-grid-slot" + (def ? " filled" : "");
-  b.innerHTML = def ? `<span>${def.icon}</span>` : "<span>＋</span>";
+  b.innerHTML = def ? decorPlantArt(def.id) : "<span>＋</span>";
   b.setAttribute("aria-label", def ? `${def.name}, mini parcela decorativa, tocar para cambiar o retirar` : "Mini parcela decorativa vacía, tocar para decorar");
   b.title = def ? def.name : "Decorar";
   b.onclick = e => { e.stopPropagation(); abrirDecorSlot(slot); };
