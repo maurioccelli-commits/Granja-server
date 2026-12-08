@@ -10,6 +10,7 @@ import { verifyTonProof, isWalletTgStateInit } from "./ton-proof.js";
 import { inspectTestnetWallet } from "./ton-testnet.js";
 import { getOnchainMGRBalance } from "./mgr-onchain.js";
 import { verifyMGRTestnetWithdrawal, normalizeMGRTransactionHash } from "./mgr-withdrawal-verifier.js";
+import { readMGRMainnetWalletStates } from "./mgr-mainnet-wallet-reader.js";
 import { auditMgrDatabase } from "./mgr-audit.js";
 import { createIncrementalBackup, listIncrementalBackups, materializeIncrementalBackup, verifyIncrementalBackup } from "./mgr-backups.js";
 import { r2Configuration, syncAllIncrementalBackupsToR2, applyRemoteIncrementalBackupRetention, hydrateIncrementalBackupFromR2, cacheRemoteIncrementalBackupManifests, planRemoteIncrementalBackupRetention, listRemoteIncrementalBackupIds } from "./mgr-backups-r2.js";
@@ -2838,6 +2839,20 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         const a = Buffer.from(String(req.headers["x-mgr-admin-secret"] || "")), b = Buffer.from(CFG.mgrAdminSecret);
         if (!CFG.mgrAdminSecret || a.length !== b.length || !crypto.timingSafeEqual(a, b)) return json(res, 401, { error: "No autorizado" });
         const pid = () => { const n = Number(url.searchParams.get("id")); if (!Number.isSafeInteger(n) || n <= 0) throw badReq("Id inválido"); return n; };
+        // Consulta pública TON Mainnet: GET fijo, allowlist cerrada y sin capacidad de firma/envío.
+        if (req.method === "GET" && url.pathname === "/admin/mgr/mainnet-wallets/read-only") {
+          if (CFG.tonNetwork !== "testnet" || String(ENV.RAILWAY_SERVICE_NAME || "").toLowerCase() !== "granja-mgr-testnet") {
+            return json(res, 403, { error: "La consulta Mainnet solo está disponible desde la consola Granja-MGR-Testnet" });
+          }
+          res.setHeader("cache-control", "no-store");
+          try {
+            const result = await readMGRMainnetWalletStates({ apiKey: ENV.TONCENTER_API_KEY || "" });
+            return json(res, 200, result);
+          } catch (e) {
+            console.warn("[MGR Mainnet read-only] Consulta no disponible:", e?.message || e);
+            return json(res, 502, { error: "Consulta Mainnet no disponible. No se actualizaron ni se presumieron saldos." });
+          }
+        }
         // Creator reserve disposition: debit only after TON Testnet confirms the exact treasury transfer.
         if (req.method === "POST" && url.pathname === "/admin/mgr/creator-disposition") {
           if (String(ENV.RAILWAY_SERVICE_NAME || "").toLowerCase() !== "granja-mgr-testnet") return json(res, 403, { error: "La reserva Creator solo puede operarse desde Granja-MGR-Testnet" });
