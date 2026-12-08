@@ -517,9 +517,6 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 <main id="viewFarm">
   <div class="wx" id="wxBar"></div>
   <div id="levelPanel" class="box" style="margin:8px 0;padding:12px 14px"></div>
-  <h2>¿Qué querés sembrar?</h2>
-  <div class="crops" id="crops"></div>
-
   <div class="ptRow"><h2 id="plotsTitle">Tu granja</h2><button class="act hot" id="bPlot2">Nueva parcela</button></div>
   <button class="btn" id="bWaterAll" hidden style="margin:2px 0 8px"></button>
   <button class="btn" id="bDeadAll" hidden style="margin:2px 0 8px;background:linear-gradient(#d9c2a0,#a8845a);color:#3a2410"></button>
@@ -1625,15 +1622,6 @@ function renderModuleDecorations(moduleGrid, moduleIndex) {
     b.style.gridRow = String(p.row);
     moduleGrid.appendChild(b);
   }
-  // Los slots antiguos 4 y 5 se conservan si tienen adornos colocados.
-  const placed = S.decor?.placed || [];
-  for (const p of [{slot:base+4,col:2,row:6},{slot:base+5,col:4,row:6}]) {
-    if (!placed.some(x => x.slot === p.slot)) continue;
-    const b = decorSideButton(p.slot);
-    b.style.gridColumn = String(p.col);
-    b.style.gridRow = String(p.row);
-    moduleGrid.appendChild(b);
-  }
 }
 function abrirDecorSlot(slot) {
   const current = (S.decor?.placed || []).find(x => x.slot === slot);
@@ -1693,9 +1681,6 @@ function renderFarm() {
     + vb("adbtnM", mo, `+${was(a.baseReward, a.reward)} 🌱`, mo && mo.left) + vb("adbtnMW", mo, `+${was(S.rules.adWater, S.rules.adWater * MD().vid)} 💧`, mo && mo.left);
   $("dockRow").style.gridTemplateColumns = `repeat(${Math.max(1, nv)},1fr)`;
   $("dock").style.display = nv ? "" : "none";
-  renderCrops("crops", sel, (id) => { sel = id; render(); },
-    (c) => `${hrsT(c)} · paga 🌾${was(c.reward, rw(c))}<br><span class="own ${own(c.id) < 1 ? "zero" : ""}">🌱 ${own(c.id)}${fracTag(c.id)}</span>`);
-
   const secas = sinAguaIdx(now);
   $("bWaterAll").hidden = !secas.length;
   $("bWaterAll").textContent = `💧 Regar las ${secas.length} parcela${secas.length === 1 ? "" : "s"} sin agua`;
