@@ -6,45 +6,53 @@ for (const wallet of MGR_MAINNET_WALLETS) {
   assert.equal(Address.parse(wallet.address).workChain, 0);
 }
 
-let requestedUrl;
-let requestedOptions;
-const firstRaw = Address.parse(MGR_MAINNET_WALLETS[0].address).toRawString();
+const requested = [];
+const sleeps = [];
 const result = await readMGRMainnetWalletStates({
   apiKey: "test-key",
   now: () => "2026-12-08T12:00:00.000Z",
+  sleepImpl: async (ms) => sleeps.push(ms),
   fetchImpl: async (url, options) => {
-    requestedUrl = new URL(url);
-    requestedOptions = options;
+    requested.push({ url: new URL(url), options });
     return {
       ok: true,
       json: async () => ({
-        accounts: [{
-          address: firstRaw,
+        ok: true,
+        result: {
           balance: "1234567890123",
-          status: "active",
-          last_transaction_lt: "77",
-          last_transaction_hash: "abc123",
-        }],
+          state: "active",
+          last_transaction_id: { lt: "77", hash: "abc123" },
+        },
       }),
     };
   },
 });
 
-assert.equal(requestedUrl.origin, "https://toncenter.com");
-assert.equal(requestedUrl.pathname, "/api/v3/accountStates");
-assert.equal(requestedUrl.searchParams.getAll("address").length, 5);
-assert.equal(requestedUrl.searchParams.get("include_boc"), "false");
-assert.equal(requestedOptions.method, "GET");
-assert.equal(requestedOptions.headers["X-API-Key"], "test-key");
+assert.equal(requested.length, 5);
+for (let i = 0; i < requested.length; i++) {
+  assert.equal(requested[i].url.origin, "https://toncenter.com");
+  assert.equal(requested[i].url.pathname, "/api/v2/getAddressInformation");
+  assert.equal(requested[i].url.searchParams.get("address"), MGR_MAINNET_WALLETS[i].address);
+  assert.equal(requested[i].options.method, "GET");
+  assert.equal(requested[i].options.headers["X-API-Key"], "test-key");
+}
+assert.equal(sleeps.length, 0);
 assert.equal(result.network, "TON Mainnet");
 assert.equal(result.readOnly, true);
 assert.equal(result.wallets.length, 5);
 assert.equal(result.wallets[0].balanceTon, "1234.567890123");
 assert.equal(result.wallets[0].status, "active");
 assert.equal(result.wallets[0].lastTransactionLt, "77");
-assert.equal(result.wallets[1].balanceTon, null);
-assert.equal(result.wallets[1].balanceNano, null);
-assert.equal(result.wallets[1].status, "not_returned");
+
+const anonymousSleeps = [];
+await readMGRMainnetWalletStates({
+  sleepImpl: async (ms) => anonymousSleeps.push(ms),
+  fetchImpl: async () => ({
+    ok: true,
+    json: async () => ({ ok: true, result: { balance: "0", state: "uninitialized" } }),
+  }),
+});
+assert.deepEqual(anonymousSleeps, [1100, 1100, 1100, 1100]);
 
 await assert.rejects(
   () => readMGRMainnetWalletStates({ fetchImpl: async () => ({ ok: false }) }),
@@ -55,12 +63,12 @@ await assert.rejects(
   /No se pudo conectar/,
 );
 await assert.rejects(
-  () => readMGRMainnetWalletStates({ fetchImpl: async () => ({ ok: true, json: async () => ({}) }) }),
-  /no contiene estados/,
+  () => readMGRMainnetWalletStates({ fetchImpl: async () => ({ ok: true, json: async () => ({ ok: true, result: {} }) }) }),
+  /saldo inválido/,
 );
 await assert.rejects(
-  () => readMGRMainnetWalletStates({ fetchImpl: async () => ({ ok: true, json: async () => ({ accounts: [{ address: firstRaw, balance: "not-a-number" }] }) }) }),
-  /saldo inválido/,
+  () => readMGRMainnetWalletStates({ fetchImpl: async () => ({ ok: true, json: async () => ({ ok: false, error: "bad address" }) }) }),
+  /estado de cuenta válido/,
 );
 
 console.log("MGR Mainnet read-only wallet reader: OK");
