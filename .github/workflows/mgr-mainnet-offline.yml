@@ -1,0 +1,41 @@
+name: MGR Mainnet offline preparation
+
+on:
+  push:
+    branches:
+      - mgr-testnet-integrated
+    paths:
+      - "contracts/mgr-jetton/**"
+      - "wrappers/MgrJetton*.compile.ts"
+      - "scripts/prepare-mgr-mainnet.js"
+      - "scripts/prepare-mgr-testnet.js"
+      - "test-prepare-mgr-mainnet.mjs"
+      - "test-prepare-mgr-testnet.mjs"
+      - "package.json"
+      - ".github/workflows/mgr-mainnet-offline.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile-and-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout test branch
+        uses: actions/checkout@v4
+        with:
+          ref: mgr-testnet-integrated
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Compile reviewed Jetton contracts
+        run: npm run build:jetton
+      - name: Verify Testnet preparation
+        run: npm run test:prepare:jetton
+      - name: Verify Mainnet preparation offline
+        run: npm run test:prepare:mainnet
