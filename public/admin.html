@@ -575,7 +575,6 @@ async function mgr(){
  plegarSeccion($("p-mgr"),"Despliegue del contrato MGR · Testnet","Herramientas avanzadas · contrato TON Testnet");
  plegarSeccion($("p-mgr"),"Despliegue del contrato MGR · Mainnet (preparación)","Preparación avanzada · TON Mainnet (sin firma)");
  initTonConnect();
- initTonConnectMainnet();
 }
 function mgrNanoDisplay(raw){
  const v=BigInt(String(raw)),neg=v<0n,abs=neg?-v:v,whole=abs/1000000000n,frac=String(abs%1000000000n).padStart(9,"0").replace(/0+$/,"");
