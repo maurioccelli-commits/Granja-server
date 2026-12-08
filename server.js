@@ -12,6 +12,7 @@ import { getOnchainMGRBalance } from "./mgr-onchain.js";
 import { verifyMGRTestnetWithdrawal, normalizeMGRTransactionHash } from "./mgr-withdrawal-verifier.js";
 import { readMGRMainnetWalletStates } from "./mgr-mainnet-wallet-reader.js";
 import { readMGRMainnetMaster } from "./mgr-mainnet-master-reader.js";
+import { buildMGRMainnetDeployRequest } from "./mgr-mainnet-deploy-request.js";
 import { auditMgrDatabase } from "./mgr-audit.js";
 import { createIncrementalBackup, listIncrementalBackups, materializeIncrementalBackup, verifyIncrementalBackup } from "./mgr-backups.js";
 import { r2Configuration, syncAllIncrementalBackupsToR2, applyRemoteIncrementalBackupRetention, hydrateIncrementalBackupFromR2, cacheRemoteIncrementalBackupManifests, planRemoteIncrementalBackupRetention, listRemoteIncrementalBackupIds } from "./mgr-backups-r2.js";
@@ -2866,6 +2867,23 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           } catch (e) {
             console.warn("[MGR Mainnet master read-only] Consulta no disponible:", e?.message || e);
             return json(res, 502, { error: "Verificación del master Mainnet no disponible. No se presumió ningún estado ni se modificaron fondos." });
+          }
+        }
+
+        // Solicitud de despliegue Mainnet preparada desde Testnet: solo lectura/previsualización, sin firma ni broadcast.
+        if (req.method === "GET" && url.pathname === "/admin/mgr/mainnet-deploy-request") {
+          if (CFG.tonNetwork !== "testnet" || String(ENV.RAILWAY_SERVICE_NAME || "").toLowerCase() !== "granja-mgr-testnet") {
+            return json(res, 403, { error: "La preparación Mainnet solo está disponible desde Granja-MGR-Testnet" });
+          }
+          res.setHeader("cache-control", "no-store");
+          try {
+            const templatePath = path.join(__dirname, "config", "mgr-mainnet-deploy-template.json");
+            const template = JSON.parse(fs.readFileSync(templatePath, "utf8"));
+            const request = buildMGRMainnetDeployRequest(template);
+            return json(res, 200, request, { "cache-control": "no-store" });
+          } catch (e) {
+            console.error("[MGR Mainnet deploy request]", e.message);
+            return json(res, 503, { error: "La solicitud de previsualización Mainnet no está disponible o no superó la validación" });
           }
         }
         // Creator reserve disposition: debit only after TON Testnet confirms the exact treasury transfer.
