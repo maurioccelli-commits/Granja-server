@@ -75,7 +75,7 @@ export async function readMGRMainnetMaster({
   const masterCodeMatches = masterCodeHash === expectedMasterCodeHash;
   const storage = parseBoc(account.data, "los datos de almacenamiento del master").beginParse();
   const storedSupply = storage.loadCoins();
-  const genesisDone = storage.loadBit() === 1;
+  const genesisDone = storage.loadBit();
   const storedTreasury = storage.loadMaybeAddress();
   const nextAdmin = storage.loadMaybeAddress();
   const walletCode = storage.loadRef();
