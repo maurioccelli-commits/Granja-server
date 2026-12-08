@@ -2829,6 +2829,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         // Backfill único de la base activa Testnet. Requiere confirmación explícita,
         // snapshot remoto recuperable y una sola transacción para nano-MGR + reservas.
         if (req.method === "POST" && url.pathname === "/admin/mgr/migrate-live") {
+          if (String(ENV.RAILWAY_SERVICE_NAME || "").toLowerCase() !== "granja-mgr-testnet") return json(res, 403, { error: "Esta migración está restringida al servicio Granja-MGR-Testnet" });
           if (backupOperationRunning) return json(res, 409, { error: "Hay otra operación de backup o migración en curso" });
           const body = await readBody(req);
           if (body.confirm !== "MIGRAR MGR TESTNET") return json(res, 400, { error: "Confirmación exacta requerida" });
