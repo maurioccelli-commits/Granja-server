@@ -35,12 +35,12 @@ export async function readMGRMainnetWalletStates({
   const wallets = [];
   for (let index = 0; index < MGR_MAINNET_WALLETS.length; index++) {
     const wallet = MGR_MAINNET_WALLETS[index];
-    const url = MAINNET_API + "?" + new URLSearchParams({ address: wallet.address }).toString();
     let response;
     try {
-      response = await fetchImpl(url, {
-        method: "GET",
-        headers,
+      response = await fetchImpl(MAINNET_API, {
+        method: "POST",
+        headers: { ...headers, "content-type": "application/json" },
+        body: JSON.stringify({ address: wallet.address }),
         signal: AbortSignal.timeout(12000),
       });
     } catch {
