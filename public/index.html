@@ -448,14 +448,6 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 .farm-module>.grid>.plot{box-sizing:border-box;height:218px;min-height:218px;max-height:218px;width:calc(100% - 6px);min-width:0;justify-self:center;align-self:stretch;overflow:visible;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:9px 6px}
 .farm-module>.grid>.plot .em{flex:0 0 82px;height:82px;min-height:82px;max-height:82px;display:flex;align-items:center;justify-content:center;overflow:visible}
 .farm-module>.grid>.plot .em svg{max-width:100%;max-height:82px}
-/* Grupo de plantitas por parcela: cada ejemplar crece con la etapa del cultivo */
-.farm-module>.grid>.plot .em .plant-cluster{width:126px;height:80px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);align-items:end;justify-items:center;gap:0 2px;overflow:visible}
-.farm-module>.grid>.plot .em .plant-cluster svg{display:block;max-width:none;max-height:none;width:18px;height:18px;overflow:visible;transform-origin:50% 100%;transition:width .8s ease,height .8s ease}
-.farm-module>.grid>.plot .em .plant-cluster[data-stage="1"] svg{width:27px;height:27px}
-.farm-module>.grid>.plot .em .plant-cluster[data-stage="2"] svg{width:35px;height:35px}
-.farm-module>.grid>.plot .em .plant-cluster[data-stage="3"] svg{width:40px;height:40px}
-.farm-module>.grid>.plot .em .plant-cluster svg:nth-child(2n){transform:scale(.9)}
-.farm-module>.grid>.plot .em .plant-cluster svg:nth-child(3n){transform:scale(.82)}
 
 .farm-module>.grid>.plot .nm,.farm-module>.grid>.plot .tm,.farm-module>.grid>.plot .wt{flex:0 0 auto;max-width:100%;line-height:1.1;font-size:11px}
 .farm-module>.grid>.plot .bar{flex:0 0 6px;width:78%;height:6px}
@@ -1783,14 +1775,6 @@ function abrirParcelaSheet(i) {
   });
 }
 
-function plotPlantCluster(cropId, stage, condition = "") {
-  const count = 5;
-  const plants = Array.from({ length: count }, (_, n) =>
-    ART(cropId, stage, true, condition).replace('<svg class="art ', `<svg class="art cluster-plant plant-${n + 1} `)
-  ).join("");
-  return `<div class="plant-cluster" data-stage="${Math.max(0,Math.min(3,stage))}">${plants}</div>`;
-}
-
 function renderFarm() {
   const a = S.ads, now = Date.now() + offset;
   const L = S.level || { nivel: 1, xp: 0, xpNivel: 0, xpSiguiente: 50, maximo: 100, unlockedCrop: 1 };
@@ -1838,19 +1822,19 @@ function renderFarm() {
       d.dataset.i = i;
       if (dead) {
         d.classList.add("dead");
-        d.innerHTML = `<div class="em">${plotPlantCluster(c.id, stageOf(1 - left / plotTot(i)), "dry")}</div><div class="nm">${c.name}</div><div class="plot-state">🥀 Seca · tocar para retirar</div>`;
+        d.innerHTML = `<div class="em">${ART(c.id, stageOf(1 - left / plotTot(i)), true, "dry")}</div><div class="nm">${c.name}</div><div class="plot-state">🥀 Seca · tocar para retirar</div>`;
       } else if (ready) {
         d.classList.add("ready");
-        d.innerHTML = `${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${plotPlantCluster(c.id, 3, "wet")}</div><div class="nm">${c.name}</div><div class="tm">¡Lista!</div><div class="plot-state">🌾 ${num(pago(c, p))} · tocar para cosechar</div>`;
+        d.innerHTML = `${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, 3, true, "wet")}</div><div class="nm">${c.name}</div><div class="tm">¡Lista!</div><div class="plot-state">🌾 ${num(pago(c, p))} · tocar para cosechar</div>`;
       } else if (sick) {
         d.classList.add("sick");
-        d.innerHTML = `${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${plotPlantCluster(c.id, stageOf(1 - left / plotTot(i)), "sick")}</div><div class="nm">${c.name}</div><div class="plot-state">🤒 Enferma · tocar para curar</div><div class="tm">${fmt(left)}</div>`;
+        d.innerHTML = `${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, stageOf(1 - left / plotTot(i)), true, "sick")}</div><div class="nm">${c.name}</div><div class="plot-state">🤒 Enferma · tocar para curar</div><div class="tm">${fmt(left)}</div>`;
       } else {
         d.classList.add("grow");
         d.dataset.i = i; d.dataset.total = plotTot(i); d.dataset.c = c.id;
         d.dataset.stage = stageOf(1 - left / plotTot(i));
         const agua0 = waterLeft(i, now);
-        d.innerHTML = `${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${plotPlantCluster(c.id, +d.dataset.stage, agua0 > 0 ? "wet" : "dry")}</div><div class="nm">${c.name}</div><div class="tm">${fmt(left)}</div><div class="wt">${agua0 > 0 ? "💧 " + fmt(agua0) : "🥀 Sin agua"}</div><div class="bar"><i style="width:${Math.min(100, Math.max(0, (1 - left / plotTot(i)) * 100))}%"></i></div>`;
+        d.innerHTML = `${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, +d.dataset.stage, true, agua0 > 0 ? "wet" : "dry")}</div><div class="nm">${c.name}</div><div class="tm">${fmt(left)}</div><div class="wt">${agua0 > 0 ? "💧 " + fmt(agua0) : "🥀 Sin agua"}</div><div class="bar"><i style="width:${Math.min(100, Math.max(0, (1 - left / plotTot(i)) * 100))}%"></i></div>`;
       }
     }
     d.onclick = () => p ? abrirParcelaSheet(i) : abrirSelectorSemillas(i);
@@ -2544,8 +2528,8 @@ function tick() {
     d.querySelector(".bar i").style.width = Math.min(100, Math.max(0, (1 - left / total) * 100)) + "%";
     // la planta crece por etapas
     const st = stageOf(1 - left / total);
-    if (+d.dataset.stage !== st) { d.dataset.stage = st; d.querySelector(".em").innerHTML = plotPlantCluster(+d.dataset.c, st, agua > 0 ? "wet" : "dry"); }
-    d.querySelectorAll(".plant-cluster svg.art").forEach(sv => { sv.classList.toggle("wet", agua > 0); sv.classList.toggle("dry", agua <= 0); });
+    if (+d.dataset.stage !== st) { d.dataset.stage = st; d.querySelector(".em").innerHTML = ART(+d.dataset.c, st, true, agua > 0 ? "wet" : "dry"); }
+    d.querySelectorAll(".em svg.art").forEach(sv => { sv.classList.toggle("wet", agua > 0); sv.classList.toggle("dry", agua <= 0); });
   });
   if (terminado) render();
 }
