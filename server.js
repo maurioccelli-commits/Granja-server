@@ -1127,6 +1127,28 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   const cropDesbloqueado = (p,c) => c <= nivelGranjero(p).unlockedCrop;
   const sumarXP = (p,n) => { nivelGranjero(p); p.extra.gxp = Math.min(xpParaNivel(NIVEL_MAXIMO_GRANJERO), p.extra.gxp + n); };
   return {
+    // Herramienta temporal de Botanical Preview: simula el paso del tiempo solo en una parcela.
+    testAdvanceTime: (id, name, { plot, minutes } = {}) => {
+      if (!CFG.botanicalPreview || Number(id) !== 1) fail("Herramienta disponible solo en Botanical Preview");
+      if (!Number.isInteger(plot) || ![15, 30, 60, 180].includes(minutes)) fail("Avance de prueba inválido");
+      return act(id, name, (p) => {
+        const s = p.plots[plot]; if (!s) fail("No hay un cultivo en esa parcela");
+        const real = nowReal(), delta = minutes * 60e3, virtual = real + delta;
+        const otherPlots = p.plots.map((x, i) => i === plot ? null : x && { ...x });
+        const wa = p.extra.wa || (p.extra.wa = []);
+        const otherWater = wa.map((x, i) => i === plot ? null : x);
+        reloj = virtual;
+        try { stepPlots(p); } finally { reloj = null; }
+        p.plots.forEach((x, i) => { if (i !== plot) p.plots[i] = otherPlots[i]; });
+        wa.forEach((x, i) => { if (i !== plot) wa[i] = otherWater[i]; });
+        const target = p.plots[plot];
+        if (target) {
+          target.lt = real;
+          if (wa[plot]) wa[plot] = Math.max(real, wa[plot] - delta);
+          if (target.sa) target.sa = Math.max(0, target.sa - delta);
+        }
+      });
+    },
     estado: (id, name) => act(id, name, () => {}),
     puedeComprarSemilla: (id,c) => { if (!Number.isInteger(c) || c<0 || c>=N) return false; const p=get(id); return p ? cropDesbloqueado(p,c) : c<=1; },
     // ---- Mercado entre jugadores: solo cosecha, semillas y productos animales; MGR/TON no participan ----
@@ -2899,6 +2921,12 @@ export function createServer(db = openDb(), game = createGame(db)) {
             res.setHeader("retry-after", String(limit.retryAfter));
             return json(res, 429, { error: "Demasiadas solicitudes al mercado. Esperá un momento antes de volver a intentar.", retryAfter: limit.retryAfter });
           }
+        }
+        if (r === "test/advance-time") {
+          if (!CFG.botanicalPreview || Number(id) !== 1) return json(res, 403, { error: "Herramienta disponible solo en Botanical Preview" });
+          if (req.method !== "POST") return json(res, 405, { error: "Método no permitido" });
+          const body = await readBody(req);
+          return json(res, 200, game.testAdvanceTime(id, name, body));
         }
         if (r === "estado") {
           const state = game.estado(id, name);
