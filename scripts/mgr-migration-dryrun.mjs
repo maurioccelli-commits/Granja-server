@@ -136,7 +136,7 @@ function validatePreMigration(db) {
   return { counts: { players: players.length, ledger: ledger.length, withdrawals: withdrawals.length, daily: daily.length }, withdrawalAudit, allocatedNano: toNano(allocated.amount).toString() };
 }
 
-export function rehearseMgrMigration(db) {
+export function rehearseMgrMigration(db, { manageTransaction = true } = {}) {
   requireSchema(db);
   const integrity = db.prepare("PRAGMA integrity_check").get()?.integrity_check;
   if (integrity !== "ok") throw new Error("La copia no supera PRAGMA integrity_check; se aborta");
@@ -148,7 +148,7 @@ export function rehearseMgrMigration(db) {
   }
   if (precision.some((r) => r.offNanoGrid > 0)) throw new Error("Hay importes REAL fuera de la grilla de 9 decimales; no se hace backfill");
   const before = validatePreMigration(db);
-  db.exec("BEGIN IMMEDIATE");
+  if (manageTransaction) db.exec("BEGIN IMMEDIATE");
   try {
     for (const [table, , target] of TABLES) {
       if (!columns(db, table).has(target)) db.exec(`ALTER TABLE "${table}" ADD COLUMN "${target}" INTEGER NOT NULL DEFAULT 0`);
@@ -195,7 +195,7 @@ export function rehearseMgrMigration(db) {
     assertEqual(convertTotalNano, dailyTotalNano, "Ledger de conversiones y conversiones diarias no concilian");
     assertEqual(convertTotalNano, BigInt(allocatedNano.value), "Ledger de conversiones y allocated_total nano no concilian");
     db.exec("PRAGMA user_version=1");
-    db.exec("COMMIT");
+    if (manageTransaction) db.exec("COMMIT");
     const withdrawalRows = allBigInts(db, "SELECT status, amount_nano FROM mgr_withdrawals ORDER BY status");
     const withdrawalTotals = new Map();
     for (const row of withdrawalRows) {
@@ -206,7 +206,7 @@ export function rehearseMgrMigration(db) {
     }
     return { migrated: true, before, precision, userVersion: 1, allocatedNano: String(allocatedNano.value), withdrawals: [...withdrawalTotals.entries()].sort(([a],[b]) => a.localeCompare(b)).map(([status, entry]) => ({ status, count: entry.count, amountNano: String(entry.amountNano) })) };
   } catch (error) {
-    try { db.exec("ROLLBACK"); } catch {}
+    if (manageTransaction) { try { db.exec("ROLLBACK"); } catch {} }
     throw error;
   }
 }
