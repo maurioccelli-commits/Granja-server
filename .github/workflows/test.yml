@@ -28,6 +28,8 @@ jobs:
         run: npm run test:frontend
       - name: Compile MGR Jetton master and wallet
         run: npm run build:jetton
+      - name: Verify Mainnet template matches freshly compiled contract StateInit
+        run: npm run test:mainnet:deploy-request
       - name: Test MGR Jetton in TON sandbox
         run: npm run test:jetton
       - name: Validate offline MGR Testnet deployment requests
