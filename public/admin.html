@@ -455,9 +455,27 @@ const MGR_MAINNET_WALLETS = [
  {role:"Desarrollo y crecimiento",label:"MGR - DESARROLLO - MAINNET",address:"UQAbYvzuEf8eKjJmnepVgpG54vhIZD6MT07ARryPyAcpRSYg",allocation:"85.000.000 MGR"}
 ];
 function renderMGRMainnetRegistry(){
- return '<h2>Registro de wallets MGR · TON Mainnet</h2><div class="card"><p class="bad"><b>Preparación solamente · NO VERIFICADAS · NO CONECTADAS</b></p><p class="mut">Direcciones públicas registradas para planificación. No se consulta la blockchain, no se muestran balances reales y esta sección no permite enviar, firmar ni mover fondos. Las asignaciones son límites contables previstos, no saldos confirmados.</p>'+
- MGR_MAINNET_WALLETS.map(w=>'<div class="card"><b>'+esc(w.role)+'</b><br><span class="mut">'+esc(w.label)+' · '+esc(w.allocation)+'</span><br><code>'+esc(w.address)+'</code><br><span class="mut">Estado: pendiente de verificación independiente en Gram Wallet y TON Mainnet.</span></div>').join('')+
- '<p class="mut"><b>Regla de separación:</b> Tesorería administra únicamente los 595 millones de conversiones/recompensas. Liquidez, Premios, Creador y Desarrollo mantienen sus asignaciones separadas; no se toman fondos prestados entre wallets.</p><p class="mut">Mainnet permanece deshabilitado. La conexión de solo lectura requiere verificar previamente las cinco direcciones, el contrato MGR Mainnet y la conciliación del suministro, además de autorización expresa.</p></div>';
+ return '<h2>Registro de wallets MGR · TON Mainnet</h2><div class="card"><p class="bad"><b>Consulta de balances · SOLO LECTURA</b></p><p class="mut">Estas son las cinco direcciones públicas registradas. La consulta lee estados y TON nativo desde TON Center Mainnet; no firma, no envía transacciones y no mueve fondos. Las asignaciones son límites contables previstos, no saldos confirmados.</p>'+
+ MGR_MAINNET_WALLETS.map(w=>'<div class="card"><b>'+esc(w.role)+'</b><br><span class="mut">'+esc(w.label)+' · '+esc(w.allocation)+'</span><br><code>'+esc(w.address)+'</code><br><span class="mut">Dirección registrada; su etiqueta debe confirmarse visualmente en Gram Wallet.</span></div>').join('')+
+ '<p class="mut"><b>Regla de separación:</b> Tesorería administra únicamente los 595 millones de conversiones/recompensas. Liquidez, Premios, Creador y Desarrollo mantienen sus asignaciones separadas; no se toman fondos prestados entre wallets.</p><div class="row"><button class="g" onclick="consultarWalletsMainnet()">🔎 Consultar TON Mainnet (solo lectura)</button></div><div id="mgr-mainnet-readonly" class="mut">Todavía no se realizó ninguna consulta. No se muestran balances hasta recibir una respuesta válida del proveedor.</div><p class="mut">Fuente: TON Center API v3, indexador público. La respuesta no incluye prueba criptográfica independiente. No se consulta saldo Jetton MGR porque todavía no hay un master MGR Mainnet registrado aquí.</p></div>';
+}
+async function consultarWalletsMainnet(){
+ const el=$("mgr-mainnet-readonly");
+ if(!el)return;
+ el.textContent="Consultando las cinco direcciones en TON Mainnet…";
+ try{
+  const r=await api("mgr/mainnet-wallets/read-only");
+  if(r.network!=="TON Mainnet"||r.readOnly!==true||!Array.isArray(r.wallets)||r.wallets.length!==5)throw new Error("La respuesta recibida no coincide con el registro esperado.");
+  const rows=r.wallets.map(w=>{
+   const balance=w.balanceTon===null?"Saldo no disponible / cuenta no devuelta por el indexador":esc(w.balanceTon)+" TON";
+   const status=w.status==="not_returned"?"Sin estado devuelto por el indexador":esc(w.status);
+   return '<div class="card"><b>'+esc(w.role)+'</b><br><span class="mut">'+esc(w.label)+'</span><br><code>'+esc(w.address)+'</code><br>Estado: '+status+'<br>TON nativo: <b>'+balance+'</b>'+
+    (w.lastTransactionLt?'<br><span class="mut">Última transacción LT: '+esc(w.lastTransactionLt)+'</span>':'')+'</div>';
+  }).join("");
+  el.innerHTML='<p class="ok"><b>Consulta completada · TON Mainnet</b></p><p class="mut">Observado: '+esc(fecha(r.observedAt))+' · '+esc(r.source)+'</p>'+rows+'<p class="mut">Un estado ausente no se interpreta como saldo cero. Estos datos son informativos y no prueban que las etiquetas de Gram Wallet correspondan a las direcciones.</p>';
+ }catch(e){
+  el.innerHTML='<p class="bad"><b>No disponible</b></p><p class="mut">'+esc(e.message||"No se pudo consultar TON Mainnet")+'. No se muestran saldos estimados ni se modificó ningún dato.</p>';
+ }
 }
 async function mgr(){
  const m=await api("mgr/pendientes");
