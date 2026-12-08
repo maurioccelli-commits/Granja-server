@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { Address, beginCell } from "@ton/core";
+import { Address, beginCell, contractAddress } from "@ton/core";
 import {
   MGR_MAINNET_MASTER_CANDIDATE, MGR_MAINNET_SUPPLY_NANO,
   readMGRMainnetMaster,
@@ -16,6 +16,8 @@ const metadata = beginCell().storeStringRefTail(uri).endCell();
 const masterData = (supply, genesisDone) => beginCell()
   .storeCoins(supply).storeBit(genesisDone ? 1 : 0).storeAddress(treasury)
   .storeAddress(null).storeRef(walletCode).storeRef(metadata).endCell();
+const treasuryWalletData = beginCell().storeUint(0, 4).storeCoins(0n).storeAddress(treasury).storeAddress(master).endCell();
+const treasuryWalletAddress = contractAddress(0, { code: walletCode, data: treasuryWalletData });
 const sliceBoc = (address) => beginCell().storeAddress(address).endCell().toBoc().toString("base64");
 const cellStack = (cell) => ["cell", cell.toBoc().toString("base64")];
 const sliceStack = (address) => ["slice", sliceBoc(address)];
@@ -44,7 +46,7 @@ function fakeFetchFor({ supply = 0n, genesisDone = false, masterState = "active"
     }
     if (body.method === "get_wallet_address") {
       assert.equal(body.stack[0][0], "slice");
-      return { ok: true, json: async () => ({ ok: true, result: { stack: [sliceStack(Address.parse("0:" + "2".repeat(64)))] } }) };
+      return { ok: true, json: async () => ({ ok: true, result: { stack: [sliceStack(treasuryWalletAddress)] } }) };
     }
     if (body.method === "get_wallet_data") {
       return { ok: true, json: async () => ({ ok: true, result: { stack: [
@@ -66,6 +68,7 @@ assert.equal(beforeGenesis.metadataUriMatches, true);
 assert.equal(beforeGenesis.treasuryMatches, true);
 assert.equal(beforeGenesis.walletCodeMatches, true);
 assert.equal(beforeGenesis.treasuryWalletChecks, true);
+assert.equal(beforeGenesis.treasuryJettonWalletAddressMatches, true);
 
 const afterGenesis = await readMGRMainnetMaster({
   fetchImpl: fakeFetchFor({ supply: MGR_MAINNET_SUPPLY_NANO, genesisDone: true, walletState: "active", walletBalance: MGR_MAINNET_SUPPLY_NANO }),
