@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { CFG, openDb, createGame } from "./server.js";
+import { MGR_RESERVE_CAPS, getMgrReserveAccount, auditMgrReserves } from "./mgr-reserve-accounting.js";
 
 const db = openDb(":memory:");
 const fixedNow = () => Date.UTC(2026, 11, 6, 12, 0, 0);
@@ -29,8 +30,21 @@ try {
   assert.equal(credited, "1");
   assert.equal(db.prepare("SELECT mgr_balance_nano FROM players WHERE id=?").get(7001).mgr_balance_nano, 1000000000);
   assert.equal(db.prepare("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'").get().value, "1000000000");
+  const reserveBeforeMismatch = getMgrReserveAccount(db, "ecosystem").available_nano;
+  db.prepare("UPDATE mgr_meta_nano SET value='1000000001' WHERE key='allocated_total'").run();
+  const seedsBeforeMismatch = db.prepare("SELECT seeds FROM players WHERE id=?").get(7001).seeds;
+  assert.throws(
+    () => game.convertirMgr(7001, "Nano Integration", { crop: 0, qty: 1000 }),
+    /no concilia/i,
+    "una base histórica inconsistente debe bloquear la conversión"
+  );
+  assert.equal(getMgrReserveAccount(db, "ecosystem").available_nano, reserveBeforeMismatch);
+  assert.equal(db.prepare("SELECT seeds FROM players WHERE id=?").get(7001).seeds, seedsBeforeMismatch);
   assert.equal(db.prepare("SELECT amount_nano FROM mgr_daily_conversions WHERE player_id=?").get(7001).amount_nano, 1000000000);
   assert.equal(db.prepare("SELECT mgr_delta_nano FROM mgr_ledger WHERE player_id=? AND kind='convert'").get(7001).mgr_delta_nano, 1000000000);
+  assert.equal(getMgrReserveAccount(db, "ecosystem").spent_nano, 1000000000n);
+  assert.equal(getMgrReserveAccount(db, "ecosystem").available_nano, MGR_RESERVE_CAPS.ecosystem - 1000000000n);
+  assert.equal(auditMgrReserves(db).ok, true, "la reserva debe conciliar con su libro de débitos");
   assert.equal(db.prepare("SELECT mgr_balance FROM players WHERE id=?").get(7001).mgr_balance, 0, "el saldo legacy no debe recibir escrituras");
   assert.equal(db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get().value, 0, "allocated legacy no debe recibir escrituras");
   assert.equal(JSON.parse(db.prepare("SELECT seeds FROM players WHERE id=?").get(7001).seeds)[0], before - 1000);
