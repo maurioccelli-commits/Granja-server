@@ -9,6 +9,7 @@ const output = JSON.parse(execFileSync(
 ));
 
 const treasury = "UQDRSQTh9OLy0luFaZUZ4YOWBXHvolZ2NVrSOyOG5kpIQxZ1";
+const approvedMetadataUri = "https://arweave.net/ouHQJ3pceFla9-Stzoa-44uI3TbKbtrs0Gw9TUHSSCU";
 const supply = 1_000_000_000n * 1_000_000_000n;
 const master = Address.parse(output.masterAddress);
 const treasuryAddress = Address.parse(output.treasury);
@@ -21,6 +22,7 @@ assert.equal(output.totalSupply, "1000000000");
 assert.equal(output.decimals, 9);
 assert.equal(BigInt(output.totalSupplyNanoUnits), supply);
 assert.equal(output.mintable, false);
+assert.equal(output.metadataUri, approvedMetadataUri, "Mainnet must retain the exact metadata URI already used by Testnet");
 assert.ok(output.masterAddress.startsWith("UQ"), "non-bounceable TON Mainnet address must use the UQ friendly prefix");
 
 const deploy = output.transactions.deploy;
