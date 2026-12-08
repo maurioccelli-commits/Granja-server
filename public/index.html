@@ -489,6 +489,31 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 .farm-feature-cards .weather-card .nx{font-size:8px;line-height:1.1;margin-left:0;max-width:58px}
 .farm-feature-cards .weather-card .wx-open{position:absolute;right:7px;bottom:3px;font-size:7px;line-height:1}
 
+
+/* Adaptación fiel del paisaje y las parcelas de Testnet; el carrusel y sus acciones se conservan. */
+.farm-scene{position:relative;isolation:isolate;overflow:hidden;border:2px solid #ffffff35;border-radius:20px;padding:9px;margin:8px 0 10px;background:linear-gradient(145deg,#397c3b 0%,#24542d 48%,#173c24 100%);box-shadow:0 8px 22px #0005}
+.farm-scene:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 15% 12%,#b9e88c55,transparent 35%),radial-gradient(ellipse at 90% 80%,#9bcf6b33,transparent 38%),repeating-linear-gradient(135deg,#ffffff08 0 2px,transparent 2px 17px)}
+.scene-sky{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 9px;padding:5px 7px;border-radius:11px;background:#102d1dcc;border:1px solid #ffffff24;font-size:11px;font-weight:800;letter-spacing:.3px;text-transform:uppercase}.scene-theme{color:#ffe89a}
+.farm-scene .farm-modules-head,.farm-scene .farm-modules-viewport{position:relative;z-index:1}
+.farm-scene .farm-modules-head{margin-top:0}
+.farm-module>.grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:auto;gap:9px;align-content:start;align-items:stretch;height:auto;min-height:0;padding:0;border-radius:0;background:none;box-shadow:none}
+@media(min-width:420px){.farm-module>.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.farm-module>.grid>.plot{height:auto;min-height:150px;max-height:none;width:100%;min-width:0;justify-self:stretch;align-self:stretch;overflow:hidden;gap:6px;padding:10px 8px 10px}
+.farm-module>.grid>.plot .em{flex:0 0 auto;height:auto;min-height:42px;max-height:none;display:flex;align-items:center;justify-content:center;overflow:visible}
+.farm-module>.grid>.plot .em svg{max-width:100%;max-height:none}
+.farm-module>.grid>.plot .nm{font-size:12px;line-height:1.2}
+.farm-module>.grid>.plot .tm{font-size:13px;line-height:1.2}
+.farm-module>.grid>.plot .minis{display:flex;flex-direction:column;gap:5px;width:100%}
+.farm-module>.grid>.plot .mini{font-size:11.5px;line-height:1.2;padding:6px}
+.farm-scene .farm-module>.grid{margin-top:68px}
+.farm-scene .decor-layer:empty+.farm-modules-head{margin-top:0}
+@media(max-width:380px){.farm-scene{padding:7px}.farm-module>.grid{gap:7px}.farm-module>.grid>.plot{padding:8px 5px;min-height:142px}.decor-layer{height:76px}.farm-scene .farm-module>.grid{margin-top:58px}}
+.decor-layer{position:absolute;z-index:0;inset:34px 8px auto;height:92px;pointer-events:none}
+.decor-layer:empty{display:none}
+.decor-layer .decor-item{position:absolute;display:grid;place-items:center;font-size:clamp(27px,9vw,42px);line-height:1;filter:drop-shadow(0 4px 3px #0008);transform-origin:50% 100%;animation:decorFloat 4.8s ease-in-out infinite}
+.decor-layer .decor-item:nth-child(2n){animation-delay:-1.6s}.decor-layer .decor-item:nth-child(3n){animation-delay:-2.8s}
+.decor-layer .decor-girasoles{left:2%;bottom:2px}.decor-layer .decor-farol{right:3%;top:3px}.decor-layer .decor-espantapajaros{left:42%;top:0}.decor-layer .decor-fuente{right:22%;bottom:0}.decor-layer .decor-cabana{left:12%;top:-4px}.decor-layer .decor-arcoiris{right:4%;top:-8px;font-size:44px}
+@keyframes decorFloat{0%,100%{translate:0 0}50%{translate:0 -4px}}
 </style>
 </head>
 <body class="v-farm">
@@ -546,7 +571,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <button class="btn" id="bWaterAll" hidden style="margin:2px 0 8px"></button>
   <button class="btn" id="bDeadAll" hidden style="margin:2px 0 8px;background:linear-gradient(#d9c2a0,#a8845a);color:#3a2410"></button>
   <button class="btn" id="bCureAll" hidden style="margin:2px 0 8px;background:linear-gradient(#e6c8ff,#b58cff);color:#2a0f4a"></button>
-  <div class="farm-modules-head"><span id="farmModuleLabel">Módulo 1 de 1</span><div class="farm-module-controls"><button type="button" class="btn ghost" id="farmModulePrev" aria-label="Módulo anterior" disabled>‹</button><button type="button" class="btn ghost" id="farmModuleNext" aria-label="Módulo siguiente" disabled>›</button></div></div><div class="farm-modules-viewport" id="farmModulesViewport" aria-label="Módulos de parcelas"><div class="farm-modules-track" id="farmModulesTrack"></div></div>
+  <section class="farm-scene" id="farmScene"><div class="scene-sky"><span class="scene-label">🌿 Tu paisaje</span><span class="scene-theme" id="sceneTheme">Pradera</span></div><div class="decor-layer" id="decorRow" aria-label="Adornos integrados en el paisaje"></div><div class="farm-modules-head"><span id="farmModuleLabel">Módulo 1 de 1</span><div class="farm-module-controls"><button type="button" class="btn ghost" id="farmModulePrev" aria-label="Módulo anterior" disabled>‹</button><button type="button" class="btn ghost" id="farmModuleNext" aria-label="Módulo siguiente" disabled>›</button></div></div><div class="farm-modules-viewport" id="farmModulesViewport" aria-label="Módulos de parcelas"><div class="farm-modules-track" id="farmModulesTrack"></div></div></section>
   <p class="note">💧 El cultivo solo crece mientras la parcela tiene agua; sin agua se frena (no se pierde nada). Las parcelas nuevas vienen con un poco de agua. A veces, al sembrar, sale una ✨ cosecha doble.</p>
   <button class="btn ghost" id="bAvisos" style="margin-top:8px"></button>
   <p class="note" style="margin-top:6px">El bot te escribe por Telegram cuando un cultivo está listo o se termina el agua (no de 23 a 8 h). Para recibirlos tenés que haber iniciado el bot (/start).</p>
@@ -2373,6 +2398,12 @@ function renderDecorShop() {
   });
 }
 function renderExtras() {
+  const decorRow = $("decorRow");
+  if (decorRow) decorRow.innerHTML = (S.decor?.owned || []).map((id) => { const d = (S.decor?.defs || []).find((x) => x.id === id); return d ? `<span class="decor-item decor-${d.id}" title="${esc(d.name)}" aria-label="${esc(d.name)}">${d.icon}</span>` : ""; }).join("");
+  const activeTheme = S.themes?.defs?.find((t) => t.id === S.themes.active);
+  const sceneTheme = $("sceneTheme");
+  if (sceneTheme) sceneTheme.textContent = activeTheme ? `${activeTheme.icon} ${activeTheme.name}` : "Pradera";
+
   const w = S.weather; document.body.dataset.wx = w.k;
   $("wxBar").innerHTML = `<b>${w.icon}</b><span><strong>${w.name}</strong><small>${w.desc}</small></span><span class="nx">Cambia en ${fmt(w.until - (Date.now() + offset))}</span><span class="wx-open">Ver 48 h →</span>`;
   $("weatherCurrentIcon").textContent = w.icon;
