@@ -21,7 +21,7 @@ assert.equal(output.totalSupply, "1000000000");
 assert.equal(output.decimals, 9);
 assert.equal(BigInt(output.totalSupplyNanoUnits), supply);
 assert.equal(output.mintable, false);
-assert.ok(!output.masterAddress.startsWith("kQ") && !output.masterAddress.startsWith("0Q"), "mainnet address must not carry testnet flag");
+assert.ok(output.masterAddress.startsWith("UQ"), "non-bounceable TON Mainnet address must use the UQ friendly prefix");
 
 const deploy = output.transactions.deploy;
 const genesis = output.transactions.genesis;
