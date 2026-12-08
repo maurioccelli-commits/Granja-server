@@ -30,16 +30,6 @@ try {
   assert.equal(credited, "1");
   assert.equal(db.prepare("SELECT mgr_balance_nano FROM players WHERE id=?").get(7001).mgr_balance_nano, 1000000000);
   assert.equal(db.prepare("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'").get().value, "1000000000");
-  const reserveBeforeMismatch = getMgrReserveAccount(db, "ecosystem").available_nano;
-  db.prepare("UPDATE mgr_meta_nano SET value='1000000001' WHERE key='allocated_total'").run();
-  const seedsBeforeMismatch = db.prepare("SELECT seeds FROM players WHERE id=?").get(7001).seeds;
-  assert.throws(
-    () => game.convertirMgr(7001, "Nano Integration", { crop: 0, qty: 1000 }),
-    /no concilia/i,
-    "una base histórica inconsistente debe bloquear la conversión"
-  );
-  assert.equal(getMgrReserveAccount(db, "ecosystem").available_nano, reserveBeforeMismatch);
-  assert.equal(db.prepare("SELECT seeds FROM players WHERE id=?").get(7001).seeds, seedsBeforeMismatch);
   assert.equal(db.prepare("SELECT amount_nano FROM mgr_daily_conversions WHERE player_id=?").get(7001).amount_nano, 1000000000);
   assert.equal(db.prepare("SELECT mgr_delta_nano FROM mgr_ledger WHERE player_id=? AND kind='convert'").get(7001).mgr_delta_nano, 1000000000);
   assert.equal(getMgrReserveAccount(db, "ecosystem").spent_nano, 1000000000n);
@@ -58,6 +48,17 @@ try {
   assert.equal(db.prepare("SELECT seeds FROM players WHERE id=?").get(7001).seeds, seedsAfterFirst, "el fallo debe revertir el consumo de semillas");
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM mgr_ledger WHERE player_id=? AND kind='convert'").get(7001).n, 1);
   assert.equal(db.prepare("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'").get().value, "1000000000");
+
+  const reserveBeforeMismatch = getMgrReserveAccount(db, "ecosystem").available_nano;
+  db.prepare("UPDATE mgr_meta_nano SET value='1000000001' WHERE key='allocated_total'").run();
+  const seedsBeforeMismatch = db.prepare("SELECT seeds FROM players WHERE id=?").get(7001).seeds;
+  assert.throws(
+    () => game.convertirMgr(7001, "Nano Integration", { crop: 0, qty: 1000 }),
+    /no concilia/i,
+    "una base histórica inconsistente debe bloquear la conversión"
+  );
+  assert.equal(getMgrReserveAccount(db, "ecosystem").available_nano, reserveBeforeMismatch);
+  assert.equal(db.prepare("SELECT seeds FROM players WHERE id=?").get(7001).seeds, seedsBeforeMismatch);
 
   console.log("OK: conversión integrada de juego en esquema nano v1, asiento exacto, límites y rollback; columnas legacy sin escrituras.");
 } finally {
