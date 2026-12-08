@@ -6,12 +6,15 @@ on:
       - mgr-testnet-integrated
     paths:
       - .github/workflows/import-decor-commons.yml
-      - server.js
-      - public/index.html
+      - public/assets/decor/**
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: mini-granja-botanical-import-testnet
+  cancel-in-progress: false
 
 jobs:
   import:
@@ -24,7 +27,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Find, verify, download and optimize remaining 29 photos
+      - name: Find, verify, download and optimize remaining botanical photos
         run: |
           python -m pip install --quiet pillow requests
           python - <<'PY'
@@ -32,7 +35,7 @@ jobs:
           from urllib.parse import quote, urlsplit, urlunsplit
           from PIL import Image
           from io import BytesIO
-          import requests, time, html, re
+          import requests, time, html, re, sys
 
           items = [
             ("rosas","rose flower","Rosas"),("tulipanes","tulip flower","Tulipanes"),
@@ -61,62 +64,76 @@ jobs:
           credits=attr.read_text(encoding="utf-8").splitlines() if attr.exists() else ["# Créditos de fotografías botánicas","","Imágenes alojadas localmente. Se conservan autoría, licencia y enlace a la ficha original de Commons."]
           if "## Fotografías aportadas por el usuario" not in credits:
             credits += ["","## Fotografías aportadas por el usuario","- Girasoles, margaritas, helechos, magnolias, orquídeas y lavandas: archivos proporcionados directamente por el usuario para este proyecto."]
+          missing=[]
           for slug,query,display in items:
             if (out/f"{slug}.jpg").exists():
               print(f"SKIP existente {slug}",flush=True); continue
             api="https://commons.wikimedia.org/w/api.php"
             params={"action":"query","format":"json","generator":"search","gsrsearch":f'filetype:bitmap "{query}"',
-                    "gsrnamespace":6,"gsrlimit":15,"prop":"imageinfo","iiprop":"url|size|extmetadata"}
-            last=None; chosen=None
-            for attempt in range(7):
+                    "gsrnamespace":6,"gsrlimit":50,"prop":"imageinfo","iiprop":"url|size|extmetadata","iiurlwidth":1600}
+            last="sin resultados"; candidates=[]
+            for attempt in range(5):
               try:
                 r=session.get(api,params=params,timeout=90)
                 if r.status_code==429 or r.status_code>=500:
-                  time.sleep(10*(attempt+1)); continue
+                  last=f"Commons HTTP {r.status_code}"
+                  time.sleep(8*(attempt+1)); continue
                 r.raise_for_status(); data=r.json()
                 pages=data.get("query",{}).get("pages",{})
-                candidates=sorted(pages.values(),key=lambda p: (query.split()[0].lower() not in p.get("title","").lower(),p.get("title","")))
-                for p in candidates:
+                ordered=sorted(pages.values(),key=lambda p: (query.split()[0].lower() not in p.get("title","").lower(),p.get("title","")))
+                for p in ordered:
                   ii=p.get("imageinfo",[{}])[0]; meta=ii.get("extmetadata",{})
                   lic=html.unescape(meta.get("LicenseShortName",{}).get("value","")).strip()
                   if lic not in allowed: continue
                   if int(ii.get("width",0))<600 or int(ii.get("height",0))<600: continue
                   if not ii.get("url"): continue
-                  chosen=(p,ii,lic,meta); break
-                if chosen: break
-                last=f"no candidate with approved license and 600px+ for {query}"
-              except Exception as e: last=str(e)
-              time.sleep(8*(attempt+1))
-            if not chosen: raise RuntimeError(f"No se encontró imagen reutilizable para {display}: {last}")
-            p,ii,lic,meta=chosen
-            original=ii["url"]
-            parts=urlsplit(original)
-            clean_original=urlunsplit((parts.scheme,parts.netloc,parts.path,"",""))
-            response=None
-            for attempt in range(7):
-              try:
-                rr=session.get(clean_original,timeout=120)
-                if rr.status_code==429 or rr.status_code>=500:
-                  time.sleep(12*(attempt+1)); continue
-                rr.raise_for_status()
-                Image.open(BytesIO(rr.content)).verify()
-                response=rr; break
+                  candidates.append((p,ii,lic,meta))
+                if candidates: break
+                last=f"sin candidatos con licencia permitida y resolución suficiente para {query}"
               except Exception as e:
-                last=str(e); time.sleep(10*(attempt+1))
-            if response is None:
-              proxy="https://wsrv.nl/"
-              for proxy_attempt in range(5):
-                try:
-                  response=session.get(proxy,params={"url":clean_original,"output":"jpg"},timeout=120)
-                  response.raise_for_status()
-                  Image.open(BytesIO(response.content)).verify()
-                  break
-                except Exception as e:
-                  last=str(e)
-                  if proxy_attempt==4: raise RuntimeError(f"No se pudo descargar {display}: {last}")
-                  time.sleep(15*(proxy_attempt+1))
-            image=Image.open(BytesIO(response.content)).convert("RGB")
-            if min(image.size)<600: raise RuntimeError(f"Resolución baja para {display}: {image.size}")
+                last=str(e)
+              time.sleep(6*(attempt+1))
+            downloaded=None
+            for p,ii,lic,meta in candidates:
+              original=ii.get("url","")
+              parts=urlsplit(original)
+              clean_original=urlunsplit((parts.scheme,parts.netloc,parts.path,"","")) if original else ""
+              filetitle=p.get("title","").split(":",1)[-1]
+              redirect="https://commons.wikimedia.org/wiki/Special:Redirect/file/"+quote(filetitle,safe="/()")
+              urls=[]
+              for u in [ii.get("thumburl"),clean_original,redirect]:
+                if u and u not in urls: urls.append(u)
+              for u in urls:
+                for attempt in range(3):
+                  try:
+                    rr=session.get(u,timeout=90)
+                    if rr.status_code==404:
+                      last=f"404 {u}"
+                      break
+                    if rr.status_code==429 or rr.status_code>=500:
+                      last=f"HTTP {rr.status_code} {u}"
+                      time.sleep(8*(attempt+1)); continue
+                    rr.raise_for_status()
+                    raw=rr.content
+                    im=Image.open(BytesIO(raw)); im.verify()
+                    im=Image.open(BytesIO(raw))
+                    if min(im.size)<600:
+                      last=f"resolución insuficiente {im.size}"
+                      break
+                    downloaded=(raw,p,ii,lic,meta)
+                    break
+                  except Exception as e:
+                    last=str(e)
+                    if "404" in last: break
+                    time.sleep(4*(attempt+1))
+                if downloaded: break
+              if downloaded: break
+            if not downloaded:
+              missing.append(f"{display}: {last}")
+              print(f"MISSING {slug}: {last}",flush=True)
+              continue
+            raw,p,ii,lic,meta=downloaded
+            image=Image.open(BytesIO(raw)).convert("RGB")
             image.thumbnail((1600,1600),Image.Resampling.LANCZOS)
             target=out/f"{slug}.jpg"; image.save(target,"JPEG",quality=88,optimize=True,progressive=True)
             author=html.unescape(meta.get("Artist",{}).get("value","Autor no indicado"))
@@ -124,14 +141,19 @@ jobs:
             source="https://commons.wikimedia.org/wiki/"+quote(p["title"].replace(" ","_"),safe=":_()")
             credits += ["",f"## {display}",f"- Archivo: {p['title']}",f"- Autor: {author}",f"- Licencia: {lic}",f"- Fuente: {source}",f"- Copia local: public/assets/decor/{slug}.jpg"]
             print(f"OK {slug}: {image.width}x{image.height}; {lic}; {target.stat().st_size} bytes",flush=True)
-            time.sleep(4)
-          (out/"ATTRIBUTION.md").write_text("\n".join(credits)+"\n",encoding="utf-8")
+            time.sleep(3)
+          attr.write_text("\n".join(credits)+"\n",encoding="utf-8")
+          if missing:
+            print("FOTOGRAFÍAS PENDIENTES:", " | ".join(missing),flush=True)
+            sys.exit(1)
+          print("IMPORTACIÓN COMPLETA: las 29 fotografías restantes están guardadas localmente.",flush=True)
           PY
-      - name: Commit local image assets
+      - name: Commit local image assets, including partial progress
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add public/assets/decor/
           git diff --cached --quiet && exit 0
-          git commit -m "Import remaining local botanical decoration photos (testnet)"
+          git commit -m "Import local botanical decoration photos (testnet)"
           git push origin HEAD:mgr-testnet-integrated
