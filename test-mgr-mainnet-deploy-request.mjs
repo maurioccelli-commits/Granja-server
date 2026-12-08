@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { execFileSync } from "node:child_process";
+import { Address } from "@ton/core";
 import { buildMGRMainnetDeployRequest } from "./mgr-mainnet-deploy-request.js";
 
 const template = JSON.parse(fs.readFileSync(new URL("./config/mgr-mainnet-deploy-template.json", import.meta.url), "utf8"));
@@ -35,4 +37,12 @@ test("rechaza cambios de red, tesorería, destino, importe, metadata y payload",
 test("rechaza StateInit ausente o manipulado", () => {
   assert.throws(() => buildMGRMainnetDeployRequest({ ...template, stateInit: "" }, 1796769000), /StateInit/);
   assert.throws(() => buildMGRMainnetDeployRequest({ ...template, stateInit: "not-base64" }, 1796769000), /StateInit/);
+});
+
+test("la plantilla coincide con la solicitud regenerada desde los artefactos de contrato actuales", () => {
+  const generated = JSON.parse(execFileSync(process.execPath, ["scripts/prepare-mgr-mainnet.js"], { encoding: "utf8" }));
+  assert.equal(template.stateInit, generated.transaction.stateInit);
+  assert.equal(template.payload, generated.transaction.payload);
+  assert.equal(template.masterAddress, generated.masterAddress);
+  assert.equal(template.treasuryRaw, Address.parse(template.treasury).toRawString());
 });
