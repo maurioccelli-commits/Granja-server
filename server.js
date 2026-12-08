@@ -18,8 +18,9 @@ import { rehearseMgrMigration } from "./scripts/mgr-migration-dryrun.mjs";
 import {
   requireMgrNanoSchema, calculateMgrConversionNano, adjustPlayerMgrNano,
   adjustAllocatedMgrNano, addDailyConvertedMgrNano, appendMgrLedgerNano,
-  getPlayerMgrNano, insertMgrWithdrawalNano, getWithdrawalMgrNano,
+  getPlayerMgrNano, getAllocatedMgrNano, insertMgrWithdrawalNano, getWithdrawalMgrNano,
 } from "./mgr-accounting.js";
+import { ensureMgrReserveSchema, debitMgrReserveNano } from "./mgr-reserve-accounting.js";
 import { parseMgrUnits, formatMgrUnits } from "./mgr-amounts.js";
 import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEligibleSeedProvenance, assertSeedProvenance } from "./seed-provenance.js";
 
@@ -1916,12 +1917,31 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
           const dailyLimitUnits = parseMgrUnits(Number(CFG.mgrDailyLimit).toFixed(9));
           const maxSupplyUnits = parseMgrUnits(Number(CFG.mgrMaxSupply).toFixed(9));
           const dailyNext = addDailyConvertedMgrNano(db, id, day, mgrUnits, { limit: dailyLimitUnits });
+
+          // Before opening the 85/10/5 buckets, prove the legacy conversion baseline
+          // against both the exact allocated counter and the immutable convert ledger.
+          const legacyAllocated = getAllocatedMgrNano(db);
+          const conversionSumStmt = db.prepare("SELECT mgr_delta_nano FROM mgr_ledger WHERE kind='convert'");
+          conversionSumStmt.setReadBigInts(true);
+          const legacyConversionSum = conversionSumStmt.all().reduce((sum, row) => sum + row.mgr_delta_nano, 0n);
+          if (legacyConversionSum !== legacyAllocated) {
+            fail("La contabilidad histórica MGR no concilia; conversión pausada para proteger las reservas");
+          }
+          ensureMgrReserveSchema(db, { legacyEcosystemSpent: legacyAllocated });
+
+          const reference = `conv_${id}_${crypto.randomUUID()}`;
+          const created = now();
+          const reserveDebit = debitMgrReserveNano(db, {
+            bucket: "ecosystem", amount: mgrUnits, appId: "mini-granja",
+            playerId: id, kind: "crop_conversion", reference,
+            actor: null, reason: `Conversión de cosecha: ${qty} × ${cr.name}`, created,
+          });
+          if (reserveDebit.replayed) fail("La conversión ya fue procesada; no se acreditó dos veces");
           adjustAllocatedMgrNano(db, mgrUnits, { max: maxSupplyUnits });
           adjustPlayerMgrNano(db, id, mgrUnits);
-          const reference = `conv_${id}_${crypto.randomUUID()}`;
           appendMgrLedgerNano(db, {
             playerId: id, kind: "convert", delta: mgrUnits, seedsDelta: -qty,
-            reference, created: now(), detail: `${qty} × ${cr.name}`,
+            reference, created, detail: `${qty} × ${cr.name}`,
           });
           if (!takeEligibleSeeds(p, c, qty)) fail("Solo podés convertir semillas gratuitas elegibles; las compradas, administrativas o sin historial están excluidas");
           mgr = formatMgrUnits(mgrUnits);
