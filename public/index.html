@@ -2297,7 +2297,8 @@ function openDecorSlot(slot) {
 }
 function renderExtras() {
   const decorRow = $("decorRow");
-  if (decorRow) decorRow.innerHTML = "";
+  const landscapeDecorIds = new Set(["girasoles", "farol", "espantapajaros", "fuente", "cabana", "arcoiris"]);
+  if (decorRow) decorRow.innerHTML = (S.decor?.owned || []).filter(id => landscapeDecorIds.has(id)).map((id) => { const d = (S.decor?.defs || []).find((x) => x.id === id); return d ? `<span class="decor-item decor-${d.id}" title="${esc(d.name)}" aria-label="${esc(d.name)}">${d.icon}</span>` : ""; }).join("");
   const activeTheme = S.themes?.defs?.find((t) => t.id === S.themes.active);
   const sceneTheme = $("sceneTheme");
   if (sceneTheme) sceneTheme.textContent = activeTheme ? `${activeTheme.icon} ${activeTheme.name}` : "Pradera";
