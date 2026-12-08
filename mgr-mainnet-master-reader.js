@@ -1,4 +1,4 @@
-import { Address, Cell, beginCell } from "@ton/core";
+import { Address, Cell, beginCell, contractAddress } from "@ton/core";
 
 export const MGR_MAINNET_MASTER_CANDIDATE = "UQCUXalqACftfEjn4SFxFIKTezeYHJN6o_iqxJQuKU3K82IQ";
 export const MGR_MAINNET_MASTER_CODE_HASH = "28622ebb220d0d98e974f88f51b0b53c82cc88375ce09c892ad8bc235a566879";
@@ -105,12 +105,16 @@ export async function readMGRMainnetMaster({
   if (!walletAddressStack.length) throw new Error("get_wallet_address no devolvió la dirección de Tesorería");
   const treasuryJettonWallet = stackAddress(walletAddressStack[0], "Tesorería Jetton Wallet");
   if (!treasuryJettonWallet) throw new Error("get_wallet_address devolvió una dirección vacía");
+  const treasuryWalletData = beginCell().storeUint(0, 4).storeCoins(0n).storeAddress(treasury).storeAddress(master).endCell();
+  const expectedTreasuryJettonWallet = contractAddress(0, { code: walletCode, data: treasuryWalletData });
+  const expectedTreasuryJettonWalletText = canonical(expectedTreasuryJettonWallet);
   const treasuryJettonWalletText = canonical(treasuryJettonWallet);
+  const treasuryJettonWalletAddressMatches = treasuryJettonWalletText === expectedTreasuryJettonWalletText;
 
   const supplyValid = totalSupply === 0n || totalSupply === MGR_MAINNET_SUPPLY_NANO;
   const genesisStateValid = (totalSupply === 0n && !genesisDone && storedSupply === 0n) || (totalSupply === MGR_MAINNET_SUPPLY_NANO && genesisDone && storedSupply === MGR_MAINNET_SUPPLY_NANO);
   const mintabilityValid = mintable === 0n;
-  const coreChecks = masterCodeMatches && walletCodeMatches && getterWalletCodeMatches && treasuryMatches && metadataUriMatches && noNextAdmin && getterAdminIsNone && supplyValid && genesisStateValid && mintabilityValid;
+  const coreChecks = masterCodeMatches && walletCodeMatches && getterWalletCodeMatches && treasuryMatches && metadataUriMatches && noNextAdmin && getterAdminIsNone && supplyValid && genesisStateValid && mintabilityValid && treasuryJettonWalletAddressMatches;
 
   let treasuryWalletState = "not_checked";
   let treasuryJettonBalance = null;
@@ -152,7 +156,7 @@ export async function readMGRMainnetMaster({
     nextAdminIsNone: noNextAdmin, getterAdminIsNone,
     totalSupplyNano: totalSupply.toString(), totalSupplyMGR: (Number(totalSupply) / 1e9).toString(), mintable: mintable !== 0n, mintabilityValid,
     genesisDone, storedSupplyNano: storedSupply.toString(), supplyValid, genesisStateValid,
-    treasuryJettonWallet: treasuryJettonWalletText, treasuryWalletState, treasuryJettonBalanceNano: treasuryJettonBalance, treasuryWalletChecks,
+    treasuryJettonWallet: treasuryJettonWalletText, expectedTreasuryJettonWallet: expectedTreasuryJettonWalletText, treasuryJettonWalletAddressMatches, treasuryWalletState, treasuryJettonBalanceNano: treasuryJettonBalance, treasuryWalletChecks,
     phase: totalSupply === 0n ? "deployed_waiting_for_genesis" : totalSupply === MGR_MAINNET_SUPPLY_NANO ? "genesis_detected" : "unexpected_supply",
     verificationPassed: coreChecks && treasuryWalletChecks,
     note: "Solo lectura. Verifica el código master y wallet, la URI almacenada, autoridad de genesis, estado/suministro y Jetton Wallet de Tesorería. TON Center es un indexador; contrastar con otra fuente antes de una operación irreversible.",
