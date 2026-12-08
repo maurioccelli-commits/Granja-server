@@ -87,7 +87,65 @@ export function ensureMgrReserveSchema(db, { legacyEcosystemSpent } = {}) {
       throw new Error("El límite de la reserva MGR " + row.bucket + " no coincide con el suministro acordado");
     }
   }
+  ensureMgrEcosystemBudgetSchema(db);
   return true;
+}
+
+export function ensureMgrEcosystemBudgetSchema(db) {
+  const ecosystem = getMgrReserveAccount(db, "ecosystem");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS mgr_ecosystem_budgets(
+      budget TEXT PRIMARY KEY, cap_nano INTEGER NOT NULL, available_nano INTEGER NOT NULL,
+      spent_nano INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS mgr_ecosystem_budget_ledger(
+      id INTEGER PRIMARY KEY, budget TEXT NOT NULL REFERENCES mgr_ecosystem_budgets(budget),
+      amount_nano INTEGER NOT NULL CHECK(amount_nano > 0), reference TEXT NOT NULL UNIQUE,
+      kind TEXT NOT NULL, reason TEXT NOT NULL, created INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_mgr_eco_budget_ledger ON mgr_ecosystem_budget_ledger(budget,id);
+  `);
+  const count = Number(db.prepare("SELECT COUNT(*) AS n FROM mgr_ecosystem_budgets").get().n);
+  const ledgerCount = Number(db.prepare("SELECT COUNT(*) AS n FROM mgr_ecosystem_budget_ledger").get().n);
+  if (count === 0) {
+    if (ledgerCount !== 0) throw new Error("Hay asientos de subpresupuesto sin catálogo; inicialización cancelada");
+    const now = Math.floor(Date.now() / 1000);
+    const insert = db.prepare("INSERT INTO mgr_ecosystem_budgets(budget,cap_nano,available_nano,spent_nano,created) VALUES(?,?,?,?,?)");
+    for (const [budget, cap] of Object.entries(MGR_ECOSYSTEM_BUDGET_CAPS)) {
+      const spent = budget === "rewards" ? ecosystem.spent_nano : 0n;
+      if (spent > cap) throw new Error("Las conversiones históricas superan el presupuesto de recompensas");
+      insert.run(budget, cap, cap - spent, spent, now);
+      if (spent > 0n) {
+        db.prepare(`INSERT INTO mgr_ecosystem_budget_ledger(budget,amount_nano,reference,kind,reason,created)
+          VALUES(?,?,?,'opening_balance','Conversiones históricas imputadas a recompensas',?)`)
+          .run(budget, spent, "opening:ecosystem-rewards:v1", now);
+      }
+    }
+  } else if (count !== 3) throw new Error("El catálogo de subpresupuestos del ecosistema está incompleto");
+  const stmt = db.prepare("SELECT budget,cap_nano,available_nano,spent_nano FROM mgr_ecosystem_budgets ORDER BY budget");
+  stmt.setReadBigInts(true);
+  const rows = stmt.all();
+  if (rows.length !== 3) throw new Error("Faltan subpresupuestos del ecosistema");
+  let available = 0n, spent = 0n, caps = 0n;
+  for (const row of rows) {
+    const cap = MGR_ECOSYSTEM_BUDGET_CAPS[row.budget];
+    if (cap === undefined || row.cap_nano !== cap || row.available_nano < 0n ||
+        row.spent_nano < 0n || row.available_nano + row.spent_nano !== cap) {
+      throw new Error("El subpresupuesto " + row.budget + " no concilia");
+    }
+    available += row.available_nano; spent += row.spent_nano; caps += row.cap_nano;
+  }
+  if (caps !== MGR_RESERVE_CAPS.ecosystem || available !== ecosystem.available_nano ||
+      spent !== ecosystem.spent_nano) throw new Error("Los subpresupuestos no concilian con la reserva Ecosystem; operación bloqueada");
+  return true;
+}
+
+export function getMgrEcosystemBudgets(db) {
+  ensureMgrEcosystemBudgetSchema(db);
+  const stmt = db.prepare("SELECT budget,cap_nano,available_nano,spent_nano FROM mgr_ecosystem_budgets ORDER BY budget");
+  stmt.setReadBigInts(true);
+  return stmt.all().map(row => ({ budget: row.budget, capNano: row.cap_nano.toString(),
+    availableNano: row.available_nano.toString(), spentNano: row.spent_nano.toString() }));
 }
 
 export function getMgrReserveAccount(db, bucket) {
@@ -125,6 +183,15 @@ export function debitMgrReserveNano(db, {
     SET available_nano=available_nano-?, spent_nano=spent_nano+?
     WHERE bucket=? AND available_nano>=?`).run(amount, amount, bucket, amount).changes;
   if (changed !== 1) throw new RangeError("La reserva MGR " + bucket + " no tiene saldo suficiente");
+  const budget = bucket === "ecosystem" ? ECOSYSTEM_KIND_BUDGET[kind] : null;
+  if (budget) {
+    const budgetChanged = db.prepare(`UPDATE mgr_ecosystem_budgets
+      SET available_nano=available_nano-?, spent_nano=spent_nano+?
+      WHERE budget=? AND available_nano>=?`).run(amount, amount, budget, amount).changes;
+    if (budgetChanged !== 1) throw new RangeError("El subpresupuesto de recompensas del ecosistema no tiene saldo suficiente");
+    db.prepare(`INSERT INTO mgr_ecosystem_budget_ledger(budget,amount_nano,reference,kind,reason,created)
+      VALUES(?,?,?,?,?,?)`).run(budget, amount, "ecosystem:" + reference, kind, reason, created);
+  }
   db.prepare(`INSERT INTO mgr_reserve_ledger(bucket,app_id,player_id,kind,amount_nano,reference,actor,reason,created)
     VALUES(?,?,?,?,?,?,?,?,?)`).run(bucket, appId, playerId, kind, amount, reference, actor, reason, created);
   return { replayed: false, reference, bucket, amountNano: amount.toString() };
