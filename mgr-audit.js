@@ -6,6 +6,41 @@ const countRows = (db, name) => hasTable(db, name) ? Number(db.prepare('SELECT C
 const decimalUnits = (value) => parseMgrUnits(String(value ?? "0"), { signed: true });
 const MAX_EXACT_LEGACY_MGR = 4_503_599.627370495;
 
+const LEGACY_DETAIL_LIMIT = 250;
+function legacyPrecisionDetails(db) {
+  const specs = [
+    ["players", "mgr_balance", "id"],
+    ["mgr_ledger", "mgr_delta", "id"],
+    ["mgr_withdrawals", "amount", "id"],
+    ["mgr_daily_conversions", "amount", "rowid"],
+    ["mgr_meta", "value", "key"],
+  ];
+  const details = [];
+  let truncated = false;
+  for (const [table, column, identity] of specs) {
+    const where = table === "mgr_meta" ? " WHERE key='allocated_total'" : "";
+    const rows = db.prepare(`SELECT ${identity} AS recordId,
+      typeof("${column}") AS storageType,
+      CASE WHEN "${column}" IS NULL THEN NULL ELSE printf('%!.26g', "${column}") END AS storedValue,
+      CASE WHEN "${column}" IS NULL THEN NULL ELSE printf('%.9f', "${column}") END AS nineDecimalValue,
+      CASE WHEN "${column}" IS NULL THEN 0 WHEN "${column}" != CAST(printf('%.9f', "${column}") AS REAL) THEN 1 ELSE 0 END AS offNanoGrid
+      FROM "${table}"${where} ORDER BY ${identity} LIMIT ${LEGACY_DETAIL_LIMIT + 1}`).all();
+    if (rows.length > LEGACY_DETAIL_LIMIT) truncated = true;
+    for (const row of rows.slice(0, LEGACY_DETAIL_LIMIT)) {
+      const numeric = row.nineDecimalValue === null ? null : Number(row.nineDecimalValue);
+      details.push({
+        table, column, recordId: String(row.recordId),
+        storageType: row.storageType,
+        storedValue: row.storedValue,
+        nineDecimalValue: row.nineDecimalValue,
+        offNanoGrid: Number(row.offNanoGrid) === 1,
+        safeNanoPrecision: numeric !== null && Number.isFinite(numeric) && Math.abs(numeric) <= MAX_EXACT_LEGACY_MGR,
+      });
+    }
+  }
+  return { rows: details, truncated, limitPerTable: LEGACY_DETAIL_LIMIT };
+}
+
 function auditLegacyWithdrawalLedger(db) {
   const wc = new Set(db.prepare("PRAGMA table_info('mgr_withdrawals')").all().map(r => r.name));
   const lc = new Set(db.prepare("PRAGMA table_info('mgr_ledger')").all().map(r => r.name));
@@ -117,6 +152,9 @@ export function auditMgrDatabase(db) {
   }
   report.reconciliation.dailyConversionNano = dailyTotal.toString();
   if (report.reconciliation.dailyConversionMismatches) report.warnings.push("Las conversiones diarias no concilian con los asientos convert por jugador");
+
+  // Detalle de solo lectura: valor REAL almacenado y su representación cuantizada a 9 decimales.
+  report.legacyPrecisionDetails = legacyPrecisionDetails(db);
 
   // Señala individualmente los REAL que cambian al expresarlos con nueve decimales.
   const precisionColumns = [
