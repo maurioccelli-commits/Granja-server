@@ -1916,7 +1916,6 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
           }
           const dailyLimitUnits = parseMgrUnits(Number(CFG.mgrDailyLimit).toFixed(9));
           const maxSupplyUnits = parseMgrUnits(Number(CFG.mgrMaxSupply).toFixed(9));
-          const dailyNext = addDailyConvertedMgrNano(db, id, day, mgrUnits, { limit: dailyLimitUnits });
 
           // Before opening the 85/10/5 buckets, prove the legacy conversion baseline
           // against both the exact allocated counter and the immutable convert ledger.
@@ -1928,6 +1927,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
             fail("La contabilidad histórica MGR no concilia; conversión pausada para proteger las reservas");
           }
           ensureMgrReserveSchema(db, { legacyEcosystemSpent: legacyAllocated });
+          const dailyNext = addDailyConvertedMgrNano(db, id, day, mgrUnits, { limit: dailyLimitUnits });
 
           const reference = `conv_${id}_${crypto.randomUUID()}`;
           const created = now();
