@@ -75,7 +75,7 @@ const afterGenesis = await readMGRMainnetMaster({
   expectedMasterCodeHash: masterHash, expectedWalletCodeHash: walletHash,
 });
 assert.equal(afterGenesis.phase, "genesis_detected");
-assert.equal(afterGenesis.verificationPassed, true);
+assert.equal(afterGenesis.verificationPassed, true, JSON.stringify(afterGenesis, (_, v) => typeof v === "bigint" ? v.toString() : v));
 assert.equal(afterGenesis.treasuryJettonBalanceNano, MGR_MAINNET_SUPPLY_NANO.toString());
 
 for (const overrides of [
