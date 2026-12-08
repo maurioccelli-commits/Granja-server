@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { rehearseMgrMigration } from "./scripts/mgr-migration-dryrun.mjs";
+import { ensureMgrReserveSchema, auditMgrReserves } from "./mgr-reserve-accounting.js";
 
 function fixture({ mismatch = false } = {}) {
   const db = new DatabaseSync(":memory:");
@@ -120,6 +121,34 @@ function fixture({ mismatch = false } = {}) {
     assert.equal(db.prepare("PRAGMA user_version").get().user_version, 0);
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM pragma_table_info('players') WHERE name='mgr_balance_nano'").get().n, 0);
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name='mgr_meta_nano'").get().n, 0);
+  } finally { db.close(); }
+}
+
+
+{
+  const db = fixture();
+  try {
+    db.exec("BEGIN IMMEDIATE");
+    const migration = rehearseMgrMigration(db, { manageTransaction: false });
+    ensureMgrReserveSchema(db, { legacyEcosystemSpent: BigInt(migration.allocatedNano) });
+    assert.equal(auditMgrReserves(db).ok, true);
+    assert.equal(Number(db.prepare("PRAGMA user_version").get().user_version), 1);
+    db.exec("ROLLBACK");
+    assert.equal(Number(db.prepare("PRAGMA user_version").get().user_version), 0);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM pragma_table_info('players') WHERE name='mgr_balance_nano'").get().n, 0);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name='mgr_reserve_accounts'").get().n, 0);
+  } finally { db.close(); }
+}
+{
+  const db = fixture();
+  try {
+    db.exec("BEGIN IMMEDIATE");
+    const migration = rehearseMgrMigration(db, { manageTransaction: false });
+    ensureMgrReserveSchema(db, { legacyEcosystemSpent: BigInt(migration.allocatedNano) });
+    assert.equal(auditMgrReserves(db).ok, true);
+    db.exec("COMMIT");
+    assert.equal(Number(db.prepare("PRAGMA user_version").get().user_version), 1);
+    assert.equal(auditMgrReserves(db).summary.ecosystem.spentNano, migration.allocatedNano);
   } finally { db.close(); }
 }
 
