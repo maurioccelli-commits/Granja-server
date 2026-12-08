@@ -293,11 +293,15 @@ function tonTreasuryMatches(address){return tonRawAddress(address)===TON_TREASUR
 function tonStatus(message,isBad=false){const el=$("ton-deploy-status");if(el){el.textContent=message;el.className=isBad?"bad":"mut"}}
 function tonRecordDiagnostic(type,detail={}){
  const safe={type,at:new Date().toISOString()};
- for(const key of ["status","closeReason","traceId","attemptTraceId","wallet","walletName","walletAppName","error","code","message","responseId","dispatched"]){
+ for(const key of ["status","closeReason","traceId","attemptTraceId","wallet","walletName","walletAppName","error","code","message","responseId","dispatched","reason","origin","platform","appName","appVersion","maxProtocolVersion"]){
   const value=detail?.[key];
-  if(["string","number","boolean"].includes(typeof value))safe[key]=value;
+  if(["string","number","boolean"].includes(typeof value))safe[key]=String(value).slice(0,500);
  }
- tonDiagnosticEvents.push(safe);if(tonDiagnosticEvents.length>20)tonDiagnosticEvents.shift();
+ if(detail?.state&&typeof detail.state==="string")safe.state=detail.state;
+ if(detail?.wallet&&typeof detail.wallet==="object"){
+  safe.wallet={name:detail.wallet.name||detail.wallet.appName||null,aboutUrl:detail.wallet.aboutUrl||null};
+ }
+ tonDiagnosticEvents.push(safe);if(tonDiagnosticEvents.length>30)tonDiagnosticEvents.shift();
  const panel=$("ton-event-diagnostics");if(panel)panel.textContent=JSON.stringify(tonDiagnosticEvents,null,2);
  console.info("MGR TON Connect event",JSON.stringify(safe));
 }
@@ -307,9 +311,14 @@ function tonInstallDiagnostics(){
  if(typeof tonUI.onModalStateChange==="function"){
   tonUI.onModalStateChange(state=>tonRecordDiagnostic("modal-state",state||{}));
  }
- for(const name of ["transaction-sent-for-signature","transaction-signed","transaction-signing-failed","wallet-modal-opened","selected-wallet"]){
+ for(const name of ["transaction-sent-for-signature","transaction-signed","transaction-signing-failed","wallet-modal-opened","selected-wallet","connection-started","connection-completed","connection-error"]){
   window.addEventListener("ton-connect-ui-"+name,event=>tonRecordDiagnostic(name,event?.detail||{}));
  }
+ window.addEventListener("error",event=>tonRecordDiagnostic("window-error",{message:event?.message||"unknown",origin:event?.filename||null}));
+ window.addEventListener("unhandledrejection",event=>{
+  const reason=event?.reason;
+  tonRecordDiagnostic("unhandled-rejection",{message:reason?.message||String(reason||"unknown"),code:reason?.code??null});
+ });
  tonRecordDiagnostic("diagnostics-installed",{});
 }
 async function conectarMGR(){
