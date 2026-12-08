@@ -22,13 +22,13 @@ test("Mainnet deploy signing is isolated, explicit-confirmed, fresh, and followe
   const deploy = mainnetUi.slice(deployStart, deployEnd);
   assert.ok(deploy.includes("confirm("));
   assert.ok(deploy.includes('await api("mgr/mainnet-deploy-request")'));
-  assert.ok(deploy.includes("await tonMainnetUI.sendTransaction"));
+  assert.ok(deploy.includes("await tonUI.sendTransaction"));
   assert.ok(deploy.includes('network:"-239"'));
   assert.ok(deploy.includes("NO incluye Genesis"));
   assert.ok(mainnetUi.includes('api("mgr/mainnet-master/read-only")'));
   assert.ok(mainnetUi.includes("BOC no se considerará confirmación on-chain"));
-  assert.ok(html.includes("let tonConnectMode=\"testnet\""));
-  assert.equal((html.match(/new TON_CONNECT_UI\\.TonConnectUI/g)||[]).length,1,"Debe existir una sola instancia TonConnectUI");
+  assert.ok(html.includes('tonConnectMode="testnet"'));
+  assert.equal((html.match(/new TON_CONNECT_UI\.TonConnectUI/g)||[]).length,1,"Debe existir una sola instancia TonConnectUI");
   assert.ok(html.includes('async function prepararTonConnect(mode)'));
   assert.ok(html.includes('await tonUI.disconnect()'));
   assert.ok(!html.slice(html.indexOf('function go(p)'), html.indexOf('function mgrNanoDisplay')).includes('initTonConnect();'));
