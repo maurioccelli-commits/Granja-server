@@ -7,17 +7,25 @@ Status: addresses supplied by the owner for planned Mainnet use. Registry only; 
 
 | Function | Wallet label | Public address | Intended accounting allocation |
 | --- | --- | --- | --- |
-| Central treasury | MGR - TESORERÍA - MAINNET | UQDRSQTh9OLy0luFaZUZ4YOWBXHvolZ2NVrSOyOG5kpIQxZ1 | Central treasury / operational coordination; no additional MGR allocation |
-| Liquidity | MGR - LIQUIDEZ - MAINNET | UQAISuyxSZU8sTWoy1Rjc9CtgiamivxmUL1TCu7Hyj3KklIy | Ecosystem liquidity sub-budget: up to 170,000,000 MGR |
-| Prizes | MGR - PREMIOS - MAINNET | UQDz8y0hFoA1ONzgzjdyBdjc9imgJI1yr7_NyUP5t_Gfrct- | Promotions and prizes: up to 100,000,000 MGR |
-| Creator | MGR - CREADOR - MAINNET | UQDvqwtp4Z7Ok2aIRU5HdLUWLqQQN3NmezfR1CW7wl1oEp4a | Creator reserve: up to 50,000,000 MGR |
-| Development | MGR - DESARROLLO - MAINNET | UQAbYvzuEf8eKjJmnepVgpG54vhIZD6MT07ARryPyAcpRSYg | Ecosystem development/growth sub-budget: up to 85,000,000 MGR |
+| Treasury, rewards and conversions | MGR - TESORERÍA - MAINNET | UQDRSQTh9OLy0luFaZUZ4YOWBXHvolZ2NVrSOyOG5kpIQxZ1 | Manages the 595,000,000 MGR ecosystem rewards/conversions allocation, including funding player conversion and withdrawal obligations. |
+| Liquidity | MGR - LIQUIDEZ - MAINNET | UQAISuyxSZU8sTWoy1Rjc9CtgiamivxmUL1TCu7Hyj3KklIy | Exclusively manages up to 170,000,000 MGR assigned to liquidity and related actual TON/pool operations. |
+| Prizes | MGR - PREMIOS - MAINNET | UQDz8y0hFoA1ONzgzjdyBdjc9imgJI1yr7_NyUP5t_Gfrct- | Exclusively manages up to 100,000,000 MGR for promotions, prizes, events and rewards. |
+| Creator | MGR - CREADOR - MAINNET | UQDvqwtp4Z7Ok2aIRU5HdLUWLqQQN3NmezfR1CW7wl1oEp4a | Exclusively manages the creator's 50,000,000 MGR reserve, under the creator's own disposition. |
+| Development | MGR - DESARROLLO - MAINNET | UQAbYvzuEf8eKjJmnepVgpG54vhIZD6MT07ARryPyAcpRSYg | Exclusively manages up to 85,000,000 MGR for ecosystem development and growth. |
 
-## Important accounting distinction
+## Accounting and wallet boundaries
 
-The ecosystem's 595,000,000 MGR rewards/conversions sub-budget remains a separate internal allocation. This registry does not assign it to a new wallet yet; the receiving/operating wallet and any player-liability model must be decided before Mainnet distribution.
+The 595,000,000 MGR rewards/conversions sub-budget is administered by the Treasury wallet. The other four wallets have the separate functions shown above; their balances must not be silently borrowed, pooled, or reassigned to rewards/conversions.
 
-The five addresses above are public addresses provided by the owner. Before any funds are sent, independently verify in the wallet app that each address is on TON Mainnet and corresponds to the intended wallet label. Do not rely on labels alone; compare the full address character by character.
+The overall fixed-supply accounting remains:
+- Ecosystem: 850,000,000 MGR, internally divided into rewards/conversions 595,000,000; liquidity 170,000,000; development/growth 85,000,000.
+- Promotions/prizes: 100,000,000 MGR.
+- Creator reserve: 50,000,000 MGR.
+- Total: 1,000,000,000 MGR.
+
+These are allocation ceilings, not proof that the balances have already been transferred to these wallets. The wallet registry must reconcile to the on-chain token supply and actual balances before Mainnet operations begin.
+
+The five addresses above are public addresses provided by the owner. Before any funds are sent, independently verify in the wallet app that each address is on TON Mainnet and corresponds to the intended wallet label. Compare the full address character by character.
 
 ## Safety and rollout
 
