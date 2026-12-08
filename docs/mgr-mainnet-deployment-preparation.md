@@ -76,3 +76,11 @@ Do not sign or broadcast the deployment request until all of the following are i
 - No seed phrase, private key, signing credential, or API secret belongs in this repository or application.
 - Testnet master and balances remain separate and unchanged.
 - No Mainnet contract address is claimed until the deployment is actually confirmed on-chain.
+
+## Treasury funding snapshot (owner-reported, 2026-12-08 18:59)
+
+The owner supplied a successful TON Center API v2 read-only response reporting the registered Mainnet Treasury as active with 1.000012491 native TON (displayed as GRAM in the owner's wallet) and a non-zero last-transaction logical time. The four separately assigned wallets remained active at 0.000049 native TON each in that same response. This is an owner-provided observation, not an independent query performed by this repository or assistant. It confirms the reported funding snapshot only; it does not deploy the master or authorize signing.
+
+## Wallet-connect integration boundary
+
+The existing administrative TonConnect deployment flow is explicitly pinned to TON Testnet (network `-3`) and its Testnet Treasury. It must not be reused or relabeled for Mainnet. A separate Mainnet flow must independently validate network `-239`, the exact Mainnet Treasury sender, the candidate master destination, the single deploy message, and a fresh `validUntil` before enabling a signature. Until that separate flow is implemented and tested, the offline script output is preparation only and there is no in-app Mainnet signing path.
