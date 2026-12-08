@@ -39,7 +39,7 @@ const notDeployed = await readMGRMainnetMaster({ fetchImpl: fakeFetchFor({ state
 assert.equal(notDeployed.deployed, false);
 assert.equal(notDeployed.state, "uninitialized");
 
-const beforeGenesis = await readMGRMainnetMaster({ fetchImpl: fakeFetchFor() });
+const beforeGenesis = await readMGRMainnetMaster({ fetchImpl: fakeFetchFor(), expectedCodeHash: hash });
 assert.equal(beforeGenesis.deployed, true);
 assert.equal(beforeGenesis.codeHash, hash);
 assert.equal(beforeGenesis.phase, "deployed_waiting_for_genesis");
