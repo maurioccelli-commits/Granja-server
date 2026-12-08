@@ -1,6 +1,6 @@
 # MGR Mainnet read-only wallet verification plan
 
-Status: design only. No Mainnet wallet has been queried successfully in this work session; no runtime integration is enabled.
+Status: implemented in the `mgr-testnet-integrated` branch; not yet deployed. No Mainnet wallet has been queried by the application in this work session, so no live balance or account status is being asserted.
 
 ## Approved data source
 
@@ -26,6 +26,18 @@ For each of the five registry entries:
 5. Independently confirm the wallet label-to-address mapping in Gram Wallet. Chain data cannot reveal the user's private wallet label.
 6. Keep the result as **on-chain pending** if the provider fails, returns no account, or data cannot be reconciled. Do not interpret provider errors as zero balance.
 7. Store no API keys, wallet secrets, seed phrases, or private keys in the repository or application.
+
+## Current implementation in the Testnet branch
+
+- Module: `mgr-mainnet-wallet-reader.js`; it holds the five-address allowlist and performs one batched GET request to the fixed Mainnet `/accountStates` endpoint.
+- Admin route: `GET /admin/mgr/mainnet-wallets/read-only`; it is behind the existing admin-secret check and additionally refuses requests unless the runtime is the `Granja-MGR-Testnet` service with the application's configured network still set to Testnet.
+- The endpoint does not accept caller-supplied addresses or URLs. It sends no POST requests and exposes no signing or transfer capability.
+- The optional `TONCENTER_API_KEY` is read only from the Testnet service environment; it is not committed. Anonymous calls may be rate-limited.
+- The admin panel requires a deliberate button press to query. A provider error is shown as unavailable; an address omitted from the indexer's response has null balances, never a fabricated zero.
+- The displayed TON balance is native TON only. MGR Jetton balances are not queried because the MGR Mainnet master has not been deployed.
+- The UI explicitly identifies TON Center as an indexer without cryptographic proof and reminds the owner to verify the wallet labels in Gram Wallet.
+- A focused automated test, `test-mgr-mainnet-wallet-reader.mjs`, was added to the npm test sequence. It covers the fixed Mainnet host, GET-only request, five-address allowlist, exact nanotons conversion, missing-account handling, and provider/malformed-response failures. The test has been added but has not yet been executed in this session.
+- The change is committed to the Testnet branch only. No Railway deployment was triggered, and Production was not changed.
 
 ## MGR token verification (future)
 
