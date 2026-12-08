@@ -490,10 +490,37 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 .farm-feature-cards .weather-card .wx-open{position:absolute;right:7px;bottom:3px;font-size:7px;line-height:1}
 
 
-/* Adaptación fiel del paisaje y las parcelas de Testnet; el carrusel y sus acciones se conservan. */
 .farm-scene{position:relative;isolation:isolate;overflow:hidden;border:2px solid #ffffff35;border-radius:20px;padding:9px;margin:8px 0 10px;background:linear-gradient(145deg,#397c3b 0%,#24542d 48%,#173c24 100%);box-shadow:0 8px 22px #0005}
 .farm-scene:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 15% 12%,#b9e88c55,transparent 35%),radial-gradient(ellipse at 90% 80%,#9bcf6b33,transparent 38%),repeating-linear-gradient(135deg,#ffffff08 0 2px,transparent 2px 17px)}
 .scene-sky{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 9px;padding:5px 7px;border-radius:11px;background:#102d1dcc;border:1px solid #ffffff24;font-size:11px;font-weight:800;letter-spacing:.3px;text-transform:uppercase}.scene-theme{color:#ffe89a}
+.farm-scene .grid{position:relative;z-index:1;gap:9px}.farm-scene .plot{box-shadow:inset 0 2px 5px #ffffff18,0 4px 8px #0004;border-color:#263b24}.farm-scene .decor{position:relative;z-index:1;min-height:0;margin:11px -2px 1px;padding:8px 4px 2px;border-top:1px dashed #ffffff55;gap:7px 15px}.farm-scene .decor:empty{display:none}
+.farm-help{margin:7px 2px;color:var(--muted);font-size:11px}.farm-help summary{cursor:pointer;padding:5px 2px;font-weight:700}.farm-help p{margin:3px 2px 7px;line-height:1.4}.farm-notifications{margin:8px 0 3px}.farm-notifications>.btn{padding:7px 10px;font-size:12px}.farm-notifications .farm-help{margin-top:2px}
+body[data-theme=pradera] .farm-scene{background:linear-gradient(145deg,#4b9144,#285c32 52%,#173b24)}
+body[data-theme=otono] .farm-scene{background:linear-gradient(145deg,#c87936,#8c4b25 48%,#542b1b);border-color:#f4b36b88}body[data-theme=otono] .farm-scene:before{background:radial-gradient(ellipse at 15% 10%,#ffe0a477,transparent 35%),repeating-linear-gradient(125deg,#ffd08a16 0 3px,transparent 3px 16px)}body[data-theme=otono] .farm-scene .plot{background:linear-gradient(#9a603b,#57331f);border-color:#d08b4f}
+body[data-theme=atardecer] .farm-scene{background:linear-gradient(160deg,#f09a61,#9b4c58 48%,#49305d);border-color:#ffcf9c99}body[data-theme=atardecer] .farm-scene:before{background:radial-gradient(ellipse at 50% 0%,#ffe2a899,transparent 42%),linear-gradient(180deg,#efb16a22,transparent)}body[data-theme=atardecer] .farm-scene .plot{background:linear-gradient(#98604e,#4c3442);border-color:#d28c76}
+body[data-theme=noche] .farm-scene{background:radial-gradient(2px 2px at 15% 20%,#fff 0 1px,transparent 2px),radial-gradient(2px 2px at 78% 33%,#fff 0 1px,transparent 2px),linear-gradient(155deg,#273b78,#101b42 55%,#080e24);border-color:#849bdf99}body[data-theme=noche] .farm-scene:before{background:radial-gradient(ellipse at 75% 0%,#aabfff55,transparent 38%),linear-gradient(180deg,#5367a522,transparent)}body[data-theme=noche] .farm-scene .plot{background:linear-gradient(#41466e,#202744);border-color:#6577b0}
+body[data-theme=nieve] .farm-scene{background:linear-gradient(155deg,#d6edf5,#91b7ca 48%,#547b91);border-color:#e7f8ff}body[data-theme=nieve] .farm-scene:before{background:radial-gradient(ellipse at 12% 12%,#fff 0 2px,transparent 3px),radial-gradient(ellipse at 85% 35%,#fff9 0 2px,transparent 3px),repeating-linear-gradient(135deg,#fff5 0 2px,transparent 2px 18px)}body[data-theme=nieve] .farm-scene .plot{background:linear-gradient(#9ebdca,#617f91);border-color:#e4f4f8;color:#102d3a}body[data-theme=nieve] .farm-scene .plot .tm{color:#f4fcff}body[data-theme=nieve] .farm-scene .scene-theme{color:#fff}
+body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{color:#fff0cf}body[data-theme=noche] .scene-theme{color:#dce5ff}
+@media(max-width:380px){.farm-scene{padding:7px}.farm-scene .grid{gap:7px}.farm-scene .plot{padding:8px 5px;min-height:142px}}
+
+.decor-layer{position:absolute;z-index:0;inset:34px 8px auto;height:92px;pointer-events:none}
+.decor-layer:empty{display:none}
+.decor-layer .decor-item{position:absolute;display:grid;place-items:center;font-size:clamp(27px,9vw,42px);line-height:1;filter:drop-shadow(0 4px 3px #0008);transform-origin:50% 100%;animation:decorFloat 4.8s ease-in-out infinite}
+.decor-layer .decor-item:nth-child(2n){animation-delay:-1.6s}
+.decor-layer .decor-item:nth-child(3n){animation-delay:-2.8s}
+.decor-layer .decor-girasoles{left:2%;bottom:2px}
+.decor-layer .decor-farol{right:3%;top:3px}
+.decor-layer .decor-espantapajaros{left:42%;top:0}
+.decor-layer .decor-fuente{right:22%;bottom:0}
+.decor-layer .decor-cabana{left:12%;top:-4px}
+.decor-layer .decor-arcoiris{right:4%;top:-8px;font-size:44px}
+@keyframes decorFloat{0%,100%{translate:0 0}50%{translate:0 -4px}}
+.farm-scene .grid{position:relative;z-index:1;margin-top:68px}
+.farm-scene .decor-layer:empty+.grid{margin-top:0}
+@media(max-width:380px){.decor-layer{height:76px}.farm-scene .grid{margin-top:58px}}
+
+
+/* El carrusel de Producción se conserva dentro del paisaje de Testnet. */
 .farm-scene .farm-modules-head,.farm-scene .farm-modules-viewport{position:relative;z-index:1}
 .farm-scene .farm-modules-head{margin-top:0}
 .farm-module>.grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:auto;gap:9px;align-content:start;align-items:stretch;height:auto;min-height:0;padding:0;border-radius:0;background:none;box-shadow:none}
@@ -506,14 +533,8 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 .farm-module>.grid>.plot .minis{display:flex;flex-direction:column;gap:5px;width:100%}
 .farm-module>.grid>.plot .mini{font-size:11.5px;line-height:1.2;padding:6px}
 .farm-scene .farm-module>.grid{margin-top:68px}
-.farm-scene .decor-layer:empty+.farm-modules-head{margin-top:0}
-@media(max-width:380px){.farm-scene{padding:7px}.farm-module>.grid{gap:7px}.farm-module>.grid>.plot{padding:8px 5px;min-height:142px}.decor-layer{height:76px}.farm-scene .farm-module>.grid{margin-top:58px}}
-.decor-layer{position:absolute;z-index:0;inset:34px 8px auto;height:92px;pointer-events:none}
-.decor-layer:empty{display:none}
-.decor-layer .decor-item{position:absolute;display:grid;place-items:center;font-size:clamp(27px,9vw,42px);line-height:1;filter:drop-shadow(0 4px 3px #0008);transform-origin:50% 100%;animation:decorFloat 4.8s ease-in-out infinite}
-.decor-layer .decor-item:nth-child(2n){animation-delay:-1.6s}.decor-layer .decor-item:nth-child(3n){animation-delay:-2.8s}
-.decor-layer .decor-girasoles{left:2%;bottom:2px}.decor-layer .decor-farol{right:3%;top:3px}.decor-layer .decor-espantapajaros{left:42%;top:0}.decor-layer .decor-fuente{right:22%;bottom:0}.decor-layer .decor-cabana{left:12%;top:-4px}.decor-layer .decor-arcoiris{right:4%;top:-8px;font-size:44px}
-@keyframes decorFloat{0%,100%{translate:0 0}50%{translate:0 -4px}}
+#decorRow:empty~.farm-modules-viewport .farm-module>.grid{margin-top:0}
+@media(max-width:380px){.farm-scene{padding:7px}.farm-module>.grid{gap:7px}.farm-module>.grid>.plot{padding:8px 5px;min-height:142px}.decor-layer{height:76px}.farm-scene .farm-module>.grid{margin-top:58px}#decorRow:empty~.farm-modules-viewport .farm-module>.grid{margin-top:0}}
 </style>
 </head>
 <body class="v-farm">
