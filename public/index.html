@@ -470,6 +470,10 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 @media(max-width:390px){.farm-module>.grid{gap:8px 5px;padding:10px 5px}.farm-module>.grid>.plot{width:100%;padding:8px 3px}.farm-module>.grid>.plot .mini{font-size:8px}.farm-module>.grid>.plot .mini.pay{font-size:7px}}
 
 .farm-module>.grid>.plot.plot-card{cursor:pointer}
+.farm-module>.grid>.plot.plot-locked{cursor:not-allowed;background:linear-gradient(155deg,#536746,#344b31);border:2px dashed #a9bd83;box-shadow:inset 0 2px 8px #172b1b88;color:#e2edcf;opacity:.88}
+.farm-module>.grid>.plot.plot-locked .em{font-size:34px;min-height:42px;filter:grayscale(.25)}
+.farm-module>.grid>.plot.plot-locked .nm{color:#f0f5df}
+.farm-module>.grid>.plot.plot-locked .plot-state{font-size:10px;line-height:1.25;color:#d0dfbd;max-width:100%}
 
 /* Tarjetas superiores compactas: aproximadamente la mitad de la altura anterior */
 .farm-feature-cards{gap:7px;margin:5px 0 8px}
@@ -1791,7 +1795,8 @@ function renderFarm() {
   const nd = S.plots.filter((_, i) => plotDead(i, now)).length; $("bDeadAll").hidden = !nd; $("bDeadAll").textContent = `🗑️ Tirar las ${nd} planta${nd === 1 ? "" : "s"} seca${nd === 1 ? "" : "s"}`;
   const ns = nSick(now); $("bCureAll").hidden = !ns; $("bCureAll").textContent = `💊 Curar todo lo enfermo (${ns})`;
   const track = $("farmModulesTrack");
-  const totalModules = Math.max(1, Math.ceil(S.plots.length / 5));
+  const maxPlots = Math.max(S.plots.length, Number(S.rules.maxPlots) || 25);
+  const totalModules = Math.max(1, Math.ceil(maxPlots / 5));
   farmModuleIndex = Math.min(farmModuleIndex, totalModules - 1);
   track.innerHTML = "";
   for (let module = 0; module < totalModules; module++) {
@@ -1837,6 +1842,17 @@ function renderFarm() {
     const moduleGrid = track.children[Math.floor(i / 5)]?.querySelector(".grid");
     if (moduleGrid) placeProductivePlot(moduleGrid, d, i);
   });
+  // Las parcelas aún no compradas se muestran como espacios bloqueados.
+  // No se agregan a S.plots ni reciben acciones: comprar sigue siendo la única forma de habilitarlas.
+  for (let i = S.plots.length; i < maxPlots; i++) {
+    const d = document.createElement("div");
+    d.className = "plot plot-locked";
+    d.setAttribute("aria-disabled", "true");
+    d.setAttribute("aria-label", `Parcela ${i + 1} bloqueada. Comprá parcelas para desbloquearla.`);
+    d.innerHTML = `<div class="em">🔒</div><div class="nm">Parcela ${i + 1}</div><div class="plot-state">Bloqueada · comprá parcelas para desbloquear</div>`;
+    const moduleGrid = track.children[Math.floor(i / 5)]?.querySelector(".grid");
+    if (moduleGrid) placeProductivePlot(moduleGrid, d, i);
+  }
   [...track.children].forEach((slide, moduleIndex) => renderModuleDecorations(slide.querySelector(".grid"), moduleIndex));
   updateFarmModuleCarousel(false);
 }
