@@ -474,6 +474,23 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 .farm-module>.grid>.plot.grow[data-stage="2"] .em svg.art{width:62px;height:62px;transition:width .65s ease,height .65s ease}
 .farm-module>.grid>.plot.grow[data-stage="3"] .em svg.art{width:82px;height:82px;transition:width .65s ease,height .65s ease}
 .farm-module>.grid>.plot.plot-card{cursor:pointer}
+
+/* Tarjetas superiores compactas: aproximadamente la mitad de la altura anterior */
+.farm-feature-cards{gap:7px;margin:5px 0 8px}
+.farm-feature-cards .level-card,.farm-feature-cards .weather-card{height:64px;min-height:64px;padding:6px 8px;border-radius:12px;box-shadow:0 2px 7px #0003}
+.farm-feature-cards .level-card{font-size:9px;line-height:1.15}
+.farm-feature-cards .level-card>div:first-child{align-items:center!important;flex-wrap:nowrap;gap:4px!important}
+.farm-feature-cards .level-card>div:first-child b{font-size:10px;line-height:1.15;text-align:left}
+.farm-feature-cards .level-card>div:first-child span{font-size:9px!important;white-space:nowrap}
+.farm-feature-cards .level-card>div:nth-child(2){margin:4px 0 0!important;height:4px!important}
+.farm-feature-cards .weather-card{flex-direction:row;align-items:center;gap:6px;padding:6px 7px}
+.farm-feature-cards .weather-card>b{font-size:22px;flex:0 0 auto}
+.farm-feature-cards .weather-card>span:not(.nx){min-width:0;flex:1}
+.farm-feature-cards .weather-card strong{display:block;font-size:10px;line-height:1.1}
+.farm-feature-cards .weather-card small{font-size:8px;line-height:1.15;display:block;max-height:18px;overflow:hidden}
+.farm-feature-cards .weather-card .nx{font-size:8px;line-height:1.1;margin-left:0;max-width:58px}
+.farm-feature-cards .weather-card .wx-open{position:absolute;right:7px;bottom:3px;font-size:7px;line-height:1}
+
 </style>
 </head>
 <body class="v-farm">
