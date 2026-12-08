@@ -294,7 +294,7 @@ function tonStatus(message,isBad=false){const el=$("ton-deploy-status");if(el){e
 function tonRecordDiagnostic(type,detail={}){
  const safe={type,at:new Date().toISOString()};
  if(detail&&typeof detail==="object")safe.detailKeys=Object.keys(detail).slice(0,24);
- for(const key of ["status","closeReason","traceId","attemptTraceId","walletName","walletAppName","error","code","message","responseId","dispatched","reason","origin","platform","appName","appVersion","maxProtocolVersion"]){
+ for(const key of ["status","closeReason","traceId","trace_id","attemptTraceId","walletName","walletAppName","error","code","error_code","message","error_message","responseId","dispatched","reason","origin","platform","appName","appVersion","maxProtocolVersion","type"]){
   const value=detail?.[key];
   if(["string","number","boolean"].includes(typeof value))safe[key]=String(value).slice(0,500);
  }
