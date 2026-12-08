@@ -1,4 +1,5 @@
 import { SQLITE_INT64_MAX, SQLITE_INT64_MIN, formatMgrUnits } from "./mgr-amounts.js";
+import { auditMgrReserves } from "./mgr-reserve-accounting.js";
 
 const hasTable = (db, name) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name);
 const countRows = (db, name) => Number(db.prepare('SELECT COUNT(*) AS n FROM "' + name + '"').get().n);
@@ -123,6 +124,16 @@ export function auditNanoMgrDatabase(db, report) {
   report.reconciliation.dailyConversionNano = dailyTotal.toString();
   report.reconciliation.allocatedNano = allocated.toString();
   report.reconciliation.allocationMatches = conversionTotal === allocated;
+  const hasReserveAccounts = hasTable(db, "mgr_reserve_accounts");
+  const hasReserveLedger = hasTable(db, "mgr_reserve_ledger");
+  if (hasReserveAccounts !== hasReserveLedger) {
+    report.warnings.push("El esquema de reservas MGR está incompleto");
+  } else if (hasReserveAccounts && hasReserveLedger) {
+    report.reserveAudit = auditMgrReserves(db);
+    if (!report.reserveAudit.ok) report.warnings.push("Las reservas MGR 85/10/5 no concilian");
+  } else {
+    report.reserveAudit = null; // Todavía no se inicializaron; la auditoría no crea ni migra tablas.
+  }
   if (report.reconciliation.balanceMismatches) report.warnings.push("Hay saldos de jugadores que no concilian con su libro contable");
   if (report.reconciliation.dailyConversionMismatches) report.warnings.push("Las conversiones diarias no concilian con los asientos convert por jugador");
   if (!report.reconciliation.allocationMatches) report.warnings.push("Las conversiones no concilian con allocated_total");
