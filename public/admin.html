@@ -470,7 +470,7 @@ async function verificarSolicitudMGRMainnet(){
    messageCount:request.transaction.messages.length,genesisIncluded:false,
    validUntil:new Date(request.transaction.validUntil*1000).toISOString()
   },null,2);
-  mgrMainnetStatus("Solicitud validada. Vista previa solamente: la firma y el envío están bloqueados hasta autorización expresa.");
+  mgrMainnetStatus("Solicitud validada. Ya podés iniciar el despliegue del Master; se pedirá una segunda confirmación y Gram Wallet exigirá tu aprobación. Genesis no está incluido.");
  }catch(e){tonMainnetRequest=null;mgrMainnetStatus("Validación detenida: "+e.message,true)}
  finally{tonMainnetConnecting=false;const valid=tonRawAddress(tonMainnetWallet?.account?.address)==="0:d14904e1f4e2f2d25b85699519e183960571efa25676355ad23b2386e64a4843"&&String(tonMainnetWallet?.account?.chain)==="-239";if(button)button.disabled=!valid;if($("mgr-mainnet-deploy"))$("mgr-mainnet-deploy").disabled=!tonMainnetRequest||tonMainnetSending||!valid}
 }
