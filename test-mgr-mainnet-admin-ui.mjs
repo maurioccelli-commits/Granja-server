@@ -4,9 +4,9 @@ import fs from "node:fs";
 
 const html = fs.readFileSync("public/admin.html", "utf8");
 const server = fs.readFileSync("server.js", "utf8");
-const uiStart = html.indexOf("function initTonConnectMainnet()");
+const uiStart = html.indexOf("async function conectarMGRMainnet()");
 const uiEnd = html.indexOf("async function auditarMGR()", uiStart);
-assert.ok(uiStart >= 0 && uiEnd > uiStart, "Debe existir el flujo aislado de preview Mainnet");
+assert.ok(uiStart >= 0 && uiEnd > uiStart, "Debe existir el flujo Mainnet sobre el TonConnect compartido");
 const mainnetUi = html.slice(uiStart, uiEnd);
 
 test("Mainnet deploy signing is isolated, explicit-confirmed, fresh, and followed by read-only verification", () => {
@@ -27,7 +27,12 @@ test("Mainnet deploy signing is isolated, explicit-confirmed, fresh, and followe
   assert.ok(deploy.includes("NO incluye Genesis"));
   assert.ok(mainnetUi.includes('api("mgr/mainnet-master/read-only")'));
   assert.ok(mainnetUi.includes("BOC no se considerará confirmación on-chain"));
-  assert.ok(!deploy.includes("tonUI.sendTransaction"));
+  assert.ok(html.includes("let tonConnectMode=\"testnet\""));
+  assert.equal((html.match(/new TON_CONNECT_UI\\.TonConnectUI/g)||[]).length,1,"Debe existir una sola instancia TonConnectUI");
+  assert.ok(html.includes('async function prepararTonConnect(mode)'));
+  assert.ok(html.includes('await tonUI.disconnect()'));
+  assert.ok(!html.slice(html.indexOf('function go(p)'), html.indexOf('function mgrNanoDisplay')).includes('initTonConnect();'));
+  assert.ok(!deploy.includes("tonMainnetUI"));
   assert.ok(html.includes("mgr-mainnet-deploy"));
   assert.ok(html.includes("mgr-mainnet-chain-check"));
 });
