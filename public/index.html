@@ -269,9 +269,7 @@ body[data-theme=atardecer]{background:linear-gradient(#b8553a,#5a2a55 60%,#2a153
 body[data-theme=noche]{background:radial-gradient(2px 2px at 20% 15%,#fff9,#0000),radial-gradient(2px 2px at 70% 30%,#fff9,#0000),radial-gradient(1.5px 1.5px at 45% 60%,#fff8,#0000),linear-gradient(#142058,#070a24 60%,#03040f)!important;background-attachment:fixed}
 body[data-theme=nieve]{background:linear-gradient(#5d7f98,#3b556a 60%,#2a3f50)!important;background-attachment:fixed}
 @keyframes pul{50%{box-shadow:0 0 0 5px #ffd54f88}}#codeIn.pulse{animation:pul 1s 3;border-color:#ffb92e!important}
-.wx{display:flex;align-items:center;gap:8px;background:#0c2a18e6;color:#fff;border:1px solid #ffffff33;position:relative;z-index:2;border-radius:14px;padding:8px 12px;margin-bottom:8px;font-size:13px}.wx b{font-size:20px}.wx small{color:#cfe6d4;display:block;font-size:11.5px}.wx .nx{margin-left:auto;font-size:12px;color:#e6f2e8;text-align:right}
-.farm-feature-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:8px 0 12px;align-items:stretch}.farm-feature-cards .level-card,.farm-feature-cards .weather-card{box-sizing:border-box;min-width:0;min-height:112px;margin:0;border-radius:16px;border:1px solid #ffffff30;box-shadow:0 4px 12px #0003;padding:11px;background:linear-gradient(145deg,#254d2e,#142f1b)}.farm-feature-cards .level-card{font-size:11px;line-height:1.35}.farm-feature-cards .level-card>div:first-child{align-items:flex-start!important;flex-wrap:wrap}.farm-feature-cards .level-card>div:first-child b{font-size:12px}.farm-feature-cards .level-card>div:first-child small{font-size:10px}.farm-feature-cards .level-card>div:nth-child(2){margin:7px 0 5px!important;height:7px!important}.farm-feature-cards .level-card>small{display:block;font-size:10px;line-height:1.35}.farm-feature-cards .level-card details{font-size:10px!important}.farm-feature-cards .weather-card{padding:11px;background:linear-gradient(145deg,#1b5735,#0c2a18);align-items:flex-start}.farm-feature-cards .weather-card .nx{font-size:10px;line-height:1.35}@media(max-width:360px){.farm-feature-cards{gap:6px}.farm-feature-cards .level-card,.farm-feature-cards .weather-card{padding:9px}.farm-feature-cards .weather-card .nx{font-size:9px}}
-.farm-feature-cards>.level-card,.farm-feature-cards>.weather-card{display:flex;flex-direction:column;justify-content:center;text-align:left;color:#fff;font:inherit;cursor:pointer;appearance:none;-webkit-appearance:none}.farm-feature-cards>.level-card:active,.farm-feature-cards>.weather-card:active{transform:scale(.985)}.farm-feature-cards>.weather-card{position:relative}.farm-feature-cards>.weather-card .wx-open{display:block;margin-top:4px;font-size:10px;font-weight:800;color:#ffe08a}
+.wx{display:flex;align-items:center;gap:8px;background:#0c2a18e6;color:#fff;border:1px solid #ffffff33;position:relative;z-index:2;border-radius:14px;padding:8px 12px;margin-bottom:8px;font-size:13px}.wx b{font-size:20px}.wx small{color:#cfe6d4;display:block;font-size:11.5px}.wx .nx{margin-left:auto;font-size:12px;color:#e6f2e8;text-align:right}@media(max-width:360px){}
 body[data-wx=lluvia]::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:3;opacity:.28;background:repeating-linear-gradient(100deg,transparent 0 13px,#cfe8ff 13px 14px);background-size:46px 130px;animation:rain .45s linear infinite}
 @keyframes rain{to{background-position:-14px 130px}}
 .decor{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;font-size:34px;margin:14px 0 4px;min-height:0}.decor span{display:inline-block;transform-origin:50% 100%;animation:flut 4.5s ease-in-out infinite;filter:drop-shadow(0 3px 2px #0006)}
@@ -448,22 +446,6 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 .decor-choice:disabled{opacity:.75}
 @media(max-width:390px){}
 
-/* Tarjetas superiores compactas: aproximadamente la mitad de la altura anterior */
-.farm-feature-cards{gap:7px;margin:5px 0 8px}
-.farm-feature-cards .level-card,.farm-feature-cards .weather-card{height:64px;min-height:64px;padding:6px 8px;border-radius:12px;box-shadow:0 2px 7px #0003}
-.farm-feature-cards .level-card{font-size:9px;line-height:1.15}
-.farm-feature-cards .level-card>div:first-child{align-items:center!important;flex-wrap:nowrap;gap:4px!important}
-.farm-feature-cards .level-card>div:first-child b{font-size:10px;line-height:1.15;text-align:left}
-.farm-feature-cards .level-card>div:first-child span{font-size:9px!important;white-space:nowrap}
-.farm-feature-cards .level-card>div:nth-child(2){margin:4px 0 0!important;height:4px!important}
-.farm-feature-cards .weather-card{flex-direction:row;align-items:center;gap:6px;padding:6px 7px}
-.farm-feature-cards .weather-card>b{font-size:22px;flex:0 0 auto}
-.farm-feature-cards .weather-card>span:not(.nx){min-width:0;flex:1}
-.farm-feature-cards .weather-card strong{display:block;font-size:10px;line-height:1.1}
-.farm-feature-cards .weather-card small{font-size:8px;line-height:1.15;display:block;max-height:18px;overflow:hidden}
-.farm-feature-cards .weather-card .nx{font-size:8px;line-height:1.1;margin-left:0;max-width:58px}
-.farm-feature-cards .weather-card .wx-open{position:absolute;right:7px;bottom:3px;font-size:7px;line-height:1}
-
 
 .farm-scene{position:relative;isolation:isolate;overflow:hidden;border:2px solid #ffffff35;border-radius:20px;padding:9px;margin:8px 0 10px;background:linear-gradient(145deg,#397c3b 0%,#24542d 48%,#173c24 100%);box-shadow:0 8px 22px #0005}
 .farm-scene:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 15% 12%,#b9e88c55,transparent 35%),radial-gradient(ellipse at 90% 80%,#9bcf6b33,transparent 38%),repeating-linear-gradient(135deg,#ffffff08 0 2px,transparent 2px 17px)}
@@ -544,10 +526,7 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
 
 <!-- ============ PANTALLA: GRANJA ============ -->
 <main id="viewFarm">
-  <section class="farm-feature-cards" aria-label="Nivel de granjero y clima">
-    <button type="button" id="levelPanel" class="box level-card" aria-label="Ver nivel y progreso del granjero"></button>
-    <button type="button" class="wx weather-card" id="wxBar" aria-label="Ver pronóstico extendido"></button>
-  </section>
+  <button type="button" class="wx" id="wxBar" aria-label="Ver pronóstico extendido" style="width:100%;text-align:left;cursor:pointer"></button>
   <h2>¿Qué querés sembrar?</h2>
   <div class="crops" id="crops"></div>
   <div class="ptRow"><h2 id="plotsTitle">Tu granja</h2><button class="act hot" id="bPlot2">Nueva parcela</button></div>
@@ -561,6 +540,7 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
   </section>
   <details class="farm-help"><summary>💧 Cómo funciona el cultivo</summary><p>El cultivo solo crece mientras la parcela tiene agua; sin agua se frena (no se pierde nada). Las parcelas nuevas vienen con un poco de agua. A veces, al sembrar, sale una ✨ cosecha doble.</p></details>
   <div class="farm-notifications"><button class="btn ghost" id="bAvisos" style="margin-top:8px"></button><details class="farm-help"><summary>🔔 Avisos por Telegram</summary><p>El bot te escribe cuando un cultivo está listo o se termina el agua (no de 23 a 8 h). Para recibirlos tenés que haber iniciado el bot (/start).</p></details></div>
+  <button type="button" id="levelPanel" class="box level-card" aria-label="Ver nivel y progreso del granjero" style="width:100%;margin-top:14px"></button>
   <section class="box" id="communityBox" style="margin-top:14px">
     <h2 style="margin:0 0 6px">🌐 Comunidad de Mini Granja</h2>
     <p class="note" style="margin:0 0 10px">Sumate para recibir códigos promocionales y conversar con otros granjeros.</p>
