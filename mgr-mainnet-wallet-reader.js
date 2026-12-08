@@ -8,7 +8,7 @@ export const MGR_MAINNET_WALLETS = Object.freeze([
   { role: "Desarrollo y crecimiento", label: "MGR - DESARROLLO - MAINNET", address: "UQAbYvzuEf8eKjJmnepVgpG54vhIZD6MT07ARryPyAcpRSYg", allocation: "85.000.000 MGR" },
 ]);
 
-const MAINNET_API = "https://toncenter.com/api/v3/accountStates";
+const MAINNET_API = "https://toncenter.com/api/v2/getAddressInformation";
 const rawAddress = (value) => Address.parse(String(value)).toRawString().toLowerCase();
 
 function formatNanoTon(value) {
@@ -18,64 +18,70 @@ function formatNanoTon(value) {
   return fraction ? whole.toString() + "." + fraction : whole.toString();
 }
 
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 export async function readMGRMainnetWalletStates({
   fetchImpl = globalThis.fetch,
   apiKey = "",
   now = () => new Date().toISOString(),
+  sleepImpl = wait,
 } = {}) {
   if (typeof fetchImpl !== "function") throw new Error("El servicio de consulta TON no está disponible");
-  const params = new URLSearchParams();
-  for (const wallet of MGR_MAINNET_WALLETS) params.append("address", wallet.address);
-  params.set("include_boc", "false");
 
   const headers = { accept: "application/json" };
   if (apiKey) headers["X-API-Key"] = apiKey;
 
-  let response;
-  try {
-    response = await fetchImpl(MAINNET_API + "?" + params.toString(), {
-      method: "GET",
-      headers,
-      signal: AbortSignal.timeout(12000),
-    });
-  } catch {
-    throw new Error("No se pudo conectar con TON Center Mainnet");
-  }
-  if (!response?.ok) throw new Error("TON Center Mainnet respondió con un error");
-  let payload;
-  try { payload = await response.json(); }
-  catch { throw new Error("TON Center Mainnet devolvió una respuesta inválida"); }
-  if (!payload || !Array.isArray(payload.accounts)) {
-    throw new Error("La respuesta de TON Center no contiene estados de cuenta válidos");
-  }
-
-  const byAddress = new Map();
-  for (const account of payload.accounts) {
-    try { byAddress.set(rawAddress(account.address), account); } catch {}
-  }
-
   const observedAt = now();
-  const wallets = MGR_MAINNET_WALLETS.map((wallet) => {
-    const account = byAddress.get(rawAddress(wallet.address));
-    if (!account) {
-      return { ...wallet, status: "not_returned", balanceNano: null, balanceTon: null, lastTransactionLt: null, lastTransactionHash: null, observedAt };
+  const wallets = [];
+  for (let index = 0; index < MGR_MAINNET_WALLETS.length; index++) {
+    const wallet = MGR_MAINNET_WALLETS[index];
+    const url = MAINNET_API + "?" + new URLSearchParams({ address: wallet.address }).toString();
+    let response;
+    try {
+      response = await fetchImpl(url, {
+        method: "GET",
+        headers,
+        signal: AbortSignal.timeout(12000),
+      });
+    } catch {
+      throw new Error("No se pudo conectar con TON Center Mainnet");
     }
+    if (!response?.ok) throw new Error("TON Center Mainnet respondió con un error");
+    let payload;
+    try { payload = await response.json(); }
+    catch { throw new Error("TON Center Mainnet devolvió una respuesta inválida"); }
+    if (payload?.ok !== true || !payload.result || typeof payload.result !== "object") {
+      throw new Error("TON Center Mainnet no devolvió un estado de cuenta válido");
+    }
+
+    const account = payload.result;
     const balance = String(account.balance ?? "");
     if (!/^\d+$/.test(balance)) throw new Error("TON Center devolvió un saldo inválido");
-    return {
+    const status = String(account.state ?? "").toLowerCase();
+    if (!["active", "uninitialized", "frozen"].includes(status)) {
+      throw new Error("TON Center devolvió un estado de cuenta desconocido");
+    }
+    const tx = account.last_transaction_id && typeof account.last_transaction_id === "object"
+      ? account.last_transaction_id
+      : null;
+
+    wallets.push({
       ...wallet,
-      status: typeof account.status === "string" ? account.status : "unknown",
+      status,
       balanceNano: balance,
       balanceTon: formatNanoTon(balance),
-      lastTransactionLt: account.last_transaction_lt == null ? null : String(account.last_transaction_lt),
-      lastTransactionHash: account.last_transaction_hash == null ? null : String(account.last_transaction_hash),
+      lastTransactionLt: tx?.lt == null ? null : String(tx.lt),
+      lastTransactionHash: tx?.hash == null ? null : String(tx.hash),
       observedAt,
-    };
-  });
+    });
+
+    // Anonymous TON Center API requests are limited to 1 request per second.
+    if (!apiKey && index < MGR_MAINNET_WALLETS.length - 1) await sleepImpl(1100);
+  }
 
   return {
     network: "TON Mainnet",
-    source: "TON Center API v3 · índice público, sin prueba criptográfica",
+    source: "TON Center API v2 · consulta de estado de cuenta, solo lectura",
     readOnly: true,
     observedAt,
     wallets,
