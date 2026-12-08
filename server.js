@@ -2826,6 +2826,86 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           try { return json(res, 200, auditMgrDatabase(db)); }
           catch (e) { console.error("MGR audit:", e.message); return json(res, 500, { error: "No se pudo completar la auditoría de solo lectura" }); }
         }
+        // Backfill único de la base activa Testnet. Requiere confirmación explícita,
+        // snapshot remoto recuperable y una sola transacción para nano-MGR + reservas.
+        if (req.method === "POST" && url.pathname === "/admin/mgr/migrate-live") {
+          if (backupOperationRunning) return json(res, 409, { error: "Hay otra operación de backup o migración en curso" });
+          const body = await readBody(req);
+          if (body.confirm !== "MIGRAR MGR TESTNET") return json(res, 400, { error: "Confirmación exacta requerida" });
+          if (Number(db.prepare("PRAGMA user_version").get().user_version) !== 0) {
+            return json(res, 409, { error: "La base ya no está en esquema legacy; no se repite el backfill" });
+          }
+          if (!r2Configuration().configured) return json(res, 503, { error: "Migración bloqueada: Cloudflare R2 no está configurado" });
+          const preflight = auditMgrDatabase(db);
+          const precision = preflight.precisionReview || [];
+          const details = preflight.legacyPrecisionDetails || {};
+          const preflightOk = preflight.integrity === "ok" &&
+            preflight.reconciliation?.balanceMismatches === 0 &&
+            preflight.reconciliation?.dailyConversionMismatches === 0 &&
+            preflight.reconciliation?.allocationMatches === true &&
+            Number(preflight.orphanLedgerRows || 0) === 0 &&
+            (preflight.withdrawalMismatches || []).length === 0 &&
+            precision.length === 5 && precision.every(x => Number(x.offNanoGrid || 0) === 0 && Number(x.unsafeNanoPrecision || 0) === 0) &&
+            details.truncated === false && Array.isArray(details.rows) &&
+            details.rows.every(x => x.safeNanoPrecision && !x.offNanoGrid);
+          if (!preflightOk) return json(res, 409, { error: "Migración bloqueada: la auditoría previa no cumple todos los controles", audit: preflight });
+          backupOperationRunning = true;
+          let committed = false;
+          try {
+            const backup = createIncrementalBackup(db, CFG.dbPath, backupStorePath, { retentionDays: 30, maxBackups: 120 });
+            const synced = await syncAllIncrementalBackupsToR2(backupStorePath);
+            if (!synced.ids?.includes(backup.id)) throw new Error("R2 no confirmó el manifiesto de la copia previa");
+            const recovery = await runR2RecoveryCheck(process.env);
+            if (!recovery.ok || recovery.sourceId !== backup.id || recovery.integrity !== "ok" || !recovery.temporaryDirectoryRemoved) {
+              throw new Error("La recuperación independiente desde R2 no verificó exactamente la copia previa");
+            }
+            // Snapshot de control después de la comprobación remota: si el juego cambió
+            // mientras se verificaba R2, se aborta en vez de migrar una versión distinta.
+            const control = createIncrementalBackup(db, CFG.dbPath, backupStorePath, { retentionDays: 30, maxBackups: 120 });
+            if (control.sha256 !== backup.sha256 || control.size !== backup.size) {
+              throw new Error("La base cambió durante la verificación del backup; se conserva el esquema legacy y se debe reintentar");
+            }
+            db.exec("BEGIN IMMEDIATE");
+            try {
+              if (Number(db.prepare("PRAGMA user_version").get().user_version) !== 0) throw new Error("El esquema cambió antes de iniciar el backfill");
+              const lockedAudit = auditMgrDatabase(db);
+              if (lockedAudit.integrity !== "ok" ||
+                  lockedAudit.reconciliation?.balanceMismatches !== 0 ||
+                  lockedAudit.reconciliation?.dailyConversionMismatches !== 0 ||
+                  lockedAudit.reconciliation?.allocationMatches !== true ||
+                  Number(lockedAudit.orphanLedgerRows || 0) !== 0 ||
+                  (lockedAudit.withdrawalMismatches || []).length !== 0 ||
+                  (lockedAudit.precisionReview || []).some(x => Number(x.offNanoGrid || 0) !== 0 || Number(x.unsafeNanoPrecision || 0) !== 0)) {
+                throw new Error("La auditoría bajo bloqueo detectó cambios o diferencias; backfill cancelado");
+              }
+              const migration = rehearseMgrMigration(db, { manageTransaction: false });
+              const legacyEcosystemSpent = getAllocatedMgrNano(db);
+              ensureMgrReserveSchema(db, { legacyEcosystemSpent });
+              const validation = validatePendingMgrRestore(db);
+              if (!validation.reserveAudit?.ok) throw new Error("La auditoría final de reservas 85/10/5 no concilia");
+              db.exec("COMMIT");
+              committed = true;
+              return json(res, 200, {
+                ok: true, applied: true, userVersion: 1,
+                backup: { id: backup.id, size: backup.size, sha256: backup.sha256, r2Recovered: true },
+                migration: { counts: migration.before.counts, withdrawalAudit: migration.before.withdrawalAudit,
+                  allocatedNano: migration.allocatedNano, withdrawals: migration.withdrawals },
+                reserves: validation.reserveAudit,
+                audit: { integrity: validation.integrity, reconciliation: validation.reconciliation,
+                  orphanLedgerRows: validation.orphanLedgerRows, withdrawalMismatches: validation.withdrawalMismatches,
+                  invalidNanoRows: validation.invalidNanoRows },
+                onChainChanged: false, productionChanged: false
+              });
+            } catch (error) {
+              try { db.exec("ROLLBACK"); } catch {}
+              throw error;
+            }
+          } catch (e) {
+            console.error("MGR live migration aborted:", e.message);
+            return json(res, 409, { error: String(e.message || "Migración abortada").slice(0, 240),
+              committed, activeDatabaseChanged: committed, backupId: null });
+          } finally { backupOperationRunning = false; }
+        }
         // Ensayo de migración sobre una copia temporal subida por el administrador.
         // Nunca abre ni modifica CFG.dbPath; elimina los archivos temporales al finalizar.
         if (req.method === "PUT" && url.pathname === "/admin/mgr/migration-rehearsal") {
