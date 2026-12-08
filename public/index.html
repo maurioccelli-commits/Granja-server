@@ -1654,6 +1654,31 @@ function abrirDecorSlot(slot) {
   const remove = $("decorRemove");
   if (remove) remove.onclick = async () => { if (await call("adorno/retirar", { slot })) d.remove(); };
 }
+function abrirSelectorSemillas(plotIndex) {
+  const d = document.createElement("div"); d.id = "sheet";
+  const available = S.crops.filter(c => cropUnlocked(c.id));
+  d.innerHTML = `<div class="in"><h3>🌱 Elegí qué sembrar</h3><p>Parcela ${plotIndex + 1} · Seleccioná una semilla para esta parcela.</p>
+    <div class="decor-choice-list">${available.map(c => {
+      const qty = own(c.id);
+      return `<button class="crop decor-choice" data-crop="${c.id}" ${qty < 1 ? "disabled" : ""}>
+        <div class="e">${ART(c.id, 3, false)}</div><div class="n">${esc(c.name)}</div>
+        <div class="i">🌱 ${num(qty)} disponibles</div></button>`;
+    }).join("")}</div>
+    <button class="btn ghost" id="sheetNo" style="margin-top:12px">Cerrar</button></div>`;
+  d.onclick = e => { if (e.target === d) d.remove(); };
+  document.body.appendChild(d);
+  $("sheetNo").onclick = () => d.remove();
+  d.querySelectorAll("button[data-crop]").forEach(b => b.onclick = async () => {
+    const crop = Number(b.dataset.crop);
+    if (own(crop) < 1) return;
+    sel = crop;
+    const rect = document.querySelectorAll(".plot")[plotIndex]?.getBoundingClientRect();
+    d.remove();
+    if (await call("sembrar", { plot: plotIndex, crop })) {
+      if (rect) fx(rect, "🌱", 6);
+    }
+  });
+}
 function renderFarm() {
   const a = S.ads, now = Date.now() + offset;
   const L = S.level || { nivel: 1, xp: 0, xpNivel: 0, xpSiguiente: 50, maximo: 100, unlockedCrop: 1 };
@@ -1697,11 +1722,11 @@ function renderFarm() {
     if (!p) {
       d.classList.add("empty");
       const c = S.crops[sel], tiene = own(sel) >= 1;
-      d.innerHTML = `<div class="em">${ART(0, -1)}</div><div class="nm">Vacía</div><button class="btn ${tiene ? "" : "off"}">${tiene ? "Sembrar " + EMOJI[c.id] : "Sin semillas"}</button>`;
-      d.querySelector("button").onclick = async () => {
-        if (tiene) { const r = d.getBoundingClientRect(); if (await call("sembrar", { plot: i, crop: sel })) fx(r, "🌱", 6); return; }
-        toast(`No tenés semillas de ${c.name}. Comprá en 🛒 Semillas`, true); buzz("heavy");
-      };
+      d.innerHTML = `<div class="em">${ART(0, -1)}</div><div class="nm">Vacía</div><button class="btn ${tiene ? "" : "off"}">${tiene ? "Elegir semilla · " + EMOJI[c.id] : "Elegir semilla"}</button>`;
+      d.setAttribute("role", "button"); d.setAttribute("tabindex", "0"); d.setAttribute("aria-label", `Elegir semilla para la parcela ${i + 1}`);
+      d.onclick = () => abrirSelectorSemillas(i);
+      d.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirSelectorSemillas(i); } };
+      d.querySelector("button").onclick = e => { e.stopPropagation(); abrirSelectorSemillas(i); };
     } else {
       const c = S.crops[p.c];
       const left = plotLeft(i, now), seco = S.water[i] <= now;
