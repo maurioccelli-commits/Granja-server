@@ -270,7 +270,7 @@ body[data-theme=noche]{background:radial-gradient(2px 2px at 20% 15%,#fff9,#0000
 body[data-theme=nieve]{background:linear-gradient(#5d7f98,#3b556a 60%,#2a3f50)!important;background-attachment:fixed}
 @keyframes pul{50%{box-shadow:0 0 0 5px #ffd54f88}}#codeIn.pulse{animation:pul 1s 3;border-color:#ffb92e!important}
 .wx{display:flex;align-items:center;gap:8px;background:#0c2a18e6;color:#fff;border:1px solid #ffffff33;position:relative;z-index:2;border-radius:14px;padding:8px 12px;margin-bottom:8px;font-size:13px}.wx b{font-size:20px}.wx small{color:#cfe6d4;display:block;font-size:11.5px}.wx .nx{margin-left:auto;font-size:12px;color:#e6f2e8;text-align:right}
-.farm-feature-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:8px 0 12px;align-items:stretch}.farm-feature-cards .weather-card,.farm-feature-cards .farmer-card{box-sizing:border-box;min-width:0;min-height:92px;margin:0;border-radius:16px;border:1px solid #ffffff30;box-shadow:0 4px 12px #0003}.farm-feature-cards .weather-card{padding:12px;background:linear-gradient(145deg,#1b5735,#0c2a18);align-items:flex-start}.farm-feature-cards .weather-card .nx{font-size:10px;line-height:1.35}.farmer-card{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;padding:12px;text-align:left;color:#fff;background:linear-gradient(145deg,#91612b,#51351d);font:inherit;cursor:pointer}.farmer-card .fc-icon{font-size:25px;line-height:1}.farmer-card .fc-title{font-size:13px;font-weight:900;line-height:1.2}.farmer-card .fc-sub{font-size:10.5px;line-height:1.25;color:#ffedcf}.farmer-card:active{transform:scale(.985)}@media(max-width:360px){.farm-feature-cards{gap:6px}.farm-feature-cards .weather-card,.farm-feature-cards .farmer-card{padding:9px}.farm-feature-cards .weather-card .nx{font-size:9px}}
+.farm-feature-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:8px 0 12px;align-items:stretch}.farm-feature-cards .level-card,.farm-feature-cards .weather-card{box-sizing:border-box;min-width:0;min-height:112px;margin:0;border-radius:16px;border:1px solid #ffffff30;box-shadow:0 4px 12px #0003;padding:11px;background:linear-gradient(145deg,#254d2e,#142f1b)}.farm-feature-cards .level-card{font-size:11px;line-height:1.35}.farm-feature-cards .level-card>div:first-child{align-items:flex-start!important;flex-wrap:wrap}.farm-feature-cards .level-card>div:first-child b{font-size:12px}.farm-feature-cards .level-card>div:first-child small{font-size:10px}.farm-feature-cards .level-card>div:nth-child(2){margin:7px 0 5px!important;height:7px!important}.farm-feature-cards .level-card>small{display:block;font-size:10px;line-height:1.35}.farm-feature-cards .level-card details{font-size:10px!important}.farm-feature-cards .weather-card{padding:11px;background:linear-gradient(145deg,#1b5735,#0c2a18);align-items:flex-start}.farm-feature-cards .weather-card .nx{font-size:10px;line-height:1.35}@media(max-width:360px){.farm-feature-cards{gap:6px}.farm-feature-cards .level-card,.farm-feature-cards .weather-card{padding:9px}.farm-feature-cards .weather-card .nx{font-size:9px}}
 body[data-wx=lluvia]::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:3;opacity:.28;background:repeating-linear-gradient(100deg,transparent 0 13px,#cfe8ff 13px 14px);background-size:46px 130px;animation:rain .45s linear infinite}
 @keyframes rain{to{background-position:-14px 130px}}
 .decor{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;font-size:34px;margin:14px 0 4px;min-height:0}.decor span{display:inline-block;transform-origin:50% 100%;animation:flut 4.5s ease-in-out infinite;filter:drop-shadow(0 3px 2px #0006)}
@@ -516,10 +516,9 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 
 <!-- ============ PANTALLA: GRANJA ============ -->
 <main id="viewFarm">
-  <div id="levelPanel" class="box" style="margin:8px 0;padding:12px 14px"></div>
-  <section class="farm-feature-cards" aria-label="Clima y granjero">
+  <section class="farm-feature-cards" aria-label="Nivel de granjero y clima">
+    <div id="levelPanel" class="box level-card"></div>
     <div class="wx weather-card" id="wxBar"></div>
-    <button class="farmer-card" id="bFarmer" type="button"></button>
   </section>
   <div class="ptRow"><h2 id="plotsTitle">Tu granja</h2><button class="act hot" id="bPlot2">Nueva parcela</button></div>
   <button class="btn" id="bWaterAll" hidden style="margin:2px 0 8px"></button>
@@ -1826,18 +1825,10 @@ function renderShop() {
 }
 /* ---- granjero premium ---- */
 const fmLeft = (nowMs) => Math.max(0, S.farmer.until - nowMs);
-$("bFarmer").onclick = () => { show("farmer"); window.scrollTo(0, 0); };
 $("fmBack").onclick = () => show("farm");
 $("fmTrial").onclick = () => call("granjero/prueba").then((ok) => ok && toast(`🧑‍🌾 ¡Granjero activo por ${S.farmer.trialDays} días!`));
-function renderFarmerCard() {
-  const F = S.farmer, left = fmLeft(Date.now() + offset);
-  const title = F.active ? "Granjero activo" : "Granjero premium";
-  const sub = F.active ? `Trabajando · quedan ${fmt(left)}` : F.trialAvailable ? `Probalo gratis ${F.trialDays} días` : F.until ? "Tu alquiler venció · Ver planes" : "Automatizá las tareas de tu granja";
-  $("bFarmer").innerHTML = `<span class="fc-icon">🧑‍🌾</span><span class="fc-title">${title}</span><span class="fc-sub">${sub}</span>`;
-}
 function renderFarmer() {
   const F = S.farmer, now = Date.now() + offset;
-  renderFarmerCard();
   $("fmTrial").hidden = !F.trialAvailable;
   $("fmTrial").textContent = `🎁 Probar gratis ${F.trialDays} días`;
   $("fmStatus").textContent = F.active ? `Activo · quedan ${fmt(fmLeft(now))}` : F.until ? "Vencido: ya no trabaja" : "Todavía no lo contrataste";
@@ -2425,7 +2416,7 @@ function tick() {
   $("seed").textContent = num(totalSeeds());
   if (view === "stake") tickStake(now);
   if (view === "ani") tickAni(now);
-  if (S.farmer.active) { renderFarmerCard(); if (view === "farmer") $("fmStatus").textContent = `Activo · quedan ${fmt(fmLeft(now))}`; }
+  if (S.farmer.active && view === "farmer") $("fmStatus").textContent = `Activo · quedan ${fmt(fmLeft(now))}`;
   if (S.events?.some((e) => e.status === "active")) renderEventos(now);
   if (view === "quest") { $("qEnds").textContent = `Se renuevan en ${fmt(S.daily.endsIn - (now - S.now))}`; if (R && qTab === "r") $("rInfo").textContent = $("rInfo").textContent.replace(/Cierra en [^.]*\./, `Cierra en ${fmt(R.weekEnds - now)}.`); }
   if (view === "farm") { const secas = sinAguaIdx(now); $("bWaterAll").hidden = !secas.length; $("bWaterAll").textContent = `💧 Regar las ${secas.length} parcela${secas.length === 1 ? "" : "s"} sin agua`; }
