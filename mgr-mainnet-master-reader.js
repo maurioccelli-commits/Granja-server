@@ -6,10 +6,12 @@ export const MGR_MAINNET_SUPPLY_NANO = 1_000_000_000n * 1_000_000_000n;
 
 const API = "https://toncenter.com/api/v2";
 const asBigInt = (entry, label) => {
-  if (!entry || entry.type !== "num" || typeof entry.value !== "string") {
+  const type = Array.isArray(entry) ? entry[0] : entry?.type;
+  const value = Array.isArray(entry) ? entry[1] : entry?.value;
+  if (type !== "num" || typeof value !== "string") {
     throw new Error(`TON Center devolvió ${label} con formato inesperado`);
   }
-  try { return BigInt(entry.value); }
+  try { return BigInt(value); }
   catch { throw new Error(`TON Center devolvió ${label} inválido`); }
 };
 
