@@ -529,28 +529,8 @@ body[data-theme=nieve] .farm-module .farm-scene .grid>.plot .tm{color:#f4fcff}
 
 
 
-/* Paridad visual con Testnet: grilla secuencial y parcelas originales */
-.farm-modules-head,.farm-module-controls{display:none!important}
-.farm-modules-viewport{overflow:visible!important}
-.farm-modules-track{display:block!important;width:100%!important;transform:none!important}
-.farm-module{width:100%!important;min-width:100%!important}
-.farm-module .farm-scene .grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:auto!important;gap:10px!important;align-content:stretch!important;height:auto!important;min-height:0!important;padding:0!important;margin:68px 0 0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;isolation:auto!important}
-.farm-module .farm-scene .grid:before{display:none!important}
-.farm-module .farm-scene .grid>.plot{position:relative!important;grid-column:auto!important;grid-row:auto!important;transform:none!important;width:auto!important;height:auto!important;min-height:150px!important;max-height:none!important;min-width:0!important;padding:10px 8px!important;border:2px solid #3b2823!important;border-radius:16px!important;background:linear-gradient(var(--soil),var(--soil2))!important;box-shadow:none!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:space-between!important;gap:6px!important;overflow:hidden!important}
-.farm-module .farm-scene .grid>.plot:before{display:none!important}
-.farm-module .farm-scene .grid>.plot .em{flex:0 0 auto!important;min-height:42px!important;height:auto!important;max-height:none!important;font-size:38px!important;display:flex!important;align-items:center!important;justify-content:center!important;overflow:visible!important}
-.farm-module .farm-scene .grid>.plot .em svg{width:64px!important;height:64px!important;max-width:100%!important;max-height:64px!important}
-.farm-module .farm-scene .grid>.plot .nm{font-size:12px!important;line-height:normal!important}
-.farm-module .farm-scene .grid>.plot .tm{font-size:13px!important;line-height:normal!important}
-.farm-module .farm-scene .grid>.plot .wt{font-size:12px!important}
-.farm-module .farm-scene .grid>.plot .bar{width:100%!important;height:7px!important;flex:0 0 7px!important}
-.farm-module .farm-scene .grid>.plot .minis{display:flex!important;flex-direction:column!important;gap:5px!important;width:100%!important}
-.farm-module .farm-scene .grid>.plot .mini{font-size:11.5px!important;line-height:normal!important;padding:6px!important;white-space:normal!important}
-.farm-module .farm-scene .grid>.plot .mini.pay{font-size:11.5px!important}
-.farm-module .farm-scene .grid>.plot.plot-locked{background:linear-gradient(#536746,#344b31)!important}
-@media(min-width:420px){.farm-module .farm-scene .grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
-@media(max-width:380px){.farm-module .farm-scene .grid{gap:7px!important;margin-top:58px!important}.farm-module .farm-scene .grid>.plot{min-height:142px!important}}
-
+/* Mantener el tono de tierra validado sin alterar la grilla ni el carrusel */
+.farm-module .farm-scene .grid>.plot{background:linear-gradient(var(--soil),var(--soil2))!important}
 </style>
 </head>
 <body class="v-farm">
@@ -1716,9 +1696,36 @@ function decorSideButton(slot) {
   return b;
 }
 function placeProductivePlot(moduleGrid, plot, plotIndex) {
+  const local = plotIndex % 5;
+  if (local < 4) {
+    // Dos bandas: cada parcela grande ocupa la altura de dos mini parcelas.
+    plot.style.gridColumn = local % 2 === 0 ? "1 / span 2" : "4 / span 2";
+    plot.style.gridRow = local < 2 ? "1 / span 2" : "3 / span 2";
+  } else {
+    // Mantiene el mismo ancho que las parcelas superiores y queda centrada.
+    plot.style.gridColumn = "2 / span 2";
+    plot.style.gridRow = "5 / span 2";
+    plot.style.transform = "translateX(25%)";
+  }
   moduleGrid.appendChild(plot);
 }
-function renderModuleDecorations(moduleGrid, moduleIndex) {}
+function renderModuleDecorations(moduleGrid, moduleIndex) {
+  const base = moduleIndex * 10;
+  // Dos mini parcelas verticales entre cada pareja de parcelas grandes superiores.
+  const positions = [
+    {slot:base+0,col:3,row:1},{slot:base+1,col:3,row:2},
+    {slot:base+2,col:3,row:3},{slot:base+3,col:3,row:4},
+    // Dos mini parcelas apiladas a cada lado de la parcela inferior.
+    {slot:base+6,col:1,row:5},{slot:base+7,col:5,row:5},
+    {slot:base+8,col:1,row:6},{slot:base+9,col:5,row:6}
+  ];
+  for (const p of positions) {
+    const b = decorSideButton(p.slot);
+    b.style.gridColumn = String(p.col);
+    b.style.gridRow = String(p.row);
+    moduleGrid.appendChild(b);
+  }
+}
 function abrirDecorSlot(slot) {
   const current = (S.decor?.placed || []).find(x => x.slot === slot);
   const owned = S.decor?.owned || [], defs = (S.decor?.defs || []).filter(d => owned.includes(d.id));
@@ -1829,7 +1836,7 @@ function renderFarm() {
   const ns = nSick(now); $("bCureAll").hidden = !ns; $("bCureAll").textContent = `💊 Curar todo lo enfermo (${ns})`;
   const track = $("farmModulesTrack");
   const maxPlots = Math.max(S.plots.length, Number(S.rules.maxPlots) || 25);
-  const totalModules = 1;
+  const totalModules = Math.max(1, Math.ceil(maxPlots / 5));
   farmModuleIndex = Math.min(farmModuleIndex, totalModules - 1);
   track.innerHTML = "";
   for (let module = 0; module < totalModules; module++) {
@@ -1888,7 +1895,7 @@ function renderFarm() {
     }
     d.onclick = () => p ? abrirParcelaSheet(i) : abrirSelectorSemillas(i);
     d.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); d.click(); } };
-    const moduleGrid = track.querySelector(".farm-module .grid");
+    const moduleGrid = track.children[Math.floor(i / 5)]?.querySelector(".grid");
     if (moduleGrid) placeProductivePlot(moduleGrid, d, i);
   });
   // Las parcelas aún no compradas se muestran como espacios bloqueados.
@@ -1899,9 +1906,10 @@ function renderFarm() {
     d.setAttribute("aria-disabled", "true");
     d.setAttribute("aria-label", `Parcela ${i + 1} bloqueada. Comprá parcelas para desbloquearla.`);
     d.innerHTML = `<div class="em">🔒</div><div class="nm">Parcela ${i + 1}</div><div class="plot-state">Bloqueada · comprá parcelas para desbloquear</div>`;
-    const moduleGrid = track.querySelector(".farm-module .grid");
+    const moduleGrid = track.children[Math.floor(i / 5)]?.querySelector(".grid");
     if (moduleGrid) placeProductivePlot(moduleGrid, d, i);
   }
+  [...track.children].forEach((slide, moduleIndex) => renderModuleDecorations(slide.querySelector(".grid"), moduleIndex));
   updateFarmModuleCarousel(false);
 }
 
