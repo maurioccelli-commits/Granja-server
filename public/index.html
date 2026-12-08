@@ -432,174 +432,6 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 #brandSplash .brand-inline-word{display:block;width:100%;height:auto}
 #brandSplash small{font:600 10px/1.4 system-ui,sans-serif;letter-spacing:3px;color:#9bc9ef;text-align:center}
 @media(prefers-reduced-motion:reduce){#brandSplash{transition:none}}
-
-/* Promoción botánica: módulos de cinco parcelas y mini parcelas decorativas */
-.farm-modules-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 6px;padding:0 2px}
-#farmModuleLabel{font-size:12px;font-weight:800;color:var(--muted);letter-spacing:.03em}
-.farm-module-controls{display:flex;gap:6px}
-.farm-module-controls .btn{width:36px;min-width:36px;height:34px;padding:0;font-size:22px;line-height:1}
-.farm-module-controls .btn:disabled{opacity:.3;cursor:default}
-.farm-modules-viewport{width:100%;overflow:hidden;touch-action:pan-y;position:relative}
-.farm-modules-track{display:flex;width:100%;will-change:transform}
-.farm-module{flex:0 0 100%;min-width:0;width:100%;scroll-snap-align:start}
-.farm-module>.grid{width:100%;min-height:320px}
-.decor-road{display:none;border-radius:14px;background:linear-gradient(90deg,#806344,#a58a61 18%,#8b704e 50%,#a58a61 82%,#806344);box-shadow:inset 0 2px 5px #4b321f88,0 2px 4px #0003}
-.decor-plot{min-height:48px;border:2px solid #c2a77d;border-radius:12px;background:radial-gradient(ellipse at 50% 25%,#9a714b,#65452f 78%);box-shadow:inset 0 2px 4px #0005,0 2px 0 #533923;color:#f7e7c8;display:flex;align-items:center;justify-content:center;gap:4px;flex-direction:column;font-size:24px;padding:2px;position:relative}
-.decor-plot small{font-size:9px;line-height:1;color:#f0dfbd;font-weight:700}
-.decor-plot.filled{background:radial-gradient(ellipse at 50% 25%,#b08a57,#745037 78%);border-color:#e0c18a}
-.decor-plot:active{transform:translateY(1px)}
-#viewFarm .farm-module>.grid .plot.locked{cursor:default;pointer-events:none;opacity:.82;border:2px dashed #d7c6a1;background:linear-gradient(145deg,#74624c,#514535);box-shadow:inset 0 0 0 2px #ffffff12;color:#f1e4c9}
-#viewFarm .farm-module>.grid .plot.locked::before{display:none}
-#viewFarm .farm-module>.grid .plot.locked .em{min-height:92px;align-items:center;font-size:34px;filter:grayscale(.35);opacity:.9}
-#viewFarm .farm-module>.grid .plot.locked .plot-state{font-size:11px;color:#e5d6b9;line-height:1.3}
-/* Parcelas más compactas con caminos para futuros adornos */
-#viewFarm .farm-module>.grid{
-  gap:20px 22px;
-  padding:12px 8px;
-  border-radius:18px;
-  background-color:#9b805b;
-  background-image:
-    radial-gradient(ellipse at 12px 10px,#c2a77d66 0 2px,transparent 3px),
-    radial-gradient(ellipse at 30px 28px,#6d563d55 0 2px,transparent 3px),
-    linear-gradient(90deg,#00000008 1px,transparent 1px),
-    linear-gradient(#ffffff08 1px,transparent 1px);
-  background-size:42px 38px,42px 38px,21px 21px,21px 21px;
-  box-shadow:inset 0 2px 8px #0003;
-}
-#viewFarm .farm-module>.grid .plot{
-  width:calc(100% - 10px);
-  justify-self:center;
-  min-width:0;
-}
-@media(min-width:420px){
-  #viewFarm .farm-module>.grid{column-gap:24px;row-gap:22px;padding:14px 10px}
-  #viewFarm .farm-module>.grid .plot{width:calc(100% - 12px)}
-}
-
-
-/* Módulo: cuatro parcelas arriba, cuatro mini parcelas en el camino central
-   y cuatro espacios alrededor de la parcela productiva inferior. */
-#viewFarm .farm-modules-viewport,
-#viewFarm .farm-modules-track,
-#viewFarm .farm-module{box-sizing:border-box;min-width:0}
-#viewFarm .farm-module{height:580px;min-height:580px;max-height:580px;overflow:visible}
-#viewFarm .farm-module>.grid{
-  box-sizing:border-box!important;
-  display:grid!important;
-  height:540px!important;
-  min-height:540px!important;
-  max-height:540px!important;
-  grid-template-columns:repeat(5,minmax(0,1fr))!important;
-  grid-template-rows:76px 76px 76px 76px 76px 76px!important;
-  grid-auto-rows:76px!important;
-  column-gap:8px!important;
-  row-gap:12px!important;
-  align-content:start!important;
-  align-items:stretch!important;
-}
-#viewFarm .farm-module>.grid .plot,
-#viewFarm .farm-module>.grid .plot.plot-card,
-#viewFarm .farm-module>.grid .plot.locked{
-  box-sizing:border-box!important;
-  height:164px!important;
-  min-height:164px!important;
-  max-height:164px!important;
-  align-self:stretch!important;
-  justify-self:center!important;
-  overflow:hidden!important;
-  display:flex!important;
-  flex-direction:column!important;
-  align-items:center!important;
-  justify-content:center!important;
-  gap:4px!important;
-}
-#viewFarm .farm-module>.grid .plot .em{
-  box-sizing:border-box!important;
-  flex:0 0 60px!important;
-  height:60px!important;
-  min-height:60px!important;
-  max-height:60px!important;
-  display:flex!important;
-  align-items:center!important;
-  justify-content:center!important;
-}
-#viewFarm .farm-module>.grid .plot .nm,
-#viewFarm .farm-module>.grid .plot .tm,
-#viewFarm .farm-module>.grid .plot .wt,
-#viewFarm .farm-module>.grid .plot .plot-state{
-  flex:0 0 auto!important;
-  max-width:100%!important;
-  line-height:1.15!important;
-}
-#viewFarm .farm-module>.grid .plot .bar{flex:0 0 5px!important;width:78%!important}
-/* La composición 2 + 2 + 1 se conserva en móvil y escritorio */
-#viewFarm .farm-module>.grid .plot-with-decor:last-child{
-  grid-column:1 / span 2!important;
-  width:calc(50% - 10px)!important;
-  justify-self:center!important;
-}
-@media(min-width:420px){
-  #viewFarm .farm-module{height:580px;min-height:580px;max-height:580px;overflow:visible}
-  #viewFarm .farm-module>.grid{
-    height:540px!important;
-    min-height:540px!important;
-    max-height:540px!important;
-    grid-template-columns:repeat(5,minmax(0,1fr))!important;
-    grid-template-rows:76px 76px 76px 76px 76px 76px!important;
-  }
-}
-
-/* Césped natural en los caminos y huecos entre parcelas: textura irregular y discreta */
-#viewFarm .farm-module>.grid{
-  background-color:#587b40!important;
-  background-image:
-    radial-gradient(ellipse at 12% 18%,#a2b86a55 0 1px,transparent 4px),
-    radial-gradient(ellipse at 34% 72%,#263f2855 0 2px,transparent 6px),
-    radial-gradient(ellipse at 68% 28%,#b0bd7050 0 1px,transparent 5px),
-    radial-gradient(ellipse at 88% 82%,#304b2d66 0 2px,transparent 6px),
-    radial-gradient(ellipse at 52% 48%,#78974a66 0 2px,transparent 7px),
-    repeating-linear-gradient(112deg,transparent 0 7px,#b0c47722 8px,#263f2822 9px,transparent 11px),
-    linear-gradient(145deg,#688b49 0%,#496d38 48%,#5c8040 100%)!important;
-  background-size:37px 31px,43px 39px,47px 35px,41px 43px,53px 47px,19px 23px,100% 100%!important;
-  box-shadow:inset 0 2px 8px #1f351c66!important;
-}
-#viewFarm .farm-module>.grid .decor-plot.decor-grid-slot.filled{
-  padding:1px!important;
-  overflow:hidden!important;
-  border-color:#52713d!important;
-  border-radius:13px!important;
-  background:
-    radial-gradient(ellipse at 50% 85%,#4d693b 0 30%,transparent 65%),
-    linear-gradient(155deg,#8a9e59,#536f3c 70%,#3d5b34)!important;
-  box-shadow:inset 0 2px 5px #263e2780,0 2px 2px #263b2670!important;
-}
-#viewFarm .farm-module>.grid .decor-grid-slot.filled svg{
-  display:block;width:100%;height:100%;filter:drop-shadow(0 2px 1px #1c321c99);
-}
-/* Mini parcelas como espacios reales de tierra dentro de la composición */
-#viewFarm .farm-module>.grid .plot{width:calc(100% - 10px)!important;min-width:0!important;justify-self:center!important}
-#viewFarm .farm-module>.grid .decor-plot.decor-grid-slot{
-  box-sizing:border-box!important;width:100%!important;min-width:0!important;
-  height:76px!important;min-height:76px!important;max-height:76px!important;
-  padding:4px!important;border-width:2px!important;border-radius:11px!important;
-  font-size:27px!important;line-height:1!important;gap:0!important;
-  box-shadow:inset 0 2px 4px #0006,0 2px 0 #533923!important;
-}
-#viewFarm .farm-module>.grid .decor-plot.decor-grid-slot small{display:none}
-.decor-shop-item{margin-top:8px}
-.decor-shop-item .decor-photo-thumb{width:46px;height:46px;object-fit:cover;object-position:50% 37%;border-radius:11px;box-shadow:0 2px 5px #0005}
-/* Carrusel horizontal de adornos para las mini parcelas */
-.decor-choice-list{display:flex;gap:8px;overflow-x:auto;padding:3px 2px 9px;scroll-snap-type:x proximity;overscroll-behavior-x:contain;scrollbar-width:none}
-.decor-choice-list::-webkit-scrollbar{display:none}
-.decor-choice{flex:0 0 96px;width:96px;min-height:112px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;white-space:normal}
-.decor-choice .e{width:58px;height:58px;display:grid;place-items:center;font-size:34px;line-height:1}
-.decor-choice .e img{width:58px;height:58px;display:block;object-fit:cover;object-position:50% 38%;border-radius:11px;box-shadow:0 2px 5px #0005}
-.decor-choice .n{font-size:11px;font-weight:700;line-height:1.2;white-space:normal;overflow-wrap:anywhere}
-.decor-choice.sel{border-color:var(--gold);background:#2f5c37}
-.decor-choice:disabled{opacity:.75}
-.decor-photo{display:block;width:100%;height:100%;min-height:46px;max-height:58px;object-fit:cover;object-position:50% 37%;border-radius:10px;filter:drop-shadow(0 2px 2px #1b2a16aa)}
-.decor-photo-helechos{object-position:50% 46%}.decor-photo-margaritas{object-position:50% 42%}.decor-photo-lavandas{object-position:50% 48%}.decor-photo-magnolias{object-position:50% 38%}.decor-photo-orquideas{object-position:50% 42%}
-.decor-photo-thumb{display:block;width:46px;height:46px;object-fit:cover;object-position:50% 37%;border-radius:11px;box-shadow:0 2px 5px #0005}
 </style>
 </head>
 <body class="v-farm">
@@ -658,16 +490,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <button class="btn" id="bWaterAll" hidden style="margin:2px 0 8px"></button>
   <button class="btn" id="bDeadAll" hidden style="margin:2px 0 8px;background:linear-gradient(#d9c2a0,#a8845a);color:#3a2410"></button>
   <button class="btn" id="bCureAll" hidden style="margin:2px 0 8px;background:linear-gradient(#e6c8ff,#b58cff);color:#2a0f4a"></button>
-  <div class="farm-modules-head">
-    <span id="farmModuleLabel">Módulo 1 de 1</span>
-    <div class="farm-module-controls">
-      <button type="button" class="btn ghost" id="farmModulePrev" aria-label="Módulo anterior" disabled>‹</button>
-      <button type="button" class="btn ghost" id="farmModuleNext" aria-label="Módulo siguiente" disabled>›</button>
-    </div>
-  </div>
-  <div class="farm-modules-viewport" id="farmModulesViewport" aria-label="Módulos de parcelas">
-    <div class="farm-modules-track" id="farmModulesTrack"></div>
-  </div>
+  <div class="grid" id="grid"></div>
   <p class="note">💧 El cultivo solo crece mientras la parcela tiene agua; sin agua se frena (no se pierde nada). Las parcelas nuevas vienen con un poco de agua. A veces, al sembrar, sale una ✨ cosecha doble.</p>
   <button class="btn gold" id="bFarmer" style="margin-top:4px"></button>
   <button class="btn ghost" id="bAvisos" style="margin-top:8px"></button>
@@ -768,7 +591,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
     <h2 style="margin-top:18px">⭐ Adornos exclusivos</h2>
     <p class="note">Se compran con Stars y quedan en tu granja para siempre.</p>
     <div id="decorShop"></div>
-    
+    <div class="box" style="text-align:center;padding:18px;margin-top:8px"><div style="font-size:34px">🎨</div><b>Adornos</b><br><small style="color:var(--muted)">Cercas, flores, espantapájaros… próximamente</small></div>
   </div>
 <div class="brand-credit" aria-label="Desarrollado por Rikc &amp; Associates"><svg class="brand-inline-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Rikc &amp; Associates RA"><circle cx="80" cy="80" r="72" fill="#07172c" stroke="#164b83" stroke-width="3"/><path d="M22 95C42 18 124 17 144 68M12 104C55 145 124 125 148 57" fill="none" stroke="#087bff" stroke-width="6" stroke-linecap="round"/><path d="M35 48V112M35 49H78Q101 49 101 72Q101 94 78 94H35M77 94L108 119M88 119L116 42L145 119M98 91H134" fill="none" stroke="#AEBDCE" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="143" cy="57" r="6" fill="#69DCFF"/></svg><div><b>Desarrollado por Rikc &amp; Associates</b><small>DEVELOP • INNOVATE • PLAY</small></div></div>
 </main>
@@ -1672,131 +1495,6 @@ function renderCrops(boxId, selected, onPick, info) {
     b.innerHTML = `<div class="e">${unlocked ? ART(i, 3, false) : "🔒"}</div><div class="n">${c.name}</div><div class="i">${unlocked ? info(c) : `Nivel ${Math.max(1,i)} para desbloquear`}</div>`;
   });
 }
-let farmModuleIndex = 0;
-let farmModuleControlsBound = false;
-function updateFarmModuleCarousel(animate = true) {
-  const viewport = $("farmModulesViewport"), track = $("farmModulesTrack");
-  if (!viewport || !track) return;
-  const count = Math.max(1, track.children.length);
-  farmModuleIndex = Math.max(0, Math.min(farmModuleIndex, count - 1));
-  track.style.width = `${count * 100}%`;
-  [...track.children].forEach(slide => { slide.style.flex = `0 0 ${100 / count}%`; });
-  track.style.transition = animate ? "transform .28s ease" : "none";
-  track.style.transform = `translateX(-${farmModuleIndex * 100 / count}%)`;
-  $("farmModuleLabel").textContent = `Módulo ${farmModuleIndex + 1} de ${count}`;
-  $("farmModulePrev").disabled = farmModuleIndex === 0;
-  $("farmModuleNext").disabled = farmModuleIndex >= count - 1;
-}
-function bindFarmModuleControls() {
-  if (farmModuleControlsBound) return;
-  farmModuleControlsBound = true;
-  $("farmModulePrev").onclick = () => { farmModuleIndex--; updateFarmModuleCarousel(); };
-  $("farmModuleNext").onclick = () => { farmModuleIndex++; updateFarmModuleCarousel(); };
-  const viewport = $("farmModulesViewport");
-  let startX = 0, startY = 0;
-  viewport.addEventListener("touchstart", e => {
-    startX = e.touches[0].clientX; startY = e.touches[0].clientY;
-  }, {passive:true});
-  viewport.addEventListener("touchend", e => {
-    const dx = e.changedTouches[0].clientX - startX;
-    const dy = e.changedTouches[0].clientY - startY;
-    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-      farmModuleIndex += dx < 0 ? 1 : -1;
-      updateFarmModuleCarousel();
-    }
-  }, {passive:true});
-}
-function decorPlantArt(id) {
-  const photoFiles = { girasoles:"girasoles.jpg",margaritas:"margaritas.jpg",helechos:"helechos.jpg",magnolias:"magnolias.jpg",orquideas:"orquideas.jpg",lavandas:"lavandas.jpg",petunias:"petunias.jpg",buganvillas:"buganvillas.jpg",begonias:"begonias.jpg",gardenias:"gardenias.jpg",iris:"iris.jpg",rosas:"rosas.jpg",tulipanes:"tulipanes.jpg",peonias:"peonias.jpg",hortensias:"hortensias.jpg",hibiscos:"hibiscos.jpg",camelias:"camelias.jpg",jazmines:"jazmines.jpg",geranios:"geranios.jpg",zinnias:"zinnias.jpg",dalias:"dalias.jpg",crisantemos:"crisantemos.jpg",claveles:"claveles.jpg",lirios:"lirios.jpg",gladiolos:"gladiolos.jpg",bocasdragon:"bocasdragon.jpg",dedaleras:"dedaleras.jpg",delfinios:"delfinios.jpg",lupinos:"lupinos.jpg",equinaceas:"equinaceas.jpg",rudbeckias:"rudbeckias.jpg",coreopsis:"coreopsis.jpg",verbenas:"verbenas.jpg",salvias:"salvias.jpg",romero:"romero.jpg",menta:"menta.jpg",hostas:"hostas.jpg",gramineas:"gramineas.jpg",bambu:"bambu.jpg",boj:"boj.jpg" };
-  if (photoFiles[id]) {
-    const label = ({girasoles:"Girasoles",margaritas:"Margaritas",helechos:"Helechos",magnolias:"Magnolias",orquideas:"Orquídeas",lavandas:"Lavandas",petunias:"Petunias",buganvillas:"Buganvillas",begonias:"Begonias",gardenias:"Gardenias",iris:"Iris",rosas:"Rosas",tulipanes:"Tulipanes",peonias:"Peonías",hortensias:"Hortensias",hibiscos:"Hibiscos",camelias:"Camelias",jazmines:"Jazmines",geranios:"Geranios",zinnias:"Zinnias",dalias:"Dalias",crisantemos:"Crisantemos",claveles:"Claveles",lirios:"Lirios",gladiolos:"Gladiolos",bocasdragon:"Bocas de dragón",dedaleras:"Dedaleras",delfinios:"Delfinios",lupinos:"Lupinos",equinaceas:"Equináceas",rudbeckias:"Rudbeckias",coreopsis:"Coreopsis",verbenas:"Verbenas",salvias:"Salvias",romero:"Romero",menta:"Menta",hostas:"Hostas",gramineas:"Gramíneas ornamentales",bambu:"Bambú",boj:"Boj"})[id];
-    return `<img class="decor-photo decor-photo-${id}" src="/assets/decor/${photoFiles[id]}" alt="${label}" loading="lazy">`;
-  }
-  const common = 'viewBox="0 0 100 76" role="img" aria-hidden="true"';
-  const stem = '<path d="M50 70 Q48 48 51 22" fill="none" stroke="#315d32" stroke-width="3.5" stroke-linecap="round"/>';
-  const leaves = '<path d="M49 53 Q27 48 27 35 Q43 35 49 48 M51 45 Q72 40 73 27 Q57 28 51 41 M49 62 Q34 57 31 49 Q44 48 50 58" fill="#477b3d" stroke="#315d32" stroke-width="1.4"/>';
-  const flower = (x,y,r,color,center) => `<g transform="translate(${x} ${y})">${Array.from({length:8},(_,i)=>`<ellipse cx="0" cy="-${r*.68}" rx="${r*.32}" ry="${r*.62}" fill="${color}" transform="rotate(${i*45})"/>`).join("")}<circle r="${r*.28}" fill="${center}"/></g>`;
-  let art = "";
-  if (id === "girasoles") art = stem + leaves + '<path d="M51 28 Q36 20 32 28 Q44 34 51 31 M51 34 Q66 21 73 27 Q64 38 52 37" fill="#4d853e" stroke="#315d32"/>' + flower(51,19,13,"#f5c52e","#563b20");
-  else if (id === "margaritas") art = stem + leaves + flower(39,29,9,"#fffdf0","#e8bd35") + flower(62,20,10,"#fffdf0","#e8bd35") + flower(53,43,8,"#fffdf0","#e8bd35");
-  else if (id === "helechos") art = '<path d="M50 70 Q47 44 51 10" stroke="#315d32" stroke-width="3" fill="none"/>' + Array.from({length:7},(_,i)=>{const y=64-i*7;return `<path d="M50 ${y} Q${27-i*1.3} ${y-10} ${25-i} ${y-2} Q${39-i*.8} ${y+1} 50 ${y+3} M50 ${y} Q${73+i*1.3} ${y-10} ${75+i} ${y-2} Q${61+i*.8} ${y+1} 50 ${y+3}" fill="#4f8a43" stroke="#315d32" stroke-width="1.2"/>`;}).join("");
-  else if (id === "magnolias") art = stem + leaves + flower(50,24,15,"#fff5e8","#d6a65e") + flower(35,42,9,"#f7e7dc","#d6a65e");
-  else if (id === "orquideas") art = '<path d="M50 70 Q48 45 52 13" stroke="#315d32" stroke-width="3" fill="none"/>' + '<path d="M49 57 Q25 52 23 42 Q43 40 50 52 M51 48 Q73 43 77 33 Q57 34 51 44" fill="#477b3d" stroke="#315d32" stroke-width="1.5"/>' + flower(51,17,10,"#c58acb","#f4d36d") + flower(38,31,8,"#d49bd4","#f4d36d") + flower(62,37,8,"#bd82c6","#f4d36d");
-  else if (id === "lavandas") art = '<path d="M50 70 Q48 45 50 13 M43 70 Q39 48 35 27 M57 70 Q61 48 66 29" stroke="#315d32" stroke-width="2.5" fill="none"/>' + '<path d="M49 58 Q34 52 30 44 Q43 45 50 54 M52 55 Q66 48 70 40 Q58 43 51 51" fill="#477b3d" stroke="#315d32"/>' + Array.from({length:12},(_,i)=>`<ellipse cx="${50+(i%3-1)*5}" cy="${15+Math.floor(i/3)*8}" rx="3.2" ry="5" fill="#8963ad" transform="rotate(${(i%3-1)*18} ${50+(i%3-1)*5} ${15+Math.floor(i/3)*8})"/>`).join("");
-  else return `<svg ${common}><text x="50" y="48" text-anchor="middle" font-size="34">🌱</text></svg>`;
-  return `<svg ${common}>${art}</svg>`;
-}
-function decorSideButton(slot) {
-  const placed = S.decor?.placed || [];
-  const item = placed.find(x => x.slot === slot);
-  const def = item && [...(S.decor.defs || []), ].find(x => x.id === item.id);
-  const b = document.createElement("button"); b.type = "button";
-  b.className = "decor-plot decor-grid-slot" + (def ? " filled" : "");
-  b.innerHTML = def ? decorPlantArt(def.id) : "<span>＋</span>";
-  b.setAttribute("aria-label", def ? `${def.name}, mini parcela decorativa, tocar para cambiar o retirar` : "Mini parcela decorativa vacía, tocar para decorar");
-  b.title = def ? def.name : "Decorar";
-  b.onclick = e => { e.stopPropagation(); abrirDecorSlot(slot); };
-  return b;
-}
-function placeProductivePlot(moduleGrid, plot, plotIndex) {
-  const local = plotIndex % 5;
-  if (local < 4) {
-    // Dos bandas: cada parcela grande ocupa la altura de dos mini parcelas.
-    plot.style.gridColumn = local % 2 === 0 ? "1 / span 2" : "4 / span 2";
-    plot.style.gridRow = local < 2 ? "1 / span 2" : "3 / span 2";
-  } else {
-    // Mantiene el mismo ancho que las parcelas superiores y queda centrada.
-    plot.style.gridColumn = "2 / span 2";
-    plot.style.gridRow = "5 / span 2";
-    plot.style.transform = "translateX(25%)";
-  }
-  moduleGrid.appendChild(plot);
-}
-function renderModuleDecorations(moduleGrid, moduleIndex) {
-  const base = moduleIndex * 10;
-  // Dos mini parcelas verticales entre cada pareja de parcelas grandes superiores.
-  const positions = [
-    {slot:base+0,col:3,row:1},{slot:base+1,col:3,row:2},
-    {slot:base+2,col:3,row:3},{slot:base+3,col:3,row:4},
-    // Dos mini parcelas apiladas a cada lado de la parcela inferior.
-    {slot:base+6,col:1,row:5},{slot:base+7,col:5,row:5},
-    {slot:base+8,col:1,row:6},{slot:base+9,col:5,row:6}
-  ];
-  for (const p of positions) {
-    const b = decorSideButton(p.slot);
-    b.style.gridColumn = String(p.col);
-    b.style.gridRow = String(p.row);
-    moduleGrid.appendChild(b);
-  }
-  // Los slots antiguos 4 y 5 se conservan si tienen adornos colocados.
-  const placed = S.decor?.placed || [];
-  for (const p of [{slot:base+4,col:2,row:6},{slot:base+5,col:4,row:6}]) {
-    if (!placed.some(x => x.slot === p.slot)) continue;
-    const b = decorSideButton(p.slot);
-    b.style.gridColumn = String(p.col);
-    b.style.gridRow = String(p.row);
-    moduleGrid.appendChild(b);
-  }
-}
-function abrirDecorSlot(slot) {
-  const current = (S.decor?.placed || []).find(x => x.slot === slot);
-  const owned = S.decor?.owned || [], defs = (S.decor?.defs || []).filter(d => owned.includes(d.id));
-  const photoIds = new Set(["girasoles","margaritas","helechos","magnolias","orquideas","lavandas","petunias","buganvillas","begonias","gardenias","iris","rosas","tulipanes","peonias","hortensias","hibiscos","camelias","jazmines","geranios","zinnias","dalias","crisantemos","claveles","lirios","gladiolos","bocasdragon","dedaleras","delfinios","lupinos","equinaceas","rudbeckias","coreopsis","verbenas","salvias","romero","menta","hostas","gramineas","bambu","boj"]);
-  const d = document.createElement("div"); d.id = "sheet";
-  d.innerHTML = `<div class="in"><h3>🌿 Decorar el camino</h3><p>Deslizá para elegir uno de tus adornos. Las decoraciones son solo visuales y no modifican tus cultivos.</p>
-    ${current ? '<button class="btn off" id="decorRemove">Retirar adorno</button>' : ""}
-    <div class="decor-choice-list">${defs.map(x => {
-      const photo = photoIds.has(x.id) ? `<img src="/assets/decor/${x.id}.jpg" alt="" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>${x.icon}</span>` : x.icon;
-      return `<button class="crop decor-choice ${current?.id === x.id ? "sel" : ""}" data-id="${x.id}" aria-label="${x.name}" ${current?.id === x.id ? "disabled" : ""}><div class="e">${photo}</div><div class="n">${x.name}</div><div class="i">${current?.id === x.id ? "Colocado" : "Elegir"}</div></button>`;
-    }).join("")}</div>
-    ${defs.length ? "" : '<p>Todavía no tenés adornos. Podés comprarlos en la sección Extras.</p>'}
-    <button class="btn ghost" id="sheetNo" style="margin-top:12px">Cerrar</button></div>`;
-  d.onclick = e => { if (e.target === d) d.remove(); }; document.body.appendChild(d);
-  $("sheetNo").onclick = () => d.remove();
-  d.querySelectorAll("[data-id]").forEach(b => b.onclick = async () => { if (await call("adorno/colocar", { slot, did: b.dataset.id })) d.remove(); });
-  const remove = $("decorRemove");
-  if (remove) remove.onclick = async () => { if (await call("adorno/retirar", { slot })) d.remove(); };
-}
 function renderFarm() {
   const a = S.ads, now = Date.now() + offset;
   const L = S.level || { nivel: 1, xp: 0, xpNivel: 0, xpSiguiente: 50, maximo: 100, unlockedCrop: 1 };
@@ -1819,22 +1517,7 @@ function renderFarm() {
   $("bWaterAll").textContent = `💧 Regar las ${secas.length} parcela${secas.length === 1 ? "" : "s"} sin agua`;
   const nd = S.plots.filter((_, i) => plotDead(i, now)).length; $("bDeadAll").hidden = !nd; $("bDeadAll").textContent = `🗑️ Tirar las ${nd} planta${nd === 1 ? "" : "s"} seca${nd === 1 ? "" : "s"}`;
   const ns = nSick(now); $("bCureAll").hidden = !ns; $("bCureAll").textContent = `💊 Curar todo lo enfermo (${ns})`;
-  const viewport = $("farmModulesViewport"), track = $("farmModulesTrack");
-  const totalSlots = Math.min(25, Math.max(S.plots.length, Number(S.rules.maxPlots) || 25));
-  const totalModules = Math.max(1, Math.ceil(totalSlots / 5));
-  farmModuleIndex = Math.min(farmModuleIndex, totalModules - 1);
-  track.innerHTML = "";
-  for (let module = 0; module < totalModules; module++) {
-    const slide = document.createElement("section");
-    slide.className = "farm-module";
-    slide.setAttribute("aria-label", `Módulo ${module + 1} de ${totalModules}`);
-    const g = document.createElement("div");
-    g.className = "grid";
-    if (module === 0) g.id = "grid";
-    g.setAttribute("aria-label", `Parcelas del módulo ${module + 1}`);
-    slide.appendChild(g);
-    track.appendChild(slide);
-  }
+  const g = $("grid"); g.innerHTML = "";
   S.plots.forEach((p, i) => {
     const d = document.createElement("div"); d.className = "plot";
     if (!p) {
@@ -1877,24 +1560,8 @@ function renderFarm() {
         if (!a.enabled && !a.monetag) d.querySelector(".v").style.display = "none";
       }
     }
-    const moduleGrid = track.children[Math.floor(i / 5)]?.querySelector(".grid");
-    if (moduleGrid) placeProductivePlot(moduleGrid, d, i);
+    g.appendChild(d);
   });
-  for (let i = S.plots.length; i < totalSlots; i++) {
-    const d = document.createElement("div");
-    d.className = "plot plot-card locked";
-    d.dataset.plot = i;
-    d.setAttribute("aria-label", `Parcela ${i + 1} bloqueada`);
-    d.innerHTML = `<div class="em" aria-hidden="true">🔒</div><div class="nm">Parcela ${i + 1}</div><div class="plot-state">Bloqueada · comprá una parcela para desbloquear</div>`;
-    const moduleGrid = track.children[Math.floor(i / 5)]?.querySelector(".grid");
-    if (moduleGrid) placeProductivePlot(moduleGrid, d, i);
-  }
-  for (let module = 0; module < totalModules; module++) {
-    const moduleGrid = track.children[module]?.querySelector(".grid");
-    if (moduleGrid) renderModuleDecorations(moduleGrid, module);
-  }
-  bindFarmModuleControls();
-  updateFarmModuleCarousel(false);
 }
 
 /* ---- dibujo: tienda de semillas ---- */
@@ -2426,24 +2093,6 @@ $("bAvisos").onclick = () => call("avisos", { on: !S.avisos }).then((ok) => ok &
 const rwTxt = (r) => [r.harv ? `${num(r.harv)} 🌾` : "", r.qty ? `${r.qty} ${EMOJI[r.crop]}` : "", r.aguas ? `${r.aguas} 💧` : "", r.remedios ? `${r.remedios} 💊` : "", r.parcelas ? `${r.parcelas} 🟫` : ""].filter(Boolean).join(" · ");
 const esc = (x) => String(x).replace(/[<>&"]/g, "");
 let tutShown = false, coopList = null;
-function renderDecorShop() {
-  const box = $("decorShop");
-  if (!box || !S.decor || !Array.isArray(S.decor.defs)) return;
-  const owned = Array.isArray(S.decor.owned) ? S.decor.owned : [];
-  box.innerHTML = S.decor.defs.map((d) => {
-    const own = owned.includes(d.id);
-    const preview = decorPlantArt(d.id);
-    return `<div class="box thm decor-shop-item">
-      <div style="width:58px;height:58px;display:grid;place-items:center;text-align:center;flex:none;overflow:hidden">${preview}</div>
-      <div style="flex:1;min-width:0"><b>${d.name}</b><br><small style="color:var(--muted)">⭐ ${d.stars}</small></div>
-      <button class="btn ${own ? "" : "gold"}" data-d="${d.id}" ${own ? "disabled" : ""}>${own ? "✔ Tuyo" : "Comprar"}</button>
-    </div>`;
-  }).join("");
-  box.querySelectorAll("button[data-d]").forEach((b) => b.onclick = async () => {
-    try { openInvoice((await api("adorno/comprar-stars", { id: b.dataset.d })).link); }
-    catch (e) { toast(e.message, true); }
-  });
-}
 function renderExtras() {
   const w = S.weather; document.body.dataset.wx = w.k;
   $("wxBar").innerHTML = `<b>${w.icon}</b><span>${w.name}<small>${w.desc}</small></span><span class="nx">Cambia en ${fmt(w.until - (Date.now() + offset))}<br>Luego: ${w.next}</span>`;
@@ -2451,7 +2100,9 @@ function renderExtras() {
   const wl = S.welcome, wb = $("welBox"); wb.hidden = !wl.available;
   if (wl.available) wb.innerHTML = `<b>🎁 Pack de bienvenida</b><p>${rwTxt(wl.r)} · ¡una sola vez!</p><button class="btn" id="welBtn">Comprar por ⭐ ${wl.stars}</button>`;
   if (wl.available) $("welBtn").onclick = async () => { try { openInvoice((await api("bienvenida/comprar-stars", {})).link); } catch (e) { toast(e.message, true); } };
-  renderDecorShop();
+  $("decorShop").innerHTML = S.decor.defs.map((d) => { const own = S.decor.owned.includes(d.id);
+    return `<div class="box thm"><div style="font-size:34px;width:46px;text-align:center">${d.icon}</div><div style="flex:1"><b>${d.name}</b><br><small style="color:var(--muted)">⭐ ${d.stars}</small></div><button class="btn ${own ? "" : "gold"}" data-d="${d.id}" ${own ? "disabled" : ""}>${own ? "✔ Tuyo" : "Comprar"}</button></div>`; }).join("");
+  $("decorShop").querySelectorAll("button[data-d]").forEach((b) => b.onclick = async () => { try { openInvoice((await api("adorno/comprar-stars", { id: b.dataset.d })).link); } catch (e) { toast(e.message, true); } });
   // racha: hitos
   $("rcMs").innerHTML = `<div class="ms">${S.milestones.map((m) => `<button data-d="${m.d}" class="${m.claimed ? "done" : m.ok ? "ok" : ""}">${m.claimed ? "✅" : m.ok ? "🎁 Cobrar" : "🔒"} ${m.d} días<br>${rwTxt(m.r)}</button>`).join("")}</div>`;
   $("rcMs").querySelectorAll("button").forEach((b) => b.onclick = () => { const m = S.milestones.find((x) => x.d === +b.dataset.d); if (!m.ok || m.claimed) return toast(m.claimed ? "Ya lo cobraste" : `Necesitás ${m.d} días de racha`, true); call("racha/hito", { d: m.d }).then((ok) => ok && toast(`🔥 ¡Hito! + ${S.premio}`)); });

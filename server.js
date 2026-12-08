@@ -165,45 +165,11 @@ export const WEATHER = [
 // Adornos exclusivos: solo se compran con Stars
 export const DECOR = [
   { id: "girasoles", name: "Girasoles", icon: "🌻", stars: 25 },
-  { id: "margaritas", name: "Margaritas", icon: "🌼", stars: 25 },
-  { id: "helechos", name: "Helechos", icon: "🌿", stars: 25 },
-  { id: "magnolias", name: "Magnolias", icon: "🤍", stars: 25 },
-  { id: "orquideas", name: "Orquídeas", icon: "🪷", stars: 25 },
-  { id: "lavandas", name: "Lavandas", icon: "🪻", stars: 25 },
-  { id: "petunias", name: "Petunias", icon: "🌺", stars: 25 },
-  { id: "buganvillas", name: "Buganvillas", icon: "🌺", stars: 25 },
-  { id: "begonias", name: "Begonias", icon: "🌸", stars: 25 },
-  { id: "gardenias", name: "Gardenias", icon: "🤍", stars: 25 },
-  { id: "iris", name: "Iris", icon: "💠", stars: 25 },
-  { id: "rosas", name: "Rosas", icon: "🌹", stars: 25 },
-  { id: "tulipanes", name: "Tulipanes", icon: "🌷", stars: 25 },
-  { id: "peonias", name: "Peonías", icon: "🌸", stars: 25 },
-  { id: "hortensias", name: "Hortensias", icon: "💠", stars: 25 },
-  { id: "hibiscos", name: "Hibiscos", icon: "🌺", stars: 25 },
-  { id: "camelias", name: "Camelias", icon: "🌺", stars: 25 },
-  { id: "jazmines", name: "Jazmines", icon: "🤍", stars: 25 },
-  { id: "geranios", name: "Geranios", icon: "🌺", stars: 25 },
-  { id: "zinnias", name: "Zinnias", icon: "🌼", stars: 25 },
-  { id: "dalias", name: "Dalias", icon: "🌸", stars: 25 },
-  { id: "crisantemos", name: "Crisantemos", icon: "🌼", stars: 25 },
-  { id: "claveles", name: "Claveles", icon: "🌸", stars: 25 },
-  { id: "lirios", name: "Lirios", icon: "🌷", stars: 25 },
-  { id: "gladiolos", name: "Gladiolos", icon: "🌺", stars: 25 },
-  { id: "bocasdragon", name: "Bocas de dragón", icon: "🌺", stars: 25 },
-  { id: "dedaleras", name: "Dedaleras", icon: "🌸", stars: 25 },
-  { id: "delfinios", name: "Delfinios", icon: "💙", stars: 25 },
-  { id: "lupinos", name: "Lupinos", icon: "💜", stars: 25 },
-  { id: "equinaceas", name: "Equináceas", icon: "🌸", stars: 25 },
-  { id: "rudbeckias", name: "Rudbeckias", icon: "🌻", stars: 25 },
-  { id: "coreopsis", name: "Coreopsis", icon: "🌼", stars: 25 },
-  { id: "verbenas", name: "Verbenas", icon: "🪻", stars: 25 },
-  { id: "salvias", name: "Salvias", icon: "💜", stars: 25 },
-  { id: "romero", name: "Romero", icon: "🌿", stars: 25 },
-  { id: "menta", name: "Menta", icon: "🌿", stars: 25 },
-  { id: "hostas", name: "Hostas", icon: "🌿", stars: 25 },
-  { id: "gramineas", name: "Gramíneas ornamentales", icon: "🌾", stars: 25 },
-  { id: "bambu", name: "Bambú", icon: "🎋", stars: 25 },
-  { id: "boj", name: "Boj", icon: "🌳", stars: 25 },
+  { id: "farol", name: "Farol", icon: "🏮", stars: 40 },
+  { id: "espantapajaros", name: "Espantapájaros", icon: "🧑‍🌾", stars: 60 },
+  { id: "fuente", name: "Fuente", icon: "⛲", stars: 90 },
+  { id: "cabana", name: "Cabaña", icon: "🏡", stars: 150 },
+  { id: "arcoiris", name: "Arcoíris dorado", icon: "🌈", stars: 250 },
 ];
 // Pack de bienvenida: una sola compra por jugador
 export const WELCOME = { stars: 50, harv: 3000, aguas: 10, remedios: 3, parcelas: 1, crop: 1, qty: 5 };
@@ -743,7 +709,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     achievements: ACHIEVEMENTS.map((a) => { const pr = Math.min(a.goal, achProg(p, a.k)); return { id: a.id, icon: a.icon, name: a.name, desc: a.desc, goal: a.goal, prog: pr, done: pr >= a.goal, claimed: (p.extra.lg || []).includes(a.id), r: a.r }; }),
     milestones: STREAK_MILESTONES.map((m) => ({ d: m.d, r: m.r, ok: (p.extra.st || 0) >= m.d, claimed: (p.extra.sm || []).includes(m.d) })),
     weather: climaView(),
-    decor: { defs: DECOR, owned: p.extra.dc || [], placed: p.extra.dp || [] },
+    decor: { defs: DECOR, owned: p.extra.dc || [] },
     welcome: { available: !p.extra.wp, stars: WELCOME.stars, r: { harv: WELCOME.harv, aguas: WELCOME.aguas, remedios: WELCOME.remedios, parcelas: WELCOME.parcelas, qty: WELCOME.qty, crop: WELCOME.crop } },
     coop: coopView(p), prizeM: premioMes(p), badge: badgeDe(p.extra),
   });
@@ -1674,19 +1640,6 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     // ---- Adornos y pack de bienvenida (Stars) ----
     puedeAdorno: (id, did) => { const p = get(id); return !!DECOR.find((x) => x.id === did) && !((p && p.extra.dc) || []).includes(did); },
     acreditarAdorno: (id, chargeId, stars, did) => { const d = DECOR.find((x) => x.id === did); if (!d || stars !== d.stars) return false; return pagoUnico(id, chargeId, stars, (p) => { const dc = p.extra.dc || (p.extra.dc = []); if (!dc.includes(did)) dc.push(did); }); },
-    colocarAdorno: (id, name, { slot, did }) => act(id, name, (p) => {
-      if (!Number.isInteger(slot) || slot < 0 || slot >= 50) fail("Espacio decorativo inválido");
-      if (!DECOR.some((d) => d.id === did) || !(p.extra.dc || []).includes(did)) fail("Todavía no tenés ese adorno");
-      const placed = p.extra.dp || (p.extra.dp = []);
-      if (placed.some((x) => x.id === did && x.slot !== slot)) fail("Ese adorno ya está colocado en otro camino");
-      const at = placed.findIndex((x) => x.slot === slot); if (at >= 0) placed.splice(at, 1);
-      placed.push({ slot, id: did });
-    }),
-    retirarAdorno: (id, name, { slot }) => act(id, name, (p) => {
-      if (!Number.isInteger(slot) || slot < 0 || slot >= 50) fail("Espacio decorativo inválido");
-      const placed = p.extra.dp || (p.extra.dp = []), at = placed.findIndex((x) => x.slot === slot);
-      if (at < 0) fail("Ese espacio ya está vacío"); placed.splice(at, 1);
-    }),
     puedeBienvenida: (id) => { const p = get(id); return !(p && p.extra.wp); },
     acreditarBienvenida: (id, chargeId, stars) => stars === WELCOME.stars && pagoUnico(id, chargeId, stars, (p) => { if (p.extra.wp) return false; p.extra.wp = 1; darPremio(p, WELCOME, "excluded"); }),
     adminAlertas: () => db.prepare("SELECT a.id, a.ts, a.player_id, a.kind, a.detail, p.name FROM alerts a LEFT JOIN players p ON p.id=a.player_id ORDER BY a.id DESC LIMIT 50").all(),
@@ -3109,8 +3062,6 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (r === "coop/salir") return json(res, 200, game.coopSalir(id, name));
         if (r === "coop/lista") { game.estado(id, name); return json(res, 200, { lista: game.coopLista() }); }
         if (r === "coop/reclamar") return json(res, 200, game.coopReclamar(id, name));
-        if (r === "adorno/colocar") return json(res, 200, game.colocarAdorno(id, name, body));
-        if (r === "adorno/retirar") return json(res, 200, game.retirarAdorno(id, name, body));
         if (r === "adorno/comprar-stars") {
           const d = DECOR.find((x) => x.id === body.id); if (!d) throw badReq("Adorno inválido");
           if (!game.puedeAdorno(id, d.id)) throw badReq("Ya tenés este adorno");
