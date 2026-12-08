@@ -25,7 +25,11 @@ function readBig(db, sql, ...args) {
   const s = db.prepare(sql); s.setReadBigInts(true); return s.get(...args);
 }
 
-export function ensureMgrReserveSchema(db) {
+export function ensureMgrReserveSchema(db, { legacyEcosystemSpent } = {}) {
+  if (typeof legacyEcosystemSpent !== "bigint" || legacyEcosystemSpent < 0n ||
+      legacyEcosystemSpent > MGR_RESERVE_CAPS.ecosystem) {
+    throw new TypeError("La inicialización de reservas requiere el total histórico exacto de conversiones nano-MGR");
+  }
   db.exec(`
     CREATE TABLE IF NOT EXISTS mgr_reserve_accounts(
       bucket TEXT PRIMARY KEY,
@@ -49,9 +53,24 @@ export function ensureMgrReserveSchema(db) {
     CREATE INDEX IF NOT EXISTS idx_mgr_reserve_ledger_bucket ON mgr_reserve_ledger(bucket, id);
     CREATE INDEX IF NOT EXISTS idx_mgr_reserve_ledger_app ON mgr_reserve_ledger(app_id, id);
   `);
-  const now = Math.floor(Date.now() / 1000);
-  const insert = db.prepare("INSERT OR IGNORE INTO mgr_reserve_accounts(bucket,cap_nano,available_nano,spent_nano,created) VALUES(?,?,?,0,?)");
-  for (const [bucket, cap] of Object.entries(MGR_RESERVE_CAPS)) insert.run(bucket, cap, cap, now);
+  const existing = Number(db.prepare("SELECT COUNT(*) AS n FROM mgr_reserve_accounts").get().n);
+  const ledgerRows = Number(db.prepare("SELECT COUNT(*) AS n FROM mgr_reserve_ledger").get().n);
+  if (existing === 0) {
+    if (ledgerRows !== 0) throw new Error("Hay asientos de reservas sin cuentas; inicialización cancelada");
+    const now = Math.floor(Date.now() / 1000);
+    const insert = db.prepare("INSERT INTO mgr_reserve_accounts(bucket,cap_nano,available_nano,spent_nano,created) VALUES(?,?,?,?,?)");
+    for (const [bucket, cap] of Object.entries(MGR_RESERVE_CAPS)) {
+      const spent = bucket === "ecosystem" ? legacyEcosystemSpent : 0n;
+      insert.run(bucket, cap, cap - spent, spent, now);
+    }
+    if (legacyEcosystemSpent > 0n) {
+      db.prepare(`INSERT INTO mgr_reserve_ledger(bucket,app_id,player_id,kind,amount_nano,reference,actor,reason,created)
+        VALUES('ecosystem','mini-granja',NULL,'opening_balance',?,'opening:legacy-conversions:v1','system','Saldo histórico de conversiones conciliado al iniciar reservas',?)`)
+        .run(legacyEcosystemSpent, now);
+    }
+  } else if (existing !== 3) {
+    throw new Error("El catálogo de reservas está incompleto; inicialización cancelada");
+  }
   const stmt = db.prepare("SELECT bucket,cap_nano FROM mgr_reserve_accounts ORDER BY bucket");
   stmt.setReadBigInts(true);
   const rows = stmt.all();
