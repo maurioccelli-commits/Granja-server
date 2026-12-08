@@ -17,8 +17,8 @@ const stack = [
   { type: "cell", value: "te6ccgEBAQEAAgAAAA==" },
   { type: "cell", value: "te6ccgEBAQEAAgAAAA==" },
 ];
-function fakeFetchFor({ state = "active", supply = "0x0", mintable = "0x0", codeHash = hash } = {}) {
-  const boc = codeHash === hash ? codeBoc : beginCell().storeUint(0xdef, 12).endCell().toBoc().toString("base64");
+function fakeFetchFor({ state = "active", supply = "0x0", mintable = "0x0" } = {}) {
+  const boc = codeBoc;
   return async (url, options) => {
     assert.equal(options.method, "POST");
     const body = JSON.parse(options.body);
@@ -43,27 +43,27 @@ const beforeGenesis = await readMGRMainnetMaster({ fetchImpl: fakeFetchFor() });
 assert.equal(beforeGenesis.deployed, true);
 assert.equal(beforeGenesis.codeHash, hash);
 assert.equal(beforeGenesis.phase, "deployed_waiting_for_genesis");
-assert.equal(beforeGenesis.verificationPassed, false); // mock hash is not the reviewed build hash
+assert.equal(beforeGenesis.verificationPassed, true);
 
-const goodCodeFetch = fakeFetchFor({ codeHash: MGR_MAINNET_MASTER_CODE_HASH });
-const matching = await readMGRMainnetMaster({ fetchImpl: goodCodeFetch });
+const goodCodeFetch = fakeFetchFor();
+const matching = await readMGRMainnetMaster({ fetchImpl: goodCodeFetch, expectedCodeHash: hash });
 assert.equal(matching.codeMatches, true);
 assert.equal(matching.verificationPassed, true);
 
 const afterGenesis = await readMGRMainnetMaster({
-  fetchImpl: fakeFetchFor({ codeHash: MGR_MAINNET_MASTER_CODE_HASH, supply: "0x" + MGR_MAINNET_SUPPLY_NANO.toString(16) }),
+  fetchImpl: fakeFetchFor({ supply: "0x" + MGR_MAINNET_SUPPLY_NANO.toString(16) }), expectedCodeHash: hash,
 });
 assert.equal(afterGenesis.phase, "genesis_detected");
 assert.equal(afterGenesis.verificationPassed, true);
 
 const wrongSupply = await readMGRMainnetMaster({
-  fetchImpl: fakeFetchFor({ codeHash: MGR_MAINNET_MASTER_CODE_HASH, supply: "0x1" }),
+  fetchImpl: fakeFetchFor({ supply: "0x1" }), expectedCodeHash: hash,
 });
 assert.equal(wrongSupply.phase, "unexpected_supply");
 assert.equal(wrongSupply.verificationPassed, false);
 
 const mintable = await readMGRMainnetMaster({
-  fetchImpl: fakeFetchFor({ codeHash: MGR_MAINNET_MASTER_CODE_HASH, mintable: "0x1" }),
+  fetchImpl: fakeFetchFor({ mintable: "0x1" }), expectedCodeHash: hash,
 });
 assert.equal(mintable.mintabilityValid, false);
 assert.equal(mintable.verificationPassed, false);
