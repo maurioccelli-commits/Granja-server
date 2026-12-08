@@ -456,7 +456,6 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 .farm-module>.grid>.decor-grid-slot{box-sizing:border-box;width:100%;height:104px;min-height:104px;max-height:104px;padding:3px;border:2px solid #52713d;border-radius:13px;background:linear-gradient(155deg,#8a9e59,#536f3c 70%,#3d5b34);box-shadow:inset 0 2px 5px #263e2780,0 2px 2px #263b2670;overflow:hidden}
 .farm-module>.grid>.decor-grid-slot.filled{padding:1px}
 .farm-module>.grid>.decor-grid-slot img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 38%;border-radius:10px}
-.farm-module>.grid>.plot:nth-child(5){grid-column:2 / span 2;grid-row:5 / span 2}
 .decor-choice-list{display:flex;gap:8px;overflow-x:auto;padding:3px 2px 9px;scroll-snap-type:x proximity;overscroll-behavior-x:contain;scrollbar-width:none}
 .decor-choice-list::-webkit-scrollbar{display:none}
 .decor-choice{flex:0 0 96px;width:96px;min-height:112px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;white-space:normal}
@@ -1521,7 +1520,16 @@ function renderCrops(boxId, selected, onPick, info) {
     box.innerHTML = "";
     S.crops.forEach((c) => {
       const b = document.createElement("button"); b.className = "crop"; b.dataset.id = c.id;
-      b.onclick = () => { if (!cropUnlocked(c.id)) return toast(`🔒 Desbloqueá ${c.name} en nivel ${Math.max(1,c.id)}`, true); buzz("lilet farmModuleIndex = 0;
+      b.onclick = () => { if (!cropUnlocked(c.id)) return toast(`🔒 Desbloqueá ${c.name} en nivel ${Math.max(1,c.id)}`, true); buzz("light"); onPick(c.id); };
+      box.appendChild(b);
+    });
+  }
+  [...box.children].forEach((b, i) => {
+    const c = S.crops[i], unlocked = cropUnlocked(i); b.classList.toggle("sel", i === selected); b.classList.toggle("lock", !unlocked); b.disabled = !unlocked;
+    b.innerHTML = `<div class="e">${unlocked ? ART(i, 3, false) : "🔒"}</div><div class="n">${c.name}</div><div class="i">${unlocked ? info(c) : `Nivel ${Math.max(1,i)} para desbloquear`}</div>`;
+  });
+}
+let farmModuleIndex = 0;
 let farmModuleControlsBound = false;
 function updateFarmModuleCarousel(animate = true) {
   const viewport = $("farmModulesViewport"), track = $("farmModulesTrack");
@@ -1731,15 +1739,6 @@ function renderFarm() {
   });
   [...track.children].forEach((slide, moduleIndex) => renderModuleDecorations(slide.querySelector(".grid"), moduleIndex));
   updateFarmModuleCarousel(false);
-  });
-}utton><button class="mini v">📺 -${a.accelMin} min</button><button class="mini pay p">⚡ -${S.accel.hours} h · ${S.accel.stars} ⭐</button></div>`;
-        d.querySelector(".w").onclick = () => abrirRiego(i);
-        d.querySelector(".v").onclick = () => verAnuncio("acelerar", i);
-        d.querySelector(".p").onclick = () => acelerar(i);
-        if (!a.enabled && !a.monetag) d.querySelector(".v").style.display = "none";
-      }
-    }
-    g.appendChild(d);
   });
 }
 
