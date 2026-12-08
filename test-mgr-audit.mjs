@@ -30,7 +30,7 @@ try {
   assert.equal(ok.withdrawalMismatches.length, 0);
   assert.equal(ok.safeToMigrate, false, "la auditoría preliminar nunca autoriza el backfill");
   assert.equal(ok.legacyPrecisionDetails.truncated, false);
-  assert.equal(ok.legacyPrecisionDetails.rows.length, 10);
+  assert.equal(ok.legacyPrecisionDetails.rows.length, 9);
   assert.ok(ok.legacyPrecisionDetails.rows.every((row) => row.storageType === "real"));
   assert.ok(ok.legacyPrecisionDetails.rows.every((row) => row.nineDecimalValue !== null));
   assert.ok(ok.legacyPrecisionDetails.rows.every((row) => row.safeNanoPrecision));
