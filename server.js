@@ -1082,15 +1082,25 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     try {
       const p = ensure(id, name);
       // Datos descartables y exclusivos de Botanical Preview; nunca se activa en Producción ni en MGR Testnet.
-      if (CFG.botanicalPreview && Number(id) === 1 && !p.extra.botanicalPreview) {
-        p.plots = Array(RULES.maxPlots).fill(null);
-        p.extra.wa = Array(RULES.maxPlots).fill(now() + RULES.startWaterH * HOUR);
-        p.extra.dc = DECOR.map(d => d.id);
-        p.extra.dp = DECOR.map((d, i) => ({ slot: i, id: d.id }));
-        p.seeds = p.seeds.map(() => 10);
-        p.extra.seedProv = Array.from({ length: N }, () => ({ eligible: 10, excluded: 0 }));
-        p.extra.gxp = xpParaNivel(NIVEL_MAXIMO_GRANJERO);
-        p.extra.botanicalPreview = 1;
+      if (CFG.botanicalPreview && Number(id) === 1) {
+        if (!p.extra.botanicalPreview) {
+          // La cuenta demo conserva las parcelas iniciales normales; las demás se dibujan bloqueadas en la interfaz.
+          p.extra.dc = DECOR.map(d => d.id);
+          p.extra.dp = DECOR.map((d, i) => ({ slot: i, id: d.id }));
+          p.seeds = p.seeds.map(() => 10);
+          p.extra.seedProv = Array.from({ length: N }, () => ({ eligible: 10, excluded: 0 }));
+          p.extra.gxp = xpParaNivel(NIVEL_MAXIMO_GRANJERO);
+          p.extra.botanicalPreview = 1;
+        }
+        // Migración de la demo ya creada con 25 parcelas vacías: conservar las iniciales y devolver el resto al estado bloqueado.
+        if (p.extra.botanicalPreviewPlotsV2 !== 1) {
+          const extraPlots = p.plots.slice(RULES.startPlots);
+          if (p.plots.length > RULES.startPlots && extraPlots.every(x => !x)) {
+            p.plots = p.plots.slice(0, RULES.startPlots);
+            if (Array.isArray(p.extra.wa)) p.extra.wa = p.extra.wa.slice(0, RULES.startPlots);
+          }
+          p.extra.botanicalPreviewPlotsV2 = 1;
+        }
       }
       nivelGranjero(p);
       if (p.banned && !admin) fail("Tu cuenta está suspendida");
