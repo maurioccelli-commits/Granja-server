@@ -13,7 +13,7 @@ const result = await readMGRMainnetWalletStates({
   now: () => "2026-12-08T12:00:00.000Z",
   sleepImpl: async (ms) => sleeps.push(ms),
   fetchImpl: async (url, options) => {
-    requested.push({ url: new URL(url), options });
+    requested.push({ url, options });
     return {
       ok: true,
       json: async () => ({
@@ -30,11 +30,11 @@ const result = await readMGRMainnetWalletStates({
 
 assert.equal(requested.length, 5);
 for (let i = 0; i < requested.length; i++) {
-  assert.equal(requested[i].url.origin, "https://toncenter.com");
-  assert.equal(requested[i].url.pathname, "/api/v2/getAddressInformation");
-  assert.equal(requested[i].url.searchParams.get("address"), MGR_MAINNET_WALLETS[i].address);
-  assert.equal(requested[i].options.method, "GET");
+  assert.equal(requested[i].url, "https://toncenter.com/api/v2/getAddressInformation");
+  assert.equal(requested[i].options.method, "POST");
   assert.equal(requested[i].options.headers["X-API-Key"], "test-key");
+  assert.equal(requested[i].options.headers["content-type"], "application/json");
+  assert.deepEqual(JSON.parse(requested[i].options.body), { address: MGR_MAINNET_WALLETS[i].address });
 }
 assert.equal(sleeps.length, 0);
 assert.equal(result.network, "TON Mainnet");
