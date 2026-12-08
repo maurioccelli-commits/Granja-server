@@ -11,7 +11,7 @@ const mainnetUi = html.slice(uiStart, uiEnd);
 
 test("Mainnet deploy signing is isolated, explicit-confirmed, fresh, and followed by read-only verification", () => {
   assert.ok(html.includes("Despliegue del contrato MGR · Mainnet (preparación)"));
-  assert.ok(html.includes('setConnectionNetwork("-239")'));
+  assert.ok(html.includes('setConnectionNetwork(mode==="mainnet"?"-239":"-3")'));
   assert.ok(mainnetUi.includes('stage!=="deploy_master_only"'));
   assert.ok(mainnetUi.includes('request.transaction?.network!=="-239"'));
   assert.ok(mainnetUi.includes("0:d14904e1f4e2f2d25b85699519e183960571efa25676355ad23b2386e64a4843"));
