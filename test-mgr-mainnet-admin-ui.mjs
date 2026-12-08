@@ -10,26 +10,26 @@ assert.ok(uiStart >= 0 && uiEnd > uiStart, "Debe existir el flujo aislado de pre
 const mainnetUi = html.slice(uiStart, uiEnd);
 
 test("Mainnet deploy signing is isolated, explicit-confirmed, fresh, and followed by read-only verification", () => {
-  assert.match(html, /Despliegue del contrato MGR · Mainnet \\(preparación\\)/);
-  assert.match(html, /setConnectionNetwork\\("-239"\\)/);
-  assert.match(mainnetUi, /stage!==\\"deploy_master_only\\"/);
-  assert.match(mainnetUi, /request\\.transaction\\?\\.network!==\\"-239\\"/);
-  assert.match(mainnetUi, /0:d14904e1f4e2f2d25b85699519e183960571efa25676355ad23b2386e64a4843/);
-  assert.match(mainnetUi, /mgr\\/mainnet-deploy-request/);
+  assert.ok(html.includes("Despliegue del contrato MGR · Mainnet (preparación)"));
+  assert.ok(html.includes('setConnectionNetwork("-239")'));
+  assert.ok(mainnetUi.includes('stage!=="deploy_master_only"'));
+  assert.ok(mainnetUi.includes('request.transaction?.network!=="-239"'));
+  assert.ok(mainnetUi.includes("0:d14904e1f4e2f2d25b85699519e183960571efa25676355ad23b2386e64a4843"));
+  assert.ok(mainnetUi.includes('api("mgr/mainnet-deploy-request")'));
   const deployStart = mainnetUi.indexOf("async function desplegarMasterMGRMainnet()");
   const deployEnd = mainnetUi.indexOf("async function verificarMasterMGRMainnet()", deployStart);
   assert.ok(deployStart >= 0 && deployEnd > deployStart);
   const deploy = mainnetUi.slice(deployStart, deployEnd);
-  assert.match(deploy, /confirm\\(/);
-  assert.match(deploy, /await api\\("mgr\\/mainnet-deploy-request"\\)/);
-  assert.match(deploy, /await tonMainnetUI\\.sendTransaction/);
-  assert.match(deploy, /network:"-239"/);
-  assert.match(deploy, /NO incluye Genesis/);
-  assert.match(mainnetUi, /mgr\\/mainnet-master\\/read-only/);
-  assert.match(mainnetUi, /BOC no se considerará confirmación on-chain/);
-  assert.doesNotMatch(deploy, /tonUI\\.sendTransaction/);
-  assert.match(html, /mgr-mainnet-deploy/);
-  assert.match(html, /mgr-mainnet-chain-check/);
+  assert.ok(deploy.includes("confirm("));
+  assert.ok(deploy.includes('await api("mgr/mainnet-deploy-request")'));
+  assert.ok(deploy.includes("await tonMainnetUI.sendTransaction"));
+  assert.ok(deploy.includes('network:"-239"'));
+  assert.ok(deploy.includes("NO incluye Genesis"));
+  assert.ok(mainnetUi.includes('api("mgr/mainnet-master/read-only")'));
+  assert.ok(mainnetUi.includes("BOC no se considerará confirmación on-chain"));
+  assert.ok(!deploy.includes("tonUI.sendTransaction"));
+  assert.ok(html.includes("mgr-mainnet-deploy"));
+  assert.ok(html.includes("mgr-mainnet-chain-check"));
 });
 
 test("Mainnet preview API is admin-protected and hard-gated to the Testnet service", () => {
