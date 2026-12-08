@@ -1,48 +1,50 @@
 # MGR Mainnet master read-only verification
 
-Status: prepared on the test branch only. This tool does not deploy, sign, send transactions, or access wallet keys.
+Status: implemented on the test branch only. The reader does not deploy, sign, send transactions, or access wallet keys.
 
-## Purpose
+## Scope
 
-The reader `mgr-mainnet-master-reader.js` queries the fixed TON Center Mainnet v2 API for the offline-derived candidate master address:
+`mgr-mainnet-master-reader.js` queries TON Center Mainnet v2 and checks:
 
-`UQCUXalqACftfEjn4SFxFIKTezeYHJN6o_iqxJQuKU3K82IQ`
+- Master account is active and the on-chain master code hash matches the reviewed compiled master.
+- Master storage parses correctly; the one-time genesis authority equals the registered Treasury address and the next-admin field is empty.
+- Stored Jetton Wallet code hash matches the reviewed compiled wallet code; the getter reports the same wallet code.
+- Stored metadata URI equals the pinned Arweave JSON URI. The getter returns a content cell. The reviewed master code itself defines the on-chain name, symbol and decimals (`Mini Token`, `MGR`, `9`).
+- `get_jetton_data` reports mintable=false and supply/state are consistent: either zero before genesis or exactly 1,000,000,000 MGR after genesis.
+- `get_wallet_address(Treasury)` equals an independently derived Jetton Wallet address using the wallet StateInit formula.
+- After genesis, the Treasury Jetton Wallet is active and `get_wallet_data` confirms the owner, master, wallet code and full 1,000,000,000 MGR balance.
 
-It performs two read-only calls:
+## Candidate constants
 
-1. `getAddressInformation` to inspect account state and retrieve the deployed code BOC.
-2. `runGetMethod(get_jetton_data)` to read total supply and mintable flag.
-
-It hashes the returned code cell and compares it with the reviewed compiled master code hash:
-
-`28622ebb220d0d98e974f88f51b0b53c82cc88375ce09c892ad8bc235a566879`
+- Master candidate: `UQCUXalqACftfEjn4SFxFIKTezeYHJN6o_iqxJQuKU3K82IQ` (offline-derived; not deployed/confirmed).
+- Treasury: `UQDRSQTh9OLy0luFaZUZ4YOWBXHvolZ2NVrSOyOG5kpIQxZ1`.
+- Metadata JSON URI: `https://arweave.net/ouHQJ3pceFla9-Stzoa-44uI3TbKbtrs0Gw9TUHSSCU`.
+- Master code hash: `28622ebb220d0d98e974f88f51b0b53c82cc88375ce09c892ad8bc235a566879`.
+- Jetton Wallet code hash: `ba2918c8947e9b25af9ac1b883357754173e5812f807a3d6e642a14709595395`.
 
 ## Interpretation
 
 - `uninitialized`: no active master at the candidate address; stop. Do not send genesis.
-- `active` + matching code hash + supply 0 + mintable false: master deployment appears consistent and is waiting for genesis. This is not permission to send genesis.
-- `active` + matching code hash + supply exactly 1,000,000,000 MGR (nano-units 1e18) + mintable false: genesis appears present; continue with separate Jetton-wallet and balance reconciliation.
-- Any code hash mismatch, unexpected supply, or mintable=true is a hard stop.
+- Active + matching code/storage/metadata/wallet checks + supply 0 + genesis flag false: deployment appears consistent and is waiting for genesis. This is not permission to send genesis.
+- Active + matching checks + supply exactly 1,000,000,000 MGR + genesis flag true + Treasury Jetton Wallet holds the full supply: genesis appears complete.
+- Any mismatch, unexpected supply, mintable=true, inactive Treasury Jetton Wallet after genesis, or balance mismatch is a hard stop.
 
-## Important limitations
+## Limitations
 
-This first reader does not yet decode and validate the on-chain metadata cell, Jetton wallet code cell, admin address stack item, or Treasury Jetton-wallet balance. It also cannot prove that a Gram Wallet label corresponds to the registry role. Those checks remain required before considering distribution or enabling Mainnet conversion/withdrawals.
+TON Center is an indexer/API source, not independent cryptographic proof. The returned metadata content cell is confirmed present, while the stored URI is checked exactly; this reader does not yet decode every on-chain metadata dictionary entry. Before an irreversible transaction, cross-check account state/getters with another trusted Mainnet source or a locally verified lite-client query.
 
-TON Center is an indexer/API source, not independent cryptographic proof. For high-assurance confirmation, cross-check the master account and getter results with another trusted Mainnet source or a locally verified lite-client query.
+The reader validates that the configured authority address matches the Treasury registry entry; it cannot prove that a Gram Wallet label belongs to that address. That label-to-address mapping remains a user-side wallet verification.
 
-## Run locally
-
-After installing the project dependencies:
+## Run
 
 ```sh
 npm run test:mainnet:reader
 ```
 
-The test suite uses mocked responses and makes no network requests. The live function accepts an optional API key through its caller; no API key is embedded in the repository.
+The test suite uses mocked responses only and makes no network requests.
 
 ## Boundaries
 
 - Test branch only; no Production deployment.
 - No Mainnet deploy, genesis, token transfer, pool creation, or wallet connection.
-- The candidate address remains unconfirmed until an actual deployment is independently observed on-chain.
-- Passing this reader is a technical check only, not authorization to sign or broadcast a transaction.
+- Passing these checks is technical verification only, not authorization to sign or broadcast a transaction.
