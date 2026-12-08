@@ -41,5 +41,26 @@ assert.match(html, /id="decorShop"/);
 assert.ok(html.includes("function renderDecorShop("));
 assert.match(html, /decor-photo-thumb/);
 assert.ok(html.includes("renderDecorShop();"));
+
+// Contrato de la granja modular y el carrusel horizontal para decorar caminos.
+for (const token of [
+  'id="farmModulesViewport"',
+  'id="farmModulesTrack"',
+  'id="farmModulePrev"',
+  'id="farmModuleNext"',
+  "function updateFarmModuleCarousel(",
+  "function bindFarmModuleControls(",
+  "function decorPlantArt(",
+  "function decorSideButton(",
+  "function placeProductivePlot(",
+  "function renderModuleDecorations(",
+  "function abrirDecorSlot(",
+  "decor-choice-list",
+  'renderModuleDecorations(slide.querySelector(".grid"), moduleIndex)',
+  'placeProductivePlot(moduleGrid, d, i)'
+]) assert.ok(html.includes(token), "falta integración modular: " + token);
+assert.ok(html.includes("/assets/decor/"), "las mini parcelas deben usar fotos locales");
+assert.ok(html.includes('api("adorno/colocar"'), "el carrusel debe colocar adornos mediante la API");
+assert.ok(html.includes('api("adorno/retirar"'), "el carrusel debe retirar adornos mediante la API");
 db.close();
 console.log("Decoración botánica: catálogo, 40 fotos, compra, colocación, reemplazo, retiro e interfaz: OK");
