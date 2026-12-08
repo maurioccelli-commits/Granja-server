@@ -58,3 +58,18 @@ La reserva Ecosystem conserva un límite total fijo de 850.000.000 MGR. Dentro d
 Estos importes no se suman nuevamente al suministro ni a las reservas 85/10/5. Las conversiones históricas y futuras se imputan al subpresupuesto de recompensas. El saldo de los tres subpresupuestos debe conciliar exactamente con el saldo disponible y gastado de Ecosystem. La reserva Creator y la reserva Promociones permanecen separadas.
 
 La asignación de 170 millones MGR para liquidez es una previsión contable, no un pool creado ni liquidez depositada. Para abrir un pool MGR/TON también se necesita TON real; no se presupone ni se contabiliza hasta que exista. No se realizan transferencias, swaps, depósitos ni bloqueos on-chain mediante este módulo.
+
+## Registro de TON real para futura liquidez (diseño; sin movimientos)
+
+El subpresupuesto de 170.000.000 MGR es exclusivamente una asignación interna de MGR. No representa TON disponible, no se convierte automáticamente a TON y no demuestra que exista un pool.
+
+Cuando se habilite el registro de financiación, TON se llevará en un libro separado del ledger MGR:
+
+- **Entradas TON:** registrar únicamente TON que ya haya llegado a una wallet designada para la liquidez. Cada asiento debe incluir importe entero en nanoTON (9 decimales), wallet receptora, hash de transacción único, fecha, origen declarado y estado de verificación.
+- **Verificación:** un asiento solo aumenta el TON confirmado cuando la transacción esté confirmada en TON y coincidan red, destino e importe. Un registro manual o una transferencia pendiente no aumenta el saldo confirmado.
+- **Salidas TON:** cuando el titular decida aportar TON a un pool, registrar por separado la salida real, hash, destino/contrato del pool e importe. La app no firma ni transmite la operación.
+- **Saldo:** TON confirmado disponible = entradas confirmadas menos salidas confirmadas. Los intentos fallidos, pendientes o rechazados se conservan como eventos de auditoría, pero no afectan el saldo disponible.
+- **MGR para liquidez:** cualquier movimiento futuro desde el subpresupuesto MGR de liquidez se registra en nano-MGR y por separado de TON. No debitarlo al crear este libro ni al recibir TON.
+- **Pool y LP:** solo marcar un pool como creado cuando exista evidencia on-chain de su contrato/par y de la liquidez efectivamente depositada. Registrar por separado los tokens LP recibidos si corresponde. No estimar precio, profundidad ni valor de mercado a partir de los presupuestos internos.
+
+La wallet receptora aún debe ser elegida y confirmada por el titular antes de activar el registro operativo. No se fija ninguna dirección en el código ni se presupone una wallet por defecto. Hasta entonces, esta sección es únicamente una especificación: no crea tablas, no cambia saldos, no consulta ni mueve fondos, y no modifica el contrato ni Producción.
