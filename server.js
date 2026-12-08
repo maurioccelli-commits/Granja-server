@@ -488,6 +488,22 @@ export function openDb(file = CFG.dbPath) {
     } catch (e) { db.exec("ROLLBACK"); throw e; }
   }
 
+  // Las bases nano-MGR ya migradas reciben el desglose interno del ecosistema al iniciar.
+  // La inicialización es idempotente y solo se ejecuta si ya existe el libro de reservas.
+  const reserveTable = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mgr_reserve_accounts'").get();
+  if (Number(db.prepare("PRAGMA user_version").get().user_version) === 1 && reserveTable) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      ensureMgrReserveSchema(db, { legacyEcosystemSpent: getAllocatedMgrNano(db) });
+      const reserveAudit = auditMgrReserves(db);
+      if (!reserveAudit.ok) throw new Error("La auditoría de reservas MGR falló al inicializar el desglose interno");
+      db.exec("COMMIT");
+    } catch (error) {
+      try { db.exec("ROLLBACK"); } catch {}
+      throw error;
+    }
+  }
+
   return db;
 }
 
