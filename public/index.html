@@ -270,6 +270,7 @@ body[data-theme=noche]{background:radial-gradient(2px 2px at 20% 15%,#fff9,#0000
 body[data-theme=nieve]{background:linear-gradient(#5d7f98,#3b556a 60%,#2a3f50)!important;background-attachment:fixed}
 @keyframes pul{50%{box-shadow:0 0 0 5px #ffd54f88}}#codeIn.pulse{animation:pul 1s 3;border-color:#ffb92e!important}
 .wx{display:flex;align-items:center;gap:8px;background:#0c2a18e6;color:#fff;border:1px solid #ffffff33;position:relative;z-index:2;border-radius:14px;padding:8px 12px;margin-bottom:8px;font-size:13px}.wx b{font-size:20px}.wx small{color:#cfe6d4;display:block;font-size:11.5px}.wx .nx{margin-left:auto;font-size:12px;color:#e6f2e8;text-align:right}
+.farm-feature-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:8px 0 12px;align-items:stretch}.farm-feature-cards .weather-card,.farm-feature-cards .farmer-card{box-sizing:border-box;min-width:0;min-height:92px;margin:0;border-radius:16px;border:1px solid #ffffff30;box-shadow:0 4px 12px #0003}.farm-feature-cards .weather-card{padding:12px;background:linear-gradient(145deg,#1b5735,#0c2a18);align-items:flex-start}.farm-feature-cards .weather-card .nx{font-size:10px;line-height:1.35}.farmer-card{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;padding:12px;text-align:left;color:#fff;background:linear-gradient(145deg,#91612b,#51351d);font:inherit;cursor:pointer}.farmer-card .fc-icon{font-size:25px;line-height:1}.farmer-card .fc-title{font-size:13px;font-weight:900;line-height:1.2}.farmer-card .fc-sub{font-size:10.5px;line-height:1.25;color:#ffedcf}.farmer-card:active{transform:scale(.985)}@media(max-width:360px){.farm-feature-cards{gap:6px}.farm-feature-cards .weather-card,.farm-feature-cards .farmer-card{padding:9px}.farm-feature-cards .weather-card .nx{font-size:9px}}
 body[data-wx=lluvia]::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:3;opacity:.28;background:repeating-linear-gradient(100deg,transparent 0 13px,#cfe8ff 13px 14px);background-size:46px 130px;animation:rain .45s linear infinite}
 @keyframes rain{to{background-position:-14px 130px}}
 .decor{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;font-size:34px;margin:14px 0 4px;min-height:0}.decor span{display:inline-block;transform-origin:50% 100%;animation:flut 4.5s ease-in-out infinite;filter:drop-shadow(0 3px 2px #0006)}
@@ -515,15 +516,17 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 
 <!-- ============ PANTALLA: GRANJA ============ -->
 <main id="viewFarm">
-  <div class="wx" id="wxBar"></div>
   <div id="levelPanel" class="box" style="margin:8px 0;padding:12px 14px"></div>
+  <section class="farm-feature-cards" aria-label="Clima y granjero">
+    <div class="wx weather-card" id="wxBar"></div>
+    <button class="farmer-card" id="bFarmer" type="button"></button>
+  </section>
   <div class="ptRow"><h2 id="plotsTitle">Tu granja</h2><button class="act hot" id="bPlot2">Nueva parcela</button></div>
   <button class="btn" id="bWaterAll" hidden style="margin:2px 0 8px"></button>
   <button class="btn" id="bDeadAll" hidden style="margin:2px 0 8px;background:linear-gradient(#d9c2a0,#a8845a);color:#3a2410"></button>
   <button class="btn" id="bCureAll" hidden style="margin:2px 0 8px;background:linear-gradient(#e6c8ff,#b58cff);color:#2a0f4a"></button>
   <div class="farm-modules-head"><span id="farmModuleLabel">Módulo 1 de 1</span><div class="farm-module-controls"><button type="button" class="btn ghost" id="farmModulePrev" aria-label="Módulo anterior" disabled>‹</button><button type="button" class="btn ghost" id="farmModuleNext" aria-label="Módulo siguiente" disabled>›</button></div></div><div class="farm-modules-viewport" id="farmModulesViewport" aria-label="Módulos de parcelas"><div class="farm-modules-track" id="farmModulesTrack"></div></div>
   <p class="note">💧 El cultivo solo crece mientras la parcela tiene agua; sin agua se frena (no se pierde nada). Las parcelas nuevas vienen con un poco de agua. A veces, al sembrar, sale una ✨ cosecha doble.</p>
-  <button class="btn gold" id="bFarmer" style="margin-top:4px"></button>
   <button class="btn ghost" id="bAvisos" style="margin-top:8px"></button>
   <p class="note" style="margin-top:6px">El bot te escribe por Telegram cuando un cultivo está listo o se termina el agua (no de 23 a 8 h). Para recibirlos tenés que haber iniciado el bot (/start).</p>
   <section class="box" id="communityBox" style="margin-top:14px">
@@ -532,7 +535,6 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
     <button class="btn gold" id="communityCodes">🎟️ Canal de códigos</button>
     <button class="btn ghost" id="communityChat" style="margin-top:8px">💬 Chat de la comunidad</button>
   </section>
-<div class="decor" id="decorRow"></div>
 <div class="brand-credit" aria-label="Desarrollado por Rikc &amp; Associates"><svg class="brand-inline-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Rikc &amp; Associates RA"><circle cx="80" cy="80" r="72" fill="#07172c" stroke="#164b83" stroke-width="3"/><path d="M22 95C42 18 124 17 144 68M12 104C55 145 124 125 148 57" fill="none" stroke="#087bff" stroke-width="6" stroke-linecap="round"/><path d="M35 48V112M35 49H78Q101 49 101 72Q101 94 78 94H35M77 94L108 119M88 119L116 42L145 119M98 91H134" fill="none" stroke="#AEBDCE" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="143" cy="57" r="6" fill="#69DCFF"/></svg><div><b>Desarrollado por Rikc &amp; Associates</b><small>DEVELOP • INNOVATE • PLAY</small></div></div>
 </main>
 
@@ -1827,9 +1829,15 @@ const fmLeft = (nowMs) => Math.max(0, S.farmer.until - nowMs);
 $("bFarmer").onclick = () => { show("farmer"); window.scrollTo(0, 0); };
 $("fmBack").onclick = () => show("farm");
 $("fmTrial").onclick = () => call("granjero/prueba").then((ok) => ok && toast(`🧑‍🌾 ¡Granjero activo por ${S.farmer.trialDays} días!`));
+function renderFarmerCard() {
+  const F = S.farmer, left = fmLeft(Date.now() + offset);
+  const title = F.active ? "Granjero activo" : "Granjero premium";
+  const sub = F.active ? `Trabajando · quedan ${fmt(left)}` : F.trialAvailable ? `Probalo gratis ${F.trialDays} días` : F.until ? "Tu alquiler venció · Ver planes" : "Automatizá las tareas de tu granja";
+  $("bFarmer").innerHTML = `<span class="fc-icon">🧑‍🌾</span><span class="fc-title">${title}</span><span class="fc-sub">${sub}</span>`;
+}
 function renderFarmer() {
   const F = S.farmer, now = Date.now() + offset;
-  $("bFarmer").textContent = F.active ? `🧑‍🌾 Granjero activo · quedan ${fmt(fmLeft(now))}` : F.trialAvailable ? `🧑‍🌾 Granjero premium · ¡probalo gratis ${F.trialDays} días!` : "🧑‍🌾 Granjero premium · alquilar";
+  renderFarmerCard();
   $("fmTrial").hidden = !F.trialAvailable;
   $("fmTrial").textContent = `🎁 Probar gratis ${F.trialDays} días`;
   $("fmStatus").textContent = F.active ? `Activo · quedan ${fmt(fmLeft(now))}` : F.until ? "Vencido: ya no trabaja" : "Todavía no lo contrataste";
@@ -2297,8 +2305,7 @@ function renderDecorShop() {
 }
 function renderExtras() {
   const w = S.weather; document.body.dataset.wx = w.k;
-  $("wxBar").innerHTML = `<b>${w.icon}</b><span>${w.name}<small>${w.desc}</small></span><span class="nx">Cambia en ${fmt(w.until - (Date.now() + offset))}<br>Luego: ${w.next}</span>`;
-  $("decorRow").innerHTML = S.decor.owned.map((id) => { const d = S.decor.defs.find((x) => x.id === id); return d ? `<span title="${d.name}">${d.icon}</span>` : ""; }).join("");
+  $("wxBar").innerHTML = `<b>${w.icon}</b><span><strong>${w.name}</strong><small>${w.desc}</small></span><span class="nx">Cambia en ${fmt(w.until - (Date.now() + offset))}<br>Luego: ${w.next}</span>`;
   const wl = S.welcome, wb = $("welBox"); wb.hidden = !wl.available;
   if (wl.available) wb.innerHTML = `<b>🎁 Pack de bienvenida</b><p>${rwTxt(wl.r)} · ¡una sola vez!</p><button class="btn" id="welBtn">Comprar por ⭐ ${wl.stars}</button>`;
   if (wl.available) $("welBtn").onclick = async () => { try { openInvoice((await api("bienvenida/comprar-stars", {})).link); } catch (e) { toast(e.message, true); } };
@@ -2418,7 +2425,7 @@ function tick() {
   $("seed").textContent = num(totalSeeds());
   if (view === "stake") tickStake(now);
   if (view === "ani") tickAni(now);
-  if (S.farmer.active) { const l = fmLeft(now); $("bFarmer").textContent = l > 0 ? `🧑‍🌾 Granjero activo · quedan ${fmt(l)}` : "🧑‍🌾 Granjero premium · alquilar"; if (view === "farmer") $("fmStatus").textContent = `Activo · quedan ${fmt(l)}`; }
+  if (S.farmer.active) { renderFarmerCard(); if (view === "farmer") $("fmStatus").textContent = `Activo · quedan ${fmt(fmLeft(now))}`; }
   if (S.events?.some((e) => e.status === "active")) renderEventos(now);
   if (view === "quest") { $("qEnds").textContent = `Se renuevan en ${fmt(S.daily.endsIn - (now - S.now))}`; if (R && qTab === "r") $("rInfo").textContent = $("rInfo").textContent.replace(/Cierra en [^.]*\./, `Cierra en ${fmt(R.weekEnds - now)}.`); }
   if (view === "farm") { const secas = sinAguaIdx(now); $("bWaterAll").hidden = !secas.length; $("bWaterAll").textContent = `💧 Regar las ${secas.length} parcela${secas.length === 1 ? "" : "s"} sin agua`; }
