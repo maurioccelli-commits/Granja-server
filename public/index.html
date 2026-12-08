@@ -271,6 +271,7 @@ body[data-theme=nieve]{background:linear-gradient(#5d7f98,#3b556a 60%,#2a3f50)!i
 @keyframes pul{50%{box-shadow:0 0 0 5px #ffd54f88}}#codeIn.pulse{animation:pul 1s 3;border-color:#ffb92e!important}
 .wx{display:flex;align-items:center;gap:8px;background:#0c2a18e6;color:#fff;border:1px solid #ffffff33;position:relative;z-index:2;border-radius:14px;padding:8px 12px;margin-bottom:8px;font-size:13px}.wx b{font-size:20px}.wx small{color:#cfe6d4;display:block;font-size:11.5px}.wx .nx{margin-left:auto;font-size:12px;color:#e6f2e8;text-align:right}
 .farm-feature-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:8px 0 12px;align-items:stretch}.farm-feature-cards .level-card,.farm-feature-cards .weather-card{box-sizing:border-box;min-width:0;min-height:112px;margin:0;border-radius:16px;border:1px solid #ffffff30;box-shadow:0 4px 12px #0003;padding:11px;background:linear-gradient(145deg,#254d2e,#142f1b)}.farm-feature-cards .level-card{font-size:11px;line-height:1.35}.farm-feature-cards .level-card>div:first-child{align-items:flex-start!important;flex-wrap:wrap}.farm-feature-cards .level-card>div:first-child b{font-size:12px}.farm-feature-cards .level-card>div:first-child small{font-size:10px}.farm-feature-cards .level-card>div:nth-child(2){margin:7px 0 5px!important;height:7px!important}.farm-feature-cards .level-card>small{display:block;font-size:10px;line-height:1.35}.farm-feature-cards .level-card details{font-size:10px!important}.farm-feature-cards .weather-card{padding:11px;background:linear-gradient(145deg,#1b5735,#0c2a18);align-items:flex-start}.farm-feature-cards .weather-card .nx{font-size:10px;line-height:1.35}@media(max-width:360px){.farm-feature-cards{gap:6px}.farm-feature-cards .level-card,.farm-feature-cards .weather-card{padding:9px}.farm-feature-cards .weather-card .nx{font-size:9px}}
+.farm-feature-cards>.level-card,.farm-feature-cards>.weather-card{display:flex;flex-direction:column;justify-content:center;text-align:left;color:#fff;font:inherit;cursor:pointer;appearance:none;-webkit-appearance:none}.farm-feature-cards>.level-card:active,.farm-feature-cards>.weather-card:active{transform:scale(.985)}.farm-feature-cards>.weather-card{position:relative}.farm-feature-cards>.weather-card .wx-open{display:block;margin-top:4px;font-size:10px;font-weight:800;color:#ffe08a}
 body[data-wx=lluvia]::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:3;opacity:.28;background:repeating-linear-gradient(100deg,transparent 0 13px,#cfe8ff 13px 14px);background-size:46px 130px;animation:rain .45s linear infinite}
 @keyframes rain{to{background-position:-14px 130px}}
 .decor{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;font-size:34px;margin:14px 0 4px;min-height:0}.decor span{display:inline-block;transform-origin:50% 100%;animation:flut 4.5s ease-in-out infinite;filter:drop-shadow(0 3px 2px #0006)}
@@ -517,8 +518,8 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 <!-- ============ PANTALLA: GRANJA ============ -->
 <main id="viewFarm">
   <section class="farm-feature-cards" aria-label="Nivel de granjero y clima">
-    <div id="levelPanel" class="box level-card"></div>
-    <div class="wx weather-card" id="wxBar"></div>
+    <button type="button" id="levelPanel" class="box level-card" aria-label="Ver nivel y progreso del granjero"></button>
+    <button type="button" class="wx weather-card" id="wxBar" aria-label="Ver pronóstico extendido"></button>
   </section>
   <div class="ptRow"><h2 id="plotsTitle">Tu granja</h2><button class="act hot" id="bPlot2">Nueva parcela</button></div>
   <button class="btn" id="bWaterAll" hidden style="margin:2px 0 8px"></button>
@@ -545,6 +546,42 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
     <button class="act hot" id="adbtnMW" style="display:none"><span>📺</span>Video</button>
   </div>
 </div>
+
+<!-- ============ PANTALLA: PRONÓSTICO DEL CLIMA ============ -->
+<main id="viewWeather" hidden>
+  <button class="btn ghost" id="weatherBack">← Volver a la granja</button>
+  <div class="box" style="margin-top:10px;padding:13px">
+    <div style="text-align:center;font-size:38px" id="weatherCurrentIcon">🌤️</div>
+    <h2 style="text-align:center;margin:4px 0 2px">Clima de la granja</h2>
+    <p id="weatherCurrent" style="text-align:center;margin:4px 0"></p>
+    <p class="note" id="weatherCurrentDesc" style="text-align:center;margin:4px 0"></p>
+    <p class="note" id="weatherChange" style="text-align:center"></p>
+  </div>
+  <h2>Pronóstico extendido · próximas 48 horas</h2>
+  <div id="weatherForecast" class="list"></div>
+  <p class="note">El pronóstico corresponde al clima del juego. Se actualiza en bloques de 6 horas y es igual para todos los granjeros.</p>
+</main>
+
+<!-- ============ PANTALLA: NIVEL DE GRANJERO ============ -->
+<main id="viewLevel" hidden>
+  <button class="btn ghost" id="levelBack">← Volver a la granja</button>
+  <div class="box" style="margin-top:10px;padding:14px">
+    <div style="font-size:30px;text-align:center">⭐</div>
+    <h2 style="text-align:center;margin:4px 0 8px">Nivel de granjero</h2>
+    <div id="levelDetails"></div>
+  </div>
+  <h2>Cómo ganar experiencia</h2>
+  <div class="box">
+    <p>🌾 <b>10 XP</b> por cada cosecha, manual o realizada por el Granjero automático.</p>
+    <p>🎯 <b>10 XP</b> al cobrar una misión diaria.</p>
+    <p>🎁 <b>10 XP</b> al cobrar el bonus diario.</p>
+  </div>
+  <h2>Desbloqueo de cultivos</h2>
+  <div class="box">
+    <p>Al subir de nivel desbloqueás nuevos cultivos. En el nivel 1 tenés zanahoria y papa; en el nivel 2, maíz; en el nivel 3, tomate. La progresión continúa hasta el nivel 24, que desbloquea el ananá.</p>
+    <p class="note">Los cultivos bloqueados no se pueden sembrar hasta alcanzar el nivel requerido. Tu nivel y experiencia se conservan.</p>
+  </div>
+</main>
 
 <!-- ============ PANTALLA: SEMILLAS (tienda) ============ -->
 <main id="viewFarmer" hidden>
@@ -842,6 +879,8 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 
 <nav class="tabs">
   <button class="tab on" id="tFarm"><b>🌱</b>Granja</button>
+  <button class="tab" id="tWeather" hidden style="display:none" aria-hidden="true" tabindex="-1"></button>
+  <button class="tab" id="tLevel" hidden style="display:none" aria-hidden="true" tabindex="-1">Nivel</button>
   <button class="tab" id="tShop"><b>🛒</b>Tienda</button>
   <button class="tab" id="tAni"><b>🐔</b>Corral</button>
   <button class="tab" id="tStake"><b>🔒</b>Staking</button>
@@ -1673,7 +1712,8 @@ function renderFarm() {
   const L = S.level || { nivel: 1, xp: 0, xpNivel: 0, xpSiguiente: 50, maximo: 100, unlockedCrop: 1 };
   const need = Math.max(1, L.xpSiguiente - L.xpNivel), progress = L.nivel >= L.maximo ? 100 : Math.max(0, Math.min(100, (L.xp - L.xpNivel) / need * 100));
   const nextCrop = L.unlockedCrop >= 24 ? "todos desbloqueados" : S.crops[L.unlockedCrop + 1]?.name || "—";
-  $("levelPanel").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>⭐ Nivel de granjero ${L.nivel}</b><small style="color:var(--muted)">${num(L.xp)} XP</small></div><div style="height:8px;background:#0005;border-radius:9px;overflow:hidden;margin:8px 0 5px"><div style="height:100%;width:${progress}%;background:var(--gold);border-radius:9px"></div></div><small style="color:var(--muted)">${L.nivel >= L.maximo ? "Nivel máximo alcanzado" : `${num(L.xpSiguiente - L.xp)} XP para nivel ${L.nivel + 1}`} · Próximo cultivo: ${nextCrop}</small><details style="margin-top:9px;color:#eaffe6;font-size:12px;line-height:1.5"><summary style="cursor:pointer;color:var(--gold);font-weight:700">¿Cómo funciona el nivel?</summary><p style="margin:7px 0 4px">Ganás <b>10 XP</b> por cada cosecha, tanto manual como del Granjero automático. También recibís <b>10 XP</b> al cobrar una misión diaria y <b>10 XP</b> al cobrar el bonus diario.</p><p style="margin:4px 0">La experiencia se acumula. Al subir de nivel desbloqueás el siguiente cultivo: en el nivel 1 tenés zanahoria y papa; en el nivel 2, maíz; en el nivel 3, tomate; y así sucesivamente hasta el nivel 24, que desbloquea el ananá.</p><p style="margin:4px 0 0">Los cultivos bloqueados no se pueden sembrar hasta alcanzar el nivel requerido. Tu nivel y experiencia se conservan.</p></details>`;
+  $("levelPanel").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>⭐ Nivel de granjero ${L.nivel}</b><span style="color:var(--gold);font-size:11px;font-weight:700">Ver ›</span></div><div style="height:5px;background:#0005;border-radius:9px;overflow:hidden;margin-top:6px"><div style="height:100%;width:${progress}%;background:var(--gold);border-radius:9px"></div></div>`;
+  $("levelDetails").innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px"><b>Nivel ${L.nivel} de ${L.maximo}</b><b>${num(L.xp)} XP</b></div><div style="height:10px;background:#0005;border-radius:9px;overflow:hidden;margin:9px 0"><div style="height:100%;width:${progress}%;background:var(--gold);border-radius:9px"></div></div><p>${L.nivel >= L.maximo ? "¡Alcanzaste el nivel máximo!" : `Te faltan <b>${num(L.xpSiguiente - L.xp)} XP</b> para llegar al nivel ${L.nivel + 1}.`}</p><p>🌱 Próximo cultivo: <b>${nextCrop}</b></p>`;
   { const mx = S.plots.length >= S.rules.maxPlots; $("bPlot2").textContent = mx ? "Máximo" : `＋ Parcela · ${num(S.rules.plotBaseCost * S.plots.length)} 🌾`; $("bPlot2").classList.toggle("off", mx); }
   $("plotsTitle").textContent = `Tu granja · ${S.plots.length}/${S.rules.maxPlots}`;
   const mo = a.monetag;   // Monetag tiene sus propios límites
@@ -2296,7 +2336,12 @@ function renderDecorShop() {
 }
 function renderExtras() {
   const w = S.weather; document.body.dataset.wx = w.k;
-  $("wxBar").innerHTML = `<b>${w.icon}</b><span><strong>${w.name}</strong><small>${w.desc}</small></span><span class="nx">Cambia en ${fmt(w.until - (Date.now() + offset))}<br>Luego: ${w.next}</span>`;
+  $("wxBar").innerHTML = `<b>${w.icon}</b><span><strong>${w.name}</strong><small>${w.desc}</small></span><span class="nx">Cambia en ${fmt(w.until - (Date.now() + offset))}</span><span class="wx-open">Ver 48 h →</span>`;
+  $("weatherCurrentIcon").textContent = w.icon;
+  $("weatherCurrent").innerHTML = `<b>${w.name}</b>`;
+  $("weatherCurrentDesc").textContent = w.desc;
+  $("weatherChange").textContent = `Este clima cambia en ${fmt(w.until - (Date.now() + offset))}.`;
+  $("weatherForecast").innerHTML = (w.forecast || []).map((f,i) => `<div class="li"><span style="font-size:21px">${f.icon}</span><span style="flex:1"><b>${i===0?"Ahora":new Date(f.at).toLocaleString("es-AR",{weekday:"short",hour:"2-digit",minute:"2-digit"})}</b><small style="display:block;color:var(--muted)">${f.name} · ${f.desc}</small></span>${i===0?"<small>Actual</small>":""}</div>`).join("");
   const wl = S.welcome, wb = $("welBox"); wb.hidden = !wl.available;
   if (wl.available) wb.innerHTML = `<b>🎁 Pack de bienvenida</b><p>${rwTxt(wl.r)} · ¡una sola vez!</p><button class="btn" id="welBtn">Comprar por ⭐ ${wl.stars}</button>`;
   if (wl.available) $("welBtn").onclick = async () => { try { openInvoice((await api("bienvenida/comprar-stars", {})).link); } catch (e) { toast(e.message, true); } };
@@ -2492,7 +2537,7 @@ $("mkPublish").onclick=()=>{
   marketAction("mercado/publicar",{itemType,itemId,qty,payType,payId,unitPrice},"Oferta publicada; el inventario quedó reservado.");
 };
 /* ---- pestañas ---- */
-const VIEWS = { farm: ["viewFarm", "tFarm"], mgr: ["viewMgr", "tMgr"], farmer: ["viewFarmer", "tFarm"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], market: ["viewMarket", "tMarket"], activity: ["viewActivity", "tActivity"] };
+const VIEWS = { farm: ["viewFarm", "tFarm"], weather: ["viewWeather", "tWeather"], level: ["viewLevel", "tLevel"], mgr: ["viewMgr", "tMgr"], farmer: ["viewFarmer", "tFarm"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], market: ["viewMarket", "tMarket"], activity: ["viewActivity", "tActivity"] };
 function show(v) {
   view = v;
   for (const [k, [m, t]] of Object.entries(VIEWS)) { $(m).hidden = k !== v; $(t).classList.toggle("on", k === v); }
@@ -2508,6 +2553,10 @@ function show(v) {
   if (v === "activity") loadActivity(true);
   if (v === "quest" && qTab === "r") loadRanking();
 }
+$("levelPanel").onclick = () => show("level");
+$("wxBar").onclick = () => show("weather");
+$("weatherBack").onclick = () => show("farm");
+$("levelBack").onclick = () => show("farm");
 $("bHelp").onclick = abrirAyuda;
 $("tFarm").onclick = () => show("farm");
 $("tMgr").onclick = () => show("mgr");
