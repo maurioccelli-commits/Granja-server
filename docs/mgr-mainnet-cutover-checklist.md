@@ -18,11 +18,11 @@ Before sending any asset:
 1. Open each wallet in Gram Wallet with the network explicitly set to TON Mainnet.
 2. Compare the full public address shown by the wallet with `docs/mgr-mainnet-wallet-registry.md`, character by character.
 3. Confirm the wallet label and intended role in the wallet app.
-4. Independently resolve/check each address using a trusted TON Mainnet explorer or TON API.
+4. Independently recheck each address using a trusted TON Mainnet explorer or TON API immediately before any asset transfer; the previously reported `active` states are historical observations, not a live guarantee.
 5. Record the verification date, network, full owner address, and explorer result. Do not record secrets.
 6. Stop if any address, label, or network does not match. Do not infer a match from a shortened address.
 
-The current registry contains owner-supplied public addresses only. They are not yet on-chain verified.
+The owner supplied a TON Center API v2 Mainnet read-only observation dated 2026-12-08 18:11 reporting all five accounts as `active`, each with 0.000049 TON. This is recorded in `docs/mgr-mainnet-wallet-registry.md`. It confirms reported account state at that observation time, but does not independently prove that each address matches its Gram Wallet label. Before sending assets, still compare each full address and label inside Gram Wallet and independently recheck the live Mainnet account.
 
 ## 2. Deploy and verify the Mainnet token
 
