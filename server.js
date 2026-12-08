@@ -3577,7 +3577,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
       let f = url.pathname === "/" ? "/index.html" : url.pathname === "/admin" ? "/admin.html" : url.pathname;
       const full = path.join(__dirname, "public", path.normalize(f).replace(/^(\.\.[/\\])+/, ""));
       if (!full.startsWith(path.join(__dirname, "public")) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) { res.writeHead(404); return res.end("No encontrado"); }
-      res.writeHead(200, { "content-type": MIME[path.extname(full)] || "application/octet-stream" });
+      res.writeHead(200, { "content-type": MIME[path.extname(full)] || "application/octet-stream", "access-control-allow-origin": "*", "cross-origin-resource-policy": "cross-origin" });
       fs.createReadStream(full).pipe(res);
     } catch (e) {
       json(res, e.status || 500, { error: e.status ? e.message : "Error del servidor" });
