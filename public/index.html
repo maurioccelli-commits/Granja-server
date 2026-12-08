@@ -907,6 +907,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
   <button class="tab" id="tMarket"><b>🤝</b>Mercado</button>
   <button class="tab" id="tActivity"><b>📖</b>Mi Granja</button>
   <button class="tab" id="tMgr"><b>🪙</b>MGR</button>
+  <button class="tab" id="tFarmer"><b>🧑‍🌾</b>Premium</button>
 </nav>
 
 <script>
@@ -2586,7 +2587,7 @@ $("mkPublish").onclick=()=>{
   marketAction("mercado/publicar",{itemType,itemId,qty,payType,payId,unitPrice},"Oferta publicada; el inventario quedó reservado.");
 };
 /* ---- pestañas ---- */
-const VIEWS = { farm: ["viewFarm", "tFarm"], weather: ["viewWeather", "tWeather"], level: ["viewLevel", "tLevel"], mgr: ["viewMgr", "tMgr"], farmer: ["viewFarmer", "tFarm"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], market: ["viewMarket", "tMarket"], activity: ["viewActivity", "tActivity"] };
+const VIEWS = { farm: ["viewFarm", "tFarm"], weather: ["viewWeather", "tWeather"], level: ["viewLevel", "tLevel"], mgr: ["viewMgr", "tMgr"], farmer: ["viewFarmer", "tFarmer"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], market: ["viewMarket", "tMarket"], activity: ["viewActivity", "tActivity"] };
 function show(v) {
   view = v;
   for (const [k, [m, t]] of Object.entries(VIEWS)) { $(m).hidden = k !== v; $(t).classList.toggle("on", k === v); }
@@ -2596,7 +2597,6 @@ function show(v) {
   window.scrollTo(0, 0); buzz("light");
   if (v === "ani") askUntil = Date.now() + 7000;
   if (S) render();
-  if (v === "farmer") $("tFarm").classList.add("on");
   if (v === "mgr") loadMgr();
   if (v === "market") loadMarket();
   if (v === "activity") loadActivity(true);
@@ -2608,6 +2608,7 @@ $("weatherBack").onclick = () => show("farm");
 $("levelBack").onclick = () => show("farm");
 $("bHelp").onclick = abrirAyuda;
 $("tFarm").onclick = () => show("farm");
+$("tFarmer").onclick = () => show("farmer");
 $("tMgr").onclick = () => show("mgr");
 $("tShop").onclick = () => show("shop");
 $("tAni").onclick = () => show("ani");
