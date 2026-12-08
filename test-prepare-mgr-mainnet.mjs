@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { Address, beginCell, Cell, contractAddress } from "@ton/core";
+
+const output = JSON.parse(execFileSync(
+  process.execPath,
+  ["scripts/prepare-mgr-mainnet.js"],
+  { encoding: "utf8" },
+));
+
+const treasury = "UQDRSQTh9OLy0luFaZUZ4YOWBXHvolZ2NVrSOyOG5kpIQxZ1";
+const supply = 1_000_000_000n * 1_000_000_000n;
+const master = Address.parse(output.masterAddress);
+const treasuryAddress = Address.parse(output.treasury);
+
+assert.equal(output.network, "mainnet");
+assert.equal(output.networkGlobalId, "-239");
+assert.equal(output.treasury, treasury);
+assert.equal(treasuryAddress.toRawString(), Address.parse(treasury).toRawString());
+assert.equal(output.totalSupply, "1000000000");
+assert.equal(output.decimals, 9);
+assert.equal(BigInt(output.totalSupplyNanoUnits), supply);
+assert.equal(output.mintable, false);
+assert.ok(!output.masterAddress.startsWith("kQ") && !output.masterAddress.startsWith("0Q"), "mainnet address must not carry testnet flag");
+
+const deploy = output.transactions.deploy;
+const genesis = output.transactions.genesis;
+assert.equal(Address.parse(deploy.to).toRawString(), master.toRawString());
+assert.equal(Address.parse(genesis.to).toRawString(), master.toRawString());
+assert.ok(deploy.stateInit, "deploy request must include StateInit");
+assert.ok(!genesis.stateInit, "genesis request must not redeploy StateInit");
+
+for (const [name, tx] of [["deploy", deploy], ["genesis", genesis]]) {
+  const request = tx.tonConnectRequest;
+  assert.equal(request.network, "-239", `${name} request must explicitly target TON Mainnet`);
+  assert.equal(Address.parse(request.from).toRawString(), treasuryAddress.toRawString());
+  assert.ok(Number.isInteger(request.validUntil) && request.validUntil > Math.floor(Date.now() / 1000));
+  assert.equal(request.messages.length, 1);
+  assert.equal(Address.parse(request.messages[0].address).toRawString(), master.toRawString());
+  assert.equal(request.messages[0].amount, tx.amountNano);
+  assert.equal(request.messages[0].payload, tx.payload);
+  if (name === "deploy") assert.equal(request.messages[0].stateInit, deploy.stateInit);
+  else assert.equal(request.messages[0].stateInit, undefined);
+}
+
+const stateInitCells = Cell.fromBoc(Buffer.from(deploy.stateInit, "base64"));
+assert.equal(stateInitCells.length, 1);
+const stateInitSlice = stateInitCells[0].beginParse();
+assert.equal(stateInitSlice.loadBit(), false);
+assert.equal(stateInitSlice.loadBit(), false);
+const stateInitCode = stateInitSlice.loadMaybeRef();
+const stateInitData = stateInitSlice.loadMaybeRef();
+assert.equal(stateInitSlice.loadBit(), false);
+assert.ok(stateInitCode && stateInitData);
+assert.equal(contractAddress(0, { code: stateInitCode, data: stateInitData }).toRawString(), master.toRawString());
+
+const dataSlice = stateInitData.beginParse();
+assert.equal(dataSlice.loadCoins(), 0n);
+assert.equal(dataSlice.loadBit(), false);
+assert.equal(dataSlice.loadAddress().toRawString(), treasuryAddress.toRawString());
+assert.equal(dataSlice.loadMaybeAddress(), null);
+dataSlice.loadRef();
+const metadataCell = dataSlice.loadRef();
+const expectedMetadata = beginCell().storeStringRefTail(output.metadataUri).endCell();
+assert.equal(metadataCell.hash().toString("hex"), expectedMetadata.hash().toString("hex"));
+
+const deployPayload = Cell.fromBoc(Buffer.from(deploy.payload, "base64"))[0].beginParse();
+assert.equal(deployPayload.loadUint(32), 0xd372158c);
+const genesisPayload = Cell.fromBoc(Buffer.from(genesis.payload, "base64"))[0].beginParse();
+assert.equal(genesisPayload.loadUint(32), 0x4d475247);
+genesisPayload.loadUintBig(64);
+assert.equal(genesisPayload.loadAddress().toRawString(), treasuryAddress.toRawString());
+genesisPayload.loadCoins();
+const internalTransfer = genesisPayload.loadRef().beginParse();
+assert.equal(internalTransfer.loadUint(32), 0x178d4519);
+internalTransfer.loadUintBig(64);
+assert.equal(internalTransfer.loadCoins(), supply);
+
+console.log("MGR Mainnet deployment preparation tests passed");
