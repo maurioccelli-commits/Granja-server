@@ -588,14 +588,19 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
     <button type="button" id="levelPanel" class="box level-card" aria-label="Ver nivel y progreso del granjero"></button>
     <button type="button" class="wx weather-card" id="wxBar" aria-label="Ver pronóstico extendido"></button>
   </section>
+  <h2>¿Qué querés sembrar?</h2>
+  <div class="crops" id="crops"></div>
   <div class="ptRow"><h2 id="plotsTitle">Tu granja</h2><button class="act hot" id="bPlot2">Nueva parcela</button></div>
   <button class="btn" id="bWaterAll" hidden style="margin:2px 0 8px"></button>
   <button class="btn" id="bDeadAll" hidden style="margin:2px 0 8px;background:linear-gradient(#d9c2a0,#a8845a);color:#3a2410"></button>
   <button class="btn" id="bCureAll" hidden style="margin:2px 0 8px;background:linear-gradient(#e6c8ff,#b58cff);color:#2a0f4a"></button>
-  <section class="farm-scene" id="farmScene"><div class="scene-sky"><span class="scene-label">🌿 Tu paisaje</span><span class="scene-theme" id="sceneTheme">Pradera</span></div><div class="decor-layer" id="decorRow" aria-label="Adornos integrados en el paisaje"></div><div class="farm-modules-head"><span id="farmModuleLabel">Módulo 1 de 1</span><div class="farm-module-controls"><button type="button" class="btn ghost" id="farmModulePrev" aria-label="Módulo anterior" disabled>‹</button><button type="button" class="btn ghost" id="farmModuleNext" aria-label="Módulo siguiente" disabled>›</button></div></div><div class="farm-modules-viewport" id="farmModulesViewport" aria-label="Módulos de parcelas"><div class="farm-modules-track" id="farmModulesTrack"></div></div></section>
-  <p class="note">💧 El cultivo solo crece mientras la parcela tiene agua; sin agua se frena (no se pierde nada). Las parcelas nuevas vienen con un poco de agua. A veces, al sembrar, sale una ✨ cosecha doble.</p>
-  <button class="btn ghost" id="bAvisos" style="margin-top:8px"></button>
-  <p class="note" style="margin-top:6px">El bot te escribe por Telegram cuando un cultivo está listo o se termina el agua (no de 23 a 8 h). Para recibirlos tenés que haber iniciado el bot (/start).</p>
+  <section class="farm-scene" id="farmScene">
+    <div class="scene-sky"><span class="scene-label">🌿 Tu paisaje</span><span class="scene-theme" id="sceneTheme">Pradera</span></div>
+    <div class="decor-layer" id="decorRow" aria-label="Adornos integrados en el paisaje"></div>
+    <div class="grid" id="grid"></div>
+  </section>
+  <details class="farm-help"><summary>💧 Cómo funciona el cultivo</summary><p>El cultivo solo crece mientras la parcela tiene agua; sin agua se frena (no se pierde nada). Las parcelas nuevas vienen con un poco de agua. A veces, al sembrar, sale una ✨ cosecha doble.</p></details>
+  <div class="farm-notifications"><button class="btn ghost" id="bAvisos" style="margin-top:8px"></button><details class="farm-help"><summary>🔔 Avisos por Telegram</summary><p>El bot te escribe cuando un cultivo está listo o se termina el agua (no de 23 a 8 h). Para recibirlos tenés que haber iniciado el bot (/start).</p></details></div>
   <section class="box" id="communityBox" style="margin-top:14px">
     <h2 style="margin:0 0 6px">🌐 Comunidad de Mini Granja</h2>
     <p class="note" style="margin:0 0 10px">Sumate para recibir códigos promocionales y conversar con otros granjeros.</p>
@@ -1825,22 +1830,9 @@ function renderFarm() {
   $("bWaterAll").textContent = `💧 Regar las ${secas.length} parcela${secas.length === 1 ? "" : "s"} sin agua`;
   const nd = S.plots.filter((_, i) => plotDead(i, now)).length; $("bDeadAll").hidden = !nd; $("bDeadAll").textContent = `🗑️ Tirar las ${nd} planta${nd === 1 ? "" : "s"} seca${nd === 1 ? "" : "s"}`;
   const ns = nSick(now); $("bCureAll").hidden = !ns; $("bCureAll").textContent = `💊 Curar todo lo enfermo (${ns})`;
-  const track = $("farmModulesTrack");
-  const totalModules = Math.max(1, Math.ceil(S.plots.length / 5));
-  farmModuleIndex = Math.min(farmModuleIndex, totalModules - 1);
-  track.innerHTML = "";
-  for (let module = 0; module < totalModules; module++) {
-    const slide = document.createElement("section");
-    slide.className = "farm-module";
-    slide.setAttribute("aria-label", `Módulo ${module + 1} de ${totalModules}`);
-    const grid = document.createElement("div");
-    grid.className = "grid";
-    if (module === 0) grid.id = "grid";
-    grid.setAttribute("aria-label", `Parcelas del módulo ${module + 1}`);
-    slide.appendChild(grid);
-    track.appendChild(slide);
-  }
-  bindFarmModuleControls();
+  const g = $("grid");
+  g.innerHTML = "";
+  g.setAttribute("aria-label", "Parcelas de tu granja");
   S.plots.forEach((p, i) => {
     const d = document.createElement("div"); d.className = "plot plot-card"; d.dataset.plot = i;
     d.setAttribute("role", "button"); d.setAttribute("tabindex", "0"); d.setAttribute("aria-label", `Abrir parcela ${i + 1}`);
@@ -1869,11 +1861,8 @@ function renderFarm() {
     }
     d.onclick = () => p ? abrirParcelaSheet(i) : abrirSelectorSemillas(i);
     d.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); d.click(); } };
-    const moduleGrid = track.children[Math.floor(i / 5)]?.querySelector(".grid");
-    if (moduleGrid) placeProductivePlot(moduleGrid, d, i);
+    g.appendChild(d);
   });
-  [...track.children].forEach((slide, moduleIndex) => renderModuleDecorations(slide.querySelector(".grid"), moduleIndex));
-  updateFarmModuleCarousel(false);
 }
 
 /* ---- dibujo: tienda de semillas ---- */
