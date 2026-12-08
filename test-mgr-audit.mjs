@@ -29,6 +29,12 @@ try {
   assert.equal(ok.withdrawals[0].status, "pending");
   assert.equal(ok.withdrawalMismatches.length, 0);
   assert.equal(ok.safeToMigrate, false, "la auditoría preliminar nunca autoriza el backfill");
+  assert.equal(ok.legacyPrecisionDetails.truncated, false);
+  assert.equal(ok.legacyPrecisionDetails.rows.length, 10);
+  assert.ok(ok.legacyPrecisionDetails.rows.every((row) => row.storageType === "real"));
+  assert.ok(ok.legacyPrecisionDetails.rows.every((row) => row.nineDecimalValue !== null));
+  assert.ok(ok.legacyPrecisionDetails.rows.every((row) => row.safeNanoPrecision));
+  assert.equal(ok.legacyPrecisionDetails.rows.find((row) => row.table === "mgr_meta").storedValue, "1.75");
   db.prepare("UPDATE players SET mgr_balance=9 WHERE id=2").run();
   const mismatch = auditMgrDatabase(db);
   assert.equal(mismatch.reconciliation.balanceMismatches, 1);
