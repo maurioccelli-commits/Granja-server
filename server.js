@@ -2822,6 +2822,52 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         const a = Buffer.from(String(req.headers["x-mgr-admin-secret"] || "")), b = Buffer.from(CFG.mgrAdminSecret);
         if (!CFG.mgrAdminSecret || a.length !== b.length || !crypto.timingSafeEqual(a, b)) return json(res, 401, { error: "No autorizado" });
         const pid = () => { const n = Number(url.searchParams.get("id")); if (!Number.isSafeInteger(n) || n <= 0) throw badReq("Id inválido"); return n; };
+        // Creator reserve disposition: debit only after TON Testnet confirms the exact treasury transfer.
+        if (req.method === "POST" && url.pathname === "/admin/mgr/creator-disposition") {
+          if (String(ENV.RAILWAY_SERVICE_NAME || "").toLowerCase() !== "granja-mgr-testnet") return json(res, 403, { error: "La reserva Creator solo puede operarse desde Granja-MGR-Testnet" });
+          if (backupOperationRunning) return json(res, 409, { error: "Hay otra operación contable o de backup en curso" });
+          const body = await readBody(req);
+          let amount;
+          try { amount = parseMgrUnits(String(body.amount || "")); }
+          catch (e) { return json(res, 400, { error: e.message }); }
+          if (amount <= 0n) return json(res, 400, { error: "El importe debe ser mayor que cero" });
+          const recipient = String(body.recipient || "").trim();
+          const reason = String(body.reason || "").trim();
+          const txHash = normalizeMGRTransactionHash(body.txHash);
+          if (!recipient || recipient.length > 128 || !reason || reason.length < 8 || reason.length > 240 || !txHash) {
+            return json(res, 400, { error: "Destino, motivo (8–240 caracteres) y hash TON válido son obligatorios" });
+          }
+          backupOperationRunning = true;
+          try {
+            const verification = await verifyMGRTestnetWithdrawal({
+              txHash, recipientOwner: recipient, amount: formatMgrUnits(amount),
+            });
+            if (!verification.ok) return json(res, 409, {
+              error: "La transferencia no quedó verificada en TON Testnet; la reserva no se debitó",
+              verification: verification.status,
+            });
+            db.exec("BEGIN IMMEDIATE");
+            try {
+              const result = debitMgrReserveNano(db, {
+                bucket: "creator", amount, appId: "creator-reserve", playerId: null,
+                kind: "creator_allocation", reference: "creator:ton:" + txHash,
+                actor: "admin", reason, created: Math.floor(Date.now() / 1000),
+              });
+              if (result.replayed) throw new Error("Este hash ya fue registrado en la reserva Creator");
+              const reserveAudit = validatePendingMgrRestore(db).reserveAudit;
+              if (!reserveAudit?.ok) throw new Error("La auditoría de reservas falló; operación revertida");
+              db.exec("COMMIT");
+              return json(res, 200, {
+                ok: true, bucket: "creator", amount: formatMgrUnits(amount),
+                recipient: verification.recipient, txHash, reserveAudit,
+                onChainVerified: true, productionChanged: false,
+              });
+            } catch (e) { try { db.exec("ROLLBACK"); } catch {} throw e; }
+          } catch (e) {
+            console.error("MGR creator disposition:", e.message);
+            return json(res, 409, { error: String(e.message || "No se pudo registrar la disposición Creator").slice(0, 220) });
+          } finally { backupOperationRunning = false; }
+        }
         if (req.method === "GET" && url.pathname === "/admin/mgr/audit") {
           try { return json(res, 200, auditMgrDatabase(db)); }
           catch (e) { console.error("MGR audit:", e.message); return json(res, 500, { error: "No se pudo completar la auditoría de solo lectura" }); }
