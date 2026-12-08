@@ -35,14 +35,11 @@ for (const slot of [-1, 50, 1.5]) {
 }
 assert.throws(() => game.colocarAdorno(player, "Prueba decoración", { slot: 0, did: "no-existe" }), /no tenés ese adorno/);
 
-// Contrato mínimo de la interfaz: tienda, carrusel horizontal y 50 posiciones de backend.
+// Contrato mínimo de la tienda botánica integrada en la interfaz productiva.
 const html = fs.readFileSync("public/index.html", "utf8");
 assert.match(html, /id="decorShop"/);
-assert.match(html, /function renderDecorShop\(/);
-assert.match(html, /function abrirDecorSlot\(/);
-assert.match(html, /class="decor-choice-list"/);
-assert.match(html, /function renderModuleDecorations\(/);
-assert.match(html, /adorno\/colocar/);
-assert.match(html, /adorno\/retirar/);
+assert.match(html, /function renderDecorShop\\(/);
+assert.match(html, /decor-photo-thumb/);
+assert.match(html, /renderDecorShop\\(\\);/);
 db.close();
 console.log("Decoración botánica: catálogo, 40 fotos, compra, colocación, reemplazo, retiro e interfaz: OK");

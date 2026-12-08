@@ -262,7 +262,7 @@ body.v-ani,body.v-farmer{padding-bottom:calc(96px + env(safe-area-inset-bottom))
 #evBar{padding:0 12px;position:relative;z-index:4}
 .ev{background:linear-gradient(135deg,#7b4fd1,#4a2a9a);border:1px solid #a98af0;border-radius:13px;padding:8px 12px;margin-top:6px;font-size:13px;line-height:1.35;box-shadow:0 3px 0 #2a1566}
 .ev b{font-family:var(--display)}.ev small{display:block;color:#e4d8ff;font-size:11.5px}
-.thm .btn{width:auto;flex:none;min-width:104px;padding:10px 12px}.thm{display:flex;align-items:center;gap:12px;margin-top:8px}.thsw{width:46px;height:46px;border-radius:12px;border:2px solid #fff3;flex:none}
+.decor-photo-thumb{width:46px;height:46px;display:block;object-fit:cover;object-position:50% 38%;border-radius:10px;box-shadow:0 2px 5px #0005}.decor-shop-item{min-width:0}.decor-shop-item b{overflow-wrap:anywhere}.thm .btn{width:auto;flex:none;min-width:104px;padding:10px 12px}.thm{display:flex;align-items:center;gap:12px;margin-top:8px}.thsw{width:46px;height:46px;border-radius:12px;border:2px solid #fff3;flex:none}
 .th-pradera{background:linear-gradient(#245c2f,#0b2614)}.th-otono{background:linear-gradient(#a8541c,#3a1a08)}.th-atardecer{background:linear-gradient(#e9774a,#3b1f4f)}.th-noche{background:linear-gradient(#1c2a6b,#05071a)}.th-nieve{background:linear-gradient(#cfe3f1,#6f8fa8)}
 body[data-theme=otono]{background:linear-gradient(#5a2f12,#3a1a08 60%,#26110a)!important;background-attachment:fixed}
 body[data-theme=atardecer]{background:linear-gradient(#b8553a,#5a2a55 60%,#2a1538)!important;background-attachment:fixed}
@@ -591,7 +591,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
     <h2 style="margin-top:18px">⭐ Adornos exclusivos</h2>
     <p class="note">Se compran con Stars y quedan en tu granja para siempre.</p>
     <div id="decorShop"></div>
-    <div class="box" style="text-align:center;padding:18px;margin-top:8px"><div style="font-size:34px">🎨</div><b>Adornos</b><br><small style="color:var(--muted)">Cercas, flores, espantapájaros… próximamente</small></div>
+    <p class="note">Las fotografías botánicas se guardan en el juego. Cada especie cuesta 25 Stars y queda en tu colección.</p>
   </div>
 <div class="brand-credit" aria-label="Desarrollado por Rikc &amp; Associates"><svg class="brand-inline-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Rikc &amp; Associates RA"><circle cx="80" cy="80" r="72" fill="#07172c" stroke="#164b83" stroke-width="3"/><path d="M22 95C42 18 124 17 144 68M12 104C55 145 124 125 148 57" fill="none" stroke="#087bff" stroke-width="6" stroke-linecap="round"/><path d="M35 48V112M35 49H78Q101 49 101 72Q101 94 78 94H35M77 94L108 119M88 119L116 42L145 119M98 91H134" fill="none" stroke="#AEBDCE" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="143" cy="57" r="6" fill="#69DCFF"/></svg><div><b>Desarrollado por Rikc &amp; Associates</b><small>DEVELOP • INNOVATE • PLAY</small></div></div>
 </main>
@@ -2093,6 +2093,21 @@ $("bAvisos").onclick = () => call("avisos", { on: !S.avisos }).then((ok) => ok &
 const rwTxt = (r) => [r.harv ? `${num(r.harv)} 🌾` : "", r.qty ? `${r.qty} ${EMOJI[r.crop]}` : "", r.aguas ? `${r.aguas} 💧` : "", r.remedios ? `${r.remedios} 💊` : "", r.parcelas ? `${r.parcelas} 🟫` : ""].filter(Boolean).join(" · ");
 const esc = (x) => String(x).replace(/[<>&"]/g, "");
 let tutShown = false, coopList = null;
+function renderDecorShop() {
+  const box = $("decorShop");
+  if (!box || !S.decor || !Array.isArray(S.decor.defs)) return;
+  const owned = Array.isArray(S.decor.owned) ? S.decor.owned : [];
+  const photoIds = new Set(["girasoles","margaritas","helechos","magnolias","orquideas","lavandas","petunias","buganvillas","begonias","gardenias","iris","rosas","tulipanes","peonias","hortensias","hibiscos","camelias","jazmines","geranios","zinnias","dalias","crisantemos","claveles","lirios","gladiolos","bocasdragon","dedaleras","delfinios","lupinos","equinaceas","rudbeckias","coreopsis","verbenas","salvias","romero","menta","hostas","gramineas","bambu","boj"]);
+  box.innerHTML = S.decor.defs.map((d) => {
+    const own = owned.includes(d.id);
+    const preview = photoIds.has(d.id) ? `<img class="decor-photo-thumb" src="/assets/decor/${d.id}.jpg" alt="${esc(d.name)}" loading="lazy">` : d.icon;
+    return `<div class="box thm decor-shop-item"><div style="width:46px;height:46px;display:grid;place-items:center;text-align:center;flex:none">${preview}</div><div style="flex:1;min-width:0"><b>${esc(d.name)}</b><br><small style="color:var(--muted)">⭐ ${d.stars}</small></div><button class="btn ${own ? "" : "gold"}" data-d="${d.id}" ${own ? "disabled" : ""}>${own ? "✔ Tuyo" : "Comprar"}</button></div>`;
+  }).join("");
+  box.querySelectorAll("button[data-d]").forEach((b) => b.onclick = async () => {
+    try { openInvoice((await api("adorno/comprar-stars", { id: b.dataset.d })).link); }
+    catch (e) { toast(e.message, true); }
+  });
+}
 function renderExtras() {
   const w = S.weather; document.body.dataset.wx = w.k;
   $("wxBar").innerHTML = `<b>${w.icon}</b><span>${w.name}<small>${w.desc}</small></span><span class="nx">Cambia en ${fmt(w.until - (Date.now() + offset))}<br>Luego: ${w.next}</span>`;
@@ -2100,9 +2115,7 @@ function renderExtras() {
   const wl = S.welcome, wb = $("welBox"); wb.hidden = !wl.available;
   if (wl.available) wb.innerHTML = `<b>🎁 Pack de bienvenida</b><p>${rwTxt(wl.r)} · ¡una sola vez!</p><button class="btn" id="welBtn">Comprar por ⭐ ${wl.stars}</button>`;
   if (wl.available) $("welBtn").onclick = async () => { try { openInvoice((await api("bienvenida/comprar-stars", {})).link); } catch (e) { toast(e.message, true); } };
-  $("decorShop").innerHTML = S.decor.defs.map((d) => { const own = S.decor.owned.includes(d.id);
-    return `<div class="box thm"><div style="font-size:34px;width:46px;text-align:center">${d.icon}</div><div style="flex:1"><b>${d.name}</b><br><small style="color:var(--muted)">⭐ ${d.stars}</small></div><button class="btn ${own ? "" : "gold"}" data-d="${d.id}" ${own ? "disabled" : ""}>${own ? "✔ Tuyo" : "Comprar"}</button></div>`; }).join("");
-  $("decorShop").querySelectorAll("button[data-d]").forEach((b) => b.onclick = async () => { try { openInvoice((await api("adorno/comprar-stars", { id: b.dataset.d })).link); } catch (e) { toast(e.message, true); } });
+  renderDecorShop();
   // racha: hitos
   $("rcMs").innerHTML = `<div class="ms">${S.milestones.map((m) => `<button data-d="${m.d}" class="${m.claimed ? "done" : m.ok ? "ok" : ""}">${m.claimed ? "✅" : m.ok ? "🎁 Cobrar" : "🔒"} ${m.d} días<br>${rwTxt(m.r)}</button>`).join("")}</div>`;
   $("rcMs").querySelectorAll("button").forEach((b) => b.onclick = () => { const m = S.milestones.find((x) => x.d === +b.dataset.d); if (!m.ok || m.claimed) return toast(m.claimed ? "Ya lo cobraste" : `Necesitás ${m.d} días de racha`, true); call("racha/hito", { d: m.d }).then((ok) => ok && toast(`🔥 ¡Hito! + ${S.premio}`)); });
