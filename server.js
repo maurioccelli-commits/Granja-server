@@ -11,6 +11,7 @@ import { inspectTestnetWallet } from "./ton-testnet.js";
 import { getOnchainMGRBalance } from "./mgr-onchain.js";
 import { verifyMGRTestnetWithdrawal, normalizeMGRTransactionHash } from "./mgr-withdrawal-verifier.js";
 import { readMGRMainnetWalletStates } from "./mgr-mainnet-wallet-reader.js";
+import { readMGRMainnetMaster } from "./mgr-mainnet-master-reader.js";
 import { auditMgrDatabase } from "./mgr-audit.js";
 import { createIncrementalBackup, listIncrementalBackups, materializeIncrementalBackup, verifyIncrementalBackup } from "./mgr-backups.js";
 import { r2Configuration, syncAllIncrementalBackupsToR2, applyRemoteIncrementalBackupRetention, hydrateIncrementalBackupFromR2, cacheRemoteIncrementalBackupManifests, planRemoteIncrementalBackupRetention, listRemoteIncrementalBackupIds } from "./mgr-backups-r2.js";
@@ -2851,6 +2852,20 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           } catch (e) {
             console.warn("[MGR Mainnet read-only] Consulta no disponible:", e?.message || e);
             return json(res, 502, { error: "Consulta Mainnet no disponible. No se actualizaron ni se presumieron saldos." });
+          }
+        }
+
+        if (req.method === "GET" && url.pathname === "/admin/mgr/mainnet-master/read-only") {
+          if (CFG.tonNetwork !== "testnet" || String(ENV.RAILWAY_SERVICE_NAME || "").toLowerCase() !== "granja-mgr-testnet") {
+            return json(res, 403, { error: "La verificación del master Mainnet solo está disponible desde Granja-MGR-Testnet" });
+          }
+          res.setHeader("cache-control", "no-store");
+          try {
+            const result = await readMGRMainnetMaster({ apiKey: ENV.TONCENTER_API_KEY || "" });
+            return json(res, 200, result);
+          } catch (e) {
+            console.warn("[MGR Mainnet master read-only] Consulta no disponible:", e?.message || e);
+            return json(res, 502, { error: "Verificación del master Mainnet no disponible. No se presumió ningún estado ni se modificaron fondos." });
           }
         }
         // Creator reserve disposition: debit only after TON Testnet confirms the exact treasury transfer.
