@@ -38,8 +38,8 @@ assert.throws(() => game.colocarAdorno(player, "Prueba decoración", { slot: 0, 
 // Contrato mínimo de la tienda botánica integrada en la interfaz productiva.
 const html = fs.readFileSync("public/index.html", "utf8");
 assert.match(html, /id="decorShop"/);
-assert.match(html, /function renderDecorShop\\(/);
+assert.ok(html.includes("function renderDecorShop("));
 assert.match(html, /decor-photo-thumb/);
-assert.match(html, /renderDecorShop\\(\\);/);
+assert.ok(html.includes("renderDecorShop();"));
 db.close();
 console.log("Decoración botánica: catálogo, 40 fotos, compra, colocación, reemplazo, retiro e interfaz: OK");
