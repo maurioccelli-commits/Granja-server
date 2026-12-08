@@ -444,16 +444,18 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 .farm-modules-viewport{width:100%;overflow:hidden;touch-action:pan-y;position:relative}
 .farm-modules-track{display:flex;width:100%;will-change:transform}
 .farm-module{flex:0 0 100%;min-width:0;width:100%;box-sizing:border-box}
-.farm-module>.grid{box-sizing:border-box;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(6,104px);grid-auto-rows:104px;gap:10px 8px;align-content:start;align-items:stretch;width:100%;height:auto;min-height:0;padding:12px 8px;border-radius:18px;background-color:#587b40;background-image:radial-gradient(ellipse at 12% 18%,#a2b86a55 0 1px,transparent 4px),radial-gradient(ellipse at 34% 72%,#263f2855 0 2px,transparent 6px),radial-gradient(ellipse at 68% 28%,#b0bd7050 0 1px,transparent 5px),radial-gradient(ellipse at 88% 82%,#304b2d66 0 2px,transparent 6px),repeating-linear-gradient(112deg,transparent 0 7px,#b0c47722 8px,#263f2822 9px,transparent 11px),linear-gradient(145deg,#688b49,#496d38 48%,#5c8040);background-size:37px 31px,43px 39px,47px 35px,41px 43px,19px 23px,100% 100%;box-shadow:inset 0 2px 8px #1f351c66}
-.farm-module>.grid>.plot{box-sizing:border-box;height:218px;min-height:218px;max-height:218px;width:calc(100% - 6px);min-width:0;justify-self:center;align-self:stretch;overflow:visible;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:9px 6px}
-.farm-module>.grid>.plot .em{flex:0 0 82px;height:82px;min-height:82px;max-height:82px;display:flex;align-items:center;justify-content:center;overflow:visible}
-.farm-module>.grid>.plot .em svg{max-width:100%;max-height:82px}
-
-.farm-module>.grid>.plot .nm,.farm-module>.grid>.plot .tm,.farm-module>.grid>.plot .wt{flex:0 0 auto;max-width:100%;line-height:1.1;font-size:11px}
-.farm-module>.grid>.plot .bar{flex:0 0 6px;width:78%;height:6px}
-.farm-module>.grid>.plot .minis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;width:100%}
-.farm-module>.grid>.plot .mini{font-size:9px;line-height:1.1;padding:5px 1px;white-space:normal}
-.farm-module>.grid>.plot .mini.pay{font-size:8px}
+.farm-module>.grid{box-sizing:border-box;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:auto;gap:10px;align-content:start;align-items:stretch;width:100%;height:auto;min-height:0;padding:0;border-radius:0;background:transparent;box-shadow:none}
+.farm-module>.grid>.plot{box-sizing:border-box;height:auto;min-height:196px;max-height:none;width:100%;min-width:0;justify-self:stretch;align-self:stretch;overflow:visible;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:6px;padding:12px 8px 10px}
+.farm-module>.grid>.plot .em{flex:0 0 96px;height:96px;min-height:92px;max-height:none;display:flex;align-items:flex-end;justify-content:center;overflow:visible}
+.farm-module>.grid>.plot .em svg{width:96px;height:96px;max-width:100%;max-height:none;overflow:visible}
+.farm-module>.grid>.plot .nm,.farm-module>.grid>.plot .tm,.farm-module>.grid>.plot .wt{flex:0 0 auto;max-width:100%;line-height:1.1;font-size:13.5px}
+.farm-module>.grid>.plot .bar{flex:0 0 7px;width:100%;height:7px}
+.farm-module>.grid>.plot .minis{display:flex;flex-direction:column;gap:5px;width:100%}
+.farm-module>.grid>.plot .mini{font-size:11.5px;line-height:1.2;padding:6px;white-space:normal}
+.farm-module>.grid>.plot .mini.pay{font-size:10px}
+.farm-module>.grid>.module-decorations{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:2px}
+.farm-module>.grid>.module-decorations>.decor-grid-slot{height:68px;min-height:68px;max-height:68px}
+@media(min-width:420px){.farm-module>.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .decor-plot{box-sizing:border-box;min-height:48px;border:2px solid #c2a77d;border-radius:12px;background:radial-gradient(ellipse at 50% 25%,#9a714b,#65452f 78%);box-shadow:inset 0 2px 4px #0005,0 2px 0 #533923;color:#f7e7c8;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:24px;padding:2px;position:relative}
 .decor-plot.filled{border-color:#e0c18a}
 .farm-module>.grid>.decor-grid-slot{box-sizing:border-box;width:100%;height:104px;min-height:104px;max-height:104px;padding:3px;border:2px solid #52713d;border-radius:13px;background:linear-gradient(155deg,#8a9e59,#536f3c 70%,#3d5b34);box-shadow:inset 0 2px 5px #263e2780,0 2px 2px #263b2670;overflow:hidden}
@@ -1652,35 +1654,22 @@ function decorSideButton(slot) {
   return b;
 }
 function placeProductivePlot(moduleGrid, plot, plotIndex) {
-  const local = plotIndex % 5;
-  if (local < 4) {
-    // Dos bandas: cada parcela grande ocupa la altura de dos mini parcelas.
-    plot.style.gridColumn = local % 2 === 0 ? "1 / span 2" : "4 / span 2";
-    plot.style.gridRow = local < 2 ? "1 / span 2" : "3 / span 2";
-  } else {
-    // Mantiene el mismo ancho que las parcelas superiores y queda centrada.
-    plot.style.gridColumn = "2 / span 2";
-    plot.style.gridRow = "5 / span 2";
-    plot.style.transform = "translateX(25%)";
-  }
+  // La parcela usa el flujo normal de la cuadrícula; se conserva el índice
+  // global para que sus datos y acciones sigan apuntando a la parcela correcta.
+  plot.style.gridColumn = "";
+  plot.style.gridRow = "";
+  plot.style.transform = "";
   moduleGrid.appendChild(plot);
 }
 function renderModuleDecorations(moduleGrid, moduleIndex) {
   const base = moduleIndex * 10;
-  // Dos mini parcelas verticales entre cada pareja de parcelas grandes superiores.
-  const positions = [
-    {slot:base+0,col:3,row:1},{slot:base+1,col:3,row:2},
-    {slot:base+2,col:3,row:3},{slot:base+3,col:3,row:4},
-    // Dos mini parcelas apiladas a cada lado de la parcela inferior.
-    {slot:base+6,col:1,row:5},{slot:base+7,col:5,row:5},
-    {slot:base+8,col:1,row:6},{slot:base+9,col:5,row:6}
-  ];
-  for (const p of positions) {
-    const b = decorSideButton(p.slot);
-    b.style.gridColumn = String(p.col);
-    b.style.gridRow = String(p.row);
-    moduleGrid.appendChild(b);
-  }
+  const wrap = document.createElement("div");
+  wrap.className = "module-decorations";
+  // Se conservan los ocho espacios decorativos de cada módulo,
+  // separados de las parcelas productivas para no alterar sus proporciones.
+  for (let slot = base; slot < base + 4; slot++) wrap.appendChild(decorSideButton(slot));
+  for (let slot = base + 6; slot < base + 10; slot++) wrap.appendChild(decorSideButton(slot));
+  moduleGrid.appendChild(wrap);
 }
 function abrirDecorSlot(slot) {
   const current = (S.decor?.placed || []).find(x => x.slot === slot);
