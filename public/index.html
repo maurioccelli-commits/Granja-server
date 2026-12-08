@@ -435,7 +435,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 #brandSplash small{font:600 10px/1.4 system-ui,sans-serif;letter-spacing:3px;color:#9bc9ef;text-align:center}
 @media(prefers-reduced-motion:reduce){#brandSplash{transition:none}}
 
-/* Granja modular y caminos decorables */
+/* Granja modular: conserva la paginación, replica el terreno y la escala de Testnet */
 .farm-modules-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 6px;padding:0 2px}
 #farmModuleLabel{font-size:12px;font-weight:800;color:var(--muted)}
 .farm-module-controls{display:flex;gap:6px}
@@ -444,21 +444,45 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 .farm-modules-viewport{width:100%;overflow:hidden;touch-action:pan-y;position:relative}
 .farm-modules-track{display:flex;width:100%;will-change:transform}
 .farm-module{flex:0 0 100%;min-width:0;width:100%;box-sizing:border-box}
-.farm-module>.grid{box-sizing:border-box;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(6,104px);grid-auto-rows:104px;gap:10px 8px;align-content:start;align-items:stretch;width:100%;height:auto;min-height:0;padding:12px 8px;border-radius:18px;background-color:#587b40;background-image:radial-gradient(ellipse at 12% 18%,#a2b86a55 0 1px,transparent 4px),radial-gradient(ellipse at 34% 72%,#263f2855 0 2px,transparent 6px),radial-gradient(ellipse at 68% 28%,#b0bd7050 0 1px,transparent 5px),radial-gradient(ellipse at 88% 82%,#304b2d66 0 2px,transparent 6px),repeating-linear-gradient(112deg,transparent 0 7px,#b0c47722 8px,#263f2822 9px,transparent 11px),linear-gradient(145deg,#688b49,#496d38 48%,#5c8040);background-size:37px 31px,43px 39px,47px 35px,41px 43px,19px 23px,100% 100%;box-shadow:inset 0 2px 8px #1f351c66}
-.farm-module>.grid>.plot{box-sizing:border-box;height:218px;min-height:218px;max-height:218px;width:calc(100% - 6px);min-width:0;justify-self:center;align-self:stretch;overflow:visible;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:9px 6px}
-.farm-module>.grid>.plot .em{flex:0 0 82px;height:82px;min-height:82px;max-height:82px;display:flex;align-items:center;justify-content:center;overflow:visible}
-.farm-module>.grid>.plot .em svg{max-width:100%;max-height:82px}
-
-.farm-module>.grid>.plot .nm,.farm-module>.grid>.plot .tm,.farm-module>.grid>.plot .wt{flex:0 0 auto;max-width:100%;line-height:1.1;font-size:11px}
-.farm-module>.grid>.plot .bar{flex:0 0 6px;width:78%;height:6px}
+.farm-module>.grid{position:relative;isolation:isolate;box-sizing:border-box;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:auto;gap:9px;align-content:start;align-items:stretch;width:100%;height:auto;min-height:210px;padding:9px;margin:8px 0 10px;border:2px solid #ffffff35;border-radius:20px;background:linear-gradient(145deg,#397c3b 0%,#24542d 48%,#173c24 100%);box-shadow:0 8px 22px #0005}
+.farm-module>.grid::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 15% 12%,#b9e88c55,transparent 35%),radial-gradient(ellipse at 90% 80%,#9bcf6b33,transparent 38%),repeating-linear-gradient(135deg,#ffffff08 0 2px,transparent 2px 17px)}
+@media(min-width:420px){.farm-module>.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.farm-module>.grid>.plot{position:relative;z-index:1;box-sizing:border-box;width:100%;height:auto;min-height:196px;max-height:none;min-width:0;justify-self:stretch;align-self:stretch;overflow:visible;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:12px 8px 10px;border:3px solid #263b24;border-radius:20px;background:radial-gradient(120% 90% at 50% 0,#94684a 0,#6f4631 70%);box-shadow:inset 0 2px 5px #ffffff18,0 4px 8px #0004}
+.farm-module>.grid>.plot::before{content:"";position:absolute;left:-2px;right:-2px;top:-2px;height:13px;background:radial-gradient(circle at 11px 13px,#6ccb55 9px,#0000 10px) 0 0/22px 14px repeat-x;filter:drop-shadow(0 1px 0 #2f7d3c)}
+.farm-module>.grid>.plot .em{flex:0 0 auto;min-height:92px;height:auto;max-height:none;display:flex;align-items:flex-end;justify-content:center;overflow:visible}
+.farm-module>.grid>.plot .em svg{width:96px;height:96px;max-width:100%;max-height:96px;overflow:visible}
+.farm-module>.grid>.plot .nm{flex:0 0 auto;max-width:100%;line-height:1.1;font-size:13.5px;font-weight:600}
+.farm-module>.grid>.plot .tm{flex:0 0 auto;max-width:100%;line-height:1.1;font-size:13.5px}
+.farm-module>.grid>.plot .wt{flex:0 0 auto;max-width:100%;line-height:1.1;font-size:12px}
+.farm-module>.grid>.plot .bar{flex:0 0 9px;width:78%;height:9px}
 .farm-module>.grid>.plot .minis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;width:100%}
 .farm-module>.grid>.plot .mini{font-size:9px;line-height:1.1;padding:5px 1px;white-space:normal}
 .farm-module>.grid>.plot .mini.pay{font-size:8px}
 .decor-plot{box-sizing:border-box;min-height:48px;border:2px solid #c2a77d;border-radius:12px;background:radial-gradient(ellipse at 50% 25%,#9a714b,#65452f 78%);box-shadow:inset 0 2px 4px #0005,0 2px 0 #533923;color:#f7e7c8;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:24px;padding:2px;position:relative}
 .decor-plot.filled{border-color:#e0c18a}
-.farm-module>.grid>.decor-grid-slot{box-sizing:border-box;width:100%;height:104px;min-height:104px;max-height:104px;padding:3px;border:2px solid #52713d;border-radius:13px;background:linear-gradient(155deg,#8a9e59,#536f3c 70%,#3d5b34);box-shadow:inset 0 2px 5px #263e2780,0 2px 2px #263b2670;overflow:hidden}
-.farm-module>.grid>.decor-grid-slot.filled{padding:1px}
+.farm-module>.grid>.decor-grid-slot{position:relative;z-index:1;box-sizing:border-box;width:100%;height:94px;min-height:94px;max-height:94px;padding:3px;border:2px solid #b0875a;border-radius:15px;background:radial-gradient(120% 90% at 50% 0,#94684a 0,#6f4631 70%);box-shadow:0 4px 0 #4b2f1b,0 6px 10px #0005,inset 0 0 0 2px #0000001f;overflow:hidden}
+.farm-module>.grid>.decor-grid-slot.filled{padding:1px;border-color:#6ccb55}
 .farm-module>.grid>.decor-grid-slot img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 38%;border-radius:10px}
+.farm-module>.grid>.plot.plot-card{cursor:pointer}
+.farm-module>.grid>.plot.plot-locked{cursor:not-allowed;background:linear-gradient(155deg,#536746,#344b31);border:2px dashed #a9bd83;box-shadow:inset 0 2px 8px #172b1b88;color:#e2edcf;opacity:.88}
+.farm-module>.grid>.plot.plot-locked .em{font-size:34px;min-height:42px;filter:grayscale(.25)}
+.farm-module>.grid>.plot.plot-locked .nm{color:#f0f5df}
+.farm-module>.grid>.plot.plot-locked .plot-state{font-size:10px;line-height:1.25;color:#d0dfbd;max-width:100%}
+body[data-theme=pradera] .farm-module>.grid{background:linear-gradient(145deg,#4b9144,#285c32 52%,#173b24)}
+body[data-theme=otono] .farm-module>.grid{background:linear-gradient(145deg,#c87936,#8c4b25 48%,#542b1b);border-color:#f4b36b88}
+body[data-theme=otono] .farm-module>.grid::before{background:radial-gradient(ellipse at 15% 10%,#ffe0a477,transparent 35%),repeating-linear-gradient(125deg,#ffd08a16 0 3px,transparent 3px 16px)}
+body[data-theme=otono] .farm-module>.grid>.plot{background:linear-gradient(#9a603b,#57331f);border-color:#d08b4f}
+body[data-theme=atardecer] .farm-module>.grid{background:linear-gradient(160deg,#f09a61,#9b4c58 48%,#49305d);border-color:#ffcf9c99}
+body[data-theme=atardecer] .farm-module>.grid::before{background:radial-gradient(ellipse at 50% 0%,#ffe2a899,transparent 42%),linear-gradient(180deg,#efb16a22,transparent)}
+body[data-theme=atardecer] .farm-module>.grid>.plot{background:linear-gradient(#98604e,#4c3442);border-color:#d28c76}
+body[data-theme=noche] .farm-module>.grid{background:radial-gradient(2px 2px at 15% 20%,#fff 0 1px,transparent 2px),radial-gradient(2px 2px at 78% 33%,#fff 0 1px,transparent 2px),linear-gradient(155deg,#273b78,#101b42 55%,#080e24);border-color:#849bdf99}
+body[data-theme=noche] .farm-module>.grid::before{background:radial-gradient(ellipse at 75% 0%,#aabfff55,transparent 38%),linear-gradient(180deg,#5367a522,transparent)}
+body[data-theme=noche] .farm-module>.grid>.plot{background:linear-gradient(#41466e,#202744);border-color:#6577b0}
+body[data-theme=nieve] .farm-module>.grid{background:linear-gradient(155deg,#d6edf5,#91b7ca 48%,#547b91);border-color:#e7f8ff}
+body[data-theme=nieve] .farm-module>.grid::before{background:radial-gradient(ellipse at 12% 12%,#fff 0 2px,transparent 3px),radial-gradient(ellipse at 85% 35%,#fff9 0 2px,transparent 3px),repeating-linear-gradient(135deg,#fff5 0 2px,transparent 2px 18px)}
+body[data-theme=nieve] .farm-module>.grid>.plot{background:linear-gradient(#9ebdca,#617f91);border-color:#e4f4f8;color:#102d3a}
+body[data-theme=nieve] .farm-module>.grid>.plot .tm{color:#f4fcff}
+@media(max-width:380px){.farm-module>.grid{padding:7px;gap:7px}.farm-module>.grid>.plot{padding:8px 5px;min-height:142px}}
 .decor-choice-list{display:flex;gap:8px;overflow-x:auto;padding:3px 2px 9px;scroll-snap-type:x proximity;overscroll-behavior-x:contain;scrollbar-width:none}
 .decor-choice-list::-webkit-scrollbar{display:none}
 .decor-choice{flex:0 0 96px;width:96px;min-height:112px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;white-space:normal}
@@ -467,13 +491,6 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 .decor-choice .n{font-size:11px;font-weight:700;line-height:1.2;white-space:normal;overflow-wrap:anywhere}
 .decor-choice.sel{border-color:var(--gold);background:#2f5c37}
 .decor-choice:disabled{opacity:.75}
-@media(max-width:390px){.farm-module>.grid{gap:8px 5px;padding:10px 5px}.farm-module>.grid>.plot{width:100%;padding:8px 3px}.farm-module>.grid>.plot .mini{font-size:8px}.farm-module>.grid>.plot .mini.pay{font-size:7px}}
-
-.farm-module>.grid>.plot.plot-card{cursor:pointer}
-.farm-module>.grid>.plot.plot-locked{cursor:not-allowed;background:linear-gradient(155deg,#536746,#344b31);border:2px dashed #a9bd83;box-shadow:inset 0 2px 8px #172b1b88;color:#e2edcf;opacity:.88}
-.farm-module>.grid>.plot.plot-locked .em{font-size:34px;min-height:42px;filter:grayscale(.25)}
-.farm-module>.grid>.plot.plot-locked .nm{color:#f0f5df}
-.farm-module>.grid>.plot.plot-locked .plot-state{font-size:10px;line-height:1.25;color:#d0dfbd;max-width:100%}
 
 /* Tarjetas superiores compactas: aproximadamente la mitad de la altura anterior */
 .farm-feature-cards{gap:7px;margin:5px 0 8px}
@@ -492,20 +509,6 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 .farm-feature-cards .weather-card .wx-open{position:absolute;right:7px;bottom:3px;font-size:7px;line-height:1}
 
 
-/* Igualar escala y paleta de parcelas de Testnet, conservando el diseño modular */
-.farm-module>.grid{grid-template-rows:repeat(6,94px);grid-auto-rows:94px;gap:8px 8px;background-color:#24542d;background-image:radial-gradient(ellipse at 15% 12%,#b9e88c55,transparent 35%),radial-gradient(ellipse at 90% 80%,#9bcf6b33,transparent 38%),repeating-linear-gradient(135deg,#ffffff08 0 2px,transparent 2px 17px),linear-gradient(145deg,#397c3b 0%,#24542d 48%,#173c24 100%);background-size:auto,auto,auto,100% 100%;box-shadow:inset 0 2px 8px #173c2466}
-.farm-module>.grid>.plot{height:196px;min-height:196px;max-height:196px;padding:12px 8px 10px;gap:4px;border:3px solid #b0875a;border-radius:20px;background:radial-gradient(120% 90% at 50% 0,#94684a 0,#6f4631 70%);box-shadow:0 5px 0 #4b2f1b,0 10px 16px #0006,inset 0 0 0 2px #0000001f}
-.farm-module>.grid>.plot::before{content:"";position:absolute;left:-2px;right:-2px;top:-2px;height:13px;background:radial-gradient(circle at 11px 13px,#6ccb55 9px,#0000 10px) 0 0/22px 14px repeat-x;filter:drop-shadow(0 1px 0 #2f7d3c)}
-.farm-module>.grid>.plot .em{flex:0 0 96px;height:96px;min-height:96px;max-height:96px}
-.farm-module>.grid>.plot .em svg{width:96px;height:96px;max-width:100%;max-height:96px;overflow:visible}
-.farm-module>.grid>.plot .nm{font-size:13.5px;line-height:1.1}
-.farm-module>.grid>.plot .tm{font-size:13.5px;line-height:1.1}
-.farm-module>.grid>.plot .wt{font-size:12px}
-.farm-module>.grid>.plot .bar{flex:0 0 9px;width:78%;height:9px}
-.farm-module>.grid>.decor-grid-slot{height:94px;min-height:94px;max-height:94px;border:2px solid #b0875a;border-radius:15px;background:radial-gradient(120% 90% at 50% 0,#94684a 0,#6f4631 70%);box-shadow:0 4px 0 #4b2f1b,0 6px 10px #0005,inset 0 0 0 2px #0000001f}
-.farm-module>.grid>.decor-grid-slot.filled{border-color:#6ccb55}
-.farm-module>.grid>.plot.plot-locked{background:linear-gradient(155deg,#536746,#344b31);border:2px dashed #a9bd83;box-shadow:inset 0 2px 8px #172b1b88;color:#e2edcf}
-@media(max-width:390px){.farm-module>.grid{grid-template-rows:repeat(6,90px);grid-auto-rows:90px;gap:7px 5px}.farm-module>.grid>.plot{height:188px;min-height:188px;max-height:188px;padding:8px 5px}.farm-module>.grid>.plot .em{flex-basis:88px;height:88px;min-height:88px;max-height:88px}.farm-module>.grid>.plot .em svg{width:88px;height:88px;max-height:88px}.farm-module>.grid>.decor-grid-slot{height:90px;min-height:90px;max-height:90px}}
 </style>
 </head>
 <body class="v-farm">
