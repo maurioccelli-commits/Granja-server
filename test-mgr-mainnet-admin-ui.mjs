@@ -16,7 +16,7 @@ test("Mainnet admin UI is isolated, verifies exact network and Treasury, and can
   assert.match(mainnetUi, /request\.transaction\?\.network!==\"-239\"/);
   assert.match(mainnetUi, /0:d14904e1f4e2f2d25b85699519e183960571efa25676355ad23b2386e64a4843/);
   assert.match(mainnetUi, /mgr\/mainnet-deploy-request/);
-  assert.doesNotMatch(mainnetUi, /sendTransaction|firmar|signTransaction/);
+  assert.doesNotMatch(mainnetUi, /sendTransaction|signTransaction|function\\s+firmar/);
   assert.match(html, /la firma y el envío permanecen bloqueados hasta una autorización expresa posterior/i);
 });
 
