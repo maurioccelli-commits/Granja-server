@@ -1,6 +1,6 @@
 # MGR Mainnet wallet registry
 
-Status: addresses supplied by the owner for planned Mainnet use. Registry only; not yet verified on-chain or connected to application runtime.
+Status: five owner-supplied addresses; owner-provided TON Center API v2 Mainnet observation on 2026-12-08 18:11 reports all five accounts active. Not connected to application runtime; wallet-label identity remains owner-confirmed.
 
 **Network:** TON Mainnet  
 **Custody model:** self-custody; the owner retains all seed phrases/private keys. Never store secrets in this repository, Railway variables, or the Mini App.
@@ -36,3 +36,18 @@ The five addresses above are public addresses provided by the owner. Before any 
 - Do not enable Mainnet operations based only on this document. Mainnet token deployment, wallet verification, allocation reconciliation, and explicit owner approval are separate prerequisites.
 - Testnet and Mainnet addresses and ledgers must remain strictly separate.
 - The application must treat wallet addresses as replaceable configuration, not hard-coded signing authority. The app must never custody keys or sign transactions on the owner's behalf.
+
+
+## Owner-provided Mainnet account-state observation
+
+Observation supplied by the owner on 2026-12-08 at 18:11 (TON Center API v2, read-only):
+
+| Wallet role | Account state | Native balance reported | Last transaction LT |
+| --- | --- | ---: | ---: |
+| Treasury | active | 0.000049 TON | 121876633000003 |
+| Liquidity | active | 0.000049 TON | 121877270000021 |
+| Prizes | active | 0.000049 TON | 121877534000017 |
+| Creator | active | 0.000049 TON | 121877743000012 |
+| Development | active | 0.000049 TON | 121877942000001 |
+
+This records the response supplied by the owner; it is not an independent query performed by this repository or assistant. It establishes the account states/balances reported by that API at the observation time, not cryptographic proof of wallet-label ownership. All five accounts are reported active. Their native balance total at that observation was 0.000245 TON. No MGR master exists on Mainnet yet, so no MGR Jetton balance is implied by this observation.
