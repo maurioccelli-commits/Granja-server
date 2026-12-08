@@ -29,8 +29,8 @@ function fakeFetchFor({ state = "active", supply = "0x0", mintable = "0x0" } = {
     assert.ok(url.endsWith("/runGetMethod"));
     assert.equal(body.method, "get_jetton_data");
     const resultStack = stack.map((item, index) => index === 0
-      ? { type: "num", value: supply }
-      : index === 1 ? { type: "num", value: mintable } : item);
+      ? ["num", supply]
+      : index === 1 ? ["num", mintable] : [item.type, item.value]);
     return { ok: true, json: async () => ({ ok: true, result: { stack: resultStack } }) };
   };
 }
