@@ -673,6 +673,9 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
     <p class="note">Se compran con Stars y quedan en tu granja para siempre.</p>
     <div id="decorShop"></div>
     <p class="note">Las fotografías botánicas se guardan en el juego. Cada especie cuesta 25 Stars y queda en tu colección.</p>
+    <h2 style="margin-top:18px">📍 Adornos colocados</h2>
+    <p class="note" id="decorPlacedSummary">Consultando tus espacios decorativos…</p>
+    <button class="btn gold" id="decorManageOpen" type="button">Administrar los 50 espacios</button>
   </div>
 <div class="brand-credit" aria-label="Desarrollado por Rikc &amp; Associates"><svg class="brand-inline-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Rikc &amp; Associates RA"><circle cx="80" cy="80" r="72" fill="#07172c" stroke="#164b83" stroke-width="3"/><path d="M22 95C42 18 124 17 144 68M12 104C55 145 124 125 148 57" fill="none" stroke="#087bff" stroke-width="6" stroke-linecap="round"/><path d="M35 48V112M35 49H78Q101 49 101 72Q101 94 78 94H35M77 94L108 119M88 119L116 42L145 119M98 91H134" fill="none" stroke="#AEBDCE" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="143" cy="57" r="6" fill="#69DCFF"/></svg><div><b>Desarrollado por Rikc &amp; Associates</b><small>DEVELOP • INNOVATE • PLAY</small></div></div>
 </main>
@@ -2259,9 +2262,42 @@ function renderDecorShop() {
     catch (e) { toast(e.message, true); }
   });
 }
+function renderDecorPlacementSummary() {
+  const summary = $("decorPlacedSummary");
+  const open = $("decorManageOpen");
+  if (!summary || !open) return;
+  const placed = Array.isArray(S.decor?.placed) ? S.decor.placed : [];
+  const owned = Array.isArray(S.decor?.owned) ? S.decor.owned : [];
+  summary.textContent = `${placed.length} de 50 espacios ocupados · ${owned.length} adornos en tu colección`;
+  open.onclick = openDecorManager;
+}
+function openDecorManager() {
+  const defs = S.decor?.defs || [];
+  const placed = S.decor?.placed || [];
+  const bySlot = new Map(placed.map(x => [Number(x.slot), x]));
+  const d = document.createElement("div"); d.id = "sheet";
+  d.innerHTML = `<div class="in"><h3>📍 Tus espacios decorativos</h3><p>Elegí un espacio para colocar, cambiar o retirar un adorno. Estos espacios se administran acá y no modifican el paisaje ni las parcelas.</p><div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;max-height:55vh;overflow:auto">${Array.from({length:50},(_,slot) => { const item = bySlot.get(slot); const def = item && defs.find(x => x.id === item.id); return `<button type="button" class="crop decor-choice" data-slot="${slot}" style="min-width:0;padding:7px 3px"><div class="e">${def ? def.icon : "＋"}</div><div class="n">Espacio ${slot+1}</div><div class="i">${def ? esc(def.name) : "Vacío"}</div></button>`; }).join("")}</div><button class="btn ghost" id="decorManagerClose" style="margin-top:12px">Cerrar</button></div>`;
+  d.onclick = e => { if (e.target === d) d.remove(); };
+  document.body.appendChild(d);
+  $("decorManagerClose").onclick = () => d.remove();
+  d.querySelectorAll("button[data-slot]").forEach(b => b.onclick = () => { const slot = Number(b.dataset.slot); d.remove(); openDecorSlot(slot); });
+}
+function openDecorSlot(slot) {
+  const current = (S.decor?.placed || []).find(x => Number(x.slot) === slot);
+  const owned = S.decor?.owned || [];
+  const defs = (S.decor?.defs || []).filter(x => owned.includes(x.id));
+  const d = document.createElement("div"); d.id = "sheet";
+  d.innerHTML = `<div class="in"><h3>🌿 Espacio ${slot+1}</h3><p>Elegí uno de tus adornos para este espacio.</p>${current ? `<p class="note">Actualmente colocado: <b>${esc(defs.find(x => x.id === current.id)?.name || current.id)}</b></p><button class="btn off" id="decorRemove">Retirar adorno</button>` : ""}<div class="decor-choice-list">${defs.map(x => `<button type="button" class="crop decor-choice ${current?.id === x.id ? "sel" : ""}" data-id="${esc(x.id)}" ${current?.id === x.id ? "disabled" : ""}><div class="e"><img src="/assets/decor/${esc(x.id)}.jpg" alt="" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>${x.icon}</span></div><div class="n">${esc(x.name)}</div><div class="i">${current?.id === x.id ? "Colocado" : "Elegir"}</div></button>`).join("")}</div>${defs.length ? "" : "<p>Todavía no tenés adornos. Podés comprarlos en la tienda.</p>"}<button class="btn ghost" id="decorSlotClose" style="margin-top:12px">Cerrar</button></div>`;
+  d.onclick = e => { if (e.target === d) d.remove(); };
+  document.body.appendChild(d);
+  $("decorSlotClose").onclick = () => d.remove();
+  d.querySelectorAll("button[data-id]").forEach(b => b.onclick = async () => { if (await call("adorno/colocar", { slot, did: b.dataset.id })) d.remove(); });
+  const remove = $("decorRemove");
+  if (remove) remove.onclick = async () => { if (await call("adorno/retirar", { slot })) d.remove(); };
+}
 function renderExtras() {
   const decorRow = $("decorRow");
-  if (decorRow) decorRow.innerHTML = (S.decor?.owned || []).map((id) => { const d = (S.decor?.defs || []).find((x) => x.id === id); return d ? `<span class="decor-item decor-${d.id}" title="${esc(d.name)}" aria-label="${esc(d.name)}">${d.icon}</span>` : ""; }).join("");
+  if (decorRow) decorRow.innerHTML = "";
   const activeTheme = S.themes?.defs?.find((t) => t.id === S.themes.active);
   const sceneTheme = $("sceneTheme");
   if (sceneTheme) sceneTheme.textContent = activeTheme ? `${activeTheme.icon} ${activeTheme.name}` : "Pradera";
@@ -2277,6 +2313,7 @@ function renderExtras() {
   if (wl.available) wb.innerHTML = `<b>🎁 Pack de bienvenida</b><p>${rwTxt(wl.r)} · ¡una sola vez!</p><button class="btn" id="welBtn">Comprar por ⭐ ${wl.stars}</button>`;
   if (wl.available) $("welBtn").onclick = async () => { try { openInvoice((await api("bienvenida/comprar-stars", {})).link); } catch (e) { toast(e.message, true); } };
   renderDecorShop();
+  renderDecorPlacementSummary();
   // racha: hitos
   $("rcMs").innerHTML = `<div class="ms">${S.milestones.map((m) => `<button data-d="${m.d}" class="${m.claimed ? "done" : m.ok ? "ok" : ""}">${m.claimed ? "✅" : m.ok ? "🎁 Cobrar" : "🔒"} ${m.d} días<br>${rwTxt(m.r)}</button>`).join("")}</div>`;
   $("rcMs").querySelectorAll("button").forEach((b) => b.onclick = () => { const m = S.milestones.find((x) => x.d === +b.dataset.d); if (!m.ok || m.claimed) return toast(m.claimed ? "Ya lo cobraste" : `Necesitás ${m.d} días de racha`, true); call("racha/hito", { d: m.d }).then((ok) => ok && toast(`🔥 ¡Hito! + ${S.premio}`)); });
