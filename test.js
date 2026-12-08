@@ -292,6 +292,18 @@ try {
   assert.equal((await fetch(base + "/telegram/webhook", { method: "POST", body: "{}" })).status, 401);
   assert.equal((await fetch(base + "/")).status, 200);
 
+  // TON Connect wallet metadata must be readable cross-origin by wallet apps.
+  const tonManifest = await fetch(base + "/tonconnect-manifest.json");
+  assert.equal(tonManifest.status, 200);
+  assert.equal(tonManifest.headers.get("access-control-allow-origin"), "*");
+  const tonManifestBody = await tonManifest.json();
+  assert.equal(tonManifestBody.url, "https://granja-mgr-testnet-production.up.railway.app");
+  assert.equal(tonManifestBody.iconUrl, "https://granja-mgr-testnet-production.up.railway.app/mgr-icon.png");
+  const tonIcon = await fetch(base + "/mgr-icon.png");
+  assert.equal(tonIcon.status, 200);
+  assert.equal(tonIcon.headers.get("access-control-allow-origin"), "*");
+  assert.match(tonIcon.headers.get("content-type") || "", /image\\/png/);
+
   // TON Proof: rechaza el registro antiguo sin firma y bloquea aprobaciones sin verificación.
   const userHeaders = { "x-init-data": firmar({ id: 99, first_name: "A" }), "content-type": "application/json" };
   const legacyWallet = await fetch(base + "/api/ton/wallet", {
