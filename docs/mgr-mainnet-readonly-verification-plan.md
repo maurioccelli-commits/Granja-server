@@ -7,7 +7,7 @@ Status: revised in the `mgr-testnet-integrated` branch to use individual TON Cen
 Use TON Center API v2 Mainnet read-only endpoint:
 
 - Base URL: `https://toncenter.com/api/v2`
-- Account state: `GET /getAddressInformation?address=<friendly-or-raw-address>`
+- Account state: `POST /getAddressInformation` with JSON body `{ "address": "<friendly-or-raw-address>" }`. This is a read-only RPC call; POST is the documented transport method and does not send a blockchain transaction.
 - Query each allowlisted address individually. Anonymous API calls are rate-limited, so the reader spaces requests by 1.1 seconds when no API key is configured.
 - Jetton wallet lookup is a future step, only after the official MGR Mainnet jetton master address exists.
 
@@ -29,14 +29,14 @@ For each of the five registry entries:
 
 ## Current implementation in the Testnet branch
 
-- Module: `mgr-mainnet-wallet-reader.js`; it holds the five-address allowlist and performs five sequential GET requests to the fixed Mainnet `/getAddressInformation` endpoint. This avoids treating an omitted row in the v3 indexer response as if it were a wallet state.
+- Module: `mgr-mainnet-wallet-reader.js`; it holds the five-address allowlist and performs five sequential read-only POST RPC requests to the fixed Mainnet `/getAddressInformation` endpoint. This avoids treating an omitted row in the v3 indexer response as if it were a wallet state.
 - Admin route: `GET /admin/mgr/mainnet-wallets/read-only`; it is behind the existing admin-secret check and additionally refuses requests unless the runtime is the `Granja-MGR-Testnet` service with the application's configured network still set to Testnet.
 - The endpoint does not accept caller-supplied addresses or URLs. It sends no POST requests and exposes no signing or transfer capability.
 - The optional `TONCENTER_API_KEY` is read only from the Testnet service environment; it is not committed. Anonymous calls may be rate-limited.
 - The admin panel requires a deliberate button press to query. A provider error aborts the read and is shown as unavailable; valid zero balances are shown as zero, not inferred from a missing indexer row.
 - The displayed TON balance is native TON only. The displayed account state (`active`, `uninitialized`, or `frozen`) comes from the API v2 account-state response. `uninitialized` means there is no deployed contract; it does not by itself distinguish a never-funded `nonexist` account from an account that has received funds but has not been deployed. MGR Jetton balances are not queried because the MGR Mainnet master has not been deployed.
 - The UI explicitly identifies TON Center as an indexer without cryptographic proof and reminds the owner to verify the wallet labels in Gram Wallet.
-- A focused automated test, `test-mgr-mainnet-wallet-reader.mjs`, is included in the npm test sequence. It covers the fixed Mainnet host, individual GET-only requests, five-address allowlist, exact nanotons conversion, anonymous rate-limit spacing, and provider/malformed-response failures. The updated test has not yet been executed in this session.
+- A focused automated test, `test-mgr-mainnet-wallet-reader.mjs`, is included in the npm test sequence. It covers the fixed Mainnet host, individual read-only POST RPC requests, five-address allowlist, exact nanotons conversion, anonymous rate-limit spacing, and provider/malformed-response failures. The updated test has not yet been executed in this session.
 - The change is committed to the Testnet branch only. No Railway deployment was triggered, and Production was not changed.
 
 ## MGR token verification (future)
