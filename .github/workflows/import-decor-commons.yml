@@ -89,6 +89,18 @@ jobs:
                   if not ii.get("url"): continue
                   candidates.append((p,ii,lic,meta))
                 if candidates: break
+                # Fallback verificado para gramíneas ornamentales: Pennisetum setaceum.
+                if slug == "gramineas":
+                  exact={"action":"query","format":"json","titles":"File:Ornamental Grass (3052146417).jpg","prop":"imageinfo","iiprop":"url|size|extmetadata","iiurlwidth":1600}
+                  er=session.get(api,params=exact,timeout=45)
+                  er.raise_for_status()
+                  epages=er.json().get("query",{}).get("pages",{})
+                  for ep in epages.values():
+                    eii=ep.get("imageinfo",[{}])[0]; emeta=eii.get("extmetadata",{})
+                    elic=html.unescape(emeta.get("LicenseShortName",{}).get("value","")).strip()
+                    if elic in allowed and int(eii.get("width",0))>=600 and int(eii.get("height",0))>=600 and eii.get("url"):
+                      candidates.append((ep,eii,elic,emeta))
+              if candidates: break
                 last=f"sin candidatos con licencia permitida y resolución suficiente para {query}"
               except Exception as e:
                 last=str(e)
