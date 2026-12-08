@@ -444,44 +444,64 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 .farm-modules-viewport{width:100%;overflow:hidden;touch-action:pan-y;position:relative}
 .farm-modules-track{display:flex;width:100%;will-change:transform}
 .farm-module{flex:0 0 100%;min-width:0;width:100%;box-sizing:border-box}
-.farm-module>.grid{position:relative;isolation:isolate;box-sizing:border-box;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:94px;gap:9px;align-content:start;align-items:stretch;width:100%;height:auto;min-height:210px;padding:9px;margin:8px 0 10px;border:2px solid #ffffff35;border-radius:20px;background:linear-gradient(145deg,#397c3b 0%,#24542d 48%,#173c24 100%);box-shadow:0 8px 22px #0005}
-.farm-module>.grid::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 15% 12%,#b9e88c55,transparent 35%),radial-gradient(ellipse at 90% 80%,#9bcf6b33,transparent 38%),repeating-linear-gradient(135deg,#ffffff08 0 2px,transparent 2px 17px)}
-.farm-module>.grid>.plot{position:relative;z-index:1;box-sizing:border-box;width:100%;height:auto;min-height:196px;max-height:none;min-width:0;justify-self:stretch;align-self:stretch;overflow:visible;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:12px 8px 10px;border:3px solid #263b24;border-radius:20px;background:radial-gradient(120% 90% at 50% 0,#94684a 0,#6f4631 70%);box-shadow:inset 0 2px 5px #ffffff18,0 4px 8px #0004}
-.farm-module>.grid>.plot::before{content:"";position:absolute;left:-2px;right:-2px;top:-2px;height:13px;background:radial-gradient(circle at 11px 13px,#6ccb55 9px,#0000 10px) 0 0/22px 14px repeat-x;filter:drop-shadow(0 1px 0 #2f7d3c)}
-.farm-module>.grid>.plot .em{flex:0 0 auto;min-height:92px;height:auto;max-height:none;display:flex;align-items:flex-end;justify-content:center;overflow:visible}
-.farm-module>.grid>.plot .em svg{width:96px;height:96px;max-width:100%;max-height:96px;overflow:visible}
-.farm-module>.grid>.plot .nm{flex:0 0 auto;max-width:100%;line-height:1.1;font-size:13.5px;font-weight:600}
-.farm-module>.grid>.plot .tm{flex:0 0 auto;max-width:100%;line-height:1.1;font-size:13.5px}
-.farm-module>.grid>.plot .wt{flex:0 0 auto;max-width:100%;line-height:1.1;font-size:12px}
-.farm-module>.grid>.plot .bar{flex:0 0 9px;width:78%;height:9px}
-.farm-module>.grid>.plot .minis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;width:100%}
-.farm-module>.grid>.plot .mini{font-size:9px;line-height:1.1;padding:5px 1px;white-space:normal}
-.farm-module>.grid>.plot .mini.pay{font-size:8px}
+.farm-module .farm-scene{position:relative;isolation:isolate;overflow:hidden;border:2px solid #ffffff35;border-radius:20px;padding:9px;margin:8px 0 10px;background:linear-gradient(145deg,#397c3b 0%,#24542d 48%,#173c24 100%);box-shadow:0 8px 22px #0005;min-height:210px}
+.farm-module .farm-scene:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 15% 12%,#b9e88c55,transparent 35%),radial-gradient(ellipse at 90% 80%,#9bcf6b33,transparent 38%),repeating-linear-gradient(135deg,#ffffff08 0 2px,transparent 2px 17px)}
+.farm-module .scene-sky{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 9px;padding:5px 7px;border-radius:11px;background:#102d1dcc;border:1px solid #ffffff24;font-size:11px;font-weight:800;letter-spacing:.3px;text-transform:uppercase}
+.farm-module .scene-theme{color:#ffe89a}
+.farm-module .decor-layer{position:absolute;z-index:0;inset:34px 8px auto;height:92px;pointer-events:none}
+.farm-module .decor-layer:empty{display:none}
+.farm-module .decor-layer .decor-item{position:absolute;display:grid;place-items:center;font-size:clamp(27px,9vw,42px);line-height:1;filter:drop-shadow(0 4px 3px #0008);transform-origin:50% 100%;animation:decorFloat 4.8s ease-in-out infinite}
+.farm-module .decor-layer .decor-item:nth-child(2n){animation-delay:-1.6s}
+.farm-module .decor-layer .decor-item:nth-child(3n){animation-delay:-2.8s}
+.farm-module .decor-layer .decor-girasoles{left:2%;bottom:2px}
+.farm-module .decor-layer .decor-farol{right:3%;top:3px}
+.farm-module .decor-layer .decor-espantapajaros{left:42%;top:0}
+.farm-module .decor-layer .decor-fuente{right:22%;bottom:0}
+.farm-module .decor-layer .decor-cabana{left:12%;top:-4px}
+.farm-module .decor-layer .decor-arcoiris{right:4%;top:-8px;font-size:44px}
+@keyframes decorFloat{0%,100%{translate:0 0}50%{translate:0 -4px}}
+.farm-module .farm-scene .grid{position:relative;z-index:1;margin-top:68px}
+.farm-module .farm-scene .grid{background:transparent!important;border:0!important;box-shadow:none!important}
+.farm-module .farm-scene .decor-layer:empty+.grid{margin-top:0}
+@media(max-width:380px){.farm-module .decor-layer{height:76px}.farm-module .farm-scene .grid{margin-top:58px}}
+.farm-module .farm-scene .grid{position:relative;isolation:isolate;box-sizing:border-box;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:94px;gap:9px;align-content:start;align-items:stretch;width:100%;height:auto;min-height:210px;padding:9px;margin:8px 0 10px;border:2px solid #ffffff35;border-radius:20px;background:linear-gradient(145deg,#397c3b 0%,#24542d 48%,#173c24 100%);box-shadow:0 8px 22px #0005}
+.farm-module .farm-scene .grid::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 15% 12%,#b9e88c55,transparent 35%),radial-gradient(ellipse at 90% 80%,#9bcf6b33,transparent 38%),repeating-linear-gradient(135deg,#ffffff08 0 2px,transparent 2px 17px)}
+.farm-module .farm-scene .grid>.plot{position:relative;z-index:1;box-sizing:border-box;width:100%;height:auto;min-height:196px;max-height:none;min-width:0;justify-self:stretch;align-self:stretch;overflow:visible;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:12px 8px 10px;border:3px solid #263b24;border-radius:20px;background:radial-gradient(120% 90% at 50% 0,#94684a 0,#6f4631 70%);box-shadow:inset 0 2px 5px #ffffff18,0 4px 8px #0004}
+.farm-module .farm-scene .grid>.plot::before{content:"";position:absolute;left:-2px;right:-2px;top:-2px;height:13px;background:radial-gradient(circle at 11px 13px,#6ccb55 9px,#0000 10px) 0 0/22px 14px repeat-x;filter:drop-shadow(0 1px 0 #2f7d3c)}
+.farm-module .farm-scene .grid>.plot .em{flex:0 0 auto;min-height:92px;height:auto;max-height:none;display:flex;align-items:flex-end;justify-content:center;overflow:visible}
+.farm-module .farm-scene .grid>.plot .em svg{width:96px;height:96px;max-width:100%;max-height:96px;overflow:visible}
+.farm-module .farm-scene .grid>.plot .nm{flex:0 0 auto;max-width:100%;line-height:1.1;font-size:13.5px;font-weight:600}
+.farm-module .farm-scene .grid>.plot .tm{flex:0 0 auto;max-width:100%;line-height:1.1;font-size:13.5px}
+.farm-module .farm-scene .grid>.plot .wt{flex:0 0 auto;max-width:100%;line-height:1.1;font-size:12px}
+.farm-module .farm-scene .grid>.plot .bar{flex:0 0 9px;width:78%;height:9px}
+.farm-module .farm-scene .grid>.plot .minis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;width:100%}
+.farm-module .farm-scene .grid>.plot .mini{font-size:9px;line-height:1.1;padding:5px 1px;white-space:normal}
+.farm-module .farm-scene .grid>.plot .mini.pay{font-size:8px}
 .decor-plot{box-sizing:border-box;min-height:48px;border:2px solid #c2a77d;border-radius:12px;background:radial-gradient(ellipse at 50% 25%,#9a714b,#65452f 78%);box-shadow:inset 0 2px 4px #0005,0 2px 0 #533923;color:#f7e7c8;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:24px;padding:2px;position:relative}
 .decor-plot.filled{border-color:#e0c18a}
-.farm-module>.grid>.decor-grid-slot{position:relative;z-index:1;box-sizing:border-box;width:100%;height:94px;min-height:94px;max-height:94px;padding:3px;border:2px solid #b0875a;border-radius:15px;background:radial-gradient(120% 90% at 50% 0,#94684a 0,#6f4631 70%);box-shadow:0 4px 0 #4b2f1b,0 6px 10px #0005,inset 0 0 0 2px #0000001f;overflow:hidden}
-.farm-module>.grid>.decor-grid-slot.filled{padding:1px;border-color:#6ccb55}
-.farm-module>.grid>.decor-grid-slot img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 38%;border-radius:10px}
-.farm-module>.grid>.plot.plot-card{cursor:pointer}
-.farm-module>.grid>.plot.plot-locked{cursor:not-allowed;background:linear-gradient(155deg,#536746,#344b31);border:2px dashed #a9bd83;box-shadow:inset 0 2px 8px #172b1b88;color:#e2edcf;opacity:.88}
-.farm-module>.grid>.plot.plot-locked .em{font-size:34px;min-height:42px;filter:grayscale(.25)}
-.farm-module>.grid>.plot.plot-locked .nm{color:#f0f5df}
-.farm-module>.grid>.plot.plot-locked .plot-state{font-size:10px;line-height:1.25;color:#d0dfbd;max-width:100%}
-body[data-theme=pradera] .farm-module>.grid{background:linear-gradient(145deg,#4b9144,#285c32 52%,#173b24)}
-body[data-theme=otono] .farm-module>.grid{background:linear-gradient(145deg,#c87936,#8c4b25 48%,#542b1b);border-color:#f4b36b88}
-body[data-theme=otono] .farm-module>.grid::before{background:radial-gradient(ellipse at 15% 10%,#ffe0a477,transparent 35%),repeating-linear-gradient(125deg,#ffd08a16 0 3px,transparent 3px 16px)}
-body[data-theme=otono] .farm-module>.grid>.plot{background:linear-gradient(#9a603b,#57331f);border-color:#d08b4f}
-body[data-theme=atardecer] .farm-module>.grid{background:linear-gradient(160deg,#f09a61,#9b4c58 48%,#49305d);border-color:#ffcf9c99}
-body[data-theme=atardecer] .farm-module>.grid::before{background:radial-gradient(ellipse at 50% 0%,#ffe2a899,transparent 42%),linear-gradient(180deg,#efb16a22,transparent)}
-body[data-theme=atardecer] .farm-module>.grid>.plot{background:linear-gradient(#98604e,#4c3442);border-color:#d28c76}
-body[data-theme=noche] .farm-module>.grid{background:radial-gradient(2px 2px at 15% 20%,#fff 0 1px,transparent 2px),radial-gradient(2px 2px at 78% 33%,#fff 0 1px,transparent 2px),linear-gradient(155deg,#273b78,#101b42 55%,#080e24);border-color:#849bdf99}
-body[data-theme=noche] .farm-module>.grid::before{background:radial-gradient(ellipse at 75% 0%,#aabfff55,transparent 38%),linear-gradient(180deg,#5367a522,transparent)}
-body[data-theme=noche] .farm-module>.grid>.plot{background:linear-gradient(#41466e,#202744);border-color:#6577b0}
-body[data-theme=nieve] .farm-module>.grid{background:linear-gradient(155deg,#d6edf5,#91b7ca 48%,#547b91);border-color:#e7f8ff}
-body[data-theme=nieve] .farm-module>.grid::before{background:radial-gradient(ellipse at 12% 12%,#fff 0 2px,transparent 3px),radial-gradient(ellipse at 85% 35%,#fff9 0 2px,transparent 3px),repeating-linear-gradient(135deg,#fff5 0 2px,transparent 2px 18px)}
-body[data-theme=nieve] .farm-module>.grid>.plot{background:linear-gradient(#9ebdca,#617f91);border-color:#e4f4f8;color:#102d3a}
-body[data-theme=nieve] .farm-module>.grid>.plot .tm{color:#f4fcff}
-@media(max-width:380px){.farm-module>.grid{padding:7px;gap:7px}.farm-module>.grid>.plot{padding:8px 5px;min-height:142px}}
+.farm-module .farm-scene .grid>.decor-grid-slot{position:relative;z-index:1;box-sizing:border-box;width:100%;height:94px;min-height:94px;max-height:94px;padding:3px;border:2px solid #b0875a;border-radius:15px;background:radial-gradient(120% 90% at 50% 0,#94684a 0,#6f4631 70%);box-shadow:0 4px 0 #4b2f1b,0 6px 10px #0005,inset 0 0 0 2px #0000001f;overflow:hidden}
+.farm-module .farm-scene .grid>.decor-grid-slot.filled{padding:1px;border-color:#6ccb55}
+.farm-module .farm-scene .grid>.decor-grid-slot img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 38%;border-radius:10px}
+.farm-module .farm-scene .grid>.plot.plot-card{cursor:pointer}
+.farm-module .farm-scene .grid>.plot.plot-locked{cursor:not-allowed;background:linear-gradient(155deg,#536746,#344b31);border:2px dashed #a9bd83;box-shadow:inset 0 2px 8px #172b1b88;color:#e2edcf;opacity:.88}
+.farm-module .farm-scene .grid>.plot.plot-locked .em{font-size:34px;min-height:42px;filter:grayscale(.25)}
+.farm-module .farm-scene .grid>.plot.plot-locked .nm{color:#f0f5df}
+.farm-module .farm-scene .grid>.plot.plot-locked .plot-state{font-size:10px;line-height:1.25;color:#d0dfbd;max-width:100%}
+body[data-theme=pradera] .farm-module .farm-scene .grid{background:linear-gradient(145deg,#4b9144,#285c32 52%,#173b24)}
+body[data-theme=otono] .farm-module .farm-scene .grid{background:linear-gradient(145deg,#c87936,#8c4b25 48%,#542b1b);border-color:#f4b36b88}
+body[data-theme=otono] .farm-module .farm-scene .grid::before{background:radial-gradient(ellipse at 15% 10%,#ffe0a477,transparent 35%),repeating-linear-gradient(125deg,#ffd08a16 0 3px,transparent 3px 16px)}
+body[data-theme=otono] .farm-module .farm-scene .grid>.plot{background:linear-gradient(#9a603b,#57331f);border-color:#d08b4f}
+body[data-theme=atardecer] .farm-module .farm-scene .grid{background:linear-gradient(160deg,#f09a61,#9b4c58 48%,#49305d);border-color:#ffcf9c99}
+body[data-theme=atardecer] .farm-module .farm-scene .grid::before{background:radial-gradient(ellipse at 50% 0%,#ffe2a899,transparent 42%),linear-gradient(180deg,#efb16a22,transparent)}
+body[data-theme=atardecer] .farm-module .farm-scene .grid>.plot{background:linear-gradient(#98604e,#4c3442);border-color:#d28c76}
+body[data-theme=noche] .farm-module .farm-scene .grid{background:radial-gradient(2px 2px at 15% 20%,#fff 0 1px,transparent 2px),radial-gradient(2px 2px at 78% 33%,#fff 0 1px,transparent 2px),linear-gradient(155deg,#273b78,#101b42 55%,#080e24);border-color:#849bdf99}
+body[data-theme=noche] .farm-module .farm-scene .grid::before{background:radial-gradient(ellipse at 75% 0%,#aabfff55,transparent 38%),linear-gradient(180deg,#5367a522,transparent)}
+body[data-theme=noche] .farm-module .farm-scene .grid>.plot{background:linear-gradient(#41466e,#202744);border-color:#6577b0}
+body[data-theme=nieve] .farm-module .farm-scene .grid{background:linear-gradient(155deg,#d6edf5,#91b7ca 48%,#547b91);border-color:#e7f8ff}
+body[data-theme=nieve] .farm-module .farm-scene .grid::before{background:radial-gradient(ellipse at 12% 12%,#fff 0 2px,transparent 3px),radial-gradient(ellipse at 85% 35%,#fff9 0 2px,transparent 3px),repeating-linear-gradient(135deg,#fff5 0 2px,transparent 2px 18px)}
+body[data-theme=nieve] .farm-module .farm-scene .grid>.plot{background:linear-gradient(#9ebdca,#617f91);border-color:#e4f4f8;color:#102d3a}
+body[data-theme=nieve] .farm-module .farm-scene .grid>.plot .tm{color:#f4fcff}
+@media(max-width:380px){.farm-module .farm-scene .grid{padding:7px;gap:7px}.farm-module .farm-scene .grid>.plot{padding:8px 5px;min-height:142px}}
 .decor-choice-list{display:flex;gap:8px;overflow-x:auto;padding:3px 2px 9px;scroll-snap-type:x proximity;overscroll-behavior-x:contain;scrollbar-width:none}
 .decor-choice-list::-webkit-scrollbar{display:none}
 .decor-choice{flex:0 0 96px;width:96px;min-height:112px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;white-space:normal}
@@ -1820,11 +1840,27 @@ function renderFarm() {
     const slide = document.createElement("section");
     slide.className = "farm-module";
     slide.setAttribute("aria-label", `Módulo ${module + 1} de ${totalModules}`);
+    const scene = document.createElement("section");
+    scene.className = "farm-scene";
+    const sky = document.createElement("div");
+    sky.className = "scene-sky";
+    sky.innerHTML = '<span class="scene-label">🌿 Tu paisaje</span><span class="scene-theme"></span>';
+    const theme = S.themes?.defs?.find(t => t.id === S.themes.active);
+    sky.querySelector(".scene-theme").textContent = theme ? `${theme.icon} ${theme.name}` : "Pradera";
+    const decorLayer = document.createElement("div");
+    decorLayer.className = "decor-layer";
+    decorLayer.setAttribute("aria-label", "Adornos integrados en el paisaje");
+    const ownedDecor = S.decor?.owned || [];
+    decorLayer.innerHTML = ownedDecor.map(id => {
+      const item = (S.decor?.defs || []).find(d => d.id === id);
+      return item ? `<span class="decor-item decor-${item.id}" title="${item.name}" aria-label="${item.name}">${item.icon}</span>` : "";
+    }).join("");
     const grid = document.createElement("div");
     grid.className = "grid";
     if (module === 0) grid.id = "grid";
     grid.setAttribute("aria-label", `Parcelas del módulo ${module + 1}`);
-    slide.appendChild(grid);
+    scene.append(sky, decorLayer, grid);
+    slide.appendChild(scene);
     track.appendChild(slide);
   }
   bindFarmModuleControls();
