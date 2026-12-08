@@ -100,7 +100,7 @@ jobs:
                     elic=html.unescape(emeta.get("LicenseShortName",{}).get("value","")).strip()
                     if elic in allowed and int(eii.get("width",0))>=600 and int(eii.get("height",0))>=600 and eii.get("url"):
                       candidates.append((ep,eii,elic,emeta))
-              if candidates: break
+                if candidates: break
                 last=f"sin candidatos con licencia permitida y resolución suficiente para {query}"
               except Exception as e:
                 last=str(e)
