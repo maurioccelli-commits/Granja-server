@@ -531,6 +531,41 @@ body[data-theme=nieve] .farm-module .farm-scene .grid>.plot .tm{color:#f4fcff}
 
 /* Mantener el tono de tierra validado sin alterar la grilla ni el carrusel */
 .farm-module .farm-scene .grid>.plot{background:linear-gradient(var(--soil),var(--soil2))!important}
+
+/* Paridad con Testnet: parcelas productivas con su proporción original */
+.farm-module .farm-scene .grid{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  grid-auto-rows:auto!important;gap:10px!important;align-content:stretch!important;
+  align-items:stretch!important;height:auto!important;min-height:0!important;
+  padding:0!important;margin:68px 0 0!important;border:0!important;
+  border-radius:0!important;background:transparent!important;box-shadow:none!important;
+}
+@media(min-width:420px){.farm-module .farm-scene .grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+.farm-module .farm-scene .grid>.plot{
+  position:relative!important;width:auto!important;height:auto!important;
+  min-height:196px!important;max-height:none!important;min-width:0!important;
+  padding:12px 8px 10px!important;border:3px solid #b0875a!important;
+  border-radius:20px!important;background:linear-gradient(var(--soil),var(--soil2))!important;
+  box-shadow:0 5px 0 #4b2f1b,0 10px 16px #0006,inset 0 0 0 2px #0000001f!important;
+  display:flex!important;flex-direction:column!important;align-items:center!important;
+  justify-content:space-between!important;gap:6px!important;overflow:hidden!important;
+}
+.farm-module .farm-scene .grid>.plot .em{
+  flex:0 0 auto!important;min-height:92px!important;height:auto!important;
+  max-height:none!important;font-size:38px!important;display:flex!important;
+  align-items:flex-end!important;justify-content:center!important;overflow:visible!important;
+}
+.farm-module .farm-scene .grid>.plot .em svg{
+  width:96px!important;height:96px!important;max-width:100%!important;
+  max-height:96px!important;object-fit:contain!important;
+}
+.farm-module .farm-scene .grid>.plot .nm{font-size:13.5px!important;line-height:normal!important}
+.farm-module .farm-scene .grid>.plot .tm{font-size:13.5px!important;line-height:normal!important}
+.mini-parcels-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 2px 3px;align-items:stretch}
+.mini-parcels-row .decor-grid-slot{box-sizing:border-box;aspect-ratio:1/1;min-width:0;min-height:0;width:100%;height:auto;padding:4px;overflow:hidden;display:grid;place-items:center}
+.mini-parcels-row .decor-grid-slot svg,.mini-parcels-row .decor-grid-slot img{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;object-position:center}
+@media(max-width:380px){.farm-module .farm-scene .grid{gap:7px!important;margin-top:58px!important}.farm-module .farm-scene .grid>.plot{min-height:142px!important;padding:8px 5px!important}.mini-parcels-row{gap:6px}}
+
 </style>
 </head>
 <body class="v-farm">
@@ -1696,35 +1731,17 @@ function decorSideButton(slot) {
   return b;
 }
 function placeProductivePlot(moduleGrid, plot, plotIndex) {
-  const local = plotIndex % 5;
-  if (local < 4) {
-    // Dos bandas: cada parcela grande ocupa la altura de dos mini parcelas.
-    plot.style.gridColumn = local % 2 === 0 ? "1 / span 2" : "4 / span 2";
-    plot.style.gridRow = local < 2 ? "1 / span 2" : "3 / span 2";
-  } else {
-    // Mantiene el mismo ancho que las parcelas superiores y queda centrada.
-    plot.style.gridColumn = "2 / span 2";
-    plot.style.gridRow = "5 / span 2";
-    plot.style.transform = "translateX(25%)";
-  }
+  // Distribución natural de parcelas, como en Testnet.
   moduleGrid.appendChild(plot);
 }
 function renderModuleDecorations(moduleGrid, moduleIndex) {
   const base = moduleIndex * 10;
-  // Dos mini parcelas verticales entre cada pareja de parcelas grandes superiores.
-  const positions = [
-    {slot:base+0,col:3,row:1},{slot:base+1,col:3,row:2},
-    {slot:base+2,col:3,row:3},{slot:base+3,col:3,row:4},
-    // Dos mini parcelas apiladas a cada lado de la parcela inferior.
-    {slot:base+6,col:1,row:5},{slot:base+7,col:5,row:5},
-    {slot:base+8,col:1,row:6},{slot:base+9,col:5,row:6}
-  ];
-  for (const p of positions) {
-    const b = decorSideButton(p.slot);
-    b.style.gridColumn = String(p.col);
-    b.style.gridRow = String(p.row);
-    moduleGrid.appendChild(b);
-  }
+  const positions = [0,1,2,3,6,7,8,9];
+  const row = document.createElement("div");
+  row.className = "mini-parcels-row";
+  row.setAttribute("aria-label", "Mini parcelas decorativas");
+  for (const offset of positions) row.appendChild(decorSideButton(base + offset));
+  moduleGrid.insertAdjacentElement("afterend", row);
 }
 function abrirDecorSlot(slot) {
   const current = (S.decor?.placed || []).find(x => x.slot === slot);
