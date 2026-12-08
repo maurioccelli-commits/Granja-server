@@ -457,8 +457,28 @@ const MGR_MAINNET_WALLETS = [
 function renderMGRMainnetRegistry(){
  return '<h2>Registro de wallets MGR · TON Mainnet</h2><div class="card"><p class="bad"><b>Consulta de balances · SOLO LECTURA</b></p><p class="mut">Estas son las cinco direcciones públicas registradas. La consulta lee estados y TON nativo desde TON Center Mainnet; no firma, no envía transacciones y no mueve fondos. Las asignaciones son límites contables previstos, no saldos confirmados.</p>'+
  MGR_MAINNET_WALLETS.map(w=>'<div class="card"><b>'+esc(w.role)+'</b><br><span class="mut">'+esc(w.label)+' · '+esc(w.allocation)+'</span><br><code>'+esc(w.address)+'</code><br><span class="mut">Dirección registrada; su etiqueta debe confirmarse visualmente en Gram Wallet.</span></div>').join('')+
- '<p class="mut"><b>Regla de separación:</b> Tesorería administra únicamente los 595 millones de conversiones/recompensas. Liquidez, Premios, Creador y Desarrollo mantienen sus asignaciones separadas; no se toman fondos prestados entre wallets.</p><div class="row"><button class="g" onclick="consultarWalletsMainnet()">🔎 Consultar TON Mainnet (solo lectura)</button></div><div id="mgr-mainnet-readonly" class="mut">Todavía no se realizó ninguna consulta. No se muestran balances hasta recibir una respuesta válida del proveedor.</div><p class="mut">Fuente: TON Center API v2, consulta de estado de cuenta en modo lectura. No se firma ni envía nada. Un estado “uninitialized” indica que todavía no hay contrato desplegado en esa dirección; no equivale a un error del indexador. No se consulta saldo Jetton MGR porque todavía no hay un master MGR Mainnet registrado aquí.</p></div>';
+ '<p class="mut"><b>Regla de separación:</b> Tesorería administra únicamente los 595 millones de conversiones/recompensas. Liquidez, Premios, Creador y Desarrollo mantienen sus asignaciones separadas; no se toman fondos prestados entre wallets.</p><div class="row"><button class="g" onclick="consultarWalletsMainnet()">🔎 Consultar wallets Mainnet</button><button class="s" onclick="consultarMasterMainnet()">🧪 Verificar master MGR Mainnet</button></div><div id="mgr-mainnet-readonly" class="mut">Todavía no se realizó ninguna consulta. No se muestran balances hasta recibir una respuesta válida del proveedor.</div><div id="mgr-mainnet-master-readonly" class="mut">Master MGR Mainnet: sin verificar. La consulta será exclusivamente de lectura.</div><p class="mut">Fuente: TON Center API v2, consulta de estado de cuenta en modo lectura. No se firma ni envía nada. Un estado “uninitialized” indica que todavía no hay contrato desplegado en esa dirección; no equivale a un error del indexador. No se consulta saldo Jetton MGR porque todavía no hay un master MGR Mainnet registrado aquí.</p></div>';
 }
+
+async function consultarMasterMainnet(){
+ const el=$("mgr-mainnet-master-readonly");
+ if(!el)return;
+ el.textContent="Consultando estado, código, metadata y Jetton Wallet de Tesorería en TON Mainnet…";
+ try{
+  const r=await api("mgr/mainnet-master/read-only");
+  if(r.network!=="TON Mainnet"||r.readOnly!==true||typeof r.deployed!=="boolean")throw new Error("La respuesta recibida no coincide con el verificador esperado.");
+  if(!r.deployed){el.innerHTML='<p class="bad"><b>Master no desplegado o no activo</b></p><p class="mut">Dirección candidata: <code>'+esc(r.address)+'</code> · Estado: '+esc(r.state)+'</p><p class="mut">No enviar genesis.</p>';return;}
+  const checks=[
+   ["Código master",r.masterCodeMatches],["Tesorería configurada",r.treasuryMatches],["Código Jetton Wallet",r.walletCodeMatches&&r.getterWalletCodeMatches],
+   ["URI metadata",r.metadataUriMatches],["Sin administrador posterior",r.nextAdminIsNone&&r.getterAdminIsNone],
+   ["Supply y estado genesis",r.supplyValid&&r.genesisStateValid&&r.mintabilityValid],["Dirección Jetton Wallet Tesorería",r.treasuryJettonWalletAddressMatches],["Saldo y propietario Tesorería",r.treasuryWalletChecks]
+  ];
+  const rows=checks.map(([label,ok])=>'<div>'+(ok?'<span class="ok">✓</span> ':'<span class="bad">✗</span> ')+esc(label)+'</div>').join("");
+  const approved=r.verificationPassed===true;
+  el.innerHTML='<p class="'+(approved?'ok':'bad')+'"><b>'+(approved?'Verificación técnica aprobada':'Verificación incompleta · detenerse')+'</b></p><p class="mut">Observado: '+esc(fecha(r.observedAt))+' · Fase: '+esc(r.phase)+'</p><p>Supply: <b>'+esc(r.totalSupplyMGR)+' MGR</b> · Mintable: <b>'+(r.mintable?'sí':'no')+'</b> · Genesis: <b>'+(r.genesisDone?'registrado':'pendiente')+'</b></p><div class="card">'+rows+'</div><p class="mut">Jetton Wallet de Tesorería: <code>'+esc(r.treasuryJettonWallet)+'</code><br>Saldo: '+(r.treasuryJettonBalanceNano===null?'aún no creada':esc(r.treasuryJettonBalanceNano)+' nano-MGR')+'</p><p class="mut">Metadata URI: <code>'+esc(r.metadataUri)+'</code></p><p class="bad"><b>Esta lectura no autoriza a enviar genesis ni a mover fondos.</b> TON Center es un indexador; antes de una operación irreversible hay que contrastar el resultado con otra fuente.</p>';
+ }catch(e){el.innerHTML='<p class="bad"><b>No disponible</b></p><p class="mut">'+esc(e.message||"No se pudo verificar el master")+'. No se presumió ningún estado ni se modificaron fondos.</p>';}
+}
+
 async function consultarWalletsMainnet(){
  const el=$("mgr-mainnet-readonly");
  if(!el)return;
