@@ -444,6 +444,25 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 .farm-modules-viewport{width:100%;overflow:hidden;touch-action:pan-y;position:relative}
 .farm-modules-track{display:flex;width:100%;will-change:transform}
 .farm-module{flex:0 0 100%;min-width:0;width:100%;box-sizing:border-box}
+.farm-module .farm-scene{position:relative;isolation:isolate;overflow:hidden;border:2px solid #ffffff35;border-radius:20px;padding:9px;margin:8px 0 10px;background:linear-gradient(145deg,#397c3b 0%,#24542d 48%,#173c24 100%);box-shadow:0 8px 22px #0005;min-height:210px}
+.farm-module .farm-scene:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 15% 12%,#b9e88c55,transparent 35%),radial-gradient(ellipse at 90% 80%,#9bcf6b33,transparent 38%),repeating-linear-gradient(135deg,#ffffff08 0 2px,transparent 2px 17px)}
+.farm-module .scene-sky{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 9px;padding:5px 7px;border-radius:11px;background:#102d1dcc;border:1px solid #ffffff24;font-size:11px;font-weight:800;letter-spacing:.3px;text-transform:uppercase}
+.farm-module .scene-theme{color:#ffe89a}
+.farm-module .decor-layer{position:absolute;z-index:0;inset:34px 8px auto;height:92px;pointer-events:none}
+.farm-module .decor-layer:empty{display:none}
+.farm-module .decor-layer .decor-item{position:absolute;display:grid;place-items:center;font-size:clamp(27px,9vw,42px);line-height:1;filter:drop-shadow(0 4px 3px #0008);transform-origin:50% 100%;animation:decorFloat 4.8s ease-in-out infinite}
+.farm-module .decor-layer .decor-item:nth-child(2n){animation-delay:-1.6s}
+.farm-module .decor-layer .decor-item:nth-child(3n){animation-delay:-2.8s}
+.farm-module .decor-layer .decor-girasoles{left:2%;bottom:2px}
+.farm-module .decor-layer .decor-farol{right:3%;top:3px}
+.farm-module .decor-layer .decor-espantapajaros{left:42%;top:0}
+.farm-module .decor-layer .decor-fuente{right:22%;bottom:0}
+.farm-module .decor-layer .decor-cabana{left:12%;top:-4px}
+.farm-module .decor-layer .decor-arcoiris{right:4%;top:-8px;font-size:44px}
+@keyframes decorFloat{0%,100%{translate:0 0}50%{translate:0 -4px}}
+.farm-module .farm-scene .grid{position:relative;z-index:1;margin-top:68px}
+.farm-module .farm-scene .decor-layer:empty+.grid{margin-top:0}
+@media(max-width:380px){.farm-module .decor-layer{height:76px}.farm-module .farm-scene .grid{margin-top:58px}}
 .farm-module>.grid{position:relative;isolation:isolate;box-sizing:border-box;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:94px;gap:9px;align-content:start;align-items:stretch;width:100%;height:auto;min-height:210px;padding:9px;margin:8px 0 10px;border:2px solid #ffffff35;border-radius:20px;background:linear-gradient(145deg,#397c3b 0%,#24542d 48%,#173c24 100%);box-shadow:0 8px 22px #0005}
 .farm-module>.grid::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 15% 12%,#b9e88c55,transparent 35%),radial-gradient(ellipse at 90% 80%,#9bcf6b33,transparent 38%),repeating-linear-gradient(135deg,#ffffff08 0 2px,transparent 2px 17px)}
 .farm-module>.grid>.plot{position:relative;z-index:1;box-sizing:border-box;width:100%;height:auto;min-height:196px;max-height:none;min-width:0;justify-self:stretch;align-self:stretch;overflow:visible;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:12px 8px 10px;border:3px solid #263b24;border-radius:20px;background:radial-gradient(120% 90% at 50% 0,#94684a 0,#6f4631 70%);box-shadow:inset 0 2px 5px #ffffff18,0 4px 8px #0004}
@@ -1820,11 +1839,27 @@ function renderFarm() {
     const slide = document.createElement("section");
     slide.className = "farm-module";
     slide.setAttribute("aria-label", `Módulo ${module + 1} de ${totalModules}`);
+    const scene = document.createElement("section");
+    scene.className = "farm-scene";
+    const sky = document.createElement("div");
+    sky.className = "scene-sky";
+    sky.innerHTML = '<span class="scene-label">🌿 Tu paisaje</span><span class="scene-theme"></span>';
+    const theme = S.themes?.defs?.find(t => t.id === S.themes.active);
+    sky.querySelector(".scene-theme").textContent = theme ? `${theme.icon} ${theme.name}` : "Pradera";
+    const decorLayer = document.createElement("div");
+    decorLayer.className = "decor-layer";
+    decorLayer.setAttribute("aria-label", "Adornos integrados en el paisaje");
+    const ownedDecor = S.decor?.owned || [];
+    decorLayer.innerHTML = ownedDecor.map(id => {
+      const item = (S.decor?.defs || []).find(d => d.id === id);
+      return item ? `<span class="decor-item decor-${item.id}" title="${item.name}" aria-label="${item.name}">${item.icon}</span>` : "";
+    }).join("");
     const grid = document.createElement("div");
     grid.className = "grid";
     if (module === 0) grid.id = "grid";
     grid.setAttribute("aria-label", `Parcelas del módulo ${module + 1}`);
-    slide.appendChild(grid);
+    scene.append(sky, decorLayer, grid);
+    slide.appendChild(scene);
     track.appendChild(slide);
   }
   bindFarmModuleControls();
