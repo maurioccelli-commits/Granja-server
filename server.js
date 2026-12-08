@@ -743,7 +743,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     achievements: ACHIEVEMENTS.map((a) => { const pr = Math.min(a.goal, achProg(p, a.k)); return { id: a.id, icon: a.icon, name: a.name, desc: a.desc, goal: a.goal, prog: pr, done: pr >= a.goal, claimed: (p.extra.lg || []).includes(a.id), r: a.r }; }),
     milestones: STREAK_MILESTONES.map((m) => ({ d: m.d, r: m.r, ok: (p.extra.st || 0) >= m.d, claimed: (p.extra.sm || []).includes(m.d) })),
     weather: climaView(),
-    decor: { defs: DECOR, owned: p.extra.dc || [] },
+    decor: { defs: DECOR, owned: p.extra.dc || [], placed: p.extra.dp || [] },
     welcome: { available: !p.extra.wp, stars: WELCOME.stars, r: { harv: WELCOME.harv, aguas: WELCOME.aguas, remedios: WELCOME.remedios, parcelas: WELCOME.parcelas, qty: WELCOME.qty, crop: WELCOME.crop } },
     coop: coopView(p), prizeM: premioMes(p), badge: badgeDe(p.extra),
   });
@@ -1674,6 +1674,19 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     // ---- Adornos y pack de bienvenida (Stars) ----
     puedeAdorno: (id, did) => { const p = get(id); return !!DECOR.find((x) => x.id === did) && !((p && p.extra.dc) || []).includes(did); },
     acreditarAdorno: (id, chargeId, stars, did) => { const d = DECOR.find((x) => x.id === did); if (!d || stars !== d.stars) return false; return pagoUnico(id, chargeId, stars, (p) => { const dc = p.extra.dc || (p.extra.dc = []); if (!dc.includes(did)) dc.push(did); }); },
+    colocarAdorno: (id, name, { slot, did }) => act(id, name, (p) => {
+      if (!Number.isInteger(slot) || slot < 0 || slot >= 50) fail("Espacio decorativo inválido");
+      if (!DECOR.some((d) => d.id === did) || !(p.extra.dc || []).includes(did)) fail("Todavía no tenés ese adorno");
+      const placed = p.extra.dp || (p.extra.dp = []);
+      if (placed.some((x) => x.id === did && x.slot !== slot)) fail("Ese adorno ya está colocado en otro camino");
+      const at = placed.findIndex((x) => x.slot === slot); if (at >= 0) placed.splice(at, 1);
+      placed.push({ slot, id: did });
+    }),
+    retirarAdorno: (id, name, { slot }) => act(id, name, (p) => {
+      if (!Number.isInteger(slot) || slot < 0 || slot >= 50) fail("Espacio decorativo inválido");
+      const placed = p.extra.dp || (p.extra.dp = []), at = placed.findIndex((x) => x.slot === slot);
+      if (at < 0) fail("Ese espacio ya está vacío"); placed.splice(at, 1);
+    }),
     puedeBienvenida: (id) => { const p = get(id); return !(p && p.extra.wp); },
     acreditarBienvenida: (id, chargeId, stars) => stars === WELCOME.stars && pagoUnico(id, chargeId, stars, (p) => { if (p.extra.wp) return false; p.extra.wp = 1; darPremio(p, WELCOME, "excluded"); }),
     adminAlertas: () => db.prepare("SELECT a.id, a.ts, a.player_id, a.kind, a.detail, p.name FROM alerts a LEFT JOIN players p ON p.id=a.player_id ORDER BY a.id DESC LIMIT 50").all(),
@@ -3096,6 +3109,8 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (r === "coop/salir") return json(res, 200, game.coopSalir(id, name));
         if (r === "coop/lista") { game.estado(id, name); return json(res, 200, { lista: game.coopLista() }); }
         if (r === "coop/reclamar") return json(res, 200, game.coopReclamar(id, name));
+        if (r === "adorno/colocar") return json(res, 200, game.colocarAdorno(id, name, body));
+        if (r === "adorno/retirar") return json(res, 200, game.retirarAdorno(id, name, body));
         if (r === "adorno/comprar-stars") {
           const d = DECOR.find((x) => x.id === body.id); if (!d) throw badReq("Adorno inválido");
           if (!game.puedeAdorno(id, d.id)) throw badReq("Ya tenés este adorno");
