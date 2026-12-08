@@ -16,6 +16,18 @@ The current master and wallet FunC sources are the same implementation exercised
 
 The genesis operation sends the full initial supply to the Treasury Jetton wallet. It does not distribute the other four allocations automatically. Distribution to Liquidity, Prizes, Creator, and Development is a separate later set of owner-signed transfers that must be individually verified and reconciled.
 
+## Reproducible offline build result (2026-12-08)
+
+GitHub Actions workflow `MGR Mainnet offline preparation`, run #3, completed successfully against reviewed branch commit `0d9068f02f7f6b7fc8fd7b31d09d7a51d0411c5f`.
+
+- Master source blob: `ec66512b54e33d0c2982d1cea23f20048f497d13`.
+- Jetton Wallet source blob: `99422764d4da2b871e5c9137d7dd2f1c88dfab3f`.
+- Compiled master code hash: `28622ebb220d0d98e974f88f51b0b53c82cc88375ce09c892ad8bc235a566879`.
+- Compiled wallet code hash: `ba2918c8947e9b25af9ac1b883357754173e5812f807a3d6e642a14709595395`.
+- Offline-derived candidate master address: `UQCUXalqACftfEjn4SFxFIKTezeYHJN6o_iqxJQuKU3K82IQ`.
+
+The Mainnet test decoded the prepared StateInit, independently re-derived its address, checked the Treasury authority, absent continuing admin, exact metadata cell, one-time genesis opcode and exact 1,000,000,000 MGR internal transfer. This address is a deterministic offline candidate for these exact source/artifact inputs, **not a deployed or on-chain verified contract address**. Any source, compiler, wrapper, metadata or StateInit change requires recalculation and a fresh review.
+
 ## Mainnet preparation script
 
 `scripts/prepare-mgr-mainnet.js` builds a deterministic StateInit and two TonConnect request payloads from the compiled master and wallet artifacts:
