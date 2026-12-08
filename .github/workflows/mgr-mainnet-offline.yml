@@ -10,6 +10,8 @@ on:
       - "scripts/prepare-mgr-mainnet.js"
       - "scripts/prepare-mgr-testnet.js"
       - "test-prepare-mgr-mainnet.mjs"
+      - "mgr-mainnet-master-reader.js"
+      - "test-mgr-mainnet-master-reader.mjs"
       - "test-prepare-mgr-testnet.mjs"
       - "package.json"
       - ".github/workflows/mgr-mainnet-offline.yml"
@@ -39,3 +41,5 @@ jobs:
         run: npm run test:prepare:jetton
       - name: Verify Mainnet preparation offline
         run: npm run test:prepare:mainnet
+      - name: Verify read-only Mainnet master reader
+        run: npm run test:mainnet:reader
