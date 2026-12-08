@@ -1,0 +1,16 @@
+{
+  "stage": "deploy_master_only",
+  "network": "mainnet",
+  "networkGlobalId": "-239",
+  "treasury": "UQDRSQTh9OLy0luFaZUZ4YOWBXHvolZ2NVrSOyOG5kpIQxZ1",
+  "treasuryRaw": "0:d14904e1f4e2f2d25b85699519e183960571efa25676355ad23b2386e64a4843",
+  "masterAddress": "UQCUXalqACftfEjn4SFxFIKTezeYHJN6o_iqxJQuKU3K82IQ",
+  "amountNano": "50000000",
+  "stateInit": "stateInitBoc = beginCell().store(storeStateInit(init)).endCell().toBoc().toString(\"base64\");",
+  "payload": "te6cckEBAQEADgAAGNNyFYwAAAAAAAAAAA9LJRA=",
+  "metadataUri": "https://arweave.net/ouHQJ3pceFla9-Stzoa-44uI3TbKbtrs0Gw9TUHSSCU",
+  "totalSupply": "1000000000",
+  "decimals": 9,
+  "mintable": false,
+  "note": "StateInit must be populated from the successful reviewed CI artifact; placeholder is intentionally rejected by the server."
+}
