@@ -1648,12 +1648,12 @@ function abrirParcelaSheet(i) {
 }
 
 function renderFarm() {
-  const a = S.ads, now = Date.now() + offset;
   const L = S.level || { nivel: 1, xp: 0, xpNivel: 0, xpSiguiente: 50, maximo: 100, unlockedCrop: 1 };
   const need = Math.max(1, L.xpSiguiente - L.xpNivel), progress = L.nivel >= L.maximo ? 100 : Math.max(0, Math.min(100, (L.xp - L.xpNivel) / need * 100));
   const nextCrop = L.unlockedCrop >= 24 ? "todos desbloqueados" : S.crops[L.unlockedCrop + 1]?.name || "—";
   $("levelPanel").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>⭐ Nivel de granjero ${L.nivel}</b><span style="color:var(--gold);font-size:11px;font-weight:700">Ver ›</span></div><div style="height:5px;background:#0005;border-radius:9px;overflow:hidden;margin-top:6px"><div style="height:100%;width:${progress}%;background:var(--gold);border-radius:9px"></div></div>`;
   $("levelDetails").innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px"><b>Nivel ${L.nivel} de ${L.maximo}</b><b>${num(L.xp)} XP</b></div><div style="height:10px;background:#0005;border-radius:9px;overflow:hidden;margin:9px 0"><div style="height:100%;width:${progress}%;background:var(--gold);border-radius:9px"></div></div><p>${L.nivel >= L.maximo ? "¡Alcanzaste el nivel máximo!" : `Te faltan <b>${num(L.xpSiguiente - L.xp)} XP</b> para llegar al nivel ${L.nivel + 1}.`}</p><p>🌱 Próximo cultivo: <b>${nextCrop}</b></p>`;
+  const a = S.ads, now = Date.now() + offset;
   { const mx = S.plots.length >= S.rules.maxPlots; $("bPlot2").textContent = mx ? "Máximo" : `＋ Parcela · ${num(S.rules.plotBaseCost * S.plots.length)} 🌾`; $("bPlot2").classList.toggle("off", mx); }
   $("plotsTitle").textContent = `Tu granja · ${S.plots.length}/${S.rules.maxPlots}`;
   const mo = a.monetag;   // Monetag tiene sus propios límites
@@ -1662,42 +1662,57 @@ function renderFarm() {
     + vb("adbtnM", mo, `+${was(a.baseReward, a.reward)} 🌱`, mo && mo.left) + vb("adbtnMW", mo, `+${was(S.rules.adWater, S.rules.adWater * MD().vid)} 💧`, mo && mo.left);
   $("dockRow").style.gridTemplateColumns = `repeat(${Math.max(1, nv)},1fr)`;
   $("dock").style.display = nv ? "" : "none";
+  renderCrops("crops", sel, (id) => { sel = id; render(); },
+    (c) => `${hrsT(c)} · paga 🌾${was(c.reward, rw(c))}<br><span class="own ${own(c.id) < 1 ? "zero" : ""}">🌱 ${own(c.id)}${fracTag(c.id)}</span>`);
+
   const secas = sinAguaIdx(now);
   $("bWaterAll").hidden = !secas.length;
   $("bWaterAll").textContent = `💧 Regar las ${secas.length} parcela${secas.length === 1 ? "" : "s"} sin agua`;
   const nd = S.plots.filter((_, i) => plotDead(i, now)).length; $("bDeadAll").hidden = !nd; $("bDeadAll").textContent = `🗑️ Tirar las ${nd} planta${nd === 1 ? "" : "s"} seca${nd === 1 ? "" : "s"}`;
   const ns = nSick(now); $("bCureAll").hidden = !ns; $("bCureAll").textContent = `💊 Curar todo lo enfermo (${ns})`;
-  const g = $("grid");
-  g.innerHTML = "";
-  g.setAttribute("aria-label", "Parcelas de tu granja");
+  const g = $("grid"); g.innerHTML = "";
   S.plots.forEach((p, i) => {
-    const d = document.createElement("div"); d.className = "plot plot-card"; d.dataset.plot = i;
-    d.setAttribute("role", "button"); d.setAttribute("tabindex", "0"); d.setAttribute("aria-label", `Abrir parcela ${i + 1}`);
+    const d = document.createElement("div"); d.className = "plot";
     if (!p) {
       d.classList.add("empty");
-      d.innerHTML = `<div class="em">${ART(0, -1)}</div><div class="nm">＋ Parcela ${i + 1}</div><div class="plot-state">Vacía · tocar para sembrar</div>`;
+      const c = S.crops[sel], tiene = own(sel) >= 1;
+      d.innerHTML = `<div class="em">${ART(0, -1)}</div><div class="nm">Vacía</div><button class="btn ${tiene ? "" : "off"}">${tiene ? "Sembrar " + EMOJI[c.id] : "Sin semillas"}</button>`;
+      d.querySelector("button").onclick = async () => {
+        if (tiene) { const r = d.getBoundingClientRect(); if (await call("sembrar", { plot: i, crop: sel })) fx(r, "🌱", 6); return; }
+        toast(`No tenés semillas de ${c.name}. Comprá en 🛒 Semillas`, true); buzz("heavy");
+      };
     } else {
-      const c = S.crops[p.c], left = plotLeft(i, now), dead = plotDead(i, now), sick = !dead && plotSick(i, now), ready = !dead && !sick && left <= 0;
-      d.dataset.i = i;
-      if (dead) {
+      const c = S.crops[p.c];
+      const left = plotLeft(i, now), seco = S.water[i] <= now;
+      if (plotDead(i, now)) {
         d.classList.add("dead");
-        d.innerHTML = `<div class="em">${ART(c.id, stageOf(1 - left / plotTot(i)), true, "dry")}</div><div class="nm">${c.name}</div><div class="plot-state">🥀 Seca · tocar para retirar</div>`;
-      } else if (ready) {
+        d.innerHTML = `<div class="em">${ART(c.id, stageOf(1 - left / plotTot(i)), true, "dry")}</div><div class="nm">${c.name}</div><div class="dd">🥀 Se secó</div><div class="minis"><button class="mini tir">🗑️ Tirar</button></div>`;
+        d.querySelector(".tir").onclick = async () => { if (await call("tirar", { plot: i })) toast("Parcela libre: ya podés sembrar de nuevo"); };
+      } else if (left <= 0) {
         d.classList.add("ready");
-        d.innerHTML = `${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, 3, true, "wet")}</div><div class="nm">${c.name}</div><div class="tm">¡Lista!</div><div class="plot-state">🌾 ${num(pago(c, p))} · tocar para cosechar</div>`;
-      } else if (sick) {
+        d.innerHTML = `<i class="spk s1">✦</i><i class="spk s2">✦</i><i class="spk s3">✦</i>${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, 3)}</div><div class="nm">${c.name}</div><div class="tm">¡Listo!</div><button class="btn gold">Cosechar +${num(pago(c, p))}</button>`;
+        d.querySelector("button").onclick = async () => {
+          const r = d.getBoundingClientRect();
+          if (await call("cosechar", { plot: i })) { fx(r, `+${num(pago(c, p))} 🌾${p.x ? " ✨" : ""}`); bump("harv"); if (p.x) toast("¡Cosecha doble! ✨"); }
+        };
+      } else if (plotSick(i, now)) {
         d.classList.add("sick");
-        d.innerHTML = `${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, stageOf(1 - left / plotTot(i)), true, "sick")}</div><div class="nm">${c.name}</div><div class="plot-state">🤒 Enferma · tocar para curar</div><div class="tm">${fmt(left)}</div>`;
+        d.innerHTML = `${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, stageOf(1 - left / plotTot(i)), true, "sick")}</div><div class="nm">${c.name}</div><div class="sk">🤒 Enferma: no crece</div><div class="tm">${fmt(left)}</div>
+          <div class="minis"><button class="mini cur">💊 Curar</button></div>`;
+        d.querySelector(".cur").onclick = () => curar({ plot: i });
       } else {
         d.classList.add("grow");
         d.dataset.i = i; d.dataset.total = plotTot(i); d.dataset.c = c.id;
         d.dataset.stage = stageOf(1 - left / plotTot(i));
         const agua0 = waterLeft(i, now);
-        d.innerHTML = `${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, +d.dataset.stage, true, agua0 > 0 ? "wet" : "dry")}</div><div class="nm">${c.name}</div><div class="tm">${fmt(left)}</div><div class="wt">${agua0 > 0 ? "💧 " + fmt(agua0) : "🥀 Sin agua"}</div><div class="bar"><i style="width:${Math.min(100, Math.max(0, (1 - left / plotTot(i)) * 100))}%"></i></div>`;
+        d.innerHTML = `${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, +d.dataset.stage, true, agua0 > 0 ? "wet" : "dry")}</div><div class="nm">${c.name}</div><div class="tm"></div><div class="wt"></div><div class="bar"><i></i></div>
+          <div class="minis"><button class="mini w">💧 Regar</button><button class="mini v">📺 -${a.accelMin} min</button><button class="mini pay p">⚡ -${S.accel.hours} h · ${S.accel.stars} ⭐</button></div>`;
+        d.querySelector(".w").onclick = () => abrirRiego(i);
+        d.querySelector(".v").onclick = () => verAnuncio("acelerar", i);
+        d.querySelector(".p").onclick = () => acelerar(i);
+        if (!a.enabled && !a.monetag) d.querySelector(".v").style.display = "none";
       }
     }
-    d.onclick = () => p ? abrirParcelaSheet(i) : abrirSelectorSemillas(i);
-    d.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); d.click(); } };
     g.appendChild(d);
   });
 }
