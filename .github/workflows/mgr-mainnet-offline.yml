@@ -3,7 +3,7 @@ name: MGR Mainnet offline preparation
 on:
   pull_request:
     branches:
-      - mgr-testnet-integrated
+      - mgr-gramwallet-tonproof-final
     paths:
       - "contracts/mgr-jetton/**"
       - "wrappers/MgrJetton*.compile.ts"
