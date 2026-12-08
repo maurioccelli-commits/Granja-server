@@ -2850,9 +2850,10 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             details.rows.every(x => x.safeNanoPrecision && !x.offNanoGrid);
           if (!preflightOk) return json(res, 409, { error: "Migración bloqueada: la auditoría previa no cumple todos los controles", audit: preflight });
           backupOperationRunning = true;
-          let committed = false;
+          let committed = false, backupId = null;
           try {
             const backup = createIncrementalBackup(db, CFG.dbPath, backupStorePath, { retentionDays: 30, maxBackups: 120 });
+            backupId = backup.id;
             const synced = await syncAllIncrementalBackupsToR2(backupStorePath);
             if (!synced.ids?.includes(backup.id)) throw new Error("R2 no confirmó el manifiesto de la copia previa");
             const recovery = await runR2RecoveryCheck(process.env);
@@ -2903,7 +2904,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           } catch (e) {
             console.error("MGR live migration aborted:", e.message);
             return json(res, 409, { error: String(e.message || "Migración abortada").slice(0, 240),
-              committed, activeDatabaseChanged: committed, backupId: null });
+              committed, activeDatabaseChanged: committed, backupId });
           } finally { backupOperationRunning = false; }
         }
         // Ensayo de migración sobre una copia temporal subida por el administrador.
