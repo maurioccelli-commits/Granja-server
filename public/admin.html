@@ -293,9 +293,18 @@ function tonTreasuryMatches(address){return tonRawAddress(address)===TON_TREASUR
 function tonStatus(message,isBad=false){const el=$("ton-deploy-status");if(el){el.textContent=message;el.className=isBad?"bad":"mut"}}
 function tonRecordDiagnostic(type,detail={}){
  const safe={type,at:new Date().toISOString()};
- for(const key of ["status","closeReason","traceId","attemptTraceId","wallet","walletName","walletAppName","error","code","message","responseId","dispatched","reason","origin","platform","appName","appVersion","maxProtocolVersion"]){
+ if(detail&&typeof detail==="object")safe.detailKeys=Object.keys(detail).slice(0,24);
+ for(const key of ["status","closeReason","traceId","attemptTraceId","walletName","walletAppName","error","code","message","responseId","dispatched","reason","origin","platform","appName","appVersion","maxProtocolVersion"]){
   const value=detail?.[key];
   if(["string","number","boolean"].includes(typeof value))safe[key]=String(value).slice(0,500);
+ }
+ for(const key of ["error","walletError","cause"]){
+  const nested=detail?.[key];
+  if(nested&&typeof nested==="object"){
+   const item={};
+   for(const field of ["name","message","code","responseId","traceId","type"])if(["string","number","boolean"].includes(typeof nested[field]))item[field]=String(nested[field]).slice(0,500);
+   if(Object.keys(item).length)safe[key]=item;
+  }
  }
  if(detail?.state&&typeof detail.state==="string")safe.state=detail.state;
  if(detail?.wallet&&typeof detail.wallet==="object"){
