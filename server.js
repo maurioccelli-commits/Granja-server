@@ -36,6 +36,7 @@ export const CFG = {
   dbPath: ENV.DB_PATH || path.join(__dirname, "granja.db"),
   port: Number(ENV.PORT || 3000),
   dev: ENV.DEV_MODE === "1",
+  botanicalPreview: ENV.BOTANICAL_PREVIEW_MODE === "1",
   starsPrice: Number(ENV.STARS_PRICE || 50),
   // Video con recompensa (Adsgram)
   adsBlockId: ENV.ADSGRAM_BLOCK_ID || "",
@@ -1079,6 +1080,17 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     db.exec("BEGIN IMMEDIATE");
     try {
       const p = ensure(id, name);
+      // Datos descartables y exclusivos de Botanical Preview; nunca se activa en Producción ni en MGR Testnet.
+      if (CFG.botanicalPreview && Number(id) === 1 && !p.extra.botanicalPreview) {
+        p.plots = Array(RULES.maxPlots).fill(null);
+        p.extra.wa = Array(RULES.maxPlots).fill(now() + RULES.startWaterH * HOUR);
+        p.extra.dc = DECOR.map(d => d.id);
+        p.extra.dp = DECOR.map((d, i) => ({ slot: i, id: d.id }));
+        p.seeds = p.seeds.map(() => 10);
+        p.extra.seedProv = Array.from({ length: N }, () => ({ eligible: 10, excluded: 0 }));
+        p.extra.gxp = xpParaNivel(NIVEL_MAXIMO_GRANJERO);
+        p.extra.botanicalPreview = 1;
+      }
       nivelGranjero(p);
       if (p.banned && !admin) fail("Tu cuenta está suspendida");
       if (name && name !== p.name && !admin) p.name = name;
