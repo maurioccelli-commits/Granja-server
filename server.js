@@ -66,7 +66,7 @@ export const CFG = {
   // Mini Token (MGR) — Testnet; las transferencias se procesan manualmente
   mgrMaxSupply: 1_000_000_000,
   mgrValuePerToken: Number(ENV.MGR_VALUE_PER_TOKEN || 120000), // 120.000 de valor de cosecha = 1 MGR
-  mgrMinConvert: Number(ENV.MGR_MIN_CONVERT || 1),             // mínimo de MGR por conversión
+  mgrMinConvert: Number(ENV.MGR_MIN_CONVERT || 0.001),       // mínimo acordado: 0,001 MGR por conversión
   mgrDailyLimit: Number(ENV.MGR_DAILY_LIMIT || 1), // máximo diario inicial por jugador
   mgrAdminSecret: ENV.MGR_ADMIN_SECRET || "",
   tonNetwork: "testnet",
