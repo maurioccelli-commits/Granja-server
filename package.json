@@ -14,7 +14,8 @@
     "test:prepare:jetton": "node --no-warnings test-prepare-mgr-testnet.mjs",
     "test:frontend": "node --no-warnings scripts/check-inline-js.mjs",
     "test:sqlite-bigint": "node --no-warnings test-sqlite-bigint.mjs",
-    "test:mgr-amounts": "node --no-warnings test-mgr-amounts.mjs"
+    "test:mgr-amounts": "node --no-warnings test-mgr-amounts.mjs",
+    "test:prepare:mainnet": "node --no-warnings test-prepare-mgr-mainnet.mjs"
   },
   "dependencies": {
     "@ton/core": "^0.63.1",
