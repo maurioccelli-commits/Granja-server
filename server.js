@@ -36,6 +36,7 @@ export const CFG = {
   dbPath: ENV.DB_PATH || path.join(__dirname, "granja.db"),
   port: Number(ENV.PORT || 3000),
   dev: ENV.DEV_MODE === "1",
+  botanicalPreview: ENV.BOTANICAL_PREVIEW_MODE === "1",
   starsPrice: Number(ENV.STARS_PRICE || 50),
   // Video con recompensa (Adsgram)
   adsBlockId: ENV.ADSGRAM_BLOCK_ID || "",
@@ -165,11 +166,45 @@ export const WEATHER = [
 // Adornos exclusivos: solo se compran con Stars
 export const DECOR = [
   { id: "girasoles", name: "Girasoles", icon: "🌻", stars: 25 },
-  { id: "farol", name: "Farol", icon: "🏮", stars: 40 },
-  { id: "espantapajaros", name: "Espantapájaros", icon: "🧑‍🌾", stars: 60 },
-  { id: "fuente", name: "Fuente", icon: "⛲", stars: 90 },
-  { id: "cabana", name: "Cabaña", icon: "🏡", stars: 150 },
-  { id: "arcoiris", name: "Arcoíris dorado", icon: "🌈", stars: 250 },
+  { id: "margaritas", name: "Margaritas", icon: "🌼", stars: 25 },
+  { id: "helechos", name: "Helechos", icon: "🌿", stars: 25 },
+  { id: "magnolias", name: "Magnolias", icon: "🤍", stars: 25 },
+  { id: "orquideas", name: "Orquídeas", icon: "🪷", stars: 25 },
+  { id: "lavandas", name: "Lavandas", icon: "🪻", stars: 25 },
+  { id: "petunias", name: "Petunias", icon: "🌺", stars: 25 },
+  { id: "buganvillas", name: "Buganvillas", icon: "🌺", stars: 25 },
+  { id: "begonias", name: "Begonias", icon: "🌸", stars: 25 },
+  { id: "gardenias", name: "Gardenias", icon: "🤍", stars: 25 },
+  { id: "iris", name: "Iris", icon: "💠", stars: 25 },
+  { id: "rosas", name: "Rosas", icon: "🌹", stars: 25 },
+  { id: "tulipanes", name: "Tulipanes", icon: "🌷", stars: 25 },
+  { id: "peonias", name: "Peonías", icon: "🌸", stars: 25 },
+  { id: "hortensias", name: "Hortensias", icon: "💠", stars: 25 },
+  { id: "hibiscos", name: "Hibiscos", icon: "🌺", stars: 25 },
+  { id: "camelias", name: "Camelias", icon: "🌺", stars: 25 },
+  { id: "jazmines", name: "Jazmines", icon: "🤍", stars: 25 },
+  { id: "geranios", name: "Geranios", icon: "🌺", stars: 25 },
+  { id: "zinnias", name: "Zinnias", icon: "🌼", stars: 25 },
+  { id: "dalias", name: "Dalias", icon: "🌸", stars: 25 },
+  { id: "crisantemos", name: "Crisantemos", icon: "🌼", stars: 25 },
+  { id: "claveles", name: "Claveles", icon: "🌸", stars: 25 },
+  { id: "lirios", name: "Lirios", icon: "🌷", stars: 25 },
+  { id: "gladiolos", name: "Gladiolos", icon: "🌺", stars: 25 },
+  { id: "bocasdragon", name: "Bocas de dragón", icon: "🌺", stars: 25 },
+  { id: "dedaleras", name: "Dedaleras", icon: "🌸", stars: 25 },
+  { id: "delfinios", name: "Delfinios", icon: "💙", stars: 25 },
+  { id: "lupinos", name: "Lupinos", icon: "💜", stars: 25 },
+  { id: "equinaceas", name: "Equináceas", icon: "🌸", stars: 25 },
+  { id: "rudbeckias", name: "Rudbeckias", icon: "🌻", stars: 25 },
+  { id: "coreopsis", name: "Coreopsis", icon: "🌼", stars: 25 },
+  { id: "verbenas", name: "Verbenas", icon: "🪻", stars: 25 },
+  { id: "salvias", name: "Salvias", icon: "💜", stars: 25 },
+  { id: "romero", name: "Romero", icon: "🌿", stars: 25 },
+  { id: "menta", name: "Menta", icon: "🌿", stars: 25 },
+  { id: "hostas", name: "Hostas", icon: "🌿", stars: 25 },
+  { id: "gramineas", name: "Gramíneas ornamentales", icon: "🌾", stars: 25 },
+  { id: "bambu", name: "Bambú", icon: "🎋", stars: 25 },
+  { id: "boj", name: "Boj", icon: "🌳", stars: 25 },
 ];
 // Pack de bienvenida: una sola compra por jugador
 export const WELCOME = { stars: 50, harv: 3000, aguas: 10, remedios: 3, parcelas: 1, crop: 1, qty: 5 };
@@ -709,7 +744,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     achievements: ACHIEVEMENTS.map((a) => { const pr = Math.min(a.goal, achProg(p, a.k)); return { id: a.id, icon: a.icon, name: a.name, desc: a.desc, goal: a.goal, prog: pr, done: pr >= a.goal, claimed: (p.extra.lg || []).includes(a.id), r: a.r }; }),
     milestones: STREAK_MILESTONES.map((m) => ({ d: m.d, r: m.r, ok: (p.extra.st || 0) >= m.d, claimed: (p.extra.sm || []).includes(m.d) })),
     weather: climaView(),
-    decor: { defs: DECOR, owned: p.extra.dc || [] },
+    decor: { defs: DECOR, owned: p.extra.dc || [], placed: p.extra.dp || [] },
     welcome: { available: !p.extra.wp, stars: WELCOME.stars, r: { harv: WELCOME.harv, aguas: WELCOME.aguas, remedios: WELCOME.remedios, parcelas: WELCOME.parcelas, qty: WELCOME.qty, crop: WELCOME.crop } },
     coop: coopView(p), prizeM: premioMes(p), badge: badgeDe(p.extra),
   });
@@ -938,8 +973,9 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     for (const w of WEATHER) { if (r < w.w) return w; r -= w.w; }
     return WEATHER[0];
   };
-  const climaView = () => { const t = now(), w = RULES.weather ? climaEn(t) : WEATHER[0], fin = (Math.floor((t - TZ_OFFSET) / (6 * HOUR)) + 1) * 6 * HOUR + TZ_OFFSET;
-    return { k: w.k, icon: w.icon, name: w.name, desc: w.desc, until: fin, next: RULES.weather ? climaEn(fin + 1).icon : w.icon }; };
+  const climaView = () => { const t = now(), w = RULES.weather ? climaEn(t) : WEATHER[0], inicio = Math.floor((t - TZ_OFFSET) / (6 * HOUR)) * 6 * HOUR + TZ_OFFSET, fin = inicio + 6 * HOUR;
+    const forecast = Array.from({ length: 9 }, (_, i) => { const at = inicio + i * 6 * HOUR, f = RULES.weather ? climaEn(at + 1) : WEATHER[0]; return { at, k: f.k, icon: f.icon, name: f.name, desc: f.desc }; });
+    return { k: w.k, icon: w.icon, name: w.name, desc: w.desc, until: fin, next: RULES.weather ? climaEn(fin + 1).icon : w.icon, forecast }; };
   const mods = () => {
     const m = { rew: 1, grow: 1, dbl: 0, wdisc: 0, sdisc: 0, rdisc: 0, ani: 1, vid: 1 };
     // si el granjero trabaja "en el pasado" se usan los eventos que estaban activos en ese momento (ventana: fin - duración)
@@ -1045,6 +1081,17 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     db.exec("BEGIN IMMEDIATE");
     try {
       const p = ensure(id, name);
+      // Datos descartables y exclusivos de Botanical Preview; nunca se activa en Producción ni en MGR Testnet.
+      if (CFG.botanicalPreview && Number(id) === 1 && !p.extra.botanicalPreview) {
+        p.plots = Array(RULES.maxPlots).fill(null);
+        p.extra.wa = Array(RULES.maxPlots).fill(now() + RULES.startWaterH * HOUR);
+        p.extra.dc = DECOR.map(d => d.id);
+        p.extra.dp = DECOR.map((d, i) => ({ slot: i, id: d.id }));
+        p.seeds = p.seeds.map(() => 10);
+        p.extra.seedProv = Array.from({ length: N }, () => ({ eligible: 10, excluded: 0 }));
+        p.extra.gxp = xpParaNivel(NIVEL_MAXIMO_GRANJERO);
+        p.extra.botanicalPreview = 1;
+      }
       nivelGranjero(p);
       if (p.banned && !admin) fail("Tu cuenta está suspendida");
       if (name && name !== p.name && !admin) p.name = name;
@@ -1081,6 +1128,28 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   const cropDesbloqueado = (p,c) => c <= nivelGranjero(p).unlockedCrop;
   const sumarXP = (p,n) => { nivelGranjero(p); p.extra.gxp = Math.min(xpParaNivel(NIVEL_MAXIMO_GRANJERO), p.extra.gxp + n); };
   return {
+    // Herramienta temporal de Botanical Preview: simula el paso del tiempo solo en una parcela.
+    testAdvanceTime: (id, name, { plot, minutes } = {}) => {
+      if (!CFG.botanicalPreview || Number(id) !== 1) fail("Herramienta disponible solo en Botanical Preview");
+      if (!Number.isInteger(plot) || ![15, 30, 60, 180].includes(minutes)) fail("Avance de prueba inválido");
+      return act(id, name, (p) => {
+        const s = p.plots[plot]; if (!s) fail("No hay un cultivo en esa parcela");
+        const real = nowReal(), delta = minutes * 60e3, virtual = real + delta;
+        const otherPlots = p.plots.map((x, i) => i === plot ? null : x && { ...x });
+        const wa = p.extra.wa || (p.extra.wa = []);
+        const otherWater = wa.map((x, i) => i === plot ? null : x);
+        reloj = virtual;
+        try { stepPlots(p); } finally { reloj = null; }
+        p.plots.forEach((x, i) => { if (i !== plot) p.plots[i] = otherPlots[i]; });
+        wa.forEach((x, i) => { if (i !== plot) wa[i] = otherWater[i]; });
+        const target = p.plots[plot];
+        if (target) {
+          target.lt = real;
+          if (wa[plot]) wa[plot] = Math.max(real, wa[plot] - delta);
+          if (target.sa) target.sa = Math.max(0, target.sa - delta);
+        }
+      });
+    },
     estado: (id, name) => act(id, name, () => {}),
     puedeComprarSemilla: (id,c) => { if (!Number.isInteger(c) || c<0 || c>=N) return false; const p=get(id); return p ? cropDesbloqueado(p,c) : c<=1; },
     // ---- Mercado entre jugadores: solo cosecha, semillas y productos animales; MGR/TON no participan ----
@@ -1640,6 +1709,19 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     // ---- Adornos y pack de bienvenida (Stars) ----
     puedeAdorno: (id, did) => { const p = get(id); return !!DECOR.find((x) => x.id === did) && !((p && p.extra.dc) || []).includes(did); },
     acreditarAdorno: (id, chargeId, stars, did) => { const d = DECOR.find((x) => x.id === did); if (!d || stars !== d.stars) return false; return pagoUnico(id, chargeId, stars, (p) => { const dc = p.extra.dc || (p.extra.dc = []); if (!dc.includes(did)) dc.push(did); }); },
+    colocarAdorno: (id, name, { slot, did }) => act(id, name, (p) => {
+      if (!Number.isInteger(slot) || slot < 0 || slot >= 50) fail("Espacio decorativo inválido");
+      if (!DECOR.some((d) => d.id === did) || !(p.extra.dc || []).includes(did)) fail("Todavía no tenés ese adorno");
+      const placed = p.extra.dp || (p.extra.dp = []);
+      if (placed.some((x) => x.id === did && x.slot !== slot)) fail("Ese adorno ya está colocado en otro camino");
+      const at = placed.findIndex((x) => x.slot === slot); if (at >= 0) placed.splice(at, 1);
+      placed.push({ slot, id: did });
+    }),
+    retirarAdorno: (id, name, { slot }) => act(id, name, (p) => {
+      if (!Number.isInteger(slot) || slot < 0 || slot >= 50) fail("Espacio decorativo inválido");
+      const placed = p.extra.dp || (p.extra.dp = []), at = placed.findIndex((x) => x.slot === slot);
+      if (at < 0) fail("Ese espacio ya está vacío"); placed.splice(at, 1);
+    }),
     puedeBienvenida: (id) => { const p = get(id); return !(p && p.extra.wp); },
     acreditarBienvenida: (id, chargeId, stars) => stars === WELCOME.stars && pagoUnico(id, chargeId, stars, (p) => { if (p.extra.wp) return false; p.extra.wp = 1; darPremio(p, WELCOME, "excluded"); }),
     adminAlertas: () => db.prepare("SELECT a.id, a.ts, a.player_id, a.kind, a.detail, p.name FROM alerts a LEFT JOIN players p ON p.id=a.player_id ORDER BY a.id DESC LIMIT 50").all(),
@@ -2841,6 +2923,12 @@ export function createServer(db = openDb(), game = createGame(db)) {
             return json(res, 429, { error: "Demasiadas solicitudes al mercado. Esperá un momento antes de volver a intentar.", retryAfter: limit.retryAfter });
           }
         }
+        if (r === "test/advance-time") {
+          if (!CFG.botanicalPreview || Number(id) !== 1) return json(res, 403, { error: "Herramienta disponible solo en Botanical Preview" });
+          if (req.method !== "POST") return json(res, 405, { error: "Método no permitido" });
+          const body = await readBody(req);
+          return json(res, 200, game.testAdvanceTime(id, name, body));
+        }
         if (r === "estado") {
           const state = game.estado(id, name);
           const now = Date.now();
@@ -3062,6 +3150,8 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (r === "coop/salir") return json(res, 200, game.coopSalir(id, name));
         if (r === "coop/lista") { game.estado(id, name); return json(res, 200, { lista: game.coopLista() }); }
         if (r === "coop/reclamar") return json(res, 200, game.coopReclamar(id, name));
+        if (r === "adorno/colocar") return json(res, 200, game.colocarAdorno(id, name, body));
+        if (r === "adorno/retirar") return json(res, 200, game.retirarAdorno(id, name, body));
         if (r === "adorno/comprar-stars") {
           const d = DECOR.find((x) => x.id === body.id); if (!d) throw badReq("Adorno inválido");
           if (!game.puedeAdorno(id, d.id)) throw badReq("Ya tenés este adorno");

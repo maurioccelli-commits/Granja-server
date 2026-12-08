@@ -262,7 +262,7 @@ body.v-ani,body.v-farmer{padding-bottom:calc(96px + env(safe-area-inset-bottom))
 #evBar{padding:0 12px;position:relative;z-index:4}
 .ev{background:linear-gradient(135deg,#7b4fd1,#4a2a9a);border:1px solid #a98af0;border-radius:13px;padding:8px 12px;margin-top:6px;font-size:13px;line-height:1.35;box-shadow:0 3px 0 #2a1566}
 .ev b{font-family:var(--display)}.ev small{display:block;color:#e4d8ff;font-size:11.5px}
-.thm .btn{width:auto;flex:none;min-width:104px;padding:10px 12px}.thm{display:flex;align-items:center;gap:12px;margin-top:8px}.thsw{width:46px;height:46px;border-radius:12px;border:2px solid #fff3;flex:none}
+.decor-photo-thumb{width:46px;height:46px;display:block;object-fit:cover;object-position:50% 38%;border-radius:10px;box-shadow:0 2px 5px #0005}.decor-shop-item{min-width:0}.decor-shop-item b{overflow-wrap:anywhere}.thm .btn{width:auto;flex:none;min-width:104px;padding:10px 12px}.thm{display:flex;align-items:center;gap:12px;margin-top:8px}.thsw{width:46px;height:46px;border-radius:12px;border:2px solid #fff3;flex:none}
 .th-pradera{background:linear-gradient(#245c2f,#0b2614)}.th-otono{background:linear-gradient(#a8541c,#3a1a08)}.th-atardecer{background:linear-gradient(#e9774a,#3b1f4f)}.th-noche{background:linear-gradient(#1c2a6b,#05071a)}.th-nieve{background:linear-gradient(#cfe3f1,#6f8fa8)}
 body[data-theme=otono]{background:linear-gradient(#5a2f12,#3a1a08 60%,#26110a)!important;background-attachment:fixed}
 body[data-theme=atardecer]{background:linear-gradient(#b8553a,#5a2a55 60%,#2a1538)!important;background-attachment:fixed}
@@ -270,6 +270,8 @@ body[data-theme=noche]{background:radial-gradient(2px 2px at 20% 15%,#fff9,#0000
 body[data-theme=nieve]{background:linear-gradient(#5d7f98,#3b556a 60%,#2a3f50)!important;background-attachment:fixed}
 @keyframes pul{50%{box-shadow:0 0 0 5px #ffd54f88}}#codeIn.pulse{animation:pul 1s 3;border-color:#ffb92e!important}
 .wx{display:flex;align-items:center;gap:8px;background:#0c2a18e6;color:#fff;border:1px solid #ffffff33;position:relative;z-index:2;border-radius:14px;padding:8px 12px;margin-bottom:8px;font-size:13px}.wx b{font-size:20px}.wx small{color:#cfe6d4;display:block;font-size:11.5px}.wx .nx{margin-left:auto;font-size:12px;color:#e6f2e8;text-align:right}
+.farm-feature-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:8px 0 12px;align-items:stretch}.farm-feature-cards .level-card,.farm-feature-cards .weather-card{box-sizing:border-box;min-width:0;min-height:112px;margin:0;border-radius:16px;border:1px solid #ffffff30;box-shadow:0 4px 12px #0003;padding:11px;background:linear-gradient(145deg,#254d2e,#142f1b)}.farm-feature-cards .level-card{font-size:11px;line-height:1.35}.farm-feature-cards .level-card>div:first-child{align-items:flex-start!important;flex-wrap:wrap}.farm-feature-cards .level-card>div:first-child b{font-size:12px}.farm-feature-cards .level-card>div:first-child small{font-size:10px}.farm-feature-cards .level-card>div:nth-child(2){margin:7px 0 5px!important;height:7px!important}.farm-feature-cards .level-card>small{display:block;font-size:10px;line-height:1.35}.farm-feature-cards .level-card details{font-size:10px!important}.farm-feature-cards .weather-card{padding:11px;background:linear-gradient(145deg,#1b5735,#0c2a18);align-items:flex-start}.farm-feature-cards .weather-card .nx{font-size:10px;line-height:1.35}@media(max-width:360px){.farm-feature-cards{gap:6px}.farm-feature-cards .level-card,.farm-feature-cards .weather-card{padding:9px}.farm-feature-cards .weather-card .nx{font-size:9px}}
+.farm-feature-cards>.level-card,.farm-feature-cards>.weather-card{display:flex;flex-direction:column;justify-content:center;text-align:left;color:#fff;font:inherit;cursor:pointer;appearance:none;-webkit-appearance:none}.farm-feature-cards>.level-card:active,.farm-feature-cards>.weather-card:active{transform:scale(.985)}.farm-feature-cards>.weather-card{position:relative}.farm-feature-cards>.weather-card .wx-open{display:block;margin-top:4px;font-size:10px;font-weight:800;color:#ffe08a}
 body[data-wx=lluvia]::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:3;opacity:.28;background:repeating-linear-gradient(100deg,transparent 0 13px,#cfe8ff 13px 14px);background-size:46px 130px;animation:rain .45s linear infinite}
 @keyframes rain{to{background-position:-14px 130px}}
 .decor{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;font-size:34px;margin:14px 0 4px;min-height:0}.decor span{display:inline-block;transform-origin:50% 100%;animation:flut 4.5s ease-in-out infinite;filter:drop-shadow(0 3px 2px #0006)}
@@ -432,6 +434,59 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 #brandSplash .brand-inline-word{display:block;width:100%;height:auto}
 #brandSplash small{font:600 10px/1.4 system-ui,sans-serif;letter-spacing:3px;color:#9bc9ef;text-align:center}
 @media(prefers-reduced-motion:reduce){#brandSplash{transition:none}}
+
+/* Granja modular y caminos decorables */
+.farm-modules-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 6px;padding:0 2px}
+#farmModuleLabel{font-size:12px;font-weight:800;color:var(--muted)}
+.farm-module-controls{display:flex;gap:6px}
+.farm-module-controls .btn{width:36px;min-width:36px;height:34px;padding:0;font-size:22px;line-height:1}
+.farm-module-controls .btn:disabled{opacity:.3;cursor:default}
+.farm-modules-viewport{width:100%;overflow:hidden;touch-action:pan-y;position:relative}
+.farm-modules-track{display:flex;width:100%;will-change:transform}
+.farm-module{flex:0 0 100%;min-width:0;width:100%;box-sizing:border-box}
+.farm-module>.grid{box-sizing:border-box;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(6,104px);grid-auto-rows:104px;gap:10px 8px;align-content:start;align-items:stretch;width:100%;height:auto;min-height:0;padding:12px 8px;border-radius:18px;background-color:#587b40;background-image:radial-gradient(ellipse at 12% 18%,#a2b86a55 0 1px,transparent 4px),radial-gradient(ellipse at 34% 72%,#263f2855 0 2px,transparent 6px),radial-gradient(ellipse at 68% 28%,#b0bd7050 0 1px,transparent 5px),radial-gradient(ellipse at 88% 82%,#304b2d66 0 2px,transparent 6px),repeating-linear-gradient(112deg,transparent 0 7px,#b0c47722 8px,#263f2822 9px,transparent 11px),linear-gradient(145deg,#688b49,#496d38 48%,#5c8040);background-size:37px 31px,43px 39px,47px 35px,41px 43px,19px 23px,100% 100%;box-shadow:inset 0 2px 8px #1f351c66}
+.farm-module>.grid>.plot{box-sizing:border-box;height:218px;min-height:218px;max-height:218px;width:calc(100% - 6px);min-width:0;justify-self:center;align-self:stretch;overflow:visible;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:9px 6px}
+.farm-module>.grid>.plot .em{flex:0 0 82px;height:82px;min-height:82px;max-height:82px;display:flex;align-items:center;justify-content:center;overflow:visible}
+.farm-module>.grid>.plot .em svg{max-width:100%;max-height:82px}
+
+.farm-module>.grid>.plot .nm,.farm-module>.grid>.plot .tm,.farm-module>.grid>.plot .wt{flex:0 0 auto;max-width:100%;line-height:1.1;font-size:11px}
+.farm-module>.grid>.plot .bar{flex:0 0 6px;width:78%;height:6px}
+.farm-module>.grid>.plot .minis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;width:100%}
+.farm-module>.grid>.plot .mini{font-size:9px;line-height:1.1;padding:5px 1px;white-space:normal}
+.farm-module>.grid>.plot .mini.pay{font-size:8px}
+.decor-plot{box-sizing:border-box;min-height:48px;border:2px solid #c2a77d;border-radius:12px;background:radial-gradient(ellipse at 50% 25%,#9a714b,#65452f 78%);box-shadow:inset 0 2px 4px #0005,0 2px 0 #533923;color:#f7e7c8;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:24px;padding:2px;position:relative}
+.decor-plot.filled{border-color:#e0c18a}
+.farm-module>.grid>.decor-grid-slot{box-sizing:border-box;width:100%;height:104px;min-height:104px;max-height:104px;padding:3px;border:2px solid #52713d;border-radius:13px;background:linear-gradient(155deg,#8a9e59,#536f3c 70%,#3d5b34);box-shadow:inset 0 2px 5px #263e2780,0 2px 2px #263b2670;overflow:hidden}
+.farm-module>.grid>.decor-grid-slot.filled{padding:1px}
+.farm-module>.grid>.decor-grid-slot img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 38%;border-radius:10px}
+.decor-choice-list{display:flex;gap:8px;overflow-x:auto;padding:3px 2px 9px;scroll-snap-type:x proximity;overscroll-behavior-x:contain;scrollbar-width:none}
+.decor-choice-list::-webkit-scrollbar{display:none}
+.decor-choice{flex:0 0 96px;width:96px;min-height:112px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;white-space:normal}
+.decor-choice .e{width:58px;height:58px;display:grid;place-items:center;font-size:34px;line-height:1}
+.decor-choice .e img{width:58px;height:58px;display:block;object-fit:cover;object-position:50% 38%;border-radius:11px;box-shadow:0 2px 5px #0005}
+.decor-choice .n{font-size:11px;font-weight:700;line-height:1.2;white-space:normal;overflow-wrap:anywhere}
+.decor-choice.sel{border-color:var(--gold);background:#2f5c37}
+.decor-choice:disabled{opacity:.75}
+@media(max-width:390px){.farm-module>.grid{gap:8px 5px;padding:10px 5px}.farm-module>.grid>.plot{width:100%;padding:8px 3px}.farm-module>.grid>.plot .mini{font-size:8px}.farm-module>.grid>.plot .mini.pay{font-size:7px}}
+
+.farm-module>.grid>.plot.plot-card{cursor:pointer}
+
+/* Tarjetas superiores compactas: aproximadamente la mitad de la altura anterior */
+.farm-feature-cards{gap:7px;margin:5px 0 8px}
+.farm-feature-cards .level-card,.farm-feature-cards .weather-card{height:64px;min-height:64px;padding:6px 8px;border-radius:12px;box-shadow:0 2px 7px #0003}
+.farm-feature-cards .level-card{font-size:9px;line-height:1.15}
+.farm-feature-cards .level-card>div:first-child{align-items:center!important;flex-wrap:nowrap;gap:4px!important}
+.farm-feature-cards .level-card>div:first-child b{font-size:10px;line-height:1.15;text-align:left}
+.farm-feature-cards .level-card>div:first-child span{font-size:9px!important;white-space:nowrap}
+.farm-feature-cards .level-card>div:nth-child(2){margin:4px 0 0!important;height:4px!important}
+.farm-feature-cards .weather-card{flex-direction:row;align-items:center;gap:6px;padding:6px 7px}
+.farm-feature-cards .weather-card>b{font-size:22px;flex:0 0 auto}
+.farm-feature-cards .weather-card>span:not(.nx){min-width:0;flex:1}
+.farm-feature-cards .weather-card strong{display:block;font-size:10px;line-height:1.1}
+.farm-feature-cards .weather-card small{font-size:8px;line-height:1.15;display:block;max-height:18px;overflow:hidden}
+.farm-feature-cards .weather-card .nx{font-size:8px;line-height:1.1;margin-left:0;max-width:58px}
+.farm-feature-cards .weather-card .wx-open{position:absolute;right:7px;bottom:3px;font-size:7px;line-height:1}
+
 </style>
 </head>
 <body class="v-farm">
@@ -481,18 +536,16 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 
 <!-- ============ PANTALLA: GRANJA ============ -->
 <main id="viewFarm">
-  <div class="wx" id="wxBar"></div>
-  <div id="levelPanel" class="box" style="margin:8px 0;padding:12px 14px"></div>
-  <h2>¿Qué querés sembrar?</h2>
-  <div class="crops" id="crops"></div>
-
+  <section class="farm-feature-cards" aria-label="Nivel de granjero y clima">
+    <button type="button" id="levelPanel" class="box level-card" aria-label="Ver nivel y progreso del granjero"></button>
+    <button type="button" class="wx weather-card" id="wxBar" aria-label="Ver pronóstico extendido"></button>
+  </section>
   <div class="ptRow"><h2 id="plotsTitle">Tu granja</h2><button class="act hot" id="bPlot2">Nueva parcela</button></div>
   <button class="btn" id="bWaterAll" hidden style="margin:2px 0 8px"></button>
   <button class="btn" id="bDeadAll" hidden style="margin:2px 0 8px;background:linear-gradient(#d9c2a0,#a8845a);color:#3a2410"></button>
   <button class="btn" id="bCureAll" hidden style="margin:2px 0 8px;background:linear-gradient(#e6c8ff,#b58cff);color:#2a0f4a"></button>
-  <div class="grid" id="grid"></div>
+  <div class="farm-modules-head"><span id="farmModuleLabel">Módulo 1 de 1</span><div class="farm-module-controls"><button type="button" class="btn ghost" id="farmModulePrev" aria-label="Módulo anterior" disabled>‹</button><button type="button" class="btn ghost" id="farmModuleNext" aria-label="Módulo siguiente" disabled>›</button></div></div><div class="farm-modules-viewport" id="farmModulesViewport" aria-label="Módulos de parcelas"><div class="farm-modules-track" id="farmModulesTrack"></div></div>
   <p class="note">💧 El cultivo solo crece mientras la parcela tiene agua; sin agua se frena (no se pierde nada). Las parcelas nuevas vienen con un poco de agua. A veces, al sembrar, sale una ✨ cosecha doble.</p>
-  <button class="btn gold" id="bFarmer" style="margin-top:4px"></button>
   <button class="btn ghost" id="bAvisos" style="margin-top:8px"></button>
   <p class="note" style="margin-top:6px">El bot te escribe por Telegram cuando un cultivo está listo o se termina el agua (no de 23 a 8 h). Para recibirlos tenés que haber iniciado el bot (/start).</p>
   <section class="box" id="communityBox" style="margin-top:14px">
@@ -501,7 +554,6 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
     <button class="btn gold" id="communityCodes">🎟️ Canal de códigos</button>
     <button class="btn ghost" id="communityChat" style="margin-top:8px">💬 Chat de la comunidad</button>
   </section>
-<div class="decor" id="decorRow"></div>
 <div class="brand-credit" aria-label="Desarrollado por Rikc &amp; Associates"><svg class="brand-inline-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Rikc &amp; Associates RA"><circle cx="80" cy="80" r="72" fill="#07172c" stroke="#164b83" stroke-width="3"/><path d="M22 95C42 18 124 17 144 68M12 104C55 145 124 125 148 57" fill="none" stroke="#087bff" stroke-width="6" stroke-linecap="round"/><path d="M35 48V112M35 49H78Q101 49 101 72Q101 94 78 94H35M77 94L108 119M88 119L116 42L145 119M98 91H134" fill="none" stroke="#AEBDCE" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="143" cy="57" r="6" fill="#69DCFF"/></svg><div><b>Desarrollado por Rikc &amp; Associates</b><small>DEVELOP • INNOVATE • PLAY</small></div></div>
 </main>
 
@@ -513,6 +565,42 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
     <button class="act hot" id="adbtnMW" style="display:none"><span>📺</span>Video</button>
   </div>
 </div>
+
+<!-- ============ PANTALLA: PRONÓSTICO DEL CLIMA ============ -->
+<main id="viewWeather" hidden>
+  <button class="btn ghost" id="weatherBack">← Volver a la granja</button>
+  <div class="box" style="margin-top:10px;padding:13px">
+    <div style="text-align:center;font-size:38px" id="weatherCurrentIcon">🌤️</div>
+    <h2 style="text-align:center;margin:4px 0 2px">Clima de la granja</h2>
+    <p id="weatherCurrent" style="text-align:center;margin:4px 0"></p>
+    <p class="note" id="weatherCurrentDesc" style="text-align:center;margin:4px 0"></p>
+    <p class="note" id="weatherChange" style="text-align:center"></p>
+  </div>
+  <h2>Pronóstico extendido · próximas 48 horas</h2>
+  <div id="weatherForecast" class="list"></div>
+  <p class="note">El pronóstico corresponde al clima del juego. Se actualiza en bloques de 6 horas y es igual para todos los granjeros.</p>
+</main>
+
+<!-- ============ PANTALLA: NIVEL DE GRANJERO ============ -->
+<main id="viewLevel" hidden>
+  <button class="btn ghost" id="levelBack">← Volver a la granja</button>
+  <div class="box" style="margin-top:10px;padding:14px">
+    <div style="font-size:30px;text-align:center">⭐</div>
+    <h2 style="text-align:center;margin:4px 0 8px">Nivel de granjero</h2>
+    <div id="levelDetails"></div>
+  </div>
+  <h2>Cómo ganar experiencia</h2>
+  <div class="box">
+    <p>🌾 <b>10 XP</b> por cada cosecha, manual o realizada por el Granjero automático.</p>
+    <p>🎯 <b>10 XP</b> al cobrar una misión diaria.</p>
+    <p>🎁 <b>10 XP</b> al cobrar el bonus diario.</p>
+  </div>
+  <h2>Desbloqueo de cultivos</h2>
+  <div class="box">
+    <p>Al subir de nivel desbloqueás nuevos cultivos. En el nivel 1 tenés zanahoria y papa; en el nivel 2, maíz; en el nivel 3, tomate. La progresión continúa hasta el nivel 24, que desbloquea el ananá.</p>
+    <p class="note">Los cultivos bloqueados no se pueden sembrar hasta alcanzar el nivel requerido. Tu nivel y experiencia se conservan.</p>
+  </div>
+</main>
 
 <!-- ============ PANTALLA: SEMILLAS (tienda) ============ -->
 <main id="viewFarmer" hidden>
@@ -591,7 +679,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
     <h2 style="margin-top:18px">⭐ Adornos exclusivos</h2>
     <p class="note">Se compran con Stars y quedan en tu granja para siempre.</p>
     <div id="decorShop"></div>
-    <div class="box" style="text-align:center;padding:18px;margin-top:8px"><div style="font-size:34px">🎨</div><b>Adornos</b><br><small style="color:var(--muted)">Cercas, flores, espantapájaros… próximamente</small></div>
+    <p class="note">Las fotografías botánicas se guardan en el juego. Cada especie cuesta 25 Stars y queda en tu colección.</p>
   </div>
 <div class="brand-credit" aria-label="Desarrollado por Rikc &amp; Associates"><svg class="brand-inline-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Rikc &amp; Associates RA"><circle cx="80" cy="80" r="72" fill="#07172c" stroke="#164b83" stroke-width="3"/><path d="M22 95C42 18 124 17 144 68M12 104C55 145 124 125 148 57" fill="none" stroke="#087bff" stroke-width="6" stroke-linecap="round"/><path d="M35 48V112M35 49H78Q101 49 101 72Q101 94 78 94H35M77 94L108 119M88 119L116 42L145 119M98 91H134" fill="none" stroke="#AEBDCE" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="143" cy="57" r="6" fill="#69DCFF"/></svg><div><b>Desarrollado por Rikc &amp; Associates</b><small>DEVELOP • INNOVATE • PLAY</small></div></div>
 </main>
@@ -810,6 +898,8 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 
 <nav class="tabs">
   <button class="tab on" id="tFarm"><b>🌱</b>Granja</button>
+  <button class="tab" id="tWeather" hidden style="display:none" aria-hidden="true" tabindex="-1"></button>
+  <button class="tab" id="tLevel" hidden style="display:none" aria-hidden="true" tabindex="-1">Nivel</button>
   <button class="tab" id="tShop"><b>🛒</b>Tienda</button>
   <button class="tab" id="tAni"><b>🐔</b>Corral</button>
   <button class="tab" id="tStake"><b>🔒</b>Staking</button>
@@ -1495,12 +1585,198 @@ function renderCrops(boxId, selected, onPick, info) {
     b.innerHTML = `<div class="e">${unlocked ? ART(i, 3, false) : "🔒"}</div><div class="n">${c.name}</div><div class="i">${unlocked ? info(c) : `Nivel ${Math.max(1,i)} para desbloquear`}</div>`;
   });
 }
+let farmModuleIndex = 0;
+let farmModuleControlsBound = false;
+function updateFarmModuleCarousel(animate = true) {
+  const viewport = $("farmModulesViewport"), track = $("farmModulesTrack");
+  if (!viewport || !track) return;
+  const count = Math.max(1, track.children.length);
+  farmModuleIndex = Math.max(0, Math.min(farmModuleIndex, count - 1));
+  track.style.width = `${count * 100}%`;
+  [...track.children].forEach(slide => { slide.style.flex = `0 0 ${100 / count}%`; });
+  track.style.transition = animate ? "transform .28s ease" : "none";
+  track.style.transform = `translateX(-${farmModuleIndex * 100 / count}%)`;
+  $("farmModuleLabel").textContent = `Módulo ${farmModuleIndex + 1} de ${count}`;
+  $("farmModulePrev").disabled = farmModuleIndex === 0;
+  $("farmModuleNext").disabled = farmModuleIndex >= count - 1;
+}
+function bindFarmModuleControls() {
+  if (farmModuleControlsBound) return;
+  farmModuleControlsBound = true;
+  $("farmModulePrev").onclick = () => { farmModuleIndex--; updateFarmModuleCarousel(); };
+  $("farmModuleNext").onclick = () => { farmModuleIndex++; updateFarmModuleCarousel(); };
+  const viewport = $("farmModulesViewport");
+  let startX = 0, startY = 0;
+  viewport.addEventListener("touchstart", e => {
+    startX = e.touches[0].clientX; startY = e.touches[0].clientY;
+  }, {passive:true});
+  viewport.addEventListener("touchend", e => {
+    const dx = e.changedTouches[0].clientX - startX;
+    const dy = e.changedTouches[0].clientY - startY;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      farmModuleIndex += dx < 0 ? 1 : -1;
+      updateFarmModuleCarousel();
+    }
+  }, {passive:true});
+}
+function decorPlantArt(id) {
+  const photoFiles = { girasoles:"girasoles.jpg",margaritas:"margaritas.jpg",helechos:"helechos.jpg",magnolias:"magnolias.jpg",orquideas:"orquideas.jpg",lavandas:"lavandas.jpg",petunias:"petunias.jpg",buganvillas:"buganvillas.jpg",begonias:"begonias.jpg",gardenias:"gardenias.jpg",iris:"iris.jpg",rosas:"rosas.jpg",tulipanes:"tulipanes.jpg",peonias:"peonias.jpg",hortensias:"hortensias.jpg",hibiscos:"hibiscos.jpg",camelias:"camelias.jpg",jazmines:"jazmines.jpg",geranios:"geranios.jpg",zinnias:"zinnias.jpg",dalias:"dalias.jpg",crisantemos:"crisantemos.jpg",claveles:"claveles.jpg",lirios:"lirios.jpg",gladiolos:"gladiolos.jpg",bocasdragon:"bocasdragon.jpg",dedaleras:"dedaleras.jpg",delfinios:"delfinios.jpg",lupinos:"lupinos.jpg",equinaceas:"equinaceas.jpg",rudbeckias:"rudbeckias.jpg",coreopsis:"coreopsis.jpg",verbenas:"verbenas.jpg",salvias:"salvias.jpg",romero:"romero.jpg",menta:"menta.jpg",hostas:"hostas.jpg",gramineas:"gramineas.jpg",bambu:"bambu.jpg",boj:"boj.jpg" };
+  if (photoFiles[id]) {
+    const label = ({girasoles:"Girasoles",margaritas:"Margaritas",helechos:"Helechos",magnolias:"Magnolias",orquideas:"Orquídeas",lavandas:"Lavandas",petunias:"Petunias",buganvillas:"Buganvillas",begonias:"Begonias",gardenias:"Gardenias",iris:"Iris",rosas:"Rosas",tulipanes:"Tulipanes",peonias:"Peonías",hortensias:"Hortensias",hibiscos:"Hibiscos",camelias:"Camelias",jazmines:"Jazmines",geranios:"Geranios",zinnias:"Zinnias",dalias:"Dalias",crisantemos:"Crisantemos",claveles:"Claveles",lirios:"Lirios",gladiolos:"Gladiolos",bocasdragon:"Bocas de dragón",dedaleras:"Dedaleras",delfinios:"Delfinios",lupinos:"Lupinos",equinaceas:"Equináceas",rudbeckias:"Rudbeckias",coreopsis:"Coreopsis",verbenas:"Verbenas",salvias:"Salvias",romero:"Romero",menta:"Menta",hostas:"Hostas",gramineas:"Gramíneas ornamentales",bambu:"Bambú",boj:"Boj"})[id];
+    return `<img class="decor-photo decor-photo-${id}" src="/assets/decor/${photoFiles[id]}" alt="${label}" loading="lazy">`;
+  }
+  const common = 'viewBox="0 0 100 76" role="img" aria-hidden="true"';
+  const stem = '<path d="M50 70 Q48 48 51 22" fill="none" stroke="#315d32" stroke-width="3.5" stroke-linecap="round"/>';
+  const leaves = '<path d="M49 53 Q27 48 27 35 Q43 35 49 48 M51 45 Q72 40 73 27 Q57 28 51 41 M49 62 Q34 57 31 49 Q44 48 50 58" fill="#477b3d" stroke="#315d32" stroke-width="1.4"/>';
+  const flower = (x,y,r,color,center) => `<g transform="translate(${x} ${y})">${Array.from({length:8},(_,i)=>`<ellipse cx="0" cy="-${r*.68}" rx="${r*.32}" ry="${r*.62}" fill="${color}" transform="rotate(${i*45})"/>`).join("")}<circle r="${r*.28}" fill="${center}"/></g>`;
+  let art = "";
+  if (id === "girasoles") art = stem + leaves + '<path d="M51 28 Q36 20 32 28 Q44 34 51 31 M51 34 Q66 21 73 27 Q64 38 52 37" fill="#4d853e" stroke="#315d32"/>' + flower(51,19,13,"#f5c52e","#563b20");
+  else if (id === "margaritas") art = stem + leaves + flower(39,29,9,"#fffdf0","#e8bd35") + flower(62,20,10,"#fffdf0","#e8bd35") + flower(53,43,8,"#fffdf0","#e8bd35");
+  else if (id === "helechos") art = '<path d="M50 70 Q47 44 51 10" stroke="#315d32" stroke-width="3" fill="none"/>' + Array.from({length:7},(_,i)=>{const y=64-i*7;return `<path d="M50 ${y} Q${27-i*1.3} ${y-10} ${25-i} ${y-2} Q${39-i*.8} ${y+1} 50 ${y+3} M50 ${y} Q${73+i*1.3} ${y-10} ${75+i} ${y-2} Q${61+i*.8} ${y+1} 50 ${y+3}" fill="#4f8a43" stroke="#315d32" stroke-width="1.2"/>`;}).join("");
+  else if (id === "magnolias") art = stem + leaves + flower(50,24,15,"#fff5e8","#d6a65e") + flower(35,42,9,"#f7e7dc","#d6a65e");
+  else if (id === "orquideas") art = '<path d="M50 70 Q48 45 52 13" stroke="#315d32" stroke-width="3" fill="none"/>' + '<path d="M49 57 Q25 52 23 42 Q43 40 50 52 M51 48 Q73 43 77 33 Q57 34 51 44" fill="#477b3d" stroke="#315d32" stroke-width="1.5"/>' + flower(51,17,10,"#c58acb","#f4d36d") + flower(38,31,8,"#d49bd4","#f4d36d") + flower(62,37,8,"#bd82c6","#f4d36d");
+  else if (id === "lavandas") art = '<path d="M50 70 Q48 45 50 13 M43 70 Q39 48 35 27 M57 70 Q61 48 66 29" stroke="#315d32" stroke-width="2.5" fill="none"/>' + '<path d="M49 58 Q34 52 30 44 Q43 45 50 54 M52 55 Q66 48 70 40 Q58 43 51 51" fill="#477b3d" stroke="#315d32"/>' + Array.from({length:12},(_,i)=>`<ellipse cx="${50+(i%3-1)*5}" cy="${15+Math.floor(i/3)*8}" rx="3.2" ry="5" fill="#8963ad" transform="rotate(${(i%3-1)*18} ${50+(i%3-1)*5} ${15+Math.floor(i/3)*8})"/>`).join("");
+  else return `<svg ${common}><text x="50" y="48" text-anchor="middle" font-size="34">🌱</text></svg>`;
+  return `<svg ${common}>${art}</svg>`;
+}
+function decorSideButton(slot) {
+  const placed = S.decor?.placed || [];
+  const item = placed.find(x => x.slot === slot);
+  const def = item && [...(S.decor.defs || []), ].find(x => x.id === item.id);
+  const b = document.createElement("button"); b.type = "button";
+  b.className = "decor-plot decor-grid-slot" + (def ? " filled" : "");
+  b.innerHTML = def ? decorPlantArt(def.id) : "<span>＋</span>";
+  b.setAttribute("aria-label", def ? `${def.name}, mini parcela decorativa, tocar para cambiar o retirar` : "Mini parcela decorativa vacía, tocar para decorar");
+  b.title = def ? def.name : "Decorar";
+  b.onclick = e => { e.stopPropagation(); abrirDecorSlot(slot); };
+  return b;
+}
+function placeProductivePlot(moduleGrid, plot, plotIndex) {
+  const local = plotIndex % 5;
+  if (local < 4) {
+    // Dos bandas: cada parcela grande ocupa la altura de dos mini parcelas.
+    plot.style.gridColumn = local % 2 === 0 ? "1 / span 2" : "4 / span 2";
+    plot.style.gridRow = local < 2 ? "1 / span 2" : "3 / span 2";
+  } else {
+    // Mantiene el mismo ancho que las parcelas superiores y queda centrada.
+    plot.style.gridColumn = "2 / span 2";
+    plot.style.gridRow = "5 / span 2";
+    plot.style.transform = "translateX(25%)";
+  }
+  moduleGrid.appendChild(plot);
+}
+function renderModuleDecorations(moduleGrid, moduleIndex) {
+  const base = moduleIndex * 10;
+  // Dos mini parcelas verticales entre cada pareja de parcelas grandes superiores.
+  const positions = [
+    {slot:base+0,col:3,row:1},{slot:base+1,col:3,row:2},
+    {slot:base+2,col:3,row:3},{slot:base+3,col:3,row:4},
+    // Dos mini parcelas apiladas a cada lado de la parcela inferior.
+    {slot:base+6,col:1,row:5},{slot:base+7,col:5,row:5},
+    {slot:base+8,col:1,row:6},{slot:base+9,col:5,row:6}
+  ];
+  for (const p of positions) {
+    const b = decorSideButton(p.slot);
+    b.style.gridColumn = String(p.col);
+    b.style.gridRow = String(p.row);
+    moduleGrid.appendChild(b);
+  }
+}
+function abrirDecorSlot(slot) {
+  const current = (S.decor?.placed || []).find(x => x.slot === slot);
+  const owned = S.decor?.owned || [], defs = (S.decor?.defs || []).filter(d => owned.includes(d.id));
+  const photoIds = new Set(["girasoles","margaritas","helechos","magnolias","orquideas","lavandas","petunias","buganvillas","begonias","gardenias","iris","rosas","tulipanes","peonias","hortensias","hibiscos","camelias","jazmines","geranios","zinnias","dalias","crisantemos","claveles","lirios","gladiolos","bocasdragon","dedaleras","delfinios","lupinos","equinaceas","rudbeckias","coreopsis","verbenas","salvias","romero","menta","hostas","gramineas","bambu","boj"]);
+  const d = document.createElement("div"); d.id = "sheet";
+  d.innerHTML = `<div class="in"><h3>🌿 Decorar el camino</h3><p>Deslizá para elegir uno de tus adornos. Las decoraciones son solo visuales y no modifican tus cultivos.</p>
+    ${current ? '<button class="btn off" id="decorRemove">Retirar adorno</button>' : ""}
+    <div class="decor-choice-list">${defs.map(x => {
+      const photo = photoIds.has(x.id) ? `<img src="/assets/decor/${x.id}.jpg" alt="" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>${x.icon}</span>` : x.icon;
+      return `<button class="crop decor-choice ${current?.id === x.id ? "sel" : ""}" data-id="${x.id}" aria-label="${x.name}" ${current?.id === x.id ? "disabled" : ""}><div class="e">${photo}</div><div class="n">${x.name}</div><div class="i">${current?.id === x.id ? "Colocado" : "Elegir"}</div></button>`;
+    }).join("")}</div>
+    ${defs.length ? "" : '<p>Todavía no tenés adornos. Podés comprarlos en la sección Extras.</p>'}
+    <button class="btn ghost" id="sheetNo" style="margin-top:12px">Cerrar</button></div>`;
+  d.onclick = e => { if (e.target === d) d.remove(); }; document.body.appendChild(d);
+  $("sheetNo").onclick = () => d.remove();
+  d.querySelectorAll("[data-id]").forEach(b => b.onclick = async () => { if (await call("adorno/colocar", { slot, did: b.dataset.id })) d.remove(); });
+  const remove = $("decorRemove");
+  if (remove) remove.onclick = async () => { if (await call("adorno/retirar", { slot })) d.remove(); };
+}
+function abrirSelectorSemillas(plotIndex) {
+  const d = document.createElement("div"); d.id = "sheet";
+  const available = S.crops.filter(c => cropUnlocked(c.id));
+  d.innerHTML = `<div class="in"><h3>🌱 Elegí qué sembrar</h3><p>Parcela ${plotIndex + 1} · Seleccioná una semilla para esta parcela.</p>
+    <div class="decor-choice-list">${available.map(c => {
+      const qty = own(c.id);
+      return `<button class="crop decor-choice" data-crop="${c.id}" ${qty < 1 ? "disabled" : ""}>
+        <div class="e">${ART(c.id, 3, false)}</div><div class="n">${esc(c.name)}</div>
+        <div class="i">🌱 ${num(qty)} disponibles</div></button>`;
+    }).join("")}</div>
+    <button class="btn ghost" id="sheetNo" style="margin-top:12px">Cerrar</button></div>`;
+  d.onclick = e => { if (e.target === d) d.remove(); };
+  document.body.appendChild(d);
+  $("sheetNo").onclick = () => d.remove();
+  d.querySelectorAll("button[data-crop]").forEach(b => b.onclick = async () => {
+    const crop = Number(b.dataset.crop);
+    if (own(crop) < 1) return;
+    sel = crop;
+    const rect = document.querySelectorAll(".plot")[plotIndex]?.getBoundingClientRect();
+    d.remove();
+    if (await call("sembrar", { plot: plotIndex, crop })) {
+      if (rect) fx(rect, "🌱", 6);
+    }
+  });
+}
+function abrirParcelaSheet(i) {
+  cerrarRiego();
+  const p = S.plots[i];
+  if (!p) return abrirSelectorSemillas(i);
+  const now = Date.now() + offset, c = S.crops[p.c], left = plotLeft(i, now);
+  const dead = plotDead(i, now), sick = !dead && plotSick(i, now), ready = !dead && !sick && left <= 0;
+  const agua = waterLeft(i, now), d = document.createElement("div"); d.id = "sheet";
+  const summary = dead ? "🥀 La planta se secó. Retirala para liberar esta parcela." :
+    ready ? `✨ Cultivo listo para cosechar. Recompensa: ${num(pago(c, p))} 🌾` :
+    sick ? `🤒 Cultivo enfermo. El crecimiento está detenido. Tiempo restante: ${fmt(left)}.` :
+    `⏳ Creciendo · ${fmt(left)} restantes · ${agua > 0 ? "💧 Agua " + fmt(agua) : "🥀 Sin agua"}${p.x ? " · ✨ Cosecha doble" : ""}`;
+  let actions = "";
+  if (dead) actions = '<button class="btn" id="plotRemove">🗑️ Retirar planta seca</button>';
+  else if (ready) actions = '<button class="btn gold" id="plotHarvest">🌾 Cosechar</button>';
+  else if (sick) actions = '<button class="btn" id="plotCure">💊 Curar cultivo</button>';
+  else actions = `<button class="btn" id="plotWater">💧 Regar</button>
+    <button class="btn" id="plotVideo">📺 Ver video · adelantar ${S.ads.accelMin || 30} minutos</button>
+    <button class="btn gold" id="plotStars">⚡ Adelantar ${S.accel.hours} hora · ${S.accel.stars} ⭐ Stars</button>`;
+  const testTools = `<div class="box" style="margin-top:12px;padding:10px;border:1px dashed var(--gold)"><b>🧪 Pruebas de crecimiento</b><p class="note" style="margin:4px 0 8px">Adelantá el reloj sin gastar Stars ni videos. Solo en esta parcela.</p><div class="opt"><button class="btn ghost" data-test-min="15">+15 min</button><button class="btn ghost" data-test-min="30">+30 min</button><button class="btn ghost" data-test-min="60">+1 h</button><button class="btn ghost" data-test-min="180">+3 h</button></div></div>`;
+  d.innerHTML = `<div class="in"><h3>${EMOJI[c.id] || "🌱"} ${c.name} · Parcela ${i + 1}</h3><p>${summary}</p>${actions}${testTools}<button class="btn ghost" id="sheetNo" style="margin-top:12px">Cerrar</button></div>`;
+  d.onclick = e => { if (e.target === d) cerrarRiego(); };
+  document.body.appendChild(d);
+  $("sheetNo").onclick = cerrarRiego;
+  const bind = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
+  bind("plotRemove", async () => { if (await call("tirar", { plot: i })) { cerrarRiego(); toast("Parcela libre: ya podés sembrar de nuevo"); } });
+  bind("plotHarvest", async () => {
+    const reward = pago(c, p), card = document.querySelector(`.plot-card[data-plot="${i}"]`), rect = card?.getBoundingClientRect();
+    if (await call("cosechar", { plot: i })) { cerrarRiego(); fx(rect, `+${num(reward)} 🌾${p.x ? " ✨" : ""}`); bump("harv"); if (p.x) toast("¡Cosecha doble! ✨"); }
+  });
+  bind("plotCure", async () => { await curar({ plot: i }); cerrarRiego(); });
+  bind("plotWater", () => abrirRiego(i));
+  bind("plotVideo", () => { cerrarRiego(); verAnuncio("acelerar", i); });
+  bind("plotStars", () => { cerrarRiego(); acelerar(i); });
+  d.querySelectorAll("[data-test-min]").forEach(b => b.onclick = async () => {
+    const minutes = Number(b.dataset.testMin);
+    try {
+      const state = await api("test/advance-time", { plot: i, minutes });
+      setState(state);
+      abrirParcelaSheet(i);
+      toast(`🧪 Tiempo de prueba adelantado ${minutes >= 60 ? (minutes / 60) + " h" : minutes + " min"}`);
+    } catch (e) { toast(e.message, true); }
+  });
+}
+
 function renderFarm() {
   const a = S.ads, now = Date.now() + offset;
   const L = S.level || { nivel: 1, xp: 0, xpNivel: 0, xpSiguiente: 50, maximo: 100, unlockedCrop: 1 };
   const need = Math.max(1, L.xpSiguiente - L.xpNivel), progress = L.nivel >= L.maximo ? 100 : Math.max(0, Math.min(100, (L.xp - L.xpNivel) / need * 100));
   const nextCrop = L.unlockedCrop >= 24 ? "todos desbloqueados" : S.crops[L.unlockedCrop + 1]?.name || "—";
-  $("levelPanel").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>⭐ Nivel de granjero ${L.nivel}</b><small style="color:var(--muted)">${num(L.xp)} XP</small></div><div style="height:8px;background:#0005;border-radius:9px;overflow:hidden;margin:8px 0 5px"><div style="height:100%;width:${progress}%;background:var(--gold);border-radius:9px"></div></div><small style="color:var(--muted)">${L.nivel >= L.maximo ? "Nivel máximo alcanzado" : `${num(L.xpSiguiente - L.xp)} XP para nivel ${L.nivel + 1}`} · Próximo cultivo: ${nextCrop}</small><details style="margin-top:9px;color:#eaffe6;font-size:12px;line-height:1.5"><summary style="cursor:pointer;color:var(--gold);font-weight:700">¿Cómo funciona el nivel?</summary><p style="margin:7px 0 4px">Ganás <b>10 XP</b> por cada cosecha, tanto manual como del Granjero automático. También recibís <b>10 XP</b> al cobrar una misión diaria y <b>10 XP</b> al cobrar el bonus diario.</p><p style="margin:4px 0">La experiencia se acumula. Al subir de nivel desbloqueás el siguiente cultivo: en el nivel 1 tenés zanahoria y papa; en el nivel 2, maíz; en el nivel 3, tomate; y así sucesivamente hasta el nivel 24, que desbloquea el ananá.</p><p style="margin:4px 0 0">Los cultivos bloqueados no se pueden sembrar hasta alcanzar el nivel requerido. Tu nivel y experiencia se conservan.</p></details>`;
+  $("levelPanel").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>⭐ Nivel de granjero ${L.nivel}</b><span style="color:var(--gold);font-size:11px;font-weight:700">Ver ›</span></div><div style="height:5px;background:#0005;border-radius:9px;overflow:hidden;margin-top:6px"><div style="height:100%;width:${progress}%;background:var(--gold);border-radius:9px"></div></div>`;
+  $("levelDetails").innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px"><b>Nivel ${L.nivel} de ${L.maximo}</b><b>${num(L.xp)} XP</b></div><div style="height:10px;background:#0005;border-radius:9px;overflow:hidden;margin:9px 0"><div style="height:100%;width:${progress}%;background:var(--gold);border-radius:9px"></div></div><p>${L.nivel >= L.maximo ? "¡Alcanzaste el nivel máximo!" : `Te faltan <b>${num(L.xpSiguiente - L.xp)} XP</b> para llegar al nivel ${L.nivel + 1}.`}</p><p>🌱 Próximo cultivo: <b>${nextCrop}</b></p>`;
   { const mx = S.plots.length >= S.rules.maxPlots; $("bPlot2").textContent = mx ? "Máximo" : `＋ Parcela · ${num(S.rules.plotBaseCost * S.plots.length)} 🌾`; $("bPlot2").classList.toggle("off", mx); }
   $("plotsTitle").textContent = `Tu granja · ${S.plots.length}/${S.rules.maxPlots}`;
   const mo = a.monetag;   // Monetag tiene sus propios límites
@@ -1509,59 +1785,60 @@ function renderFarm() {
     + vb("adbtnM", mo, `+${was(a.baseReward, a.reward)} 🌱`, mo && mo.left) + vb("adbtnMW", mo, `+${was(S.rules.adWater, S.rules.adWater * MD().vid)} 💧`, mo && mo.left);
   $("dockRow").style.gridTemplateColumns = `repeat(${Math.max(1, nv)},1fr)`;
   $("dock").style.display = nv ? "" : "none";
-  renderCrops("crops", sel, (id) => { sel = id; render(); },
-    (c) => `${hrsT(c)} · paga 🌾${was(c.reward, rw(c))}<br><span class="own ${own(c.id) < 1 ? "zero" : ""}">🌱 ${own(c.id)}${fracTag(c.id)}</span>`);
-
   const secas = sinAguaIdx(now);
   $("bWaterAll").hidden = !secas.length;
   $("bWaterAll").textContent = `💧 Regar las ${secas.length} parcela${secas.length === 1 ? "" : "s"} sin agua`;
   const nd = S.plots.filter((_, i) => plotDead(i, now)).length; $("bDeadAll").hidden = !nd; $("bDeadAll").textContent = `🗑️ Tirar las ${nd} planta${nd === 1 ? "" : "s"} seca${nd === 1 ? "" : "s"}`;
   const ns = nSick(now); $("bCureAll").hidden = !ns; $("bCureAll").textContent = `💊 Curar todo lo enfermo (${ns})`;
-  const g = $("grid"); g.innerHTML = "";
+  const track = $("farmModulesTrack");
+  const totalModules = Math.max(1, Math.ceil(S.plots.length / 5));
+  farmModuleIndex = Math.min(farmModuleIndex, totalModules - 1);
+  track.innerHTML = "";
+  for (let module = 0; module < totalModules; module++) {
+    const slide = document.createElement("section");
+    slide.className = "farm-module";
+    slide.setAttribute("aria-label", `Módulo ${module + 1} de ${totalModules}`);
+    const grid = document.createElement("div");
+    grid.className = "grid";
+    if (module === 0) grid.id = "grid";
+    grid.setAttribute("aria-label", `Parcelas del módulo ${module + 1}`);
+    slide.appendChild(grid);
+    track.appendChild(slide);
+  }
+  bindFarmModuleControls();
   S.plots.forEach((p, i) => {
-    const d = document.createElement("div"); d.className = "plot";
+    const d = document.createElement("div"); d.className = "plot plot-card"; d.dataset.plot = i;
+    d.setAttribute("role", "button"); d.setAttribute("tabindex", "0"); d.setAttribute("aria-label", `Abrir parcela ${i + 1}`);
     if (!p) {
       d.classList.add("empty");
-      const c = S.crops[sel], tiene = own(sel) >= 1;
-      d.innerHTML = `<div class="em">${ART(0, -1)}</div><div class="nm">Vacía</div><button class="btn ${tiene ? "" : "off"}">${tiene ? "Sembrar " + EMOJI[c.id] : "Sin semillas"}</button>`;
-      d.querySelector("button").onclick = async () => {
-        if (tiene) { const r = d.getBoundingClientRect(); if (await call("sembrar", { plot: i, crop: sel })) fx(r, "🌱", 6); return; }
-        toast(`No tenés semillas de ${c.name}. Comprá en 🛒 Semillas`, true); buzz("heavy");
-      };
+      d.innerHTML = `<div class="em">${ART(0, -1)}</div><div class="nm">＋ Parcela ${i + 1}</div><div class="plot-state">Vacía · tocar para sembrar</div>`;
     } else {
-      const c = S.crops[p.c];
-      const left = plotLeft(i, now), seco = S.water[i] <= now;
-      if (plotDead(i, now)) {
+      const c = S.crops[p.c], left = plotLeft(i, now), dead = plotDead(i, now), sick = !dead && plotSick(i, now), ready = !dead && !sick && left <= 0;
+      d.dataset.i = i;
+      if (dead) {
         d.classList.add("dead");
-        d.innerHTML = `<div class="em">${ART(c.id, stageOf(1 - left / plotTot(i)), true, "dry")}</div><div class="nm">${c.name}</div><div class="dd">🥀 Se secó</div><div class="minis"><button class="mini tir">🗑️ Tirar</button></div>`;
-        d.querySelector(".tir").onclick = async () => { if (await call("tirar", { plot: i })) toast("Parcela libre: ya podés sembrar de nuevo"); };
-      } else if (left <= 0) {
+        d.innerHTML = `<div class="em">${ART(c.id, stageOf(1 - left / plotTot(i)), true, "dry")}</div><div class="nm">${c.name}</div><div class="plot-state">🥀 Seca · tocar para retirar</div>`;
+      } else if (ready) {
         d.classList.add("ready");
-        d.innerHTML = `<i class="spk s1">✦</i><i class="spk s2">✦</i><i class="spk s3">✦</i>${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, 3)}</div><div class="nm">${c.name}</div><div class="tm">¡Listo!</div><button class="btn gold">Cosechar +${num(pago(c, p))}</button>`;
-        d.querySelector("button").onclick = async () => {
-          const r = d.getBoundingClientRect();
-          if (await call("cosechar", { plot: i })) { fx(r, `+${num(pago(c, p))} 🌾${p.x ? " ✨" : ""}`); bump("harv"); if (p.x) toast("¡Cosecha doble! ✨"); }
-        };
-      } else if (plotSick(i, now)) {
+        d.innerHTML = `${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, 3, true, "wet")}</div><div class="nm">${c.name}</div><div class="tm">¡Lista!</div><div class="plot-state">🌾 ${num(pago(c, p))} · tocar para cosechar</div>`;
+      } else if (sick) {
         d.classList.add("sick");
-        d.innerHTML = `${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, stageOf(1 - left / plotTot(i)), true, "sick")}</div><div class="nm">${c.name}</div><div class="sk">🤒 Enferma: no crece</div><div class="tm">${fmt(left)}</div>
-          <div class="minis"><button class="mini cur">💊 Curar</button></div>`;
-        d.querySelector(".cur").onclick = () => curar({ plot: i });
+        d.innerHTML = `${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, stageOf(1 - left / plotTot(i)), true, "sick")}</div><div class="nm">${c.name}</div><div class="plot-state">🤒 Enferma · tocar para curar</div><div class="tm">${fmt(left)}</div>`;
       } else {
         d.classList.add("grow");
         d.dataset.i = i; d.dataset.total = plotTot(i); d.dataset.c = c.id;
         d.dataset.stage = stageOf(1 - left / plotTot(i));
         const agua0 = waterLeft(i, now);
-        d.innerHTML = `${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, +d.dataset.stage, true, agua0 > 0 ? "wet" : "dry")}</div><div class="nm">${c.name}</div><div class="tm"></div><div class="wt"></div><div class="bar"><i></i></div>
-          <div class="minis"><button class="mini w">💧 Regar</button><button class="mini v">📺 -${a.accelMin} min</button><button class="mini pay p">⚡ -${S.accel.hours} h · ${S.accel.stars} ⭐</button></div>`;
-        d.querySelector(".w").onclick = () => abrirRiego(i);
-        d.querySelector(".v").onclick = () => verAnuncio("acelerar", i);
-        d.querySelector(".p").onclick = () => acelerar(i);
-        if (!a.enabled && !a.monetag) d.querySelector(".v").style.display = "none";
+        d.innerHTML = `${p.x ? '<i class="x2">✨ x2</i>' : ""}<div class="em">${ART(c.id, +d.dataset.stage, true, agua0 > 0 ? "wet" : "dry")}</div><div class="nm">${c.name}</div><div class="tm">${fmt(left)}</div><div class="wt">${agua0 > 0 ? "💧 " + fmt(agua0) : "🥀 Sin agua"}</div><div class="bar"><i style="width:${Math.min(100, Math.max(0, (1 - left / plotTot(i)) * 100))}%"></i></div>`;
       }
     }
-    g.appendChild(d);
+    d.onclick = () => p ? abrirParcelaSheet(i) : abrirSelectorSemillas(i);
+    d.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); d.click(); } };
+    const moduleGrid = track.children[Math.floor(i / 5)]?.querySelector(".grid");
+    if (moduleGrid) placeProductivePlot(moduleGrid, d, i);
   });
+  [...track.children].forEach((slide, moduleIndex) => renderModuleDecorations(slide.querySelector(".grid"), moduleIndex));
+  updateFarmModuleCarousel(false);
 }
 
 /* ---- dibujo: tienda de semillas ---- */
@@ -1637,12 +1914,10 @@ function renderShop() {
 }
 /* ---- granjero premium ---- */
 const fmLeft = (nowMs) => Math.max(0, S.farmer.until - nowMs);
-$("bFarmer").onclick = () => { show("farmer"); window.scrollTo(0, 0); };
 $("fmBack").onclick = () => show("farm");
 $("fmTrial").onclick = () => call("granjero/prueba").then((ok) => ok && toast(`🧑‍🌾 ¡Granjero activo por ${S.farmer.trialDays} días!`));
 function renderFarmer() {
   const F = S.farmer, now = Date.now() + offset;
-  $("bFarmer").textContent = F.active ? `🧑‍🌾 Granjero activo · quedan ${fmt(fmLeft(now))}` : F.trialAvailable ? `🧑‍🌾 Granjero premium · ¡probalo gratis ${F.trialDays} días!` : "🧑‍🌾 Granjero premium · alquilar";
   $("fmTrial").hidden = !F.trialAvailable;
   $("fmTrial").textContent = `🎁 Probar gratis ${F.trialDays} días`;
   $("fmStatus").textContent = F.active ? `Activo · quedan ${fmt(fmLeft(now))}` : F.until ? "Vencido: ya no trabaja" : "Todavía no lo contrataste";
@@ -2093,16 +2368,33 @@ $("bAvisos").onclick = () => call("avisos", { on: !S.avisos }).then((ok) => ok &
 const rwTxt = (r) => [r.harv ? `${num(r.harv)} 🌾` : "", r.qty ? `${r.qty} ${EMOJI[r.crop]}` : "", r.aguas ? `${r.aguas} 💧` : "", r.remedios ? `${r.remedios} 💊` : "", r.parcelas ? `${r.parcelas} 🟫` : ""].filter(Boolean).join(" · ");
 const esc = (x) => String(x).replace(/[<>&"]/g, "");
 let tutShown = false, coopList = null;
+function renderDecorShop() {
+  const box = $("decorShop");
+  if (!box || !S.decor || !Array.isArray(S.decor.defs)) return;
+  const owned = Array.isArray(S.decor.owned) ? S.decor.owned : [];
+  const photoIds = new Set(["girasoles","margaritas","helechos","magnolias","orquideas","lavandas","petunias","buganvillas","begonias","gardenias","iris","rosas","tulipanes","peonias","hortensias","hibiscos","camelias","jazmines","geranios","zinnias","dalias","crisantemos","claveles","lirios","gladiolos","bocasdragon","dedaleras","delfinios","lupinos","equinaceas","rudbeckias","coreopsis","verbenas","salvias","romero","menta","hostas","gramineas","bambu","boj"]);
+  box.innerHTML = S.decor.defs.map((d) => {
+    const own = owned.includes(d.id);
+    const preview = photoIds.has(d.id) ? `<img class="decor-photo-thumb" src="/assets/decor/${d.id}.jpg" alt="${esc(d.name)}" loading="lazy">` : d.icon;
+    return `<div class="box thm decor-shop-item"><div style="width:46px;height:46px;display:grid;place-items:center;text-align:center;flex:none">${preview}</div><div style="flex:1;min-width:0"><b>${esc(d.name)}</b><br><small style="color:var(--muted)">⭐ ${d.stars}</small></div><button class="btn ${own ? "" : "gold"}" data-d="${d.id}" ${own ? "disabled" : ""}>${own ? "✔ Tuyo" : "Comprar"}</button></div>`;
+  }).join("");
+  box.querySelectorAll("button[data-d]").forEach((b) => b.onclick = async () => {
+    try { openInvoice((await api("adorno/comprar-stars", { id: b.dataset.d })).link); }
+    catch (e) { toast(e.message, true); }
+  });
+}
 function renderExtras() {
   const w = S.weather; document.body.dataset.wx = w.k;
-  $("wxBar").innerHTML = `<b>${w.icon}</b><span>${w.name}<small>${w.desc}</small></span><span class="nx">Cambia en ${fmt(w.until - (Date.now() + offset))}<br>Luego: ${w.next}</span>`;
-  $("decorRow").innerHTML = S.decor.owned.map((id) => { const d = S.decor.defs.find((x) => x.id === id); return d ? `<span title="${d.name}">${d.icon}</span>` : ""; }).join("");
+  $("wxBar").innerHTML = `<b>${w.icon}</b><span><strong>${w.name}</strong><small>${w.desc}</small></span><span class="nx">Cambia en ${fmt(w.until - (Date.now() + offset))}</span><span class="wx-open">Ver 48 h →</span>`;
+  $("weatherCurrentIcon").textContent = w.icon;
+  $("weatherCurrent").innerHTML = `<b>${w.name}</b>`;
+  $("weatherCurrentDesc").textContent = w.desc;
+  $("weatherChange").textContent = `Este clima cambia en ${fmt(w.until - (Date.now() + offset))}.`;
+  $("weatherForecast").innerHTML = (w.forecast || []).map((f,i) => `<div class="li"><span style="font-size:21px">${f.icon}</span><span style="flex:1"><b>${i===0?"Ahora":new Date(f.at).toLocaleString("es-AR",{weekday:"short",hour:"2-digit",minute:"2-digit"})}</b><small style="display:block;color:var(--muted)">${f.name} · ${f.desc}</small></span>${i===0?"<small>Actual</small>":""}</div>`).join("");
   const wl = S.welcome, wb = $("welBox"); wb.hidden = !wl.available;
   if (wl.available) wb.innerHTML = `<b>🎁 Pack de bienvenida</b><p>${rwTxt(wl.r)} · ¡una sola vez!</p><button class="btn" id="welBtn">Comprar por ⭐ ${wl.stars}</button>`;
   if (wl.available) $("welBtn").onclick = async () => { try { openInvoice((await api("bienvenida/comprar-stars", {})).link); } catch (e) { toast(e.message, true); } };
-  $("decorShop").innerHTML = S.decor.defs.map((d) => { const own = S.decor.owned.includes(d.id);
-    return `<div class="box thm"><div style="font-size:34px;width:46px;text-align:center">${d.icon}</div><div style="flex:1"><b>${d.name}</b><br><small style="color:var(--muted)">⭐ ${d.stars}</small></div><button class="btn ${own ? "" : "gold"}" data-d="${d.id}" ${own ? "disabled" : ""}>${own ? "✔ Tuyo" : "Comprar"}</button></div>`; }).join("");
-  $("decorShop").querySelectorAll("button[data-d]").forEach((b) => b.onclick = async () => { try { openInvoice((await api("adorno/comprar-stars", { id: b.dataset.d })).link); } catch (e) { toast(e.message, true); } });
+  renderDecorShop();
   // racha: hitos
   $("rcMs").innerHTML = `<div class="ms">${S.milestones.map((m) => `<button data-d="${m.d}" class="${m.claimed ? "done" : m.ok ? "ok" : ""}">${m.claimed ? "✅" : m.ok ? "🎁 Cobrar" : "🔒"} ${m.d} días<br>${rwTxt(m.r)}</button>`).join("")}</div>`;
   $("rcMs").querySelectorAll("button").forEach((b) => b.onclick = () => { const m = S.milestones.find((x) => x.d === +b.dataset.d); if (!m.ok || m.claimed) return toast(m.claimed ? "Ya lo cobraste" : `Necesitás ${m.d} días de racha`, true); call("racha/hito", { d: m.d }).then((ok) => ok && toast(`🔥 ¡Hito! + ${S.premio}`)); });
@@ -2218,7 +2510,7 @@ function tick() {
   $("seed").textContent = num(totalSeeds());
   if (view === "stake") tickStake(now);
   if (view === "ani") tickAni(now);
-  if (S.farmer.active) { const l = fmLeft(now); $("bFarmer").textContent = l > 0 ? `🧑‍🌾 Granjero activo · quedan ${fmt(l)}` : "🧑‍🌾 Granjero premium · alquilar"; if (view === "farmer") $("fmStatus").textContent = `Activo · quedan ${fmt(l)}`; }
+  if (S.farmer.active && view === "farmer") $("fmStatus").textContent = `Activo · quedan ${fmt(fmLeft(now))}`;
   if (S.events?.some((e) => e.status === "active")) renderEventos(now);
   if (view === "quest") { $("qEnds").textContent = `Se renuevan en ${fmt(S.daily.endsIn - (now - S.now))}`; if (R && qTab === "r") $("rInfo").textContent = $("rInfo").textContent.replace(/Cierra en [^.]*\./, `Cierra en ${fmt(R.weekEnds - now)}.`); }
   if (view === "farm") { const secas = sinAguaIdx(now); $("bWaterAll").hidden = !secas.length; $("bWaterAll").textContent = `💧 Regar las ${secas.length} parcela${secas.length === 1 ? "" : "s"} sin agua`; }
@@ -2232,7 +2524,7 @@ function tick() {
     // la planta crece por etapas
     const st = stageOf(1 - left / total);
     if (+d.dataset.stage !== st) { d.dataset.stage = st; d.querySelector(".em").innerHTML = ART(+d.dataset.c, st, true, agua > 0 ? "wet" : "dry"); }
-    const sv = d.querySelector("svg.art"); if (sv) { sv.classList.toggle("wet", agua > 0); sv.classList.toggle("dry", agua <= 0); }
+    d.querySelectorAll(".em svg.art").forEach(sv => { sv.classList.toggle("wet", agua > 0); sv.classList.toggle("dry", agua <= 0); });
   });
   if (terminado) render();
 }
@@ -2294,7 +2586,7 @@ $("mkPublish").onclick=()=>{
   marketAction("mercado/publicar",{itemType,itemId,qty,payType,payId,unitPrice},"Oferta publicada; el inventario quedó reservado.");
 };
 /* ---- pestañas ---- */
-const VIEWS = { farm: ["viewFarm", "tFarm"], mgr: ["viewMgr", "tMgr"], farmer: ["viewFarmer", "tFarm"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], market: ["viewMarket", "tMarket"], activity: ["viewActivity", "tActivity"] };
+const VIEWS = { farm: ["viewFarm", "tFarm"], weather: ["viewWeather", "tWeather"], level: ["viewLevel", "tLevel"], mgr: ["viewMgr", "tMgr"], farmer: ["viewFarmer", "tFarm"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], market: ["viewMarket", "tMarket"], activity: ["viewActivity", "tActivity"] };
 function show(v) {
   view = v;
   for (const [k, [m, t]] of Object.entries(VIEWS)) { $(m).hidden = k !== v; $(t).classList.toggle("on", k === v); }
@@ -2310,6 +2602,10 @@ function show(v) {
   if (v === "activity") loadActivity(true);
   if (v === "quest" && qTab === "r") loadRanking();
 }
+$("levelPanel").onclick = () => show("level");
+$("wxBar").onclick = () => show("weather");
+$("weatherBack").onclick = () => show("farm");
+$("levelBack").onclick = () => show("farm");
 $("bHelp").onclick = abrirAyuda;
 $("tFarm").onclick = () => show("farm");
 $("tMgr").onclick = () => show("mgr");
