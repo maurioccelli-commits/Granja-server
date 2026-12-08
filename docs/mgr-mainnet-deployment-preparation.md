@@ -1,6 +1,6 @@
 # MGR Mainnet deployment preparation
 
-Status: offline preparation only. No transaction has been signed or broadcast. No Mainnet contract has been deployed.
+Status: deploy-only offline preparation. No transaction has been signed or broadcast. No Mainnet contract has been deployed.
 
 ## Reviewed contract behavior
 
@@ -26,14 +26,11 @@ GitHub Actions workflow `MGR Mainnet offline preparation`, run #3, completed suc
 - Compiled wallet code hash: `ba2918c8947e9b25af9ac1b883357754173e5812f807a3d6e642a14709595395`.
 - Offline-derived candidate master address: `UQCUXalqACftfEjn4SFxFIKTezeYHJN6o_iqxJQuKU3K82IQ`.
 
-The Mainnet test decoded the prepared StateInit, independently re-derived its address, checked the Treasury authority, absent continuing admin, exact metadata cell, one-time genesis opcode and exact 1,000,000,000 MGR internal transfer. This address is a deterministic offline candidate for these exact source/artifact inputs, **not a deployed or on-chain verified contract address**. Any source, compiler, wrapper, metadata or StateInit change requires recalculation and a fresh review.
+The Mainnet test decoded the prepared StateInit, independently re-derived its address, checked the Treasury authority, absent continuing admin, exact metadata cell and deployment opcode. This address is a deterministic offline candidate for these exact source/artifact inputs, **not a deployed or on-chain verified contract address**. Any source, compiler, wrapper, metadata or StateInit change requires recalculation and a fresh review.
 
-## Mainnet preparation script
+## Current stage: deploy the master only
 
-`scripts/prepare-mgr-mainnet.js` builds a deterministic StateInit and two TonConnect request payloads from the compiled master and wallet artifacts:
-
-1. Deploy the master from the registered Treasury wallet.
-2. Only after independent verification of the deployed master address and state, send the one-time genesis message from Treasury.
+`scripts/prepare-mgr-mainnet.js` now generates exactly one TonConnect request: the master deployment. It does not generate or include a Genesis payload or request.
 
 The script is offline. It does not sign, transmit, query the chain, access a wallet, or require secrets. It uses TON Mainnet global_id `-239` and the Treasury address from the owner-supplied Mainnet registry.
 
@@ -50,20 +47,28 @@ Run the offline structural checks:
 node test-prepare-mgr-mainnet.mjs
 ```
 
-The generated attached native amounts (0.05 for deploy; 0.35 for genesis, including 0.25 reserved for the Treasury Jetton wallet deployment) are copied from the Testnet preparation flow. They are message values, not guaranteed network fees. Re-estimate on Mainnet immediately before any future signature.
+The generated deployment request attaches 0.05 native TON/GRAM as a message value copied from the Testnet preparation flow. It is **not a guaranteed network fee or a promise that this amount is sufficient**. Review the exact fee/total shown by Gram Wallet immediately before any future signature. Do not send a manual transfer to the candidate address: deployment requires the StateInit included in the TonConnect request.
+
+## After deployment: mandatory read-only verification
+
+Only after the owner separately approves and signs the deployment request:
+
+- Query the candidate master on Mainnet.
+- Verify active state, exact master code hash, parsed storage, zero supply, genesis flag false, Treasury authority, empty admin, Jetton Wallet code hash and approved metadata URI.
+- Independently cross-check account state/getters with another trusted Mainnet source or a locally verified lite-client query.
+- Confirm the Treasury Jetton Wallet address derived by the getter matches the independently derived address.
+
+An active master with all checks passing and zero supply is a successful deployment, **not authorization for Genesis**. Genesis preparation will be a separate later stage, created only after that live verification and a separate explicit owner decision. No Genesis request is currently produced by the repository script.
 
 ## Mainnet deployment gates
 
-Do not sign or broadcast either request until all of the following are independently checked:
+Do not sign or broadcast the deployment request until all of the following are independently checked:
 
 - The connected wallet is TON Mainnet and the full sender address equals the Treasury registry address.
 - The locally compiled master and wallet artifacts come from the reviewed source commit.
 - The generated master address is independently recomputed from StateInit and matches the prepared request.
 - The metadata URI resolves to the approved permanent JSON and its image points to the approved Arweave image.
-- The deployment request is reviewed separately from genesis; do not batch them into one approval.
-- After deployment, query the master on Mainnet and verify code/hash, active state, zero supply before genesis, expected metadata and expected wallet code.
-- Only then separately review and approve the one-time genesis request. After genesis, verify supply exactly 1,000,000,000 MGR, decimals 9, `mintable=false`, no admin, and Treasury Jetton wallet balance equal to the full supply.
-- Keep the five later allocation transfers separate, individually signed, verified and reconciled.
+- The wallet displays the intended destination, StateInit, attached amount and fee before signing.
 
 ## Explicit boundaries
 
