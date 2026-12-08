@@ -444,10 +444,9 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 .farm-scene:before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 15% 12%,#b9e88c55,transparent 35%),radial-gradient(ellipse at 90% 80%,#9bcf6b33,transparent 38%),repeating-linear-gradient(135deg,#ffffff08 0 2px,transparent 2px 17px)}
 .scene-sky{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 9px;padding:5px 7px;border-radius:11px;background:#102d1dcc;border:1px solid #ffffff24;font-size:11px;font-weight:800;letter-spacing:.3px;text-transform:uppercase}.scene-theme{color:#ffe89a}
 .decor-layer{position:absolute;z-index:1;inset:34px 8px auto;height:92px;pointer-events:none}.decor-layer:empty{display:none}.decor-layer .decor-item{position:absolute;display:grid;place-items:center;font-size:clamp(27px,9vw,42px);line-height:1;filter:drop-shadow(0 4px 3px #0008);transform-origin:50% 100%;animation:decorFloat 4.8s ease-in-out infinite}.decor-layer .decor-item:nth-child(2n){animation-delay:-1.6s}.decor-layer .decor-item:nth-child(3n){animation-delay:-2.8s}.decor-layer .decor-girasoles{left:2%;bottom:2px}.decor-layer .decor-farol{right:3%;top:3px}.decor-layer .decor-espantapajaros{left:42%;top:0}.decor-layer .decor-fuente{right:22%;bottom:0}.decor-layer .decor-cabana{left:12%;top:-4px}.decor-layer .decor-arcoiris{right:4%;top:-8px;font-size:44px}@keyframes decorFloat{0%,100%{translate:0 0}50%{translate:0 -4px}}
-.farm-scene .farm-modules-viewport{position:relative;z-index:1;margin-top:68px}.decor-layer:empty+.farm-modules-viewport{margin-top:0}.farm-scene .farm-module>.grid{box-sizing:border-box;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(6,93px);grid-auto-rows:93px;gap:10px 8px;align-content:start;align-items:stretch;width:100%;height:auto;min-height:0;padding:12px 8px;border-radius:18px;background-color:#587b40;background-image:radial-gradient(ellipse at 12% 18%,#a2b86a55 0 1px,transparent 4px),radial-gradient(ellipse at 34% 72%,#263f2855 0 2px,transparent 6px),radial-gradient(ellipse at 68% 28%,#b0bd7050 0 1px,transparent 5px),radial-gradient(ellipse at 88% 82%,#304b2d66 0 2px,transparent 6px),repeating-linear-gradient(112deg,transparent 0 7px,#b0c47722 8px,#263f2822 9px,transparent 11px),linear-gradient(145deg,#688b49,#496d38 48%,#5c8040);background-size:37px 31px,43px 39px,47px 35px,41px 43px,19px 23px,100% 100%;box-shadow:inset 0 2px 8px #1f351c66}
-.farm-scene .farm-module>.grid>.plot{box-sizing:border-box;height:196px;min-height:196px;max-height:196px;width:calc(100% - 6px);min-width:0;justify-self:center;align-self:stretch;overflow:visible;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:9px 6px}
-.farm-scene .farm-module>.grid>.plot .em{flex:0 0 96px;height:96px;min-height:96px;max-height:96px;display:flex;align-items:center;justify-content:center;overflow:visible}
-.farm-scene .farm-module>.grid>.plot .em svg{width:96px;height:96px;max-width:100%;max-height:96px;overflow:visible}
+.farm-scene .farm-modules-viewport{position:relative;z-index:1;margin-top:68px}.decor-layer:empty+.farm-modules-viewport{margin-top:0}.farm-scene .farm-module>.grid{box-sizing:border-box;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:auto;gap:9px;align-content:start;align-items:stretch;width:100%;height:auto;min-height:0;padding:0;border-radius:0;background:none;box-shadow:none}
+@media(min-width:420px){.farm-scene .farm-module>.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.farm-scene .farm-module>.grid>.plot{width:100%}
 .farm-scene .farm-module>.grid>.plot{box-shadow:inset 0 2px 5px #ffffff18,0 4px 8px #0004;border-color:#263b24}
 body[data-theme=pradera] .farm-scene{background:linear-gradient(145deg,#4b9144,#285c32 52%,#173b24)}
 body[data-theme=otono] .farm-scene{background:linear-gradient(145deg,#c87936,#8c4b25 48%,#542b1b);border-color:#f4b36b88}body[data-theme=otono] .farm-scene:before{background:radial-gradient(ellipse at 15% 10%,#ffe0a477,transparent 35%),repeating-linear-gradient(125deg,#ffd08a16 0 3px,transparent 3px 16px)}body[data-theme=otono] .farm-scene .plot{background:linear-gradient(#9a603b,#57331f);border-color:#d08b4f}
@@ -455,8 +454,9 @@ body[data-theme=atardecer] .farm-scene{background:linear-gradient(160deg,#f09a61
 body[data-theme=noche] .farm-scene{background:radial-gradient(2px 2px at 15% 20%,#fff 0 1px,transparent 2px),radial-gradient(2px 2px at 78% 33%,#fff 0 1px,transparent 2px),linear-gradient(155deg,#273b78,#101b42 55%,#080e24);border-color:#849bdf99}body[data-theme=noche] .farm-scene:before{background:radial-gradient(ellipse at 75% 0%,#aabfff55,transparent 38%),linear-gradient(180deg,#5367a522,transparent)}body[data-theme=noche] .farm-scene .plot{background:linear-gradient(#41466e,#202744);border-color:#6577b0}
 body[data-theme=nieve] .farm-scene{background:linear-gradient(155deg,#d6edf5,#91b7ca 48%,#547b91);border-color:#e7f8ff}body[data-theme=nieve] .farm-scene:before{background:radial-gradient(ellipse at 12% 12%,#fff 0 2px,transparent 3px),radial-gradient(ellipse at 85% 35%,#fff9 0 2px,transparent 3px),repeating-linear-gradient(135deg,#fff5 0 2px,transparent 2px 18px)}body[data-theme=nieve] .farm-scene .plot{background:linear-gradient(#9ebdca,#617f91);border-color:#e4f4f8;color:#102d3a}body[data-theme=nieve] .farm-scene .plot .tm{color:#f4fcff}body[data-theme=nieve] .farm-scene .scene-theme{color:#fff}
 body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{color:#fff0cf}body[data-theme=noche] .scene-theme{color:#dce5ff}
-.farm-scene .farm-module>.grid>.decor-grid-slot{height:93px;min-height:93px;max-height:93px}
-@media(max-width:390px){.farm-scene{padding:7px}.farm-scene .farm-module>.grid{gap:8px 5px;padding:10px 5px}.farm-scene .farm-module>.grid>.plot{width:100%;padding:8px 3px}.farm-scene .farm-module>.grid>.plot .mini{font-size:8px}.farm-scene .farm-module>.grid>.plot .mini.pay{font-size:7px}.decor-layer{height:76px}}
+.farm-scene .farm-module>.decor{position:relative;z-index:1;display:flex;flex-wrap:wrap;justify-content:center;gap:7px 12px;min-height:0;margin:11px -2px 1px;padding:8px 4px 2px;border-top:1px dashed #ffffff55}
+.farm-scene .farm-module>.decor .decor-grid-slot{flex:0 0 62px;width:62px;height:62px;min-height:62px;max-height:62px}
+@media(max-width:380px){.farm-scene{padding:7px}.farm-scene .farm-module>.grid{gap:7px}.farm-scene .farm-module>.grid>.plot{padding:8px 5px;min-height:142px}.decor-layer{height:76px}}
 
 
 .farm-module>.grid>.plot .nm,.farm-module>.grid>.plot .tm,.farm-module>.grid>.plot .wt{flex:0 0 auto;max-width:100%;line-height:1.1;font-size:11px}
@@ -1668,36 +1668,20 @@ function decorSideButton(slot) {
   b.onclick = e => { e.stopPropagation(); abrirDecorSlot(slot); };
   return b;
 }
-function placeProductivePlot(moduleGrid, plot, plotIndex) {
-  const local = plotIndex % 5;
-  if (local < 4) {
-    // Dos bandas: cada parcela grande ocupa la altura de dos mini parcelas.
-    plot.style.gridColumn = local % 2 === 0 ? "1 / span 2" : "4 / span 2";
-    plot.style.gridRow = local < 2 ? "1 / span 2" : "3 / span 2";
-  } else {
-    // Mantiene el mismo ancho que las parcelas superiores y queda centrada.
-    plot.style.gridColumn = "2 / span 2";
-    plot.style.gridRow = "5 / span 2";
-    plot.style.transform = "translateX(25%)";
-  }
+function placeProductivePlot(moduleGrid, plot) {
+  // La parcela ocupa una celda completa, igual que en Testnet.
   moduleGrid.appendChild(plot);
 }
-function renderModuleDecorations(moduleGrid, moduleIndex) {
+function renderModuleDecorations(moduleSlide, moduleIndex) {
   const base = moduleIndex * 10;
-  // Dos mini parcelas verticales entre cada pareja de parcelas grandes superiores.
-  const positions = [
-    {slot:base+0,col:3,row:1},{slot:base+1,col:3,row:2},
-    {slot:base+2,col:3,row:3},{slot:base+3,col:3,row:4},
-    // Dos mini parcelas apiladas a cada lado de la parcela inferior.
-    {slot:base+6,col:1,row:5},{slot:base+7,col:5,row:5},
-    {slot:base+8,col:1,row:6},{slot:base+9,col:5,row:6}
-  ];
-  for (const p of positions) {
-    const b = decorSideButton(p.slot);
-    b.style.gridColumn = String(p.col);
-    b.style.gridRow = String(p.row);
-    moduleGrid.appendChild(b);
+  // Se conservan los mismos espacios y acciones de decoración, debajo de las parcelas.
+  const row = document.createElement("div");
+  row.className = "decor";
+  row.setAttribute("aria-label", "Adornos y espacios decorativos");
+  for (const offset of [0, 1, 2, 3, 6, 7, 8, 9]) {
+    row.appendChild(decorSideButton(base + offset));
   }
+  moduleSlide.appendChild(row);
 }
 function abrirDecorSlot(slot) {
   const current = (S.decor?.placed || []).find(x => x.slot === slot);
@@ -1854,7 +1838,7 @@ function renderFarm() {
     const moduleGrid = track.children[Math.floor(i / 5)]?.querySelector(".grid");
     if (moduleGrid) placeProductivePlot(moduleGrid, d, i);
   }
-  [...track.children].forEach((slide, moduleIndex) => renderModuleDecorations(slide.querySelector(".grid"), moduleIndex));
+  [...track.children].forEach((slide, moduleIndex) => renderModuleDecorations(slide, moduleIndex));
   updateFarmModuleCarousel(false);
 }
 
