@@ -35,32 +35,21 @@ for (const slot of [-1, 50, 1.5]) {
 }
 assert.throws(() => game.colocarAdorno(player, "Prueba decoración", { slot: 0, did: "no-existe" }), /no tenés ese adorno/);
 
-// Contrato mínimo de la tienda botánica integrada en la interfaz productiva.
+// Contrato de interfaz: la tienda conserva el catálogo, pero la colocación se administra
+// en un panel independiente y no altera el paisaje de Testnet ni la geometría de parcelas.
 const html = fs.readFileSync("public/index.html", "utf8");
 assert.match(html, /id="decorShop"/);
 assert.ok(html.includes("function renderDecorShop("));
 assert.match(html, /decor-photo-thumb/);
 assert.ok(html.includes("renderDecorShop();"));
-
-// Contrato de la granja modular y el carrusel horizontal para decorar caminos.
-for (const token of [
-  'id="farmModulesViewport"',
-  'id="farmModulesTrack"',
-  'id="farmModulePrev"',
-  'id="farmModuleNext"',
-  "function updateFarmModuleCarousel(",
-  "function bindFarmModuleControls(",
-  "function decorPlantArt(",
-  "function decorSideButton(",
-  "function placeProductivePlot(",
-  "function renderModuleDecorations(",
-  "function abrirDecorSlot(",
-  "decor-choice-list",
-  'renderModuleDecorations(slide.querySelector(".grid"), moduleIndex)',
-  'placeProductivePlot(moduleGrid, d, i)'
-]) assert.ok(html.includes(token), "falta integración modular: " + token);
-assert.ok(html.includes("/assets/decor/"), "las mini parcelas deben usar fotos locales");
-assert.ok(html.includes('call("adorno/colocar"'), "el carrusel debe colocar adornos mediante la API");
-assert.ok(html.includes('call("adorno/retirar"'), "el carrusel debe retirar adornos mediante la API");
+assert.match(html, /id="decorManageOpen"/);
+assert.ok(html.includes("function renderDecorPlacementSummary("));
+assert.ok(html.includes("function openDecorManager("));
+assert.ok(html.includes("function openDecorSlot("));
+assert.ok(html.includes("Array.from({length:50}"));
+assert.ok(html.includes('call("adorno/colocar"'));
+assert.ok(html.includes('call("adorno/retirar"'));
+assert.ok(html.includes("landscapeDecorIds"), "solo los adornos ambientales compatibles pueden aparecer en el paisaje");
+assert.ok(html.includes('decorRow.innerHTML = (S.decor?.owned || []).filter'), "la colección completa no debe dibujarse sobre el paisaje");
 db.close();
 console.log("Decoración botánica: catálogo, 40 fotos, compra, colocación, reemplazo, retiro e interfaz: OK");
