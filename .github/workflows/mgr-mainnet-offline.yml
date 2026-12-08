@@ -1,6 +1,20 @@
 name: MGR Mainnet offline preparation
 
 on:
+  pull_request:
+    branches:
+      - mgr-testnet-integrated
+    paths:
+      - "contracts/mgr-jetton/**"
+      - "wrappers/MgrJetton*.compile.ts"
+      - "scripts/prepare-mgr-mainnet.js"
+      - "scripts/prepare-mgr-testnet.js"
+      - "test-prepare-mgr-mainnet.mjs"
+      - "mgr-mainnet-master-reader.js"
+      - "test-mgr-mainnet-master-reader.mjs"
+      - "test-prepare-mgr-testnet.mjs"
+      - "package.json"
+      - ".github/workflows/mgr-mainnet-offline.yml"
   push:
     branches:
       - mgr-testnet-integrated
