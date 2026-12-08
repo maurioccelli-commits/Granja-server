@@ -1748,7 +1748,7 @@ function abrirParcelaSheet(i) {
   else actions = `<button class="btn" id="plotWater">💧 Regar</button>
     <button class="btn" id="plotVideo">📺 Ver video · adelantar ${S.ads.accelMin || 30} minutos</button>
     <button class="btn gold" id="plotStars">⚡ Adelantar ${S.accel.hours} hora · ${S.accel.stars} ⭐ Stars</button>`;
-  d.innerHTML = `<div class="in"><h3>${EMOJI[c.id] || "🌱"} ${c.name} · Parcela ${i + 1}</h3><p>${summary}</p>${actions}<button class="btn ghost" id="sheetNo" style="margin-top:12px">Cerrar</button></div>`;
+  const testTools = `<div class="box" style="margin-top:12px;padding:10px;border:1px dashed var(--gold)"><b>🧪 Pruebas de crecimiento</b><p class="note" style="margin:4px 0 8px">Adelantá el reloj sin gastar Stars ni videos. Solo en esta parcela.</p><div class="opt"><button class="btn ghost" data-test-min="15">+15 min</button><button class="btn ghost" data-test-min="30">+30 min</button><button class="btn ghost" data-test-min="60">+1 h</button><button class="btn ghost" data-test-min="180">+3 h</button></div></div>`;\n  d.innerHTML = `<div class="in"><h3>${EMOJI[c.id] || "🌱"} ${c.name} · Parcela ${i + 1}</h3><p>${summary}</p>${actions}${testTools}<button class="btn ghost" id="sheetNo" style="margin-top:12px">Cerrar</button></div>`;
   d.onclick = e => { if (e.target === d) cerrarRiego(); };
   document.body.appendChild(d);
   $("sheetNo").onclick = cerrarRiego;
@@ -1762,6 +1762,15 @@ function abrirParcelaSheet(i) {
   bind("plotWater", () => abrirRiego(i));
   bind("plotVideo", () => { cerrarRiego(); verAnuncio("acelerar", i); });
   bind("plotStars", () => { cerrarRiego(); acelerar(i); });
+  d.querySelectorAll("[data-test-min]").forEach(b => b.onclick = async () => {
+    const minutes = Number(b.dataset.testMin);
+    try {
+      const state = await api("test/advance-time", { plot: i, minutes });
+      setState(state);
+      abrirParcelaSheet(i);
+      toast(`🧪 Tiempo de prueba adelantado ${minutes >= 60 ? (minutes / 60) + " h" : minutes + " min"}`);
+    } catch (e) { toast(e.message, true); }
+  });
 }
 
 function renderFarm() {
