@@ -302,7 +302,7 @@ try {
   const tonIcon = await fetch(base + "/mgr-icon.png");
   assert.equal(tonIcon.status, 200);
   assert.equal(tonIcon.headers.get("access-control-allow-origin"), "*");
-  assert.match(tonIcon.headers.get("content-type") || "", /image\\/png/);
+  assert.match(tonIcon.headers.get("content-type") || "", /image\/png/);
 
   // TON Proof: rechaza el registro antiguo sin firma y bloquea aprobaciones sin verificación.
   const userHeaders = { "x-init-data": firmar({ id: 99, first_name: "A" }), "content-type": "application/json" };
