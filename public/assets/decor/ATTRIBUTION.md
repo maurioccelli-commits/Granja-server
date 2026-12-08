@@ -259,3 +259,10 @@ Spanish (?)
 - Licencia: Public domain
 - Fuente: https://commons.wikimedia.org/wiki/File:Mexican_-_Crucifixion_and_Deposition_-_Walters_61120_-_Side_A.jpg
 - Copia local: public/assets/decor/boj.jpg
+
+## Gramíneas ornamentales
+- Archivo: File:Ornamental Grass (3052146417).jpg
+- Autor: Dinesh Valke from Thane, India
+- Licencia: CC BY-SA 2.0
+- Fuente: https://commons.wikimedia.org/wiki/File:Ornamental_Grass_(3052146417).jpg
+- Copia local: public/assets/decor/gramineas.jpg
