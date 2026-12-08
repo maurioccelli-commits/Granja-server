@@ -17,6 +17,7 @@ export async function readMGRMainnetMaster({
   address = MGR_MAINNET_MASTER_CANDIDATE,
   fetchImpl = globalThis.fetch,
   apiKey = "",
+  expectedCodeHash = MGR_MAINNET_MASTER_CODE_HASH,
 } = {}) {
   if (typeof fetchImpl !== "function") throw new Error("El servicio de consulta TON no está disponible");
   const normalized = Address.parse(address).toString({ bounceable: false, urlSafe: true });
@@ -80,7 +81,7 @@ export async function readMGRMainnetMaster({
   }
   const totalSupply = asBigInt(data.stack[0], "total_supply");
   const mintable = asBigInt(data.stack[1], "mintable");
-  const expectedCode = codeHash === MGR_MAINNET_MASTER_CODE_HASH;
+  const expectedCode = codeHash === expectedCodeHash;
   const supplyValid = totalSupply === 0n || totalSupply === MGR_MAINNET_SUPPLY_NANO;
   const mintabilityValid = mintable === 0n;
 
@@ -92,7 +93,7 @@ export async function readMGRMainnetMaster({
     state,
     deployed: true,
     codeHash,
-    expectedCodeHash: MGR_MAINNET_MASTER_CODE_HASH,
+    expectedCodeHash,
     codeMatches: expectedCode,
     totalSupplyNano: totalSupply.toString(),
     totalSupplyMGR: (Number(totalSupply) / 1e9).toString(),
