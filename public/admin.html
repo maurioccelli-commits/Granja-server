@@ -362,6 +362,7 @@ function initTonConnect(mode="testnet"){
   else if(valid)tonStatus("Tesorería y red verificadas. El despliegue todavía requiere tu confirmación en Gram Wallet.");
  },error=>{
   const detail=tonErrorDiagnostics(error);
+  tonRecordDiagnostic("on-status-change-error",{name:error?.name||null,message:error?.message||String(error||"unknown"),code:error?.code??error?.walletError?.code??null,responseId:error?.walletError?.responseId??null,traceId:error?.traceId??error?.walletError?.traceId??null});
   console.error("MGR TON Connect connection error",detail);
   if(tonConnectMode==="mainnet")mgrMainnetStatus("Error de conexión Mainnet: "+detail,true);
   else tonStatus("Error de conexión TON Connect: "+detail,true);
