@@ -487,6 +487,9 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 .farm-feature-cards .weather-card .nx{font-size:8px;line-height:1.1;margin-left:0;max-width:58px}
 .farm-feature-cards .weather-card .wx-open{position:absolute;right:7px;bottom:3px;font-size:7px;line-height:1}
 
+/* Reserva espacio real para la barra inferior de dos filas (11 pestañas). */
+body:not(.v-farm){padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+
 </style>
 </head>
 <body class="v-farm">
