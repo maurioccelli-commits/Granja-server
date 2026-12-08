@@ -270,8 +270,8 @@ async function grj(id,sg){const d=Math.abs(Number($("gd").value));if(!d)return a
  try{await api("granjero",{id,dias:sg*d});det(id)}catch(e){alert(e.message)}}
 async function grjQuitar(id){if(!confirm("¿Quitar el granjero ya? Deja de trabajar."))return;try{await api("granjero",{id,quitar:true});det(id)}catch(e){alert(e.message)}}
 async function susp(id,v){if(!confirm(v?"¿Suspender esta cuenta? No podrá jugar.":"¿Reactivar la cuenta?"))return;await api("suspender",{id,suspender:v});det(id);lista()}
-let tonUI=null,tonWallet=null,tonSending=false,tonDeployRequest=null,tonDiagnosticEvents=[];
-let tonMainnetUI=null,tonMainnetWallet=null,tonMainnetRequest=null,tonMainnetConnecting=false,tonMainnetSending=false;
+let tonUI=null,tonWallet=null,tonSending=false,tonDeployRequest=null,tonDiagnosticEvents=[],tonConnectMode="testnet";
+let tonMainnetWallet=null,tonMainnetRequest=null,tonMainnetConnecting=false,tonMainnetSending=false;
 const TON_TREASURY_RAW="0:923dbcd80e265df9e458f4f1c16c92413696cb662f1e8695a4c881c29fd9a87b";
 const TON_TREASURY_FRIENDLY="0QCSPbzYDiZd-eRY9PHBbJJBNpbLZi8ehpWkyIHCn9moe0wJ";
 function tonRawAddress(address){
@@ -312,36 +312,64 @@ function tonInstallDiagnostics(){
  }
  tonRecordDiagnostic("diagnostics-installed",{});
 }
-function conectarMGR(){initTonConnect();if(tonUI)tonUI.openModal().catch(e=>tonStatus("No se pudo abrir Gram Wallet: "+e.message,true))}
-function initTonConnect(){
- if(tonUI)return
- if(!window.TON_CONNECT_UI){tonStatus("No se pudo cargar TON Connect UI. Actualizá la página e intentá nuevamente.",true);return}
- try{
-  tonUI=new TON_CONNECT_UI.TonConnectUI({manifestUrl:"https://granja-mgr-testnet-production.up.railway.app/tonconnect-manifest.json",actionsConfiguration:{returnStrategy:"back"}});
-  tonUI.setConnectionNetwork("-3");
-  tonInstallDiagnostics();
-  tonUI.onStatusChange((wallet)=>{
-   tonWallet=wallet||null;
-   const account=tonWallet?.account;
-   const valid=!!account&&tonTreasuryMatches(account.address)&&String(account.chain)==="-3";
-   const label=$("ton-deploy-wallet"),button=$("ton-verify-button");
-   if(label)label.textContent=account?"Wallet conectada: "+account.address+" · Red "+account.chain+(valid?" · Tesorería verificada":" · No coincide con la tesorería Testnet"):"Conectá la wallet de tesorería en TON Testnet.";
-   if(button)button.disabled=!valid||tonSending;
-   if(!valid){tonDeployRequest=null;const sign=$("ton-sign-button");if(sign)sign.disabled=true;}
-   if(tonWallet?.device){
-    const d=tonWallet.device;
-    const info={appName:d.appName||null,appVersion:d.appVersion||null,platform:d.platform||null,maxProtocolVersion:d.maxProtocolVersion??null,features:d.features||[],network:account?.chain||null,treasuryMatch:!!account&&tonTreasuryMatches(account.address)};
-    console.info("MGR TON Connect wallet diagnostics",JSON.stringify(info));
-    const panel=$("ton-wallet-diagnostics");if(panel)panel.textContent=JSON.stringify(info,null,2);
-   }
-   if(!valid&&account)tonStatus("Firma bloqueada: se requiere la dirección exacta de tesorería y TON Testnet.",true);
-   else if(valid)tonStatus("Tesorería y red verificadas. El despliegue todavía requiere tu confirmación en Gram Wallet.");
-  },(error)=>{
-   const detail=tonErrorDiagnostics(error);
-   console.error("MGR TON Connect connection error",detail);
-   tonStatus("Error de conexión TON Connect: "+detail,true);
-  });
- }catch(e){tonStatus("No se pudo iniciar TON Connect: "+e.message,true)}
+async function conectarMGR(){
+ try{await prepararTonConnect("testnet");if(tonUI)await tonUI.openModal()}
+ catch(e){tonStatus("No se pudo abrir Gram Wallet Testnet: "+(e?.message||String(e)),true)}
+}
+function initTonConnect(mode="testnet"){
+ if(tonUI){tonConnectMode=mode;return}
+ if(!window.TON_CONNECT_UI){throw new Error("No se pudo cargar TON Connect UI. Actualizá la página e intentá nuevamente.")}
+ tonConnectMode=mode;
+ tonUI=new TON_CONNECT_UI.TonConnectUI({manifestUrl:"https://granja-mgr-testnet-production.up.railway.app/tonconnect-manifest.json",actionsConfiguration:{returnStrategy:"back"}});
+ tonUI.setConnectionNetwork(mode==="mainnet"?"-239":"-3");
+ tonInstallDiagnostics();
+ tonUI.onStatusChange(wallet=>{
+  const account=wallet?.account;
+  if(tonConnectMode==="mainnet"){
+   tonMainnetWallet=wallet||null;
+   const valid=!!account&&tonRawAddress(account.address)==="0:d14904e1f4e2f2d25b85699519e183960571efa25676355ad23b2386e64a4843"&&String(account.chain)==="-239";
+   const label=$("mgr-mainnet-wallet"),button=$("mgr-mainnet-verify"),deploy=$("mgr-mainnet-deploy");
+   if(label)label.textContent=account?"Wallet conectada: "+account.address+" · Red "+account.chain+(valid?" · Tesorería Mainnet verificada":" · No coincide con Tesorería Mainnet"):"Conectá la wallet MGR - TESORERÍA - MAINNET.";
+   if(button)button.disabled=!valid||tonMainnetConnecting||tonMainnetSending;
+   if(deploy)deploy.disabled=!valid||!tonMainnetRequest||tonMainnetSending;
+   if(!valid){tonMainnetRequest=null;const preview=$("mgr-mainnet-preview");if(preview)preview.textContent="Solicitud descartada: wallet o red incorrecta."}
+   if(valid)mgrMainnetStatus("Tesorería y red Mainnet verificadas. Aún no se solicitó firma ni se envió nada.");
+   else if(account)mgrMainnetStatus("Conexión bloqueada: se requiere la dirección exacta de Tesorería y la red Mainnet (-239).",true);
+   return;
+  }
+  tonWallet=wallet||null;
+  const valid=!!account&&tonTreasuryMatches(account.address)&&String(account.chain)==="-3";
+  const label=$("ton-deploy-wallet"),button=$("ton-verify-button");
+  if(label)label.textContent=account?"Wallet conectada: "+account.address+" · Red "+account.chain+(valid?" · Tesorería verificada":" · No coincide con la tesorería Testnet"):"Conectá la wallet de tesorería en TON Testnet.";
+  if(button)button.disabled=!valid||tonSending;
+  if(!valid){tonDeployRequest=null;const sign=$("ton-sign-button");if(sign)sign.disabled=true;}
+  if(wallet?.device){
+   const d=wallet.device;
+   const info={appName:d.appName||null,appVersion:d.appVersion||null,platform:d.platform||null,maxProtocolVersion:d.maxProtocolVersion??null,features:d.features||[],network:account?.chain||null,treasuryMatch:!!account&&tonTreasuryMatches(account.address)};
+   console.info("MGR TON Connect wallet diagnostics",JSON.stringify(info));
+   const panel=$("ton-wallet-diagnostics");if(panel)panel.textContent=JSON.stringify(info,null,2);
+  }
+  if(!valid&&account)tonStatus("Firma bloqueada: se requiere la dirección exacta de tesorería y TON Testnet.",true);
+  else if(valid)tonStatus("Tesorería y red verificadas. El despliegue todavía requiere tu confirmación en Gram Wallet.");
+ },error=>{
+  const detail=tonErrorDiagnostics(error);
+  console.error("MGR TON Connect connection error",detail);
+  if(tonConnectMode==="mainnet")mgrMainnetStatus("Error de conexión Mainnet: "+detail,true);
+  else tonStatus("Error de conexión TON Connect: "+detail,true);
+ });
+}
+async function prepararTonConnect(mode){
+ const target=mode==="mainnet"?"-239":"-3";
+ if(!tonUI){initTonConnect(mode);return}
+ const current=tonUI.wallet?.account?.chain;
+ if(tonUI.connected&&String(current)!==target){
+  const label=mode==="mainnet"?"Mainnet":"Testnet";
+  if(!confirm("La Dapp ya tiene una sesión TON Connect en otra red. Para continuar con "+label+" hay que desconectar esa sesión y volver a conectar. No se mueve ningún fondo. ¿Continuar?"))throw new Error("Cambio de red cancelado.");
+  await tonUI.disconnect();
+  tonWallet=null;tonMainnetWallet=null;tonDeployRequest=null;tonMainnetRequest=null;
+ }
+ tonConnectMode=mode;
+ if(!tonUI.connected)tonUI.setConnectionNetwork(target);
 }
 function tonErrorDiagnostics(e,attemptTraceId=null){
  const w=e?.walletError||e?.data?.walletError||e?.error||{};
@@ -408,26 +436,9 @@ async function firmarMGR(){
  finally{tonSending=false;if(button)button.disabled=!tonDeployRequest}
 }
 function mgrMainnetStatus(message,isBad=false){const el=$("mgr-mainnet-status");if(el){el.textContent=message;el.className=isBad?"bad":"mut"}}
-function conectarMGRMainnet(){initTonConnectMainnet();if(tonMainnetUI)tonMainnetUI.openModal().catch(e=>mgrMainnetStatus("No se pudo abrir Gram Wallet Mainnet: "+e.message,true))}
-function initTonConnectMainnet(){
- if(tonMainnetUI)return;
- if(!window.TON_CONNECT_UI){mgrMainnetStatus("No se pudo cargar TON Connect UI.",true);return}
- try{
-  tonMainnetUI=new TON_CONNECT_UI.TonConnectUI({manifestUrl:"https://granja-mgr-testnet-production.up.railway.app/tonconnect-manifest.json",actionsConfiguration:{returnStrategy:"back"}});
-  tonMainnetUI.setConnectionNetwork("-239");
-  tonMainnetUI.onStatusChange(wallet=>{
-   tonMainnetWallet=wallet||null;
-   const a=tonMainnetWallet?.account;
-   const valid=!!a&&tonRawAddress(a.address)==="0:d14904e1f4e2f2d25b85699519e183960571efa25676355ad23b2386e64a4843"&&String(a.chain)==="-239";
-   const label=$("mgr-mainnet-wallet"),button=$("mgr-mainnet-verify"),deploy=$("mgr-mainnet-deploy");
-   if(label)label.textContent=a?"Wallet conectada: "+a.address+" · Red "+a.chain+(valid?" · Tesorería Mainnet verificada":" · No coincide con Tesorería Mainnet"):"Conectá la wallet MGR - TESORERÍA - MAINNET.";
-   if(button)button.disabled=!valid||tonMainnetConnecting||tonMainnetSending;
-   if(deploy)deploy.disabled=!valid||!tonMainnetRequest||tonMainnetSending;
-   if(!valid){tonMainnetRequest=null;const preview=$("mgr-mainnet-preview");if(preview)preview.textContent="Solicitud descartada: wallet o red incorrecta."}
-   if(valid)mgrMainnetStatus("Tesorería y red Mainnet verificadas. Aún no se solicitó firma ni se envió nada.");
-   else if(a)mgrMainnetStatus("Conexión bloqueada: se requiere la dirección exacta de Tesorería y la red Mainnet (-239).",true);
-  },error=>mgrMainnetStatus("Error de conexión Mainnet: "+(error?.message||String(error)),true));
- }catch(e){mgrMainnetStatus("No se pudo iniciar TON Connect Mainnet: "+e.message,true)}
+async function conectarMGRMainnet(){
+ try{await prepararTonConnect("mainnet");if(tonUI)await tonUI.openModal()}
+ catch(e){mgrMainnetStatus("No se pudo abrir Gram Wallet Mainnet: "+(e?.message||String(e)),true)}
 }
 function validarSolicitudMGRMainnet(request){
  if(request.stage!=="deploy_master_only"||request.network!=="-239"||request.transaction?.network!=="-239"||
@@ -488,7 +499,7 @@ async function desplegarMasterMGRMainnet(){
   const tx=fresh.transaction,msg=tx.messages[0],traceId=crypto.randomUUID();
   console.info("MGR Mainnet deploy request",JSON.stringify({traceId,network:tx.network,from:tx.from,to:msg.address,amountNano:msg.amount,messageCount:tx.messages.length,validUntil:tx.validUntil}));
   mgrMainnetStatus("Solicitud validada. Gram Wallet se abrirá para que revises y decidas. El BOC no se considerará confirmación on-chain.");
-  const result=await tonMainnetUI.sendTransaction({validUntil:tx.validUntil,network:"-239",from:tx.from,messages:tx.messages},{traceId});
+  const result=await tonUI.sendTransaction({validUntil:tx.validUntil,network:"-239",from:tx.from,messages:tx.messages},{traceId});
   tonMainnetRequest=null;
   if(result?.boc){
    const chainButton=$("mgr-mainnet-chain-check");if(chainButton)chainButton.disabled=false;
@@ -624,7 +635,6 @@ async function mgr(){
  plegarSeccion($("p-mgr"),"Ensayo de migración nano-MGR","Herramientas técnicas · ensayo de migración");
  plegarSeccion($("p-mgr"),"Despliegue del contrato MGR · Testnet","Herramientas avanzadas · contrato TON Testnet");
  plegarSeccion($("p-mgr"),"Despliegue del contrato MGR · Mainnet (preparación)","Preparación avanzada · TON Mainnet (sin firma)");
- initTonConnect();
 }
 function mgrNanoDisplay(raw){
  const v=BigInt(String(raw)),neg=v<0n,abs=neg?-v:v,whole=abs/1000000000n,frac=String(abs%1000000000n).padStart(9,"0").replace(/0+$/,"");
