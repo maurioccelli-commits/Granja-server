@@ -526,6 +526,16 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
 
 /* El espacio inferior se controla desde body y --content-bottom-space. */
 
+/* Acabado de parcelas igual al Testnet desplegado: tierra lisa, sin surcos ni marco grueso.
+   Se excluyen las bloqueadas para conservar su tratamiento visual propio. */
+#viewFarm .farm-module>.grid .plot:not(.locked){
+  border-radius:16px!important;
+  padding:10px 8px!important;
+  background:linear-gradient(var(--soil),var(--soil2))!important;
+  border:2px solid #3b2823!important;
+  box-shadow:none!important;
+}
+
 </style>
 </head>
 <body class="v-farm">
