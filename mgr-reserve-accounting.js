@@ -8,6 +8,12 @@ export const MGR_RESERVE_CAPS = Object.freeze({
   promotions: 100_000_000_000_000_000n,
   creator: 50_000_000_000_000_000n,
 });
+export const MGR_ECOSYSTEM_BUDGET_CAPS = Object.freeze({
+  rewards: 595_000_000_000_000_000n,
+  liquidity: 170_000_000_000_000_000n,
+  growth: 85_000_000_000_000_000n,
+});
+const ECOSYSTEM_KIND_BUDGET = Object.freeze({ crop_conversion: "rewards", earned_reward: "rewards" });
 const ALLOWED = Object.freeze({
   ecosystem: new Set(["crop_conversion", "earned_reward"]),
   promotions: new Set(["promotion"]),
@@ -148,5 +154,33 @@ export function auditMgrReserves(db) {
   if (rows.length !== 3) problems.push("No están presentes las tres reservas MGR");
   const totalCaps = Object.values(MGR_RESERVE_CAPS).reduce((a, b) => a + b, 0n);
   if (totalCaps !== 1_000_000_000_000_000_000n) problems.push("Los límites no suman el suministro fijo");
-  return { ok: problems.length === 0, summary, problems };
+  let ecosystemBudgets = [];
+  try {
+    const stmt = db.prepare("SELECT budget,cap_nano,available_nano,spent_nano FROM mgr_ecosystem_budgets ORDER BY budget");
+    stmt.setReadBigInts(true);
+    const rows = stmt.all(), budgetTotals = new Map();
+    const budgetLedger = db.prepare("SELECT budget,amount_nano FROM mgr_ecosystem_budget_ledger ORDER BY id");
+    budgetLedger.setReadBigInts(true);
+    for (const row of budgetLedger.all()) budgetTotals.set(row.budget, (budgetTotals.get(row.budget) || 0n) + amountNano(row.amount_nano));
+    let childAvailable = 0n, childSpent = 0n, childCaps = 0n;
+    for (const row of rows) {
+      const cap = MGR_ECOSYSTEM_BUDGET_CAPS[row.budget];
+      if (cap === undefined || row.cap_nano !== cap || row.available_nano < 0n ||
+          row.spent_nano < 0n || row.available_nano + row.spent_nano !== row.cap_nano) {
+        problems.push("Subpresupuesto del ecosistema inválido: " + row.budget);
+      }
+      if ((budgetTotals.get(row.budget) || 0n) !== row.spent_nano) problems.push("Libro del subpresupuesto no concilia: " + row.budget);
+      childAvailable += row.available_nano; childSpent += row.spent_nano; childCaps += row.cap_nano;
+      ecosystemBudgets.push({ budget: row.budget, capNano: row.cap_nano.toString(),
+        availableNano: row.available_nano.toString(), spentNano: row.spent_nano.toString() });
+    }
+    const parent = summary.ecosystem;
+    if (rows.length !== 3 || childCaps !== MGR_RESERVE_CAPS.ecosystem ||
+        childAvailable.toString() !== parent?.availableNano || childSpent.toString() !== parent?.spentNano) {
+      problems.push("Los subpresupuestos no concilian con la reserva total del ecosistema");
+    }
+  } catch (error) {
+    problems.push("No se pudo auditar el desglose interno del ecosistema: " + error.message);
+  }
+  return { ok: problems.length === 0, summary, ecosystemBudgets, problems };
 }

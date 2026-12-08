@@ -20,7 +20,7 @@ import {
   adjustAllocatedMgrNano, addDailyConvertedMgrNano, appendMgrLedgerNano,
   getPlayerMgrNano, getAllocatedMgrNano, insertMgrWithdrawalNano, getWithdrawalMgrNano,
 } from "./mgr-accounting.js";
-import { ensureMgrReserveSchema, debitMgrReserveNano } from "./mgr-reserve-accounting.js";
+import { ensureMgrReserveSchema, debitMgrReserveNano, auditMgrReserves } from "./mgr-reserve-accounting.js";
 import { parseMgrUnits, formatMgrUnits } from "./mgr-amounts.js";
 import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEligibleSeedProvenance, assertSeedProvenance } from "./seed-provenance.js";
 
@@ -2869,7 +2869,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           } finally { backupOperationRunning = false; }
         }
         if (req.method === "GET" && url.pathname === "/admin/mgr/audit") {
-          try { return json(res, 200, auditMgrDatabase(db)); }
+          try { return json(res, 200, { ...auditMgrDatabase(db), reserveAudit: auditMgrReserves(db) }); }
           catch (e) { console.error("MGR audit:", e.message); return json(res, 500, { error: "No se pudo completar la auditoría de solo lectura" }); }
         }
         // Backfill único de la base activa Testnet. Requiere confirmación explícita,

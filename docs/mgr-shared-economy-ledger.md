@@ -46,3 +46,15 @@ These are ceilings, not balances to mint. The existing on-chain supply and treas
 ## Rollout boundary
 
 Implement and test this in mgr-testnet-integrated only. First add schema and pure accounting tests, then integrate crop conversion and admin grant workflows, then add a read-only audit/report. Do not deploy to Production, change the TON contract, transfer tokens, or expose live admin credit controls until Testnet tests and reconciliation are verified and the user explicitly approves promotion.
+
+## Distribución interna del presupuesto Ecosystem
+
+La reserva Ecosystem conserva un límite total fijo de 850.000.000 MGR. Dentro de ese mismo límite se registran tres subpresupuestos:
+
+- Recompensas y conversiones: 595.000.000 MGR (70%).
+- Liquidez: 170.000.000 MGR (20%).
+- Desarrollo y crecimiento: 85.000.000 MGR (10%).
+
+Estos importes no se suman nuevamente al suministro ni a las reservas 85/10/5. Las conversiones históricas y futuras se imputan al subpresupuesto de recompensas. El saldo de los tres subpresupuestos debe conciliar exactamente con el saldo disponible y gastado de Ecosystem. La reserva Creator y la reserva Promociones permanecen separadas.
+
+La asignación de 170 millones MGR para liquidez es una previsión contable, no un pool creado ni liquidez depositada. Para abrir un pool MGR/TON también se necesita TON real; no se presupone ni se contabiliza hasta que exista. No se realizan transferencias, swaps, depósitos ni bloqueos on-chain mediante este módulo.
