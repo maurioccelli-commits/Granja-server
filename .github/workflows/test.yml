@@ -52,3 +52,16 @@ jobs:
             build/MgrJettonWallet.compiled.json
           if-no-files-found: error
           retention-days: 7
+      - name: Validate offline MGR Mainnet deployment request
+        run: npm run test:prepare:mainnet
+      - name: Verify read-only Mainnet master reader
+        run: npm run test:mainnet:reader
+      - name: Generate unsigned deploy-only Mainnet request
+        run: node scripts/prepare-mgr-mainnet.js > build/mgr-mainnet-deploy-request.json
+      - name: Upload unsigned Mainnet deploy-only request
+        uses: actions/upload-artifact@v4
+        with:
+          name: mgr-mainnet-deploy-request-${{ github.sha }}
+          path: build/mgr-mainnet-deploy-request.json
+          if-no-files-found: error
+          retention-days: 3
