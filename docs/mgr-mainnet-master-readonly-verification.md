@@ -43,6 +43,8 @@ npm run test:mainnet:reader
 
 The test suite uses mocked responses only and makes no network requests.
 
+The Testnet admin panel exposes this reader through a secret-protected GET endpoint (`/admin/mgr/mainnet-master/read-only`). The endpoint is hard-gated to Railway service `Granja-MGR-Testnet`; it is not available from Production. The admin panel button only displays the read-only result and cannot sign or send transactions.
+
 ## Boundaries
 
 - Test branch only; no Production deployment.
