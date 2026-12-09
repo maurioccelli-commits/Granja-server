@@ -68,24 +68,7 @@ async function mgr(){
    <p class="mut"><b>Propietario de tesorería</b><br><code>${esc(readOnly.treasuryOwnerAddress)}</code></p>
    <p class="mut"><b>Jetton Wallet de tesorería</b><br><code>${esc(readOnly.treasuryJettonWalletAddress)}</code></p>
    <p class="mut"><b>Esquema contable verificado: v${esc(readOnly.accountingSchema)}</b> · Consulta interna del servidor, no verificación on-chain.</p>`;
-  const schemaVersion=Number(readOnly.accountingSchema);
-  const migrationButton=$("mgr-migrate-run");
-  const migrationMessage=$("mgr-migrate-msg");
-  if(Number.isFinite(schemaVersion)&&schemaVersion>=1){
-   migrationMessage.textContent="✅ Migración contable v0 → v1 aplicada. El servidor informa esquema v"+schemaVersion+". No es necesario repetirla.";
-   migrationButton.disabled=true;
-   migrationButton.textContent="Migración ya completada";
-  }else{
-   migrationMessage.textContent="Pendiente: el servidor informa esquema v"+(Number.isFinite(schemaVersion)?schemaVersion:"desconocido")+". La migración aún no figura aplicada.";
-  }
-  $("mgr-test-state").innerHTML=`<span>Red configurada</span><b>${esc(s.network)}</b>`;
-  if(!s.walletProofTestEnabled||s.transactionsEnabled){
-   $("mgr-test-msg").textContent="La prueba está cerrada: el servicio no cumple el modo Mainnet bloqueado.";
-   $("mgr-test-connect").disabled=true;
-  }else{
-   $("mgr-test-msg").textContent="Mainnet · TON Proof disponible · todas las operaciones MGR siguen bloqueadas.";
-    }
- }catch(e){$("mgr-test-msg").textContent=e.message;$("mgr-test-connect").disabled=true}
+ }catch(e){$("mgr-readonly").textContent="No se pudo consultar el estado: "+e.message}
 }
 async function auditarDistribucionMgr(){
  const btn=$("mgr-distribution-audit"),msg=$("mgr-distribution-msg"),report=$("mgr-distribution-report");
