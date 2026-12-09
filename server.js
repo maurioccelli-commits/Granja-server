@@ -3464,7 +3464,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
             masterAddress: CFG.mgrMasterAddress,
             treasuryOwnerAddress: CFG.mgrTreasuryOwnerAddress,
             treasuryJettonWalletAddress: CFG.mgrTreasuryJettonWalletAddress,
-            playersWithBalance: db.prepare("SELECT COUNT(*) AS n FROM players WHERE mgr_balance > 0").get().n,
+            playersWithBalance: db.prepare(nanoReady ? "SELECT COUNT(*) AS n FROM players WHERE mgr_balance_nano > 0" : "SELECT COUNT(*) AS n FROM players WHERE mgr_balance > 0").get().n,
             ledgerEntries: db.prepare("SELECT COUNT(*) AS n FROM mgr_ledger").get().n,
             pendingWithdrawals: db.prepare("SELECT COUNT(*) AS n FROM mgr_withdrawals WHERE status='pending'").get().n,
             accountingSchema: schemaVersion,
