@@ -35,22 +35,32 @@ Los mensajes `forward_fee` y el TON adjunto al mensaje Jetton no se suman de nue
 
 Los campos `forward_fee` de los mensajes y el TON adjunto al mensaje Jetton (`0.05` en la muestra recibida) no se agregan por separado al total de `total_fees`: son datos de mensaje y hacerlo podría duplicar cargos.
 
-## Lectura de la transferencia de prueba compartida
+## Discrepancia pendiente en la transferencia de prueba
 
-Para la transferencia de `0.02 MGR` del 9 de diciembre de 2026, el árbol de mensajes permitió identificar cinco transacciones de cuenta:
+Para la transferencia de `0.02 MGR` del 9 de diciembre de 2026, el hash raíz compartido es:
 
-| Etapa | Hash de transacción (hex) | Total Fee |
-|---|---|---:|
-| Wallet propietaria emisora | `a95c87b9d8e0cde35abbc19eadf866d7a3b00f71162ae30b8c2fde551267a383` | 0.000552032 |
-| Jetton Wallet de Tesorería | `1f7bc08c6990940631f3a71936765044374a8995b2227555dd3bc1f214ba6dfb` | 0.000836185 |
-| Jetton Wallet receptora | `d735ee8a8e65fea52cd7954a15bffad1555b57e2fbca1af7ec820f311dc873ea` | 0.000740682 |
-| `jetton_notify` a la cuenta propietaria receptora | `21d8cff004c59c94c40e4ad92ac1b93c31a3ca4cc750f0bf082ddc495f58ce7d` | 0.000012919 |
-| `excess` a Tesorería | `83dcd27f2090a4ae17583bca0e9596d4e2f3fc6974c38bcfbab3c513b1e85272` | 0.000051868 |
-| **Total observado** | | **0.002193686 GRAM** |
+```text
+c2e9646d0d07a7a5dc6c10ec1ed293930be852b1017134596a19ad977cbcb12c
+```
 
-Los tres primeros registros son las transacciones de la ruta principal; los dos últimos son las transacciones que procesan los mensajes derivados. El `jetton_notify` tuvo compute omitido por falta de gas, pero aun así cobró almacenamiento. El `excess` se procesó correctamente.
+Se identificaron cinco transacciones de cuenta. Sin embargo, el desglose observado en la billetera/explorador y el último resultado del auditor no coinciden:
 
-El total de los cinco `Total Fee` coincide con el total de la billetera: `0.002193686 GRAM`. Este es el costo observado de esa operación concreta, no una tarifa fija para todos los retiros.
+| Etapa | Billetera/explorador (nanoTON) | Último auditor (nanoTON) |
+|---|---:|---:|
+| Wallet propietaria emisora | 552032 | 631145 |
+| Jetton Wallet de Tesorería | 836185 | 1317079 |
+| Jetton Wallet receptora | 740682 | 740682 |
+| `jetton_notify` a la cuenta receptora | 12919 | 12919 |
+| `excess` a Tesorería | 51868 | 51868 |
+| **Total** | **2193686** | **2753693** |
+
+La diferencia total es `560007 nanoTON (0.000560007 TON)`. Las diferencias se concentran en las dos transacciones de Tesorería. Todavía no está determinado cuál de los valores reportados por las fuentes debe considerarse correcto.
+
+Por este motivo, el estado anterior `complete` solo significaba que se encontraron las cinco transacciones y sus campos de comisión; no demostraba que API v2 y API v3 coincidieran. No se debe usar ninguno de los dos totales como tarifa definitiva ni como importe para cobrar al jugador.
+
+La nueva conciliación de doble fuente debe consultar cada hash de transacción y su cuenta exacta en API v2 (`fee`) y API v3 (`total_fees`). Solo si coinciden los cinco pares se devolverá un total. Una discrepancia devuelve `mismatch` y `networkFeeNanoTon: null`; si falta una fuente, devuelve `incomplete`.
+
+Este costo corresponde únicamente a la transferencia de prueba observada; no constituye una tarifa fija para futuros retiros.
 
 ## Tablas y configuración
 
