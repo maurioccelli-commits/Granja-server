@@ -599,12 +599,6 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
   <p class="note">💧 El cultivo solo crece mientras la parcela tiene agua; sin agua se frena (no se pierde nada). Las parcelas nuevas vienen con un poco de agua. A veces, al sembrar, sale una ✨ cosecha doble.</p>
   <button class="btn ghost" id="bAvisos" style="margin-top:8px"></button>
   <p class="note" style="margin-top:6px">El bot te escribe por Telegram cuando un cultivo está listo o se termina el agua (no de 23 a 8 h). Para recibirlos tenés que haber iniciado el bot (/start).</p>
-  <section class="box" id="communityBox" style="margin-top:14px">
-    <h2 style="margin:0 0 6px">🌐 Comunidad de Mini Granja</h2>
-    <p class="note" style="margin:0 0 10px">Sumate para recibir códigos promocionales y conversar con otros granjeros.</p>
-    <button class="btn gold" id="communityCodes">🎟️ Canal de códigos</button>
-    <button class="btn ghost" id="communityChat" style="margin-top:8px">💬 Chat de la comunidad</button>
-  </section>
 <div class="brand-credit" aria-label="Desarrollado por Rikc &amp; Associates"><svg class="brand-inline-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Rikc &amp; Associates RA"><circle cx="80" cy="80" r="72" fill="#07172c" stroke="#164b83" stroke-width="3"/><path d="M22 95C42 18 124 17 144 68M12 104C55 145 124 125 148 57" fill="none" stroke="#087bff" stroke-width="6" stroke-linecap="round"/><path d="M35 48V112M35 49H78Q101 49 101 72Q101 94 78 94H35M77 94L108 119M88 119L116 42L145 119M98 91H134" fill="none" stroke="#AEBDCE" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="143" cy="57" r="6" fill="#69DCFF"/></svg><div><b>Desarrollado por Rikc &amp; Associates</b><small>DEVELOP • INNOVATE • PLAY</small></div></div>
 </main>
 
@@ -2832,13 +2826,6 @@ async function refrescar() { // actualización silenciosa (sin vibración ni avi
   try { setState(await api("estado", {})); } catch (e) {}
 }
 // Enlaces oficiales de la comunidad
-const abrirTelegramComunidad = (url) => {
-  if (tgw?.openTelegramLink) tgw.openTelegramLink(url);
-  else window.open(url, "_blank", "noopener,noreferrer");
-};
-$("communityCodes").onclick = () => abrirTelegramComunidad("https://t.me/minigranja_codigos");
-$("communityChat").onclick = () => abrirTelegramComunidad("https://t.me/minigranjachat");
-
 // Enlace del canal de códigos (?startapp=c_CODIGO): abre directo en Misiones, en la caja de canje, con el código ya escrito
 refrescar().then(() => {
   const sp = String(tgw?.initDataUnsafe?.start_param || "");
