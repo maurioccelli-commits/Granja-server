@@ -1471,7 +1471,18 @@ main:not([hidden]) .note:empty{display:none}
     <h2>Solicitar retiro</h2>
     <input id="mgrWithdrawAmount" type="number" inputmode="decimal" min="0.000000001" step="0.000000001" placeholder="Cantidad de MGR">
     <button class="mgrbtn" id="mgrWithdraw">Solicitar retiro manual</button>
-    <p class="note">Los retiros no son automáticos. La tesorería revisa la solicitud y registra el hash de la transferencia en Testnet.</p>
+    <p class="note">Antes de procesar el retiro, tendrás que pagar en TON el costo estimado de red. El saldo MGR no se descuenta hasta que el depósito esté confirmado en Testnet.</p>
+  </div>
+  <div class="mgrbox" id="mgrFeePayment" hidden>
+    <h2>Pago de comisión TON</h2>
+    <p class="note" id="mgrFeeAmount"></p>
+    <label>Enviar TON a Tesorería Testnet</label>
+    <input id="mgrFeeTreasury" readonly aria-label="Dirección de Tesorería">
+    <label>Referencia obligatoria del pago</label>
+    <input id="mgrFeeReference" readonly aria-label="Referencia del depósito">
+    <p class="note">Copiá la dirección y la referencia en tu wallet. En el comentario/memo escribí la referencia exactamente como aparece. No envíes fondos a otra dirección ni desde Mainnet.</p>
+    <button class="mgrbtn" id="mgrVerifyFee">Ya envié el TON · verificar depósito</button>
+    <p class="note" id="mgrFeeExpiry"></p>
   </div>
 
   <h2>Solicitudes recientes</h2>
@@ -1895,7 +1906,7 @@ function avisoVideo(tipo, empezo) {
 
 /* ---- Mini Token: wallet, conversión y retiros ---- */
 const KIND = { convert: "Conversión", withdrawal_request: "Retiro solicitado", withdrawal_paid: "Retiro pagado", withdrawal_refund: "Retiro devuelto" };
-const STATUS = { pending: "pendiente", paid: "pagado", rejected: "rechazado" };
+const STATUS = { awaiting_fee: "esperando pago TON", pending: "pendiente de revisión", paid: "pagado", rejected: "rechazado" };
 async function loadMgr() {
   try { M = await api("ton/status", {}); renderMgr(); } catch (e) { toast(e.message, true); }
 }
@@ -1918,7 +1929,15 @@ function renderMgr() {
     : chain?.status === "unavailable"
       ? "No se pudo consultar el saldo en este momento. El saldo interno no se ve afectado."
       : "Conectá y verificá una wallet de TON Testnet para consultar el saldo real.";
-  $("mgrWithdraw").disabled = !w || w.status !== "approved" || w.proof_verified !== 1;
+  $("mgrWithdraw").disabled = !M.withdrawalsEnabled || !w || w.status !== "approved" || w.proof_verified !== 1;
+  const fee = M.feePayment;
+  $("mgrFeePayment").hidden = !fee;
+  if (fee) {
+    $("mgrFeeAmount").textContent = "Costo estimado: " + (fee.estimated_ton || fee.estimatedTon || "—") + " TON. Tu crédito acumulado: " + (M.feeCreditTon || "0.000000000") + " TON.";
+    $("mgrFeeTreasury").value = fee.treasury_address || fee.treasuryAddress || "";
+    $("mgrFeeReference").value = fee.payment_ref || fee.paymentRef || "";
+    $("mgrFeeExpiry").textContent = "Vence: " + new Date(fee.expires).toLocaleString("es-AR") + ". Si no se confirma dentro del plazo, no se descontarán tus MGR.";
+  }
   const sel$ = $("mgrCrop"), keep = sel$.value;
   sel$.innerHTML = S.crops.map((c) => `<option value="${c.id}">${EMOJI[c.id]} ${c.name} · tenés ${num(M.seeds[c.id])} · compra 🌾${num(c.price)} / cosecha 🌾${num(c.reward)}</option>`).join("");
   if (keep) sel$.value = keep;
@@ -2003,8 +2022,29 @@ $("mgrConvert").onclick = async () => {
 $("mgrWithdraw").onclick = async () => {
   const amount = $("mgrWithdrawAmount").value.trim();
   if (!amount || !(Number(amount) > 0)) return toast("Ingresá una cantidad de MGR", true);
-  try { M = await api("ton/retirar", { amount }); $("mgrWithdrawAmount").value = ""; renderMgr(); toast("Solicitud guardada para revisión manual"); }
-  catch (e) { toast(e.message, true); }
+  try {
+    M = await api("ton/retirar", { amount });
+    $("mgrWithdrawAmount").value = "";
+    renderMgr();
+    toast("Solicitud creada. Pagá la comisión TON indicada para continuar.");
+  } catch (e) { toast(e.message, true); }
+};
+$("mgrVerifyFee").onclick = async () => {
+  const fee = M?.feePayment;
+  const withdrawalId = fee?.withdrawal_id || fee?.withdrawalId;
+  if (!withdrawalId) return toast("No hay un pago TON pendiente de verificar.", true);
+  $("mgrVerifyFee").disabled = true;
+  try {
+    const result = await api("ton/fee/verify", { withdrawalId });
+    if (result?.ok === false) {
+      toast(result.message || "Todavía no se confirmó el depósito.", true);
+      return;
+    }
+    M = result;
+    renderMgr();
+    toast("Depósito TON confirmado. Tu retiro MGR pasó a revisión manual.");
+  } catch (e) { toast(e.message, true); }
+  finally { $("mgrVerifyFee").disabled = false; }
 };
 
 /* ---- cálculos (la tasa de cada planta la manda el servidor) ---- */
