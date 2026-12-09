@@ -27,6 +27,7 @@ try {
   const addChannel = await fetch(base + "/admin/community/channel", { method: "POST", headers: adminHeaders, body: JSON.stringify({ id: "canal_oficial", title: "Canal oficial", url: "https://t.me/mini_granja", chatId: "@mini_granja" }) });
   assert.equal(addChannel.status, 200);
   const beforeSeeds = game.estado(501).seeds[0];
+  const beforeSeedProv = JSON.parse(db.prepare("SELECT extra FROM players WHERE id=501").get().extra).seedProv[0];
 
   let status = await fetch(base + "/api/community/estado", { headers: playerHeaders });
   assert.equal(status.status, 200);
@@ -36,7 +37,7 @@ try {
   assert.equal(claim.status, 200);
   assert.equal(game.estado(501).seeds[0], beforeSeeds + 1, "membership confirmation gives exactly one carrot seed");
   const seedExtra = JSON.parse(db.prepare("SELECT extra FROM players WHERE id=501").get().extra);
-  assert.equal(seedExtra.seedProv[0].eligible, 0, "community seed must not increase MGR-eligible provenance");
+  assert.equal(seedExtra.seedProv[0].eligible, beforeSeedProv.eligible, "community seed must not increase MGR-eligible provenance");
   assert.equal(seedExtra.seedProv[0].excluded, beforeSeeds + 1, "official free channel seed is excluded from MGR conversion");
 
   claim = await fetch(base + "/api/community/reclamar-canal", { method: "POST", headers: playerHeaders, body: JSON.stringify({ channelId: "canal_oficial" }) });
