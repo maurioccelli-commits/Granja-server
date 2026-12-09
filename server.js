@@ -56,12 +56,17 @@ export const CFG = {
   accelStars: Number(ENV.ACCEL_STARS || 10),
   // Staking: cada cuántas horas se puede retirar o cobrar (0 = sin límite)
   stakeCooldownH: ENV.STAKE_COOLDOWN_HOURS !== undefined && ENV.STAKE_COOLDOWN_HOURS !== "" ? Number(ENV.STAKE_COOLDOWN_HOURS) : 6,
-  // Mini Token (MGR) — Testnet; las transferencias se procesan manualmente
+  // Mini Token (MGR) — Producción Mainnet. Bloqueo total hasta finalizar pruebas separadas.
   mgrMaxSupply: 1_000_000_000,
-  mgrValuePerToken: Number(ENV.MGR_VALUE_PER_TOKEN || 120000), // 🌾 de valor en semillas que equivalen a 1 MGR
-  mgrMinConvert: Number(ENV.MGR_MIN_CONVERT || 1),             // mínimo de MGR por conversión
+  mgrDecimals: 9,
+  mgrValuePerToken: Number(ENV.MGR_VALUE_PER_TOKEN || 120000),
+  mgrMinConvert: Number(ENV.MGR_MIN_CONVERT || 1),
   mgrAdminSecret: ENV.MGR_ADMIN_SECRET || "",
-  tonNetwork: "testnet",
+  mgrTransactionsEnabled: false, // Bloqueo fijo en código: no habilitar desde variables de entorno.
+  mgrMasterAddress: "0:945da96a0027ed7c48e7e121711482937b37981c937aa3f8aac4942e294dcaf3",
+  mgrTreasuryOwnerAddress: "0:d14904e1f4e2f2d25b85699519e183960571efa25676355ad23b2386e64a4843",
+  mgrTreasuryJettonWalletAddress: "0:1da9d2c431a7007171b3c8f1a9d2287c1387b557e5fbc712a9a105f4f7400da9",
+  tonNetwork: "mainnet",
 };
 
 // ---- Reglas del juego (el servidor manda, el cliente solo muestra) ----
@@ -218,7 +223,7 @@ export const ANIMALS = [
 const MAX_FEED_H = 24;
 // Niveles (rareza) de cada animal, solo en los que tienen lv:true. Cada nivel: +10 % de producción y de comida de ESE animal.
 // Se sube de a un nivel pagando 🌾: precio/8 × nivel que se alcanza (gallina: 75, 150, 225, 300).
-// ---- Mini Token MGR: visible pero DESHABILITADO. Poné activo: true cuando quieras habilitar wallet, conversión y retiros ----
+// ---- MGR Mainnet: visible, pero toda operación permanece bloqueada hasta autorización posterior ----
 export const MGR = { activo: false };
 // ---- Mercado entre jugadores: visible pero DESHABILITADO. Poné activo: true cuando quieras abrirlo ----
 export const MERCADO = { activo: true };
@@ -2965,13 +2970,16 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (r === "mercado/cancelar") return json(res,200,game.mercadoCancelar(id,name,body));
         if (r === "mercado/calificar") return json(res,200,game.mercadoCalificar(id,body));
         if (r === "ton/status") { game.estado(id, name); return json(res, 200, mgrSummary(db, id)); }
-        if (r.startsWith("ton/") && r !== "ton/status" && !MGR.activo) throw badReq("El Mini Token MGR todavía no está disponible");
+        if (r.startsWith("ton/") && r !== "ton/status" && (!MGR.activo || !CFG.mgrTransactionsEnabled)) {
+          throw badReq("MGR está configurado en Mainnet, pero las operaciones permanecen bloqueadas durante las pruebas.");
+        }
         if (r === "ton/proof-payload") {
           return json(res, 200, issueTonProofChallenge(db, id));
         }
         if (r === "ton/wallet") {
           if (!validTonAddress(body.address)) throw badReq("Dirección TON inválida");
-          if (String(body.chain) !== "-3") throw badReq("Solo se aceptan wallets de TON Testnet");
+          const expectedChain = CFG.tonNetwork === "mainnet" ? "-239" : "-3";
+          if (String(body.chain) !== expectedChain) throw badReq(CFG.tonNetwork === "mainnet" ? "Solo se aceptan wallets de TON Mainnet" : "Solo se aceptan wallets de TON Testnet");
           let expectedDomain;
           try {
             const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "public", "tonconnect-manifest.json"), "utf8"));
@@ -2981,11 +2989,11 @@ export function createServer(db = openDb(), game = createGame(db)) {
           const proofResult = await verifyAndConsumeTonWalletProof({
             db, playerId: id, address: body.address, chain: String(body.chain),
             publicKey: body.public_key, proof: body.proof, stateInit: body.state_init,
-            expectedDomain,
+            expectedDomain, expectedNetwork: expectedChain,
           });
           if (!proofResult.ok) {
             const messages = {
-              wrong_network: "Solo se aceptan wallets de TON Testnet",
+              wrong_network: CFG.tonNetwork === "mainnet" ? "Solo se aceptan wallets de TON Mainnet" : "Solo se aceptan wallets de TON Testnet",
               missing_proof: "La wallet no entregó una prueba TON Proof válida",
               domain_not_configured: "El dominio de TON Proof no está configurado",
               challenge_invalid_or_expired: "La solicitud de verificación venció. Volvé a conectar la wallet",
@@ -2995,8 +3003,8 @@ export function createServer(db = openDb(), game = createGame(db)) {
             throw badReq(messages[proofResult.status] || "No se pudo verificar la wallet");
           }
           game.estado(id, name);
-          db.prepare(`INSERT INTO mgr_wallets(player_id,address,network,status,updated) VALUES(?,?,'testnet','pending',?)
-            ON CONFLICT(player_id) DO UPDATE SET address=excluded.address,network='testnet',status='pending',updated=excluded.updated`).run(id, body.address, Date.now());
+          db.prepare(`INSERT INTO mgr_wallets(player_id,address,network,status,updated) VALUES(?,?,?,'pending',?)
+            ON CONFLICT(player_id) DO UPDATE SET address=excluded.address,network=excluded.network,status='pending',updated=excluded.updated`).run(id, body.address, CFG.tonNetwork, Date.now());
           return json(res, 200, mgrSummary(db, id));
         }
         if (r === "ton/convertir") { game.convertirMgr(id, name, body); return json(res, 200, mgrSummary(db, id)); }
@@ -3211,6 +3219,10 @@ export function createServer(db = openDb(), game = createGame(db)) {
       if (url.pathname.startsWith("/admin/")) {
         const a = Buffer.from(String(req.headers["x-mgr-admin-secret"] || "")), b = Buffer.from(CFG.mgrAdminSecret);
         if (!CFG.mgrAdminSecret || a.length !== b.length || !crypto.timingSafeEqual(a, b)) return json(res, 401, { error: "No autorizado" });
+        if (!CFG.mgrTransactionsEnabled && req.method === "POST" &&
+            (url.pathname.startsWith("/admin/mgr/") || url.pathname.startsWith("/admin/mgr-wallet/"))) {
+          return json(res, 423, { error: "Operaciones MGR bloqueadas en Mainnet durante la etapa de pruebas." });
+        }
         const pid = () => { const n = Number(url.searchParams.get("id")); if (!Number.isSafeInteger(n) || n <= 0) throw badReq("Id inválido"); return n; };
 
         // Backups SQLite incrementales y almacenamiento externo Cloudflare R2.

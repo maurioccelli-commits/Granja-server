@@ -55,6 +55,16 @@ try {
   });
   assert.equal(wrongNetwork.status, "wrong_network");
 
+  const mainnetChallenge = issueTonProofChallenge(db, playerId, now);
+  const mainnet = await verifyAndConsumeTonWalletProof({
+    db, playerId, address, chain: "-239", publicKey: "ab".repeat(32),
+    proof: { ...proof, payload: mainnetChallenge.payload }, stateInit,
+    expectedDomain: "granja.example", expectedNetwork: "-239", now,
+    verify: async (input) => input.network === "-239",
+  });
+  assert.equal(mainnet.ok, true);
+  assert.equal(mainnet.network, "mainnet");
+
   const wrongPayloadChallenge = issueTonProofChallenge(db, playerId, now);
   const wrongPayload = await verifyAndConsumeTonWalletProof({
     db, playerId, address, chain: "-3",
@@ -79,4 +89,4 @@ try {
 } finally {
   db.close();
 }
-console.log("TON Proof wallet linking: challenge binding, expiry, Testnet-only, signature rejection and replay protection: OK");
+console.log("TON Proof wallet linking: challenge binding, expiry, Testnet/Mainnet selection, signature rejection and replay protection: OK");

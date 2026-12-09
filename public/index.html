@@ -1287,7 +1287,7 @@ function mgrPreview() {
 function renderMgr() {
   if (!M) return;
   $("viewMgr").classList.toggle("mgrdis", !M.activo);
-  if (!$("mgrSoon")) $("viewMgr").insertAdjacentHTML("afterbegin", '<div class="soon" id="mgrSoon">🔒 Próximamente · el Mini Token MGR todavía no está disponible. Podés ver cómo va a funcionar.</div>');
+  if (!$("mgrSoon")) $("viewMgr").insertAdjacentHTML("afterbegin", '<div class="soon" id="mgrSoon">🔒 MGR está configurado para TON Mainnet. Conversiones, retiros y conexiones permanecen bloqueados mientras realizamos las pruebas por separado.</div>');
   $("mgrSoon").hidden = !!M.activo;
   const cv = M.conversion;
   $("mgrBalance").textContent = num(M.mgrBalance, 9);
@@ -1309,10 +1309,10 @@ async function initTonConnect() {
   if (!tonConnectUI) {
     tonConnectUI = new TON_CONNECT_UI.TonConnectUI({ manifestUrl: location.origin + "/tonconnect-manifest.json" });
     tonConnectUI.uiOptions = { language: "es", theme: "DARK" };
-    tonConnectUI.setConnectionNetwork("-3");
+    tonConnectUI.setConnectionNetwork("-239");
     tonConnectUI.onStatusChange(async (wallet) => {
       if (!wallet?.account?.address) return;
-      if (String(wallet.account.chain) !== "-3") return toast("Conectá una wallet configurada en TON Testnet", true);
+      if (String(wallet.account.chain) !== "-239") return toast("Conectá una wallet configurada en TON Mainnet", true);
       const item = wallet.connectItems?.tonProof;
       if (!item || !("proof" in item)) {
         toast("Esta wallet no entregó TON Proof. Probá con una wallet compatible.", true);
