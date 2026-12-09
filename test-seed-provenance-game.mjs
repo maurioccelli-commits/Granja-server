@@ -95,6 +95,16 @@ try {
   game.canjear(7112, "Código manual", { code: manualCode });
   assert.throws(() => convert(7112, 1), /gratuitas elegibles/i);
 
+  // Admin-created event gifts must remain excluded from MGR conversion.
+  game.estado(7116, "Regalo de evento");
+  convert(7116, RULES.startSeeds);
+  const eventGift = game.adminEventoCrear({
+    type: "regalo", title: "Regalo administrativo", durationH: 24,
+    params: { crop: 0, qty: 2, harv: 0 }, iniciar: true,
+  });
+  game.eventoReclamar(7116, "Regalo de evento", { id: eventGift });
+  assert.throws(() => convert(7116, 1), /gratuitas elegibles/i);
+
   // Only the internal automatic-code generator can mark a code reward eligible.
   now += 7 * 60 * 60 * 1000; // the manually named "auto" code must not block the real generator cooldown
   const autoGame = createGame(db, () => now, () => 0.4); // AUTOCODE reward index 2 contains 3 free seeds
