@@ -2646,12 +2646,12 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           if (amountText.length > 17 || !/^\d+(?:\.\d{1,9})?$/.test(amountText)) throw badReq("Ingresá una cantidad válida (hasta 9 decimales)");
           const [whole, fraction = ""] = amountText.split(".");
           const units = BigInt(whole + fraction.padEnd(9, "0"));
+          if (units <= 0n || units > BigInt("9223372036854775807")) throw badReq("La cantidad de retiro está fuera del rango permitido");
           if (!CFG.mgrWithdrawalsEnabled) return json(res, 503, { error: "Los retiros MGR permanecen deshabilitados mientras se completa la prueba de comisiones TON en Testnet." });
           if (CFG.tonNetwork !== "testnet") throw badReq("El pago de comisiones solo está habilitado para TON Testnet");
           if (!/^\d+$/.test(String(CFG.mgrWithdrawalTonFeeNano || "")) || BigInt(CFG.mgrWithdrawalTonFeeNano) <= 0n || BigInt(CFG.mgrWithdrawalTonFeeNano) > BigInt("9223372036854775807")) {
             return json(res, 503, { error: "La estimación de comisión TON todavía no está configurada; no se creó el retiro ni se descontó MGR." });
           }
-          if (units <= 0n || units > BigInt("9223372036854775807")) throw badReq("La cantidad de retiro está fuera del rango permitido");
           if (Number(db.prepare("PRAGMA user_version").get().user_version) !== 1) throw badReq("Los retiros con comisión TON requieren el esquema contable MGR v1");
           requireMgrNanoSchema(db);
           const wallet = db.prepare("SELECT address,status,proof_verified FROM mgr_wallets WHERE player_id=?").get(id);
