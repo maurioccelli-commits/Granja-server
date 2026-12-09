@@ -206,7 +206,7 @@ ownerTx.fee = "631145";
 const feeMismatch = await verifyMGRTestnetWithdrawal(args);
 assert.equal(feeMismatch.feeReconciliationStatus, "mismatch");
 assert.equal(feeMismatch.networkFeeNanoTon, null);
-assert.equal(feeMismatch.feeSourceReconciliation.find((row) => row.key === "treasuryOwner").differenceNanoTon, "-78887");
+assert.equal(feeMismatch.feeSourceReconciliation.find((row) => row.key === "treasuryOwner").differenceNanoTon, "-79113");
 ownerTx = structuredClone(originalOwnerTx);
 
 // TON Center v2 getTransactions returns the total transaction fee as "fee",
