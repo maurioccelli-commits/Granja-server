@@ -3635,6 +3635,22 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             const observedTransfer = db.prepare("SELECT id,status FROM mgr_ton_fee_adjustments WHERE withdrawal_id=? LIMIT 1").get(decodeURIComponent(url.pathname.slice("/admin/mgr/".length)));
             if (observedTransfer) return json(res, 409, { error: "No se puede rechazar ni devolver MGR: ya se observó el envío on-chain. El jugador debe completar el ajuste de comisión TON pendiente." });
           }
+          if (body.status === "rejected" && typeof body.txHash === "string" && body.txHash.trim()) {
+            const rejectId = decodeURIComponent(url.pathname.slice("/admin/mgr/".length));
+            const nanoSchema = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
+            const pending = nanoSchema
+              ? db.prepare("SELECT CAST(amount_nano AS TEXT) AS amount_nano,wallet_address FROM mgr_withdrawals WHERE id=? AND status='pending'").get(rejectId)
+              : db.prepare("SELECT amount,wallet_address FROM mgr_withdrawals WHERE id=? AND status='pending'").get(rejectId);
+            if (pending) {
+              try {
+                const expectedAmount = nanoSchema ? formatMgrUnits(BigInt(pending.amount_nano)) : pending.amount;
+                const observed = await verifyWithdrawal({ txHash: body.txHash, recipientOwner: pending.wallet_address, amount: expectedAmount });
+                if (observed.ok) return json(res, 409, { error: "La transferencia MGR ya fue observada en TON Testnet. No se puede rechazar ni devolver saldo interno." });
+              } catch (error) {
+                return json(res, 503, { error: "No se pudo comprobar la transacción antes del rechazo. El retiro sigue pendiente y no se devolvió MGR." });
+              }
+            }
+          }
           if (body.status === "paid" && (typeof body.txHash !== "string" || body.txHash.length < 20 || body.txHash.length > 200)) {
             return json(res, 400, { error: "Hash de transacción inválido" });
           }
