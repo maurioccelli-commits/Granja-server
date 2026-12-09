@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { ensureMgrTonFeeSchema, createMgrTonFeeRequest, getMgrTonFeeCredit, applyMgrTonFeeCredit, confirmMgrTonFeeDeposit } from "./mgr-ton-fees.js";
+import { ensureMgrTonFeeSchema, createMgrTonFeeRequest, getMgrTonFeeCredit, applyMgrTonFeeCredit, confirmMgrTonFeeDeposit, refundMgrTonFeeOnRejectedWithdrawal } from "./mgr-ton-fees.js";
 const db = new DatabaseSync(":memory:");
 try {
   db.exec("CREATE TABLE mgr_withdrawals(id TEXT PRIMARY KEY,player_id INTEGER,status TEXT); INSERT INTO mgr_withdrawals VALUES('wd-1',7,'awaiting_fee'),('wd-2',7,'awaiting_fee'),('wd-3',7,'pending'),('wd-4',7,'awaiting_fee')");
@@ -44,5 +44,15 @@ try {
   assert.equal(partial.remainingNanoTon,"5000000");
   assert.equal(getMgrTonFeeCredit(db,7),0n);
   assert.throws(() => applyMgrTonFeeCredit(db,{playerId:7,withdrawalId:"wd-3",requiredNanoTon:10000000n,created:5000}));
+  db.prepare("UPDATE mgr_withdrawals SET status='rejected' WHERE id='wd-1'").run();
+  const rejectedRefund=refundMgrTonFeeOnRejectedWithdrawal(db,{withdrawalId:"wd-1",playerId:7,created:6000});
+  assert.equal(rejectedRefund.refundedNanoTon,"100000000");
+  assert.equal(getMgrTonFeeCredit(db,7),100000000n,"el importe depositado no gastado vuelve como crédito");
+  db.prepare("UPDATE mgr_withdrawals SET status='rejected' WHERE id='wd-4'").run();
+  db.prepare("INSERT INTO mgr_ton_fee_credit_ledger(player_id,delta_nano_ton,kind,reference,created) VALUES(7,'-5000000','credit_used','use:wd-4',6001)").run();
+  const creditOnlyRefund=refundMgrTonFeeOnRejectedWithdrawal(db,{withdrawalId:"wd-4",playerId:7,created:6002});
+  assert.equal(creditOnlyRefund.refundedNanoTon,"5000000","el crédito reservado también se restaura si se rechaza el retiro");
+  assert.throws(() => refundMgrTonFeeOnRejectedWithdrawal(db,{withdrawalId:"wd-4",playerId:7,created:6003}));
+
 } finally { db.close(); }
 console.log("OK: depósitos de comisión TON, idempotencia, verificación estricta y crédito sobrante.");
