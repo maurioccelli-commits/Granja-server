@@ -94,7 +94,15 @@ export function confirmMgrTonFeeDeposit(db, { withdrawalId, verification, verifi
   const memo = text(verification.memo, "Referencia verificada", 100);
   const request = db.prepare("SELECT * FROM mgr_ton_fee_requests WHERE withdrawal_id=?").get(text(withdrawalId, "ID de retiro"));
   if (!request || request.status !== "awaiting_payment") throw new Error("Solicitud de comisión inexistente o ya procesada");
-  if (verifiedAt > request.expires) throw new Error("El depósito llegó después del vencimiento de la solicitud");
+  if (!Number.isSafeInteger(verifiedAt) || !Number.isSafeInteger(verification.utime) || verification.utime <= 0) {
+    throw new Error("La verificación no contiene una fecha on-chain válida");
+  }
+  // La ventana se aplica al momento real de la transferencia, no al momento
+  // en que el servidor la descubre. Así un depósito puntual no vence por demora del RPC.
+  const depositedAt = verification.utime * 1000;
+  if (!Number.isSafeInteger(depositedAt) || depositedAt < request.created || depositedAt > request.expires) {
+    throw new Error("El depósito ocurrió fuera de la vigencia de la solicitud");
+  }
   if (recipient !== request.treasury_address || memo !== request.payment_ref) throw new Error("Destinatario o referencia de depósito incorrectos");
   const required = BigInt(request.estimated_nano_ton);
   if (paid < required) throw new Error("El depósito no cubre el costo estimado de red");
