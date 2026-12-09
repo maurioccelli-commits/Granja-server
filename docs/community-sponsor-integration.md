@@ -32,7 +32,7 @@ El backend patrocinador debe validar `initData` de Telegram y usar el ID real de
 
 La firma es HMAC-SHA256 con el secreto binario (decodificado desde hexadecimal) sobre la cadena UTF-8 exacta:
 ```text
-sponsorId + "\\n" + playerId + "\\n" + eventId + "\\n" + timestamp
+sponsorId + "\n" + playerId + "\n" + eventId + "\n" + timestamp
 ```
 
 El timestamp es Unix epoch en milisegundos y debe estar dentro de una ventana de cinco minutos. Cada participación usa un `eventId` único. Repetir una llamada no vuelve a acreditar el premio.
