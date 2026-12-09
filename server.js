@@ -78,7 +78,7 @@ export const CFG = {
   mgrAdminSecret: ENV.MGR_ADMIN_SECRET || "",
   // Dirección pública de la tesorería propietaria MGR en TON Testnet (workchain 0).
   // Puede sobrescribirse por entorno; nunca reutilizar la dirección Mainnet aquí.
-  mgrTreasuryTonAddress: ENV.MGR_TREASURY_TON_ADDRESS || "0QCSPbzYDiZd-eRY9PHBbJJBNpbLZi8ehpWkyIHCn9moe0wJ",
+  mgrTreasuryTonAddress: "0QCSPbzYDiZd-eRY9PHBbJJBNpbLZi8ehpWkyIHCn9moe0wJ", // dirección Testnet confirmada; no heredar una variable Mainnet
   mgrWithdrawalTonFeeNano: ENV.MGR_WITHDRAWAL_TON_FEE_NANO || "",
   mgrWithdrawalsEnabled: ENV.MGR_WITHDRAWALS_ENABLED === "1",
   allowLegacyWithdrawalTestRoute: false, // solo se activa desde test.js; nunca se lee del entorno
