@@ -37,14 +37,20 @@ Los campos `forward_fee` de los mensajes y el TON adjunto al mensaje Jetton (`0.
 
 ## Lectura de la transferencia de prueba compartida
 
-Hash informado: `34f21e47344f8c02b01538be09c47df48e026f7654b2c9b94864ff381fa351d1`.
+Para la transferencia de `0.02 MGR` del 9 de diciembre de 2026, el árbol de mensajes permitió identificar cinco transacciones de cuenta:
 
-Datos compartidos por el usuario para la transferencia de `0.002 MGR`:
-- Un detalle muestra `Total Fee = 0.000537406 GRAM`.
-- Otro detalle muestra `Total Fee = 0.002145361 GRAM`, con filas de cuenta `0.000589274`, `0.000826107`, `0.000729753` y un cargo de `0.000000227 GRAM`.
-- El mensaje Jetton OUT muestra `Value = 0.05 GRAM` y `Forward fee = 0.000078757 GRAM`.
+| Etapa | Hash de transacción (hex) | Total Fee |
+|---|---|---:|
+| Wallet propietaria emisora | `a95c87b9d8e0cde35abbc19eadf866d7a3b00f71162ae30b8c2fde551267a383` | 0.000552032 |
+| Jetton Wallet de Tesorería | `1f7bc08c6990940631f3a71936765044374a8995b2227555dd3bc1f214ba6dfb` | 0.000836185 |
+| Jetton Wallet receptora | `d735ee8a8e65fea52cd7954a15bffad1555b57e2fbca1af7ec820f311dc873ea` | 0.000740682 |
+| `jetton_notify` a la cuenta propietaria receptora | `21d8cff004c59c94c40e4ad92ac1b93c31a3ca4cc750f0bf082ddc495f58ce7d` | 0.000012919 |
+| `excess` a Tesorería | `83dcd27f2090a4ae17583bca0e9596d4e2f3fc6974c38bcfbab3c513b1e85272` | 0.000051868 |
+| **Total observado** | | **0.002193686 GRAM** |
 
-Estos valores no permiten por sí solos asignar cada `Total Fee` a las tres transacciones de cuenta ni demostrar si los dos totales se superponen. Por eso no se deben sumar entre sí ni utilizar todavía como tarifa definitiva. El hash y los movimientos deben ser consultados por el verificador en TON Center Testnet para obtener el desglose por cuenta.
+Los tres primeros registros son las transacciones de la ruta principal; los dos últimos son las transacciones que procesan los mensajes derivados. El `jetton_notify` tuvo compute omitido por falta de gas, pero aun así cobró almacenamiento. El `excess` se procesó correctamente.
+
+El total de los cinco `Total Fee` coincide con el total de la billetera: `0.002193686 GRAM`. Este es el costo observado de esa operación concreta, no una tarifa fija para todos los retiros.
 
 ## Tablas y configuración
 
