@@ -3668,6 +3668,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
               return json(res, 503, { error: "No se pudo consultar TON Testnet. El retiro sigue pendiente." });
             }
           }
+          let feeSettlement = null;
           db.exec("BEGIN IMMEDIATE");
           try {
             const nanoSchema = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
@@ -3703,7 +3704,6 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
               db.exec("ROLLBACK");
               return json(res, 404, { error: "Solicitud pendiente no encontrada" });
             }
-            let feeSettlement = null;
             if (body.status === "paid") {
               const ledgerChanged = db.prepare("UPDATE mgr_ledger SET kind='withdrawal_paid',tx_hash=? WHERE reference=? AND kind='withdrawal_request'").run(normalizedTxHash, rid).changes;
               if (ledgerChanged !== 1) {
