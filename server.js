@@ -3021,17 +3021,29 @@ export function createServer(db = openDb(), game = createGame(db)) {
           try { amountNano = parseMgrUnits(String(body.amount)); }
           catch { throw badReq("Ingresá una cantidad válida de hasta 9 decimales"); }
           if (amountNano <= 0n) throw badReq("El retiro debe ser mayor que cero");
-          const wallet = db.prepare("SELECT address,status FROM mgr_wallets WHERE player_id=?").get(id);
-          if (!wallet || wallet.status !== "approved") throw badReq("Primero tenés que registrar tu wallet y esperar su aprobación manual");
-          const requestId = `mgr_${crypto.randomUUID()}`;
+          const requestId = String(body.requestId || "");
+          if (requestId.length < 16 || requestId.length > 100) throw badReq("Solicitud inválida. Volvé a intentar");
           const timestamp = Date.now();
           db.exec("BEGIN IMMEDIATE");
           try {
+            const previous = db.prepare("SELECT actor_id,action,result FROM market_requests WHERE request_id=?").get(requestId);
+            if (previous) {
+              if (previous.actor_id !== id || previous.action !== "mgr_withdrawal") throw badReq("Identificador de solicitud ya utilizado");
+              const prior = JSON.parse(previous.result);
+              if (prior.amountNano !== amountNano.toString()) throw badReq("La solicitud anterior está pendiente de confirmación. Reintentá con el mismo importe");
+              db.exec("COMMIT");
+              return json(res, 200, mgrSummary(db, id));
+            }
+            const wallet = db.prepare("SELECT address,status FROM mgr_wallets WHERE player_id=?").get(id);
+            if (!wallet || wallet.status !== "approved") throw badReq("Primero tenés que registrar tu wallet y esperar su aprobación manual");
             const balance = getPlayerMgrNano(db, id);
             if (balance === null || balance < amountNano) throw badReq("Saldo MGR insuficiente");
             adjustPlayerMgrNano(db, id, -amountNano);
-            insertMgrWithdrawalNano(db, { id: requestId, playerId: id, amount: amountNano, walletAddress: wallet.address, created: timestamp });
-            appendMgrLedgerNano(db, { playerId: id, kind: "withdrawal_request", delta: -amountNano, reference: requestId, created: timestamp });
+            const withdrawalId = `mgr_${crypto.randomUUID()}`;
+            insertMgrWithdrawalNano(db, { id: withdrawalId, playerId: id, amount: amountNano, walletAddress: wallet.address, created: timestamp });
+            appendMgrLedgerNano(db, { playerId: id, kind: "withdrawal_request", delta: -amountNano, reference: withdrawalId, created: timestamp });
+            db.prepare("INSERT INTO market_requests(request_id,actor_id,action,result,created) VALUES(?,?, 'mgr_withdrawal',?,?)")
+              .run(requestId, id, JSON.stringify({ withdrawalId, amountNano: amountNano.toString() }), timestamp);
             db.exec("COMMIT");
           } catch (e) { try { db.exec("ROLLBACK"); } catch {} throw e; }
           return json(res, 200, mgrSummary(db, id));
