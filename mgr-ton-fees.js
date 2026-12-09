@@ -65,15 +65,18 @@ export function getMgrTonFeeCredit(db, playerId) {
 export function applyMgrTonFeeCredit(db, { playerId, withdrawalId, requiredNanoTon, created }) {
   const required = amount(requiredNanoTon);
   if (!Number.isSafeInteger(playerId) || playerId <= 0) throw new TypeError("Jugador inválido");
-  const credit = getMgrTonFeeCredit(db, playerId);
-  const used = credit < required ? credit : required;
+  const withdrawal = db.prepare("SELECT player_id,status FROM mgr_withdrawals WHERE id=?").get(text(withdrawalId, "ID de retiro"));
+  if (!withdrawal || withdrawal.player_id !== playerId || withdrawal.status !== "pending") {
+    throw new Error("El retiro MGR asociado no existe, no pertenece al jugador o no está pendiente");
+  }
   if (!Number.isSafeInteger(created)) throw new TypeError("Fecha de consumo inválida");
   db.exec("BEGIN IMMEDIATE");
   try {
     // Recalcular bajo bloqueo para que dos retiros simultáneos no gasten el mismo crédito.
     const lockedCredit = getMgrTonFeeCredit(db, playerId);
     const lockedUsed = lockedCredit < required ? lockedCredit : required;
-    if (lockedUsed > 0n) db.prepare(`INSERT INTO mgr_ton_fee_credit_ledger(player_id,delta_nano_ton,kind,reference,created)
+    // Registrar incluso el uso cero: una solicitud no puede volver a consumir crédito futuro.
+    db.prepare(`INSERT INTO mgr_ton_fee_credit_ledger(player_id,delta_nano_ton,kind,reference,created)
       VALUES(?,?,'credit_used',?,?)`).run(playerId, (-lockedUsed).toString(), "use:" + text(withdrawalId, "ID de retiro"), created);
     db.exec("COMMIT");
     return { creditUsedNanoTon: lockedUsed.toString(), remainingNanoTon: (required - lockedUsed).toString(), creditBalanceNanoTon: (lockedCredit - lockedUsed).toString() };
