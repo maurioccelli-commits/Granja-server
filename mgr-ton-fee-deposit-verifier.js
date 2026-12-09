@@ -50,7 +50,7 @@ async function getTransactionsPage(address, { fetchImpl, apiKey, cursor }) {
   });
   const body = await response.text();
   if (!response.ok) {
-    const detail = String(body || "").replace(/\\s+/g, " ").slice(0, 220);
+    const detail = String(body || "").replace(/\s+/g, " ").slice(0, 220);
     throw new Error(`TON Center Testnet HTTP ${response.status}: ${detail || "sin detalle"}`);
   }
   let data;
@@ -84,7 +84,7 @@ export async function verifyMgrTonFeeDepositOnTestnet({
   let required;
   try {
     if (typeof estimatedNanoTon === "bigint") required = estimatedNanoTon;
-    else if (typeof estimatedNanoTon === "string" && /^\\d+$/.test(estimatedNanoTon)) required = BigInt(estimatedNanoTon);
+    else if (typeof estimatedNanoTon === "string" && /^\d+$/.test(estimatedNanoTon)) required = BigInt(estimatedNanoTon);
     else return { ok: false, status: "invalid_amount" };
   } catch { return { ok: false, status: "invalid_amount" }; }
   if (required <= 0n || required > 9_223_372_036_854_775_807n) return { ok: false, status: "invalid_amount" };
@@ -122,7 +122,7 @@ export async function verifyMgrTonFeeDepositOnTestnet({
       }
       const value = inbound.value;
       if (typeof value !== "string" && typeof value !== "number") continue;
-      if (!/^\\d+$/.test(String(value))) continue;
+      if (!/^\d+$/.test(String(value))) continue;
       const paid = BigInt(String(value));
       if (paid < required) {
         return { ok: false, status: "insufficient_amount", txHash: hash, amountNanoTon: paid.toString() };
