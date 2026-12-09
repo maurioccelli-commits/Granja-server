@@ -10,12 +10,12 @@ try {
   assert.throws(() => confirmMgrTonFeeDeposit(db,{withdrawalId:"wd-1",verification:{ok:true,network:"testnet",confirmed:false,txHash:tx,amountNanoTon:"120000000",recipient:"0:test-treasury",memo:"fee_wd-1"},verifiedAt:2000}), /verificación confirmada/);
   assert.throws(() => confirmMgrTonFeeDeposit(db,{withdrawalId:"wd-1",verification:{ok:true,network:"testnet",confirmed:true,utime:2,txHash:tx,amountNanoTon:"90000000",recipient:"0:test-treasury",memo:"fee_wd-1"},verifiedAt:2000}), /no cubre/);
   assert.throws(() => confirmMgrTonFeeDeposit(db,{withdrawalId:"wd-1",verification:{ok:true,network:"testnet",confirmed:true,utime:2,txHash:tx,amountNanoTon:"120000000",recipient:"0:wrong",memo:"fee_wd-1"},verifiedAt:2000}), /Destinatario/);
+  createMgrTonFeeRequest(db,{withdrawalId:"wd-2",playerId:7,treasuryAddress:"0:test-treasury",paymentRef:"fee_wd-2",estimatedNanoTon:100000000n,created:1000,expires:999999});
   const result=confirmMgrTonFeeDeposit(db,{withdrawalId:"wd-1",verification:{ok:true,network:"testnet",confirmed:true,utime:2,txHash:tx,amountNanoTon:"120000000",recipient:"0:test-treasury",memo:"fee_wd-1"},verifiedAt:1000000});
   assert.throws(() => confirmMgrTonFeeDeposit(db,{withdrawalId:"wd-2",verification:{ok:true,network:"testnet",confirmed:true,utime:1000,txHash:"b".repeat(64),amountNanoTon:"120000000",recipient:"0:test-treasury",memo:"fee_wd-2"},verifiedAt:1000001}), /fuera de la vigencia/);
   assert.equal(result.creditAddedNanoTon,"20000000");
   assert.equal(getMgrTonFeeCredit(db,7),20000000n);
   assert.throws(() => confirmMgrTonFeeDeposit(db,{withdrawalId:"wd-1",verification:{ok:true,network:"testnet",confirmed:true,utime:2,txHash:tx,amountNanoTon:"120000000",recipient:"0:test-treasury",memo:"fee_wd-1"},verifiedAt:2000}), /ya procesada/);
-  createMgrTonFeeRequest(db,{withdrawalId:"wd-2",playerId:7,treasuryAddress:"0:test-treasury",paymentRef:"fee_wd-2",estimatedNanoTon:100000000n,created:1000,expires:999999});
   assert.throws(() => createMgrTonFeeRequest(db,{withdrawalId:"wd-3",playerId:7,treasuryAddress:"0:test-treasury",paymentRef:"fee_wd-2",estimatedNanoTon:100000000n,created:1000,expires:999999}));
   const used=applyMgrTonFeeCredit(db,{playerId:7,withdrawalId:"wd-2",requiredNanoTon:15000000n,created:3000});
   assert.deepEqual(used,{creditUsedNanoTon:"15000000",remainingNanoTon:"0",creditBalanceNanoTon:"5000000"});
