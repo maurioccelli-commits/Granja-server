@@ -709,7 +709,7 @@ async function ret(id,status){
   if(!confirm("TON Testnet confirmó "+check.amount+" MGR para la wallet solicitante."+
    (check.feeReconciliationStatus==="complete"?" Comisión total de red observada: "+nanoTonLabel(check.networkFeeNanoTon)+" TON.":"")+
    " El servidor volverá a verificar antes de cerrar el retiro. ¿Marcar como pagado?"))return;
- }else if(!confirm("¿Rechazar esta solicitud y devolver el saldo al jugador? Esta acción cierra el retiro."))return;
+ }else if(!confirm("¿Rechazar esta solicitud y devolver el saldo al jugador? SOLO si todavía NO enviaste MGR on-chain. Si ya transferiste MGR, rechazar devolvería saldo interno y podría duplicar el pago. Si tenés el hash de la transferencia, pegalo para que el servidor compruebe que no se haya enviado."))return;
  try{await api("mgr/"+encodeURIComponent(id),{status,txHash});mgr()}
  catch(e){alert(e.message)}
 }
