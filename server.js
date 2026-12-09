@@ -2607,7 +2607,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           const channel=db.prepare("SELECT chat_id FROM community_channels WHERE id=? AND enabled=1").get(channelId); if (!channel) throw badReq("Canal no disponible");
           let member; try { member=await telegram("getChatMember",{chat_id:channel.chat_id,user_id:id}); } catch { return json(res,502,{error:"No se pudo verificar la suscripción. Intentá nuevamente."}); }
           if (!["creator","administrator","member"].includes(member.status)&&!(member.status==="restricted"&&member.is_member)) throw badReq("Todavía no figurás como suscripto al canal");
-          const day=Math.floor((Date.now()+10800000)/86400000); return json(res,200,{ok:true,reward:game.recompensaComunidad(id,name,{kind:"channel",itemId:channelId,day})});
+          const day=Math.floor((Date.now()+10800000)/86400000); return json(res,200,game.recompensaComunidad(id,name,{kind:"channel",itemId:channelId,day}));
         }
         if (r === "mercado/estado") { game.estado(id,name); return json(res,200,game.mercadoEstado(id)); }
         if (r === "mercado/publicar") return json(res,200,game.mercadoPublicar(id,name,body));
