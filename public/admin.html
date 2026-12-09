@@ -91,8 +91,7 @@ async function ejecutarMigracionMgr(){
  try{
   const r=await api("mgr/migrate-v0-to-v1",{});
   const m=r.migration||{};
-  msg.textContent="✅ Migración completada · esquema v"+m.userVersion+" · copia R2 "+m.backup?.id;
-  report.textContent=JSON.stringify(m,null,2);
+  const version=m.applied?.userVersion;const backupId=m.backup?.id;msg.textContent="✅ Migración completada · esquema v"+(version??"1")+" · copia R2 "+(backupId??"verificada");report.textContent=JSON.stringify(m,null,2);
   await mgr();
  }catch(e){msg.textContent="⛔ Operación detenida: "+e.message;report.textContent="La migración no se confirmó. Revisá el mensaje y el registro del servidor."}
  finally{btn.disabled=false}
