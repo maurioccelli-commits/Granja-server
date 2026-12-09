@@ -1355,11 +1355,29 @@ $("mgrConvert").onclick = async () => {
     toast(`Convertiste ${num(qty)} semillas de ${c.name} 💎`);
   } catch (e) { toast(e.message, true); buzz("heavy"); }
 };
+const MGR_WITHDRAW_PENDING_KEY = "mgrWithdrawPending";
+let mgrWithdrawPending = (() => {
+  try { return JSON.parse(sessionStorage.getItem(MGR_WITHDRAW_PENDING_KEY) || "null"); }
+  catch { return null; }
+})();
 $("mgrWithdraw").onclick = async () => {
   const amount = $("mgrWithdrawAmount").value.trim();
   if (!/^(?:0|[1-9]\d*)(?:\.\d{1,9})?$/.test(amount) || !/[1-9]/.test(amount)) return toast("Ingresá una cantidad de MGR válida (hasta 9 decimales)", true);
-  try { M = await api("ton/retirar", { amount }); $("mgrWithdrawAmount").value = ""; renderMgr(); toast("Solicitud guardada para revisión manual"); }
-  catch (e) { toast(e.message, true); }
+  if (mgrWithdrawPending && mgrWithdrawPending.amount !== amount) {
+    return toast("Hay una solicitud anterior sin confirmar. Reintentá con el mismo importe para evitar duplicarla.", true);
+  }
+  if (!mgrWithdrawPending) {
+    mgrWithdrawPending = { requestId: crypto.randomUUID(), amount };
+    try { sessionStorage.setItem(MGR_WITHDRAW_PENDING_KEY, JSON.stringify(mgrWithdrawPending)); } catch {}
+  }
+  $("mgrWithdraw").disabled = true;
+  try {
+    M = await api("ton/retirar", { amount, requestId: mgrWithdrawPending.requestId });
+    mgrWithdrawPending = null;
+    try { sessionStorage.removeItem(MGR_WITHDRAW_PENDING_KEY); } catch {}
+    $("mgrWithdrawAmount").value = ""; renderMgr(); toast("Solicitud guardada para revisión manual");
+  } catch (e) { toast(e.message, true); }
+  finally { $("mgrWithdraw").disabled = !M?.activo || !M?.wallet || M.wallet.status !== "approved"; }
 };
 
 /* ---- cálculos (la tasa de cada planta la manda el servidor) ---- */
