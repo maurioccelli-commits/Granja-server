@@ -25,6 +25,7 @@ import {
 } from "./mgr-accounting.js";
 import { ensureMgrReserveSchema, debitMgrReserveNano, auditMgrReserves } from "./mgr-reserve-accounting.js";
 import { parseMgrUnits, formatMgrUnits } from "./mgr-amounts.js";
+import { ensureMgrTonFeeSchema } from "./mgr-ton-fees.js";
 import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEligibleSeedProvenance, assertSeedProvenance } from "./seed-provenance.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -507,6 +508,7 @@ export function openDb(file = CFG.dbPath) {
     }
   }
 
+  ensureMgrTonFeeSchema(db);
   return db;
 }
 
