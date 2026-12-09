@@ -73,7 +73,7 @@ function readNanoTonFees(tx) {
   if (typeof value === "number" && !Number.isSafeInteger(value)) return null;
   if (typeof value !== "string" && typeof value !== "number") return null;
   const normalized = String(value);
-  if (!/^\\d+$/.test(normalized)) return null;
+  if (!/^\d+$/.test(normalized)) return null;
   try {
     const parsed = BigInt(normalized);
     return parsed <= 9_223_372_036_854_775_807n ? parsed : null;
