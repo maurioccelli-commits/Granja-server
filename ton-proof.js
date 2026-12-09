@@ -13,6 +13,7 @@ const CONNECT = Buffer.from("ton-connect");
 const MAX_AGE_SECONDS = 10 * 60;
 const WALLET_TG_TRAMPOLINE_HASH = "9149ae51c1e4689710cebf7830297b16acfbadb363a920a537893e7ffeeca768";
 const TESTNET_V4_ENDPOINT = "https://testnet-v4.tonhubapi.com";
+const MAINNET_V4_ENDPOINT = "https://mainnet-v4.tonhubapi.com";
 
 function loadV1(s) { s.loadUint(32); return s.loadBuffer(32); }
 function loadV2(s) { s.loadUint(32); return s.loadBuffer(32); }
@@ -37,7 +38,9 @@ function publicKeyFromGetter(value) {
   return Buffer.from(value.toString(16).padStart(64, "0"), "hex");
 }
 
-async function getWalletTgPublicKey(address, stateInit, clientFactory = () => new TonClient4({ endpoint: TESTNET_V4_ENDPOINT })) {
+async function getWalletTgPublicKey(address, stateInit, network, clientFactory) {
+  const endpoint = String(network) === "-239" ? MAINNET_V4_ENDPOINT : TESTNET_V4_ENDPOINT;
+  const client = clientFactory ? clientFactory() : new TonClient4({ endpoint });
   if (stateInit.code?.hash().toString("hex") !== WALLET_TG_TRAMPOLINE_HASH) {
     throw new Error("StateInit no corresponde a WalletTg");
   }
@@ -77,7 +80,7 @@ function extractPublicKey(stateInit) {
 
 export async function verifyTonProof(input, expectedDomain, { clientFactory } = {}) {
   try {
-    if (String(input.network) !== "-3") return false;
+    if (!["-3", "-239"].includes(String(input.network))) return false;
     if (!input.proof || typeof input.proof.payload !== "string" ||
         typeof input.proof.signature !== "string" || typeof input.proof.state_init !== "string") return false;
 
@@ -100,7 +103,7 @@ export async function verifyTonProof(input, expectedDomain, { clientFactory } = 
 
     let publicKey = extractPublicKey(stateInit);
     if (!publicKey && stateInit.code?.hash().toString("hex") === WALLET_TG_TRAMPOLINE_HASH) {
-      publicKey = await getWalletTgPublicKey(address, stateInit, clientFactory);
+      publicKey = await getWalletTgPublicKey(address, stateInit, input.network, clientFactory);
     }
     if (!publicKey || publicKey.length !== 32) return false;
     if (input.public_key !== undefined && input.public_key !== null && input.public_key !== "" &&
