@@ -376,7 +376,7 @@ const recipientV3FallbackFetch = async (url, options = {}) => {
       const hash = parsed.searchParams.get("msg_hash");
       return {
         ok: true,
-        json: async () => ({ transactions: hash === messageHash ? [recipientV3] : [] }),
+        json: async () => ({ transactions: hash === messageHash ? [treasuryTxV3, recipientV3] : [] }),
       };
     }
     return { ok: true, json: async () => ({ transactions: [] }) };
