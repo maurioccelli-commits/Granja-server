@@ -41,4 +41,11 @@ const referenced = new Set([...html.matchAll(/\$\(["']([^"']+)["']\)/g)].map((m)
 const missing = [...referenced].filter((id) => !ids.has(id) && !dynamicIds.has(id));
 assert.deepEqual(missing, [], "Hay referencias literales a elementos que no existen en el HTML");
 
+assert.match(html, /grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/, "La fila superior debe distribuir tres tarjetas en tres columnas");
+assert.match(html, /id="communityCard"/, "La granja debe incluir la tarjeta Comunidad");
+assert.match(html, /id="viewCommunity"/, "Debe existir la página Comunidad");
+assert.match(html, /\$\("communityCard"\)\.onclick\s*=\s*\(\)\s*=>\s*show\("community"\)/, "La tarjeta debe abrir Comunidad");
+assert.match(html, /community\/reclamar-canal/, "La interfaz debe reclamar semillas mediante el endpoint de verificación");
+assert.match(html, /community\/estado/, "La página debe cargar canales y patrocinadores desde el servidor");
+
 console.log("Contrato DOM frontend válido: botones y referencias literales comprobados.");
