@@ -26,7 +26,7 @@ import {
 } from "./mgr-accounting.js";
 import { ensureMgrReserveSchema, debitMgrReserveNano, auditMgrReserves } from "./mgr-reserve-accounting.js";
 import { parseMgrUnits, formatMgrUnits } from "./mgr-amounts.js";
-import { ensureMgrTonFeeSchema, createMgrTonFeeRequest, confirmMgrTonFeeDeposit, getMgrTonFeeCredit } from "./mgr-ton-fees.js";
+import { ensureMgrTonFeeSchema, createMgrTonFeeRequest, confirmMgrTonFeeDeposit, getMgrTonFeeCredit, applyMgrTonFeeCredit } from "./mgr-ton-fees.js";
 import { verifyMgrTonFeeDepositOnTestnet } from "./mgr-ton-fee-deposit-verifier.js";
 import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEligibleSeedProvenance, assertSeedProvenance } from "./seed-provenance.js";
 
@@ -2341,7 +2341,7 @@ function mgrSummary(db, playerId) {
   const withdrawals = nanoSchema
     ? db.prepare("SELECT id,CAST(amount_nano AS TEXT) AS amount_nano,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId).map((w) => ({...w, amount: formatMgrUnits(BigInt(w.amount_nano)), amount_display: formatMgrUnits(BigInt(w.amount_nano))}))
     : db.prepare("SELECT id,amount,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId).map((w) => ({...w, amount_display: Number(w.amount).toFixed(9)}));
-  const feePayment = nanoSchema ? db.prepare("SELECT withdrawal_id,payment_ref,treasury_address,estimated_nano_ton,expires,status FROM mgr_ton_fee_requests WHERE player_id=? AND status='awaiting_payment' ORDER BY created DESC LIMIT 1").get(playerId) || null : null;
+  const feePayment = nanoSchema ? db.prepare("SELECT withdrawal_id,payment_ref,treasury_address,estimated_nano_ton,estimated_total_nano_ton,credit_used_nano_ton,expires,status FROM mgr_ton_fee_requests WHERE player_id=? AND status='awaiting_payment' ORDER BY created DESC LIMIT 1").get(playerId) || null : null;
   const feeCreditNanoTon = nanoSchema ? getMgrTonFeeCredit(db, playerId) : 0n;
   const allocatedLegacy = db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0;
   const allocatedExact = nanoSchema
@@ -2355,7 +2355,7 @@ function mgrSummary(db, playerId) {
   return {
     seeds, mgrBalance: balanceExact ?? Number((p?.mgr_balance || 0).toFixed(9)),
     mgrBalanceExact: balanceExact,
-    wallet, withdrawals, history, feePayment: feePayment ? { ...feePayment, estimated_ton: formatNanoTon(feePayment.estimated_nano_ton) } : null,
+    wallet, withdrawals, history, feePayment: feePayment ? { ...feePayment, estimated_ton: formatNanoTon(feePayment.estimated_nano_ton), estimated_total_ton: formatNanoTon(feePayment.estimated_total_nano_ton), credit_used_ton: formatNanoTon(feePayment.credit_used_nano_ton) } : null,
     feeCreditNanoTon: feeCreditNanoTon.toString(), feeCreditTon: formatNanoTon(feeCreditNanoTon),
     withdrawalsEnabled: CFG.mgrWithdrawalsEnabled && /^\d+$/.test(String(CFG.mgrWithdrawalTonFeeNano || "")) && BigInt(CFG.mgrWithdrawalTonFeeNano) > 0n && BigInt(CFG.mgrWithdrawalTonFeeNano) <= BigInt("9223372036854775807"),
     conversion: { valuePerToken: CFG.mgrValuePerToken, minMgr: CFG.mgrMinConvert, maxSupply: CFG.mgrMaxSupply,
@@ -2672,14 +2672,36 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             if (balance - held < units) throw badReq("Saldo MGR insuficiente o ya reservado en otra solicitud");
             db.prepare("INSERT INTO mgr_withdrawals(id,player_id,amount,amount_nano,wallet_address,status,created,updated) VALUES(?,?,0,?,?,'awaiting_fee',?,?)")
               .run(requestId, id, units, wallet.address, created, created);
+            const feeCredit = applyMgrTonFeeCredit(db, {
+              playerId: id, withdrawalId: requestId,
+              requiredNanoTon: BigInt(CFG.mgrWithdrawalTonFeeNano), created, manageTransaction: false,
+            });
+            const amountDue = BigInt(feeCredit.remainingNanoTon);
+            if (amountDue === 0n) {
+              adjustPlayerMgrNano(db, id, -units);
+              const changed = db.prepare("UPDATE mgr_withdrawals SET status='pending',updated=? WHERE id=? AND status='awaiting_fee'").run(created, requestId).changes;
+              if (changed !== 1) throw badReq("No se pudo finalizar el retiro cubierto por crédito TON");
+              appendMgrLedgerNano(db, { playerId: id, kind: "withdrawal_request", delta: -units, reference: requestId, created });
+              db.exec("COMMIT");
+              return json(res, 200, {
+                ...(await mgrSummaryWithOnchain(db, id, getOnchainBalance)),
+                feeCoveredByCredit: true, feeCreditUsedNanoTon: feeCredit.creditUsedNanoTon,
+              });
+            }
             const fee = createMgrTonFeeRequest(db, {
               withdrawalId: requestId, playerId: id, treasuryAddress, paymentRef,
-              estimatedNanoTon: BigInt(CFG.mgrWithdrawalTonFeeNano), created, expires,
+              estimatedNanoTon: amountDue, totalEstimatedNanoTon: BigInt(CFG.mgrWithdrawalTonFeeNano),
+              creditUsedNanoTon: BigInt(feeCredit.creditUsedNanoTon), created, expires,
             });
             db.exec("COMMIT");
             return json(res, 200, {
               ...(await mgrSummaryWithOnchain(db, id, getOnchainBalance)),
-              feePayment: { ...fee, treasuryAddress, network: "testnet", estimatedTon: formatNanoTon(fee.estimatedNanoTon) },
+              feePayment: {
+                ...fee, treasuryAddress, network: "testnet",
+                estimatedTon: formatNanoTon(fee.estimatedNanoTon),
+                totalEstimatedTon: formatNanoTon(fee.totalEstimatedNanoTon),
+                creditUsedTon: formatNanoTon(fee.creditUsedNanoTon),
+              },
             });
           } catch (e) { db.exec("ROLLBACK"); throw e; }
         }
