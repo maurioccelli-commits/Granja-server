@@ -2010,7 +2010,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         const maxSupplyNano = BigInt(CFG.mgrMaxSupply) * 1_000_000_000n;
         const allocated = getAllocatedMgrNano(db);
         if (allocated + mgrNano > maxSupplyNano) fail("Se alcanzó el suministro máximo de MGR");
-        if (!takeEligibleSeeds(p, c, qty)) fail("No tenés suficientes semillas aptas para convertir; las compradas con Stars, los regalos administrativos y las semillas sin historial están excluidos");
+        if (!takeEligibleSeeds(p, c, qty)) fail("Solo podés convertir semillas gratuitas elegibles o compradas con cosechas; las compradas con Stars, los regalos administrativos y las semillas sin historial están excluidos");
         adjustPlayerMgrNano(db, id, mgrNano);
         adjustAllocatedMgrNano(db, mgrNano, { max: maxSupplyNano });
         const day = Number(new Date(now()).toISOString().slice(0, 10).replaceAll("-", ""));
