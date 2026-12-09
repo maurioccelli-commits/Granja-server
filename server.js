@@ -3446,6 +3446,31 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (req.method === "POST" && url.pathname === "/admin/cosmeticos") { const b = await readBody(req); game.adminCosmeticos(Number(b.id), b); return json(res, 200, { ok: true }); }
         if (req.method === "POST" && url.pathname === "/admin/granjero") { const b = await readBody(req); game.adminGranjero(Number(b.id), { dias: Number(b.dias), quitar: !!b.quitar }); return json(res, 200, { ok: true }); }
         if (req.method === "POST" && url.pathname === "/admin/suspender") { const b = await readBody(req); game.adminSuspender(Number(b.id), !!b.suspender); return json(res, 200, { ok: true }); }
+        // Estado de configuración y contabilidad MGR. Solo lectura; no consulta ni modifica la blockchain.
+        if (req.method === "GET" && url.pathname === "/admin/mgr/readonly-status") {
+          const schemaVersion = Number(db.prepare("PRAGMA user_version").get().user_version);
+          const nanoReady = schemaVersion === 1;
+          const allocated = nanoReady
+            ? formatMgrUnits(getAllocatedMgrNano(db))
+            : String(db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0);
+          return json(res, 200, {
+            network: CFG.tonNetwork,
+            tokenEnabled: !!MGR.activo && !!CFG.mgrTransactionsEnabled,
+            transactionsEnabled: !!CFG.mgrTransactionsEnabled && !!MGR.activo,
+            maxSupply: CFG.mgrMaxSupply,
+            decimals: CFG.mgrDecimals,
+            minimumConversion: CFG.mgrMinConvert,
+            allocated,
+            masterAddress: CFG.mgrMasterAddress,
+            treasuryOwnerAddress: CFG.mgrTreasuryOwnerAddress,
+            treasuryJettonWalletAddress: CFG.mgrTreasuryJettonWalletAddress,
+            playersWithBalance: db.prepare("SELECT COUNT(*) AS n FROM players WHERE mgr_balance > 0").get().n,
+            ledgerEntries: db.prepare("SELECT COUNT(*) AS n FROM mgr_ledger").get().n,
+            pendingWithdrawals: db.prepare("SELECT COUNT(*) AS n FROM mgr_withdrawals WHERE status='pending'").get().n,
+            accountingSchema: schemaVersion,
+            source: "internal_database_and_configuration_only",
+          });
+        }
         // Prueba administrativa de TON Proof Mainnet. No registra wallets ni habilita operaciones.
         if (req.method === "GET" && url.pathname === "/admin/mgr/test-wallet-status") {
           return json(res, 200, {
