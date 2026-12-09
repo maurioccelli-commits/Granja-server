@@ -2988,7 +2988,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           const sponsors=db.prepare("SELECT id,title,url FROM community_sponsors WHERE enabled=1 ORDER BY created,id").all();
           const claims=db.prepare("SELECT kind,item_id FROM community_claims WHERE player_id=? AND day=?").all(id,day);
           const claimed=new Set(claims.map((x)=>x.kind+":"+x.item_id));
-          return json(res,200,{channels:channels.map((x)=>({...x,claimed:claimed.has("channel:"+x.id),reward:"1 semilla de zanahoria"})),sponsors:sponsors.map((x)=>({...x,claimed:claimed.has("sponsor:"+x.id),reward:"50 cosechas"})),day});
+          return json(res,200,{channels:channels.map((x)=>({...x,claimed:claimed.has("channel:"+x.id),reward:"1 semilla de zanahoria"})),sponsors:sponsors.map((x)=>({...x,claimed:claimed.has("sponsor:"+x.id),reward:"25 cosechas"})),day});
         }
         if (r === "estado") {
           const state = game.estado(id, name);
@@ -3290,7 +3290,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (expected.length!==supplied.length||!crypto.timingSafeEqual(expected,supplied)) return json(res,401,{error:"Firma de patrocinador inválida"});
         if (!db.prepare("SELECT 1 FROM players WHERE id=?").get(playerId)) return json(res,404,{error:"Jugador no encontrado"});
         const day=Math.floor((Date.now()+10800000)/86400000);
-        try { game.recompensaComunidad(playerId,"",{kind:"sponsor",itemId:sponsorId,day,eventId}); return json(res,200,{ok:true,reward:50,currency:"harvest"}); }
+        try { game.recompensaComunidad(playerId,"",{kind:"sponsor",itemId:sponsorId,day,eventId}); return json(res,200,{ok:true,reward:25,currency:"harvest"}); }
         catch(error) { if (/Ya reclamaste/.test(error.message)) return json(res,200,{ok:true,duplicate:true}); throw error; }
       }
 
