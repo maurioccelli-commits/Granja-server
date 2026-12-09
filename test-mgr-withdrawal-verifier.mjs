@@ -154,7 +154,15 @@ const fetchImpl = async (url, options = {}) => {
         : address === Address.parse(recipientJettonWallet).toRawString()
           ? recipientSeen ? [recipientTx] : []
           : [];
-  return { ok: true, text: async () => JSON.stringify({ ok: true, result }) };
+  const v2Result = result.map((tx) => ({
+    ...tx,
+    ...(tx.fee !== undefined
+      ? {}
+      : tx.total_fees?.coins !== undefined
+        ? { fee: String(tx.total_fees.coins) }
+        : {}),
+  }));
+  return { ok: true, text: async () => JSON.stringify({ ok: true, result: v2Result }) };
 };
 const clientFactory = () => ({
   runMethod: async () => ({ stack: { readAddress: () => Address.parse(recipientJettonWallet) } }),
