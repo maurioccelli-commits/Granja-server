@@ -92,7 +92,9 @@ const args = {
   amount: "0.002",
   fetchImpl,
   clientFactory,
+  apiKey: "test-mainnet-api-key",
 };
+assert.equal((await verifyMGRMainnetWithdrawal({ ...args, apiKey: "" })).status, "mainnet_api_key_missing");
 const valid = await verifyMGRMainnetWithdrawal(args);
 assert.equal(valid.ok, true);
 assert.equal(valid.status, "transfer_observed");
