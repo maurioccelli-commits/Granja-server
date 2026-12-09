@@ -15,6 +15,7 @@ try {
   assert.throws(() => confirmMgrTonFeeDeposit(db,{withdrawalId:"wd-2",verification:{ok:true,network:"testnet",confirmed:true,utime:1000,txHash:"b".repeat(64),amountNanoTon:"120000000",recipient:"0:test-treasury",memo:"fee_wd-2"},verifiedAt:1000001}), /fuera de la vigencia/);
   assert.equal(result.creditAddedNanoTon,"20000000");
   assert.equal(getMgrTonFeeCredit(db,7),20000000n);
+  db.exec("BEGIN IMMEDIATE");
   const reservation = applyMgrTonFeeCredit(db,{playerId:7,withdrawalId:"wd-4",requiredNanoTon:5000000n,created:2500,manageTransaction:false});
   assert.equal(reservation.creditUsedNanoTon,"5000000");
   assert.equal(reservation.remainingNanoTon,"0");
