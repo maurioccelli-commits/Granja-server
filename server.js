@@ -31,7 +31,7 @@ if (fs.existsSync(path.join(__dirname, ".env"))) {
 const ENV = process.env;
 export const CFG = {
   botToken: ENV.BOT_TOKEN || "",
-  communityCredentialKey: ENV.COMMUNITY_CREDENTIAL_KEY || ENV.BOT_TOKEN || "",
+  communityCredentialKey: ENV.COMMUNITY_CREDENTIAL_KEY || "",
   webhookSecret: ENV.WEBHOOK_SECRET || "",
   publicUrl: ENV.PUBLIC_URL || "",
   appLink: ENV.APP_LINK || "",   // enlace directo de la Mini App (t.me/bot/app); si no está se usa el del bot
