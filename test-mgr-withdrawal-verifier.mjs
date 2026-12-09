@@ -186,7 +186,7 @@ assert.equal(valid.ok, true);
 assert.equal(valid.status, "transfer_observed");
 
 assert.equal(valid.amount, "0.002");
-assert.equal(valid.networkFeeNanoTon, "2193686");
+assert.equal(valid.networkFeeNanoTon, "2193686", JSON.stringify(valid.feeSourceReconciliation));
 assert.equal(valid.feeReconciliationStatus, "complete");
 assert.equal(valid.feeSourceReconciliation.length, 5);
 assert.ok(valid.feeSourceReconciliation.every((row) => row.status === "match"));
