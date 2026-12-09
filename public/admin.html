@@ -43,13 +43,30 @@ let adminTonConnectUI=null, adminMgrProofPayload=null, adminMgrVerified=false;
 async function mgr(){
  const el=$("p-mgr");
  el.innerHTML=`<h2>🪙 Mini Token · MGR Mainnet</h2>
+ <div class="card"><h3>Estado de MGR · solo lectura</h3><p class="mut">Configuración de Mainnet y contabilidad interna de la granja. Estos datos no sustituyen una consulta directa a la blockchain.</p><div id="mgr-readonly">Consultando estado…</div></div>
  <div class="card"><p class="mut">Prueba administrativa de titularidad con TON Proof. Esta función no registra la billetera en ningún jugador, no modifica saldos y no permite conversiones, retiros, aprobaciones ni transferencias.</p>
  <div id="mgr-test-state" class="li"><span>Estado de seguridad</span><b>Consultando…</b></div>
  <div id="mgr-test-wallet" class="card"><span class="mut">Todavía no se verificó una billetera en esta sesión.</span></div>
  <div class="row"><button class="g" id="mgr-test-connect">🔗 Conectar billetera personal</button><button class="s" id="mgr-test-disconnect">Desconectar</button></div>
  <p id="mgr-test-msg" class="mut" aria-live="polite"></p></div>`;
  try{
-  const s=await api("mgr/test-wallet-status");
+  const [readOnly,s]=await Promise.all([api("mgr/readonly-status"),api("mgr/test-wallet-status")]);
+  $("mgr-readonly").innerHTML=`
+   <div class="grid">
+    <div class="k"><small>Red</small><b>${esc(readOnly.network)}</b></div>
+    <div class="k"><small>Estado del token</small><b>${readOnly.tokenEnabled?"Activo":"Bloqueado"}</b></div>
+    <div class="k"><small>Suministro fijo</small><b>${n(readOnly.maxSupply)} MGR</b></div>
+    <div class="k"><small>Decimales</small><b>${n(readOnly.decimals)}</b></div>
+    <div class="k"><small>Mínimo configurado</small><b>${n(readOnly.minimumConversion,3)} MGR</b></div>
+    <div class="k"><small>Asignación interna</small><b>${n(readOnly.allocated,9)} MGR</b></div>
+    <div class="k"><small>Jugadores con saldo MGR</small><b>${n(readOnly.playersWithBalance)}</b></div>
+    <div class="k"><small>Asientos contables</small><b>${n(readOnly.ledgerEntries)}</b></div>
+    <div class="k"><small>Retiros pendientes</small><b>${n(readOnly.pendingWithdrawals)}</b></div>
+   </div>
+   <p class="mut"><b>Contrato Master</b><br><code>${esc(readOnly.masterAddress)}</code></p>
+   <p class="mut"><b>Propietario de tesorería</b><br><code>${esc(readOnly.treasuryOwnerAddress)}</code></p>
+   <p class="mut"><b>Jetton Wallet de tesorería</b><br><code>${esc(readOnly.treasuryJettonWalletAddress)}</code></p>
+   <p class="mut">Esquema de contabilidad: v${esc(readOnly.accountingSchema)} · Consulta interna del servidor, no verificación on-chain.</p>`;
   $("mgr-test-state").innerHTML=`<span>Red configurada</span><b>${esc(s.network)}</b>`;
   if(!s.walletProofTestEnabled||s.transactionsEnabled){
    $("mgr-test-msg").textContent="La prueba está cerrada: el servicio no cumple el modo Mainnet bloqueado.";
