@@ -65,6 +65,21 @@ function readInternalTransfer(message) {
   }
 }
 
+function readNanoTonFees(tx) {
+  // TON Center API v3 uses total_fees; API v2 getTransactions uses fee.
+  // Both fields represent the complete transaction fee in nanoTON.
+  const raw = tx?.total_fees ?? tx?.fee;
+  const value = raw && typeof raw === "object" ? raw.coins : raw;
+  if (typeof value === "number" && !Number.isSafeInteger(value)) return null;
+  if (typeof value !== "string" && typeof value !== "number") return null;
+  const normalized = String(value);
+  if (!/^\d+$/.test(normalized)) return null;
+  try {
+    const parsed = BigInt(normalized);
+    return parsed <= 9_223_372_036_854_775_807n ? parsed : null;
+  } catch { return null; }
+}
+
 function sameAddress(left, right) {
   try { return Address.parse(left).equals(Address.parse(right)); }
   catch { return false; }
@@ -368,6 +383,29 @@ export async function verifyMGRTestnetWithdrawal({
     return { ok: false, status: "recipient_not_confirmed" };
   }
 
+  // La conciliación suma las comisiones de las tres operaciones que componen
+  // el envío Jetton: wallet propietaria emisora, Jetton wallet de tesorería
+  // y Jetton wallet receptora. Si falta cualquier dato, no se inventa un costo.
+  if (!ownerTx && treasuryTx?.in_msg?.hash) {
+    const senderSearch = await findTransaction(
+      treasuryOwner.toRawString(),
+      (tx) => (tx.out_msgs || []).some((message) =>
+        normalizeHash(message?.hash) === normalizeHash(treasuryTx.in_msg.hash)
+      ),
+      apiOptions,
+    );
+    ownerTx = senderSearch.transaction;
+  }
+  const feeParts = {
+    treasuryOwner: readNanoTonFees(ownerTx),
+    treasuryJettonWallet: readNanoTonFees(treasuryTx),
+    recipientJettonWallet: readNanoTonFees(inbound),
+  };
+  const feeComplete = Object.values(feeParts).every((value) => value !== null);
+  const networkFeeNanoTon = feeComplete
+    ? Object.values(feeParts).reduce((sum, value) => sum + value, 0n).toString()
+    : null;
+
   return {
     ok: true,
     status: "transfer_observed",
@@ -377,5 +415,8 @@ export async function verifyMGRTestnetWithdrawal({
     recipient: recipient.toRawString(),
     recipientJettonWallet: recipientJettonWallet.toRawString(),
     treasuryJettonWallet: treasuryJettonWallet.toRawString(),
+    networkFeeNanoTon,
+    feeBreakdownNanoTon: Object.fromEntries(Object.entries(feeParts).map(([key, value]) => [key, value === null ? null : value.toString()])),
+    feeReconciliationStatus: feeComplete ? "complete" : "incomplete",
   };
 }

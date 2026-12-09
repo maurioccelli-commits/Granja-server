@@ -275,6 +275,7 @@ process.env.BOT_TOKEN = TOKEN;
 CFG.botToken = TOKEN;
 const httpDb = openDb(":memory:");
 const httpGame = createGame(httpDb);
+CFG.allowLegacyWithdrawalTestRoute = true;
 const oldAdminSecret = CFG.mgrAdminSecret;
 CFG.mgrAdminSecret = "test-admin-secret";
 const server = createServer(httpDb, httpGame).listen(0);

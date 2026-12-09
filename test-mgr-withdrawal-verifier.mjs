@@ -49,6 +49,7 @@ const ownerOut = {
 };
 let treasuryTx = {
   transaction_id: { hash: "fa".repeat(32) },
+  total_fees: { coins: "2000000" },
   in_msg: { hash: ownerOut.hash },
   out_msgs: [{
     hash: messageHash,
@@ -60,11 +61,13 @@ let treasuryTx = {
 };
 let ownerTx = {
   transaction_id: { hash: txHash },
+  total_fees: { coins: "1000000" },
   in_msg: { hash: "dd".repeat(32) },
   out_msgs: [ownerOut],
 };
 let recipientTx = {
   transaction_id: { hash: "ef".repeat(32) },
+  total_fees: { coins: "3000000" },
   description: { aborted: false, compute_ph: { success: true }, action: { success: true } },
   in_msg: { ...treasuryTx.out_msgs[0], source: MGR_TESTNET_TREASURY_JETTON_WALLET },
 };
@@ -83,6 +86,7 @@ const clientFactory = () => ({
   runMethod: async () => ({ stack: { readAddress: () => Address.parse(recipientJettonWallet) } }),
 });
 
+const originalOwnerTx = structuredClone(ownerTx);
 const originalTreasuryTx = structuredClone(treasuryTx);
 const originalRecipientTx = structuredClone(recipientTx);
 
@@ -98,6 +102,45 @@ assert.equal(valid.ok, true);
 assert.equal(valid.status, "transfer_observed");
 
 assert.equal(valid.amount, "0.002");
+assert.equal(valid.networkFeeNanoTon, "6000000");
+assert.equal(valid.feeReconciliationStatus, "complete");
+assert.deepEqual(valid.feeBreakdownNanoTon, {
+  treasuryOwner: "1000000",
+  treasuryJettonWallet: "2000000",
+  recipientJettonWallet: "3000000",
+});
+
+// TON Center v2 getTransactions returns the total transaction fee as "fee",
+// while v3 returns "total_fees". Both must reconcile to the same nanoTON values.
+ownerTx = structuredClone(originalOwnerTx);
+treasuryTx = structuredClone(originalTreasuryTx);
+recipientTx = structuredClone(originalRecipientTx);
+for (const tx of [ownerTx, treasuryTx, recipientTx]) delete tx.total_fees;
+ownerTx.fee = "1000000";
+treasuryTx.fee = "2000000";
+recipientTx.fee = "3000000";
+const v2FeeResult = await verifyMGRTestnetWithdrawal(args);
+assert.equal(v2FeeResult.feeReconciliationStatus, "complete");
+assert.equal(v2FeeResult.networkFeeNanoTon, "6000000");
+assert.deepEqual(v2FeeResult.feeBreakdownNanoTon, {
+  treasuryOwner: "1000000",
+  treasuryJettonWallet: "2000000",
+  recipientJettonWallet: "3000000",
+});
+ownerTx = structuredClone(originalOwnerTx);
+treasuryTx = structuredClone(originalTreasuryTx);
+recipientTx = structuredClone(originalRecipientTx);
+// Si falta una tarifa de cualquiera de las operaciones, la transferencia sigue
+// verificable pero el costo queda explícitamente incompleto: nunca se estima.
+const withoutFee = structuredClone(originalRecipientTx);
+delete withoutFee.total_fees;
+recipientTx = withoutFee;
+const incompleteFee = await verifyMGRTestnetWithdrawal(args);
+assert.equal(incompleteFee.ok, true);
+assert.equal(incompleteFee.feeReconciliationStatus, "incomplete");
+assert.equal(incompleteFee.networkFeeNanoTon, null);
+recipientTx = structuredClone(originalRecipientTx);
+
 
 // Wallet apps/explorers may expose the external incoming message hash.
 const externalMessageHash = "dd".repeat(32);

@@ -10,6 +10,13 @@ assert.match(html, /Nivel de granjero \$\{L\.nivel\}/, "El panel debe mostrar el
 assert.match(farmer[1], /<button[^>]*id="fmBack"[^>]*>/, "Granjero Premium debe incluir el botón Volver");
 assert.match(html, /\$\("fmBack"\)\.onclick\s*=/, "El botón Volver debe tener su controlador");
 
+for (const id of ["mgrFeePayment","mgrFeeAmount","mgrFeeTreasury","mgrFeeReference","mgrVerifyFee","mgrFeeAdjustmentPayment","mgrFeeAdjustmentAmount","mgrFeeAdjustmentTreasury","mgrFeeAdjustmentReference","mgrVerifyFeeAdjustment","mgrFeeAdjustmentExpiry","mgrFeeCreditBalance"]) {
+  assert.match(html, new RegExp('id="' + id + '"'), "El flujo de comisión TON debe incluir " + id);
+}
+assert.match(html, /api\("ton\/fee\/verify"/, "La Mini App debe verificar el depósito TON desde el servidor");
+assert.match(html, /api\("ton\/fee\/adjustment\/verify"/, "La Mini App debe verificar depósitos adicionales de comisión TON");
+assert.match(html, /M\.withdrawalsEnabled/, "El botón de retiro debe respetar el interruptor de habilitación Testnet");
+
 assert.match(html, /id="seedCropSelect"/, "La Tienda debe incluir el selector de semillas");
 assert.match(html, /let seedShopCropId = null;/, "Debe conservar la semilla seleccionada");
 assert.match(html, /picker\.onchange\s*=/, "El selector debe responder al cambio de semilla");
