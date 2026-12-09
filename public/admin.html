@@ -1,7 +1,6 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex"><title>Consola · Mini Granja</title>
-<script src="https://unpkg.com/@tonconnect/ui@2.1.0/dist/tonconnect-ui.min.js"></script>
 <style>
 :root{--bg:#10231a;--card:#1b3a29;--line:#2f5c40;--txt:#eef8ee;--mut:#9cc3a6;--gold:#ffd54f;--red:#ff6b5e;--ok:#6fe38a}
 *{box-sizing:border-box;margin:0;font-family:system-ui,sans-serif}
@@ -39,27 +38,17 @@ document.querySelectorAll(".tabs [data-p]").forEach((b)=>b.onclick=()=>go(b.data
 function go(p){document.querySelectorAll(".tabs [data-p]").forEach((b)=>b.classList.toggle("on",b.dataset.p===p));
  for(const s of["stats","players","ref","market","ev","cod","log","mgr"])$("p-"+s).hidden=s!==p;({stats,players,ref:referidos,market:mercado,ev:eventos,cod:codigos,log,mgr})[p]()}
 
-let adminTonConnectUI=null, adminMgrProofPayload=null, adminMgrVerified=false;
 async function mgr(){
  const el=$("p-mgr");
  el.innerHTML=`<h2>🪙 Mini Token · MGR Mainnet</h2>
  <div class="card"><h3>Estado de MGR · solo lectura</h3><p class="mut">Configuración de Mainnet y contabilidad interna de la granja. Estos datos no sustituyen una consulta directa a la blockchain.</p><div id="mgr-readonly">Consultando estado…</div></div>
  <div class="card"><h3>📊 Auditoría de distribución MGR Mainnet</h3><p class="mut">Consulta los balances actuales de Tesorería, Liquidez, Premios, Creador y Desarrollo. Valida la titularidad y el Master de cada Jetton Wallet. Solo lectura: no envía fondos ni modifica contabilidad.</p><div class="row"><button class="g" id="mgr-distribution-audit">Auditar cinco destinos</button></div><p id="mgr-distribution-msg" class="mut" aria-live="polite">Pendiente de consulta.</p><pre id="mgr-distribution-report" class="mut" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div>
  <div class="card"><h3>🔎 Verificación de liquidez Mainnet</h3><p class="mut">Consulta de solo lectura para la transferencia de 170.000.000 MGR. No mueve fondos ni modifica saldos, ledger o retiros.</p><div class="row"><button class="g" id="mgr-liquidity-verify">Verificar transferencia</button></div><p id="mgr-liquidity-msg" class="mut" aria-live="polite">Pendiente de consulta.</p><pre id="mgr-liquidity-report" class="mut" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div>
- <div class="card"><h3>🛡️ Migración contable MGR v0 → v1</h3>
- <p class="mut">Operación exclusiva de Producción. Crea una copia SQLite, la guarda en R2, la recupera en un entorno temporal y ejecuta todas las conciliaciones sobre esa copia. Solo si pasa y siguen existiendo exactamente 12 jugadores sin saldo MGR, aplica el backfill nano-MGR en una transacción. No habilita conversiones, retiros ni transferencias.</p>
- <div class="row"><button class="r" id="mgr-migrate-run">Verificar copia y migrar contabilidad</button></div>
- <p id="mgr-migrate-msg" class="mut" aria-live="polite">Todavía no se ejecutó la migración.</p><pre id="mgr-migrate-report" class="mut" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div>
- <div class="card"><p class="mut">Prueba administrativa de titularidad con TON Proof. Esta función no registra la billetera en ningún jugador, no modifica saldos y no permite conversiones, retiros, aprobaciones ni transferencias.</p>
- <div id="mgr-test-state" class="li"><span>Estado de seguridad</span><b>Consultando…</b></div>
- <div id="mgr-test-wallet" class="card"><span class="mut">Todavía no se verificó una billetera en esta sesión.</span></div>
- <div class="row"><button class="g" id="mgr-test-connect">🔗 Conectar billetera personal</button><button class="s" id="mgr-test-disconnect">Desconectar</button></div>
- <p id="mgr-test-msg" class="mut" aria-live="polite"></p></div>`;
- $("mgr-migrate-run").onclick=ejecutarMigracionMgr;
+`;
  $("mgr-liquidity-verify").onclick=verificarLiquidezMgr;
  $("mgr-distribution-audit").onclick=auditarDistribucionMgr;
  try{
-  const [readOnly,s]=await Promise.all([api("mgr/readonly-status"),api("mgr/test-wallet-status")]);
+  const readOnly=await api("mgr/readonly-status");
   $("mgr-readonly").innerHTML=`
    <div class="grid">
     <div class="k"><small>Red</small><b>${esc(readOnly.network)}</b></div>
@@ -78,26 +67,7 @@ async function mgr(){
    <p class="mut"><b>Propietario de tesorería</b><br><code>${esc(readOnly.treasuryOwnerAddress)}</code></p>
    <p class="mut"><b>Jetton Wallet de tesorería</b><br><code>${esc(readOnly.treasuryJettonWalletAddress)}</code></p>
    <p class="mut"><b>Esquema contable verificado: v${esc(readOnly.accountingSchema)}</b> · Consulta interna del servidor, no verificación on-chain.</p>`;
-  const schemaVersion=Number(readOnly.accountingSchema);
-  const migrationButton=$("mgr-migrate-run");
-  const migrationMessage=$("mgr-migrate-msg");
-  if(Number.isFinite(schemaVersion)&&schemaVersion>=1){
-   migrationMessage.textContent="✅ Migración contable v0 → v1 aplicada. El servidor informa esquema v"+schemaVersion+". No es necesario repetirla.";
-   migrationButton.disabled=true;
-   migrationButton.textContent="Migración ya completada";
-  }else{
-   migrationMessage.textContent="Pendiente: el servidor informa esquema v"+(Number.isFinite(schemaVersion)?schemaVersion:"desconocido")+". La migración aún no figura aplicada.";
-  }
-  $("mgr-test-state").innerHTML=`<span>Red configurada</span><b>${esc(s.network)}</b>`;
-  if(!s.walletProofTestEnabled||s.transactionsEnabled){
-   $("mgr-test-msg").textContent="La prueba está cerrada: el servicio no cumple el modo Mainnet bloqueado.";
-   $("mgr-test-connect").disabled=true;
-  }else{
-   $("mgr-test-msg").textContent="Mainnet · TON Proof disponible · todas las operaciones MGR siguen bloqueadas.";
-   $("mgr-test-connect").onclick=conectarWalletAdmin;
-   $("mgr-test-disconnect").onclick=desconectarWalletAdmin;
-  }
- }catch(e){$("mgr-test-msg").textContent=e.message;$("mgr-test-connect").disabled=true}
+ }catch(e){$("mgr-readonly").textContent="No se pudo consultar el estado: "+e.message}
 }
 async function auditarDistribucionMgr(){
  const btn=$("mgr-distribution-audit"),msg=$("mgr-distribution-msg"),report=$("mgr-distribution-report");
@@ -123,61 +93,6 @@ async function verificarLiquidezMgr(){
   report.textContent=JSON.stringify({httpStatus:e.status||null,diagnostico:e.data||null,seguridad:{balancesChanged:false,ledgerChanged:false,withdrawalStatusChanged:false,transactionsEnabled:false}},null,2);
  }finally{btn.disabled=false}
 }
-async function ejecutarMigracionMgr(){
- const msg=$("mgr-migrate-msg"),report=$("mgr-migrate-report"),btn=$("mgr-migrate-run");
- const ok=confirm("ÚLTIMA CONFIRMACIÓN\n\nSe creará y verificará una copia independiente en Cloudflare R2. Si las conciliaciones pasan y la base sigue teniendo exactamente 12 jugadores sin saldo MGR, se aplicará la migración contable v0 → v1 en Producción. No activa operaciones ni mueve tokens.\n\n¿Ejecutar ahora?");
- if(!ok)return;
- btn.disabled=true;msg.textContent="Creando copia, verificando R2 y ensayando conciliaciones. No cierres esta pantalla…";report.textContent="";
- try{
-  const r=await api("mgr/migrate-v0-to-v1",{});
-  const m=r.migration||{};
-  const version=m.applied?.userVersion;const backupId=m.backup?.id;msg.textContent="✅ Migración completada · esquema v"+(version??"1")+" · copia R2 "+(backupId??"verificada");report.textContent=JSON.stringify(m,null,2);
-  await mgr();
- }catch(e){msg.textContent="⛔ Operación detenida: "+e.message;report.textContent="La migración no se confirmó. Revisá el mensaje y el registro del servidor."}
- finally{btn.disabled=false}
-}
-async function conectarWalletAdmin(){
- try{
-  if(!window.TON_CONNECT_UI?.TonConnectUI)throw new Error("No se pudo cargar TON Connect. Recargá el panel.");
-  const challenge=await api("mgr/test-wallet-challenge");
-  adminMgrProofPayload=challenge.payload;adminMgrVerified=false;
-  if(!adminTonConnectUI){
-   adminTonConnectUI=new TON_CONNECT_UI.TonConnectUI({manifestUrl:location.origin+"/tonconnect-manifest.json"});
-   adminTonConnectUI.uiOptions={language:"es",theme:"DARK"};
-   adminTonConnectUI.onStatusChange(async(wallet)=>{
-    if(!wallet?.account?.address)return;
-    if(String(wallet.account.chain)!=="-239"){
-     $("mgr-test-msg").textContent="La billetera no está en TON Mainnet. Desconectala y elegí Mainnet.";
-     try{await adminTonConnectUI.disconnect()}catch{}return;
-    }
-    const item=wallet.connectItems?.tonProof;
-    if(!item||!("proof" in item)){
-     $("mgr-test-msg").textContent="La billetera no entregó TON Proof. No se puede confirmar la titularidad.";
-     try{await adminTonConnectUI.disconnect()}catch{}return;
-    }
-    try{
-     const result=await api("mgr/test-wallet-verify",{
-      address:wallet.account.address,chain:String(wallet.account.chain),
-      public_key:wallet.account.publicKey,proof:item.proof,state_init:wallet.account.walletStateInit
-     });
-     adminMgrVerified=true;adminMgrProofPayload=null;
-     $("mgr-test-wallet").innerHTML=`<b class="ok">✅ Titularidad verificada en TON Mainnet</b><p class="mut">Dirección: <code>${esc(result.address)}</code></p><p class="mut">Verificación temporal del panel. No se guardó en la cuenta de ningún jugador.</p>`;
-     $("mgr-test-msg").textContent="Correcto. No se realizó ninguna transacción ni se movieron MGR.";
-    }catch(e){adminMgrProofPayload=null;$("mgr-test-msg").textContent=e.message;try{await adminTonConnectUI.disconnect()}catch{}}
-   });
-  }
-  adminTonConnectUI.setConnectRequestParameters({state:"ready",value:{tonProof:challenge.payload}});
-  $("mgr-test-msg").textContent="Esperando que confirmes la conexión en tu billetera…";
-  await adminTonConnectUI.openModal();
- }catch(e){$("mgr-test-msg").textContent=e.message}
-}
-async function desconectarWalletAdmin(){
- try{if(adminTonConnectUI)await adminTonConnectUI.disconnect()}catch{}
- adminMgrProofPayload=null;adminMgrVerified=false;
- $("mgr-test-wallet").innerHTML='<span class="mut">Billetera desconectada. No hay una wallet guardada.</span>';
- $("mgr-test-msg").textContent="Sesión de prueba cerrada.";
-}
-
 const k=(t,v)=>`<div class="k"><small>${t}</small><b>${v}</b></div>`;
 async function stats(){const s=await api("stats"),j=s.jugadores,e=s.economia,m=await api("monetizacion");
  $("p-stats").innerHTML=`<h2>Jugadores</h2><div class="grid">${k("Total",n(j.total))}${k("Activos 24 h",n(j.activos24h))}${k("Activos 7 días",n(j.activos7d))}${k("Nuevos 24 h",n(j.nuevos24h))}${k("Suspendidos",n(j.suspendidos))}</div>
