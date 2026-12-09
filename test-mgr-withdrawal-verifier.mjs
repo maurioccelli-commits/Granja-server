@@ -102,13 +102,13 @@ let recipientTx = {
   out_msgs: [notificationMessage, excessMessage],
 };
 let notificationTx = {
-  transaction_id: { hash: "12".repeat(32) },
+  transaction_id: { hash: "21d8cff004c59c94c40e4ad92ac1b93c31a3ca4cc750f0bf082ddc495f58ce7d" },
   total_fees: { coins: "12919" },
   description: { aborted: true, compute_ph: { skipped: true, reason: "no_gas" } },
   in_msg: notificationMessage,
 };
 let excessTx = {
-  transaction_id: { hash: "13".repeat(32) },
+  transaction_id: { hash: "83dcd27f2090a4ae17583bca0e9596d4e2f3fc6974c38bcfbab3c513b1e85272" },
   total_fees: { coins: "51868" },
   description: { aborted: false, compute_ph: { success: true }, action: { success: true } },
   in_msg: excessMessage,
@@ -196,6 +196,23 @@ assert.equal(incompleteFee.ok, true);
 assert.equal(incompleteFee.feeReconciliationStatus, "incomplete");
 assert.equal(incompleteFee.networkFeeNanoTon, null);
 recipientTx = structuredClone(originalRecipientTx);
+
+// Notify/excess transactions are part of the message tree. If either fee is
+// unavailable, the transfer remains observed but its network fee is incomplete.
+notificationTx = structuredClone(originalNotificationTx);
+delete notificationTx.total_fees;
+const missingNotifyFee = await verifyMGRTestnetWithdrawal(args);
+assert.equal(missingNotifyFee.ok, true);
+assert.equal(missingNotifyFee.feeReconciliationStatus, "incomplete");
+assert.equal(missingNotifyFee.networkFeeNanoTon, null);
+notificationTx = structuredClone(originalNotificationTx);
+excessTx = structuredClone(originalExcessTx);
+delete excessTx.total_fees;
+const missingExcessFee = await verifyMGRTestnetWithdrawal(args);
+assert.equal(missingExcessFee.ok, true);
+assert.equal(missingExcessFee.feeReconciliationStatus, "incomplete");
+assert.equal(missingExcessFee.networkFeeNanoTon, null);
+excessTx = structuredClone(originalExcessTx);
 
 
 // Wallet apps/explorers may expose the external incoming message hash.
