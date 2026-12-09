@@ -358,4 +358,44 @@ const v3AlternateEndpoint = await verifyMGRMainnetWithdrawal({ ...args, fetchImp
 assert.equal(v3AlternateEndpoint.ok, true);
 assert.equal(v3AlternateEndpoint.status, "transfer_observed");
 
+// Recipient v2 history may omit the inbound Jetton-wallet transaction.
+// The exact internal-transfer message hash must still be confirmed through v3.
+const recipientV3 = {
+  ...recipientTx,
+  transaction_id: undefined,
+  hash: "ef".repeat(32),
+  account: recipientJettonWallet,
+  in_msg: toV3Message({ ...treasuryTx.out_msgs[0], source: MGR_MAINNET_TREASURY_JETTON_WALLET }),
+};
+const recipientV3Requests = [];
+const recipientV3FallbackFetch = async (url, options = {}) => {
+  if (options.method === "GET") {
+    recipientV3Requests.push(String(url));
+    const parsed = new URL(String(url));
+    if (parsed.pathname.endsWith("/transactionsByMessage")) {
+      const hash = parsed.searchParams.get("msg_hash");
+      return {
+        ok: true,
+        json: async () => ({ transactions: hash === messageHash ? [treasuryTxV3, recipientV3] : [] }),
+      };
+    }
+    return { ok: true, json: async () => ({ transactions: [] }) };
+  }
+  const request = JSON.parse(options.body || "{}");
+  const address = request.address;
+  const result = address === Address.parse(MGR_MAINNET_TREASURY_OWNER).toRawString()
+    ? [ownerTx]
+    : address === Address.parse(MGR_MAINNET_TREASURY_JETTON_WALLET).toRawString()
+      ? [treasuryTx]
+      : [];
+  return { ok: true, text: async () => JSON.stringify({ ok: true, result }) };
+};
+const recipientIndexedFallback = await verifyMGRMainnetWithdrawal({
+  ...args,
+  fetchImpl: recipientV3FallbackFetch,
+});
+assert.equal(recipientIndexedFallback.ok, true);
+assert.equal(recipientIndexedFallback.status, "transfer_observed");
+assert.ok(recipientV3Requests.some((url) => url.includes("/transactionsByMessage?msg_hash=" + messageHash)));
+
 console.log("MGR withdrawal verifier tests passed: valid owner/treasury hashes, invalid hash/amount/recipient, bounced transfer, wrong sender/amount, aborted and missing recipient.");
