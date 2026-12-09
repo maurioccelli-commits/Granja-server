@@ -8,24 +8,26 @@ import { parseMgrUnits, SQLITE_INT64_MAX, SQLITE_INT64_MIN } from "../mgr-amount
 
 const MAX_EXACT_LEGACY_NANO = 4_503_599_627_370_495n;
 const MAX_FIXED_SUPPLY_NANO = 1_000_000_000_000_000_000n;
-const REQUIRED = ["players", "mgr_ledger", "mgr_withdrawals", "mgr_daily_conversions", "mgr_meta"];
+const REQUIRED = ["players", "mgr_ledger", "mgr_withdrawals", "mgr_meta"];
 const TABLES = [
   ["players", "mgr_balance", "mgr_balance_nano", false],
   ["mgr_ledger", "mgr_delta", "mgr_delta_nano", true],
   ["mgr_withdrawals", "amount", "amount_nano", false],
-  ["mgr_daily_conversions", "amount", "amount_nano", false],
 ];
 
+function tableExists(db, table) {
+  return !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table);
+}
 function columns(db, table) {
   return new Set(db.prepare(`PRAGMA table_info("${table}")`).all().map((r) => r.name));
 }
 function requireSchema(db) {
   for (const table of REQUIRED) {
-    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table)) {
+    if (!tableExists(db, table)) {
       throw new Error(`Falta la tabla requerida: ${table}`);
     }
   }
-  for (const [table, source] of [["players", "mgr_balance"], ["mgr_ledger", "mgr_delta"], ["mgr_withdrawals", "amount"], ["mgr_daily_conversions", "amount"], ["mgr_meta", "value"]]) {
+  for (const [table, source] of [["players", "mgr_balance"], ["mgr_ledger", "mgr_delta"], ["mgr_withdrawals", "amount"], ["mgr_meta", "value"]]) {
     if (!columns(db, table).has(source)) throw new Error(`Falta la columna ${table}.${source}`);
   }
 }
@@ -94,7 +96,11 @@ function validatePreMigration(db) {
   const players = readAmounts(db, "players", "mgr_balance");
   const ledger = readAmounts(db, "mgr_ledger", "mgr_delta", { signed: true });
   const withdrawals = readAmounts(db, "mgr_withdrawals", "amount", { positive: true });
-  const daily = readAmounts(db, "mgr_daily_conversions", "amount");
+  // Esta tabla no existe en el esquema histórico de Producción. Si falta, las
+  // conversiones igualmente deben conciliarse contra ledger y allocated_total;
+  // cualquier conversión histórica sin su desglose diario hará fallar la conciliación.
+  const daily = tableExists(db, "mgr_daily_conversions")
+    ? readAmounts(db, "mgr_daily_conversions", "amount") : [];
   const withdrawalAudit = validateWithdrawalLedgerLegacy(db);
   const ledgerRows = db.prepare("SELECT player_id, kind, printf('%.9f', mgr_delta) AS amount FROM mgr_ledger ORDER BY id").all();
   const playerIds = new Set(db.prepare("SELECT id FROM players").all().map((r) => Number(r.id)));
@@ -115,7 +121,9 @@ function validatePreMigration(db) {
   for (const row of playerRows) {
     assertEqual(toNano(row.amount), ledgerMap.get(Number(row.id)) || 0n, `Saldo no concilia para jugador ${row.id}`);
   }
-  const dailyRows = db.prepare("SELECT player_id, printf('%.9f', amount) AS amount FROM mgr_daily_conversions ORDER BY player_id, day").all();
+  const dailyRows = tableExists(db, "mgr_daily_conversions")
+    ? db.prepare("SELECT player_id, printf('%.9f', amount) AS amount FROM mgr_daily_conversions ORDER BY player_id, day").all()
+    : [];
   const dailyMap = new Map();
   for (const row of dailyRows) {
     const playerId = Number(row.player_id);
@@ -142,7 +150,9 @@ export function rehearseMgrMigration(db) {
   if (integrity !== "ok") throw new Error("La copia no supera PRAGMA integrity_check; se aborta");
   if (Number(db.prepare("PRAGMA user_version").get().user_version) !== 0) throw new Error("La copia ya tiene una versión de migración; se rechaza repetir el backfill");
   const precision = [];
-  for (const [table, column] of [["players","mgr_balance"],["mgr_ledger","mgr_delta"],["mgr_withdrawals","amount"],["mgr_daily_conversions","amount"],["mgr_meta","value"]]) {
+  const precisionTables = [["players","mgr_balance"],["mgr_ledger","mgr_delta"],["mgr_withdrawals","amount"],["mgr_meta","value"]];
+  if (tableExists(db, "mgr_daily_conversions")) precisionTables.push(["mgr_daily_conversions","amount"]);
+  for (const [table, column] of precisionTables) {
     const result = db.prepare(`SELECT COUNT(*) AS total, SUM(CASE WHEN "${column}" IS NOT NULL AND "${column}" != CAST(printf('%.9f', "${column}") AS REAL) THEN 1 ELSE 0 END) AS off FROM "${table}"`).get();
     precision.push({ table, checked: Number(result.total), offNanoGrid: Number(result.off || 0) });
   }
@@ -180,7 +190,8 @@ export function rehearseMgrMigration(db) {
       }
     }
     for (const row of playerNano) assertEqual(BigInt(row.n), ledgerMap.get(Number(row.id)) || 0n, `Conciliación nano falló para jugador ${row.id}`);
-    const dailyNanoRows = allBigInts(db, "SELECT player_id, amount_nano FROM mgr_daily_conversions");
+    const dailyNanoRows = tableExists(db, "mgr_daily_conversions")
+      ? allBigInts(db, "SELECT player_id, amount_nano FROM mgr_daily_conversions") : [];
     const dailyMapNano = new Map();
     let dailyTotalNano = 0n;
     for (const row of dailyNanoRows) {
