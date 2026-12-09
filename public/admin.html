@@ -676,13 +676,23 @@ async function ensayarMigracionMGR(){
 }
 async function wal(id,status){if(!confirm(status==="approved"?"Solo aprobá si verificaste la titularidad, TON Proof y red Testnet de esta wallet. ¿Aprobarla?":"¿Rechazar la wallet pendiente? El jugador no podrá usarla para retiros."))return;
  const r=await fetch("/admin/mgr-wallet/"+id,{method:"POST",headers:{"x-mgr-admin-secret":KEY,"x-mgr-wallet-status":status,"content-type":"application/json"},body:"{}"});if(!r.ok)alert("Error");mgr()}
+function nanoTonLabel(value){
+ try{
+  if(typeof value!=="string"||!/^\d+$/.test(value))return "no disponible";
+  const units=BigInt(value),whole=units/1000000000n,fraction=String(units%1000000000n).padStart(9,"0");
+  return whole.toString()+"."+fraction;
+ }catch{return "no disponible"}
+}
 async function verificarMGR(id){
  const txHash=($("tx-"+id)||{}).value,el=$("verify-"+id);
  if(!txHash){alert("Pegá primero el hash de la transacción.");return}
  el.textContent="Consultando TON Testnet…";
  try{
   const r=await api("mgr/verify",{id,txHash});
-  el.textContent=r.ok?"✓ Transferencia observada en TON Testnet · "+r.amount+" MGR · wallet coincidente":"No verificada: "+({invalid_hash:"hash inválido",transaction_not_found:"transacción no encontrada en la wallet Jetton de tesorería",transfer_mismatch:(r.reason==="hash_belongs_to_different_treasury_transfer"?"hash ya utilizado: pertenece a otra transferencia anterior de tesorería":r.reason==="hash_belongs_to_recipient_owner_transaction"?"hash ya utilizado en una transacción de la wallet propietaria destinataria":r.reason==="hash_belongs_to_recipient_transaction"?"hash ya utilizado en una transacción de la wallet Jetton destinataria":"no coincide destino o importe"),recipient_not_confirmed:"todavía no aparece la recepción en la wallet destinataria",history_limit_reached:"se alcanzó el límite de búsqueda de 2.000 transacciones; no significa que el pago no exista",recipient_history_limit_reached:"se alcanzó el límite de búsqueda de 2.000 transacciones en la wallet destinataria; la recepción no pudo confirmarse"}[r.status]||r.status)+". El retiro sigue pendiente.";
+  el.textContent=r.ok
+   ?"✓ Transferencia observada en TON Testnet · "+r.amount+" MGR · wallet coincidente"+
+    (r.feeReconciliationStatus==="complete"?" · comisión total verificada: "+nanoTonLabel(r.networkFeeNanoTon)+" TON":" · comisión total no disponible en el proveedor")
+   :"No verificada: "+({invalid_hash:"hash inválido",transaction_not_found:"transacción no encontrada en la wallet Jetton de tesorería",transfer_mismatch:(r.reason==="hash_belongs_to_different_treasury_transfer"?"hash ya utilizado: pertenece a otra transferencia anterior de tesorería":r.reason==="hash_belongs_to_recipient_owner_transaction"?"hash ya utilizado en una transacción de la wallet propietaria destinataria":r.reason==="hash_belongs_to_recipient_transaction"?"hash ya utilizado en una transacción de la wallet Jetton destinataria":"no coincide destino o importe"),recipient_not_confirmed:"todavía no aparece la recepción en la wallet destinataria",history_limit_reached:"se alcanzó el límite de búsqueda de 2.000 transacciones; no significa que el pago no exista",recipient_history_limit_reached:"se alcanzó el límite de búsqueda de 2.000 transacciones en la wallet destinataria; la recepción no pudo confirmarse"}[r.status]||r.status)+". El retiro sigue pendiente.";
  }catch(e){el.textContent="No se pudo verificar: "+e.message+" · El retiro sigue pendiente."}
 }
 async function ret(id,status){
@@ -694,8 +704,11 @@ async function ret(id,status){
   try{check=await api("mgr/verify",{id,txHash})}
   catch(e){el.textContent="No se pudo consultar TON Testnet. El retiro sigue pendiente. "+e.message;return}
   if(!check.ok){el.textContent="No se puede confirmar: la transferencia no está verificada. El retiro sigue pendiente.";return}
-  el.textContent="✓ Transferencia comprobada: "+check.amount+" MGR · wallet coincidente.";
-  if(!confirm("TON Testnet confirmó "+check.amount+" MGR para la wallet solicitante. El servidor volverá a verificar antes de cerrar el retiro. ¿Marcar como pagado?"))return;
+  el.textContent="✓ Transferencia comprobada: "+check.amount+" MGR · wallet coincidente."+
+   (check.feeReconciliationStatus==="complete"?" · comisión total: "+nanoTonLabel(check.networkFeeNanoTon)+" TON":" · desglose de comisión no disponible");
+  if(!confirm("TON Testnet confirmó "+check.amount+" MGR para la wallet solicitante."+
+   (check.feeReconciliationStatus==="complete"?" Comisión total de red observada: "+nanoTonLabel(check.networkFeeNanoTon)+" TON.":"")+
+   " El servidor volverá a verificar antes de cerrar el retiro. ¿Marcar como pagado?"))return;
  }else if(!confirm("¿Rechazar esta solicitud y devolver el saldo al jugador? Esta acción cierra el retiro."))return;
  try{await api("mgr/"+encodeURIComponent(id),{status,txHash});mgr()}
  catch(e){alert(e.message)}
