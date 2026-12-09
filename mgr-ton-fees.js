@@ -80,7 +80,7 @@ export function applyMgrTonFeeCredit(db, { playerId, withdrawalId, requiredNanoT
       VALUES(?,?,'credit_used',?,?)`).run(playerId, (-lockedUsed).toString(), "use:" + text(withdrawalId, "ID de retiro"), created);
     db.exec("COMMIT");
     return { creditUsedNanoTon: lockedUsed.toString(), remainingNanoTon: (required - lockedUsed).toString(), creditBalanceNanoTon: (lockedCredit - lockedUsed).toString() };
-  } catch (error) { if (manageTransaction) db.exec("ROLLBACK"); throw error; }
+  } catch (error) { db.exec("ROLLBACK"); throw error; }
 }
 // verification must be the structured result of a trusted TON Testnet transaction lookup.
 export function confirmMgrTonFeeDeposit(db, { withdrawalId, verification, verifiedAt, manageTransaction = true }) {
@@ -118,5 +118,5 @@ export function confirmMgrTonFeeDeposit(db, { withdrawalId, verification, verifi
     if (manageTransaction) db.exec("COMMIT");
     return { ok: true, withdrawalId, paidNanoTon: paid.toString(), networkCostBudgetNanoTon: required.toString(),
       creditAddedNanoTon: excess.toString(), creditBalanceNanoTon: getMgrTonFeeCredit(db, request.player_id).toString() };
-  } catch (error) { db.exec("ROLLBACK"); throw error; }
+  } catch (error) { if (manageTransaction) db.exec("ROLLBACK"); throw error; }
 }
