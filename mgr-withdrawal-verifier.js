@@ -206,7 +206,7 @@ function readFeeField(tx, field) {
   if (typeof value === "number" && !Number.isSafeInteger(value)) return null;
   if (typeof value !== "string" && typeof value !== "number") return null;
   const normalized = String(value);
-  if (!/^\\d+$/.test(normalized)) return null;
+  if (!/^\d+$/.test(normalized)) return null;
   try {
     const parsed = BigInt(normalized);
     return parsed <= 9_223_372_036_854_775_807n ? parsed : null;
@@ -244,8 +244,6 @@ async function reconcileFeeSources(entries, apiOptions) {
       key, hash,
       apiV2Found: Boolean(v2Tx),
       apiV3Found: Boolean(v3Tx),
-      apiV2RawFee: v2Tx?.fee ?? null,
-      apiV3RawFee: v3Tx?.total_fees ?? null,
       apiV2NanoTon: v2Fee === null ? null : v2Fee.toString(),
       apiV3NanoTon: v3Fee === null ? null : v3Fee.toString(),
       differenceNanoTon: v2Fee === null || v3Fee === null ? null : (v3Fee - v2Fee).toString(),
