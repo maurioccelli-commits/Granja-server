@@ -9,7 +9,7 @@ Este módulo introduce únicamente el libro contable local de comisiones. No fir
 - Solo un verificador externo de TON Testnet puede proporcionar la evidencia estructurada requerida por `confirmMgrTonFeeDeposit`.
 - El depósito debe estar confirmado, llegar a la dirección exacta de Tesorería, incluir la referencia exacta y cubrir el importe presupuestado.
 - Un hash de transacción solo puede registrarse una vez. Una solicitud solo admite un depósito.
-- El excedente se registra como crédito nanoTON del mismo jugador. El crédito existente se reserva al crear el retiro y solo se consume cuando el depósito TON queda confirmado; si el pago no se completa, el crédito no se pierde.
+- El excedente se registra como crédito nanoTON del mismo jugador. Si el retiro se rechaza antes de enviar MGR, el depósito aplicado y el crédito reservado se devuelven al jugador como crédito TON; no se pierde el pago. El crédito existente se reserva al crear el retiro y solo se consume cuando el depósito TON queda confirmado; si el pago no se completa, el crédito no se pierde.
 - El crédito se puede aplicar a retiros futuros; se consume en una transacción SQLite del llamador.
 - TON y MGR usan libros separados.
 
