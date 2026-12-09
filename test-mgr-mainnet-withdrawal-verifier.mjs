@@ -398,4 +398,18 @@ assert.equal(recipientIndexedFallback.ok, true);
 assert.equal(recipientIndexedFallback.status, "transfer_observed");
 assert.ok(recipientV3Requests.some((url) => url.includes("/transactionsByMessage?msg_hash=" + messageHash)));
 
+// Una respuesta temporal 503 de TON Center se reintenta; no se trata como transferencia fallida ni confirmada.
+let transientCalls = 0;
+const transientFetch = async (url, options = {}) => {
+  transientCalls += 1;
+  if (transientCalls === 1) {
+    return { ok: false, status: 503, headers: { get: () => null }, text: async () => "temporarily unavailable" };
+  }
+  return fetchImpl(url, options);
+};
+const retried = await verifyMGRMainnetWithdrawal({ ...args, fetchImpl: transientFetch });
+assert.equal(retried.ok, true, JSON.stringify({ retried, transientCalls }));
+assert.equal(retried.status, "transfer_observed");
+assert.ok(transientCalls > 1, "temporary provider errors must be retried");
+
 console.log("MGR withdrawal verifier tests passed: valid owner/treasury hashes, invalid hash/amount/recipient, bounced transfer, wrong sender/amount, aborted and missing recipient.");

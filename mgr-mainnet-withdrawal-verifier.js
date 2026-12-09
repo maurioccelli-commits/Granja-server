@@ -80,6 +80,32 @@ function transactionMatchesHash(tx, expectedHash) {
 const TRANSACTION_PAGE_SIZE = 100;
 const TRANSACTION_MAX_PAGES = 20;
 
+// TON Center puede responder temporalmente con 429/5xx o fallar por red.
+// Reintentamos solo consultas de lectura; nunca convertimos un error en pago confirmado.
+async function fetchWithTransientRetry(fetchImpl, url, options, attempts = 3) {
+  let lastError;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      const response = await fetchImpl(url, {
+        ...options,
+        signal: options.signal || AbortSignal.timeout(12_000),
+      });
+      if (response.ok || (response.status !== 429 && response.status !== 408 && response.status < 500) || attempt === attempts - 1) return response;
+      try { await response.body?.cancel?.(); } catch {}
+      const retryAfter = Number(response.headers?.get?.("retry-after"));
+      const waitMs = Number.isFinite(retryAfter) && retryAfter > 0
+        ? Math.min(1500, retryAfter * 1000)
+        : 250 * (attempt + 1);
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+    } catch (error) {
+      lastError = error;
+      if (attempt === attempts - 1) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
+    }
+  }
+  throw lastError || new Error("No se pudo consultar TON Center.");
+}
+
 async function getTransactionsPage(address, { fetchImpl, apiKey, cursor }) {
   const url = MAINNET_API + "/getTransactions";
   const body = {
@@ -88,7 +114,7 @@ async function getTransactionsPage(address, { fetchImpl, apiKey, cursor }) {
     archival: true,
     ...(cursor?.lt && cursor?.hash ? { lt: cursor.lt, hash: cursor.hash } : {}),
   };
-  const response = await fetchImpl(url, {
+  const response = await fetchWithTransientRetry(fetchImpl, url, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -123,7 +149,7 @@ async function findV3TransactionsByHash(hash, { fetchImpl, apiKey }) {
   const errors = [];
   for (const query of queries) {
     try {
-      const response = await fetchImpl(base + (query.has("msg_hash") ? "/transactionsByMessage?" : "/transactions?") + query.toString(), {
+      const response = await fetchWithTransientRetry(fetchImpl, base + (query.has("msg_hash") ? "/transactionsByMessage?" : "/transactions?") + query.toString(), {
         method: "GET",
         headers,
       });
