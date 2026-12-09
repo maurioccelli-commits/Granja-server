@@ -1,6 +1,6 @@
 // Proveniencia de semillas para la economia MGR.
-// "eligible" solo incluye semillas gratuitas emitidas por el juego.
-// Compras, regalos administrativos y existencias historicas sin trazabilidad son "excluded".
+// "eligible" incluye semillas ganadas en el juego y compradas con cosechas.
+// Compras con Stars, regalos administrativos y existencias historicas sin trazabilidad son "excluded".
 export const SEED_PROVENANCE_EPSILON = 1e-8;
 
 const validQty = (value) => Number.isFinite(value) && value >= 0;
