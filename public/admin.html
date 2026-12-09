@@ -55,7 +55,8 @@ async function mgr(){
  <div class="row"><button class="g" id="mgr-test-connect">🔗 Conectar billetera personal</button><button class="s" id="mgr-test-disconnect">Desconectar</button></div>
  <p id="mgr-test-msg" class="mut" aria-live="polite"></p></div>`;
  $("mgr-migrate-run").onclick=ejecutarMigracionMgr;
- $("mgr-liquidity-verify").onclick=verificarLiquidezMgr;\n $("mgr-distribution-audit").onclick=auditarDistribucionMgr;
+ $("mgr-liquidity-verify").onclick=verificarLiquidezMgr;
+ $("mgr-distribution-audit").onclick=auditarDistribucionMgr;
  try{
   const [readOnly,s]=await Promise.all([api("mgr/readonly-status"),api("mgr/test-wallet-status")]);
   $("mgr-readonly").innerHTML=`
