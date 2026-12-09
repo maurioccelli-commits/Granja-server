@@ -510,6 +510,13 @@ export async function verifyMGRTestnetWithdrawal({
     treasuryJettonWallet: treasuryJettonWallet.toRawString(),
     networkFeeNanoTon,
     feeBreakdownNanoTon: Object.fromEntries(Object.entries(feeParts).map(([key, value]) => [key, value === null ? null : value.toString()])),
+    feeTransactionHashes: {
+      treasuryOwner: normalizeHash(ownerTx?.transaction_id?.hash || ownerTx?.hash) || null,
+      treasuryJettonWallet: normalizeHash(treasuryTx?.transaction_id?.hash || treasuryTx?.hash) || null,
+      recipientJettonWallet: normalizeHash(inbound?.transaction_id?.hash || inbound?.hash) || null,
+      recipientOwnerNotification: normalizeHash(notificationTxSearch.transaction?.transaction_id?.hash || notificationTxSearch.transaction?.hash) || null,
+      treasuryOwnerExcess: normalizeHash(excessTxSearch.transaction?.transaction_id?.hash || excessTxSearch.transaction?.hash) || null,
+    },
     feeReconciliationStatus: feeComplete ? "complete" : "incomplete",
   };
 }
