@@ -18,6 +18,11 @@ const TABLES = [
 function tableExists(db, table) {
   return !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table);
 }
+function migrationTables(db) {
+  return tableExists(db, "mgr_daily_conversions")
+    ? [...TABLES, ["mgr_daily_conversions", "amount", "amount_nano", false]]
+    : TABLES;
+}
 function columns(db, table) {
   return new Set(db.prepare(`PRAGMA table_info("${table}")`).all().map((r) => r.name));
 }
@@ -160,10 +165,10 @@ export function rehearseMgrMigration(db) {
   const before = validatePreMigration(db);
   db.exec("BEGIN IMMEDIATE");
   try {
-    for (const [table, , target] of TABLES) {
+    for (const [table, , target] of migrationTables(db)) {
       if (!columns(db, table).has(target)) db.exec(`ALTER TABLE "${table}" ADD COLUMN "${target}" INTEGER NOT NULL DEFAULT 0`);
     }
-    for (const [table, source, target, signed] of TABLES) {
+    for (const [table, source, target, signed] of migrationTables(db)) {
       const rows = db.prepare(`SELECT rowid AS rid, printf('%.9f', "${source}") AS amount FROM "${table}" ORDER BY rowid`).all();
       const update = db.prepare(`UPDATE "${table}" SET "${target}"=? WHERE rowid=?`);
       for (const row of rows) update.run(toNano(row.amount, { signed }), row.rid);
@@ -173,7 +178,7 @@ export function rehearseMgrMigration(db) {
     const putMeta = db.prepare("INSERT INTO mgr_meta_nano(key,value) VALUES(?,?)");
     for (const row of meta) putMeta.run(row.key, toNano(row.amount).toString());
     // Reconcile the newly written integer columns before committing.
-    for (const [table, , target, signed] of TABLES) {
+    for (const [table, , target, signed] of migrationTables(db)) {
       const rows = allBigInts(db, `SELECT printf('%.9f', "${table === "players" ? "mgr_balance" : table === "mgr_ledger" ? "mgr_delta" : "amount"}") AS legacy, "${target}" AS nano FROM "${table}"`);
       for (const row of rows) assertEqual(BigInt(row.nano), toNano(row.legacy, { signed }), `Backfill no coincide en ${table}`);
     }
