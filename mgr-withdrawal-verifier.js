@@ -287,6 +287,7 @@ export async function verifyMGRTestnetWithdrawal({
       return decoded && !message.bounced &&
         sameAddress(message.destination, treasuryJettonWallet.toRawString()) &&
         sameAddress(decoded.destination.toRawString(), recipient.toRawString()) &&
+        decoded.responseDestination?.equals(treasuryOwner) &&
         decoded.amount === expectedUnits;
     }) || null;
     if (!transferMessage) return { ok: false, status: "transfer_mismatch", reason: "hash_belongs_to_different_treasury_transfer" };
@@ -393,7 +394,8 @@ export async function verifyMGRTestnetWithdrawal({
     !message.bounced &&
     sameAddress(message.destination, recipientJettonWallet.toRawString()) &&
     decoded.amount === expectedUnits &&
-    decoded.from?.equals(treasuryOwner)
+    decoded.from?.equals(treasuryOwner) &&
+    decoded.responseDestination?.equals(treasuryOwner)
   );
   if (!transfer) return { ok: false, status: "transfer_mismatch" };
 
