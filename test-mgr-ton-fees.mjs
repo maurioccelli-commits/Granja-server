@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { ensureMgrTonFeeSchema, createMgrTonFeeRequest, getMgrTonFeeCredit, applyMgrTonFeeCredit, confirmMgrTonFeeDeposit, refundMgrTonFeeOnRejectedWithdrawal } from "./mgr-ton-fees.js";
+import { ensureMgrTonFeeSchema, createMgrTonFeeRequest, getMgrTonFeeCredit, applyMgrTonFeeCredit, confirmMgrTonFeeDeposit, refundMgrTonFeeOnRejectedWithdrawal, settleMgrTonFeeForPaidWithdrawal } from "./mgr-ton-fees.js";
 const db = new DatabaseSync(":memory:");
 try {
-  db.exec("CREATE TABLE mgr_withdrawals(id TEXT PRIMARY KEY,player_id INTEGER,status TEXT); INSERT INTO mgr_withdrawals VALUES('wd-1',7,'awaiting_fee'),('wd-2',7,'awaiting_fee'),('wd-3',7,'pending'),('wd-4',7,'awaiting_fee')");
+  db.exec("CREATE TABLE mgr_withdrawals(id TEXT PRIMARY KEY,player_id INTEGER,status TEXT,tx_hash TEXT); INSERT INTO mgr_withdrawals VALUES('wd-1',7,'awaiting_fee',NULL),('wd-2',7,'awaiting_fee',NULL),('wd-3',7,'pending',NULL),('wd-4',7,'awaiting_fee',NULL),('wd-5',7,'awaiting_fee',NULL),('wd-6',7,'awaiting_fee',NULL)");
   ensureMgrTonFeeSchema(db);
   const tx = "a".repeat(64);
   createMgrTonFeeRequest(db, { withdrawalId:"wd-1", playerId:7, treasuryAddress:"0:test-treasury", paymentRef:"fee_wd-1", estimatedNanoTon:100000000n, created:1000, expires:999999 });
@@ -53,6 +53,36 @@ try {
   const creditOnlyRefund=refundMgrTonFeeOnRejectedWithdrawal(db,{withdrawalId:"wd-4",playerId:7,created:6002});
   assert.equal(creditOnlyRefund.refundedNanoTon,"5000000","el crédito reservado también se restaura si se rechaza el retiro");
   assert.throws(() => refundMgrTonFeeOnRejectedWithdrawal(db,{withdrawalId:"wd-4",playerId:7,created:6003}));
+
+  const paidHash = "e".repeat(64);
+  db.prepare("UPDATE mgr_withdrawals SET status='paid',tx_hash=? WHERE id='wd-5'").run(paidHash);
+  createMgrTonFeeRequest(db,{withdrawalId:"wd-5",playerId:7,treasuryAddress:"0:test-treasury",paymentRef:"fee_wd-5",estimatedNanoTon:100000000n,created:1000,expires:999999});
+  db.prepare("UPDATE mgr_ton_fee_requests SET status='paid' WHERE withdrawal_id='wd-5'").run();
+  db.prepare("INSERT INTO mgr_ton_fee_deposits(tx_hash,withdrawal_id,player_id,amount_nano_ton,verified_at,verification_json) VALUES(?,?,?,?,?,?)")
+    .run("f".repeat(64),"wd-5",7,"100000000",6500,"{}");
+  const settled = settleMgrTonFeeForPaidWithdrawal(db,{
+    withdrawalId:"wd-5",playerId:7,txHash:paidHash,actualFeeNanoTon:60000000n,
+    feeBreakdownNanoTon:{treasuryOwner:"10000000",treasuryJettonWallet:"20000000",recipientJettonWallet:"30000000"},
+    settledAt:7000,
+  });
+  assert.equal(settled.actualFeeNanoTon,"60000000");
+  assert.equal(settled.creditReturnedNanoTon,"40000000");
+  assert.equal(getMgrTonFeeCredit(db,7),145000000n);
+  assert.throws(() => settleMgrTonFeeForPaidWithdrawal(db,{
+    withdrawalId:"wd-5",playerId:7,txHash:paidHash,actualFeeNanoTon:60000000n,
+    feeBreakdownNanoTon:{treasuryOwner:"10000000",treasuryJettonWallet:"20000000",recipientJettonWallet:"30000000"},
+    settledAt:7001,
+  }));
+  db.prepare("UPDATE mgr_withdrawals SET status='paid',tx_hash=? WHERE id='wd-6'").run("a".repeat(64));
+  createMgrTonFeeRequest(db,{withdrawalId:"wd-6",playerId:7,treasuryAddress:"0:test-treasury",paymentRef:"fee_wd-6",estimatedNanoTon:100000000n,created:1000,expires:999999});
+  db.prepare("UPDATE mgr_ton_fee_requests SET status='paid' WHERE withdrawal_id='wd-6'").run();
+  assert.throws(() => settleMgrTonFeeForPaidWithdrawal(db,{
+    withdrawalId:"wd-6",playerId:7,txHash:"a".repeat(64),actualFeeNanoTon:120000000n,
+    feeBreakdownNanoTon:{treasuryOwner:"40000000",treasuryJettonWallet:"40000000",recipientJettonWallet:"40000000"},
+    settledAt:7002,
+  }), /supera el TON aportado/);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM mgr_ton_fee_settlements WHERE withdrawal_id='wd-6'").get().n,0);
+
 
 } finally { db.close(); }
 console.log("OK: depósitos de comisión TON, idempotencia, verificación estricta y crédito sobrante.");
