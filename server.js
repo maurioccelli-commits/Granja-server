@@ -2692,6 +2692,8 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           if (!wallet || wallet.status !== "approved" || wallet.proof_verified !== 1) throw badReq("Primero verificá tu wallet con TON Proof y esperá su aprobación manual");
           const active = db.prepare("SELECT 1 FROM mgr_withdrawals WHERE player_id=? AND status='awaiting_fee' LIMIT 1").get(id);
           if (active) throw badReq("Ya tenés un retiro esperando el pago de la comisión TON");
+          const unpaidAdjustment = db.prepare("SELECT 1 FROM mgr_ton_fee_adjustments WHERE player_id=? AND status='awaiting_payment' LIMIT 1").get(id);
+          if (unpaidAdjustment) throw badReq("Primero completá el ajuste de comisión TON pendiente del retiro anterior.");
           let treasuryAddress;
           try { treasuryAddress = Address.parse(CFG.mgrTreasuryTonAddress).toRawString(); }
           catch { return json(res, 503, { error: "La dirección de Tesorería TON Testnet no es válida; no se creó el retiro ni se descontó MGR." }); }
