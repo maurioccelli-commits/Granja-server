@@ -54,7 +54,7 @@ export async function executeProductionMgrNanoMigration(db, dbPath, backupStoreP
     }
     const applied = rehearseMgrMigration(db);
     if (!applied.migrated || applied.userVersion !== 1 ||
-        Number(db.prepare("PRAGMA integrity_check").get().integrity_check !== "ok")) {
+        db.prepare("PRAGMA integrity_check").get().integrity_check !== "ok") {
       throw new Error("La comprobación posterior a la migración no pasó.");
     }
     return {
