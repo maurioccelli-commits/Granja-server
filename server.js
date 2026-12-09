@@ -2808,7 +2808,7 @@ const ACTIVITY_LABELS = {
 };
 const activityLabel = (route) => ACTIVITY_LABELS[route] || null;
 
-export function createServer(db = openDb(), game = createGame(db)) {
+export function createServer(db = openDb(), game = createGame(db), telegram = tg) {
   const backupStorePath = path.join(path.dirname(CFG.dbPath), "backups");
   let backupOperationRunning = false;
   const json = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
