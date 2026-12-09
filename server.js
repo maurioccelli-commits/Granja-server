@@ -3626,6 +3626,10 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           const body = await readBody(req);
           const rid = decodeURIComponent(url.pathname.slice("/admin/mgr/".length));
           if (body.status !== "paid" && body.status !== "rejected") return json(res, 400, { error: "Estado debe ser paid o rejected" });
+          if (body.status === "rejected" && Number(db.prepare("PRAGMA user_version").get().user_version) === 1) {
+            const observedTransfer = db.prepare("SELECT id,status FROM mgr_ton_fee_adjustments WHERE withdrawal_id=? LIMIT 1").get(decodeURIComponent(url.pathname.slice("/admin/mgr/".length)));
+            if (observedTransfer) return json(res, 409, { error: "No se puede rechazar ni devolver MGR: ya se observó el envío on-chain. El jugador debe completar el ajuste de comisión TON pendiente." });
+          }
           if (body.status === "paid" && (typeof body.txHash !== "string" || body.txHash.length < 20 || body.txHash.length > 200)) {
             return json(res, 400, { error: "Hash de transacción inválido" });
           }
@@ -3679,11 +3683,29 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
                 const paidBudget = feeRequest
                   ? BigInt(feeRequest.estimated_total_nano_ton)
                   : creditUse ? -BigInt(creditUse.delta_nano_ton) : 0n;
-                if (BigInt(verification.networkFeeNanoTon) > paidBudget) {
+                const paidAdjustments = db.prepare("SELECT required_nano_ton FROM mgr_ton_fee_adjustments WHERE withdrawal_id=? AND status='paid'").all(rid);
+                const totalPaidBudget = paidBudget + paidAdjustments.reduce((sum, item) => sum + BigInt(item.required_nano_ton), 0n);
+                const actualFee = BigInt(verification.networkFeeNanoTon);
+                if (actualFee > totalPaidBudget) {
+                  const shortfall = actualFee - totalPaidBudget;
+                  const adjustmentId = "mgr_fee_adj_" + crypto.randomUUID();
+                  const paymentRef = "MGRFEEADJ_" + crypto.randomUUID();
+                  const created = Date.now(), expires = created + 30 * 60 * 1000;
+                  let feeAdjustment;
+                  db.exec("BEGIN IMMEDIATE");
+                  try {
+                    feeAdjustment = createMgrTonFeeAdjustment(db, {
+                      id: adjustmentId, withdrawalId: rid, playerId: Number(db.prepare("SELECT player_id FROM mgr_withdrawals WHERE id=?").get(rid)?.player_id),
+                      treasuryAddress: feeRequest?.treasury_address || CFG.mgrTreasuryTonAddress,
+                      paymentRef, requiredNanoTon: shortfall, created, expires,
+                    });
+                    db.exec("COMMIT");
+                  } catch (error) { db.exec("ROLLBACK"); throw error; }
                   return json(res, 409, {
-                    error: "El costo real de red supera el TON aportado. El retiro no se cerró y no se cargó la diferencia a Tesorería.",
+                    error: "El costo real de red supera el TON aportado. No se cerró el retiro ni se cargó la diferencia a Tesorería. Se creó un pago adicional para el jugador.",
                     actualFeeNanoTon: verification.networkFeeNanoTon,
-                    paidBudgetNanoTon: paidBudget.toString(),
+                    paidBudgetNanoTon: totalPaidBudget.toString(),
+                    feeAdjustment: { ...feeAdjustment, requiredTon: formatNanoTon(feeAdjustment.requiredNanoTon), network: "testnet" },
                   });
                 }
               }
