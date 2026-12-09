@@ -3220,7 +3220,8 @@ export function createServer(db = openDb(), game = createGame(db)) {
         const a = Buffer.from(String(req.headers["x-mgr-admin-secret"] || "")), b = Buffer.from(CFG.mgrAdminSecret);
         if (!CFG.mgrAdminSecret || a.length !== b.length || !crypto.timingSafeEqual(a, b)) return json(res, 401, { error: "No autorizado" });
         if (!CFG.mgrTransactionsEnabled && req.method === "POST" &&
-            (url.pathname.startsWith("/admin/mgr/") || url.pathname.startsWith("/admin/mgr-wallet/"))) {
+            (url.pathname.startsWith("/admin/mgr/") || url.pathname.startsWith("/admin/mgr-wallet/")) &&
+            url.pathname !== "/admin/mgr/test-wallet-verify") {
           return json(res, 423, { error: "Operaciones MGR bloqueadas en Mainnet durante la etapa de pruebas." });
         }
         const pid = () => { const n = Number(url.searchParams.get("id")); if (!Number.isSafeInteger(n) || n <= 0) throw badReq("Id inválido"); return n; };
@@ -3445,6 +3446,61 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (req.method === "POST" && url.pathname === "/admin/cosmeticos") { const b = await readBody(req); game.adminCosmeticos(Number(b.id), b); return json(res, 200, { ok: true }); }
         if (req.method === "POST" && url.pathname === "/admin/granjero") { const b = await readBody(req); game.adminGranjero(Number(b.id), { dias: Number(b.dias), quitar: !!b.quitar }); return json(res, 200, { ok: true }); }
         if (req.method === "POST" && url.pathname === "/admin/suspender") { const b = await readBody(req); game.adminSuspender(Number(b.id), !!b.suspender); return json(res, 200, { ok: true }); }
+        // Prueba administrativa de TON Proof Mainnet. No registra wallets ni habilita operaciones.
+        if (req.method === "GET" && url.pathname === "/admin/mgr/test-wallet-status") {
+          return json(res, 200, {
+            network: CFG.tonNetwork,
+            walletProofTestEnabled: CFG.tonNetwork === "mainnet" && !CFG.mgrTransactionsEnabled && !MGR.activo,
+            transactionsEnabled: !!CFG.mgrTransactionsEnabled && !!MGR.activo,
+            walletStorage: false,
+          });
+        }
+        if (req.method === "GET" && url.pathname === "/admin/mgr/test-wallet-challenge") {
+          if (CFG.tonNetwork !== "mainnet" || CFG.mgrTransactionsEnabled || MGR.activo) {
+            return json(res, 423, { error: "La prueba administrativa solo está disponible con MGR Mainnet completamente bloqueado." });
+          }
+          const adminProofId = Number.MAX_SAFE_INTEGER;
+          if (db.prepare("SELECT 1 FROM players WHERE id=?").get(adminProofId)) {
+            return json(res, 409, { error: "No se pudo reservar el identificador temporal de la prueba." });
+          }
+          return json(res, 200, issueTonProofChallenge(db, adminProofId));
+        }
+        if (req.method === "POST" && url.pathname === "/admin/mgr/test-wallet-verify") {
+          if (CFG.tonNetwork !== "mainnet" || CFG.mgrTransactionsEnabled || MGR.activo) {
+            return json(res, 423, { error: "La prueba administrativa solo está disponible con MGR Mainnet completamente bloqueado." });
+          }
+          const body = await readBody(req, 20_000);
+          if (!validTonAddress(body.address)) throw badReq("Dirección TON inválida");
+          if (String(body.chain) !== "-239") throw badReq("La billetera debe estar conectada a TON Mainnet");
+          let expectedDomain;
+          try {
+            const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "public", "tonconnect-manifest.json"), "utf8"));
+            expectedDomain = new URL(manifest.url).hostname;
+            if (!expectedDomain) throw new Error("Dominio vacío");
+          } catch { throw badReq("No se pudo obtener el dominio de tonconnect-manifest.json"); }
+          const proofResult = await verifyAndConsumeTonWalletProof({
+            db, playerId: Number.MAX_SAFE_INTEGER, address: body.address, chain: String(body.chain),
+            publicKey: body.public_key, proof: body.proof, stateInit: body.state_init,
+            expectedDomain, expectedNetwork: "-239",
+          });
+          if (!proofResult.ok) {
+            const messages = {
+              wrong_network: "Conectá una billetera de TON Mainnet",
+              missing_proof: "La billetera no entregó una prueba TON Proof válida",
+              domain_not_configured: "El dominio de TON Proof no está configurado",
+              challenge_invalid_or_expired: "La solicitud de verificación venció. Volvé a conectar la billetera",
+              challenge_already_used: "La prueba ya fue utilizada. Volvé a iniciar la conexión",
+              proof_invalid: "No se pudo verificar criptográficamente la titularidad de la billetera",
+            };
+            return json(res, 400, { error: messages[proofResult.status] || "No se pudo verificar la billetera", verification: proofResult.status });
+          }
+          return json(res, 200, {
+            ok: true, verified: true, address: proofResult.address, network: "mainnet",
+            stored: false, transactionsEnabled: false,
+            message: "Titularidad verificada. No se guardó la billetera ni se realizó ninguna operación MGR.",
+          });
+        }
+
         // Consultar wallets y retiros pendientes
         if (req.method === "GET" && url.pathname === "/admin/mgr/pendientes") {
           const wallets = db.prepare("SELECT player_id,address,network,updated FROM mgr_wallets WHERE status='pending' ORDER BY updated").all();
