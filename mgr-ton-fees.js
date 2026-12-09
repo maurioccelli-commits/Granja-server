@@ -87,6 +87,36 @@ export function applyMgrTonFeeCredit(db, { playerId, withdrawalId, requiredNanoT
     return { creditUsedNanoTon: lockedUsed.toString(), remainingNanoTon: (required - lockedUsed).toString(), creditBalanceNanoTon: (lockedCredit - lockedUsed).toString() };
   } catch (error) { if (manageTransaction) db.exec("ROLLBACK"); throw error; }
 }
+export function refundMgrTonFeeOnRejectedWithdrawal(db, { withdrawalId, playerId, created, manageTransaction = true }) {
+  text(withdrawalId, "ID de retiro");
+  if (!Number.isSafeInteger(playerId) || playerId <= 0 || !Number.isSafeInteger(created)) {
+    throw new TypeError("Reembolso de comisión inválido");
+  }
+  const withdrawal = db.prepare("SELECT player_id,status FROM mgr_withdrawals WHERE id=?").get(withdrawalId);
+  if (!withdrawal || withdrawal.player_id !== playerId || withdrawal.status !== "rejected") {
+    throw new Error("El retiro rechazado no existe o no pertenece al jugador");
+  }
+  const feeRequest = db.prepare("SELECT status,estimated_nano_ton FROM mgr_ton_fee_requests WHERE withdrawal_id=? AND player_id=?").get(withdrawalId, playerId);
+  const usedRow = db.prepare("SELECT delta_nano_ton FROM mgr_ton_fee_credit_ledger WHERE reference=?").get("use:" + withdrawalId);
+  const creditUsed = usedRow ? BigInt(usedRow.delta_nano_ton) : 0n;
+  if (creditUsed > 0n) throw new Error("El asiento de crédito consumido tiene signo inválido");
+  const paidDeposit = feeRequest?.status === "paid";
+  if (paidDeposit && !db.prepare("SELECT 1 FROM mgr_ton_fee_deposits WHERE withdrawal_id=?").get(withdrawalId)) {
+    throw new Error("La comisión figura pagada pero falta su depósito verificado");
+  }
+  const remainingDepositDue = paidDeposit ? BigInt(feeRequest.estimated_nano_ton) : 0n;
+  const refund = -creditUsed + remainingDepositDue;
+  if (refund === 0n) return { ok: true, refundedNanoTon: "0" };
+  if (refund < 0n) throw new Error("El reembolso de comisión no puede ser negativo");
+  if (manageTransaction) db.exec("BEGIN IMMEDIATE");
+  try {
+    db.prepare("INSERT INTO mgr_ton_fee_credit_ledger(player_id,delta_nano_ton,kind,reference,created) VALUES(?,?,'withdrawal_rejected_refund',?,?)")
+      .run(playerId, refund.toString(), "refund_fee:" + withdrawalId, created);
+    if (manageTransaction) db.exec("COMMIT");
+    return { ok: true, refundedNanoTon: refund.toString() };
+  } catch (error) { if (manageTransaction) db.exec("ROLLBACK"); throw error; }
+}
+
 // verification must be the structured result of a trusted TON Testnet transaction lookup.
 export function confirmMgrTonFeeDeposit(db, { withdrawalId, verification, verifiedAt, manageTransaction = true }) {
   // Every transaction field is taken from the trusted server-side verifier result, never from request body.
