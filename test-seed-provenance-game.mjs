@@ -200,7 +200,26 @@ try {
   assert.throws(() => convert(7123, 1), /límite diario/i);
   CFG.mgrDailyMaxConvert = 1000;
 
-  console.log("Game provenance integration: harvest-funded shop eligible, Stars/admin gifts excluded, daily cap configurable: OK");
+  // El canje MGR -> semillas descuenta saldo y asignación, y acredita semillas excluidas.
+  game.estado(7124, "Canje inverso");
+  const beforeMgr = BigInt(db.prepare("SELECT mgr_balance_nano FROM players WHERE id=?").get(7124).mgr_balance_nano);
+  game.convertirMgr(7124, "Canje inverso", { crop: 0, qty: RULES.startSeeds });
+  const afterConvert = BigInt(db.prepare("SELECT mgr_balance_nano FROM players WHERE id=?").get(7124).mgr_balance_nano);
+  assert.ok(afterConvert > beforeMgr);
+  const allocatedBeforeExchange = BigInt(db.prepare("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'").get().value);
+  const paid = game.intercambiarMgrPorSemillas(7124, "Canje inverso", { crop: 0, qty: 3 });
+  assert.equal(paid, "0.000000276");
+  const afterExchange = BigInt(db.prepare("SELECT mgr_balance_nano FROM players WHERE id=?").get(7124).mgr_balance_nano);
+  const allocatedAfterExchange = BigInt(db.prepare("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'").get().value);
+  assert.equal(afterConvert - afterExchange, 276n);
+  assert.equal(allocatedBeforeExchange - allocatedAfterExchange, 276n);
+  const reverseExtra = JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(7124).extra);
+  assert.equal(reverseExtra.seedProv[0].excluded, 3);
+  assert.equal(reverseExtra.seedProv[0].eligible, 0);
+  assert.throws(() => game.convertirMgr(7124, "Canje inverso", { crop: 0, qty: 1 }), /gratuitas elegibles/i);
+  assert.throws(() => game.intercambiarMgrPorSemillas(7124, "Canje inverso", { crop: 0, qty: 1000000 }), /Saldo MGR insuficiente/i);
+
+  console.log("Game provenance integration: harvest-funded shop eligible, Stars/admin gifts excluded, daily cap configurable, MGR-to-seeds excluded: OK");
 } finally {
   db.close();
   CFG.mgrValuePerToken = old.value;
