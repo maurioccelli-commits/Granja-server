@@ -44,6 +44,7 @@ async function mgr(){
  const el=$("p-mgr");
  el.innerHTML=`<h2>🪙 Mini Token · MGR Mainnet</h2>
  <div class="card"><h3>Estado de MGR · solo lectura</h3><p class="mut">Configuración de Mainnet y contabilidad interna de la granja. Estos datos no sustituyen una consulta directa a la blockchain.</p><div id="mgr-readonly">Consultando estado…</div></div>
+ <div class="card"><h3>📊 Auditoría de distribución MGR Mainnet</h3><p class="mut">Consulta los balances actuales de Tesorería, Liquidez, Premios, Creador y Desarrollo. Valida la titularidad y el Master de cada Jetton Wallet. Solo lectura: no envía fondos ni modifica contabilidad.</p><div class="row"><button class="g" id="mgr-distribution-audit">Auditar cinco destinos</button></div><p id="mgr-distribution-msg" class="mut" aria-live="polite">Pendiente de consulta.</p><pre id="mgr-distribution-report" class="mut" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div>
  <div class="card"><h3>🔎 Verificación de liquidez Mainnet</h3><p class="mut">Consulta de solo lectura para la transferencia de 170.000.000 MGR. No mueve fondos ni modifica saldos, ledger o retiros.</p><div class="row"><button class="g" id="mgr-liquidity-verify">Verificar transferencia</button></div><p id="mgr-liquidity-msg" class="mut" aria-live="polite">Pendiente de consulta.</p><pre id="mgr-liquidity-report" class="mut" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div>
  <div class="card"><h3>🛡️ Migración contable MGR v0 → v1</h3>
  <p class="mut">Operación exclusiva de Producción. Crea una copia SQLite, la guarda en R2, la recupera en un entorno temporal y ejecuta todas las conciliaciones sobre esa copia. Solo si pasa y siguen existiendo exactamente 12 jugadores sin saldo MGR, aplica el backfill nano-MGR en una transacción. No habilita conversiones, retiros ni transferencias.</p>
@@ -56,6 +57,7 @@ async function mgr(){
  <p id="mgr-test-msg" class="mut" aria-live="polite"></p></div>`;
  $("mgr-migrate-run").onclick=ejecutarMigracionMgr;
  $("mgr-liquidity-verify").onclick=verificarLiquidezMgr;
+ $("mgr-distribution-audit").onclick=auditarDistribucionMgr;
  try{
   const [readOnly,s]=await Promise.all([api("mgr/readonly-status"),api("mgr/test-wallet-status")]);
   $("mgr-readonly").innerHTML=`
@@ -94,6 +96,18 @@ async function mgr(){
    $("mgr-test-disconnect").onclick=desconectarWalletAdmin;
   }
  }catch(e){$("mgr-test-msg").textContent=e.message;$("mgr-test-connect").disabled=true}
+}
+async function auditarDistribucionMgr(){
+ const btn=$("mgr-distribution-audit"),msg=$("mgr-distribution-msg"),report=$("mgr-distribution-report");
+ btn.disabled=true;msg.textContent="Consultando cinco Jetton Wallets en TON Mainnet…";report.textContent="";
+ try{
+  const r=await api("mgr/audit-distribution");
+  msg.textContent=r.ok?"Auditoría correcta: las cinco billeteras coinciden con la distribución prevista.":"Auditoría completada con diferencias o errores; revisar el detalle.";
+  report.textContent=JSON.stringify(r,null,2);
+ }catch(e){
+  msg.textContent="No se pudo completar la auditoría: "+e.message;
+  report.textContent=JSON.stringify({httpStatus:e.status||null,diagnostico:e.data||null,readOnly:true,balancesChanged:false,ledgerChanged:false,withdrawalsChanged:false,transactionsEnabled:false},null,2);
+ }finally{btn.disabled=false}
 }
 async function verificarLiquidezMgr(){
  const btn=$("mgr-liquidity-verify"),msg=$("mgr-liquidity-msg"),report=$("mgr-liquidity-report");

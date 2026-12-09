@@ -11,6 +11,7 @@ import { runR2RecoveryCheck, getR2RecoveryStatus, recordR2SyncStatus, getR2SyncS
 import { decideStartupBackup, BACKUP_INTERVAL_MS } from "./mgr-backup-scheduler.js";
 import { verifyMGRTestnetWithdrawal } from "./mgr-withdrawal-verifier.js";
 import { verifyMGRMainnetWithdrawal } from "./mgr-mainnet-withdrawal-verifier.js";
+import { verifyMGRMainnetDistribution } from "./mgr-mainnet-distribution-audit.js";
 import { verifyWithdrawalBeforeMarkPaid, finalizeVerifiedWithdrawal } from "./mgr-withdrawal-approval.js";
 import { issueTonProofChallenge, verifyAndConsumeTonWalletProof } from "./mgr-wallet-proof.js";
 import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEligibleSeedProvenance, assertSeedProvenance } from "./seed-provenance.js";
@@ -3579,6 +3580,26 @@ export function createServer(db = openDb(), game = createGame(db)) {
               balancesChanged: false,
               ledgerChanged: false,
               withdrawalStatusChanged: false,
+              transactionsEnabled: false,
+            });
+          }
+        }
+        // Auditoría de balances de la distribución MGR Mainnet: solo lectura.
+        if (req.method === "GET" && url.pathname === "/admin/mgr/audit-distribution") {
+          if (CFG.tonNetwork !== "mainnet" || CFG.mgrTransactionsEnabled || MGR.activo) {
+            return json(res, 423, { error: "La auditoría exige MGR completamente bloqueado en Mainnet." });
+          }
+          try {
+            const audit = await verifyMGRMainnetDistribution();
+            return json(res, audit.ok ? 200 : 502, audit);
+          } catch (error) {
+            const diagnosticId = crypto.randomUUID();
+            console.error("MGR distribution audit exception", diagnosticId, error);
+            return json(res, 502, {
+              ok: false, readOnly: true, operation: "mainnet_distribution_balance_audit",
+              network: "mainnet", status: "verification_internal_error", diagnosticId,
+              error: String(error?.message || "Error interno de auditoría").slice(0, 240),
+              balancesChanged: false, ledgerChanged: false, withdrawalsChanged: false,
               transactionsEnabled: false,
             });
           }
