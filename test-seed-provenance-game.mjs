@@ -195,8 +195,8 @@ try {
 
   // El máximo diario es configurable y se aplica por jugador.
   game.estado(7123, "Límite diario");
-  CFG.mgrDailyMaxConvert = 0.000001; // 1.000 nano-MGR
-  convert(7123, RULES.startSeeds); // 920 nano-MGR
+  CFG.mgrDailyMaxConvert = 0.0000001; // 100 nano-MGR
+  convert(7123, 1); // 92 nano-MGR
   assert.throws(() => convert(7123, 1), /límite diario/i);
   CFG.mgrDailyMaxConvert = 1000;
 
