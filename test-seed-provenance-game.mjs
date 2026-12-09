@@ -4,7 +4,7 @@ import { openDb, createGame, CFG, RULES, MERCADO, WELCOME } from "./server.js";
 const old = { value: CFG.mgrValuePerToken, min: CFG.mgrMinConvert, daily: CFG.mgrDailyMaxConvert, market: MERCADO.activo };
 CFG.mgrValuePerToken = 1_000_000_000;
 CFG.mgrMinConvert = 0.000000001;
-CFG.mgrDailyMaxConvert = 1000;
+CFG.mgrDailyMaxConvert = 1_000_000;
 MERCADO.activo = true;
 let now = 1_900_000_000_000;
 const db = openDb(":memory:");
