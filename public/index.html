@@ -1485,6 +1485,17 @@ main:not([hidden]) .note:empty{display:none}
     <p class="note" id="mgrFeeExpiry"></p>
   </div>
 
+  <div class="mgrbox" id="mgrFeeAdjustmentPayment" hidden>
+    <h2>Pago adicional de comisión TON</h2>
+    <p class="note" id="mgrFeeAdjustmentAmount"></p>
+    <label>Enviar TON a Tesorería Testnet</label>
+    <input id="mgrFeeAdjustmentTreasury" readonly aria-label="Dirección de Tesorería para ajuste">
+    <label>Referencia obligatoria del pago adicional</label>
+    <input id="mgrFeeAdjustmentReference" readonly aria-label="Referencia del ajuste">
+    <p class="note">Este importe cubre la diferencia detectada al verificar el costo real de la transferencia MGR. Usá la red TON Testnet y copiá la referencia exacta en el comentario.</p>
+    <button class="mgrbtn" id="mgrVerifyFeeAdjustment">Ya envié el TON adicional · verificar</button>
+    <p class="note" id="mgrFeeAdjustmentExpiry"></p>
+  </div>
   <p class="note" id="mgrFeeCreditBalance">Crédito TON en cuenta: 0.000000000 TON</p>
   <h2>Solicitudes recientes</h2>
   <div class="list" id="mgrWithdrawals"><div class="li">Todavía no hay solicitudes.</div></div>
@@ -1934,6 +1945,14 @@ function renderMgr() {
   const fee = M.feePayment;
   $("mgrFeeCreditBalance").textContent = "Crédito TON en cuenta: " + (M.feeCreditTon || "0.000000000") + " TON (incluye el crédito reservado en solicitudes pendientes).";
   $("mgrFeePayment").hidden = !fee;
+  const adjustment = M.feeAdjustment;
+  $("mgrFeeAdjustmentPayment").hidden = !adjustment;
+  if (adjustment) {
+    $("mgrFeeAdjustmentAmount").textContent = "Diferencia adicional detectada: " + (adjustment.required_ton || "—") + " TON.";
+    $("mgrFeeAdjustmentTreasury").value = adjustment.treasury_address || "";
+    $("mgrFeeAdjustmentReference").value = adjustment.payment_ref || "";
+    $("mgrFeeAdjustmentExpiry").textContent = "Vence: " + new Date(adjustment.expires).toLocaleString("es-AR") + ". El retiro seguirá pendiente hasta confirmar este depósito.";
+  }
   if (fee) {
     $("mgrFeeAmount").textContent = "Costo estimado total: " + (fee.estimated_total_ton || fee.totalEstimatedTon || fee.estimated_ton || fee.estimatedTon || "—") + " TON. Crédito reservado: " + (fee.credit_used_ton || fee.creditUsedTon || "0.000000000") + " TON. Debés enviar: " + (fee.estimated_ton || fee.estimatedTon || "—") + " TON. Crédito en cuenta (incluye lo reservado): " + (M.feeCreditTon || "0.000000000") + " TON.";
     $("mgrFeeTreasury").value = fee.treasury_address || fee.treasuryAddress || "";
@@ -2031,6 +2050,19 @@ $("mgrWithdraw").onclick = async () => {
     renderMgr();
     toast(result?.feeCoveredByCredit ? "Tu crédito TON cubrió la comisión. El retiro pasó a revisión manual." : "Solicitud creada. Pagá la comisión TON indicada para continuar.");
   } catch (e) { toast(e.message, true); }
+};
+$("mgrVerifyFeeAdjustment").onclick = async () => {
+  const adjustment = M?.feeAdjustment;
+  if (!adjustment?.id) return toast("No hay un ajuste TON pendiente de verificar.", true);
+  $("mgrVerifyFeeAdjustment").disabled = true;
+  try {
+    const result = await api("ton/fee/adjustment/verify", { adjustmentId: adjustment.id });
+    if (result?.ok === false) { toast(result.message || "Todavía no se confirmó el depósito adicional.", true); return; }
+    M = result;
+    renderMgr();
+    toast("Depósito adicional confirmado. El retiro puede volver a verificarse desde la consola administrativa.");
+  } catch (e) { toast(e.message, true); }
+  finally { $("mgrVerifyFeeAdjustment").disabled = false; }
 };
 $("mgrVerifyFee").onclick = async () => {
   const fee = M?.feePayment;
