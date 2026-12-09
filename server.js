@@ -1662,8 +1662,9 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       const eg = p.extra.eg || (p.extra.eg = []);
       if (eg.includes(e.id)) fail("Ya reclamaste este regalo");
       const q = JSON.parse(e.params);
-      // Los regalos de eventos son otorgados por administración; nunca habilitan conversión MGR.
-      if (q.qty > 0) addSeeds(p, q.crop, q.qty, "excluded");
+      // Las semillas reclamadas como premio de un evento son elegibles para conversión MGR.
+      // Esto no cambia los regalos directos del panel administrativo, que siguen excluidos.
+      if (q.qty > 0) addSeeds(p, q.crop, q.qty, "eligible");
       if (q.harv > 0) p.harv += q.harv;
       eg.push(e.id); if (eg.length > 40) eg.shift();
     }),
