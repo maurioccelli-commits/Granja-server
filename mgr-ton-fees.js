@@ -152,11 +152,17 @@ export function createMgrTonFeeAdjustment(db, {
     throw new Error("El retiro no está pendiente o no pertenece al jugador");
   }
   const existing = db.prepare("SELECT * FROM mgr_ton_fee_adjustments WHERE withdrawal_id=? AND status='awaiting_payment' ORDER BY created DESC LIMIT 1").get(withdrawalId);
-  if (existing) return {
-    id: existing.id, withdrawalId, paymentRef: existing.payment_ref,
-    requiredNanoTon: existing.required_nano_ton, treasuryAddress: existing.treasury_address,
-    expires: existing.expires, status: existing.status,
-  };
+  if (existing) {
+    if (existing.expires <= created) {
+      db.prepare("UPDATE mgr_ton_fee_adjustments SET expires=? WHERE id=? AND status='awaiting_payment'").run(expires, existing.id);
+      existing.expires = expires;
+    }
+    return {
+      id: existing.id, withdrawalId, paymentRef: existing.payment_ref,
+      requiredNanoTon: existing.required_nano_ton, treasuryAddress: existing.treasury_address,
+      expires: existing.expires, status: existing.status,
+    };
+  }
   db.prepare("INSERT INTO mgr_ton_fee_adjustments(id,withdrawal_id,player_id,network,treasury_address,payment_ref,required_nano_ton,status,created,expires) VALUES(?,?,?,'testnet',?,?,?,'awaiting_payment',?,?)")
     .run(id, withdrawalId, playerId, treasuryAddress, paymentRef, required.toString(), created, expires);
   return { id, withdrawalId, paymentRef, requiredNanoTon: required.toString(), treasuryAddress, expires, status: "awaiting_payment" };
