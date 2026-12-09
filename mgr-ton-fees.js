@@ -193,6 +193,10 @@ export function confirmMgrTonFeeAdjustmentDeposit(db, { adjustmentId, playerId, 
   if (recipient !== row.treasury_address || memo !== row.payment_ref) {
     throw new Error("Destinatario o referencia del depósito adicional incorrectos");
   }
+  if (db.prepare("SELECT 1 FROM mgr_ton_fee_deposits WHERE tx_hash=?").get(tx) ||
+      db.prepare("SELECT 1 FROM mgr_ton_fee_adjustments WHERE tx_hash=?").get(tx)) {
+    throw new Error("Este hash TON ya fue utilizado para otro depósito de comisión");
+  }
   const required = BigInt(row.required_nano_ton);
   if (paid < required) throw new Error("El depósito adicional no cubre la diferencia pendiente");
   if (manageTransaction) db.exec("BEGIN IMMEDIATE");
