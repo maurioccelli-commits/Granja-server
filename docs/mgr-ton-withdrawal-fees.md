@@ -22,6 +22,7 @@ Este flujo es exclusivo de TON Testnet. No firma ni transmite transacciones desd
 - `mgr_ton_fee_deposits`: depósito entrante verificado, hash único y evidencia del proveedor.
 - `mgr_ton_fee_credit_ledger`: movimientos de crédito TON, reservas, excedentes, devoluciones por rechazo y ajustes por costo real.
 - `mgr_ton_fee_settlements`: conciliación única por retiro, hash de salida, presupuesto, costo real, crédito devuelto y desglose de comisiones.
+- `mgr_ton_fee_adjustments`: depósitos adicionales verificados cuando el costo real supera el presupuesto inicial.
 
 ## Configuración de Testnet
 
