@@ -69,7 +69,6 @@ async function conectarWalletAdmin(){
   if(!adminTonConnectUI){
    adminTonConnectUI=new TON_CONNECT_UI.TonConnectUI({manifestUrl:location.origin+"/tonconnect-manifest.json"});
    adminTonConnectUI.uiOptions={language:"es",theme:"DARK"};
-   adminTonConnectUI.setConnectionNetwork("-239");
    adminTonConnectUI.onStatusChange(async(wallet)=>{
     if(!wallet?.account?.address)return;
     if(String(wallet.account.chain)!=="-239"){
