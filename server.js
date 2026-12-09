@@ -2357,7 +2357,7 @@ function mgrSummary(db, playerId) {
     mgrBalanceExact: balanceExact,
     wallet, withdrawals, history, feePayment: feePayment ? { ...feePayment, estimated_ton: formatNanoTon(feePayment.estimated_nano_ton) } : null,
     feeCreditNanoTon: feeCreditNanoTon.toString(), feeCreditTon: formatNanoTon(feeCreditNanoTon),
-    withdrawalsEnabled: CFG.mgrWithdrawalsEnabled && /^\d+$/.test(String(CFG.mgrWithdrawalTonFeeNano || "")) && BigInt(CFG.mgrWithdrawalTonFeeNano) > 0n,
+    withdrawalsEnabled: CFG.mgrWithdrawalsEnabled && /^\d+$/.test(String(CFG.mgrWithdrawalTonFeeNano || "")) && BigInt(CFG.mgrWithdrawalTonFeeNano) > 0n && BigInt(CFG.mgrWithdrawalTonFeeNano) <= BigInt("9223372036854775807"),
     conversion: { valuePerToken: CFG.mgrValuePerToken, minMgr: CFG.mgrMinConvert, maxSupply: CFG.mgrMaxSupply,
       allocated: nanoSchema ? Number(formatMgrUnits(BigInt(allocatedExact))) : Number(allocatedLegacy),
       allocatedExact: nanoSchema ? formatMgrUnits(BigInt(allocatedExact)) : null, network: CFG.tonNetwork },
@@ -2644,7 +2644,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (r === "ton/retirar") {
           if (!CFG.mgrWithdrawalsEnabled) return json(res, 503, { error: "Los retiros MGR permanecen deshabilitados mientras se completa la prueba de comisiones TON en Testnet." });
           if (CFG.tonNetwork !== "testnet") throw badReq("El pago de comisiones solo está habilitado para TON Testnet");
-          if (!/^\d+$/.test(String(CFG.mgrWithdrawalTonFeeNano || "")) || BigInt(CFG.mgrWithdrawalTonFeeNano) <= 0n) {
+          if (!/^\d+$/.test(String(CFG.mgrWithdrawalTonFeeNano || "")) || BigInt(CFG.mgrWithdrawalTonFeeNano) <= 0n || BigInt(CFG.mgrWithdrawalTonFeeNano) > BigInt("9223372036854775807")) {
             return json(res, 503, { error: "La estimación de comisión TON todavía no está configurada; no se creó el retiro ni se descontó MGR." });
           }
           const amountText = String(body.amount ?? "").trim();
