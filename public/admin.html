@@ -67,11 +67,13 @@ async function mgr(){
     <div class="k"><small>Suministro fijo</small><b>${n(readOnly.maxSupply)} MGR</b></div>
     <div class="k"><small>Decimales</small><b>${n(readOnly.decimals)}</b></div>
     <div class="k"><small>Mínimo configurado</small><b>${n(readOnly.minimumConversion,3)} MGR</b></div>
+    <div class="k"><small>Máximo diario por jugador</small><b>${n(readOnly.dailyMaximumConversion,3)} MGR</b></div>
     <div class="k"><small>Asignación interna</small><b>${n(readOnly.allocated,9)} MGR</b></div>
     <div class="k"><small>Jugadores con saldo MGR</small><b>${n(readOnly.playersWithBalance)}</b></div>
     <div class="k"><small>Asientos contables</small><b>${n(readOnly.ledgerEntries)}</b></div>
     <div class="k"><small>Retiros pendientes</small><b>${n(readOnly.pendingWithdrawals)}</b></div>
    </div>
+   <p class="mut"><b>Procedencia de semillas para conversión</b><br>Convertibles: semillas iniciales gratuitas, recompensas automáticas gratuitas, premios de eventos y semillas compradas con cosechas. No convertibles: semillas compradas con Telegram Stars, regalos directos administrativos y lotes sin procedencia verificable.</p>
    <p class="mut"><b>Contrato Master</b><br><code>${esc(readOnly.masterAddress)}</code></p>
    <p class="mut"><b>Propietario de tesorería</b><br><code>${esc(readOnly.treasuryOwnerAddress)}</code></p>
    <p class="mut"><b>Jetton Wallet de tesorería</b><br><code>${esc(readOnly.treasuryJettonWalletAddress)}</code></p>
