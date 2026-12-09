@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CFG, openDb, createGame, createServer, validatePendingMgrRestore } from "./server.js";
 import { auditMgrDatabase } from "./mgr-audit.js";
+import { getMgrTonFeeCredit } from "./mgr-ton-fees.js";
 
 const previousDbPath = CFG.dbPath;
 const tempDir = mkdtempSync(join(tmpdir(), "mgr-restore-compare-"));
@@ -131,6 +132,16 @@ try {
   assert.equal(balance(), 8750000000n);
   let pending = db.prepare("SELECT id FROM mgr_withdrawals WHERE player_id=? AND status='pending'").get(playerId);
   const rejectedId = pending.id;
+  // Si el retiro se rechaza antes de enviar MGR, el depósito y el crédito usado vuelven como crédito TON.
+  const feeNow = Date.now();
+  db.prepare("INSERT INTO mgr_ton_fee_credit_ledger(player_id,delta_nano_ton,kind,reference,created) VALUES(?,?,'credit_excess',?,?)")
+    .run(playerId, "20000000", "prior-credit:" + rejectedId, feeNow);
+  db.prepare("INSERT INTO mgr_ton_fee_credit_ledger(player_id,delta_nano_ton,kind,reference,created) VALUES(?,?,'credit_used',?,?)")
+    .run(playerId, "-20000000", "use:" + rejectedId, feeNow);
+  db.prepare("INSERT INTO mgr_ton_fee_requests(withdrawal_id,player_id,network,treasury_address,payment_ref,estimated_nano_ton,estimated_total_nano_ton,credit_used_nano_ton,status,created,expires) VALUES(?,?,'testnet',?,?,?,?,?,'paid',?,?)")
+    .run(rejectedId, playerId, "0:test-treasury", "fee:" + rejectedId, "100000000", "120000000", "20000000", feeNow, feeNow + 60000);
+  db.prepare("INSERT INTO mgr_ton_fee_deposits(tx_hash,withdrawal_id,player_id,amount_nano_ton,verified_at,verification_json) VALUES(?,?,?,?,?,?)")
+    .run("d".repeat(64), rejectedId, playerId, "100000000", feeNow, "{}");
   assert.equal(withdrawal(rejectedId).amount_nano, 1250000000);
   assert.equal(withdrawal(rejectedId).amount, 0, "la columna histórica debe permanecer neutra en esquema v1");
   const adminList = await fetch(base + "/admin/mgr/pendientes", { headers: adminHeaders });
@@ -142,6 +153,8 @@ try {
   assert.equal(result.status, 200);
   assert.equal(withdrawal(rejectedId).status, "rejected");
   assert.equal(balance(), 10000000000n);
+  assert.equal(getMgrTonFeeCredit(db, playerId), 120000000n, "el depósito TON y el crédito reservado se restauran como crédito");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM mgr_ton_fee_credit_ledger WHERE reference=? AND kind='withdrawal_rejected_refund'").get(`refund_fee_${rejectedId}`).n, 0);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM mgr_ledger WHERE reference=? AND kind='withdrawal_refund'").get(`refund_${rejectedId}`).n, 1);
   result = await post(`/admin/mgr/${rejectedId}`, { status: "rejected" }, adminHeaders);
   assert.equal(result.status, 404);
