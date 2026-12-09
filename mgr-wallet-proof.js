@@ -32,9 +32,9 @@ export function issueTonProofChallenge(db, playerId, now = Date.now()) {
  */
 export async function verifyAndConsumeTonWalletProof({
   db, playerId, address, chain, publicKey, proof, stateInit, expectedDomain,
-  now = Date.now(), verify = verifyTonProof,
+  now = Date.now(), verify = verifyTonProof, expectedNetwork = "-3",
 }) {
-  if (String(chain) !== "-3") return { ok: false, status: "wrong_network" };
+  if (String(chain) !== String(expectedNetwork)) return { ok: false, status: "wrong_network" };
   if (!proof || typeof proof !== "object" || typeof proof.payload !== "string" ||
       typeof stateInit !== "string" || typeof address !== "string") {
     return { ok: false, status: "missing_proof" };
@@ -55,5 +55,5 @@ export async function verifyAndConsumeTonWalletProof({
   const consumed = db.prepare(`DELETE FROM mgr_ton_proof_challenges
     WHERE player_id=? AND payload=? AND expires>?`).run(playerId, challenge.payload, now).changes;
   if (consumed !== 1) return { ok: false, status: "challenge_already_used" };
-  return { ok: true, status: "verified", address, network: "testnet" };
+  return { ok: true, status: "verified", address, network: String(expectedNetwork) === "-239" ? "mainnet" : "testnet" };
 }
