@@ -3230,11 +3230,13 @@ async function loadCommunity() {
   try {
     communityData = await api("community/estado");
     channelsEl.innerHTML = communityData.channels.length ? communityData.channels.map((item) =>
-      `<div class="box"><b>🌱 ${communityEsc(item.title)}</b><p class="note">Premio diario: 1 semilla de zanahoria.</p><p><a href="${communityEsc(item.url)}" target="_blank" rel="noopener">Abrir canal de Telegram ↗</a></p><button type="button" class="btn hot" data-community-channel="${communityEsc(item.id)}" ${item.claimed ? "disabled" : ""}>${item.claimed ? "✓ Premio reclamado hoy" : "Verificar suscripción y reclamar"}</button></div>`
+      `<div class="box"><b>🌱 ${communityEsc(item.title)}</b><p class="note">Premio diario: 1 semilla de zanahoria.</p><p><button type="button" class="btn ghost" data-community-open="${communityEsc(item.url)}">Abrir canal de Telegram ↗</button></p><button type="button" class="btn hot" data-community-channel="${communityEsc(item.id)}" ${item.claimed ? "disabled" : ""}>${item.claimed ? "✓ Premio reclamado hoy" : "Verificar suscripción y reclamar"}</button></div>`
     ).join("") : '<div class="box"><p class="note">Todavía no hay canales oficiales configurados.</p></div>';
     sponsorsEl.innerHTML = communityData.sponsors.length ? communityData.sponsors.map((item) =>
-      `<div class="box"><b>🎁 ${communityEsc(item.title)}</b><p class="note">Premio diario: 50 cosechas por participar y utilizar la Mini App.</p><p><a href="${communityEsc(item.url)}" target="_blank" rel="noopener">Abrir Mini App patrocinadora ↗</a></p><p class="note">${item.claimed ? "✓ Premio recibido hoy" : "El premio se acredita cuando el patrocinador confirma la participación."}</p></div>`
+      `<div class="box"><b>🎁 ${communityEsc(item.title)}</b><p class="note">Premio diario: 50 cosechas por participar y utilizar la Mini App.</p><p><button type="button" class="btn ghost" data-community-open="${communityEsc(item.url)}">Abrir Mini App patrocinadora ↗</button></p><p class="note">${item.claimed ? "✓ Premio recibido hoy" : "El premio se acredita cuando el patrocinador confirma la participación."}</p></div>`
     ).join("") : '<div class="box"><p class="note">Todavía no hay Mini Apps patrocinadoras configuradas.</p></div>';
+    channelsEl.querySelectorAll("[data-community-open]").forEach((button) => button.addEventListener("click", () => { const url=button.dataset.communityOpen; if (tgw?.openTelegramLink) tgw.openTelegramLink(url); else window.open(url,"_blank","noopener"); }));
+    sponsorsEl.querySelectorAll("[data-community-open]").forEach((button) => button.addEventListener("click", () => { const url=button.dataset.communityOpen; if (tgw?.openTelegramLink) tgw.openTelegramLink(url); else window.open(url,"_blank","noopener"); }));
     channelsEl.querySelectorAll("[data-community-channel]").forEach((button) => button.addEventListener("click", async () => {
       button.disabled = true; button.textContent = "Verificando suscripción…";
       const ok = await call("community/reclamar-canal", { channelId: button.dataset.communityChannel });
