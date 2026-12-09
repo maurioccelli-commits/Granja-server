@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: [main, mgr-jetton-development, mgr-withdrawal-hardening, mgr-testnet-chain-verification, mgr-fixed-supply-jetton, mgr-tonconnect-restore-testnet-wallet, mgr-gramwallet-tonproof-final, mgr-testnet-integrated, mgr-nano-accounting, mgr-migration-dryrun, desarrollo/mgr-seguridad-integrada, mgr/withdrawal-ton-fee-credit-testnet, mgr/testnet-readonly-transfer-audit, mgr/testnet-jetton-fee-tree-audit]
   push:
-    branches: [mgr-nano-accounting, mgr-jetton-development, mgr-withdrawal-hardening, mgr-ton-proof-valid-test, mgr-testnet-chain-verification, mgr-fixed-supply-jetton, mgr-gramwallet-tonproof-final, mgr-testnet-integrated, mgr-migration-dryrun, desarrollo/mgr-seguridad-integrada, feature/mgr-testnet-readonly-balance, feature/mgr-testnet-withdrawal-verification, test/mgr-withdrawal-negative-cases, test/mgr-withdrawal-pagination, test/mgr-verifier-history-limit, test/mgr-history-limit-admin-message, mgr/testnet-readonly-transfer-audit]
+    branches: [mgr-nano-accounting, mgr-jetton-development, mgr-withdrawal-hardening, mgr-ton-proof-valid-test, mgr-testnet-chain-verification, mgr-fixed-supply-jetton, mgr-gramwallet-tonproof-final, mgr-testnet-integrated, mgr-migration-dryrun, desarrollo/mgr-seguridad-integrada, feature/mgr-testnet-readonly-balance, feature/mgr-testnet-withdrawal-verification, test/mgr-withdrawal-negative-cases, test/mgr-withdrawal-pagination, test/mgr-verifier-history-limit, test/mgr-history-limit-admin-message, mgr/testnet-readonly-transfer-audit, mgr/testnet-jetton-fee-tree-audit]
 
 jobs:
   test:
