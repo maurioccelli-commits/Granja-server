@@ -18,6 +18,14 @@ try {
   db.prepare("UPDATE mgr_withdrawals SET status='pending' WHERE id='wd-2'").run();
   assert.throws(() => confirmMgrTonFeeDeposit(db,{withdrawalId:"wd-1",verification:{ok:true,network:"testnet",confirmed:true,utime:2,txHash:tx,amountNanoTon:"120000000",recipient:"0:test-treasury",memo:"fee_wd-1"},verifiedAt:2000}), /ya procesada/);
   assert.throws(() => createMgrTonFeeRequest(db,{withdrawalId:"wd-3",playerId:7,treasuryAddress:"0:test-treasury",paymentRef:"fee_wd-2",estimatedNanoTon:100000000n,created:1000,expires:999999}));
+  db.prepare("UPDATE mgr_withdrawals SET status='awaiting_fee' WHERE id='wd-3'").run();
+  createMgrTonFeeRequest(db,{withdrawalId:"wd-3",playerId:7,treasuryAddress:"0:test-treasury",paymentRef:"fee_wd-3",estimatedNanoTon:100000000n,created:1000,expires:999999});
+  db.exec("BEGIN IMMEDIATE");
+  confirmMgrTonFeeDeposit(db,{withdrawalId:"wd-3",verification:{ok:true,network:"testnet",confirmed:true,utime:2,txHash:"c".repeat(64),amountNanoTon:"100000000",recipient:"0:test-treasury",memo:"fee_wd-3"},verifiedAt:3000,manageTransaction:false});
+  db.exec("ROLLBACK");
+  assert.equal(db.prepare("SELECT status FROM mgr_ton_fee_requests WHERE withdrawal_id='wd-3'").get().status,"awaiting_payment");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM mgr_ton_fee_deposits WHERE withdrawal_id='wd-3'").get().n,0);
+  db.prepare("UPDATE mgr_withdrawals SET status='pending' WHERE id='wd-3'").run();
   const used=applyMgrTonFeeCredit(db,{playerId:7,withdrawalId:"wd-2",requiredNanoTon:15000000n,created:3000});
   assert.deepEqual(used,{creditUsedNanoTon:"15000000",remainingNanoTon:"0",creditBalanceNanoTon:"5000000"});
   assert.equal(getMgrTonFeeCredit(db,7),5000000n);
