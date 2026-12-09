@@ -2762,7 +2762,10 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           if (!verification.ok) return json(res, 200, { ok: false, status: verification.status, message: "Todavía no se confirmó el depósito adicional." });
           db.exec("BEGIN IMMEDIATE");
           try {
-            confirmMgrTonFeeAdjustmentDeposit(db, { adjustmentId, playerId: id, verification, verifiedAt: Date.now(), manageTransaction: false });
+            const adjustmentPaid = confirmMgrTonFeeAdjustmentDeposit(db, { adjustmentId, playerId: id, verification, verifiedAt: Date.now(), manageTransaction: false });
+            db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)")
+              .run(Date.now(), "MGR ajuste comisión TON recibido", id,
+                adjustmentId + " · depósito " + formatNanoTon(BigInt(adjustmentPaid.paidNanoTon)) + " TON · tx " + verification.txHash);
             db.exec("COMMIT");
           } catch (error) { db.exec("ROLLBACK"); throw error; }
           return json(res, 200, await mgrSummaryWithOnchain(db, id, getOnchainBalance));
@@ -3696,11 +3699,15 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
                   let feeAdjustment;
                   db.exec("BEGIN IMMEDIATE");
                   try {
+                    const adjustmentPlayerId = Number(db.prepare("SELECT player_id FROM mgr_withdrawals WHERE id=?").get(rid)?.player_id);
                     feeAdjustment = createMgrTonFeeAdjustment(db, {
-                      id: adjustmentId, withdrawalId: rid, playerId: Number(db.prepare("SELECT player_id FROM mgr_withdrawals WHERE id=?").get(rid)?.player_id),
+                      id: adjustmentId, withdrawalId: rid, playerId: adjustmentPlayerId,
                       treasuryAddress: feeRequest?.treasury_address || CFG.mgrTreasuryTonAddress,
                       paymentRef, requiredNanoTon: shortfall, created, expires,
                     });
+                    db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)")
+                      .run(created, "MGR ajuste comisión TON creado", adjustmentPlayerId,
+                        rid + " · diferencia pendiente " + formatNanoTon(shortfall) + " TON · referencia " + feeAdjustment.paymentRef);
                     db.exec("COMMIT");
                   } catch (error) { db.exec("ROLLBACK"); throw error; }
                   return json(res, 409, {
