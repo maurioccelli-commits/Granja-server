@@ -78,7 +78,7 @@ const excessMessage = {
 };
 let treasuryTx = {
   transaction_id: { hash: "fa".repeat(32) },
-  total_fees: { coins: "2000000" },
+  total_fees: { coins: "836185" },
   in_msg: { hash: ownerOut.hash },
   out_msgs: [{
     hash: messageHash,
@@ -90,13 +90,13 @@ let treasuryTx = {
 };
 let ownerTx = {
   transaction_id: { hash: txHash },
-  total_fees: { coins: "1000000" },
+  total_fees: { coins: "552032" },
   in_msg: { hash: "dd".repeat(32) },
   out_msgs: [ownerOut],
 };
 let recipientTx = {
   transaction_id: { hash: "ef".repeat(32) },
-  total_fees: { coins: "3000000" },
+  total_fees: { coins: "740682" },
   description: { aborted: false, compute_ph: { success: true }, action: { success: true } },
   in_msg: { ...treasuryTx.out_msgs[0], source: MGR_TESTNET_TREASURY_JETTON_WALLET },
   out_msgs: [notificationMessage, excessMessage],
@@ -150,12 +150,12 @@ assert.equal(valid.ok, true);
 assert.equal(valid.status, "transfer_observed");
 
 assert.equal(valid.amount, "0.002");
-assert.equal(valid.networkFeeNanoTon, "6064787");
+assert.equal(valid.networkFeeNanoTon, "2193686");
 assert.equal(valid.feeReconciliationStatus, "complete");
 assert.deepEqual(valid.feeBreakdownNanoTon, {
-  treasuryOwner: "1000000",
-  treasuryJettonWallet: "2000000",
-  recipientJettonWallet: "3000000",
+  treasuryOwner: "552032",
+  treasuryJettonWallet: "836185",
+  recipientJettonWallet: "740682",
   recipientOwnerNotification: "12919",
   treasuryOwnerExcess: "51868",
 });
@@ -168,18 +168,18 @@ ownerTx = structuredClone(originalOwnerTx);
 treasuryTx = structuredClone(originalTreasuryTx);
 recipientTx = structuredClone(originalRecipientTx);
 for (const tx of [ownerTx, treasuryTx, recipientTx, notificationTx, excessTx]) delete tx.total_fees;
-ownerTx.fee = "1000000";
-treasuryTx.fee = "2000000";
-recipientTx.fee = "3000000";
+ownerTx.fee = "552032";
+treasuryTx.fee = "836185";
+recipientTx.fee = "740682";
 notificationTx.fee = "12919";
 excessTx.fee = "51868";
 const v2FeeResult = await verifyMGRTestnetWithdrawal(args);
 assert.equal(v2FeeResult.feeReconciliationStatus, "complete");
-assert.equal(v2FeeResult.networkFeeNanoTon, "6064787");
+assert.equal(v2FeeResult.networkFeeNanoTon, "2193686");
 assert.deepEqual(v2FeeResult.feeBreakdownNanoTon, {
-  treasuryOwner: "1000000",
-  treasuryJettonWallet: "2000000",
-  recipientJettonWallet: "3000000",
+  treasuryOwner: "552032",
+  treasuryJettonWallet: "836185",
+  recipientJettonWallet: "740682",
   recipientOwnerNotification: "12919",
   treasuryOwnerExcess: "51868",
 });
