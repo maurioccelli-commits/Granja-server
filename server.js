@@ -10,6 +10,7 @@ import { r2Configuration, syncAllIncrementalBackupsToR2, hydrateIncrementalBacku
 import { runR2RecoveryCheck, getR2RecoveryStatus, recordR2SyncStatus, getR2SyncStatus, getR2HealthHistory, configureR2HealthStore } from "./mgr-backup-recovery.js";
 import { decideStartupBackup, BACKUP_INTERVAL_MS } from "./mgr-backup-scheduler.js";
 import { verifyMGRTestnetWithdrawal } from "./mgr-withdrawal-verifier.js";
+import { verifyMGRMainnetWithdrawal } from "./mgr-mainnet-withdrawal-verifier.js";
 import { verifyWithdrawalBeforeMarkPaid, finalizeVerifiedWithdrawal } from "./mgr-withdrawal-approval.js";
 import { issueTonProofChallenge, verifyAndConsumeTonWalletProof } from "./mgr-wallet-proof.js";
 import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEligibleSeedProvenance, assertSeedProvenance } from "./seed-provenance.js";
@@ -3570,11 +3571,11 @@ export function createServer(db = openDb(), game = createGame(db)) {
           if (nanoReady) row.amount = formatMgrUnits(getWithdrawalMgrNano(db, rid));
           if (body.status === "paid") {
             const verification = await verifyWithdrawalBeforeMarkPaid({
-              row, txHash: body.txHash, verifier: verifyMGRTestnetWithdrawal,
+              row, txHash: body.txHash, verifier: verifyMGRMainnetWithdrawal, expectedNetwork: "mainnet",
             });
             if (!verification.ok) {
               return json(res, 400, {
-                error: "El retiro no se puede marcar como pagado: la transferencia no quedó verificada en TON Testnet.",
+                error: "El retiro no se puede marcar como pagado: la transferencia no quedó verificada en TON Mainnet.",
                 verification: verification.status,
                 reason: verification.reason || undefined,
               });
@@ -3582,6 +3583,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
             const finalized = finalizeVerifiedWithdrawal(db, {
               withdrawalId: rid, txHash: body.txHash, now: Date.now(),
             });
+            if (finalized === "duplicate_hash") return json(res, 409, { error: "Ese hash de transferencia ya fue utilizado en otro retiro. No se puede reutilizar." });
             if (!finalized) return json(res, 409, { error: "El retiro ya fue procesado por otra solicitud. Actualizá el panel." });
           } else if (body.status === "rejected") {
             db.exec("BEGIN IMMEDIATE");

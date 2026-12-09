@@ -13,6 +13,11 @@ const good = async (args) => {
 };
 assert.equal((await verifyWithdrawalBeforeMarkPaid({ row, txHash: "ab".repeat(32), verifier: good })).ok, true);
 assert.equal(calls, 1);
+const mainnetValid = await verifyWithdrawalBeforeMarkPaid({
+  row, txHash: "cd".repeat(32), expectedNetwork: "mainnet",
+  verifier: async () => ({ ok: true, status: "transfer_observed", network: "mainnet", amount: "2", recipient: row.wallet_address }),
+});
+assert.equal(mainnetValid.ok, true, "Mainnet approval must accept only the Mainnet verifier result");
 assert.equal((await verifyWithdrawalBeforeMarkPaid({ row: null, txHash: "ab".repeat(32), verifier: good })).status, "withdrawal_not_found");
 assert.equal((await verifyWithdrawalBeforeMarkPaid({ row, txHash: "short", verifier: good })).status, "invalid_hash");
 assert.equal(calls, 1, "invalid hashes must not trigger blockchain queries");
