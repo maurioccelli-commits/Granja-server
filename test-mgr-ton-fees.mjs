@@ -78,6 +78,7 @@ try {
   db.prepare("UPDATE mgr_ton_fee_requests SET status='paid' WHERE withdrawal_id='wd-6'").run();
   db.prepare("INSERT INTO mgr_ton_fee_deposits(tx_hash,withdrawal_id,player_id,amount_nano_ton,verified_at,verification_json) VALUES(?,?,?,?,?,?)")
     .run("b".repeat(64),"wd-6",7,"100000000",7001,"{}");
+  db.prepare("UPDATE mgr_withdrawals SET status='pending' WHERE id='wd-6'").run();
   const adjustment=createMgrTonFeeAdjustment(db,{
     id:"adj-wd-6",withdrawalId:"wd-6",playerId:7,treasuryAddress:"0:test-treasury",
     paymentRef:"fee_adjust_wd-6",requiredNanoTon:20000000n,created:7100,expires:999999,
