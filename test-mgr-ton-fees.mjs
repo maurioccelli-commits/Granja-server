@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { Address } from "@ton/core";
+import { MGR_TESTNET_TREASURY_OWNER } from "./mgr-withdrawal-verifier.js";
 import { ensureMgrTonFeeSchema, createMgrTonFeeRequest, getMgrTonFeeCredit, applyMgrTonFeeCredit, confirmMgrTonFeeDeposit, refundMgrTonFeeOnRejectedWithdrawal, settleMgrTonFeeForPaidWithdrawal, createMgrTonFeeAdjustment, getMgrTonFeeAdjustment, confirmMgrTonFeeAdjustmentDeposit } from "./mgr-ton-fees.js";
 assert.equal(
   Address.parse("0QCSPbzYDiZd-eRY9PHBbJJBNpbLZi8ehpWkyIHCn9moe0wJ").toRawString(),
-  "0:d14904e1f4e2f2d25b85699519e183960571efa25676355ad23b2386e64a4843",
+  MGR_TESTNET_TREASURY_OWNER,
   "La dirección friendly fijada en Testnet debe corresponder a la dirección propietaria raw confirmada",
 );
 const db = new DatabaseSync(":memory:");
