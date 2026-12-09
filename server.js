@@ -5,6 +5,7 @@ import path from "node:path";
 import os from "node:os";
 import crypto from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
+import { Address } from "@ton/core";
 import { fileURLToPath } from "node:url";
 import { verifyTonProof, isWalletTgStateInit } from "./ton-proof.js";
 import { inspectTestnetWallet } from "./ton-testnet.js";
@@ -25,7 +26,8 @@ import {
 } from "./mgr-accounting.js";
 import { ensureMgrReserveSchema, debitMgrReserveNano, auditMgrReserves } from "./mgr-reserve-accounting.js";
 import { parseMgrUnits, formatMgrUnits } from "./mgr-amounts.js";
-import { ensureMgrTonFeeSchema } from "./mgr-ton-fees.js";
+import { ensureMgrTonFeeSchema, createMgrTonFeeRequest, confirmMgrTonFeeDeposit, getMgrTonFeeCredit } from "./mgr-ton-fees.js";
+import { verifyMgrTonFeeDepositOnTestnet } from "./mgr-ton-fee-deposit-verifier.js";
 import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEligibleSeedProvenance, assertSeedProvenance } from "./seed-provenance.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -77,6 +79,8 @@ export const CFG = {
   // Dirección pública de la tesorería propietaria MGR en TON Testnet (workchain 0).
   // Puede sobrescribirse por entorno; nunca reutilizar la dirección Mainnet aquí.
   mgrTreasuryTonAddress: ENV.MGR_TREASURY_TON_ADDRESS || "0QCSPbzYDiZd-eRY9PHBbJJBNpbLZi8ehpWkyIHCn9moe0wJ",
+  mgrWithdrawalTonFeeNano: ENV.MGR_WITHDRAWAL_TON_FEE_NANO || "",
+  mgrWithdrawalsEnabled: ENV.MGR_WITHDRAWALS_ENABLED === "1",
   tonNetwork: "testnet",
   tonProofDomain: ENV.TON_PROOF_DOMAIN || "granja-server-production.up.railway.app",
 };
@@ -2324,6 +2328,10 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
 }
 
 // ---- Mini Token MGR: resumen, wallet y retiros manuales ----
+function formatNanoTon(value) {
+  const nano = BigInt(value || "0");
+  return (nano / 1000000000n).toString() + "." + (nano % 1000000000n).toString().padStart(9, "0");
+}
 function mgrSummary(db, playerId) {
   const nanoSchema = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
   const p = db.prepare(nanoSchema
@@ -2333,6 +2341,8 @@ function mgrSummary(db, playerId) {
   const withdrawals = nanoSchema
     ? db.prepare("SELECT id,CAST(amount_nano AS TEXT) AS amount_nano,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId).map((w) => ({...w, amount: formatMgrUnits(BigInt(w.amount_nano)), amount_display: formatMgrUnits(BigInt(w.amount_nano))}))
     : db.prepare("SELECT id,amount,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId).map((w) => ({...w, amount_display: Number(w.amount).toFixed(9)}));
+  const feePayment = nanoSchema ? db.prepare("SELECT withdrawal_id,payment_ref,treasury_address,estimated_nano_ton,expires,status FROM mgr_ton_fee_requests WHERE player_id=? AND status='awaiting_payment' ORDER BY created DESC LIMIT 1").get(playerId) || null : null;
+  const feeCreditNanoTon = nanoSchema ? getMgrTonFeeCredit(db, playerId) : 0n;
   const allocatedLegacy = db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0;
   const allocatedExact = nanoSchema
     ? db.prepare("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'").get()?.value || "0"
@@ -2345,7 +2355,8 @@ function mgrSummary(db, playerId) {
   return {
     seeds, mgrBalance: balanceExact ?? Number((p?.mgr_balance || 0).toFixed(9)),
     mgrBalanceExact: balanceExact,
-    wallet, withdrawals, history,
+    wallet, withdrawals, history, feePayment: feePayment ? { ...feePayment, estimated_ton: formatNanoTon(feePayment.estimated_nano_ton) } : null,
+    feeCreditNanoTon: feeCreditNanoTon.toString(), feeCreditTon: formatNanoTon(feeCreditNanoTon),
     conversion: { valuePerToken: CFG.mgrValuePerToken, minMgr: CFG.mgrMinConvert, maxSupply: CFG.mgrMaxSupply,
       allocated: nanoSchema ? Number(formatMgrUnits(BigInt(allocatedExact))) : Number(allocatedLegacy),
       allocatedExact: nanoSchema ? formatMgrUnits(BigInt(allocatedExact)) : null, network: CFG.tonNetwork },
@@ -2630,39 +2641,88 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         }
         if (r === "ton/convertir") { game.convertirMgr(id, name, body); return json(res, 200, await mgrSummaryWithOnchain(db, id, getOnchainBalance)); }
         if (r === "ton/retirar") {
+          if (!CFG.mgrWithdrawalsEnabled) return json(res, 503, { error: "Los retiros MGR permanecen deshabilitados mientras se completa la prueba de comisiones TON en Testnet." });
+          if (CFG.tonNetwork !== "testnet") throw badReq("El pago de comisiones solo está habilitado para TON Testnet");
+          if (!/^\d+$/.test(String(CFG.mgrWithdrawalTonFeeNano || "")) || BigInt(CFG.mgrWithdrawalTonFeeNano) <= 0n) {
+            return json(res, 503, { error: "La estimación de comisión TON todavía no está configurada; no se creó el retiro ni se descontó MGR." });
+          }
           const amountText = String(body.amount ?? "").trim();
           if (amountText.length > 17 || !/^\d+(?:\.\d{1,9})?$/.test(amountText)) throw badReq("Ingresá una cantidad válida (hasta 9 decimales)");
           const [whole, fraction = ""] = amountText.split(".");
-          const units = BigInt(`${whole}${fraction.padEnd(9, "0")}`);
+          const units = BigInt(whole + fraction.padEnd(9, "0"));
           if (units <= 0n || units > BigInt("9223372036854775807")) throw badReq("La cantidad de retiro está fuera del rango permitido");
-          const nanoSchema = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
+          if (Number(db.prepare("PRAGMA user_version").get().user_version) !== 1) throw badReq("Los retiros con comisión TON requieren el esquema contable MGR v1");
+          requireMgrNanoSchema(db);
           const wallet = db.prepare("SELECT address,status,proof_verified FROM mgr_wallets WHERE player_id=?").get(id);
           if (!wallet || wallet.status !== "approved" || wallet.proof_verified !== 1) throw badReq("Primero verificá tu wallet con TON Proof y esperá su aprobación manual");
-          const requestId = `mgr_${crypto.randomUUID()}`;
+          const active = db.prepare("SELECT 1 FROM mgr_withdrawals WHERE player_id=? AND status='awaiting_fee' LIMIT 1").get(id);
+          if (active) throw badReq("Ya tenés un retiro esperando el pago de la comisión TON");
+          const treasuryAddress = Address.parse(CFG.mgrTreasuryTonAddress).toRawString();
+          const requestId = "mgr_" + crypto.randomUUID();
+          const paymentRef = "MGRFEE_" + crypto.randomUUID();
+          const created = Date.now(), expires = created + 30 * 60 * 1000;
           db.exec("BEGIN IMMEDIATE");
           try {
-            if (nanoSchema) {
-              requireMgrNanoSchema(db);
-              const balance = getPlayerMgrNano(db, id);
-              if (balance === null) throw badReq("Jugador no encontrado");
-              if (balance < units) throw badReq("Saldo MGR insuficiente");
-              adjustPlayerMgrNano(db, id, -units);
-              insertMgrWithdrawalNano(db, { id: requestId, playerId: id, amount: units, walletAddress: wallet.address, created: Date.now() });
-              appendMgrLedgerNano(db, { playerId: id, kind: "withdrawal_request", delta: -units, reference: requestId, created: Date.now() });
-            } else {
-              const p = db.prepare("SELECT mgr_balance FROM players WHERE id=?").get(id);
-              if (!p) throw badReq("Jugador no encontrado");
-              const balanceParts = Number(p.mgr_balance || 0).toFixed(9).split(".");
-              const balanceUnits = BigInt(balanceParts[0] + balanceParts[1]);
-              if (balanceUnits < units) throw badReq("Saldo MGR insuficiente");
-              const cant = Number(units) / 1e9;
-              db.prepare("UPDATE players SET mgr_balance=MAX(0,mgr_balance-?) WHERE id=?").run(cant, id);
-              db.prepare("INSERT INTO mgr_withdrawals(id,player_id,amount,wallet_address,status,created,updated) VALUES(?,?,?,?,'pending',?,?)").run(requestId, id, cant, wallet.address, Date.now(), Date.now());
-              db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_request',?,?,?)").run(id, -cant, requestId, Date.now());
-            }
+            const balance = getPlayerMgrNano(db, id);
+            if (balance === null) throw badReq("Jugador no encontrado");
+            const heldStmt = db.prepare("SELECT amount_nano FROM mgr_withdrawals WHERE player_id=? AND status='awaiting_fee'");
+            heldStmt.setReadBigInts(true);
+            const held = heldStmt.all(id).reduce((sum, row) => sum + row.amount_nano, 0n);
+            if (balance - held < units) throw badReq("Saldo MGR insuficiente o ya reservado en otra solicitud");
+            db.prepare("INSERT INTO mgr_withdrawals(id,player_id,amount,amount_nano,wallet_address,status,created,updated) VALUES(?,?,0,?,?,'awaiting_fee',?,?)")
+              .run(requestId, id, units, wallet.address, created, created);
+            const fee = createMgrTonFeeRequest(db, {
+              withdrawalId: requestId, playerId: id, treasuryAddress, paymentRef,
+              estimatedNanoTon: BigInt(CFG.mgrWithdrawalTonFeeNano), created, expires,
+            });
             db.exec("COMMIT");
+            return json(res, 200, {
+              ...(await mgrSummaryWithOnchain(db, id, getOnchainBalance)),
+              feePayment: { ...fee, treasuryAddress, network: "testnet", estimatedTon: formatNanoTon(fee.estimatedNanoTon) },
+            });
           } catch (e) { db.exec("ROLLBACK"); throw e; }
-          return json(res, 200, await mgrSummaryWithOnchain(db, id, getOnchainBalance));
+        }
+        if (r === "ton/fee/verify") {
+          if (!CFG.mgrWithdrawalsEnabled) return json(res, 503, { error: "Los retiros MGR permanecen deshabilitados en esta prueba." });
+          const withdrawalId = String(body.withdrawalId || "").trim();
+          if (!/^mgr_[a-f0-9-]{36}$/i.test(withdrawalId)) throw badReq("Solicitud de retiro inválida");
+          const request = db.prepare("SELECT * FROM mgr_ton_fee_requests WHERE withdrawal_id=? AND player_id=?").get(withdrawalId, id);
+          if (!request) throw badReq("No se encontró la solicitud de comisión para este jugador");
+          if (request.status === "paid") return json(res, 200, await mgrSummaryWithOnchain(db, id, getOnchainBalance));
+          if (request.status !== "awaiting_payment") throw badReq("La solicitud de comisión ya venció o fue cancelada");
+          let verification;
+          try {
+            verification = await verifyMgrTonFeeDepositOnTestnet({
+              paymentRef: request.payment_ref, estimatedNanoTon: request.estimated_nano_ton,
+              treasuryAddress: request.treasury_address, created: request.created, expires: request.expires,
+            });
+          } catch (error) {
+            return json(res, 503, { error: "No se pudo consultar TON Center Testnet. No se modificó ningún saldo.", detail: String(error.message || error).slice(0, 220) });
+          }
+          if (!verification.ok) return json(res, 200, {
+            ok: false, status: verification.status,
+            message: verification.status === "deposit_not_found" ? "Todavía no vemos el depósito confirmado. Esperá unos instantes y volvé a verificar." : "El depósito todavía no cumple las condiciones de verificación.",
+          });
+          db.exec("BEGIN IMMEDIATE");
+          try {
+            const withdrawalStmt = db.prepare("SELECT player_id,status,amount_nano FROM mgr_withdrawals WHERE id=?");
+            withdrawalStmt.setReadBigInts(true);
+            const withdrawal = withdrawalStmt.get(withdrawalId);
+            if (!withdrawal || withdrawal.player_id !== id || withdrawal.status !== "awaiting_fee") throw badReq("El retiro ya no está esperando el pago TON");
+            const balance = getPlayerMgrNano(db, id);
+            if (balance === null || balance < withdrawal.amount_nano) throw badReq("El saldo MGR disponible ya no cubre este retiro; no se confirmó el depósito ni se modificó el saldo");
+            const confirmed = confirmMgrTonFeeDeposit(db, { withdrawalId, verification, verifiedAt: Date.now(), manageTransaction: false });
+            adjustPlayerMgrNano(db, id, -withdrawal.amount_nano);
+            const updated = Date.now();
+            const changed = db.prepare("UPDATE mgr_withdrawals SET status='pending',updated=? WHERE id=? AND status='awaiting_fee'").run(updated, withdrawalId).changes;
+            if (changed !== 1) throw badReq("No se pudo finalizar el retiro de forma única");
+            appendMgrLedgerNano(db, { playerId: id, kind: "withdrawal_request", delta: -withdrawal.amount_nano, reference: withdrawalId, created: updated });
+            db.exec("COMMIT");
+            return json(res, 200, {
+              ...(await mgrSummaryWithOnchain(db, id, getOnchainBalance)),
+              feeConfirmation: confirmed,
+            });
+          } catch (e) { db.exec("ROLLBACK"); throw e; }
         }
         if (r === "sembrar") return json(res, 200, game.sembrar(id, name, body));
         if (r === "cosechar") return json(res, 200, game.cosechar(id, name, body));
