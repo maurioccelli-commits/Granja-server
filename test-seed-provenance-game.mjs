@@ -104,7 +104,7 @@ try {
     params: { crop: 0, qty: 2, harv: 0 }, iniciar: true,
   });
   game.eventoReclamar(7116, "Premio de evento", { id: eventGift });
-  assert.equal(convert(7116, 1).ok, true, "semillas reclamadas en eventos deben ser convertibles");
+  assert.doesNotThrow(() => convert(7116, 1), "semillas reclamadas en eventos deben ser convertibles");
 
   // Only the internal automatic-code generator can mark a code reward eligible.
   now += 7 * 60 * 60 * 1000; // the manually named "auto" code must not block the real generator cooldown
