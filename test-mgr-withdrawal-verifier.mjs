@@ -399,4 +399,40 @@ const v3AlternateEndpoint = await verifyMGRTestnetWithdrawal({ ...args, fetchImp
 assert.equal(v3AlternateEndpoint.ok, true);
 assert.equal(v3AlternateEndpoint.status, "transfer_observed");
 
+// Recipient confirmation fallback: API v2 account history can omit execution
+// phases, so the exact incoming message is confirmed through API v3.
+const recipientTxV3 = {
+  ...originalRecipientTx,
+  transaction_id: undefined,
+  hash: "ef".repeat(32),
+  account: recipientJettonWallet,
+  in_msg: toV3Message(originalRecipientTx.in_msg),
+};
+const v3RecipientFallbackFetch = async (url, options = {}) => {
+  if (options.method === "GET") {
+    const parsed = new URL(String(url));
+    if (parsed.pathname.endsWith("/transactionsByMessage")) {
+      const hash = parsed.searchParams.get("msg_hash");
+      return { ok: true, json: async () => ({ transactions: hash === messageHash ? [recipientTxV3] : [] }) };
+    }
+    return { ok: true, json: async () => ({ transactions: [] }) };
+  }
+  const request = JSON.parse(options.body || "{}");
+  const address = request.address;
+  const result = address === Address.parse(MGR_TESTNET_TREASURY_OWNER).toRawString()
+    ? [originalOwnerTx]
+    : address === Address.parse(MGR_TESTNET_TREASURY_JETTON_WALLET).toRawString()
+      ? [originalTreasuryTx]
+      : [];
+  return { ok: true, text: async () => JSON.stringify({ ok: true, result }) };
+};
+const recipientV3Fallback = await verifyMGRTestnetWithdrawal({
+  ...args,
+  fetchImpl: v3RecipientFallbackFetch,
+});
+assert.equal(recipientV3Fallback.ok, true);
+assert.equal(recipientV3Fallback.status, "transfer_observed");
+assert.equal(recipientV3Fallback.networkFeeNanoTon, "6000000");
+assert.equal(recipientV3Fallback.feeReconciliationStatus, "complete");
+
 console.log("MGR withdrawal verifier tests passed: valid owner/treasury hashes, invalid hash/amount/recipient, bounced transfer, wrong sender/amount, aborted and missing recipient.");

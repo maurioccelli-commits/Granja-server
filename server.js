@@ -2995,6 +2995,51 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         const a = Buffer.from(String(req.headers["x-mgr-admin-secret"] || "")), b = Buffer.from(CFG.mgrAdminSecret);
         if (!CFG.mgrAdminSecret || a.length !== b.length || !crypto.timingSafeEqual(a, b)) return json(res, 401, { error: "No autorizado" });
         const pid = () => { const n = Number(url.searchParams.get("id")); if (!Number.isSafeInteger(n) || n <= 0) throw badReq("Id inválido"); return n; };
+        // Auditoría puntual de solo lectura para la transferencia de prueba MGR en Testnet.
+        // No consulta ni modifica retiros, saldos, ledger, créditos o estados administrativos.
+        if (req.method === "POST" && url.pathname === "/admin/mgr/testnet-transfer-audit-read-only") {
+          if (CFG.tonNetwork !== "testnet" || String(ENV.RAILWAY_SERVICE_NAME || "").toLowerCase() !== "granja-mgr-testnet") {
+            return json(res, 403, { error: "Esta auditoría solo está disponible en Granja-MGR-Testnet" });
+          }
+          const body = await readBody(req);
+          const txHash = normalizeMGRTransactionHash(body.txHash);
+          if (!txHash) return json(res, 400, { error: "Hash TON inválido" });
+          res.setHeader("cache-control", "no-store");
+          try {
+            const verification = await verifyWithdrawal({
+              txHash,
+              recipientOwner: "0QCN-5sW0cAQffx43fYE-OxhbWwXz8g3-iqK8XND6jlnzVBY",
+              amount: "0.02",
+            });
+            return json(res, 200, {
+              readOnly: true,
+              operation: "testnet_mgr_transfer_fee_audit",
+              expected: {
+                network: "testnet",
+                amount: "0.02",
+                recipientOwner: "0QCN-5sW0cAQffx43fYE-OxhbWwXz8g3-iqK8XND6jlnzVBY",
+              },
+              verification,
+              balancesChanged: false,
+              ledgerChanged: false,
+              withdrawalsChanged: false,
+              creditsChanged: false,
+              transactionsEnabled: CFG.mgrWithdrawalsEnabled,
+            });
+          } catch (error) {
+            console.warn("[MGR Testnet transfer audit read-only] Consulta no disponible:", error?.message || error);
+            return json(res, 503, {
+              readOnly: true,
+              ok: false,
+              status: "verification_unavailable",
+              error: "No se pudo consultar TON Testnet. No se modificó ningún dato contable.",
+              balancesChanged: false,
+              ledgerChanged: false,
+              withdrawalsChanged: false,
+              creditsChanged: false,
+            });
+          }
+        }
         // Consulta pública TON Mainnet: GET fijo, allowlist cerrada y sin capacidad de firma/envío.
         if (req.method === "GET" && url.pathname === "/admin/mgr/mainnet-wallets/read-only") {
           if (CFG.tonNetwork !== "testnet" || String(ENV.RAILWAY_SERVICE_NAME || "").toLowerCase() !== "granja-mgr-testnet") {

@@ -375,7 +375,30 @@ export async function verifyMGRTestnetWithdrawal({
       tx.description?.action?.success === true,
     apiOptions,
   );
-  const inbound = recipientSearch.transaction;
+  let inbound = recipientSearch.transaction;
+  if (!inbound) {
+    // API v2 getTransactions no siempre incluye description/fases de ejecución.
+    // Consultamos el mensaje exacto en API v3 para confirmar la transacción
+    // receptora sin relajar las comprobaciones de cuenta, importe y ejecución.
+    let indexedRecipientTransactions = [];
+    try {
+      indexedRecipientTransactions = await findV3TransactionsByHash(transfer.message.hash, apiOptions);
+    } catch {
+      // Si el índice v3 no está disponible, no se interpreta como pago confirmado.
+    }
+    inbound = indexedRecipientTransactions.find((tx) => {
+      const decoded = readInternalTransfer(tx.in_msg);
+      return tx.account &&
+        sameAddress(tx.account, recipientJettonWallet.toRawString()) &&
+        normalizeHash(tx?.in_msg?.hash) === normalizeHash(transfer.message.hash) &&
+        !tx.in_msg?.bounced &&
+        decoded?.amount === expectedUnits &&
+        decoded?.from?.equals(treasuryOwner) &&
+        tx.description?.aborted === false &&
+        tx.description?.compute_ph?.success === true &&
+        tx.description?.action?.success === true;
+    }) || null;
+  }
   if (!inbound) {
     if (recipientSearch.limitReached) {
       return { ok: false, status: "recipient_history_limit_reached", searchedPages: TRANSACTION_MAX_PAGES };
