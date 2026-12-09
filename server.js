@@ -3545,6 +3545,27 @@ export function createServer(db = openDb(), game = createGame(db)) {
           });
         }
 
+        // Verificación puntual de la transferencia de liquidez Mainnet: solo lectura.
+        // No consulta ni modifica retiros, saldos, ledger o estado de pagos.
+        if (req.method === "GET" && url.pathname === "/admin/mgr/verify-liquidity-transfer") {
+          if (CFG.tonNetwork !== "mainnet" || CFG.mgrTransactionsEnabled || MGR.activo) {
+            return json(res, 423, { error: "La verificación aislada exige MGR completamente bloqueado en Mainnet." });
+          }
+          const verification = await verifyMGRMainnetWithdrawal({
+            txHash: "1afa7160fda444d948506136578027f850c078bb0e7cef2883f975c50ac10970",
+            recipientOwner: "0:084aecb149953cb135a8cb546373d0ad8226a68afc6650bd530aeec7ca3dca925",
+            amount: "170000000",
+          });
+          return json(res, verification.ok ? 200 : 502, {
+            readOnly: true,
+            operation: "liquidity_transfer_verification",
+            ...verification,
+            balancesChanged: false,
+            ledgerChanged: false,
+            withdrawalStatusChanged: false,
+            transactionsEnabled: false,
+          });
+        }
         // Consultar wallets y retiros pendientes
         if (req.method === "GET" && url.pathname === "/admin/mgr/pendientes") {
           const wallets = db.prepare("SELECT player_id,address,network,updated FROM mgr_wallets WHERE status='pending' ORDER BY updated").all();
