@@ -28,7 +28,8 @@ try {
   db.prepare("UPDATE mgr_withdrawals SET status='awaiting_fee' WHERE id='wd-3'").run();
   createMgrTonFeeRequest(db,{withdrawalId:"wd-3",playerId:7,treasuryAddress:"0:test-treasury",paymentRef:"fee_wd-3",estimatedNanoTon:100000000n,totalEstimatedNanoTon:120000000n,creditUsedNanoTon:20000000n,created:1000,expires:999999});
   const feeRow=db.prepare("SELECT estimated_total_nano_ton,credit_used_nano_ton FROM mgr_ton_fee_requests WHERE withdrawal_id='wd-3'").get();
-  assert.deepEqual(feeRow,{estimated_total_nano_ton:"120000000",credit_used_nano_ton:"20000000"});
+  assert.equal(feeRow.estimated_total_nano_ton,"120000000");
+  assert.equal(feeRow.credit_used_nano_ton,"20000000");
   db.exec("BEGIN IMMEDIATE");
   confirmMgrTonFeeDeposit(db,{withdrawalId:"wd-3",verification:{ok:true,network:"testnet",confirmed:true,utime:2,txHash:"c".repeat(64),amountNanoTon:"100000000",recipient:"0:test-treasury",memo:"fee_wd-3"},verifiedAt:3000,manageTransaction:false});
   db.exec("ROLLBACK");
