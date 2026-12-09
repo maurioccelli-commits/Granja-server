@@ -71,6 +71,7 @@ try {
   db.prepare("INSERT INTO mgr_wallets(player_id,address,network,status,proof_verified,updated) VALUES(?,?,'testnet','approved',1,?)")
     .run(playerId, "0:" + "a".repeat(64), Date.now());
 
+  CFG.allowLegacyWithdrawalTestRoute = true;
   CFG.dev = true;
   CFG.devAccessSecret = devSecret;
   CFG.mgrAdminSecret = adminSecret;
