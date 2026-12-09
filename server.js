@@ -14,6 +14,7 @@ import { verifyWithdrawalBeforeMarkPaid, finalizeVerifiedWithdrawal } from "./mg
 import { issueTonProofChallenge, verifyAndConsumeTonWalletProof } from "./mgr-wallet-proof.js";
 import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEligibleSeedProvenance, assertSeedProvenance } from "./seed-provenance.js";
 import { parseMgrUnits, formatMgrUnits } from "./mgr-amounts.js";
+import { executeProductionMgrNanoMigration } from "./mgr-live-migration.js";
 import { requireMgrNanoSchema, getPlayerMgrNano, adjustPlayerMgrNano, getAllocatedMgrNano, adjustAllocatedMgrNano, addDailyConvertedMgrNano, appendMgrLedgerNano, insertMgrWithdrawalNano, getWithdrawalMgrNano, calculateMgrConversionNano } from "./mgr-accounting.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -3221,10 +3222,26 @@ export function createServer(db = openDb(), game = createGame(db)) {
         if (!CFG.mgrAdminSecret || a.length !== b.length || !crypto.timingSafeEqual(a, b)) return json(res, 401, { error: "No autorizado" });
         if (!CFG.mgrTransactionsEnabled && req.method === "POST" &&
             (url.pathname.startsWith("/admin/mgr/") || url.pathname.startsWith("/admin/mgr-wallet/")) &&
-            url.pathname !== "/admin/mgr/test-wallet-verify") {
+            url.pathname !== "/admin/mgr/test-wallet-verify" &&
+            url.pathname !== "/admin/mgr/migrate-v0-to-v1") {
           return json(res, 423, { error: "Operaciones MGR bloqueadas en Mainnet durante la etapa de pruebas." });
         }
         const pid = () => { const n = Number(url.searchParams.get("id")); if (!Number.isSafeInteger(n) || n <= 0) throw badReq("Id inválido"); return n; };
+
+        // Migración MGR v0 -> v1: snapshot independiente en R2, recuperación verificada,
+        // ensayo sobre copia y recién entonces transacción sobre la base activa.
+        if (req.method === "POST" && url.pathname === "/admin/mgr/migrate-v0-to-v1") {
+          if (backupOperationRunning) return json(res, 409, { error: "Ya hay otra operación de backup o migración en curso." });
+          if (!r2Configuration().configured) return json(res, 503, { error: "La migración exige Cloudflare R2 configurado." });
+          backupOperationRunning = true;
+          try {
+            const result = await executeProductionMgrNanoMigration(db, CFG.dbPath, backupStorePath, process.env, { expectedPlayers: 12 });
+            return json(res, 200, { ok: true, migration: result });
+          } catch (error) {
+            console.error("Migración MGR v0->v1 detenida:", error.message);
+            return json(res, 409, { ok: false, error: error.message || "La migración fue detenida; la base activa no se modificó si falló la verificación previa." });
+          } finally { backupOperationRunning = false; }
+        }
 
         // Backups SQLite incrementales y almacenamiento externo Cloudflare R2.
         if (req.method === "GET" && url.pathname === "/admin/db/backups") {

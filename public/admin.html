@@ -44,11 +44,16 @@ async function mgr(){
  const el=$("p-mgr");
  el.innerHTML=`<h2>🪙 Mini Token · MGR Mainnet</h2>
  <div class="card"><h3>Estado de MGR · solo lectura</h3><p class="mut">Configuración de Mainnet y contabilidad interna de la granja. Estos datos no sustituyen una consulta directa a la blockchain.</p><div id="mgr-readonly">Consultando estado…</div></div>
+ <div class="card"><h3>🛡️ Migración contable MGR v0 → v1</h3>
+ <p class="mut">Operación exclusiva de Producción. Crea una copia SQLite, la guarda en R2, la recupera en un entorno temporal y ejecuta todas las conciliaciones sobre esa copia. Solo si pasa y siguen existiendo exactamente 12 jugadores sin saldo MGR, aplica el backfill nano-MGR en una transacción. No habilita conversiones, retiros ni transferencias.</p>
+ <div class="row"><button class="r" id="mgr-migrate-run">Verificar copia y migrar contabilidad</button></div>
+ <p id="mgr-migrate-msg" class="mut" aria-live="polite">Todavía no se ejecutó la migración.</p><pre id="mgr-migrate-report" class="mut" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div>
  <div class="card"><p class="mut">Prueba administrativa de titularidad con TON Proof. Esta función no registra la billetera en ningún jugador, no modifica saldos y no permite conversiones, retiros, aprobaciones ni transferencias.</p>
  <div id="mgr-test-state" class="li"><span>Estado de seguridad</span><b>Consultando…</b></div>
  <div id="mgr-test-wallet" class="card"><span class="mut">Todavía no se verificó una billetera en esta sesión.</span></div>
  <div class="row"><button class="g" id="mgr-test-connect">🔗 Conectar billetera personal</button><button class="s" id="mgr-test-disconnect">Desconectar</button></div>
  <p id="mgr-test-msg" class="mut" aria-live="polite"></p></div>`;
+ $("mgr-migrate-run").onclick=ejecutarMigracionMgr;
  try{
   const [readOnly,s]=await Promise.all([api("mgr/readonly-status"),api("mgr/test-wallet-status")]);
   $("mgr-readonly").innerHTML=`
@@ -77,6 +82,20 @@ async function mgr(){
    $("mgr-test-disconnect").onclick=desconectarWalletAdmin;
   }
  }catch(e){$("mgr-test-msg").textContent=e.message;$("mgr-test-connect").disabled=true}
+}
+async function ejecutarMigracionMgr(){
+ const msg=$("mgr-migrate-msg"),report=$("mgr-migrate-report"),btn=$("mgr-migrate-run");
+ const ok=confirm("ÚLTIMA CONFIRMACIÓN\n\nSe creará y verificará una copia independiente en Cloudflare R2. Si las conciliaciones pasan y la base sigue teniendo exactamente 12 jugadores sin saldo MGR, se aplicará la migración contable v0 → v1 en Producción. No activa operaciones ni mueve tokens.\n\n¿Ejecutar ahora?");
+ if(!ok)return;
+ btn.disabled=true;msg.textContent="Creando copia, verificando R2 y ensayando conciliaciones. No cierres esta pantalla…";report.textContent="";
+ try{
+  const r=await api("mgr/migrate-v0-to-v1",{});
+  const m=r.migration||{};
+  msg.textContent="✅ Migración completada · esquema v"+m.userVersion+" · copia R2 "+m.backup?.id;
+  report.textContent=JSON.stringify(m,null,2);
+  await mgr();
+ }catch(e){msg.textContent="⛔ Operación detenida: "+e.message;report.textContent="La migración no se confirmó. Revisá el mensaje y el registro del servidor."}
+ finally{btn.disabled=false}
 }
 async function conectarWalletAdmin(){
  try{
