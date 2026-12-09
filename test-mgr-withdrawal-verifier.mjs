@@ -115,6 +115,34 @@ let excessTx = {
 };
 let recipientSeen = true;
 const fetchImpl = async (url, options = {}) => {
+  if (options.method === "GET") {
+    const parsed = new URL(String(url));
+    if (parsed.pathname.endsWith("/transactionsByMessage")) {
+      return { ok: true, json: async () => ({ transactions: [] }) };
+    }
+    const hash = parsed.searchParams.get("hash");
+    const known = [
+      [ownerTx, MGR_TESTNET_TREASURY_OWNER],
+      [treasuryTx, MGR_TESTNET_TREASURY_JETTON_WALLET],
+      [recipientTx, recipientJettonWallet],
+      [notificationTx, recipientOwner],
+      [excessTx, MGR_TESTNET_TREASURY_OWNER],
+    ].find(([tx]) => (tx?.transaction_id?.hash || tx?.hash) === hash);
+    if (!known) return { ok: true, json: async () => ({ transactions: [] }) };
+    const [tx, account] = known;
+    const fee = tx.total_fees || (tx.fee !== undefined ? { coins: String(tx.fee) } : null);
+    return {
+      ok: true,
+      json: async () => ({
+        transactions: [{
+          ...tx,
+          hash: tx.transaction_id?.hash || tx.hash,
+          account,
+          ...(fee ? { total_fees: fee } : {}),
+        }],
+      }),
+    };
+  }
   const request = JSON.parse(options.body || "{}");
   const address = request.address;
   const result = address === Address.parse(MGR_TESTNET_TREASURY_OWNER).toRawString()
@@ -152,6 +180,8 @@ assert.equal(valid.status, "transfer_observed");
 assert.equal(valid.amount, "0.002");
 assert.equal(valid.networkFeeNanoTon, "2193686");
 assert.equal(valid.feeReconciliationStatus, "complete");
+assert.equal(valid.feeSourceReconciliation.length, 5);
+assert.ok(valid.feeSourceReconciliation.every((row) => row.status === "match"));
 assert.deepEqual(valid.feeBreakdownNanoTon, {
   treasuryOwner: "552032",
   treasuryJettonWallet: "836185",
@@ -161,6 +191,15 @@ assert.deepEqual(valid.feeBreakdownNanoTon, {
 });
 assert.equal(valid.feeTransactionHashes.recipientOwnerNotification, "21d8cff004c59c94c40e4ad92ac1b93c31a3ca4cc750f0bf082ddc495f58ce7d");
 assert.equal(valid.feeTransactionHashes.treasuryOwnerExcess, "83dcd27f2090a4ae17583bca0e9596d4e2f3fc6974c38bcfbab3c513b1e85272");
+
+// Una discrepancia entre fee (v2) y total_fees (v3) nunca produce un total cobrable.
+ownerTx = structuredClone(originalOwnerTx);
+ownerTx.fee = "631145";
+const feeMismatch = await verifyMGRTestnetWithdrawal(args);
+assert.equal(feeMismatch.feeReconciliationStatus, "mismatch");
+assert.equal(feeMismatch.networkFeeNanoTon, null);
+assert.equal(feeMismatch.feeSourceReconciliation.find((row) => row.key === "treasuryOwner").differenceNanoTon, "-78887");
+ownerTx = structuredClone(originalOwnerTx);
 
 // TON Center v2 getTransactions returns the total transaction fee as "fee",
 // while v3 returns "total_fees". Both must reconcile to the same nanoTON values.
