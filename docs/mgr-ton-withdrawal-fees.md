@@ -18,11 +18,17 @@ Este módulo introduce únicamente el libro contable local de comisiones. No fir
 - `mgr_ton_fee_deposits`: depósito confirmado, hash único y evidencia JSON.
 - `mgr_ton_fee_credit_ledger`: movimientos de crédito (excedente y uso), con referencias únicas.
 
+## Configuración de prueba (Testnet)
+- `MGR_WITHDRAWAL_TON_FEE_NANO`: estimación de red en nanoTON. Debe definirse después de medir una transferencia Jetton real de prueba; no hay un valor predeterminado inventado.
+- `MGR_WITHDRAWALS_ENABLED=1`: interruptor explícito de habilitación del flujo en Testnet. Por defecto permanece apagado.
+- Si falta la estimación o el interruptor está apagado, la solicitud se rechaza antes de crear el retiro y sin descontar MGR.
+- El retiro queda en `awaiting_fee`; el importe MGR se reserva para evitar solicitudes duplicadas, pero no se descuenta del saldo ni del ledger. Solo después de verificar en cadena el depósito TON, el servidor debita MGR y pasa el retiro a revisión manual.
+
 ## Integración pendiente antes de habilitar
 1. Conectar creación de la solicitud de comisión al retiro MGR pendiente sin descontar dos veces el saldo.
-2. Lector de depósitos entrantes TON Testnet implementado en `mgr-ton-fee-deposit-verifier.js`: busca en el historial de Tesorería y valida transacción, destinatario, comentario exacto, importe y fases exitosas. Aún falta conectarlo al flujo de solicitudes y a la conciliación.
+2. Lector de depósitos entrantes TON Testnet implementado en `mgr-ton-fee-deposit-verifier.js` y conectado al endpoint autenticado `ton/fee/verify`: busca en el historial de Tesorería y valida transacción, destinatario, comentario exacto, importe, vigencia y fases exitosas. La confirmación del depósito y el débito MGR ocurren en una única transacción SQLite.
 3. Hacer la conciliación idempotente y reintentar errores temporales del proveedor sin marcar depósitos como pagados.
-4. Mostrar estimación, referencia, dirección, estado y crédito en Mini App y panel admin.
+4. Mini App muestra estimación, referencia, dirección, vencimiento y botón de verificación; falta completar el panel admin y conciliación del costo real para convertir el sobrante en crédito.
 5. Ejecutar pruebas end-to-end en Testnet y auditoría antes de cualquier promoción.
 
 El lector devuelve evidencia estructurada únicamente después de consultar TON Center Testnet. El servidor debe invocarlo usando la referencia, importe, dirección y vencimiento guardados en SQLite; nunca debe aceptar una evidencia construida por el navegador. En esta etapa no se conecta un endpoint público para confirmar depósitos.
