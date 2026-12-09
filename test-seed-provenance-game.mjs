@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { openDb, createGame, CFG, RULES, MERCADO, WELCOME } from "./server.js";
 
-const old = { value: CFG.mgrValuePerToken, min: CFG.mgrMinConvert, market: MERCADO.activo };
+const old = { value: CFG.mgrValuePerToken, min: CFG.mgrMinConvert, daily: CFG.mgrDailyMaxConvert, market: MERCADO.activo };
 CFG.mgrValuePerToken = 1_000_000_000;
 CFG.mgrMinConvert = 0.000000001;
+CFG.mgrDailyMaxConvert = 1_000_000;
 MERCADO.activo = true;
 let now = 1_900_000_000_000;
 const db = openDb(":memory:");
@@ -29,12 +30,12 @@ try {
   game.adminDar(7101, { crop: 0, qty: 2, nota: "admin provenance test" });
   assert.throws(() => convert(7101, 1), /gratuitas elegibles/i);
 
-  // Shop and Telegram Stars purchases remain excluded even when mixed with old free stock.
+  // Harvest-funded shop purchases are eligible; Telegram Stars purchases remain excluded.
   game.estado(7102, "Compra moneda");
   game.adminDar(7102, { harv: 10000, nota: "shop test funding" });
   convert(7102, RULES.startSeeds);
   game.comprarSemilla(7102, "Compra moneda", { crop: 0, qty: 1 });
-  assert.throws(() => convert(7102, 1), /gratuitas elegibles/i);
+  convert(7102, 1); // compra con cosechas: válida para MGR
 
   game.estado(7103, "Compra Stars");
   convert(7103, RULES.startSeeds);
@@ -192,10 +193,18 @@ try {
   assert.equal(migrated.mgrLocked, undefined);
   assert.equal(migrated.seedProv[0].excluded, 7);
 
-  console.log("Game provenance integration: initial grants, admin gifts, shop, Stars and marketplace transfer/payment: OK");
+  // El máximo diario es configurable y se aplica por jugador.
+  game.estado(7123, "Límite diario");
+  CFG.mgrDailyMaxConvert = 0.0000001; // 100 nano-MGR
+  convert(7123, 1); // 92 nano-MGR
+  assert.throws(() => convert(7123, 1), /límite diario/i);
+  CFG.mgrDailyMaxConvert = 1000;
+
+  console.log("Game provenance integration: harvest-funded shop eligible, Stars/admin gifts excluded, daily cap configurable: OK");
 } finally {
   db.close();
   CFG.mgrValuePerToken = old.value;
   CFG.mgrMinConvert = old.min;
+  CFG.mgrDailyMaxConvert = old.daily;
   MERCADO.activo = old.market;
 }
