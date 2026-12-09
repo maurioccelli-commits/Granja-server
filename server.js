@@ -3308,7 +3308,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           db.prepare("INSERT INTO community_sponsors(id,title,url,secret_enc,enabled,created,updated) VALUES(?,?,?,'',1,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,url=excluded.url,secret_enc='',enabled=1,updated=excluded.updated").run(id,title,link,ts,ts);
           return json(res,200,{ok:true,id});
         }
-        if (url.pathname === "/admin/community/toggle" && req.method === "POST") {
+        if (url.pathname === "/admin/community/channel/delete" && req.method === "POST") {\n          const body=await readBody(req),id=String(body.id||"");\n          if (!/^[a-z0-9_-]{1,64}$/.test(id)) throw badReq("ID de canal inválido");\n          const changed=db.prepare("DELETE FROM community_channels WHERE id=?").run(id).changes;\n          if (!changed) throw badReq("Canal no encontrado");\n          return json(res,200,{ok:true,id});\n        }\n        if (url.pathname === "/admin/community/toggle" && req.method === "POST") {
           const body=await readBody(req),kind=String(body.kind||""),id=String(body.id||""),enabled=body.enabled===true?1:body.enabled===false?0:-1;
           if (!["channel","sponsor"].includes(kind)||!/^[a-z0-9_-]{1,64}$/.test(id)||enabled<0) throw badReq("Datos inválidos");
           const table=kind==="channel"?"community_channels":"community_sponsors",changed=db.prepare("UPDATE "+table+" SET enabled=?,updated=? WHERE id=?").run(enabled,Date.now(),id).changes;
