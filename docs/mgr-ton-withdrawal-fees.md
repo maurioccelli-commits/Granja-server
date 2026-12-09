@@ -45,20 +45,22 @@ c2e9646d0d07a7a5dc6c10ec1ed293930be852b1017134596a19ad977cbcb12c
 
 Se identificaron cinco transacciones de cuenta. Sin embargo, el desglose observado en la billetera/explorador y el último resultado del auditor no coinciden:
 
-| Etapa | Billetera/explorador (nanoTON) | Último auditor (nanoTON) |
+| Etapa | API v2 `fee` (nanoTON) | API v3 `total_fees` (nanoTON) |
 |---|---:|---:|
-| Wallet propietaria emisora | 552032 | 631145 |
-| Jetton Wallet de Tesorería | 836185 | 1317079 |
-| Jetton Wallet receptora | 740682 | 740682 |
+| Wallet propietaria emisora | 631145 | 552032 |
+| Jetton Wallet de Tesorería | 1317079 | 836185 |
+| Jetton Wallet receptora | 851796 | 740682 |
 | `jetton_notify` a la cuenta receptora | 12919 | 12919 |
 | `excess` a Tesorería | 51868 | 51868 |
-| **Total** | **2193686** | **2753693** |
+| **Total** | **2864807** | **2193686** |
 
-La diferencia total es `560007 nanoTON (0.000560007 TON)`. Las diferencias se concentran en las dos transacciones de Tesorería. Todavía no está determinado cuál de los valores reportados por las fuentes debe considerarse correcto.
-
-Por este motivo, el estado anterior `complete` solo significaba que se encontraron las cinco transacciones y sus campos de comisión; no demostraba que API v2 y API v3 coincidieran. No se debe usar ninguno de los dos totales como tarifa definitiva ni como importe para cobrar al jugador.
+La diferencia entre fuentes es `671121 nanoTON (0.000671121 TON)`. La discrepancia afecta tres transacciones, no solo dos: las dos cuentas de Tesorería y la Jetton Wallet receptora.
 
 La nueva conciliación de doble fuente debe consultar cada hash de transacción y su cuenta exacta en API v2 (`fee`) y API v3 (`total_fees`). Solo si coinciden los cinco pares se devolverá un total. Una discrepancia devuelve `mismatch` y `networkFeeNanoTon: null`; si falta una fuente, devuelve `incomplete`.
+
+El diagnóstico ampliado también devuelve, sin sumarlos de nuevo, los componentes disponibles: API v2 `storage_fee` y `other_fee`; API v3 `storage_ph.storage_fees_collected`, `storage_ph.storage_fees_due`, `compute_ph.gas_fees`, `action.total_action_fees`, `action.total_fwd_fees`, `credit_ph.due_fees_collected` y los campos de bounce. Devuelve además los valores `lt` de ambas fuentes y señala si coinciden. Un `lt` diferente para el mismo hash/cuenta se marca como `identity_mismatch` y bloquea el total.
+
+Estos componentes son evidencia diagnóstica, no una segunda lista de importes cobrables: no se suman a `fee` ni a `total_fees`.
 
 Este costo corresponde únicamente a la transferencia de prueba observada; no constituye una tarifa fija para futuros retiros.
 
