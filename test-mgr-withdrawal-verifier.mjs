@@ -159,6 +159,8 @@ assert.deepEqual(valid.feeBreakdownNanoTon, {
   recipientOwnerNotification: "12919",
   treasuryOwnerExcess: "51868",
 });
+assert.equal(valid.feeTransactionHashes.recipientOwnerNotification, "21d8cff004c59c94c40e4ad92ac1b93c31a3ca4cc750f0bf082ddc495f58ce7d");
+assert.equal(valid.feeTransactionHashes.treasuryOwnerExcess, "83dcd27f2090a4ae17583bca0e9596d4e2f3fc6974c38bcfbab3c513b1e85272");
 
 // TON Center v2 getTransactions returns the total transaction fee as "fee",
 // while v3 returns "total_fees". Both must reconcile to the same nanoTON values.
