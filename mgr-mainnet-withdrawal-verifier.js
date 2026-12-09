@@ -90,7 +90,7 @@ async function fetchWithTransientRetry(fetchImpl, url, options, attempts = 3) {
         ...options,
         signal: options.signal || AbortSignal.timeout(12_000),
       });
-      if (response.ok || (response.status !== 429 && response.status < 500) || attempt === attempts - 1) return response;
+      if (response.ok || (response.status !== 429 && response.status !== 408 && response.status < 500) || attempt === attempts - 1) return response;
       try { await response.body?.cancel?.(); } catch {}
       const retryAfter = Number(response.headers?.get?.("retry-after"));
       const waitMs = Number.isFinite(retryAfter) && retryAfter > 0
