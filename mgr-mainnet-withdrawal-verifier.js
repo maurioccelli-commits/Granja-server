@@ -362,7 +362,28 @@ export async function verifyMGRMainnetWithdrawal({
       tx.description?.action?.success === true,
     apiOptions,
   );
-  const inbound = recipientSearch.transaction;
+  let inbound = recipientSearch.transaction;
+  if (!inbound && !recipientSearch.limitReached) {
+    // TON Center v2 puede no indexar todavía el historial de la Jetton Wallet
+    // receptora. Consultamos también el índice global v3 por el hash exacto
+    // del mensaje internal_transfer que salió de la Jetton Wallet de tesorería.
+    try {
+      const indexedInbound = await findV3TransactionsByHash(transfer.message.hash, apiOptions);
+      inbound = indexedInbound.find((tx) =>
+        tx.account &&
+        sameAddress(tx.account, recipientJettonWallet.toRawString()) &&
+        normalizeHash(tx?.in_msg?.hash) === normalizeHash(transfer.message.hash) &&
+        !tx.in_msg?.bounced &&
+        readInternalTransfer(tx.in_msg)?.amount === expectedUnits &&
+        readInternalTransfer(tx.in_msg)?.from?.equals(treasuryOwner) &&
+        tx.description?.aborted === false &&
+        tx.description?.compute_ph?.success === true &&
+        tx.description?.action?.success === true
+      ) || null;
+    } catch {
+      // Un fallo del índice alternativo nunca se interpreta como confirmación.
+    }
+  }
   if (!inbound) {
     if (recipientSearch.limitReached) {
       return { ok: false, status: "recipient_history_limit_reached", searchedPages: TRANSACTION_MAX_PAGES };
