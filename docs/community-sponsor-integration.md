@@ -1,6 +1,6 @@
 # Integración de Mini Apps patrocinadoras
 
-Esta integración acredita 50 cosechas por jugador, patrocinador y día (hora de Argentina, UTC-3). Abrir el enlace no acredita el premio: el backend del patrocinador debe confirmar que el jugador utilizó la Mini App.
+Esta integración acredita 50 cosechas por jugador, patrocinador y día (hora de Argentina, UTC-3). Abrir el enlace no acredita el premio: el backend del patrocinador debe confirmar que el jugador utilizó la Mini App. Configurá en Railway una variable persistente `COMMUNITY_CREDENTIAL_KEY` para cifrar las credenciales de los partners; si no existe, el servidor usa `BOT_TOKEN` como clave de respaldo. No cambies esa clave mientras haya patrocinadores registrados.
 
 ## Seguridad
 
