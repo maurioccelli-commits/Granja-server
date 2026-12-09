@@ -199,6 +199,66 @@ async function findTransaction(address, predicate, { fetchImpl, apiKey }) {
   return { transaction: null, limitReached: true };
 }
 
+
+function readFeeField(tx, field) {
+  const raw = tx?.[field];
+  const value = raw && typeof raw === "object" ? raw.coins : raw;
+  if (typeof value === "number" && !Number.isSafeInteger(value)) return null;
+  if (typeof value !== "string" && typeof value !== "number") return null;
+  const normalized = String(value);
+  if (!/^\d+$/.test(normalized)) return null;
+  try {
+    const parsed = BigInt(normalized);
+    return parsed <= 9_223_372_036_854_775_807n ? parsed : null;
+  } catch { return null; }
+}
+
+// Cada comisión se obtiene de forma independiente en API v2 y API v3.
+// No reutiliza el objeto que originó la detección de la transferencia.
+async function reconcileFeeSources(entries, apiOptions) {
+  const rows = await Promise.all(entries.map(async ({ key, address, transaction }) => {
+    const hash = normalizeHash(transaction?.transaction_id?.hash || transaction?.hash);
+    if (!hash || !transaction || !address) {
+      return { key, hash: hash || null, apiV2NanoTon: null, apiV3NanoTon: null, status: "incomplete" };
+    }
+    let v2Tx = null;
+    let v3Tx = null;
+    try {
+      const found = await findTransaction(address, (tx) =>
+        normalizeHash(tx?.transaction_id?.hash) === hash, apiOptions);
+      v2Tx = found.transaction;
+    } catch {}
+    try {
+      const found = await findV3TransactionsByHash(hash, apiOptions);
+      v3Tx = found.find((tx) =>
+        tx.account && sameAddress(tx.account, address) &&
+        normalizeHash(tx?.transaction_id?.hash || tx?.hash) === hash
+      ) || null;
+    } catch {}
+    const v2Fee = readFeeField(v2Tx, "fee");
+    const v3Fee = readFeeField(v3Tx, "total_fees");
+    const status = v2Fee === null || v3Fee === null
+      ? "incomplete"
+      : v2Fee === v3Fee ? "match" : "mismatch";
+    return {
+      key, hash,
+      apiV2Found: Boolean(v2Tx),
+      apiV3Found: Boolean(v3Tx),
+      apiV2NanoTon: v2Fee === null ? null : v2Fee.toString(),
+      apiV3NanoTon: v3Fee === null ? null : v3Fee.toString(),
+      differenceNanoTon: v2Fee === null || v3Fee === null ? null : (v3Fee - v2Fee).toString(),
+      status,
+    };
+  }));
+  const hasMismatch = rows.some((row) => row.status === "mismatch");
+  const allMatch = rows.length > 0 && rows.every((row) => row.status === "match");
+  const status = hasMismatch ? "mismatch" : allMatch ? "complete" : "incomplete";
+  const total = allMatch
+    ? rows.reduce((sum, row) => sum + BigInt(row.apiV2NanoTon), 0n).toString()
+    : null;
+  return { status, totalNanoTon: total, transactions: rows };
+}
+
 async function findIncomingMessageTransaction(address, message, { fetchImpl, apiKey }) {
   const hash = normalizeHash(message?.hash);
   if (!hash || message?.bounced || !message?.destination ||
@@ -481,25 +541,34 @@ export async function verifyMGRTestnetWithdrawal({
     ? await findIncomingMessageTransaction(excessDestination.toRawString(), excessMessage, apiOptions)
     : { transaction: null, limitReached: false };
 
-  // Si el mensaje debía existir pero no se puede enlazar a su transacción,
-  // la transferencia sigue observada, pero la conciliación queda incompleta.
-  const notificationFee = internalDecoded?.forwardTonAmount > 0n
-    ? readNanoTonFees(notificationTxSearch.transaction)
-    : 0n;
-  const excessFee = excessDestination
-    ? readNanoTonFees(excessTxSearch.transaction)
-    : 0n;
-  const feeParts = {
-    treasuryOwner: readNanoTonFees(ownerTx),
-    treasuryJettonWallet: readNanoTonFees(treasuryTx),
-    recipientJettonWallet: readNanoTonFees(inbound),
-    recipientOwnerNotification: notificationMessage ? notificationFee : null,
-    treasuryOwnerExcess: excessMessage ? excessFee : (excessDestination ? null : 0n),
-  };
-  const feeComplete = Object.values(feeParts).every((value) => value !== null);
-  const networkFeeNanoTon = feeComplete
-    ? Object.values(feeParts).reduce((sum, value) => sum + value, 0n).toString()
-    : null;
+  // La transferencia puede estar observada aunque la conciliación de costos no lo esté.
+  // Se compara API v2 (fee) contra API v3 (total_fees) por hash y cuenta exactos.
+  const feeEntries = [
+    { key: "treasuryOwner", address: treasuryOwner.toRawString(), transaction: ownerTx },
+    { key: "treasuryJettonWallet", address: treasuryJettonWallet.toRawString(), transaction: treasuryTx },
+    { key: "recipientJettonWallet", address: recipientJettonWallet.toRawString(), transaction: inbound },
+  ];
+  if (internalDecoded?.forwardTonAmount > 0n) {
+    feeEntries.push({
+      key: "recipientOwnerNotification",
+      address: recipient.toRawString(),
+      transaction: notificationMessage ? notificationTxSearch.transaction : null,
+    });
+  }
+  if (excessDestination) {
+    feeEntries.push({
+      key: "treasuryOwnerExcess",
+      address: excessDestination.toRawString(),
+      transaction: excessMessage ? excessTxSearch.transaction : null,
+    });
+  }
+  const feeAudit = await reconcileFeeSources(feeEntries, apiOptions);
+  const feeBreakdown = Object.fromEntries(feeAudit.transactions.map((row) => [
+    row.key, row.apiV2NanoTon,
+  ]));
+  const feeTransactionHashes = Object.fromEntries(feeAudit.transactions.map((row) => [
+    row.key, row.hash,
+  ]));
 
   return {
     ok: true,
@@ -510,15 +579,10 @@ export async function verifyMGRTestnetWithdrawal({
     recipient: recipient.toRawString(),
     recipientJettonWallet: recipientJettonWallet.toRawString(),
     treasuryJettonWallet: treasuryJettonWallet.toRawString(),
-    networkFeeNanoTon,
-    feeBreakdownNanoTon: Object.fromEntries(Object.entries(feeParts).map(([key, value]) => [key, value === null ? null : value.toString()])),
-    feeTransactionHashes: {
-      treasuryOwner: normalizeHash(ownerTx?.transaction_id?.hash || ownerTx?.hash) || null,
-      treasuryJettonWallet: normalizeHash(treasuryTx?.transaction_id?.hash || treasuryTx?.hash) || null,
-      recipientJettonWallet: normalizeHash(inbound?.transaction_id?.hash || inbound?.hash) || null,
-      recipientOwnerNotification: normalizeHash(notificationTxSearch.transaction?.transaction_id?.hash || notificationTxSearch.transaction?.hash) || null,
-      treasuryOwnerExcess: normalizeHash(excessTxSearch.transaction?.transaction_id?.hash || excessTxSearch.transaction?.hash) || null,
-    },
-    feeReconciliationStatus: feeComplete ? "complete" : "incomplete",
+    networkFeeNanoTon: feeAudit.totalNanoTon,
+    feeBreakdownNanoTon: feeBreakdown,
+    feeTransactionHashes,
+    feeSourceReconciliation: feeAudit.transactions,
+    feeReconciliationStatus: feeAudit.status,
   };
 }
