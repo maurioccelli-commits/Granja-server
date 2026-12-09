@@ -3483,6 +3483,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
             maxSupply: CFG.mgrMaxSupply,
             decimals: CFG.mgrDecimals,
             minimumConversion: CFG.mgrMinConvert,
+            dailyMaximumConversion: CFG.mgrDailyMaxConvert,
             allocated,
             masterAddress: CFG.mgrMasterAddress,
             treasuryOwnerAddress: CFG.mgrTreasuryOwnerAddress,
