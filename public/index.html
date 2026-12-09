@@ -3221,7 +3221,7 @@ $("mkPublish").onclick=()=>{
 /* ---- pestañas ---- */
 const VIEWS = { farm: ["viewFarm", "tFarm"], community: ["viewCommunity", "tCommunity"], weather: ["viewWeather", "tWeather"], level: ["viewLevel", "tLevel"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], market: ["viewMarket", "tMarket"], mgr: ["viewMgr", "tMgr"], farmer: ["viewFarmer", "tFarmer"] };
 let communityData = null;
-function communityEsc(value) { return String(value ?? "").replace(/[&<>"]/g, (ch) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"\':"&quot;" }[ch])); }
+function communityEsc(value) { return String(value ?? "").replace(/[&<>"]/g, (ch) => ch === "&" ? "&amp;" : ch === "<" ? "&lt;" : ch === ">" ? "&gt;" : "&quot;"); }
 async function loadCommunity() {
   const channelsEl = $("communityChannels"), sponsorsEl = $("communitySponsors");
   if (!channelsEl || !sponsorsEl) return;
