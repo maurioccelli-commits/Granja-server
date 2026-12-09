@@ -519,8 +519,8 @@ body.v-shop,body.v-quest{padding-bottom:calc(86px + env(safe-area-inset-bottom))
 .level-card{display:block;border:1px solid #ffffff20;background:linear-gradient(110deg,#173d25,#214b2d);border-radius:13px;color:var(--text)}
 .level-card:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 /* Clima y nivel en dos tarjetas compactas, alineadas en una misma fila */
-.farm-summary-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:5px 0 9px;align-items:stretch}
-.farm-summary-cards>.wx,.farm-summary-cards>.level-card{width:100%;min-width:0;height:88px;min-height:88px;margin:0!important;padding:9px 8px!important;border-radius:14px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;text-align:left;overflow:hidden}
+.farm-summary-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:5px 0 9px;align-items:stretch}
+.farm-summary-cards>.wx,.farm-summary-cards>.level-card,.farm-summary-cards>.community-card{width:100%;min-width:0;height:88px;min-height:88px;margin:0!important;padding:9px 8px!important;border-radius:14px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;text-align:left;overflow:hidden}
 .farm-summary-cards>.wx{background:linear-gradient(145deg,#285b3b,#173d25);border:1px solid #5aa466;box-shadow:0 3px 0 #0c2a14}
 .farm-summary-cards>.wx>b{font-size:22px;line-height:1}
 .farm-summary-cards>.wx>span:first-of-type{min-width:0;width:100%;line-height:1.15}
@@ -534,7 +534,7 @@ body.v-shop,body.v-quest{padding-bottom:calc(86px + env(safe-area-inset-bottom))
 .farm-summary-cards>.level-card>div:last-child{width:100%;margin-top:4px!important;height:5px!important}
 @media(max-width:360px){.farm-summary-cards{gap:6px}.farm-summary-cards>.wx,.farm-summary-cards>.level-card{padding:8px 6px!important}.farm-summary-cards>.wx small{font-size:9px}}
 /* Igualar el borde superior e inferior de ambas tarjetas */
-.farm-summary-cards{grid-template-rows:88px;align-items:stretch}
+.farm-summary-cards{grid-template-rows:88px;align-items:stretch}.farm-summary-cards>.community-card{background:linear-gradient(145deg,#385a78,#203d5b);border:1px solid #83b9e8;box-shadow:0 3px 0 #142b42;color:#fff}.farm-summary-cards>.community-card .community-icon{font-size:22px;line-height:1}.farm-summary-cards>.community-card b{font-family:var(--display);font-size:11px;line-height:1.15;white-space:normal;text-align:left}.farm-summary-cards>.community-card small{font-size:9px;line-height:1.1;color:#d7eaff}
 .farm-summary-cards>.wx,.farm-summary-cards>#levelPanel{box-sizing:border-box!important;align-self:stretch!important;height:88px!important;min-height:88px!important;max-height:88px!important;margin:0!important;position:relative;top:0!important;transform:none!important;vertical-align:top}
 #viewLevel .box p{margin:7px 0;line-height:1.5}
 /* --- Limpieza visual gradual: menos ruido, mismos controles --- */
@@ -1181,9 +1181,10 @@ main:not([hidden]) .note:empty{display:none}
 
 <!-- ============ PANTALLA: GRANJA ============ -->
 <main id="viewFarm">
-  <div class="farm-summary-cards" aria-label="Resumen del clima y nivel de granjero">
-    <button type="button" class="wx" id="wxBar" aria-label="Ver pronóstico extendido"></button>
+  <div class="farm-summary-cards" aria-label="Nivel de granjero, clima y comunidad">
     <button type="button" id="levelPanel" class="box level-card" aria-label="Ver nivel y progreso de granjero"></button>
+    <button type="button" class="wx" id="wxBar" aria-label="Ver pronóstico extendido"></button>
+    <button type="button" class="community-card" id="communityCard" aria-label="Abrir comunidad y patrocinadores"><span class="community-icon">🤝</span><b>Comunidad</b><small>Canales y premios</small></button>
   </div>
   <div class="ptRow"><h2 id="plotsTitle">Tu granja</h2><button class="act hot" id="bPlot2">Nueva parcela</button></div>
   <button class="btn" id="bWaterAll" hidden style="margin:2px 0 8px"></button>
@@ -1212,6 +1213,19 @@ main:not([hidden]) .note:empty{display:none}
     <button class="act hot" id="adbtnMW" style="display:none"><span>📺</span>Video</button>
   </div>
 </div>
+
+<!-- ============ PANTALLA: COMUNIDAD Y PATROCINADORES ============ -->
+<main id="viewCommunity" hidden>
+  <button class="btn ghost" id="communityBack">← Volver a la granja</button>
+  <div class="box" style="margin-top:10px;padding:14px">
+    <h2 style="margin:0 0 6px">🤝 Comunidad y patrocinadores</h2>
+    <p class="note">Participá de los canales oficiales de Mini Granja y de las Mini Apps patrocinadoras para obtener recompensas diarias.</p>
+  </div>
+  <h2>🌱 Canales oficiales de Mini Granja</h2>
+  <div class="box"><p class="note">Los canales y sus enlaces aparecerán aquí cuando estén configurados. Recompensa: 1 semilla de zanahoria por canal y por día, al verificar la suscripción.</p></div>
+  <h2>🎁 Mini Apps patrocinadoras</h2>
+  <div class="box"><p class="note">Las Mini Apps patrocinadoras aparecerán aquí cuando estén configuradas. Recompensa: 50 cosechas por participar en cada Mini App, una vez al día, después de verificar la actividad.</p></div>
+</main>
 
 <!-- ============ PANTALLA: PRONÓSTICO DEL CLIMA ============ -->
 <main id="viewWeather" hidden>
@@ -1520,6 +1534,7 @@ main:not([hidden]) .note:empty{display:none}
 <nav class="tabs">
   <button class="tab on" id="tFarm"><b>🌱</b>Granja</button>
   <button class="tab" id="tWeather" style="display:none" aria-hidden="true" tabindex="-1"></button>
+  <button class="tab" id="tCommunity" style="display:none" aria-hidden="true" tabindex="-1"></button>
   <button class="tab" id="tShop"><b>🛒</b>Tienda</button>
   <button class="tab" id="tAni"><b>🐔</b>Corral</button>
   <button class="tab" id="tStake"><b>🔒</b>Staking</button>
@@ -2654,6 +2669,8 @@ function renderShop() {
 const fmLeft = (nowMs) => Math.max(0, S.farmer.until - nowMs);
 $("fmBack").onclick = () => show("farm");
 $("levelPanel").onclick = () => show("level");
+$("communityCard").onclick = () => show("community");
+$("communityBack").onclick = () => show("farm");
 $("wxBar").onclick = () => show("weather");
 $("weatherBack").onclick = () => show("farm");
 $("levelBack").onclick = () => show("farm");
@@ -3200,7 +3217,7 @@ $("mkPublish").onclick=()=>{
   marketAction("mercado/publicar",{itemType,itemId,qty,payType,payId,unitPrice},"Oferta publicada; el inventario quedó reservado.");
 };
 /* ---- pestañas ---- */
-const VIEWS = { farm: ["viewFarm", "tFarm"], weather: ["viewWeather", "tWeather"], level: ["viewLevel", "tLevel"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], market: ["viewMarket", "tMarket"], mgr: ["viewMgr", "tMgr"], farmer: ["viewFarmer", "tFarmer"] };
+const VIEWS = { farm: ["viewFarm", "tFarm"], community: ["viewCommunity", "tCommunity"], weather: ["viewWeather", "tWeather"], level: ["viewLevel", "tLevel"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], market: ["viewMarket", "tMarket"], mgr: ["viewMgr", "tMgr"], farmer: ["viewFarmer", "tFarmer"] };
 function show(v) {
   view = v;
   for (const [k, [m, t]] of Object.entries(VIEWS)) { $(m).hidden = k !== v; $(t).classList.toggle("on", k === v); }
@@ -3282,7 +3299,7 @@ setInterval(refrescar, 60000); // por si algo cambió afuera (video, pago)
    algún módulo de la inicialización principal. */
 (() => {
   const routes = {
-    tFarm:["farm","viewFarm"], tWeather:["weather","viewWeather"], tLevel:["level","viewLevel"], tShop:["shop","viewShop"],
+    tFarm:["farm","viewFarm"], tCommunity:["community","viewCommunity"], tWeather:["weather","viewWeather"], tLevel:["level","viewLevel"], tShop:["shop","viewShop"],
     tAni:["ani","viewAni"], tStake:["stake","viewStake"],
     tQuest:["quest","viewQuest"], tMarket:["market","viewMarket"],
     tMgr:["mgr","viewMgr"], tFarmer:["farmer","viewFarmer"]
