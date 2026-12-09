@@ -1,40 +1,42 @@
 # Comisión TON de retiros MGR (Testnet)
 
-Este módulo introduce únicamente el libro contable local de comisiones. No firma, envía ni consulta transacciones TON y no autoriza retiros MGR.
+Este flujo es exclusivo de TON Testnet. No firma ni transmite transacciones desde el servidor y no habilita MGR por sí mismo.
 
 ## Política acordada
-- Tesorería propietaria TON Testnet: `0QCSPbzYDiZd-eRY9PHBbJJBNpbLZi8ehpWkyIHCn9moe0wJ` (dirección pública friendly, workchain 0). Está fijada en el código como dirección propietaria de Testnet; no se heredan variables de Mainnet ni se usa la Jetton Wallet como destino del depósito nativo TON.
-- El jugador aporta TON para cubrir el costo de red del retiro.
-- La solicitud guarda una estimación expresada en nanoTON y una referencia única.
-- Solo un verificador externo de TON Testnet puede proporcionar la evidencia estructurada requerida por `confirmMgrTonFeeDeposit`.
-- El depósito debe estar confirmado, llegar a la dirección exacta de Tesorería, incluir la referencia exacta y cubrir el importe presupuestado.
-- Un hash de transacción solo puede registrarse una vez. Una solicitud solo admite un depósito.
-- El excedente se registra como crédito nanoTON del mismo jugador. Si el retiro se rechaza antes de enviar MGR, el depósito aplicado y el crédito reservado se devuelven al jugador como crédito TON; no se pierde el pago. El crédito existente se reserva al crear el retiro y solo se consume cuando el depósito TON queda confirmado; si el pago no se completa, el crédito no se pierde.
-- El crédito se puede aplicar a retiros futuros; se consume en una transacción SQLite del llamador.
-- TON y MGR usan libros separados.
+
+- Tesorería propietaria TON Testnet: `0QCSPbzYDiZd-eRY9PHBbJJBNpbLZi8ehpWkyIHCn9moe0wJ`. Es la dirección propietaria, no la Jetton Wallet.
+- El jugador aporta TON para cubrir el costo de red del retiro, sin comisión adicional del juego.
+- La solicitud muestra una estimación nanoTON, dirección de Tesorería, referencia única y vencimiento.
+- El servidor verifica el depósito directamente en TON Center Testnet: transacción confirmada, destino exacto, referencia exacta, importe y ventana on-chain.
+- Antes de confirmar el depósito, los MGR quedan reservados pero no se descuentan del saldo ni del ledger.
+- Confirmar el depósito y debitar MGR es una única transacción SQLite.
+- El crédito TON previo se reserva al crear el retiro y se consume solo al confirmar el depósito. Los excesos se registran en un libro separado del ledger MGR.
+- Si el retiro se rechaza antes de enviar MGR, se devuelve al jugador el depósito y el crédito utilizado.
+- Después de observar el envío Jetton, el sistema concilia las comisiones reales de las tres operaciones del recorrido: wallet propietaria emisora, Jetton Wallet de Tesorería y Jetton Wallet receptora. Se leen los campos on-chain `total_fees`; si falta cualquiera, no se inventa un costo ni se cierra la solicitud.
+- Si el costo real es menor que el presupuesto aportado, la diferencia se acredita automáticamente al jugador como TON para próximos retiros.
+- Si el costo real supera el presupuesto aportado, el sistema bloquea el cierre contable y no carga la diferencia a Tesorería. Hace falta resolver el faltante con un depósito adicional antes de cerrar el retiro; ese flujo de recarga todavía no está automatizado.
 
 ## Tablas
-- `mgr_ton_fee_requests`: presupuesto, referencia, jugador, dirección, red y vencimiento.
-- `mgr_ton_fee_deposits`: depósito confirmado, hash único y evidencia JSON.
-- `mgr_ton_fee_credit_ledger`: movimientos de crédito (excedente y uso), con referencias únicas.
 
-## Configuración de prueba (Testnet)
-- `MGR_WITHDRAWAL_TON_FEE_NANO`: estimación de red en nanoTON. Debe definirse después de medir una transferencia Jetton real de prueba; no hay un valor predeterminado inventado.
-- `MGR_WITHDRAWALS_ENABLED=1`: interruptor explícito de habilitación del flujo en Testnet. Por defecto permanece apagado.
-- Si falta la estimación o el interruptor está apagado, la solicitud se rechaza antes de crear el retiro y sin descontar MGR.
-- El retiro queda en `awaiting_fee`; el importe MGR se reserva para evitar solicitudes duplicadas, pero no se descuenta del saldo ni del ledger. Solo después de verificar en cadena el depósito TON, el servidor debita MGR y pasa el retiro a revisión manual.
+- `mgr_ton_fee_requests`: presupuesto total, importe pendiente, crédito usado, referencia, red, dirección y vencimiento.
+- `mgr_ton_fee_deposits`: depósito entrante verificado, hash único y evidencia del proveedor.
+- `mgr_ton_fee_credit_ledger`: movimientos de crédito TON, reservas, excedentes, devoluciones por rechazo y ajustes por costo real.
+- `mgr_ton_fee_settlements`: conciliación única por retiro, hash de salida, presupuesto, costo real, crédito devuelto y desglose de comisiones.
 
-## Integración pendiente antes de habilitar
-1. Conectar creación de la solicitud de comisión al retiro MGR pendiente sin descontar dos veces el saldo.
-2. Lector de depósitos entrantes TON Testnet implementado en `mgr-ton-fee-deposit-verifier.js` y conectado al endpoint autenticado `ton/fee/verify`: busca en el historial de Tesorería y valida transacción, destinatario, comentario exacto, importe, vigencia y fases exitosas. La confirmación del depósito y el débito MGR ocurren en una única transacción SQLite.
-3. Hacer la conciliación idempotente y reintentar errores temporales del proveedor sin marcar depósitos como pagados.
-4. Mini App muestra estimación, referencia, dirección, vencimiento y botón de verificación; falta completar el panel admin y conciliación del costo real para convertir el sobrante en crédito.
-5. Ejecutar pruebas end-to-end en Testnet y auditoría antes de cualquier promoción.
+## Configuración de Testnet
 
-El lector devuelve evidencia estructurada únicamente después de consultar TON Center Testnet. El servidor debe invocarlo usando la referencia, importe, dirección y vencimiento guardados en SQLite; nunca debe aceptar una evidencia construida por el navegador. En esta etapa no se conecta un endpoint público para confirmar depósitos.
+- `MGR_WITHDRAWAL_TON_FEE_NANO`: estimación en nanoTON. No tiene valor predeterminado inventado; se debe fijar después de medir una transferencia Jetton real.
+- `MGR_WITHDRAWALS_ENABLED=1`: interruptor explícito del flujo. Por defecto permanece apagado.
+- `ton/fee/verify` solo acepta depósitos consultados desde el servidor; nunca recibe pruebas construidas por el navegador.
+- El retiro se presenta al administrador como pendiente. Al marcarlo pagado, el hash se vuelve a verificar on-chain y se calcula el costo real antes de cerrar ledger y retiro en la misma transacción.
+- El registro administrativo conserva el costo real y el crédito devuelto.
+- La Mini App muestra el costo estimado, la dirección, la referencia, el vencimiento y el saldo de crédito TON.
 
-## Seguridad / alcance
-- El esquema se crea de forma aditiva al abrir SQLite.
-- No se altera el saldo MGR, el ledger MGR, los retiros existentes, las direcciones de Tesorería ni la configuración de activación.
-- No se usa TON Mainnet.
-- MGR permanece deshabilitado.
+## Pendiente antes de habilitar
+
+1. Ejecutar una transferencia Jetton real de prueba y confirmar que TON Center Testnet expone `total_fees` en las tres transacciones necesarias.
+2. Medir el costo real y fijar una estimación con margen suficiente. Si se supera el presupuesto, el cierre queda bloqueado; falta automatizar el depósito adicional para cubrir la diferencia.
+3. Probar de punta a punta en Testnet: solicitud, depósito, verificación, retiro Jetton, conciliación y reembolso por rechazo.
+4. Auditar la base y confirmar que no hubo cambios inesperados.
+
+No se ha configurado la estimación ni se ha habilitado el interruptor. No se modificó Producción. MGR continúa deshabilitado.
