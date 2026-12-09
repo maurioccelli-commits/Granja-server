@@ -200,8 +200,7 @@ async function findTransaction(address, predicate, { fetchImpl, apiKey }) {
 }
 
 
-function readFeeField(tx, field) {
-  const raw = tx?.[field];
+function readFeeValue(raw) {
   const value = raw && typeof raw === "object" ? raw.coins : raw;
   if (typeof value === "number" && !Number.isSafeInteger(value)) return null;
   if (typeof value !== "string" && typeof value !== "number") return null;
@@ -211,6 +210,15 @@ function readFeeField(tx, field) {
     const parsed = BigInt(normalized);
     return parsed <= 9_223_372_036_854_775_807n ? parsed : null;
   } catch { return null; }
+}
+
+function readFeeField(tx, field) {
+  return readFeeValue(tx?.[field]);
+}
+
+function feeDiagnostic(raw) {
+  const value = readFeeValue(raw);
+  return value === null ? null : value.toString();
 }
 
 // Cada comisión se obtiene de forma independiente en API v2 y API v3.
@@ -237,20 +245,40 @@ async function reconcileFeeSources(entries, apiOptions) {
     } catch {}
     const v2Fee = readFeeField(v2Tx, "fee");
     const v3Fee = readFeeField(v3Tx, "total_fees");
+    const v2Lt = v2Tx?.transaction_id?.lt == null ? null : String(v2Tx.transaction_id.lt);
+    const v3Lt = v3Tx?.lt == null && v3Tx?.transaction_id?.lt == null
+      ? null
+      : String(v3Tx.lt ?? v3Tx.transaction_id.lt);
+    const ltMatch = v2Lt === null || v3Lt === null ? null : v2Lt === v3Lt;
     const status = v2Fee === null || v3Fee === null
       ? "incomplete"
-      : v2Fee === v3Fee ? "match" : "mismatch";
+      : ltMatch === false
+        ? "identity_mismatch"
+        : v2Fee === v3Fee ? "match" : "mismatch";
     return {
       key, hash,
       apiV2Found: Boolean(v2Tx),
       apiV3Found: Boolean(v3Tx),
+      apiV2LogicalTime: v2Lt,
+      apiV3LogicalTime: v3Lt,
+      logicalTimeMatch: ltMatch,
       apiV2NanoTon: v2Fee === null ? null : v2Fee.toString(),
+      apiV2StorageFeeNanoTon: feeDiagnostic(v2Tx?.storage_fee),
+      apiV2OtherFeeNanoTon: feeDiagnostic(v2Tx?.other_fee),
       apiV3NanoTon: v3Fee === null ? null : v3Fee.toString(),
+      apiV3StorageFeesCollectedNanoTon: feeDiagnostic(v3Tx?.storage_ph?.storage_fees_collected),
+      apiV3StorageFeesDueNanoTon: feeDiagnostic(v3Tx?.storage_ph?.storage_fees_due),
+      apiV3GasFeesNanoTon: feeDiagnostic(v3Tx?.compute_ph?.gas_fees),
+      apiV3ActionFeesNanoTon: feeDiagnostic(v3Tx?.action?.total_action_fees),
+      apiV3ForwardFeesNanoTon: feeDiagnostic(v3Tx?.action?.total_fwd_fees),
+      apiV3DueFeesCollectedNanoTon: feeDiagnostic(v3Tx?.credit_ph?.due_fees_collected),
+      apiV3BounceMessageFeesNanoTon: feeDiagnostic(v3Tx?.bounce?.msg_fees),
+      apiV3BounceForwardFeesNanoTon: feeDiagnostic(v3Tx?.bounce?.fwd_fees),
       differenceNanoTon: v2Fee === null || v3Fee === null ? null : (v3Fee - v2Fee).toString(),
       status,
     };
   }));
-  const hasMismatch = rows.some((row) => row.status === "mismatch");
+  const hasMismatch = rows.some((row) => row.status === "mismatch" || row.status === "identity_mismatch");
   const allMatch = rows.length > 0 && rows.every((row) => row.status === "match");
   const status = hasMismatch ? "mismatch" : allMatch ? "complete" : "incomplete";
   const total = allMatch
