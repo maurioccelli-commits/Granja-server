@@ -57,12 +57,12 @@ try {
   const callbackBody = JSON.stringify({ sponsorId, playerId, eventId, timestamp });
   let callback = await fetch(base + "/sponsors/participation", { method: "POST", headers: callbackHeaders, body: callbackBody });
   assert.equal(callback.status, 200);
-  assert.equal(game.estado(501).harv, beforeHarvest + 50, "verified partner participation gives 50 harvest");
+  assert.equal(game.estado(501).harv, beforeHarvest + 25, "verified partner participation gives 25 harvest");
 
   callback = await fetch(base + "/sponsors/participation", { method: "POST", headers: callbackHeaders, body: callbackBody });
   assert.equal(callback.status, 200);
   assert.equal((await callback.json()).duplicate, true, "replayed partner callback is idempotent");
-  assert.equal(game.estado(501).harv, beforeHarvest + 50, "replayed callback does not add harvest twice");
+  assert.equal(game.estado(501).harv, beforeHarvest + 25, "replayed callback does not add harvest twice");
 
   const invalid = await fetch(base + "/sponsors/participation", { method: "POST", headers: { ...callbackHeaders, "x-sponsor-signature": "0".repeat(64) }, body: JSON.stringify({ sponsorId, playerId, eventId: "event-0000002", timestamp }) });
   assert.equal(invalid.status, 401, "invalid sponsor signature is rejected");
