@@ -1485,6 +1485,7 @@ main:not([hidden]) .note:empty{display:none}
     <p class="note" id="mgrFeeExpiry"></p>
   </div>
 
+  <p class="note" id="mgrFeeCreditBalance">Crédito TON en cuenta: 0.000000000 TON</p>
   <h2>Solicitudes recientes</h2>
   <div class="list" id="mgrWithdrawals"><div class="li">Todavía no hay solicitudes.</div></div>
   <h2>Historial MGR</h2>
@@ -1931,6 +1932,7 @@ function renderMgr() {
       : "Conectá y verificá una wallet de TON Testnet para consultar el saldo real.";
   $("mgrWithdraw").disabled = !M.withdrawalsEnabled || !w || w.status !== "approved" || w.proof_verified !== 1;
   const fee = M.feePayment;
+  $("mgrFeeCreditBalance").textContent = "Crédito TON en cuenta: " + (M.feeCreditTon || "0.000000000") + " TON (incluye el crédito reservado en solicitudes pendientes).";
   $("mgrFeePayment").hidden = !fee;
   if (fee) {
     $("mgrFeeAmount").textContent = "Costo estimado total: " + (fee.estimated_total_ton || fee.totalEstimatedTon || fee.estimated_ton || fee.estimatedTon || "—") + " TON. Crédito reservado: " + (fee.credit_used_ton || fee.creditUsedTon || "0.000000000") + " TON. Debés enviar: " + (fee.estimated_ton || fee.estimatedTon || "—") + " TON. Crédito en cuenta (incluye lo reservado): " + (M.feeCreditTon || "0.000000000") + " TON.";
