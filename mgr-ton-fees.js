@@ -1,0 +1,96 @@
+// Exact TON fee accounting for MGR withdrawals. No chain access or transfers here.
+// A caller may confirm a deposit only after an independent TON Testnet verifier succeeds.
+import { SQLITE_INT64_MAX } from "./mgr-amounts.js";
+
+function amount(value, { positive = false } = {}) {
+  if (typeof value !== "bigint" || value < 0n || value > SQLITE_INT64_MAX || (positive && value === 0n)) {
+    throw new TypeError("Importe nano-TON inválido");
+  }
+  return value;
+}
+function text(value, label, max = 200) {
+  if (typeof value !== "string" || !value.trim() || value.length > max) throw new TypeError(label + " inválido");
+  return value.trim();
+}
+function txHash(value) {
+  const v = text(value, "Hash TON", 128).replace(/^0x/i, "").toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(v)) throw new TypeError("Hash TON inválido");
+  return v;
+}
+export function ensureMgrTonFeeSchema(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS mgr_ton_fee_requests (
+      withdrawal_id TEXT PRIMARY KEY, player_id INTEGER NOT NULL, network TEXT NOT NULL CHECK(network='testnet'),
+      treasury_address TEXT NOT NULL, payment_ref TEXT NOT NULL UNIQUE,
+      estimated_nano_ton TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'awaiting_payment'
+        CHECK(status IN ('awaiting_payment','paid','cancelled')),
+      created INTEGER NOT NULL, expires INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS mgr_ton_fee_deposits (
+      tx_hash TEXT PRIMARY KEY, withdrawal_id TEXT NOT NULL UNIQUE,
+      player_id INTEGER NOT NULL, amount_nano_ton TEXT NOT NULL,
+      verified_at INTEGER NOT NULL, verification_json TEXT NOT NULL,
+      FOREIGN KEY(withdrawal_id) REFERENCES mgr_ton_fee_requests(withdrawal_id)
+    );
+    CREATE TABLE IF NOT EXISTS mgr_ton_fee_credit_ledger (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, player_id INTEGER NOT NULL,
+      delta_nano_ton TEXT NOT NULL, kind TEXT NOT NULL,
+      reference TEXT NOT NULL UNIQUE, tx_hash TEXT, created INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS mgr_ton_fee_credit_player
+      ON mgr_ton_fee_credit_ledger(player_id, created);
+  `);
+}
+export function createMgrTonFeeRequest(db, { withdrawalId, playerId, treasuryAddress, paymentRef, estimatedNanoTon, created, expires }) {
+  const estimate = amount(estimatedNanoTon, { positive: true });
+  text(withdrawalId, "ID de retiro"); text(treasuryAddress, "Dirección de tesorería");
+  text(paymentRef, "Referencia de pago", 100);
+  if (!Number.isSafeInteger(playerId) || playerId <= 0 || !Number.isSafeInteger(created) ||
+      !Number.isSafeInteger(expires) || expires <= created) throw new TypeError("Solicitud de comisión inválida");
+  db.prepare(`INSERT INTO mgr_ton_fee_requests(withdrawal_id,player_id,network,treasury_address,payment_ref,estimated_nano_ton,status,created,expires)
+    VALUES(?,?,'testnet',?,?,?,'awaiting_payment',?,?)`)
+    .run(withdrawalId, playerId, treasuryAddress, paymentRef, estimate.toString(), created, expires);
+  return { withdrawalId, paymentRef, estimatedNanoTon: estimate.toString(), expires };
+}
+export function getMgrTonFeeCredit(db, playerId) {
+  const rows = db.prepare("SELECT delta_nano_ton FROM mgr_ton_fee_credit_ledger WHERE player_id=?").all(playerId);
+  return rows.reduce((sum, row) => sum + BigInt(row.delta_nano_ton), 0n);
+}
+export function applyMgrTonFeeCredit(db, { playerId, withdrawalId, requiredNanoTon, created }) {
+  const required = amount(requiredNanoTon);
+  if (!Number.isSafeInteger(playerId) || playerId <= 0) throw new TypeError("Jugador inválido");
+  const credit = getMgrTonFeeCredit(db, playerId);
+  const used = credit < required ? credit : required;
+  if (used > 0n) {
+    db.prepare(`INSERT INTO mgr_ton_fee_credit_ledger(player_id,delta_nano_ton,kind,reference,created)
+      VALUES(?,?,'credit_used',?,?)`).run(playerId, (-used).toString(), "use:" + text(withdrawalId, "ID de retiro"), created);
+  }
+  return { creditUsedNanoTon: used.toString(), remainingNanoTon: (required - used).toString(), creditBalanceNanoTon: (credit - used).toString() };
+}
+// verification must be the structured result of a trusted TON Testnet transaction lookup.
+export function confirmMgrTonFeeDeposit(db, { withdrawalId, hash, amountNanoTon, recipient, memo, verification, verifiedAt }) {
+  const tx = txHash(hash), paid = amount(amountNanoTon, { positive: true });
+  if (!verification || verification.ok !== true || verification.network !== "testnet" ||
+      verification.confirmed !== true || verification.txHash?.toLowerCase() !== tx) {
+    throw new Error("El depósito no tiene una verificación confirmada de TON Testnet");
+  }
+  const request = db.prepare("SELECT * FROM mgr_ton_fee_requests WHERE withdrawal_id=?").get(text(withdrawalId, "ID de retiro"));
+  if (!request || request.status !== "awaiting_payment") throw new Error("Solicitud de comisión inexistente o ya procesada");
+  if (verifiedAt > request.expires) throw new Error("El depósito llegó después del vencimiento de la solicitud");
+  if (recipient !== request.treasury_address || memo !== request.payment_ref) throw new Error("Destinatario o referencia de depósito incorrectos");
+  const required = BigInt(request.estimated_nano_ton);
+  if (paid < required) throw new Error("El depósito no cubre el costo estimado de red");
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const changed = db.prepare("UPDATE mgr_ton_fee_requests SET status='paid' WHERE withdrawal_id=? AND status='awaiting_payment'").run(withdrawalId).changes;
+    if (changed !== 1) throw new Error("La comisión ya fue procesada");
+    db.prepare(`INSERT INTO mgr_ton_fee_deposits(tx_hash,withdrawal_id,player_id,amount_nano_ton,verified_at,verification_json)
+      VALUES(?,?,?,?,?,?)`).run(tx, withdrawalId, request.player_id, paid.toString(), verifiedAt, JSON.stringify(verification));
+    const excess = paid - required;
+    if (excess > 0n) db.prepare(`INSERT INTO mgr_ton_fee_credit_ledger(player_id,delta_nano_ton,kind,reference,tx_hash,created)
+      VALUES(?,?,'credit_excess',?,?,?)`).run(request.player_id, excess.toString(), "excess:" + withdrawalId, tx, verifiedAt);
+    db.exec("COMMIT");
+    return { ok: true, withdrawalId, paidNanoTon: paid.toString(), networkCostBudgetNanoTon: required.toString(),
+      creditAddedNanoTon: excess.toString(), creditBalanceNanoTon: getMgrTonFeeCredit(db, request.player_id).toString() };
+  } catch (error) { db.exec("ROLLBACK"); throw error; }
+}
