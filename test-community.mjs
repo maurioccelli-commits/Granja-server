@@ -38,7 +38,7 @@ try {
   assert.equal(game.estado(501).seeds[0], beforeSeeds + 1, "membership confirmation gives exactly one carrot seed");
   const seedExtra = JSON.parse(db.prepare("SELECT extra FROM players WHERE id=501").get().extra);
   assert.equal(seedExtra.seedProv[0].eligible, beforeSeedProv.eligible, "community seed must not increase MGR-eligible provenance");
-  assert.equal(seedExtra.seedProv[0].excluded, beforeSeeds + 1, "official free channel seed is excluded from MGR conversion");
+  assert.equal(seedExtra.seedProv[0].excluded, beforeSeedProv.excluded + 1, "official free channel seed is excluded from MGR conversion");
 
   claim = await fetch(base + "/api/community/reclamar-canal", { method: "POST", headers: playerHeaders, body: JSON.stringify({ channelId: "canal_oficial" }) });
   assert.equal(claim.status, 400, "same channel cannot be claimed twice in one day");
