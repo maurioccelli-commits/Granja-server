@@ -2357,6 +2357,7 @@ function mgrSummary(db, playerId) {
     mgrBalanceExact: balanceExact,
     wallet, withdrawals, history, feePayment: feePayment ? { ...feePayment, estimated_ton: formatNanoTon(feePayment.estimated_nano_ton) } : null,
     feeCreditNanoTon: feeCreditNanoTon.toString(), feeCreditTon: formatNanoTon(feeCreditNanoTon),
+    withdrawalsEnabled: CFG.mgrWithdrawalsEnabled && /^\\d+$/.test(String(CFG.mgrWithdrawalTonFeeNano || "")) && BigInt(CFG.mgrWithdrawalTonFeeNano) > 0n,
     conversion: { valuePerToken: CFG.mgrValuePerToken, minMgr: CFG.mgrMinConvert, maxSupply: CFG.mgrMaxSupply,
       allocated: nanoSchema ? Number(formatMgrUnits(BigInt(allocatedExact))) : Number(allocatedLegacy),
       allocatedExact: nanoSchema ? formatMgrUnits(BigInt(allocatedExact)) : null, network: CFG.tonNetwork },
