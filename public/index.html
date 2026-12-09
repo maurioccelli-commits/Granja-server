@@ -1368,7 +1368,11 @@ $("mgrWithdraw").onclick = async () => {
   }
   if (!mgrWithdrawPending) {
     mgrWithdrawPending = { requestId: crypto.randomUUID(), amount };
-    try { sessionStorage.setItem(MGR_WITHDRAW_PENDING_KEY, JSON.stringify(mgrWithdrawPending)); } catch {}
+    try { sessionStorage.setItem(MGR_WITHDRAW_PENDING_KEY, JSON.stringify(mgrWithdrawPending)); }
+    catch {
+      mgrWithdrawPending = null;
+      return toast("No se pudo guardar el identificador seguro de la solicitud. No se envió el retiro.", true);
+    }
   }
   $("mgrWithdraw").disabled = true;
   try {
