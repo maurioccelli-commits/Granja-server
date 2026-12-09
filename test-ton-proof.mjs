@@ -59,7 +59,8 @@ for (const Wallet of wallets) {
 }
 
 const valid = await makeProof(WalletContractV4);
-assert.equal(await verifyTonProof({ ...valid, network: "-239" }, DOMAIN), false, "Mainnet network must be rejected");
+assert.equal(await verifyTonProof({ ...valid, network: "-239" }, DOMAIN), true, "Mainnet TON Proof should verify");
+assert.equal(await verifyTonProof({ ...valid, network: "-1" }, DOMAIN), false, "unknown network must be rejected");
 assert.equal(await verifyTonProof(valid, "otro.example"), false, "unexpected domain must be rejected");
 assert.equal(await verifyTonProof({ ...valid, public_key: "00".repeat(32) }, DOMAIN), false, "mismatched public key must be rejected");
 assert.equal(await verifyTonProof({ ...valid, proof: { ...valid.proof, timestamp: valid.proof.timestamp - 601 } }, DOMAIN), false, "expired proof must be rejected");
