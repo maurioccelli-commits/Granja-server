@@ -4,7 +4,7 @@ Este flujo es exclusivo de TON Testnet. No firma ni transmite transacciones desd
 
 ## Política acordada
 
-- Tesorería propietaria TON Testnet: `0QCSPbzYDiZd-eRY9PHBbJJBNpbLZi8ehpWkyIHCn9moe0wJ`. Es la dirección propietaria, no la Jetton Wallet.
+- Destino configurado para depósitos nativos TON Testnet: `0QCSPbzYDiZd-eRY9PHBbJJBNpbLZi8ehpWkyIHCn9moe0wJ`, que normaliza a `0:923dbcd80e265df9e458f4f1c16c92413696cb662f1e8695a4c881c29fd9a87b`. Coincide con el owner que usa actualmente el verificador de transferencias MGR Testnet; no es la Jetton Wallet.
 - El jugador aporta TON para cubrir el costo de red del retiro, sin comisión adicional del juego.
 - La solicitud muestra una estimación nanoTON, dirección de Tesorería, referencia única y vencimiento.
 - El servidor verifica el depósito directamente en TON Center Testnet: transacción confirmada, destino exacto, referencia exacta, importe y ventana on-chain.
