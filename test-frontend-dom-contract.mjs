@@ -10,7 +10,7 @@ assert.match(html, /Nivel de granjero \$\{L\.nivel\}/, "El panel debe mostrar el
 assert.match(farmer[1], /<button[^>]*id="fmBack"[^>]*>/, "Granjero Premium debe incluir el botón Volver");
 assert.match(html, /\$\("fmBack"\)\.onclick\s*=/, "El botón Volver debe tener su controlador");
 
-for (const id of ["mgrFeePayment","mgrFeeAmount","mgrFeeTreasury","mgrFeeReference","mgrVerifyFee"]) {
+for (const id of ["mgrFeePayment","mgrFeeAmount","mgrFeeTreasury","mgrFeeReference","mgrVerifyFee","mgrFeeCreditBalance"]) {
   assert.match(html, new RegExp('id="' + id + '"'), "El flujo de comisión TON debe incluir " + id);
 }
 assert.match(html, /api\("ton\/fee\/verify"/, "La Mini App debe verificar el depósito TON desde el servidor");
