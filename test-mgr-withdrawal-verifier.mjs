@@ -214,7 +214,7 @@ ownerTx = structuredClone(originalOwnerTx);
 ownerTx = structuredClone(originalOwnerTx);
 treasuryTx = structuredClone(originalTreasuryTx);
 recipientTx = structuredClone(originalRecipientTx);
-for (const tx of [ownerTx, treasuryTx, recipientTx, notificationTx, excessTx]) delete tx.total_fees;
+// Keep the v3 total_fees fields while adding the independent v2 fee fields.
 ownerTx.fee = "552032";
 treasuryTx.fee = "836185";
 recipientTx.fee = "740682";
