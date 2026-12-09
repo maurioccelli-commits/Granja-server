@@ -2890,7 +2890,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         }
         if (url.pathname === "/admin/community/sponsor" && req.method === "POST") {
           const body=await readBody(req),id=String(body.id||""),title=String(body.title||"").trim(),link=String(body.url||"");
-          if (!/^[a-z0-9_-]{1,64}$/.test(id)||!title||title.length>80||!/^https:\/\/(t\.me|telegram\.me)\/[A-Za-z0-9_+/-]+$/.test(link)) throw badReq("Datos de patrocinador inválidos");
+          let sponsorUrl; try { sponsorUrl=new URL(link); } catch {} if (!/^[a-z0-9_-]{1,64}$/.test(id)||!title||title.length>80||!sponsorUrl||!["t.me","telegram.me"].includes(sponsorUrl.hostname)||sponsorUrl.protocol!=="https:"||!sponsorUrl.pathname.startsWith("/")||sponsorUrl.username||sponsorUrl.password) throw badReq("Datos de patrocinador inválidos");
           if (!CFG.botToken) return json(res,503,{error:"No se puede cifrar la credencial en este entorno"});
           const secret=crypto.randomBytes(32),iv=crypto.randomBytes(12),key=crypto.createHash("sha256").update(CFG.botToken).digest(),cipher=crypto.createCipheriv("aes-256-gcm",key,iv),data=Buffer.concat([cipher.update(secret),cipher.final()]);
           const enc=JSON.stringify({iv:iv.toString("hex"),tag:cipher.getAuthTag().toString("hex"),data:data.toString("hex")}),ts=Date.now();
