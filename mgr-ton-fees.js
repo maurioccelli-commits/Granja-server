@@ -40,6 +40,13 @@ export function ensureMgrTonFeeSchema(db) {
     );
     CREATE INDEX IF NOT EXISTS mgr_ton_fee_credit_player
       ON mgr_ton_fee_credit_ledger(player_id, created);
+    CREATE TABLE IF NOT EXISTS mgr_ton_fee_settlements (
+      withdrawal_id TEXT PRIMARY KEY, player_id INTEGER NOT NULL,
+      tx_hash TEXT NOT NULL UNIQUE, network TEXT NOT NULL CHECK(network='testnet'),
+      estimated_budget_nano_ton TEXT NOT NULL, actual_fee_nano_ton TEXT NOT NULL,
+      credit_returned_nano_ton TEXT NOT NULL, fee_breakdown_json TEXT NOT NULL,
+      settled_at INTEGER NOT NULL
+    );
   `);
   try { db.exec("ALTER TABLE mgr_ton_fee_requests ADD COLUMN estimated_total_nano_ton TEXT NOT NULL DEFAULT '0'"); } catch {}
   try { db.exec("ALTER TABLE mgr_ton_fee_requests ADD COLUMN credit_used_nano_ton TEXT NOT NULL DEFAULT '0'"); } catch {}
@@ -115,6 +122,66 @@ export function refundMgrTonFeeOnRejectedWithdrawal(db, { withdrawalId, playerId
     if (manageTransaction) db.exec("COMMIT");
     return { ok: true, refundedNanoTon: refund.toString() };
   } catch (error) { if (manageTransaction) db.exec("ROLLBACK"); throw error; }
+}
+
+export function settleMgrTonFeeForPaidWithdrawal(db, {
+  withdrawalId, playerId, txHash, actualFeeNanoTon, feeBreakdownNanoTon, settledAt, manageTransaction = true,
+}) {
+  text(withdrawalId, "ID de retiro");
+  const hash = txHashValue(txHash);
+  const actual = amount(actualFeeNanoTon, { positive: true });
+  if (!Number.isSafeInteger(playerId) || playerId <= 0 || !Number.isSafeInteger(settledAt)) {
+    throw new TypeError("Conciliación de comisión inválida");
+  }
+  if (!feeBreakdownNanoTon || typeof feeBreakdownNanoTon !== "object" ||
+      !["treasuryOwner", "treasuryJettonWallet", "recipientJettonWallet"].every((key) =>
+        typeof feeBreakdownNanoTon[key] === "string" && /^\d+$/.test(feeBreakdownNanoTon[key]))) {
+    throw new TypeError("Desglose de comisión incompleto");
+  }
+  const withdrawal = db.prepare("SELECT player_id,status,tx_hash FROM mgr_withdrawals WHERE id=?").get(withdrawalId);
+  if (!withdrawal || withdrawal.player_id !== playerId || withdrawal.status !== "paid" ||
+      String(withdrawal.tx_hash || "").toLowerCase() !== hash) {
+    throw new Error("El retiro pagado no coincide con la conciliación TON");
+  }
+  const feeRequest = db.prepare("SELECT estimated_total_nano_ton,status FROM mgr_ton_fee_requests WHERE withdrawal_id=? AND player_id=?").get(withdrawalId, playerId);
+  const creditUse = db.prepare("SELECT delta_nano_ton FROM mgr_ton_fee_credit_ledger WHERE reference=? AND player_id=?").get("use:" + withdrawalId, playerId);
+  if (!feeRequest && !creditUse) return { ok: true, applicable: false };
+  if (feeRequest && feeRequest.status !== "paid") throw new Error("El depósito TON de este retiro no está confirmado");
+  let budget;
+  if (feeRequest) budget = BigInt(feeRequest.estimated_total_nano_ton);
+  else {
+    const reserved = BigInt(creditUse.delta_nano_ton);
+    if (reserved > 0n) throw new Error("El crédito reservado tiene signo inválido");
+    budget = -reserved;
+  }
+  if (actual > budget) {
+    const error = new Error("El costo real de red supera el TON aportado; el retiro permanece pendiente de conciliación adicional.");
+    error.code = "MGR_NETWORK_FEE_EXCEEDS_PAID_BUDGET";
+    error.actualFeeNanoTon = actual.toString();
+    error.paidBudgetNanoTon = budget.toString();
+    throw error;
+  }
+  const returned = budget - actual;
+  if (manageTransaction) db.exec("BEGIN IMMEDIATE");
+  try {
+    db.prepare("INSERT INTO mgr_ton_fee_settlements(withdrawal_id,player_id,tx_hash,network,estimated_budget_nano_ton,actual_fee_nano_ton,credit_returned_nano_ton,fee_breakdown_json,settled_at) VALUES(?,?,?,'testnet',?,?,?,?,?)")
+      .run(withdrawalId, playerId, hash, budget.toString(), actual.toString(), returned.toString(), JSON.stringify(feeBreakdownNanoTon), settledAt);
+    if (returned > 0n) {
+      db.prepare("INSERT INTO mgr_ton_fee_credit_ledger(player_id,delta_nano_ton,kind,reference,tx_hash,created) VALUES(?,?,'actual_fee_refund',?,?,?)")
+        .run(playerId, returned.toString(), "settlement:" + withdrawalId, hash, settledAt);
+    }
+    if (manageTransaction) db.exec("COMMIT");
+    return {
+      ok: true, applicable: true, estimatedBudgetNanoTon: budget.toString(),
+      actualFeeNanoTon: actual.toString(), creditReturnedNanoTon: returned.toString(),
+    };
+  } catch (error) { if (manageTransaction) db.exec("ROLLBACK"); throw error; }
+}
+
+function txHashValue(value) {
+  const v = text(value, "Hash TON", 128).replace(/^0x/i, "").toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(v)) throw new TypeError("Hash TON inválido");
+  return v;
 }
 
 // verification must be the structured result of a trusted TON Testnet transaction lookup.
