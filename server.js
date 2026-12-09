@@ -3737,9 +3737,15 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)")
               .run(updated, body.status === "paid" ? "MGR retiro pagado" : "MGR retiro rechazado y reembolsado",
                 row.player_id, `${rid} · ${withdrawalAmountText} MGR · wallet ${row.wallet_address}${body.txHash ? " · tx " + normalizedTxHash : ""} · acción realizada por administrador autenticado`);
+            if (feeSettlement?.applicable) {
+              db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)")
+                .run(updated, "MGR comisión TON conciliada", row.player_id,
+                  rid + " · costo real " + formatNanoTon(BigInt(feeSettlement.actualFeeNanoTon)) +
+                  " TON · crédito devuelto " + formatNanoTon(BigInt(feeSettlement.creditReturnedNanoTon)) + " TON");
+            }
             db.exec("COMMIT");
           } catch (e) { db.exec("ROLLBACK"); throw e; }
-          return json(res, 200, { ok: true, id: rid, status: body.status });
+          return json(res, 200, { ok: true, id: rid, status: body.status, feeSettlement: feeSettlement || null });
         }
         return json(res, 404, { error: "No existe" });
       }
