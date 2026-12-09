@@ -1222,9 +1222,10 @@ main:not([hidden]) .note:empty{display:none}
     <p class="note">Participá de los canales oficiales de Mini Granja y de las Mini Apps patrocinadoras para obtener recompensas diarias.</p>
   </div>
   <h2>🌱 Canales oficiales de Mini Granja</h2>
-  <div class="box"><p class="note">Los canales y sus enlaces aparecerán aquí cuando estén configurados. Recompensa: 1 semilla de zanahoria por canal y por día, al verificar la suscripción.</p></div>
+  <div id="communityChannels" class="list"><div class="box"><p class="note">Cargando canales…</p></div></div>
   <h2>🎁 Mini Apps patrocinadoras</h2>
-  <div class="box"><p class="note">Las Mini Apps patrocinadoras aparecerán aquí cuando estén configuradas. Recompensa: 50 cosechas por participar en cada Mini App, una vez al día, después de verificar la actividad.</p></div>
+  <div id="communitySponsors" class="list"><div class="box"><p class="note">Cargando patrocinadores…</p></div></div>
+  <button type="button" class="btn ghost" id="communityRefresh">↻ Actualizar recompensas</button>
 </main>
 
 <!-- ============ PANTALLA: PRONÓSTICO DEL CLIMA ============ -->
@@ -1753,7 +1754,7 @@ async function api(path, body) {
     headers["x-dev-user"] = "1";
     headers["x-dev-access-secret"] = devAccessSecret;
   }
-  const r = await fetch("/api/" + path, { method: body === undefined && path === "estado" ? "GET" : "POST", headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const r = await fetch("/api/" + path, { method: body === undefined && (path === "estado" || path === "community/estado") ? "GET" : "POST", headers, body: body === undefined ? undefined : JSON.stringify(body) });
   const j = await r.json();
   if (!r.ok) { if (r.status === 401 && !tgw?.initData) { devAccessSecret = ""; document.body.classList.add("auth-pending"); const e = $("authError"); if (e) e.textContent = "Clave incorrecta. La granja permanece bloqueada."; } throw new Error([j.error || "Error", j.diagnostic?.reason, j.diagnostic?.accountState ? `Estado: ${j.diagnostic.accountState}` : "", j.diagnostic?.provider ? `Proveedor: ${j.diagnostic.provider}` : ""].filter(Boolean).join(" · ")); }
   return j;
@@ -2671,6 +2672,7 @@ $("fmBack").onclick = () => show("farm");
 $("levelPanel").onclick = () => show("level");
 $("communityCard").onclick = () => show("community");
 $("communityBack").onclick = () => show("farm");
+$("communityRefresh").onclick = () => loadCommunity();
 $("wxBar").onclick = () => show("weather");
 $("weatherBack").onclick = () => show("farm");
 $("levelBack").onclick = () => show("farm");
@@ -3218,6 +3220,32 @@ $("mkPublish").onclick=()=>{
 };
 /* ---- pestañas ---- */
 const VIEWS = { farm: ["viewFarm", "tFarm"], community: ["viewCommunity", "tCommunity"], weather: ["viewWeather", "tWeather"], level: ["viewLevel", "tLevel"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], market: ["viewMarket", "tMarket"], mgr: ["viewMgr", "tMgr"], farmer: ["viewFarmer", "tFarmer"] };
+let communityData = null;
+function communityEsc(value) { return String(value ?? "").replace(/[&<>"]/g, (ch) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"\':"&quot;" }[ch])); }
+async function loadCommunity() {
+  const channelsEl = $("communityChannels"), sponsorsEl = $("communitySponsors");
+  if (!channelsEl || !sponsorsEl) return;
+  channelsEl.innerHTML = '<div class="box"><p class="note">Consultando canales y suscripciones…</p></div>';
+  sponsorsEl.innerHTML = '<div class="box"><p class="note">Consultando patrocinadores…</p></div>';
+  try {
+    communityData = await api("community/estado");
+    channelsEl.innerHTML = communityData.channels.length ? communityData.channels.map((item) =>
+      `<div class="box"><b>🌱 ${communityEsc(item.title)}</b><p class="note">Premio diario: 1 semilla de zanahoria.</p><p><a href="${communityEsc(item.url)}" target="_blank" rel="noopener">Abrir canal de Telegram ↗</a></p><button type="button" class="btn hot" data-community-channel="${communityEsc(item.id)}" ${item.claimed ? "disabled" : ""}>${item.claimed ? "✓ Premio reclamado hoy" : "Verificar suscripción y reclamar"}</button></div>`
+    ).join("") : '<div class="box"><p class="note">Todavía no hay canales oficiales configurados.</p></div>';
+    sponsorsEl.innerHTML = communityData.sponsors.length ? communityData.sponsors.map((item) =>
+      `<div class="box"><b>🎁 ${communityEsc(item.title)}</b><p class="note">Premio diario: 50 cosechas por participar y utilizar la Mini App.</p><p><a href="${communityEsc(item.url)}" target="_blank" rel="noopener">Abrir Mini App patrocinadora ↗</a></p><p class="note">${item.claimed ? "✓ Premio recibido hoy" : "El premio se acredita cuando el patrocinador confirma la participación."}</p></div>`
+    ).join("") : '<div class="box"><p class="note">Todavía no hay Mini Apps patrocinadoras configuradas.</p></div>';
+    channelsEl.querySelectorAll("[data-community-channel]").forEach((button) => button.addEventListener("click", async () => {
+      button.disabled = true; button.textContent = "Verificando suscripción…";
+      const ok = await call("community/reclamar-canal", { channelId: button.dataset.communityChannel });
+      if (ok) { toast("🌱 Recibiste 1 semilla de zanahoria."); await loadCommunity(); }
+      else { button.disabled = false; button.textContent = "Verificar suscripción y reclamar"; }
+    }));
+  } catch (error) {
+    channelsEl.innerHTML = `<div class="box"><p class="note">No se pudieron cargar los canales: ${communityEsc(error.message)}</p></div>`;
+    sponsorsEl.innerHTML = '<div class="box"><p class="note">No se pudieron cargar los patrocinadores.</p></div>';
+  }
+}
 function show(v) {
   view = v;
   for (const [k, [m, t]] of Object.entries(VIEWS)) { $(m).hidden = k !== v; $(t).classList.toggle("on", k === v); }
@@ -3229,6 +3257,7 @@ function show(v) {
   if (S) render();
   if (v === "mgr") loadMgr();
   if (v === "market") loadMarket();
+  if (v === "community") loadCommunity();
   if (v === "quest" && qTab === "r") loadRanking();
 }
 // Los clics de navegación se conectan al principio del script para que
