@@ -894,6 +894,16 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
   </div>
 
   <div class="mgrbox">
+    <h2>Intercambiar MGR por semillas</h2>
+    <p class="note" style="margin-top:0">Elegí la planta y la cantidad. Se descuenta el MGR equivalente al precio actual de las semillas. Las semillas recibidas quedan excluidas de futuras conversiones a MGR.</p>
+    <select id="mgrBuyCrop"></select>
+    <input id="mgrBuyQty" type="number" inputmode="numeric" min="1" step="1" placeholder="Cantidad de semillas a recibir">
+    <div class="mgrprev" id="mgrBuyPrev">—</div>
+    <button class="mgrbtn" id="mgrBuySeeds" disabled>Intercambiar MGR por semillas</button>
+    <p class="note">El canje inverso permanece bloqueado durante la preparación de Mainnet.</p>
+  </div>
+
+  <div class="mgrbox">
     <h2>Solicitar retiro</h2>
     <input id="mgrWithdrawAmount" type="number" inputmode="decimal" min="0.000000001" step="0.000000001" placeholder="Cantidad de MGR">
     <button class="mgrbtn" id="mgrWithdraw">Solicitar retiro manual</button>
@@ -1273,7 +1283,7 @@ function avisoVideo(tipo, empezo) {
 
 
 /* ---- Mini Token: wallet, conversión y retiros ---- */
-const KIND = { convert: "Conversión", withdrawal_request: "Retiro solicitado", withdrawal_paid: "Retiro pagado", withdrawal_refund: "Retiro devuelto" };
+const KIND = { convert: "Conversión a MGR", exchange_seeds: "Canje MGR por semillas", withdrawal_request: "Retiro solicitado", withdrawal_paid: "Retiro pagado", withdrawal_refund: "Retiro devuelto" };
 const STATUS = { pending: "pendiente", paid: "pagado", rejected: "rechazado" };
 async function loadMgr() {
   try { M = await api("ton/status", {}); renderMgr(); } catch (e) { toast(e.message, true); }
@@ -1283,6 +1293,17 @@ function mgrPreview() {
   const c = S.crops[+$("mgrCrop").value || 0], q = Math.floor(Number($("mgrQty").value));
   const per = c.price / M.conversion.valuePerToken, min = Math.ceil(M.conversion.minMgr / per - 1e-9);
   $("mgrPrev").textContent = q > 0 ? `${num(q)} × ${c.name} ${EMOJI[c.id]} = ${num(q * per, 6)} MGR` : `1 semilla de ${c.name} = ${num(per, 6)} MGR · mínimo ${num(min)} semillas`;
+}
+function mgrBuyPreview() {
+  if (!M || !S) return;
+  const crop = S.crops[+$("mgrBuyCrop").value || 0];
+  const qty = Math.floor(Number($("mgrBuyQty").value));
+  if (qty > 0 && Number.isSafeInteger(qty)) {
+    const nano = Math.ceil(qty * crop.price * 1_000_000_000 / M.conversion.valuePerToken);
+    $("mgrBuyPrev").textContent = `${num(qty)} × ${crop.name} ${EMOJI[crop.id]} = ${num(nano / 1_000_000_000, 9)} MGR`;
+  } else {
+    $("mgrBuyPrev").textContent = `1 semilla de ${crop.name} = ${num(crop.price / M.conversion.valuePerToken, 9)} MGR`;
+  }
 }
 function renderMgr() {
   if (!M) return;
@@ -1294,11 +1315,16 @@ function renderMgr() {
   const w = M.wallet;
   $("mgrWallet").textContent = w ? `${w.address} · ${w.network} · Estado: ${w.status === "approved" ? "Aprobada" : w.status === "rejected" ? "Rechazada" : "Pendiente de revisión"}` : "Todavía no conectaste una wallet.";
   $("mgrWithdraw").disabled = !M.activo || !w || w.status !== "approved";
-  $("mgrConnect").disabled = $("mgrConvert").disabled = !M.activo;
+  $("mgrConnect").disabled = $("mgrConvert").disabled = $("mgrBuySeeds").disabled = !M.activo;
   const sel$ = $("mgrCrop"), keep = sel$.value;
   sel$.innerHTML = S.crops.map((c) => `<option value="${c.id}">${EMOJI[c.id]} ${c.name} · tenés ${num(M.seeds[c.id])} · 🌾${num(c.price)} c/u</option>`).join("");
   if (keep) sel$.value = keep;
+  const buySel = $("mgrBuyCrop"), buyKeep = buySel.value;
+  buySel.innerHTML = S.crops.map((c) => `<option value="${c.id}">${EMOJI[c.id]} ${c.name} · 🌾${num(c.price)} c/u</option>`).join("");
+  if (buyKeep) buySel.value = buyKeep;
+  $("mgrBuySeeds").disabled = !M.activo;
   $("mgrRate").textContent = `Equivalencia: ${num(cv.valuePerToken)} 🌾 en semillas = 1 MGR (mínimo ${num(cv.minMgr)} MGR por conversión).`;
+  mgrBuyPreview();
   mgrPreview();
   $("mgrWithdrawals").innerHTML = M.withdrawals.length ? M.withdrawals.map(x => `<div class="li"><span>${num(x.amount, 4)} MGR · ${new Date(x.created).toLocaleString("es-AR")}</span><b>${STATUS[x.status] || x.status}${x.tx_hash ? ` · ${x.tx_hash.slice(0, 10)}…` : ""}</b></div>`).join("") : '<div class="li">Todavía no hay solicitudes.</div>';
   $("mgrHistory").innerHTML = M.history.length ? M.history.map(x => `<div class="li"><span>${KIND[x.kind] || x.kind}${x.detail ? ` · ${x.detail}` : ""}<br><small style="color:var(--muted)">${new Date(x.created).toLocaleString("es-AR")}</small></span><b>${x.mgr_delta > 0 ? "+" : ""}${num(x.mgr_delta, 6)} MGR</b></div>`).join("") : '<div class="li">Todavía no hay movimientos.</div>';
@@ -1354,6 +1380,20 @@ $("mgrConvert").onclick = async () => {
     M = await api("ton/convertir", { crop, qty }); $("mgrQty").value = ""; await refrescar(); renderMgr();
     toast(`Convertiste ${num(qty)} semillas de ${c.name} 💎`);
   } catch (e) { toast(e.message, true); buzz("heavy"); }
+};
+$("mgrBuyCrop").onchange = mgrBuyPreview;
+$("mgrBuyQty").oninput = mgrBuyPreview;
+$("mgrBuySeeds").onclick = async () => {
+  const crop = +$("mgrBuyCrop").value, qty = Math.floor(Number($("mgrBuyQty").value)), item = S.crops[crop];
+  if (!(qty > 0) || !Number.isSafeInteger(qty)) return toast("Escribí una cantidad válida de semillas", true);
+  $("mgrBuySeeds").disabled = true;
+  try {
+    M = await api("ton/intercambiar", { crop, qty });
+    $("mgrBuyQty").value = "";
+    await refrescar(); renderMgr();
+    toast(`Intercambiaste MGR por ${num(qty)} semillas de ${item.name}. No serán convertibles a MGR.`);
+  } catch (e) { toast(e.message, true); buzz("heavy"); }
+  finally { $("mgrBuySeeds").disabled = !M?.activo; }
 };
 $("mgrWithdraw").onclick = async () => {
   const amount = $("mgrWithdrawAmount").value.trim();
