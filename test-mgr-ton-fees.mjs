@@ -76,6 +76,8 @@ try {
   db.prepare("UPDATE mgr_withdrawals SET status='paid',tx_hash=? WHERE id='wd-6'").run("a".repeat(64));
   createMgrTonFeeRequest(db,{withdrawalId:"wd-6",playerId:7,treasuryAddress:"0:test-treasury",paymentRef:"fee_wd-6",estimatedNanoTon:100000000n,created:1000,expires:999999});
   db.prepare("UPDATE mgr_ton_fee_requests SET status='paid' WHERE withdrawal_id='wd-6'").run();
+  db.prepare("INSERT INTO mgr_ton_fee_deposits(tx_hash,withdrawal_id,player_id,amount_nano_ton,verified_at,verification_json) VALUES(?,?,?,?,?,?)")
+    .run("b".repeat(64),"wd-6",7,"100000000",7001,"{}");
   assert.throws(() => settleMgrTonFeeForPaidWithdrawal(db,{
     withdrawalId:"wd-6",playerId:7,txHash:"a".repeat(64),actualFeeNanoTon:120000000n,
     feeBreakdownNanoTon:{treasuryOwner:"40000000",treasuryJettonWallet:"40000000",recipientJettonWallet:"40000000"},
