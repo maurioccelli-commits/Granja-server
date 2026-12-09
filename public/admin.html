@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex"><title>Consola · Mini Granja</title>
+<script src="https://unpkg.com/@tonconnect/ui@2.1.0/dist/tonconnect-ui.min.js"></script>
 <style>
 :root{--bg:#10231a;--card:#1b3a29;--line:#2f5c40;--txt:#eef8ee;--mut:#9cc3a6;--gold:#ffd54f;--red:#ff6b5e;--ok:#6fe38a}
 *{box-sizing:border-box;margin:0;font-family:system-ui,sans-serif}
@@ -14,7 +15,7 @@ button{background:#2f6a3b;border:0;font-weight:700;cursor:pointer}button.g{backg
 .k{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}.k small{color:var(--mut);display:block;font-size:11px}.k b{font-size:19px}
 .li{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid #ffffff14;font-size:13.5px}.li:first-child{border:0}
 .mut{color:var(--mut);font-size:12px}.bad{color:var(--red)}.ok{color:var(--ok)}
-.tabs{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(8,1fr);background:#0a1a12;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(9,1fr);background:#0a1a12;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 .tabs button{background:none;border-radius:0;padding:12px 0;font-size:12px;color:var(--mut)}.tabs button.on{color:var(--gold)}
 code{font-size:11px;word-break:break-all}[hidden]{display:none!important}
 </style></head><body>
@@ -22,8 +23,8 @@ code{font-size:11px;word-break:break-all}[hidden]{display:none!important}
 <div id="login" class="card"><p class="mut" style="margin-bottom:8px">Ingresá la clave de administrador configurada en Railway. Se guarda solo mientras esta pestaña esté abierta.</p>
 <input id="key" type="password" placeholder="Clave" autocomplete="off"><div class="row"><button id="enter" class="g">Entrar</button></div><p id="lerr" class="bad"></p></div>
 <div id="app" hidden>
-<section id="p-stats"></section><section id="p-players" hidden></section><section id="p-ref" hidden></section><section id="p-market" hidden></section><section id="p-ev" hidden></section><section id="p-cod" hidden></section><section id="p-log" hidden></section>
-<nav class="tabs"><button data-p="stats" class="on">📊<br>Resumen</button><button data-p="players">👥<br>Jugadores</button><button data-p="ref">🔗<br>Referidos</button><button data-p="market">🛒<br>Mercado</button><button data-p="ev">🎉<br>Eventos</button><button data-p="cod">🎟️<br>Códigos</button><button data-p="log">📜<br>Registro</button><button id="out">🚪<br>Salir</button></nav>
+<section id="p-stats"></section><section id="p-players" hidden></section><section id="p-ref" hidden></section><section id="p-market" hidden></section><section id="p-ev" hidden></section><section id="p-cod" hidden></section><section id="p-log" hidden></section><section id="p-mgr" hidden></section>
+<nav class="tabs"><button data-p="stats" class="on">📊<br>Resumen</button><button data-p="players">👥<br>Jugadores</button><button data-p="ref">🔗<br>Referidos</button><button data-p="market">🛒<br>Mercado</button><button data-p="ev">🎉<br>Eventos</button><button data-p="cod">🎟️<br>Códigos</button><button data-p="log">📜<br>Registro</button><button data-p="mgr">🪙<br>MGR</button><button id="out">🚪<br>Salir</button></nav>
 </div>
 <script>
 const $=(i)=>document.getElementById(i);let KEY=sessionStorage.getItem("k")||"";
@@ -36,7 +37,73 @@ function entrar(){KEY=$("key").value||KEY;api("stats").then(()=>{sessionStorage.
 $("enter").onclick=entrar;$("out").onclick=()=>{sessionStorage.removeItem("k");location.reload()};if(KEY)entrar();
 document.querySelectorAll(".tabs [data-p]").forEach((b)=>b.onclick=()=>go(b.dataset.p));
 function go(p){document.querySelectorAll(".tabs [data-p]").forEach((b)=>b.classList.toggle("on",b.dataset.p===p));
- for(const s of["stats","players","ref","market","ev","cod","log"])$("p-"+s).hidden=s!==p;({stats,players,ref:referidos,market:mercado,ev:eventos,cod:codigos,log})[p]()}
+ for(const s of["stats","players","ref","market","ev","cod","log","mgr"])$("p-"+s).hidden=s!==p;({stats,players,ref:referidos,market:mercado,ev:eventos,cod:codigos,log,mgr})[p]()}
+
+let adminTonConnectUI=null, adminMgrProofPayload=null, adminMgrVerified=false;
+async function mgr(){
+ const el=$("p-mgr");
+ el.innerHTML=`<h2>🪙 Mini Token · MGR Mainnet</h2>
+ <div class="card"><p class="mut">Prueba administrativa de titularidad con TON Proof. Esta función no registra la billetera en ningún jugador, no modifica saldos y no permite conversiones, retiros, aprobaciones ni transferencias.</p>
+ <div id="mgr-test-state" class="li"><span>Estado de seguridad</span><b>Consultando…</b></div>
+ <div id="mgr-test-wallet" class="card"><span class="mut">Todavía no se verificó una billetera en esta sesión.</span></div>
+ <div class="row"><button class="g" id="mgr-test-connect">🔗 Conectar billetera personal</button><button class="s" id="mgr-test-disconnect">Desconectar</button></div>
+ <p id="mgr-test-msg" class="mut" aria-live="polite"></p></div>`;
+ try{
+  const s=await api("mgr/test-wallet-status");
+  $("mgr-test-state").innerHTML=`<span>Red configurada</span><b>${esc(s.network)}</b>`;
+  if(!s.walletProofTestEnabled||s.transactionsEnabled){
+   $("mgr-test-msg").textContent="La prueba está cerrada: el servicio no cumple el modo Mainnet bloqueado.";
+   $("mgr-test-connect").disabled=true;
+  }else{
+   $("mgr-test-msg").textContent="Mainnet · TON Proof disponible · todas las operaciones MGR siguen bloqueadas.";
+   $("mgr-test-connect").onclick=conectarWalletAdmin;
+   $("mgr-test-disconnect").onclick=desconectarWalletAdmin;
+  }
+ }catch(e){$("mgr-test-msg").textContent=e.message;$("mgr-test-connect").disabled=true}
+}
+async function conectarWalletAdmin(){
+ try{
+  if(!window.TON_CONNECT_UI?.TonConnectUI)throw new Error("No se pudo cargar TON Connect. Recargá el panel.");
+  const challenge=await api("mgr/test-wallet-challenge");
+  adminMgrProofPayload=challenge.payload;adminMgrVerified=false;
+  if(!adminTonConnectUI){
+   adminTonConnectUI=new TON_CONNECT_UI.TonConnectUI({manifestUrl:location.origin+"/tonconnect-manifest.json"});
+   adminTonConnectUI.uiOptions={language:"es",theme:"DARK"};
+   adminTonConnectUI.setConnectionNetwork("-239");
+   adminTonConnectUI.onStatusChange(async(wallet)=>{
+    if(!wallet?.account?.address)return;
+    if(String(wallet.account.chain)!=="-239"){
+     $("mgr-test-msg").textContent="La billetera no está en TON Mainnet. Desconectala y elegí Mainnet.";
+     try{await adminTonConnectUI.disconnect()}catch{}return;
+    }
+    const item=wallet.connectItems?.tonProof;
+    if(!item||!("proof" in item)){
+     $("mgr-test-msg").textContent="La billetera no entregó TON Proof. No se puede confirmar la titularidad.";
+     try{await adminTonConnectUI.disconnect()}catch{}return;
+    }
+    try{
+     const result=await api("mgr/test-wallet-verify",{
+      address:wallet.account.address,chain:String(wallet.account.chain),
+      public_key:wallet.account.publicKey,proof:item.proof,state_init:wallet.account.walletStateInit
+     });
+     adminMgrVerified=true;adminMgrProofPayload=null;
+     $("mgr-test-wallet").innerHTML=`<b class="ok">✅ Titularidad verificada en TON Mainnet</b><p class="mut">Dirección: <code>${esc(result.address)}</code></p><p class="mut">Verificación temporal del panel. No se guardó en la cuenta de ningún jugador.</p>`;
+     $("mgr-test-msg").textContent="Correcto. No se realizó ninguna transacción ni se movieron MGR.";
+    }catch(e){adminMgrProofPayload=null;$("mgr-test-msg").textContent=e.message;try{await adminTonConnectUI.disconnect()}catch{}}
+   });
+  }
+  adminTonConnectUI.setConnectRequestParameters({state:"ready",value:{tonProof:challenge.payload}});
+  $("mgr-test-msg").textContent="Esperando que confirmes la conexión en tu billetera…";
+  await adminTonConnectUI.openModal();
+ }catch(e){$("mgr-test-msg").textContent=e.message}
+}
+async function desconectarWalletAdmin(){
+ try{if(adminTonConnectUI)await adminTonConnectUI.disconnect()}catch{}
+ adminMgrProofPayload=null;adminMgrVerified=false;
+ $("mgr-test-wallet").innerHTML='<span class="mut">Billetera desconectada. No hay una wallet guardada.</span>';
+ $("mgr-test-msg").textContent="Sesión de prueba cerrada.";
+}
+
 const k=(t,v)=>`<div class="k"><small>${t}</small><b>${v}</b></div>`;
 async function stats(){const s=await api("stats"),j=s.jugadores,e=s.economia,m=await api("monetizacion");
  $("p-stats").innerHTML=`<h2>Jugadores</h2><div class="grid">${k("Total",n(j.total))}${k("Activos 24 h",n(j.activos24h))}${k("Activos 7 días",n(j.activos7d))}${k("Nuevos 24 h",n(j.nuevos24h))}${k("Suspendidos",n(j.suspendidos))}</div>
