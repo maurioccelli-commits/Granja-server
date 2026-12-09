@@ -4,8 +4,9 @@ import { openDb, createGame, createServer, CFG } from "./server.js";
 
 const db = openDb(":memory:");
 const game = createGame(db);
-const old = { botToken: CFG.botToken, mgrAdminSecret: CFG.mgrAdminSecret, dev: CFG.dev, devAccessSecret: CFG.devAccessSecret };
+const old = { botToken: CFG.botToken, communityCredentialKey: CFG.communityCredentialKey, mgrAdminSecret: CFG.mgrAdminSecret, dev: CFG.dev, devAccessSecret: CFG.devAccessSecret };
 CFG.botToken = "community-test-bot-token";
+CFG.communityCredentialKey = "community-test-credential-encryption-key";
 CFG.mgrAdminSecret = "community-test-admin-secret";
 CFG.dev = true;
 CFG.devAccessSecret = "community-test-dev-secret-at-least-24";
