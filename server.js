@@ -2025,6 +2025,34 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       });
       return formatMgrUnits(mgrNano);
     },
+    // ---- Canje inverso: MGR por semillas, recibidas siempre como excluidas ----
+    intercambiarMgrPorSemillas: (id, name, { crop: c, qty }) => {
+      let mgrNano = 0n;
+      act(id, name, (p) => {
+        requireMgrNanoSchema(db);
+        const cr = crop(c);
+        if (!Number.isSafeInteger(qty) || qty < 1) fail("Cantidad inválida");
+        const numerator = BigInt(qty) * BigInt(cr.price) * 1_000_000_000n;
+        const denominator = BigInt(CFG.mgrValuePerToken);
+        // Redondeo hacia arriba para no entregar semillas por debajo de su valor.
+        mgrNano = (numerator + denominator - 1n) / denominator;
+        const minimum = parseMgrUnits(Number(CFG.mgrMinConvert).toFixed(9));
+        if (mgrNano < minimum) fail(`El canje mínimo es ${CFG.mgrMinConvert} MGR`);
+        const balance = getPlayerMgrNano(db, id);
+        if (balance === null || balance < mgrNano) fail("Saldo MGR insuficiente");
+        const allocated = getAllocatedMgrNano(db);
+        if (allocated < mgrNano) fail("El saldo asignado MGR no permite completar este canje");
+        adjustPlayerMgrNano(db, id, -mgrNano);
+        adjustAllocatedMgrNano(db, -mgrNano);
+        addSeeds(p, c, qty, "excluded");
+        appendMgrLedgerNano(db, {
+          playerId: id, kind: "exchange_seeds", delta: -mgrNano,
+          reference: `seed_exchange_${id}_${crypto.randomUUID()}`, created: now(),
+          seedsDelta: qty, detail: `${qty} × ${cr.name} (canje MGR)`,
+        });
+      });
+      return formatMgrUnits(mgrNano);
+    },
     // ---- Acelerador pagado ----
     puedeAcelerar: (id, plot) => {
       const p = get(id); if (p) stepPlots(p);
@@ -3015,6 +3043,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
           return json(res, 200, mgrSummary(db, id));
         }
         if (r === "ton/convertir") { game.convertirMgr(id, name, body); return json(res, 200, mgrSummary(db, id)); }
+        if (r === "ton/intercambiar") { game.intercambiarMgrPorSemillas(id, name, body); return json(res, 200, mgrSummary(db, id)); }
         if (r === "ton/retirar") {
           requireMgrNanoSchema(db);
           let amountNano;
