@@ -6,6 +6,8 @@ export const MGR_TESTNET_TREASURY_JETTON_WALLET = "0:560d7bd4cf7d5d95bccb61c33a7
 const TESTNET_API = "https://testnet.toncenter.com/api/v2";
 const JETTON_TRANSFER = 0x0f8a7ea5;
 const INTERNAL_TRANSFER = 0x178d4519;
+const JETTON_NOTIFY = 0x7362d09c;
+const JETTON_EXCESSES = 0xd53276db;
 
 export function normalizeMGRTransactionHash(value) {
   const raw = String(value || "").trim();
@@ -31,6 +33,13 @@ function bodyCell(message) {
   }
 }
 
+function readMessageOpcode(message) {
+  const cell = bodyCell(message);
+  if (!cell) return null;
+  try { return cell.beginParse().loadUint(32); }
+  catch { return null; }
+}
+
 function readJettonTransfer(message) {
   const cell = bodyCell(message);
   if (!cell) return null;
@@ -40,10 +49,10 @@ function readJettonTransfer(message) {
     s.loadUintBig(64); // query_id
     const amount = s.loadCoins();
     const destination = s.loadAddress();
-    s.loadAddress(); // response_destination
+    const responseDestination = s.loadAddress();
     if (s.loadBit()) s.loadRef(); // custom_payload
-    s.loadCoins(); // forward_ton_amount
-    return { amount, destination };
+    const forwardTonAmount = s.loadCoins();
+    return { amount, destination, responseDestination, forwardTonAmount };
   } catch {
     return null;
   }
@@ -58,8 +67,9 @@ function readInternalTransfer(message) {
     s.loadUintBig(64); // query_id
     const amount = s.loadCoins();
     const from = s.loadAddress();
-    s.loadAddress(); // response_destination
-    return { amount, from };
+    const responseDestination = s.loadAddress();
+    const forwardTonAmount = s.loadCoins();
+    return { amount, from, responseDestination, forwardTonAmount };
   } catch {
     return null;
   }
@@ -187,6 +197,30 @@ async function findTransaction(address, predicate, { fetchImpl, apiKey }) {
     cursor = { lt: String(lt), hash: String(hash) };
   }
   return { transaction: null, limitReached: true };
+}
+
+async function findIncomingMessageTransaction(address, message, { fetchImpl, apiKey }) {
+  const hash = normalizeHash(message?.hash);
+  if (!hash || message?.bounced || !message?.destination ||
+      !sameAddress(message.destination, address)) {
+    return { transaction: null, limitReached: false };
+  }
+  const matches = (tx) => {
+    const incoming = tx?.in_msg;
+    if (normalizeHash(incoming?.hash) !== hash || incoming?.bounced) return false;
+    if (incoming.destination && !sameAddress(incoming.destination, address)) return false;
+    if (message.source && incoming.source && !sameAddress(incoming.source, message.source)) return false;
+    return true;
+  };
+  const history = await findTransaction(address, matches, { fetchImpl, apiKey });
+  if (history.transaction) return history;
+  let indexed = [];
+  try { indexed = await findV3TransactionsByHash(hash, { fetchImpl, apiKey }); }
+  catch { return history; }
+  const transaction = indexed.find((tx) =>
+    tx.account && sameAddress(tx.account, address) && matches(tx)
+  ) || null;
+  return { transaction, limitReached: history.limitReached };
 }
 
 /**
@@ -406,9 +440,9 @@ export async function verifyMGRTestnetWithdrawal({
     return { ok: false, status: "recipient_not_confirmed" };
   }
 
-  // La conciliación suma las comisiones de las tres operaciones que componen
-  // el envío Jetton: wallet propietaria emisora, Jetton wallet de tesorería
-  // y Jetton wallet receptora. Si falta cualquier dato, no se inventa un costo.
+  // La operación también puede generar mensajes derivados desde la Jetton
+  // wallet receptora: jetton_notify al propietario receptor y excess al
+  // response_destination. Se sigue cada hash hasta su transacción de cuenta.
   if (!ownerTx && treasuryTx?.in_msg?.hash) {
     const senderSearch = await findTransaction(
       treasuryOwner.toRawString(),
@@ -419,10 +453,46 @@ export async function verifyMGRTestnetWithdrawal({
     );
     ownerTx = senderSearch.transaction;
   }
+  const internalDecoded = readInternalTransfer(transfer.message);
+  const notificationMessage = internalDecoded?.forwardTonAmount > 0n
+    ? (inbound.out_msgs || []).find((message) =>
+        !message.bounced &&
+        readMessageOpcode(message) === JETTON_NOTIFY &&
+        sameAddress(message.source, recipientJettonWallet.toRawString()) &&
+        sameAddress(message.destination, recipient.toRawString())
+      ) || null
+    : null;
+  const excessDestination = internalDecoded?.responseDestination || null;
+  const excessMessage = excessDestination
+    ? (inbound.out_msgs || []).find((message) =>
+        !message.bounced &&
+        readMessageOpcode(message) === JETTON_EXCESSES &&
+        sameAddress(message.source, recipientJettonWallet.toRawString()) &&
+        sameAddress(message.destination, excessDestination.toRawString())
+      ) || null
+    : null;
+
+  const notificationTxSearch = notificationMessage
+    ? await findIncomingMessageTransaction(recipient.toRawString(), notificationMessage, apiOptions)
+    : { transaction: null, limitReached: false };
+  const excessTxSearch = excessMessage
+    ? await findIncomingMessageTransaction(excessDestination.toRawString(), excessMessage, apiOptions)
+    : { transaction: null, limitReached: false };
+
+  // Si el mensaje debía existir pero no se puede enlazar a su transacción,
+  // la transferencia sigue observada, pero la conciliación queda incompleta.
+  const notificationFee = internalDecoded?.forwardTonAmount > 0n
+    ? readNanoTonFees(notificationTxSearch.transaction)
+    : 0n;
+  const excessFee = excessDestination
+    ? readNanoTonFees(excessTxSearch.transaction)
+    : 0n;
   const feeParts = {
     treasuryOwner: readNanoTonFees(ownerTx),
     treasuryJettonWallet: readNanoTonFees(treasuryTx),
     recipientJettonWallet: readNanoTonFees(inbound),
+    recipientOwnerNotification: notificationMessage ? notificationFee : null,
+    treasuryOwnerExcess: excessMessage ? excessFee : (excessDestination ? null : 0n),
   };
   const feeComplete = Object.values(feeParts).every((value) => value !== null);
   const networkFeeNanoTon = feeComplete
