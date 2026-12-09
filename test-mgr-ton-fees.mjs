@@ -55,8 +55,8 @@ try {
   assert.throws(() => refundMgrTonFeeOnRejectedWithdrawal(db,{withdrawalId:"wd-4",playerId:7,created:6003}));
 
   const paidHash = "e".repeat(64);
-  db.prepare("UPDATE mgr_withdrawals SET status='paid',tx_hash=? WHERE id='wd-5'").run(paidHash);
   createMgrTonFeeRequest(db,{withdrawalId:"wd-5",playerId:7,treasuryAddress:"0:test-treasury",paymentRef:"fee_wd-5",estimatedNanoTon:100000000n,created:1000,expires:999999});
+  db.prepare("UPDATE mgr_withdrawals SET status='paid',tx_hash=? WHERE id='wd-5'").run(paidHash);
   db.prepare("UPDATE mgr_ton_fee_requests SET status='paid' WHERE withdrawal_id='wd-5'").run();
   db.prepare("INSERT INTO mgr_ton_fee_deposits(tx_hash,withdrawal_id,player_id,amount_nano_ton,verified_at,verification_json) VALUES(?,?,?,?,?,?)")
     .run("f".repeat(64),"wd-5",7,"100000000",6500,"{}");
@@ -73,8 +73,8 @@ try {
     feeBreakdownNanoTon:{treasuryOwner:"10000000",treasuryJettonWallet:"20000000",recipientJettonWallet:"30000000"},
     settledAt:7001,
   }));
-  db.prepare("UPDATE mgr_withdrawals SET status='paid',tx_hash=? WHERE id='wd-6'").run("a".repeat(64));
   createMgrTonFeeRequest(db,{withdrawalId:"wd-6",playerId:7,treasuryAddress:"0:test-treasury",paymentRef:"fee_wd-6",estimatedNanoTon:100000000n,created:1000,expires:999999});
+  db.prepare("UPDATE mgr_withdrawals SET status='paid',tx_hash=? WHERE id='wd-6'").run("a".repeat(64));
   db.prepare("UPDATE mgr_ton_fee_requests SET status='paid' WHERE withdrawal_id='wd-6'").run();
   db.prepare("INSERT INTO mgr_ton_fee_deposits(tx_hash,withdrawal_id,player_id,amount_nano_ton,verified_at,verification_json) VALUES(?,?,?,?,?,?)")
     .run("b".repeat(64),"wd-6",7,"100000000",7001,"{}");
