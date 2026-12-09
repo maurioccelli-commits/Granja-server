@@ -1660,7 +1660,8 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       const eg = p.extra.eg || (p.extra.eg = []);
       if (eg.includes(e.id)) fail("Ya reclamaste este regalo");
       const q = JSON.parse(e.params);
-      if (q.qty > 0) addSeeds(p, q.crop, q.qty, "eligible");
+      // Los regalos de eventos son otorgados por administración; nunca habilitan conversión MGR.
+      if (q.qty > 0) addSeeds(p, q.crop, q.qty, "excluded");
       if (q.harv > 0) p.harv += q.harv;
       eg.push(e.id); if (eg.length > 40) eg.shift();
     }),
