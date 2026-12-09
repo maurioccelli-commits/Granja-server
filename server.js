@@ -2648,24 +2648,34 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           const [whole, fraction = ""] = amountText.split(".");
           const units = BigInt(whole + fraction.padEnd(9, "0"));
           if (units <= 0n || units > BigInt("9223372036854775807")) throw badReq("La cantidad de retiro está fuera del rango permitido");
-          if (CFG.allowLegacyWithdrawalTestRoute && Number(db.prepare("PRAGMA user_version").get().user_version) !== 1) {
+          if (CFG.allowLegacyWithdrawalTestRoute) {
+            const nanoSchemaForTest = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
             const wallet = db.prepare("SELECT address,status,proof_verified FROM mgr_wallets WHERE player_id=?").get(id);
             if (!wallet || wallet.status !== "approved" || wallet.proof_verified !== 1) throw badReq("Primero verificá tu wallet con TON Proof y esperá su aprobación manual");
-            const player = db.prepare("SELECT mgr_balance FROM players WHERE id=?").get(id);
-            if (!player) throw badReq("Jugador no encontrado");
-            const balanceParts = Number(player.mgr_balance || 0).toFixed(9).split(".");
-            const balanceUnits = BigInt(balanceParts[0] + balanceParts[1]);
-            if (balanceUnits < units) throw badReq("Saldo MGR insuficiente");
             const requestId = "mgr_" + crypto.randomUUID();
-            const cant = Number(units) / 1e9;
             const created = Date.now();
             db.exec("BEGIN IMMEDIATE");
             try {
-              db.prepare("UPDATE players SET mgr_balance=MAX(0,mgr_balance-?) WHERE id=?").run(cant, id);
-              db.prepare("INSERT INTO mgr_withdrawals(id,player_id,amount,wallet_address,status,created,updated) VALUES(?,?,?,?,'pending',?,?)")
-                .run(requestId, id, cant, wallet.address, created, created);
-              db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_request',?,?,?)")
-                .run(id, -cant, requestId, created);
+              if (nanoSchemaForTest) {
+                requireMgrNanoSchema(db);
+                const balance = getPlayerMgrNano(db, id);
+                if (balance === null || balance < units) throw badReq("Saldo MGR insuficiente");
+                adjustPlayerMgrNano(db, id, -units);
+                insertMgrWithdrawalNano(db, { id: requestId, playerId: id, amount: units, walletAddress: wallet.address, created });
+                appendMgrLedgerNano(db, { playerId: id, kind: "withdrawal_request", delta: -units, reference: requestId, created });
+              } else {
+                const player = db.prepare("SELECT mgr_balance FROM players WHERE id=?").get(id);
+                if (!player) throw badReq("Jugador no encontrado");
+                const balanceParts = Number(player.mgr_balance || 0).toFixed(9).split(".");
+                const balanceUnits = BigInt(balanceParts[0] + balanceParts[1]);
+                if (balanceUnits < units) throw badReq("Saldo MGR insuficiente");
+                const cant = Number(units) / 1e9;
+                db.prepare("UPDATE players SET mgr_balance=MAX(0,mgr_balance-?) WHERE id=?").run(cant, id);
+                db.prepare("INSERT INTO mgr_withdrawals(id,player_id,amount,wallet_address,status,created,updated) VALUES(?,?,?,?,'pending',?,?)")
+                  .run(requestId, id, cant, wallet.address, created, created);
+                db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_request',?,?,?)")
+                  .run(id, -cant, requestId, created);
+              }
               db.exec("COMMIT");
             } catch (e) { db.exec("ROLLBACK"); throw e; }
             return json(res, 200, await mgrSummaryWithOnchain(db, id, getOnchainBalance));
