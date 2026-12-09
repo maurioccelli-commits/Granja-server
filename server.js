@@ -73,6 +73,7 @@ export const CFG = {
   mgrMinConvert: Number(ENV.MGR_MIN_CONVERT || 0.001),       // mínimo acordado: 0,001 MGR por conversión
   mgrDailyLimit: Number(ENV.MGR_DAILY_LIMIT || 1), // máximo diario inicial por jugador
   mgrAdminSecret: ENV.MGR_ADMIN_SECRET || "",
+  communityCredentialKey: ENV.COMMUNITY_CREDENTIAL_KEY || ENV.BOT_TOKEN || "",
   tonNetwork: "testnet",
   tonProofDomain: ENV.TON_PROOF_DOMAIN || "granja-server-production.up.railway.app",
 };
@@ -2866,8 +2867,8 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         const body=await readBody(req),sponsorId=String(body.sponsorId||""),playerId=Number(body.playerId),eventId=String(body.eventId||""),timestamp=Number(body.timestamp),signature=String(req.headers["x-sponsor-signature"]||"");
         if (!/^[a-z0-9_-]{1,64}$/.test(sponsorId)||!Number.isSafeInteger(playerId)||playerId<=0||!/^[A-Za-z0-9_-]{8,100}$/.test(eventId)||!Number.isSafeInteger(timestamp)||Math.abs(Date.now()-timestamp)>300000||!/^[a-f0-9]{64}$/i.test(signature)) return json(res,400,{error:"Datos de participación inválidos"});
         const sponsor=db.prepare("SELECT secret_enc FROM community_sponsors WHERE id=? AND enabled=1").get(sponsorId); if (!sponsor) return json(res,404,{error:"Patrocinador no disponible"});
-        if (!CFG.botToken) return json(res,503,{error:"Verificación no configurada"});
-        const key=crypto.createHash("sha256").update(CFG.botToken).digest(); let secret;
+        if (!CFG.communityCredentialKey) return json(res,503,{error:"Verificación no configurada"});
+        const key=crypto.createHash("sha256").update(CFG.communityCredentialKey).digest(); let secret;
         try { const enc=JSON.parse(sponsor.secret_enc),decipher=crypto.createDecipheriv("aes-256-gcm",key,Buffer.from(enc.iv,"hex")); decipher.setAuthTag(Buffer.from(enc.tag,"hex")); secret=Buffer.concat([decipher.update(Buffer.from(enc.data,"hex")),decipher.final()]); } catch { return json(res,503,{error:"Credencial del patrocinador no disponible"}); }
         const payload=[sponsorId,playerId,eventId,timestamp].join("\n"),expected=crypto.createHmac("sha256",secret).update(payload).digest(),supplied=Buffer.from(signature,"hex");
         if (expected.length!==supplied.length||!crypto.timingSafeEqual(expected,supplied)) return json(res,401,{error:"Firma de patrocinador inválida"});
@@ -2891,8 +2892,8 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (url.pathname === "/admin/community/sponsor" && req.method === "POST") {
           const body=await readBody(req),id=String(body.id||""),title=String(body.title||"").trim(),link=String(body.url||"");
           let sponsorUrl; try { sponsorUrl=new URL(link); } catch {} if (!/^[a-z0-9_-]{1,64}$/.test(id)||!title||title.length>80||!sponsorUrl||!["t.me","telegram.me"].includes(sponsorUrl.hostname)||sponsorUrl.protocol!=="https:"||!sponsorUrl.pathname.startsWith("/")||sponsorUrl.username||sponsorUrl.password) throw badReq("Datos de patrocinador inválidos");
-          if (!CFG.botToken) return json(res,503,{error:"No se puede cifrar la credencial en este entorno"});
-          const secret=crypto.randomBytes(32),iv=crypto.randomBytes(12),key=crypto.createHash("sha256").update(CFG.botToken).digest(),cipher=crypto.createCipheriv("aes-256-gcm",key,iv),data=Buffer.concat([cipher.update(secret),cipher.final()]);
+          if (!CFG.communityCredentialKey) return json(res,503,{error:"No se puede cifrar la credencial en este entorno"});
+          const secret=crypto.randomBytes(32),iv=crypto.randomBytes(12),key=crypto.createHash("sha256").update(CFG.communityCredentialKey).digest(),cipher=crypto.createCipheriv("aes-256-gcm",key,iv),data=Buffer.concat([cipher.update(secret),cipher.final()]);
           const enc=JSON.stringify({iv:iv.toString("hex"),tag:cipher.getAuthTag().toString("hex"),data:data.toString("hex")}),ts=Date.now();
           db.prepare("INSERT INTO community_sponsors(id,title,url,secret_enc,enabled,created,updated) VALUES(?,?,?,?,1,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,url=excluded.url,secret_enc=excluded.secret_enc,enabled=1,updated=excluded.updated").run(id,title,link,enc,ts,ts);
           return json(res,200,{ok:true,id,partnerSecret:secret.toString("hex"),signature:"HMAC-SHA256(secret, sponsorId + newline + playerId + newline + eventId + newline + timestamp)"});
