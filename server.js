@@ -3554,7 +3554,7 @@ export function createServer(db = openDb(), game = createGame(db)) {
           try {
             const verification = await verifyMGRMainnetWithdrawal({
               txHash: "acc662e5c8ba21725c4aa7e31b689c37c6c9fbc2413fec79846f63773f019593",
-              recipientOwner: "0:084aecb149953cb135a8cb546373d0ad8226a68afc6650bd530aeec7ca3dca925",
+              recipientOwner: "0:084aecb149953cb135a8cb546373d0ad8226a68afc6650bd530aeec7ca3dca92",
               amount: "170000000",
             });
             return json(res, verification.ok ? 200 : 502, {
