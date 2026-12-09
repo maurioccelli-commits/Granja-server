@@ -45,6 +45,10 @@ export function createMgrTonFeeRequest(db, { withdrawalId, playerId, treasuryAdd
   const estimate = amount(estimatedNanoTon, { positive: true });
   text(withdrawalId, "ID de retiro"); text(treasuryAddress, "Dirección de tesorería");
   text(paymentRef, "Referencia de pago", 100);
+  const withdrawal = db.prepare("SELECT player_id,status FROM mgr_withdrawals WHERE id=?").get(withdrawalId);
+  if (!withdrawal || withdrawal.player_id !== playerId || withdrawal.status !== "pending") {
+    throw new Error("El retiro MGR asociado no existe, no pertenece al jugador o no está pendiente");
+  }
   if (!Number.isSafeInteger(playerId) || playerId <= 0 || !Number.isSafeInteger(created) ||
       !Number.isSafeInteger(expires) || expires <= created) throw new TypeError("Solicitud de comisión inválida");
   db.prepare(`INSERT INTO mgr_ton_fee_requests(withdrawal_id,player_id,network,treasury_address,payment_ref,estimated_nano_ton,status,created,expires)
@@ -54,26 +58,37 @@ export function createMgrTonFeeRequest(db, { withdrawalId, playerId, treasuryAdd
 }
 export function getMgrTonFeeCredit(db, playerId) {
   const rows = db.prepare("SELECT delta_nano_ton FROM mgr_ton_fee_credit_ledger WHERE player_id=?").all(playerId);
-  return rows.reduce((sum, row) => sum + BigInt(row.delta_nano_ton), 0n);
+  const balance = rows.reduce((sum, row) => sum + BigInt(row.delta_nano_ton), 0n);
+  if (balance < 0n) throw new Error("El libro de crédito TON presenta saldo negativo");
+  return balance;
 }
 export function applyMgrTonFeeCredit(db, { playerId, withdrawalId, requiredNanoTon, created }) {
   const required = amount(requiredNanoTon);
   if (!Number.isSafeInteger(playerId) || playerId <= 0) throw new TypeError("Jugador inválido");
   const credit = getMgrTonFeeCredit(db, playerId);
   const used = credit < required ? credit : required;
-  if (used > 0n) {
-    db.prepare(`INSERT INTO mgr_ton_fee_credit_ledger(player_id,delta_nano_ton,kind,reference,created)
-      VALUES(?,?,'credit_used',?,?)`).run(playerId, (-used).toString(), "use:" + text(withdrawalId, "ID de retiro"), created);
-  }
-  return { creditUsedNanoTon: used.toString(), remainingNanoTon: (required - used).toString(), creditBalanceNanoTon: (credit - used).toString() };
+  if (!Number.isSafeInteger(created)) throw new TypeError("Fecha de consumo inválida");
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    // Recalcular bajo bloqueo para que dos retiros simultáneos no gasten el mismo crédito.
+    const lockedCredit = getMgrTonFeeCredit(db, playerId);
+    const lockedUsed = lockedCredit < required ? lockedCredit : required;
+    if (lockedUsed > 0n) db.prepare(`INSERT INTO mgr_ton_fee_credit_ledger(player_id,delta_nano_ton,kind,reference,created)
+      VALUES(?,?,'credit_used',?,?)`).run(playerId, (-lockedUsed).toString(), "use:" + text(withdrawalId, "ID de retiro"), created);
+    db.exec("COMMIT");
+    return { creditUsedNanoTon: lockedUsed.toString(), remainingNanoTon: (required - lockedUsed).toString(), creditBalanceNanoTon: (lockedCredit - lockedUsed).toString() };
+  } catch (error) { db.exec("ROLLBACK"); throw error; }
 }
 // verification must be the structured result of a trusted TON Testnet transaction lookup.
-export function confirmMgrTonFeeDeposit(db, { withdrawalId, hash, amountNanoTon, recipient, memo, verification, verifiedAt }) {
-  const tx = txHash(hash), paid = amount(amountNanoTon, { positive: true });
-  if (!verification || verification.ok !== true || verification.network !== "testnet" ||
-      verification.confirmed !== true || verification.txHash?.toLowerCase() !== tx) {
+export function confirmMgrTonFeeDeposit(db, { withdrawalId, verification, verifiedAt }) {
+  // Every transaction field is taken from the trusted server-side verifier result, never from request body.
+  if (!verification || verification.ok !== true || verification.network !== "testnet" || verification.confirmed !== true) {
     throw new Error("El depósito no tiene una verificación confirmada de TON Testnet");
   }
+  const tx = txHash(verification.txHash);
+  const paid = amount(BigInt(verification.amountNanoTon), { positive: true });
+  const recipient = text(verification.recipient, "Destinatario verificado");
+  const memo = text(verification.memo, "Referencia verificada", 100);
   const request = db.prepare("SELECT * FROM mgr_ton_fee_requests WHERE withdrawal_id=?").get(text(withdrawalId, "ID de retiro"));
   if (!request || request.status !== "awaiting_payment") throw new Error("Solicitud de comisión inexistente o ya procesada");
   if (verifiedAt > request.expires) throw new Error("El depósito llegó después del vencimiento de la solicitud");
