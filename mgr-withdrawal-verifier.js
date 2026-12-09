@@ -66,12 +66,14 @@ function readInternalTransfer(message) {
 }
 
 function readNanoTonFees(tx) {
-  const raw = tx?.total_fees;
+  // TON Center API v3 uses total_fees; API v2 getTransactions uses fee.
+  // Both fields represent the complete transaction fee in nanoTON.
+  const raw = tx?.total_fees ?? tx?.fee;
   const value = raw && typeof raw === "object" ? raw.coins : raw;
   if (typeof value === "number" && !Number.isSafeInteger(value)) return null;
   if (typeof value !== "string" && typeof value !== "number") return null;
   const normalized = String(value);
-  if (!/^\d+$/.test(normalized)) return null;
+  if (!/^\\d+$/.test(normalized)) return null;
   try {
     const parsed = BigInt(normalized);
     return parsed <= 9_223_372_036_854_775_807n ? parsed : null;
