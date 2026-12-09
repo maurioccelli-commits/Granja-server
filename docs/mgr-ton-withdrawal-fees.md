@@ -17,28 +17,40 @@ Este flujo es exclusivo de TON Testnet. El servidor no firma ni transmite transa
 - Si el costo real supera el presupuesto, se genera un ajuste de pago adicional con referencia única. El servidor verifica ese depósito; mientras esté pendiente no se cierra la conciliación ni se habilitan nuevos retiros o rechazos que devuelvan MGR ya enviados.
 - Los hashes de depósitos iniciales y adicionales no se pueden reutilizar.
 
-## Conciliación de la transferencia Jetton
+## Conciliación del árbol completo de mensajes Jetton
 
-El verificador busca y relaciona las tres transacciones de cuenta del recorrido:
+El verificador reconstruye el recorrido de la transferencia y sigue los mensajes derivados hasta las transacciones de las cuentas que los reciben:
 
-1. Wallet propietaria emisora de Tesorería.
-2. Jetton Wallet de Tesorería.
-3. Jetton Wallet receptora.
+1. Wallet propietaria emisora de Tesorería: `jetton_transfer`.
+2. Jetton Wallet de Tesorería: `jetton_internal_transfer`.
+3. Jetton Wallet receptora: acredita el MGR y emite los mensajes derivados.
+4. Wallet propietaria receptora: procesa `jetton_notify`, si el envío incluye TON de forwarding.
+5. Wallet propietaria de Tesorería: procesa `excess`, si el mensaje interno incluye un `response_destination`.
 
-Para cada una obtiene la comisión total de TON Center Testnet y suma los tres valores una sola vez. La API v2 `getTransactions` devuelve esa comisión en `fee`; la API v3 `transactions` la devuelve en `total_fees`. El verificador acepta ambos nombres sin sumar componentes por separado. Si falta una transacción o su campo de comisión, el resultado queda incompleto y no se inventa un costo ni se cierra la conciliación.
+Cada mensaje derivado se enlaza por su hash de mensaje, cuenta de destino y dirección de origen; después se recupera el Total Fee de la transacción de cuenta correspondiente. Los hashes de transacción se devuelven junto al desglose para mantener trazabilidad. Las comisiones de las cinco transacciones observadas se suman una sola vez; `jetton_notify` puede tener ejecución omitida y aun así cobrar almacenamiento, por lo que no se descarta su fee.
+
+La API v2 `getTransactions` devuelve la comisión total en `fee`; la API v3 `transactions` la devuelve en `total_fees`. El verificador acepta ambos nombres sin sumar componentes de gas, storage, forwarding o action por separado. Si un mensaje esperado no puede enlazarse a su transacción o falta su comisión, el resultado queda incompleto y no se inventa un costo ni se cierra la conciliación.
+
+Los mensajes `forward_fee` y el TON adjunto al mensaje Jetton no se suman de nuevo: sus efectos ya están reflejados en los Total Fee de las transacciones de cuenta.
 
 Los campos `forward_fee` de los mensajes y el TON adjunto al mensaje Jetton (`0.05` en la muestra recibida) no se agregan por separado al total de `total_fees`: son datos de mensaje y hacerlo podría duplicar cargos.
 
 ## Lectura de la transferencia de prueba compartida
 
-Hash informado: `34f21e47344f8c02b01538be09c47df48e026f7654b2c9b94864ff381fa351d1`.
+Para la transferencia de `0.02 MGR` del 9 de diciembre de 2026, el árbol de mensajes permitió identificar cinco transacciones de cuenta:
 
-Datos compartidos por el usuario para la transferencia de `0.002 MGR`:
-- Un detalle muestra `Total Fee = 0.000537406 GRAM`.
-- Otro detalle muestra `Total Fee = 0.002145361 GRAM`, con filas de cuenta `0.000589274`, `0.000826107`, `0.000729753` y un cargo de `0.000000227 GRAM`.
-- El mensaje Jetton OUT muestra `Value = 0.05 GRAM` y `Forward fee = 0.000078757 GRAM`.
+| Etapa | Hash de transacción (hex) | Total Fee |
+|---|---|---:|
+| Wallet propietaria emisora | `a95c87b9d8e0cde35abbc19eadf866d7a3b00f71162ae30b8c2fde551267a383` | 0.000552032 |
+| Jetton Wallet de Tesorería | `1f7bc08c6990940631f3a71936765044374a8995b2227555dd3bc1f214ba6dfb` | 0.000836185 |
+| Jetton Wallet receptora | `d735ee8a8e65fea52cd7954a15bffad1555b57e2fbca1af7ec820f311dc873ea` | 0.000740682 |
+| `jetton_notify` a la cuenta propietaria receptora | `21d8cff004c59c94c40e4ad92ac1b93c31a3ca4cc750f0bf082ddc495f58ce7d` | 0.000012919 |
+| `excess` a Tesorería | `83dcd27f2090a4ae17583bca0e9596d4e2f3fc6974c38bcfbab3c513b1e85272` | 0.000051868 |
+| **Total observado** | | **0.002193686 GRAM** |
 
-Estos valores no permiten por sí solos asignar cada `Total Fee` a las tres transacciones de cuenta ni demostrar si los dos totales se superponen. Por eso no se deben sumar entre sí ni utilizar todavía como tarifa definitiva. El hash y los movimientos deben ser consultados por el verificador en TON Center Testnet para obtener el desglose por cuenta.
+Los tres primeros registros son las transacciones de la ruta principal; los dos últimos son las transacciones que procesan los mensajes derivados. El `jetton_notify` tuvo compute omitido por falta de gas, pero aun así cobró almacenamiento. El `excess` se procesó correctamente.
+
+El total de los cinco `Total Fee` coincide con el total de la billetera: `0.002193686 GRAM`. Este es el costo observado de esa operación concreta, no una tarifa fija para todos los retiros.
 
 ## Tablas y configuración
 
