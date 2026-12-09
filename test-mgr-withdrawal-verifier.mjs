@@ -19,7 +19,7 @@ function makeInternalBody(amount = amountUnits, sender = MGR_TESTNET_TREASURY_OW
     .storeCoins(amount)
     .storeAddress(Address.parse(sender))
     .storeAddress(Address.parse(MGR_TESTNET_TREASURY_OWNER))
-    .storeCoins(0)
+    .storeCoins(1)
     .storeBit(0)
     .endCell()
     .toBoc()
@@ -34,7 +34,7 @@ const ownerTransferBody = beginCell()
   .storeAddress(Address.parse(recipientOwner))
   .storeAddress(Address.parse(MGR_TESTNET_TREASURY_OWNER))
   .storeBit(0)
-  .storeCoins(0)
+  .storeCoins(1)
   .storeBit(0)
   .endCell()
   .toBoc()
@@ -46,6 +46,35 @@ const ownerOut = {
   destination: MGR_TESTNET_TREASURY_JETTON_WALLET,
   bounced: false,
   msg_data: { "@type": "msg.dataRaw", body: ownerTransferBody },
+};
+const notificationBody = beginCell()
+  .storeUint(0x7362d09c, 32)
+  .storeUint(7, 64)
+  .storeCoins(amountUnits)
+  .storeAddress(Address.parse(MGR_TESTNET_TREASURY_OWNER))
+  .storeBit(0)
+  .endCell()
+  .toBoc()
+  .toString("base64");
+const excessBody = beginCell()
+  .storeUint(0xd53276db, 32)
+  .storeUint(7, 64)
+  .endCell()
+  .toBoc()
+  .toString("base64");
+const notificationMessage = {
+  hash: "11".repeat(32),
+  source: recipientJettonWallet,
+  destination: recipientOwner,
+  bounced: false,
+  msg_data: { "@type": "msg.dataRaw", body: notificationBody },
+};
+const excessMessage = {
+  hash: "22".repeat(32),
+  source: recipientJettonWallet,
+  destination: MGR_TESTNET_TREASURY_OWNER,
+  bounced: false,
+  msg_data: { "@type": "msg.dataRaw", body: excessBody },
 };
 let treasuryTx = {
   transaction_id: { hash: "fa".repeat(32) },
@@ -70,16 +99,33 @@ let recipientTx = {
   total_fees: { coins: "3000000" },
   description: { aborted: false, compute_ph: { success: true }, action: { success: true } },
   in_msg: { ...treasuryTx.out_msgs[0], source: MGR_TESTNET_TREASURY_JETTON_WALLET },
+  out_msgs: [notificationMessage, excessMessage],
+};
+let notificationTx = {
+  transaction_id: { hash: "21d8cff004c59c94c40e4ad92ac1b93c31a3ca4cc750f0bf082ddc495f58ce7d" },
+  total_fees: { coins: "12919" },
+  description: { aborted: true, compute_ph: { skipped: true, reason: "no_gas" } },
+  in_msg: notificationMessage,
+};
+let excessTx = {
+  transaction_id: { hash: "83dcd27f2090a4ae17583bca0e9596d4e2f3fc6974c38bcfbab3c513b1e85272" },
+  total_fees: { coins: "51868" },
+  description: { aborted: false, compute_ph: { success: true }, action: { success: true } },
+  in_msg: excessMessage,
 };
 let recipientSeen = true;
 const fetchImpl = async (url, options = {}) => {
   const request = JSON.parse(options.body || "{}");
   const address = request.address;
   const result = address === Address.parse(MGR_TESTNET_TREASURY_OWNER).toRawString()
-    ? [ownerTx]
+    ? [ownerTx, excessTx]
     : address === Address.parse(MGR_TESTNET_TREASURY_JETTON_WALLET).toRawString()
       ? [treasuryTx]
-      : recipientSeen ? [recipientTx] : [];
+      : address === Address.parse(recipientOwner).toRawString()
+        ? [notificationTx]
+        : address === Address.parse(recipientJettonWallet).toRawString()
+          ? recipientSeen ? [recipientTx] : []
+          : [];
   return { ok: true, text: async () => JSON.stringify({ ok: true, result }) };
 };
 const clientFactory = () => ({
@@ -89,6 +135,8 @@ const clientFactory = () => ({
 const originalOwnerTx = structuredClone(ownerTx);
 const originalTreasuryTx = structuredClone(treasuryTx);
 const originalRecipientTx = structuredClone(recipientTx);
+const originalNotificationTx = structuredClone(notificationTx);
+const originalExcessTx = structuredClone(excessTx);
 
 const args = {
   txHash,
@@ -102,12 +150,14 @@ assert.equal(valid.ok, true);
 assert.equal(valid.status, "transfer_observed");
 
 assert.equal(valid.amount, "0.002");
-assert.equal(valid.networkFeeNanoTon, "6000000");
+assert.equal(valid.networkFeeNanoTon, "6064787");
 assert.equal(valid.feeReconciliationStatus, "complete");
 assert.deepEqual(valid.feeBreakdownNanoTon, {
   treasuryOwner: "1000000",
   treasuryJettonWallet: "2000000",
   recipientJettonWallet: "3000000",
+  recipientOwnerNotification: "12919",
+  treasuryOwnerExcess: "51868",
 });
 
 // TON Center v2 getTransactions returns the total transaction fee as "fee",
@@ -115,21 +165,27 @@ assert.deepEqual(valid.feeBreakdownNanoTon, {
 ownerTx = structuredClone(originalOwnerTx);
 treasuryTx = structuredClone(originalTreasuryTx);
 recipientTx = structuredClone(originalRecipientTx);
-for (const tx of [ownerTx, treasuryTx, recipientTx]) delete tx.total_fees;
+for (const tx of [ownerTx, treasuryTx, recipientTx, notificationTx, excessTx]) delete tx.total_fees;
 ownerTx.fee = "1000000";
 treasuryTx.fee = "2000000";
 recipientTx.fee = "3000000";
+notificationTx.fee = "12919";
+excessTx.fee = "51868";
 const v2FeeResult = await verifyMGRTestnetWithdrawal(args);
 assert.equal(v2FeeResult.feeReconciliationStatus, "complete");
-assert.equal(v2FeeResult.networkFeeNanoTon, "6000000");
+assert.equal(v2FeeResult.networkFeeNanoTon, "6064787");
 assert.deepEqual(v2FeeResult.feeBreakdownNanoTon, {
   treasuryOwner: "1000000",
   treasuryJettonWallet: "2000000",
   recipientJettonWallet: "3000000",
+  recipientOwnerNotification: "12919",
+  treasuryOwnerExcess: "51868",
 });
 ownerTx = structuredClone(originalOwnerTx);
 treasuryTx = structuredClone(originalTreasuryTx);
 recipientTx = structuredClone(originalRecipientTx);
+notificationTx = structuredClone(originalNotificationTx);
+excessTx = structuredClone(originalExcessTx);
 // Si falta una tarifa de cualquiera de las operaciones, la transferencia sigue
 // verificable pero el costo queda explícitamente incompleto: nunca se estima.
 const withoutFee = structuredClone(originalRecipientTx);
@@ -140,6 +196,23 @@ assert.equal(incompleteFee.ok, true);
 assert.equal(incompleteFee.feeReconciliationStatus, "incomplete");
 assert.equal(incompleteFee.networkFeeNanoTon, null);
 recipientTx = structuredClone(originalRecipientTx);
+
+// Notify/excess transactions are part of the message tree. If either fee is
+// unavailable, the transfer remains observed but its network fee is incomplete.
+notificationTx = structuredClone(originalNotificationTx);
+delete notificationTx.total_fees;
+const missingNotifyFee = await verifyMGRTestnetWithdrawal(args);
+assert.equal(missingNotifyFee.ok, true);
+assert.equal(missingNotifyFee.feeReconciliationStatus, "incomplete");
+assert.equal(missingNotifyFee.networkFeeNanoTon, null);
+notificationTx = structuredClone(originalNotificationTx);
+excessTx = structuredClone(originalExcessTx);
+delete excessTx.total_fees;
+const missingExcessFee = await verifyMGRTestnetWithdrawal(args);
+assert.equal(missingExcessFee.ok, true);
+assert.equal(missingExcessFee.feeReconciliationStatus, "incomplete");
+assert.equal(missingExcessFee.networkFeeNanoTon, null);
+excessTx = structuredClone(originalExcessTx);
 
 
 // Wallet apps/explorers may expose the external incoming message hash.
@@ -432,7 +505,7 @@ const recipientV3Fallback = await verifyMGRTestnetWithdrawal({
 });
 assert.equal(recipientV3Fallback.ok, true);
 assert.equal(recipientV3Fallback.status, "transfer_observed");
-assert.equal(recipientV3Fallback.networkFeeNanoTon, "6000000");
-assert.equal(recipientV3Fallback.feeReconciliationStatus, "complete");
+assert.equal(recipientV3Fallback.networkFeeNanoTon, null);
+assert.equal(recipientV3Fallback.feeReconciliationStatus, "incomplete");
 
 console.log("MGR withdrawal verifier tests passed: valid owner/treasury hashes, invalid hash/amount/recipient, bounced transfer, wrong sender/amount, aborted and missing recipient.");
