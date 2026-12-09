@@ -56,6 +56,7 @@ assert.equal((await verifyMgrTonFeeDepositOnTestnet({ ...args, fetchImpl: fetchF
 assert.equal((await verifyMgrTonFeeDepositOnTestnet({ ...args, fetchImpl: fetchFor(transaction({ description: { aborted: false, compute_ph: { success: false }, action: { success: true } } })) })).status, "deposit_not_found");
 assert.equal((await verifyMgrTonFeeDepositOnTestnet({ ...args, fetchImpl: fetchFor(transaction({ utime: 999 })) })).status, "deposit_not_found");
 assert.equal((await verifyMgrTonFeeDepositOnTestnet({ ...args, fetchImpl: fetchFor(transaction({ utime: 2001 })) })).status, "deposit_not_found");
+assert.equal((await verifyMgrTonFeeDepositOnTestnet({ ...args, fetchImpl: fetchFor(transaction({ in_msg: { ...message(), value: Number.MAX_SAFE_INTEGER + 1 } })) })).status, "deposit_not_found");
 assert.equal((await verifyMgrTonFeeDepositOnTestnet({ ...args, paymentRef: "" })).status, "invalid_payment_reference");
 assert.equal((await verifyMgrTonFeeDepositOnTestnet({ ...args, estimatedNanoTon: "0" })).status, "invalid_amount");
 assert.equal((await verifyMgrTonFeeDepositOnTestnet({ ...args, treasuryAddress: "invalid" })).status, "invalid_treasury");
