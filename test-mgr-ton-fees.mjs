@@ -14,7 +14,8 @@ try {
   assert.equal(result.creditAddedNanoTon,"20000000");
   assert.equal(getMgrTonFeeCredit(db,7),20000000n);
   assert.throws(() => confirmMgrTonFeeDeposit(db,{withdrawalId:"wd-1",verification:{ok:true,network:"testnet",confirmed:true,txHash:tx,amountNanoTon:"120000000",recipient:"0:test-treasury",memo:"fee_wd-1"},verifiedAt:2000}), /ya procesada/);
-  assert.throws(() => createMgrTonFeeRequest(db,{withdrawalId:"wd-2",playerId:7,treasuryAddress:"0:test-treasury",paymentRef:"fee_wd-2",estimatedNanoTon:100000000n,created:1000,expires:999999}));
+  createMgrTonFeeRequest(db,{withdrawalId:"wd-2",playerId:7,treasuryAddress:"0:test-treasury",paymentRef:"fee_wd-2",estimatedNanoTon:100000000n,created:1000,expires:999999});
+  assert.throws(() => createMgrTonFeeRequest(db,{withdrawalId:"wd-3",playerId:7,treasuryAddress:"0:test-treasury",paymentRef:"fee_wd-2",estimatedNanoTon:100000000n,created:1000,expires:999999}));
   const used=applyMgrTonFeeCredit(db,{playerId:7,withdrawalId:"wd-2",requiredNanoTon:15000000n,created:3000});
   assert.deepEqual(used,{creditUsedNanoTon:"15000000",remainingNanoTon:"0",creditBalanceNanoTon:"5000000"});
   assert.equal(getMgrTonFeeCredit(db,7),5000000n);
