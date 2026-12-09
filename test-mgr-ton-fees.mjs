@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
+import { Address } from "@ton/core";
 import { ensureMgrTonFeeSchema, createMgrTonFeeRequest, getMgrTonFeeCredit, applyMgrTonFeeCredit, confirmMgrTonFeeDeposit, refundMgrTonFeeOnRejectedWithdrawal, settleMgrTonFeeForPaidWithdrawal, createMgrTonFeeAdjustment, getMgrTonFeeAdjustment, confirmMgrTonFeeAdjustmentDeposit } from "./mgr-ton-fees.js";
+assert.equal(
+  Address.parse("0QCSPbzYDiZd-eRY9PHBbJJBNpbLZi8ehpWkyIHCn9moe0wJ").toRawString(),
+  "0:d14904e1f4e2f2d25b85699519e183960571efa25676355ad23b2386e64a4843",
+  "La dirección friendly fijada en Testnet debe corresponder a la dirección propietaria raw confirmada",
+);
 const db = new DatabaseSync(":memory:");
 try {
   db.exec("CREATE TABLE mgr_withdrawals(id TEXT PRIMARY KEY,player_id INTEGER,status TEXT,tx_hash TEXT); INSERT INTO mgr_withdrawals VALUES('wd-1',7,'awaiting_fee',NULL),('wd-2',7,'awaiting_fee',NULL),('wd-3',7,'pending',NULL),('wd-4',7,'awaiting_fee',NULL),('wd-5',7,'awaiting_fee',NULL),('wd-6',7,'awaiting_fee',NULL)");
