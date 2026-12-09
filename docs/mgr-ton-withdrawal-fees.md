@@ -76,10 +76,11 @@ Variables:
 
 ## Pendiente antes de habilitar
 
-1. Consultar el hash de prueba en TON Center Testnet y confirmar que el verificador obtiene las tres transacciones y sus `total_fees`.
-2. Comparar el desglose on-chain con los valores compartidos, sin sumar importes duplicados.
-3. Medir el costo completo y definir una estimación con margen suficiente.
-4. Probar de punta a punta en Testnet: depósito inicial, retiro Jetton, conciliación, ajuste adicional, crédito sobrante y rechazo previo al envío.
-5. Auditar la base y confirmar que no hubo cambios inesperados.
+1. Ejecutar la prueba automatizada del verificador y confirmar los casos `complete`, `mismatch` e `incomplete`.
+2. Consultar los cinco hashes de la transferencia real en API v2 y API v3 y comparar cada par, con su cuenta exacta.
+3. Si persiste alguna diferencia, investigar el origen antes de fijar un costo.
+4. Solo después de obtener coincidencia independiente, medir el costo y definir una estimación con margen suficiente.
+5. Probar de punta a punta en Testnet: depósito inicial, retiro Jetton, conciliación, ajuste adicional, crédito sobrante y rechazo previo al envío.
+6. Auditar la base y confirmar que no hubo cambios inesperados.
 
-La CI aprobada corresponde al commit anterior; cualquier cambio de código debe volver a probarse. La PR sigue en borrador, no está fusionada ni desplegada. No se modificó Producción. MGR y los retiros continúan deshabilitados.
+La nueva PR #155 está en borrador y todavía no tiene un resultado de CI visible; no se debe considerar validada hasta que las pruebas se ejecuten y aprueben. No está fusionada ni desplegada. No se modificó Producción. MGR y los retiros continúan deshabilitados.
