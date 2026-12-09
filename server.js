@@ -2032,6 +2032,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         requireMgrNanoSchema(db);
         const cr = crop(c);
         if (!Number.isSafeInteger(qty) || qty < 1) fail("Cantidad inválida");
+        if (!Number.isSafeInteger(CFG.mgrValuePerToken) || CFG.mgrValuePerToken < 1) fail("La equivalencia MGR no está configurada correctamente");
         const numerator = BigInt(qty) * BigInt(cr.price) * 1_000_000_000n;
         const denominator = BigInt(CFG.mgrValuePerToken);
         // Redondeo hacia arriba para no entregar semillas por debajo de su valor.
