@@ -266,7 +266,8 @@ body[data-theme=noche]{background:radial-gradient(2px 2px at 20% 15%,#fff9,#0000
 body[data-theme=nieve]{background:linear-gradient(#5d7f98,#3b556a 60%,#2a3f50)!important;background-attachment:fixed}
 @keyframes pul{50%{box-shadow:0 0 0 5px #ffd54f88}}#codeIn.pulse{animation:pul 1s 3;border-color:#ffb92e!important}
 .wx{display:flex;align-items:center;gap:8px;background:#0c2a18e6;color:#fff;border:1px solid #ffffff33;position:relative;z-index:2;border-radius:14px;padding:8px 12px;margin-bottom:8px;font-size:13px}.wx b{font-size:20px}.wx small{color:#cfe6d4;display:block;font-size:11.5px}.wx .nx{margin-left:auto;font-size:12px;color:#e6f2e8;text-align:right}
-.farm-feature-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:8px 0 12px;align-items:stretch}.farm-feature-cards .level-card,.farm-feature-cards .weather-card{box-sizing:border-box;min-width:0;min-height:112px;margin:0;border-radius:16px;border:1px solid #ffffff30;box-shadow:0 4px 12px #0003;padding:11px;background:linear-gradient(145deg,#254d2e,#142f1b)}.farm-feature-cards .level-card{font-size:11px;line-height:1.35}.farm-feature-cards .level-card>div:first-child{align-items:flex-start!important;flex-wrap:wrap}.farm-feature-cards .level-card>div:first-child b{font-size:12px}.farm-feature-cards .level-card>div:first-child small{font-size:10px}.farm-feature-cards .level-card>div:nth-child(2){margin:7px 0 5px!important;height:7px!important}.farm-feature-cards .level-card>small{display:block;font-size:10px;line-height:1.35}.farm-feature-cards .level-card details{font-size:10px!important}.farm-feature-cards .weather-card{padding:11px;background:linear-gradient(145deg,#1b5735,#0c2a18);align-items:flex-start}.farm-feature-cards .weather-card .nx{font-size:10px;line-height:1.35}@media(max-width:360px){.farm-feature-cards{gap:6px}.farm-feature-cards .level-card,.farm-feature-cards .weather-card{padding:9px}.farm-feature-cards .weather-card .nx{font-size:9px}}
+.farm-feature-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 12px;align-items:stretch}.farm-feature-cards .level-card,.farm-feature-cards .weather-card,.farm-feature-cards .community-card{box-sizing:border-box;min-width:0;min-height:112px;margin:0;border-radius:16px;border:1px solid #ffffff30;box-shadow:0 4px 12px #0003;padding:9px 7px;background:linear-gradient(145deg,#254d2e,#142f1b)}
+.farm-feature-cards .community-card{background:linear-gradient(145deg,#385a78,#203d5b);border-color:#83b9e8;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:11px}.farm-feature-cards .community-card span{font-size:23px}.farm-feature-cards .community-card small{font-size:9px;color:#d7eaff;text-align:center}.farm-feature-cards .level-card{font-size:11px;line-height:1.35}.farm-feature-cards .level-card>div:first-child{align-items:flex-start!important;flex-wrap:wrap}.farm-feature-cards .level-card>div:first-child b{font-size:12px}.farm-feature-cards .level-card>div:first-child small{font-size:10px}.farm-feature-cards .level-card>div:nth-child(2){margin:7px 0 5px!important;height:7px!important}.farm-feature-cards .level-card>small{display:block;font-size:10px;line-height:1.35}.farm-feature-cards .level-card details{font-size:10px!important}.farm-feature-cards .weather-card{padding:11px;background:linear-gradient(145deg,#1b5735,#0c2a18);align-items:flex-start}.farm-feature-cards .weather-card .nx{font-size:10px;line-height:1.35}@media(max-width:360px){.farm-feature-cards{gap:6px}.farm-feature-cards .level-card,.farm-feature-cards .weather-card{padding:9px}.farm-feature-cards .weather-card .nx{font-size:9px}}
 .farm-feature-cards>.level-card,.farm-feature-cards>.weather-card{display:flex;flex-direction:column;justify-content:center;text-align:left;color:#fff;font:inherit;cursor:pointer;appearance:none;-webkit-appearance:none}.farm-feature-cards>.level-card:active,.farm-feature-cards>.weather-card:active{transform:scale(.985)}.farm-feature-cards>.weather-card{position:relative}.farm-feature-cards>.weather-card .wx-open{display:block;margin-top:4px;font-size:10px;font-weight:800;color:#ffe08a}
 body[data-wx=lluvia]::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:3;opacity:.28;background:repeating-linear-gradient(100deg,transparent 0 13px,#cfe8ff 13px 14px);background-size:46px 130px;animation:rain .45s linear infinite}
 @keyframes rain{to{background-position:-14px 130px}}
@@ -588,6 +589,7 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
   <section class="farm-feature-cards" aria-label="Nivel de granjero y clima">
     <button type="button" id="levelPanel" class="box level-card" aria-label="Ver nivel y progreso del granjero"></button>
     <button type="button" class="wx weather-card" id="wxBar" aria-label="Ver pronóstico extendido"></button>
+    <button type="button" class="community-card" id="communityCard" aria-label="Abrir comunidad y patrocinadores"><span>🤝</span><b>Comunidad</b><small>Canales y premios</small></button>
   </section>
   <div class="ptRow"><h2 id="plotsTitle">Tu granja</h2><button class="act hot" id="bPlot2">Nueva parcela</button></div>
   <button class="btn" id="bWaterAll" hidden style="margin:2px 0 8px"></button>
@@ -614,6 +616,15 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
     <button class="act hot" id="adbtnMW" style="display:none"><span>📺</span>Video</button>
   </div>
 </div>
+
+<!-- ============ PANTALLA: COMUNIDAD Y PATROCINADORES ============ -->
+<main id="viewCommunity" hidden>
+  <button class="btn ghost" id="communityBack">← Volver a la granja</button>
+  <div class="box" style="margin-top:10px;padding:14px"><h2 style="margin:0 0 6px">🤝 Comunidad y patrocinadores</h2><p class="note">Participá de los canales oficiales y Mini Apps patrocinadoras para obtener recompensas diarias.</p></div>
+  <h2>🌱 Canales oficiales de Mini Granja</h2><div id="communityChannels" class="list"><div class="box"><p class="note">Cargando canales…</p></div></div>
+  <h2>🎁 Mini Apps patrocinadoras</h2><div id="communitySponsors" class="list"><div class="box"><p class="note">Cargando patrocinadores…</p></div></div>
+  <button type="button" class="btn ghost" id="communityRefresh">↻ Actualizar recompensas</button>
+</main>
 
 <!-- ============ PANTALLA: PRONÓSTICO DEL CLIMA ============ -->
 <main id="viewWeather" hidden>
@@ -958,6 +969,7 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
 <nav class="tabs">
   <button class="tab on" id="tFarm"><b>🌱</b>Granja</button>
   <button class="tab" id="tWeather" hidden style="display:none" aria-hidden="true" tabindex="-1"></button>
+  <button class="tab" id="tCommunity" hidden style="display:none" aria-hidden="true" tabindex="-1"></button>
   <button class="tab" id="tLevel" hidden style="display:none" aria-hidden="true" tabindex="-1">Nivel</button>
   <button class="tab" id="tShop"><b>🛒</b>Tienda</button>
   <button class="tab" id="tAni"><b>🐔</b>Corral</button>
@@ -1188,7 +1200,7 @@ async function api(path, body) {
   const headers = { "content-type": "application/json", "x-init-data": tgw?.initData || "" };
   // Solo funciona si el servidor está en DEV_MODE=1 (pruebas en PC sin Telegram)
   if (!tgw?.initData) headers["x-dev-user"] = "1";
-  const r = await fetch("/api/" + path, { method: body === undefined && (path === "estado" || path.startsWith("mi-granja")) ? "GET" : "POST", headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const r = await fetch("/api/" + path, { method: body === undefined && (path === "estado" || path === "community/estado" || path.startsWith("mi-granja")) ? "GET" : "POST", headers, body: body === undefined ? undefined : JSON.stringify(body) });
   const j = await r.json();
   if (!r.ok) throw new Error(j.error || "Error");
   return j;
@@ -2696,7 +2708,7 @@ $("mkPublish").onclick=()=>{
   marketAction("mercado/publicar",{itemType,itemId,qty,payType,payId,unitPrice},"Oferta publicada; el inventario quedó reservado.");
 };
 /* ---- pestañas ---- */
-const VIEWS = { farm: ["viewFarm", "tFarm"], weather: ["viewWeather", "tWeather"], level: ["viewLevel", "tLevel"], mgr: ["viewMgr", "tMgr"], farmer: ["viewFarmer", "tFarmer"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], market: ["viewMarket", "tMarket"], activity: ["viewActivity", "tActivity"] };
+const VIEWS = { farm: ["viewFarm", "tFarm"], community: ["viewCommunity", "tCommunity"], weather: ["viewWeather", "tWeather"], level: ["viewLevel", "tLevel"], mgr: ["viewMgr", "tMgr"], farmer: ["viewFarmer", "tFarmer"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], market: ["viewMarket", "tMarket"], activity: ["viewActivity", "tActivity"] };
 function show(v) {
   view = v;
   for (const [k, [m, t]] of Object.entries(VIEWS)) { $(m).hidden = k !== v; $(t).classList.toggle("on", k === v); }
@@ -2706,11 +2718,24 @@ function show(v) {
   window.scrollTo(0, 0); buzz("light");
   if (v === "ani") askUntil = Date.now() + 7000;
   if (S) render();
+  if (v === "community") loadCommunity();
   if (v === "mgr") loadMgr();
   if (v === "market") loadMarket();
   if (v === "activity") loadActivity(true);
   if (v === "quest" && qTab === "r") loadRanking();
 }
+const communityEsc=(v)=>String(v??"").replace(/[&<>"\']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","\'":"&#39;"}[c]));
+async function loadCommunity(){
+  const channelsEl=$("communityChannels"),sponsorsEl=$("communitySponsors");
+  try{
+    const data=await api("community/estado");
+    channelsEl.innerHTML=data.channels.length?data.channels.map(x=>`<div class="box"><b>🌱 ${communityEsc(x.title)}</b><p class="note">Premio diario: 1 semilla de zanahoria.</p><p><button class="btn ghost" data-community-open="${communityEsc(x.url)}">Abrir canal</button> <button class="btn gold" data-community-claim="${communityEsc(x.id)}" ${x.claimed?"disabled":""}>${x.claimed?"Premio recibido hoy":"Verificar y reclamar semilla"}</button></p></div>`).join(""):`<div class="box"><p class="note">Todavía no hay canales configurados.</p></div>`;
+    sponsorsEl.innerHTML=data.sponsors.length?data.sponsors.map(x=>`<div class="box"><b>🎁 ${communityEsc(x.title)}</b><p class="note">Premio diario: 50 cosechas al participar y utilizar la Mini App.</p><button class="btn ghost" data-community-open="${communityEsc(x.url)}">Abrir Mini App</button><p class="note">${x.claimed?"Participación registrada hoy":"La recompensa se acredita cuando el patrocinador confirma tu participación."}</p></div>`).join(""):`<div class="box"><p class="note">Todavía no hay patrocinadores configurados.</p></div>`;
+    document.querySelectorAll("[data-community-open]").forEach(b=>b.onclick=()=>{const url=b.dataset.communityOpen;if(tgw?.openTelegramLink)tgw.openTelegramLink(url);else window.open(url,"_blank","noopener")});
+    document.querySelectorAll("[data-community-claim]").forEach(b=>b.onclick=async()=>{b.disabled=true;try{await api("community/reclamar-canal",{channelId:b.dataset.communityClaim});toast("¡Semilla de zanahoria acreditada!");await loadCommunity()}catch(e){toast(e.message,true);b.disabled=false}});
+  }catch(e){channelsEl.innerHTML=`<div class="box"><p class="note">No se pudo cargar Comunidad: ${communityEsc(e.message)}</p></div>`;}
+}
+$("communityCard").onclick=()=>show("community");$("communityBack").onclick=()=>show("farm");$("communityRefresh").onclick=()=>loadCommunity();
 $("levelPanel").onclick = () => show("level");
 $("wxBar").onclick = () => show("weather");
 $("weatherBack").onclick = () => show("farm");

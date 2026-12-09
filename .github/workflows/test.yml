@@ -2,7 +2,7 @@ name: Tests
 
 on:
   push:
-    branches: [main,production-botanical-promotion,fix/main-tests-docs-economy,fix/staking-ads-limits,fix/codes-channel-retry,fix/codes-error-state, fix/codes-history-status, "mgr/**"]
+    branches: [main,production-botanical-promotion,fix/main-tests-docs-economy,fix/staking-ads-limits,fix/codes-channel-retry,fix/codes-error-state, fix/codes-history-status, "mgr/**","production/community-without-mgr"]
   pull_request:
     branches: [main, "mgr/**"]
   workflow_dispatch:
