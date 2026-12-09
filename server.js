@@ -2706,18 +2706,16 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           });
           db.exec("BEGIN IMMEDIATE");
           try {
-            const withdrawalStmt = db.prepare("SELECT player_id,status,amount_nano FROM mgr_withdrawals WHERE id=?");
-            withdrawalStmt.setReadBigInts(true);
-            const withdrawal = withdrawalStmt.get(withdrawalId);
+            const withdrawal = db.prepare("SELECT player_id,status,CAST(amount_nano AS TEXT) AS amount_nano FROM mgr_withdrawals WHERE id=?").get(withdrawalId);
             if (!withdrawal || withdrawal.player_id !== id || withdrawal.status !== "awaiting_fee") throw badReq("El retiro ya no está esperando el pago TON");
             const balance = getPlayerMgrNano(db, id);
-            if (balance === null || balance < withdrawal.amount_nano) throw badReq("El saldo MGR disponible ya no cubre este retiro; no se confirmó el depósito ni se modificó el saldo");
+            if (balance === null || balance < BigInt(withdrawal.amount_nano)) throw badReq("El saldo MGR disponible ya no cubre este retiro; no se confirmó el depósito ni se modificó el saldo");
             const confirmed = confirmMgrTonFeeDeposit(db, { withdrawalId, verification, verifiedAt: Date.now(), manageTransaction: false });
-            adjustPlayerMgrNano(db, id, -withdrawal.amount_nano);
+            adjustPlayerMgrNano(db, id, -BigInt(withdrawal.amount_nano));
             const updated = Date.now();
             const changed = db.prepare("UPDATE mgr_withdrawals SET status='pending',updated=? WHERE id=? AND status='awaiting_fee'").run(updated, withdrawalId).changes;
             if (changed !== 1) throw badReq("No se pudo finalizar el retiro de forma única");
-            appendMgrLedgerNano(db, { playerId: id, kind: "withdrawal_request", delta: -withdrawal.amount_nano, reference: withdrawalId, created: updated });
+            appendMgrLedgerNano(db, { playerId: id, kind: "withdrawal_request", delta: -BigInt(withdrawal.amount_nano), reference: withdrawalId, created: updated });
             db.exec("COMMIT");
             return json(res, 200, {
               ...(await mgrSummaryWithOnchain(db, id, getOnchainBalance)),
