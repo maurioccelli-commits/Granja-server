@@ -408,7 +408,7 @@ const transientFetch = async (url, options = {}) => {
   return fetchImpl(url, options);
 };
 const retried = await verifyMGRMainnetWithdrawal({ ...args, fetchImpl: transientFetch });
-assert.equal(retried.ok, true);
+assert.equal(retried.ok, true, JSON.stringify({ retried, transientCalls }));
 assert.equal(retried.status, "transfer_observed");
 assert.ok(transientCalls > 1, "temporary provider errors must be retried");
 
