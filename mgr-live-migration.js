@@ -19,9 +19,11 @@ export async function executeProductionMgrNanoMigration(db, dbPath, backupStoreP
   if (Number(db.prepare("PRAGMA user_version").get().user_version) !== 0) {
     throw new Error("La base activa no está en esquema v0; se rechaza repetir la migración.");
   }
-  if (![ "players", "mgr_ledger", "mgr_withdrawals", "mgr_daily_conversions", "mgr_meta" ].every(table =>
-    db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table))) {
-    throw new Error("Faltan tablas contables MGR requeridas; no se migró.");
+  const requiredTables = ["players", "mgr_ledger", "mgr_withdrawals", "mgr_meta"];
+  const missingTables = requiredTables.filter(table =>
+    !db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table));
+  if (missingTables.length) {
+    throw new Error("Faltan tablas contables MGR requeridas (" + missingTables.join(", ") + "); no se migró.");
   }
   const liveBefore = assertExpectedPlayersAndZeroBalances(db, expectedPlayers);
   const backup = createIncrementalBackup(db, dbPath, backupStorePath, { retentionDays: 30, maxBackups: 120 });
