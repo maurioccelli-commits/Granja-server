@@ -1,43 +1,63 @@
 # Comisión TON de retiros MGR (Testnet)
 
-Este flujo es exclusivo de TON Testnet. No firma ni transmite transacciones desde el servidor y no habilita MGR por sí mismo.
+Este flujo es exclusivo de TON Testnet. El servidor no firma ni transmite transacciones y este flujo no habilita MGR por sí mismo.
 
-## Política acordada
+## Política y destino
 
-- Destino configurado para depósitos nativos TON Testnet: `0QCSPbzYDiZd-eRY9PHBbJJBNpbLZi8ehpWkyIHCn9moe0wJ`, que normaliza a `0:923dbcd80e265df9e458f4f1c16c92413696cb662f1e8695a4c881c29fd9a87b`. Coincide con el owner que usa actualmente el verificador de transferencias MGR Testnet; no es la Jetton Wallet.
-- El jugador aporta TON para cubrir el costo de red del retiro, sin comisión adicional del juego.
-- La solicitud muestra una estimación nanoTON, dirección de Tesorería, referencia única y vencimiento.
-- El servidor verifica el depósito directamente en TON Center Testnet: transacción confirmada, destino exacto, referencia exacta, importe y ventana on-chain.
-- Antes de confirmar el depósito, los MGR quedan reservados pero no se descuentan del saldo ni del ledger.
-- Confirmar el depósito y debitar MGR es una única transacción SQLite.
-- El crédito TON previo se reserva al crear el retiro y se consume solo al confirmar el depósito. Los excesos se registran en un libro separado del ledger MGR.
-- Si el retiro se rechaza antes de enviar MGR, se devuelve al jugador el depósito y el crédito utilizado.
-- Después de observar el envío Jetton, el sistema concilia las comisiones reales de las tres operaciones del recorrido: wallet propietaria emisora, Jetton Wallet de Tesorería y Jetton Wallet receptora. Se leen los campos on-chain `total_fees`; si falta cualquiera, no se inventa un costo ni se cierra la solicitud.
-- Si el costo real es menor que el presupuesto aportado, la diferencia se acredita automáticamente al jugador como TON para próximos retiros.
-- Si el costo real supera el presupuesto aportado, el sistema bloquea el cierre contable y no carga la diferencia a Tesorería. Hace falta resolver el faltante con un depósito adicional antes de cerrar el retiro; ese flujo de recarga todavía no está automatizado.
+- Destino de depósitos nativos TON Testnet: `0QCSPbzYDiZd-eRY9PHBbJJBNpbLZi8ehpWkyIHCn9moe0wJ`, equivalente a `0:923dbcd80e265df9e458f4f1c16c92413696cb662f1e8695a4c881c29fd9a87b`.
+- Es la dirección propietaria de Tesorería, no la Jetton Wallet.
+- El jugador aporta TON para cubrir el costo de red, sin comisión adicional del juego.
+- La Mini App muestra estimación nanoTON, dirección, referencia única y vencimiento.
+- El servidor verifica en TON Center Testnet el destinatario, memo, importe, ventana temporal y ejecución confirmada.
+- Antes de confirmar el depósito, los MGR quedan reservados; no se debitan del saldo ni del ledger.
+- Confirmar el depósito, consumir el crédito reservado y debitar MGR se realizan dentro de una única transacción SQLite.
+- El crédito TON se mantiene en un ledger separado del ledger MGR.
+- Si el retiro se rechaza antes de enviar MGR, se devuelve como crédito TON el depósito aplicado y el crédito utilizado.
+- Si el costo real es menor que el presupuesto, la diferencia se acredita al jugador.
+- Si el costo real supera el presupuesto, se genera un ajuste de pago adicional con referencia única. El servidor verifica ese depósito; mientras esté pendiente no se cierra la conciliación ni se habilitan nuevos retiros o rechazos que devuelvan MGR ya enviados.
+- Los hashes de depósitos iniciales y adicionales no se pueden reutilizar.
 
-## Tablas
+## Conciliación de la transferencia Jetton
 
-- `mgr_ton_fee_requests`: presupuesto total, importe pendiente, crédito usado, referencia, red, dirección y vencimiento.
-- `mgr_ton_fee_deposits`: depósito entrante verificado, hash único y evidencia del proveedor.
-- `mgr_ton_fee_credit_ledger`: movimientos de crédito TON, reservas, excedentes, devoluciones por rechazo y ajustes por costo real.
-- `mgr_ton_fee_settlements`: conciliación única por retiro, hash de salida, presupuesto, costo real, crédito devuelto y desglose de comisiones.
-- `mgr_ton_fee_adjustments`: depósitos adicionales verificados cuando el costo real supera el presupuesto inicial.
+El verificador busca y relaciona las tres transacciones de cuenta del recorrido:
 
-## Configuración de Testnet
+1. Wallet propietaria emisora de Tesorería.
+2. Jetton Wallet de Tesorería.
+3. Jetton Wallet receptora.
 
-- `MGR_WITHDRAWAL_TON_FEE_NANO`: estimación en nanoTON. No tiene valor predeterminado inventado; se debe fijar después de medir una transferencia Jetton real.
-- `MGR_WITHDRAWALS_ENABLED=1`: interruptor explícito del flujo. Por defecto permanece apagado.
-- `ton/fee/verify` solo acepta depósitos consultados desde el servidor; nunca recibe pruebas construidas por el navegador.
-- El retiro se presenta al administrador como pendiente. Al marcarlo pagado, el hash se vuelve a verificar on-chain y se calcula el costo real antes de cerrar ledger y retiro en la misma transacción.
-- El registro administrativo conserva el costo real y el crédito devuelto.
-- La Mini App muestra el costo estimado, la dirección, la referencia, el vencimiento y el saldo de crédito TON.
+Para cada una obtiene `total_fees` de TON Center Testnet y suma los tres valores una sola vez. Si falta una transacción o su campo de comisión, el resultado queda incompleto y no se inventa un costo ni se cierra la conciliación.
+
+Los campos `forward_fee` de los mensajes y el TON adjunto al mensaje Jetton (`0.05` en la muestra recibida) no se agregan por separado al total de `total_fees`: son datos de mensaje y hacerlo podría duplicar cargos.
+
+## Lectura de la transferencia de prueba compartida
+
+Hash informado: `34f21e47344f8c02b01538be09c47df48e026f7654b2c9b94864ff381fa351d1`.
+
+Datos compartidos por el usuario para la transferencia de `0.002 MGR`:
+- Un detalle muestra `Total Fee = 0.000537406 GRAM`.
+- Otro detalle muestra `Total Fee = 0.002145361 GRAM`, con filas de cuenta `0.000589274`, `0.000826107`, `0.000729753` y un cargo de `0.000000227 GRAM`.
+- El mensaje Jetton OUT muestra `Value = 0.05 GRAM` y `Forward fee = 0.000078757 GRAM`.
+
+Estos valores no permiten por sí solos asignar cada `Total Fee` a las tres transacciones de cuenta ni demostrar si los dos totales se superponen. Por eso no se deben sumar entre sí ni utilizar todavía como tarifa definitiva. El hash y los movimientos deben ser consultados por el verificador en TON Center Testnet para obtener el desglose por cuenta.
+
+## Tablas y configuración
+
+- `mgr_ton_fee_requests`: presupuesto, crédito usado, referencia, red, destino y vencimiento.
+- `mgr_ton_fee_deposits`: depósitos verificados, hash único y evidencia.
+- `mgr_ton_fee_credit_ledger`: crédito TON, reservas, excedentes, devoluciones y ajustes.
+- `mgr_ton_fee_settlements`: conciliación única, presupuesto, costo real, crédito devuelto y desglose.
+- `mgr_ton_fee_adjustments`: depósitos adicionales para cubrir diferencias.
+
+Variables:
+- `MGR_WITHDRAWAL_TON_FEE_NANO`: estimación en nanoTON. No tiene valor predeterminado inventado; no debe fijarse hasta completar la medición.
+- `MGR_WITHDRAWALS_ENABLED`: interruptor explícito, apagado por defecto.
 
 ## Pendiente antes de habilitar
 
-1. Ejecutar una transferencia Jetton real de prueba y confirmar que TON Center Testnet expone `total_fees` en las tres transacciones necesarias.
-2. Medir el costo real y fijar una estimación con margen suficiente. Si se supera el presupuesto, el cierre queda bloqueado; falta automatizar el depósito adicional para cubrir la diferencia.
-3. Probar de punta a punta en Testnet: solicitud, depósito, verificación, retiro Jetton, conciliación y reembolso por rechazo.
-4. Auditar la base y confirmar que no hubo cambios inesperados.
+1. Consultar el hash de prueba en TON Center Testnet y confirmar que el verificador obtiene las tres transacciones y sus `total_fees`.
+2. Comparar el desglose on-chain con los valores compartidos, sin sumar importes duplicados.
+3. Medir el costo completo y definir una estimación con margen suficiente.
+4. Probar de punta a punta en Testnet: depósito inicial, retiro Jetton, conciliación, ajuste adicional, crédito sobrante y rechazo previo al envío.
+5. Auditar la base y confirmar que no hubo cambios inesperados.
 
-No se ha configurado la estimación ni se ha habilitado el interruptor. No se modificó Producción. MGR continúa deshabilitado.
+La CI aprobada corresponde al commit anterior; cualquier cambio de código debe volver a probarse. La PR sigue en borrador, no está fusionada ni desplegada. No se modificó Producción. MGR y los retiros continúan deshabilitados.
