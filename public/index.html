@@ -1933,7 +1933,7 @@ function renderMgr() {
   const fee = M.feePayment;
   $("mgrFeePayment").hidden = !fee;
   if (fee) {
-    $("mgrFeeAmount").textContent = "Costo estimado total: " + (fee.estimated_total_ton || fee.totalEstimatedTon || fee.estimated_ton || fee.estimatedTon || "—") + " TON. Crédito aplicado: " + (fee.credit_used_ton || fee.creditUsedTon || "0.000000000") + " TON. Debés enviar: " + (fee.estimated_ton || fee.estimatedTon || "—") + " TON. Crédito restante: " + (M.feeCreditTon || "0.000000000") + " TON.";
+    $("mgrFeeAmount").textContent = "Costo estimado total: " + (fee.estimated_total_ton || fee.totalEstimatedTon || fee.estimated_ton || fee.estimatedTon || "—") + " TON. Crédito reservado: " + (fee.credit_used_ton || fee.creditUsedTon || "0.000000000") + " TON. Debés enviar: " + (fee.estimated_ton || fee.estimatedTon || "—") + " TON. Crédito en cuenta (incluye lo reservado): " + (M.feeCreditTon || "0.000000000") + " TON.";
     $("mgrFeeTreasury").value = fee.treasury_address || fee.treasuryAddress || "";
     $("mgrFeeReference").value = fee.payment_ref || fee.paymentRef || "";
     $("mgrFeeExpiry").textContent = "Vence: " + new Date(fee.expires).toLocaleString("es-AR") + ". Si no se confirma dentro del plazo, no se descontarán tus MGR.";
