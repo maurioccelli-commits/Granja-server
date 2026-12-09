@@ -17,15 +17,21 @@ Este flujo es exclusivo de TON Testnet. El servidor no firma ni transmite transa
 - Si el costo real supera el presupuesto, se genera un ajuste de pago adicional con referencia única. El servidor verifica ese depósito; mientras esté pendiente no se cierra la conciliación ni se habilitan nuevos retiros o rechazos que devuelvan MGR ya enviados.
 - Los hashes de depósitos iniciales y adicionales no se pueden reutilizar.
 
-## Conciliación de la transferencia Jetton
+## Conciliación del árbol completo de mensajes Jetton
 
-El verificador busca y relaciona las tres transacciones de cuenta del recorrido:
+El verificador reconstruye el recorrido de la transferencia y sigue los mensajes derivados hasta las transacciones de las cuentas que los reciben:
 
-1. Wallet propietaria emisora de Tesorería.
-2. Jetton Wallet de Tesorería.
-3. Jetton Wallet receptora.
+1. Wallet propietaria emisora de Tesorería: `jetton_transfer`.
+2. Jetton Wallet de Tesorería: `jetton_internal_transfer`.
+3. Jetton Wallet receptora: acredita el MGR y emite los mensajes derivados.
+4. Wallet propietaria receptora: procesa `jetton_notify`, si el envío incluye TON de forwarding.
+5. Wallet propietaria de Tesorería: procesa `excess`, si el mensaje interno incluye un `response_destination`.
 
-Para cada una obtiene la comisión total de TON Center Testnet y suma los tres valores una sola vez. La API v2 `getTransactions` devuelve esa comisión en `fee`; la API v3 `transactions` la devuelve en `total_fees`. El verificador acepta ambos nombres sin sumar componentes por separado. Si falta una transacción o su campo de comisión, el resultado queda incompleto y no se inventa un costo ni se cierra la conciliación.
+Cada mensaje derivado se enlaza por su hash de mensaje, cuenta de destino y dirección de origen; después se recupera el Total Fee de la transacción de cuenta correspondiente. Los hashes de transacción se devuelven junto al desglose para mantener trazabilidad. Las comisiones de las cinco transacciones observadas se suman una sola vez; `jetton_notify` puede tener ejecución omitida y aun así cobrar almacenamiento, por lo que no se descarta su fee.
+
+La API v2 `getTransactions` devuelve la comisión total en `fee`; la API v3 `transactions` la devuelve en `total_fees`. El verificador acepta ambos nombres sin sumar componentes de gas, storage, forwarding o action por separado. Si un mensaje esperado no puede enlazarse a su transacción o falta su comisión, el resultado queda incompleto y no se inventa un costo ni se cierra la conciliación.
+
+Los mensajes `forward_fee` y el TON adjunto al mensaje Jetton no se suman de nuevo: sus efectos ya están reflejados en los Total Fee de las transacciones de cuenta.
 
 Los campos `forward_fee` de los mensajes y el TON adjunto al mensaje Jetton (`0.05` en la muestra recibida) no se agregan por separado al total de `total_fees`: son datos de mensaje y hacerlo podría duplicar cargos.
 
