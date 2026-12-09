@@ -3,6 +3,7 @@
 Este módulo introduce únicamente el libro contable local de comisiones. No firma, envía ni consulta transacciones TON y no autoriza retiros MGR.
 
 ## Política acordada
+- Tesorería propietaria TON Testnet: `0QCSPbzYDiZd-eRY9PHBbJJBNpbLZi8ehpWkyIHCn9moe0wJ` (dirección pública friendly, workchain 0). Se configura como `MGR_TREASURY_TON_ADDRESS`; no usar direcciones Mainnet ni la Jetton Wallet como destino del depósito nativo TON.
 - El jugador aporta TON para cubrir el costo de red del retiro.
 - La solicitud guarda una estimación expresada en nanoTON y una referencia única.
 - Solo un verificador externo de TON Testnet puede proporcionar la evidencia estructurada requerida por `confirmMgrTonFeeDeposit`.
