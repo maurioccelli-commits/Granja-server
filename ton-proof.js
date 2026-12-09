@@ -44,11 +44,10 @@ async function getWalletTgPublicKey(address, stateInit, network, clientFactory) 
   if (stateInit.code?.hash().toString("hex") !== WALLET_TG_TRAMPOLINE_HASH) {
     throw new Error("StateInit no corresponde a WalletTg");
   }
-  const client = clientFactory();
   const provider = client.provider(address, null);
   const account = await provider.getState();
   if (account.state.type !== "active" || !account.state.code) {
-    throw new Error("WalletTg no está activa en TON Testnet");
+    throw new Error(String(network) === "-239" ? "WalletTg no está activa en TON Mainnet" : "WalletTg no está activa en TON Testnet");
   }
   const code = Cell.fromBoc(account.state.code);
   if (code.length !== 1 || code[0].hash().toString("hex") !== WALLET_TG_TRAMPOLINE_HASH) {
