@@ -1933,7 +1933,7 @@ function renderMgr() {
   const fee = M.feePayment;
   $("mgrFeePayment").hidden = !fee;
   if (fee) {
-    $("mgrFeeAmount").textContent = "Costo estimado: " + (fee.estimated_ton || fee.estimatedTon || "—") + " TON. Tu crédito acumulado: " + (M.feeCreditTon || "0.000000000") + " TON.";
+    $("mgrFeeAmount").textContent = "Costo estimado total: " + (fee.estimated_total_ton || fee.totalEstimatedTon || fee.estimated_ton || fee.estimatedTon || "—") + " TON. Crédito aplicado: " + (fee.credit_used_ton || fee.creditUsedTon || "0.000000000") + " TON. Debés enviar: " + (fee.estimated_ton || fee.estimatedTon || "—") + " TON. Crédito restante: " + (M.feeCreditTon || "0.000000000") + " TON.";
     $("mgrFeeTreasury").value = fee.treasury_address || fee.treasuryAddress || "";
     $("mgrFeeReference").value = fee.payment_ref || fee.paymentRef || "";
     $("mgrFeeExpiry").textContent = "Vence: " + new Date(fee.expires).toLocaleString("es-AR") + ". Si no se confirma dentro del plazo, no se descontarán tus MGR.";
@@ -2023,10 +2023,11 @@ $("mgrWithdraw").onclick = async () => {
   const amount = $("mgrWithdrawAmount").value.trim();
   if (!amount || !(Number(amount) > 0)) return toast("Ingresá una cantidad de MGR", true);
   try {
-    M = await api("ton/retirar", { amount });
+    const result = await api("ton/retirar", { amount });
+    M = result;
     $("mgrWithdrawAmount").value = "";
     renderMgr();
-    toast("Solicitud creada. Pagá la comisión TON indicada para continuar.");
+    toast(result?.feeCoveredByCredit ? "Tu crédito TON cubrió la comisión. El retiro pasó a revisión manual." : "Solicitud creada. Pagá la comisión TON indicada para continuar.");
   } catch (e) { toast(e.message, true); }
 };
 $("mgrVerifyFee").onclick = async () => {
