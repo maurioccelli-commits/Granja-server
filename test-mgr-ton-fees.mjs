@@ -23,5 +23,6 @@ try {
   assert.equal(partial.creditUsedNanoTon,"5000000");
   assert.equal(partial.remainingNanoTon,"5000000");
   assert.equal(getMgrTonFeeCredit(db,7),0n);
+  assert.throws(() => applyMgrTonFeeCredit(db,{playerId:7,withdrawalId:"wd-3",requiredNanoTon:10000000n,created:5000}));
 } finally { db.close(); }
 console.log("OK: depósitos de comisión TON, idempotencia, verificación estricta y crédito sobrante.");
