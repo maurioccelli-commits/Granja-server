@@ -31,7 +31,6 @@ if (fs.existsSync(path.join(__dirname, ".env"))) {
 const ENV = process.env;
 export const CFG = {
   botToken: ENV.BOT_TOKEN || "",
-  communityCredentialKey: ENV.COMMUNITY_CREDENTIAL_KEY || "",
   webhookSecret: ENV.WEBHOOK_SECRET || "",
   publicUrl: ENV.PUBLIC_URL || "",
   appLink: ENV.APP_LINK || "",   // enlace directo de la Mini App (t.me/bot/app); si no está se usa el del bot
@@ -1170,7 +1169,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (!["channel","sponsor"].includes(kind)||typeof itemId!=="string"||!/^[a-z0-9_-]{1,64}$/.test(itemId)||!Number.isSafeInteger(day)) fail("Recompensa de comunidad inválida");
       const claim=db.prepare("INSERT OR IGNORE INTO community_claims(player_id,kind,item_id,day,event_id,created) VALUES(?,?,?,?,?,?)").run(id,kind,itemId,day,eventId,now());
       if (claim.changes!==1) fail("Ya reclamaste esta recompensa hoy");
-      if (kind==="channel") addSeeds(p,0,1,"excluded"); else p.harv+=50;
+      if (kind==="channel") addSeeds(p,0,1,"excluded"); else p.harv+=25;
     }),
     puedeComprarSemilla: (id,c) => { if (!Number.isInteger(c) || c<0 || c>=N) return false; const p=get(id); return p ? cropDesbloqueado(p,c) : c<=1; },
     // ---- Mercado entre jugadores: solo cosecha, semillas y productos animales; MGR/TON no participan ----
@@ -2985,10 +2984,10 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (r === "community/estado") {
           const day=Math.floor((Date.now()+10800000)/86400000);
           const channels=db.prepare("SELECT id,title,url FROM community_channels WHERE enabled=1 ORDER BY created,id").all();
-          const sponsors=db.prepare("SELECT id,title,url FROM community_sponsors WHERE enabled=1 ORDER BY created,id").all();
+          const sponsors=db.prepare("SELECT id,title FROM community_sponsors WHERE enabled=1 ORDER BY created,id").all();
           const claims=db.prepare("SELECT kind,item_id FROM community_claims WHERE player_id=? AND day=?").all(id,day);
           const claimed=new Set(claims.map((x)=>x.kind+":"+x.item_id));
-          return json(res,200,{channels:channels.map((x)=>({...x,claimed:claimed.has("channel:"+x.id),reward:"1 semilla de zanahoria"})),sponsors:sponsors.map((x)=>({...x,claimed:claimed.has("sponsor:"+x.id),reward:"50 cosechas"})),day});
+          return json(res,200,{channels:channels.map((x)=>({...x,claimed:claimed.has("channel:"+x.id),reward:"1 semilla de zanahoria"})),sponsors:sponsors.map((x)=>({...x,claimed:claimed.has("sponsor:"+x.id),reward:"25 cosechas"})),day});
         }
         if (r === "estado") {
           const state = game.estado(id, name);
@@ -3008,6 +3007,17 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           let member; try { member=await telegram("getChatMember",{chat_id:channel.chat_id,user_id:id}); } catch { return json(res,502,{error:"No se pudo verificar la suscripción. Intentá nuevamente."}); }
           if (!["creator","administrator","member"].includes(member.status)&&!(member.status==="restricted"&&member.is_member)) throw badReq("Todavía no figurás como suscripto al canal");
           const day=Math.floor((Date.now()+10800000)/86400000); return json(res,200,game.recompensaComunidad(id,name,{kind:"channel",itemId:channelId,day}));
+        }
+        if (r === "community/abrir-patrocinador") {
+          const sponsorId=String(body.sponsorId||"");
+          if (!/^[a-z0-9_-]{1,64}$/.test(sponsorId)) throw badReq("Patrocinador inválido");
+          const sponsor=db.prepare("SELECT url FROM community_sponsors WHERE id=? AND enabled=1").get(sponsorId);
+          if (!sponsor) throw badReq("Patrocinador no disponible");
+          const day=Math.floor((Date.now()+10800000)/86400000);
+          let duplicate=false;
+          try { game.recompensaComunidad(id,name,{kind:"sponsor",itemId:sponsorId,day}); }
+          catch(error) { if (/Ya reclamaste/.test(error.message)) duplicate=true; else throw error; }
+          return json(res,200,{ok:true,duplicate,reward:duplicate?0:25,currency:"harvest",url:sponsor.url});
         }
         const activity = req.method === "POST" && r !== "estado" ? activityLabel(r) : null;
         if (activity) {
@@ -3279,21 +3289,6 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         return json(res, 404, { error: "No existe" });
       }
 
-      if (req.method === "POST" && url.pathname === "/sponsors/participation") {
-        const body=await readBody(req),sponsorId=String(body.sponsorId||""),playerId=Number(body.playerId),eventId=String(body.eventId||""),timestamp=Number(body.timestamp),signature=String(req.headers["x-sponsor-signature"]||"");
-        if (!/^[a-z0-9_-]{1,64}$/.test(sponsorId)||!Number.isSafeInteger(playerId)||playerId<=0||!/^[A-Za-z0-9_-]{8,100}$/.test(eventId)||!Number.isSafeInteger(timestamp)||Math.abs(Date.now()-timestamp)>300000||!/^[a-f0-9]{64}$/i.test(signature)) return json(res,400,{error:"Datos de participación inválidos"});
-        const sponsor=db.prepare("SELECT secret_enc FROM community_sponsors WHERE id=? AND enabled=1").get(sponsorId); if (!sponsor) return json(res,404,{error:"Patrocinador no disponible"});
-        if (!CFG.communityCredentialKey) return json(res,503,{error:"Verificación no configurada"});
-        const key=crypto.createHash("sha256").update(CFG.communityCredentialKey).digest(); let secret;
-        try { const enc=JSON.parse(sponsor.secret_enc),decipher=crypto.createDecipheriv("aes-256-gcm",key,Buffer.from(enc.iv,"hex")); decipher.setAuthTag(Buffer.from(enc.tag,"hex")); secret=Buffer.concat([decipher.update(Buffer.from(enc.data,"hex")),decipher.final()]); } catch { return json(res,503,{error:"Credencial del patrocinador no disponible"}); }
-        const payload=[sponsorId,playerId,eventId,timestamp].join("\n"),expected=crypto.createHmac("sha256",secret).update(payload).digest(),supplied=Buffer.from(signature,"hex");
-        if (expected.length!==supplied.length||!crypto.timingSafeEqual(expected,supplied)) return json(res,401,{error:"Firma de patrocinador inválida"});
-        if (!db.prepare("SELECT 1 FROM players WHERE id=?").get(playerId)) return json(res,404,{error:"Jugador no encontrado"});
-        const day=Math.floor((Date.now()+10800000)/86400000);
-        try { game.recompensaComunidad(playerId,"",{kind:"sponsor",itemId:sponsorId,day,eventId}); return json(res,200,{ok:true,reward:50,currency:"harvest"}); }
-        catch(error) { if (/Ya reclamaste/.test(error.message)) return json(res,200,{ok:true,duplicate:true}); throw error; }
-      }
-
       // ---- Administración manual del MGR (solo con MGR_ADMIN_SECRET; nunca desde el juego) ----
       if (url.pathname.startsWith("/admin/")) {
         const a = Buffer.from(String(req.headers["x-mgr-admin-secret"] || "")), b = Buffer.from(CFG.mgrAdminSecret);
@@ -3306,12 +3301,12 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         }
         if (url.pathname === "/admin/community/sponsor" && req.method === "POST") {
           const body=await readBody(req),id=String(body.id||""),title=String(body.title||"").trim(),link=String(body.url||"");
-          let sponsorUrl; try { sponsorUrl=new URL(link); } catch {} if (!/^[a-z0-9_-]{1,64}$/.test(id)||!title||title.length>80||!sponsorUrl||!["t.me","telegram.me"].includes(sponsorUrl.hostname)||sponsorUrl.protocol!=="https:"||!sponsorUrl.pathname.startsWith("/")||sponsorUrl.username||sponsorUrl.password) throw badReq("Datos de patrocinador inválidos");
-          if (!CFG.communityCredentialKey) return json(res,503,{error:"No se puede cifrar la credencial en este entorno"});
-          const secret=crypto.randomBytes(32),iv=crypto.randomBytes(12),key=crypto.createHash("sha256").update(CFG.communityCredentialKey).digest(),cipher=crypto.createCipheriv("aes-256-gcm",key,iv),data=Buffer.concat([cipher.update(secret),cipher.final()]);
-          const enc=JSON.stringify({iv:iv.toString("hex"),tag:cipher.getAuthTag().toString("hex"),data:data.toString("hex")}),ts=Date.now();
-          db.prepare("INSERT INTO community_sponsors(id,title,url,secret_enc,enabled,created,updated) VALUES(?,?,?,?,1,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,url=excluded.url,secret_enc=excluded.secret_enc,enabled=1,updated=excluded.updated").run(id,title,link,enc,ts,ts);
-          return json(res,200,{ok:true,id,partnerSecret:secret.toString("hex"),signature:"HMAC-SHA256(secret, sponsorId + newline + playerId + newline + eventId + newline + timestamp)"});
+          let sponsorUrl; try { sponsorUrl=new URL(link); } catch {}
+          const validTelegramLink=!!sponsorUrl&&sponsorUrl.protocol==="https:"&&["t.me","telegram.me"].includes(sponsorUrl.hostname)&&!sponsorUrl.username&&!sponsorUrl.password&&sponsorUrl.pathname.startsWith("/")&&!sponsorUrl.pathname.includes("..")&&((sponsorUrl.searchParams.has("start")&&sponsorUrl.searchParams.get("start"))||(sponsorUrl.searchParams.has("startapp")&&sponsorUrl.searchParams.get("startapp"))||sponsorUrl.pathname.split("/").filter(Boolean).length>=2);
+          if (!/^[a-z0-9_-]{1,64}$/.test(id)||!title||title.length>80||!validTelegramLink) throw badReq("Usá un enlace válido de Mini App de Telegram (t.me con start, startapp o ruta de Mini App)");
+          const ts=Date.now();
+          db.prepare("INSERT INTO community_sponsors(id,title,url,secret_enc,enabled,created,updated) VALUES(?,?,?,'',1,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,url=excluded.url,secret_enc='',enabled=1,updated=excluded.updated").run(id,title,link,ts,ts);
+          return json(res,200,{ok:true,id});
         }
         if (url.pathname === "/admin/community/toggle" && req.method === "POST") {
           const body=await readBody(req),kind=String(body.kind||""),id=String(body.id||""),enabled=body.enabled===true?1:body.enabled===false?0:-1;

@@ -1,12 +1,10 @@
 import assert from "node:assert/strict";
-import crypto from "node:crypto";
 import { openDb, createGame, createServer, CFG } from "./server.js";
 
 const db = openDb(":memory:");
 const game = createGame(db);
-const old = { botToken: CFG.botToken, communityCredentialKey: CFG.communityCredentialKey, mgrAdminSecret: CFG.mgrAdminSecret, dev: CFG.dev, devAccessSecret: CFG.devAccessSecret };
+const old = { botToken: CFG.botToken, mgrAdminSecret: CFG.mgrAdminSecret, dev: CFG.dev, devAccessSecret: CFG.devAccessSecret };
 CFG.botToken = "community-test-bot-token";
-CFG.communityCredentialKey = "community-test-credential-encryption-key";
 CFG.mgrAdminSecret = "community-test-admin-secret";
 CFG.dev = true;
 CFG.devAccessSecret = "community-test-dev-secret-at-least-24";
@@ -44,28 +42,34 @@ try {
   assert.equal(claim.status, 400, "same channel cannot be claimed twice in one day");
   assert.equal(game.estado(501).seeds[0], beforeSeeds + 1, "duplicate channel claim does not add another seed");
 
-  const addSponsor = await fetch(base + "/admin/community/sponsor", { method: "POST", headers: adminHeaders, body: JSON.stringify({ id: "partner_app", title: "Partner App", url: "https://t.me/partner/app" }) });
+  const sponsorLink = "https://t.me/rubup?start=_tgr_v_PIL8g5YzY5";
+  const addSponsor = await fetch(base + "/admin/community/sponsor", { method: "POST", headers: adminHeaders, body: JSON.stringify({ id: "partner_app", title: "Partner App", url: sponsorLink }) });
   assert.equal(addSponsor.status, 200);
-  const sponsor = await addSponsor.json();
-  assert.match(sponsor.partnerSecret, /^[a-f0-9]{64}$/);
+  assert.deepEqual(await addSponsor.json(), { ok: true, id: "partner_app" });
+
+  status = await fetch(base + "/api/community/estado", { headers: playerHeaders });
+  const sponsorState = await status.json();
+  assert.equal(sponsorState.sponsors.length, 1);
+  assert.equal(sponsorState.sponsors[0].url, undefined, "sponsor URL is not exposed in player state");
+  assert.equal(sponsorState.sponsors[0].reward, "25 cosechas");
 
   const beforeHarvest = game.estado(501).harv;
-  const timestamp = Date.now(), eventId = "event-0000001", playerId = 501, sponsorId = "partner_app";
-  const payload = [sponsorId, playerId, eventId, timestamp].join("\n");
-  const signature = crypto.createHmac("sha256", Buffer.from(sponsor.partnerSecret, "hex")).update(payload).digest("hex");
-  const callbackHeaders = { "content-type": "application/json", "x-sponsor-signature": signature };
-  const callbackBody = JSON.stringify({ sponsorId, playerId, eventId, timestamp });
-  let callback = await fetch(base + "/sponsors/participation", { method: "POST", headers: callbackHeaders, body: callbackBody });
-  assert.equal(callback.status, 200);
-  assert.equal(game.estado(501).harv, beforeHarvest + 50, "verified partner participation gives 50 harvest");
+  let openSponsor = await fetch(base + "/api/community/abrir-patrocinador", { method: "POST", headers: playerHeaders, body: JSON.stringify({ sponsorId: "partner_app" }) });
+  assert.equal(openSponsor.status, 200);
+  let opened = await openSponsor.json();
+  assert.equal(opened.reward, 25);
+  assert.equal(opened.url, sponsorLink, "server returns the stored Telegram deep link only when opening");
+  assert.equal(game.estado(501).harv, beforeHarvest + 25, "opening sponsor app gives 25 harvest");
 
-  callback = await fetch(base + "/sponsors/participation", { method: "POST", headers: callbackHeaders, body: callbackBody });
-  assert.equal(callback.status, 200);
-  assert.equal((await callback.json()).duplicate, true, "replayed partner callback is idempotent");
-  assert.equal(game.estado(501).harv, beforeHarvest + 50, "replayed callback does not add harvest twice");
+  openSponsor = await fetch(base + "/api/community/abrir-patrocinador", { method: "POST", headers: playerHeaders, body: JSON.stringify({ sponsorId: "partner_app" }) });
+  assert.equal(openSponsor.status, 200);
+  opened = await openSponsor.json();
+  assert.equal(opened.duplicate, true);
+  assert.equal(opened.reward, 0);
+  assert.equal(game.estado(501).harv, beforeHarvest + 25, "reopening the same sponsor on the same day does not grant twice");
 
-  const invalid = await fetch(base + "/sponsors/participation", { method: "POST", headers: { ...callbackHeaders, "x-sponsor-signature": "0".repeat(64) }, body: JSON.stringify({ sponsorId, playerId, eventId: "event-0000002", timestamp }) });
-  assert.equal(invalid.status, 401, "invalid sponsor signature is rejected");
+  const invalidLink = await fetch(base + "/admin/community/sponsor", { method: "POST", headers: adminHeaders, body: JSON.stringify({ id: "bad_link", title: "Bad", url: "https://example.com" }) });
+  assert.equal(invalidLink.status, 400, "non-Telegram sponsor links are rejected");
 
   const addSecondChannel = await fetch(base + "/admin/community/channel", { method: "POST", headers: adminHeaders, body: JSON.stringify({ id: "canal_extra", title: "Canal extra", url: "https://t.me/mini_granja_extra", chatId: "@mini_granja_extra" }) });
   assert.equal(addSecondChannel.status, 200);

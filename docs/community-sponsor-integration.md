@@ -2,48 +2,23 @@
 
 ## Configuración
 
-Antes de registrar patrocinadores en Producción, configurar `COMMUNITY_CREDENTIAL_KEY` como secreto persistente e independiente en Railway. No usar `BOT_TOKEN` como clave de respaldo. No rotar esta clave mientras existan credenciales cifradas; si se rota, primero hay que volver a emitir las credenciales de los patrocinadores.
+No se requieren claves privadas, secretos, credenciales ni callbacks del patrocinador. En la consola administrativa se registra un identificador, un nombre visible y el enlace profundo de Telegram entregado por el proveedor (por ejemplo, `https://t.me/bot?start=payload`).
 
-El bot debe ser administrador de cada canal para consultar `getChatMember`.
+El enlace se almacena en el servidor. No se incluye en el estado público de Comunidad ni se muestra en la tarjeta del jugador. La acción «Abrir Mini App» solicita al servidor el premio y el destino correspondiente.
 
 ## Recompensas
 
-- Canales: 1 semilla de zanahoria por jugador, canal y día, después de verificar que la cuenta de Telegram pertenece al canal.
-- Patrocinadores: 50 cosechas por jugador, patrocinador y día, únicamente después de recibir un callback firmado.
-- Las semillas de los canales se guardan con procedencia excluida de conversiones MGR. Las recompensas de Comunidad no acreditan ni modifican saldos, conversiones, retiros o ledger MGR.
+- Canales oficiales: 1 semilla de zanahoria por jugador, canal y día, después de verificar la pertenencia mediante Telegram `getChatMember`.
+- Mini Apps patrocinadoras: 25 cosechas por jugador, patrocinador y día, acreditadas al pulsar «Abrir Mini App».
+- La acreditación confirma el clic en el botón, no el uso posterior ni una suscripción dentro de la Mini App externa.
+- Las semillas gratuitas de los canales mantienen procedencia excluida de conversiones MGR. No se modifican contratos, wallets, retiros, ledger ni saldos MGR.
 
-## Callback del patrocinador
+## Enlace privado de Telegram
 
-Endpoint: `POST /sponsors/participation`
+Se aceptan enlaces HTTPS de `t.me` o `telegram.me` con parámetro `start`, parámetro `startapp` o ruta de Mini App. Se conserva el enlace completo, incluido su payload, y se devuelve únicamente al jugador autenticado cuando pulsa el botón. El enlace no se renderiza como texto ni se incorpora al HTML de la tarjeta.
 
-Headers: `Content-Type: application/json` y `X-Sponsor-Signature: <HMAC-SHA256 hexadecimal>`.
+El reclamo es idempotente por jugador, patrocinador y día. Si el jugador vuelve a pulsar el mismo botón durante ese día, puede abrir la Mini App nuevamente, pero no recibe otras 25 cosechas.
 
-Body:
-```json
-{
-  "sponsorId": "partner_app",
-  "playerId": 123456789,
-  "eventId": "UUID-unico-del-evento",
-  "timestamp": 1800000000000
-}
-```
+## Seguridad
 
-El backend patrocinador debe validar `initData` de Telegram y usar el ID real del usuario verificado. Nunca confiar en un ID enviado sin validar desde el navegador.
-
-La firma es HMAC-SHA256 con el secreto binario (decodificado desde hexadecimal) sobre la cadena UTF-8 exacta:
-```text
-sponsorId + "\n" + playerId + "\n" + eventId + "\n" + timestamp
-```
-
-El timestamp es Unix epoch en milisegundos y debe estar dentro de una ventana de cinco minutos. Cada participación usa un `eventId` único. Repetir una llamada no vuelve a acreditar el premio.
-
-El secreto del patrocinador se muestra una sola vez en la consola administrativa y debe entregarse únicamente a su backend, nunca al navegador, URLs, analítica ni logs.
-
-## Respuestas
-
-- Primera participación válida: `200 { "ok": true, "reward": 50, "currency": "harvest" }`.
-- Reclamo duplicado: `200 { "ok": true, "duplicate": true }`.
-- Firma incorrecta: `401`.
-- Patrocinador no disponible: `404`.
-- Datos o timestamp inválidos: `400`.
-- Clave o credencial no disponible: `503`.
+El backend obtiene el jugador desde la sesión Telegram validada; ignora cualquier ID de jugador enviado por el cliente. La ruta de premio exige autenticación de jugador y consulta el enlace desde la base de datos. No existe callback público de patrocinador ni se aceptan credenciales privadas.
