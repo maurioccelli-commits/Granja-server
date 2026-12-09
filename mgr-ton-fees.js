@@ -22,7 +22,8 @@ export function ensureMgrTonFeeSchema(db) {
     CREATE TABLE IF NOT EXISTS mgr_ton_fee_requests (
       withdrawal_id TEXT PRIMARY KEY, player_id INTEGER NOT NULL, network TEXT NOT NULL CHECK(network='testnet'),
       treasury_address TEXT NOT NULL, payment_ref TEXT NOT NULL UNIQUE,
-      estimated_nano_ton TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'awaiting_payment'
+      estimated_nano_ton TEXT NOT NULL, estimated_total_nano_ton TEXT NOT NULL DEFAULT '0',
+      credit_used_nano_ton TEXT NOT NULL DEFAULT '0', status TEXT NOT NULL DEFAULT 'awaiting_payment'
         CHECK(status IN ('awaiting_payment','paid','cancelled')),
       created INTEGER NOT NULL, expires INTEGER NOT NULL
     );
@@ -40,9 +41,13 @@ export function ensureMgrTonFeeSchema(db) {
     CREATE INDEX IF NOT EXISTS mgr_ton_fee_credit_player
       ON mgr_ton_fee_credit_ledger(player_id, created);
   `);
+  try { db.exec("ALTER TABLE mgr_ton_fee_requests ADD COLUMN estimated_total_nano_ton TEXT NOT NULL DEFAULT '0'"); } catch {}
+  try { db.exec("ALTER TABLE mgr_ton_fee_requests ADD COLUMN credit_used_nano_ton TEXT NOT NULL DEFAULT '0'"); } catch {}
 }
-export function createMgrTonFeeRequest(db, { withdrawalId, playerId, treasuryAddress, paymentRef, estimatedNanoTon, created, expires }) {
+export function createMgrTonFeeRequest(db, { withdrawalId, playerId, treasuryAddress, paymentRef, estimatedNanoTon, totalEstimatedNanoTon = estimatedNanoTon, creditUsedNanoTon = 0n, created, expires }) {
   const estimate = amount(estimatedNanoTon, { positive: true });
+  const totalEstimate = amount(totalEstimatedNanoTon, { positive: true });
+  const creditUsed = amount(creditUsedNanoTon);
   text(withdrawalId, "ID de retiro"); text(treasuryAddress, "Dirección de tesorería");
   text(paymentRef, "Referencia de pago", 100);
   const withdrawal = db.prepare("SELECT player_id,status FROM mgr_withdrawals WHERE id=?").get(withdrawalId);
@@ -51,10 +56,10 @@ export function createMgrTonFeeRequest(db, { withdrawalId, playerId, treasuryAdd
   }
   if (!Number.isSafeInteger(playerId) || playerId <= 0 || !Number.isSafeInteger(created) ||
       !Number.isSafeInteger(expires) || expires <= created) throw new TypeError("Solicitud de comisión inválida");
-  db.prepare(`INSERT INTO mgr_ton_fee_requests(withdrawal_id,player_id,network,treasury_address,payment_ref,estimated_nano_ton,status,created,expires)
-    VALUES(?,?,'testnet',?,?,?,'awaiting_payment',?,?)`)
-    .run(withdrawalId, playerId, treasuryAddress, paymentRef, estimate.toString(), created, expires);
-  return { withdrawalId, paymentRef, estimatedNanoTon: estimate.toString(), expires };
+  db.prepare(`INSERT INTO mgr_ton_fee_requests(withdrawal_id,player_id,network,treasury_address,payment_ref,estimated_nano_ton,estimated_total_nano_ton,credit_used_nano_ton,status,created,expires)
+    VALUES(?,?,'testnet',?,?,?,?,?,'awaiting_payment',?,?)`)
+    .run(withdrawalId, playerId, treasuryAddress, paymentRef, estimate.toString(), totalEstimate.toString(), creditUsed.toString(), created, expires);
+  return { withdrawalId, paymentRef, estimatedNanoTon: estimate.toString(), totalEstimatedNanoTon: totalEstimate.toString(), creditUsedNanoTon: creditUsed.toString(), expires };
 }
 export function getMgrTonFeeCredit(db, playerId) {
   const rows = db.prepare("SELECT delta_nano_ton FROM mgr_ton_fee_credit_ledger WHERE player_id=?").all(playerId);
@@ -62,15 +67,15 @@ export function getMgrTonFeeCredit(db, playerId) {
   if (balance < 0n) throw new Error("El libro de crédito TON presenta saldo negativo");
   return balance;
 }
-export function applyMgrTonFeeCredit(db, { playerId, withdrawalId, requiredNanoTon, created }) {
+export function applyMgrTonFeeCredit(db, { playerId, withdrawalId, requiredNanoTon, created, manageTransaction = true }) {
   const required = amount(requiredNanoTon);
   if (!Number.isSafeInteger(playerId) || playerId <= 0) throw new TypeError("Jugador inválido");
   const withdrawal = db.prepare("SELECT player_id,status FROM mgr_withdrawals WHERE id=?").get(text(withdrawalId, "ID de retiro"));
-  if (!withdrawal || withdrawal.player_id !== playerId || withdrawal.status !== "pending") {
+  if (!withdrawal || withdrawal.player_id !== playerId || !["pending", "awaiting_fee"].includes(withdrawal.status)) {
     throw new Error("El retiro MGR asociado no existe, no pertenece al jugador o no está pendiente");
   }
   if (!Number.isSafeInteger(created)) throw new TypeError("Fecha de consumo inválida");
-  db.exec("BEGIN IMMEDIATE");
+  if (manageTransaction) db.exec("BEGIN IMMEDIATE");
   try {
     // Recalcular bajo bloqueo para que dos retiros simultáneos no gasten el mismo crédito.
     const lockedCredit = getMgrTonFeeCredit(db, playerId);
@@ -78,9 +83,9 @@ export function applyMgrTonFeeCredit(db, { playerId, withdrawalId, requiredNanoT
     // Registrar incluso el uso cero: una solicitud no puede volver a consumir crédito futuro.
     db.prepare(`INSERT INTO mgr_ton_fee_credit_ledger(player_id,delta_nano_ton,kind,reference,created)
       VALUES(?,?,'credit_used',?,?)`).run(playerId, (-lockedUsed).toString(), "use:" + text(withdrawalId, "ID de retiro"), created);
-    db.exec("COMMIT");
+    if (manageTransaction) db.exec("COMMIT");
     return { creditUsedNanoTon: lockedUsed.toString(), remainingNanoTon: (required - lockedUsed).toString(), creditBalanceNanoTon: (lockedCredit - lockedUsed).toString() };
-  } catch (error) { db.exec("ROLLBACK"); throw error; }
+  } catch (error) { if (manageTransaction) db.exec("ROLLBACK"); throw error; }
 }
 // verification must be the structured result of a trusted TON Testnet transaction lookup.
 export function confirmMgrTonFeeDeposit(db, { withdrawalId, verification, verifiedAt, manageTransaction = true }) {
