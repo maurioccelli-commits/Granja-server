@@ -26,7 +26,7 @@ import {
 } from "./mgr-accounting.js";
 import { ensureMgrReserveSchema, debitMgrReserveNano, auditMgrReserves } from "./mgr-reserve-accounting.js";
 import { parseMgrUnits, formatMgrUnits } from "./mgr-amounts.js";
-import { ensureMgrTonFeeSchema, createMgrTonFeeRequest, confirmMgrTonFeeDeposit, getMgrTonFeeCredit, applyMgrTonFeeCredit } from "./mgr-ton-fees.js";
+import { ensureMgrTonFeeSchema, createMgrTonFeeRequest, confirmMgrTonFeeDeposit, getMgrTonFeeCredit } from "./mgr-ton-fees.js";
 import { verifyMgrTonFeeDepositOnTestnet } from "./mgr-ton-fee-deposit-verifier.js";
 import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEligibleSeedProvenance, assertSeedProvenance } from "./seed-provenance.js";
 
@@ -2672,12 +2672,13 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             if (balance - held < units) throw badReq("Saldo MGR insuficiente o ya reservado en otra solicitud");
             db.prepare("INSERT INTO mgr_withdrawals(id,player_id,amount,amount_nano,wallet_address,status,created,updated) VALUES(?,?,0,?,?,'awaiting_fee',?,?)")
               .run(requestId, id, units, wallet.address, created, created);
-            const feeCredit = applyMgrTonFeeCredit(db, {
-              playerId: id, withdrawalId: requestId,
-              requiredNanoTon: BigInt(CFG.mgrWithdrawalTonFeeNano), created, manageTransaction: false,
-            });
-            const amountDue = BigInt(feeCredit.remainingNanoTon);
+            const totalEstimate = BigInt(CFG.mgrWithdrawalTonFeeNano);
+            const creditBalance = getMgrTonFeeCredit(db, id);
+            const creditUsed = creditBalance < totalEstimate ? creditBalance : totalEstimate;
+            const amountDue = totalEstimate - creditUsed;
             if (amountDue === 0n) {
+              if (creditUsed > 0n) db.prepare("INSERT INTO mgr_ton_fee_credit_ledger(player_id,delta_nano_ton,kind,reference,created) VALUES(?,?,'credit_used',?,?)")
+                .run(id, (-creditUsed).toString(), "use:" + requestId, created);
               adjustPlayerMgrNano(db, id, -units);
               const changed = db.prepare("UPDATE mgr_withdrawals SET status='pending',updated=? WHERE id=? AND status='awaiting_fee'").run(created, requestId).changes;
               if (changed !== 1) throw badReq("No se pudo finalizar el retiro cubierto por crédito TON");
@@ -2685,13 +2686,13 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
               db.exec("COMMIT");
               return json(res, 200, {
                 ...(await mgrSummaryWithOnchain(db, id, getOnchainBalance)),
-                feeCoveredByCredit: true, feeCreditUsedNanoTon: feeCredit.creditUsedNanoTon,
+                feeCoveredByCredit: true, feeCreditUsedNanoTon: creditUsed.toString(),
               });
             }
             const fee = createMgrTonFeeRequest(db, {
               withdrawalId: requestId, playerId: id, treasuryAddress, paymentRef,
-              estimatedNanoTon: amountDue, totalEstimatedNanoTon: BigInt(CFG.mgrWithdrawalTonFeeNano),
-              creditUsedNanoTon: BigInt(feeCredit.creditUsedNanoTon), created, expires,
+              estimatedNanoTon: amountDue, totalEstimatedNanoTon: totalEstimate,
+              creditUsedNanoTon: creditUsed, created, expires,
             });
             db.exec("COMMIT");
             return json(res, 200, {
@@ -2733,6 +2734,9 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             const balance = getPlayerMgrNano(db, id);
             if (balance === null || balance < BigInt(withdrawal.amount_nano)) throw badReq("El saldo MGR disponible ya no cubre este retiro; no se confirmó el depósito ni se modificó el saldo");
             const confirmed = confirmMgrTonFeeDeposit(db, { withdrawalId, verification, verifiedAt: Date.now(), manageTransaction: false });
+            const creditUsed = BigInt(request.credit_used_nano_ton || "0");
+            if (creditUsed > 0n) db.prepare("INSERT INTO mgr_ton_fee_credit_ledger(player_id,delta_nano_ton,kind,reference,created) VALUES(?,?,'credit_used',?,?)")
+              .run(id, (-creditUsed).toString(), "use:" + withdrawalId, Date.now());
             adjustPlayerMgrNano(db, id, -BigInt(withdrawal.amount_nano));
             const updated = Date.now();
             const changed = db.prepare("UPDATE mgr_withdrawals SET status='pending',updated=? WHERE id=? AND status='awaiting_fee'").run(updated, withdrawalId).changes;
