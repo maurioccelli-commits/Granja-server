@@ -121,6 +121,7 @@ export async function verifyMgrTonFeeDepositOnTestnet({
         continue;
       }
       const value = inbound.value;
+      if (typeof value === "number" && !Number.isSafeInteger(value)) continue;
       if (typeof value !== "string" && typeof value !== "number") continue;
       if (!/^\d+$/.test(String(value))) continue;
       const paid = BigInt(String(value));
