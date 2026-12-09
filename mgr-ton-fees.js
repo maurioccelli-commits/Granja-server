@@ -46,7 +46,7 @@ export function createMgrTonFeeRequest(db, { withdrawalId, playerId, treasuryAdd
   text(withdrawalId, "ID de retiro"); text(treasuryAddress, "Dirección de tesorería");
   text(paymentRef, "Referencia de pago", 100);
   const withdrawal = db.prepare("SELECT player_id,status FROM mgr_withdrawals WHERE id=?").get(withdrawalId);
-  if (!withdrawal || withdrawal.player_id !== playerId || withdrawal.status !== "pending") {
+  if (!withdrawal || withdrawal.player_id !== playerId || withdrawal.status !== "awaiting_fee") {
     throw new Error("El retiro MGR asociado no existe, no pertenece al jugador o no está pendiente");
   }
   if (!Number.isSafeInteger(playerId) || playerId <= 0 || !Number.isSafeInteger(created) ||
@@ -80,10 +80,10 @@ export function applyMgrTonFeeCredit(db, { playerId, withdrawalId, requiredNanoT
       VALUES(?,?,'credit_used',?,?)`).run(playerId, (-lockedUsed).toString(), "use:" + text(withdrawalId, "ID de retiro"), created);
     db.exec("COMMIT");
     return { creditUsedNanoTon: lockedUsed.toString(), remainingNanoTon: (required - lockedUsed).toString(), creditBalanceNanoTon: (lockedCredit - lockedUsed).toString() };
-  } catch (error) { db.exec("ROLLBACK"); throw error; }
+  } catch (error) { if (manageTransaction) db.exec("ROLLBACK"); throw error; }
 }
 // verification must be the structured result of a trusted TON Testnet transaction lookup.
-export function confirmMgrTonFeeDeposit(db, { withdrawalId, verification, verifiedAt }) {
+export function confirmMgrTonFeeDeposit(db, { withdrawalId, verification, verifiedAt, manageTransaction = true }) {
   // Every transaction field is taken from the trusted server-side verifier result, never from request body.
   if (!verification || verification.ok !== true || verification.network !== "testnet" || verification.confirmed !== true) {
     throw new Error("El depósito no tiene una verificación confirmada de TON Testnet");
@@ -106,7 +106,7 @@ export function confirmMgrTonFeeDeposit(db, { withdrawalId, verification, verifi
   if (recipient !== request.treasury_address || memo !== request.payment_ref) throw new Error("Destinatario o referencia de depósito incorrectos");
   const required = BigInt(request.estimated_nano_ton);
   if (paid < required) throw new Error("El depósito no cubre el costo estimado de red");
-  db.exec("BEGIN IMMEDIATE");
+  if (manageTransaction) db.exec("BEGIN IMMEDIATE");
   try {
     const changed = db.prepare("UPDATE mgr_ton_fee_requests SET status='paid' WHERE withdrawal_id=? AND status='awaiting_payment'").run(withdrawalId).changes;
     if (changed !== 1) throw new Error("La comisión ya fue procesada");
@@ -115,7 +115,7 @@ export function confirmMgrTonFeeDeposit(db, { withdrawalId, verification, verifi
     const excess = paid - required;
     if (excess > 0n) db.prepare(`INSERT INTO mgr_ton_fee_credit_ledger(player_id,delta_nano_ton,kind,reference,tx_hash,created)
       VALUES(?,?,'credit_excess',?,?,?)`).run(request.player_id, excess.toString(), "excess:" + withdrawalId, tx, verifiedAt);
-    db.exec("COMMIT");
+    if (manageTransaction) db.exec("COMMIT");
     return { ok: true, withdrawalId, paidNanoTon: paid.toString(), networkCostBudgetNanoTon: required.toString(),
       creditAddedNanoTon: excess.toString(), creditBalanceNanoTon: getMgrTonFeeCredit(db, request.player_id).toString() };
   } catch (error) { db.exec("ROLLBACK"); throw error; }
