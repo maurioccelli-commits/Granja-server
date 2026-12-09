@@ -52,7 +52,7 @@ try {
   db.prepare("INSERT INTO mgr_ton_fee_credit_ledger(player_id,delta_nano_ton,kind,reference,created) VALUES(7,'-5000000','credit_used','use:wd-4',6001)").run();
   const creditOnlyRefund=refundMgrTonFeeOnRejectedWithdrawal(db,{withdrawalId:"wd-4",playerId:7,created:6002});
   assert.equal(creditOnlyRefund.refundedNanoTon,"5000000","el crédito reservado también se restaura si se rechaza el retiro");
-  assert.equal(getMgrTonFeeCredit(db,7),105000000n,"el crédito devuelto por rechazo debe volver al saldo acumulado");
+  assert.equal(getMgrTonFeeCredit(db,7),100000000n,"el crédito consumido se restaura sin crear saldo adicional");
   assert.throws(() => refundMgrTonFeeOnRejectedWithdrawal(db,{withdrawalId:"wd-4",playerId:7,created:6003}));
 
   const paidHash = "e".repeat(64);
@@ -68,7 +68,7 @@ try {
   });
   assert.equal(settled.actualFeeNanoTon,"60000000");
   assert.equal(settled.creditReturnedNanoTon,"40000000");
-  assert.equal(getMgrTonFeeCredit(db,7),145000000n);
+  assert.equal(getMgrTonFeeCredit(db,7),140000000n);
   assert.throws(() => settleMgrTonFeeForPaidWithdrawal(db,{
     withdrawalId:"wd-5",playerId:7,txHash:paidHash,actualFeeNanoTon:60000000n,
     feeBreakdownNanoTon:{treasuryOwner:"10000000",treasuryJettonWallet:"20000000",recipientJettonWallet:"30000000"},
