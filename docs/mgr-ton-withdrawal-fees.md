@@ -25,7 +25,7 @@ El verificador busca y relaciona las tres transacciones de cuenta del recorrido:
 2. Jetton Wallet de Tesorería.
 3. Jetton Wallet receptora.
 
-Para cada una obtiene `total_fees` de TON Center Testnet y suma los tres valores una sola vez. Si falta una transacción o su campo de comisión, el resultado queda incompleto y no se inventa un costo ni se cierra la conciliación.
+Para cada una obtiene la comisión total de TON Center Testnet y suma los tres valores una sola vez. La API v2 `getTransactions` devuelve esa comisión en `fee`; la API v3 `transactions` la devuelve en `total_fees`. El verificador acepta ambos nombres sin sumar componentes por separado. Si falta una transacción o su campo de comisión, el resultado queda incompleto y no se inventa un costo ni se cierra la conciliación.
 
 Los campos `forward_fee` de los mensajes y el TON adjunto al mensaje Jetton (`0.05` en la muestra recibida) no se agregan por separado al total de `total_fees`: son datos de mensaje y hacerlo podría duplicar cargos.
 
