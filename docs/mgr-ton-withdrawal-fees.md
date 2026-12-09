@@ -19,12 +19,12 @@ Este módulo introduce únicamente el libro contable local de comisiones. No fir
 
 ## Integración pendiente antes de habilitar
 1. Conectar creación de la solicitud de comisión al retiro MGR pendiente sin descontar dos veces el saldo.
-2. Implementar un lector de transacciones entrantes TON Testnet que valide confirmación, importe, destinatario, memo/referencia y hash desde el proveedor RPC.
+2. Lector de depósitos entrantes TON Testnet implementado en `mgr-ton-fee-deposit-verifier.js`: busca en el historial de Tesorería y valida transacción, destinatario, comentario exacto, importe y fases exitosas. Aún falta conectarlo al flujo de solicitudes y a la conciliación.
 3. Hacer la conciliación idempotente y reintentar errores temporales del proveedor sin marcar depósitos como pagados.
 4. Mostrar estimación, referencia, dirección, estado y crédito en Mini App y panel admin.
 5. Ejecutar pruebas end-to-end en Testnet y auditoría antes de cualquier promoción.
 
-La evidencia exigida por el módulo tiene esta forma mínima: `{ ok:true, network:"testnet", confirmed:true, txHash:"<64 hex>" }`. El llamador no debe construirla a partir de datos del cliente; debe proceder de la respuesta verificada del proveedor. En esta etapa no se conecta un endpoint público para confirmar depósitos.
+El lector devuelve evidencia estructurada únicamente después de consultar TON Center Testnet. El servidor debe invocarlo usando la referencia, importe, dirección y vencimiento guardados en SQLite; nunca debe aceptar una evidencia construida por el navegador. En esta etapa no se conecta un endpoint público para confirmar depósitos.
 
 ## Seguridad / alcance
 - El esquema se crea de forma aditiva al abrir SQLite.
