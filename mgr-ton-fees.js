@@ -147,6 +147,15 @@ export function settleMgrTonFeeForPaidWithdrawal(db, {
   const creditUse = db.prepare("SELECT delta_nano_ton FROM mgr_ton_fee_credit_ledger WHERE reference=? AND player_id=?").get("use:" + withdrawalId, playerId);
   if (!feeRequest && !creditUse) return { ok: true, applicable: false };
   if (feeRequest && feeRequest.status !== "paid") throw new Error("El depósito TON de este retiro no está confirmado");
+  if (feeRequest && !db.prepare("SELECT 1 FROM mgr_ton_fee_deposits WHERE withdrawal_id=?").get(withdrawalId)) {
+    throw new Error("La comisión figura pagada pero no existe el depósito verificado");
+  }
+  if (feeRequest) {
+    const creditUsed = BigInt(feeRequest.credit_used_nano_ton || "0");
+    if (creditUsed > 0n && (!creditUse || BigInt(creditUse.delta_nano_ton) !== -creditUsed)) {
+      throw new Error("El crédito TON reservado no coincide con el registro de la solicitud");
+    }
+  }
   let budget;
   if (feeRequest) budget = BigInt(feeRequest.estimated_total_nano_ton);
   else {
