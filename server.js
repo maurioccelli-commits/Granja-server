@@ -26,7 +26,7 @@ import {
 } from "./mgr-accounting.js";
 import { ensureMgrReserveSchema, debitMgrReserveNano, auditMgrReserves } from "./mgr-reserve-accounting.js";
 import { parseMgrUnits, formatMgrUnits } from "./mgr-amounts.js";
-import { ensureMgrTonFeeSchema, createMgrTonFeeRequest, confirmMgrTonFeeDeposit, getMgrTonFeeCredit, refundMgrTonFeeOnRejectedWithdrawal } from "./mgr-ton-fees.js";
+import { ensureMgrTonFeeSchema, createMgrTonFeeRequest, confirmMgrTonFeeDeposit, getMgrTonFeeCredit, refundMgrTonFeeOnRejectedWithdrawal, settleMgrTonFeeForPaidWithdrawal } from "./mgr-ton-fees.js";
 import { verifyMgrTonFeeDepositOnTestnet } from "./mgr-ton-fee-deposit-verifier.js";
 import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEligibleSeedProvenance, assertSeedProvenance } from "./seed-provenance.js";
 
@@ -3614,6 +3614,8 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             if (reused) return json(res, 409, { error: "Este hash ya fue utilizado para otro retiro." });
           }
           // Un retiro solo puede marcarse pagado si la transferencia exacta fue observada en TON Testnet.
+          let verifiedWithdrawal = null;
+          let feeFlowWithdrawal = false;
           if (body.status === "paid") {
             const nanoSchema = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
             const pending = nanoSchema
@@ -3629,6 +3631,38 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
                 error: "La transferencia no pudo verificarse en TON Testnet. El retiro sigue pendiente.",
                 verification
               });
+              verifiedWithdrawal = verification;
+              const nanoFeeSchema = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
+              if (nanoFeeSchema) {
+                const feeRequestExists = db.prepare("SELECT 1 FROM mgr_ton_fee_requests WHERE withdrawal_id=?").get(rid);
+                const creditReservationExists = db.prepare("SELECT 1 FROM mgr_ton_fee_credit_ledger WHERE reference=?").get("use:" + rid);
+                feeFlowWithdrawal = Boolean(feeRequestExists || creditReservationExists);
+              }
+              if (feeFlowWithdrawal && (
+                verification.feeReconciliationStatus !== "complete" ||
+                typeof verification.networkFeeNanoTon !== "string" ||
+                !/^\d+$/.test(verification.networkFeeNanoTon) ||
+                !verification.feeBreakdownNanoTon
+              )) {
+                return json(res, 503, {
+                  error: "La transferencia MGR fue observada, pero TON Center no entregó todas las comisiones de la operación. No se cerró el retiro ni se otorgó crédito estimado.",
+                  feeReconciliationStatus: verification.feeReconciliationStatus || "missing",
+                });
+              }
+              if (feeFlowWithdrawal) {
+                const feeRequest = db.prepare("SELECT estimated_total_nano_ton FROM mgr_ton_fee_requests WHERE withdrawal_id=?").get(rid);
+                const creditUse = db.prepare("SELECT delta_nano_ton FROM mgr_ton_fee_credit_ledger WHERE reference=?").get("use:" + rid);
+                const paidBudget = feeRequest
+                  ? BigInt(feeRequest.estimated_total_nano_ton)
+                  : creditUse ? -BigInt(creditUse.delta_nano_ton) : 0n;
+                if (BigInt(verification.networkFeeNanoTon) > paidBudget) {
+                  return json(res, 409, {
+                    error: "El costo real de red supera el TON aportado. El retiro no se cerró y no se cargó la diferencia a Tesorería.",
+                    actualFeeNanoTon: verification.networkFeeNanoTon,
+                    paidBudgetNanoTon: paidBudget.toString(),
+                  });
+                }
+              }
             } catch (error) {
               console.warn("[MGR Testnet] No se pudo verificar antes del cierre:", error?.message || error);
               return json(res, 503, { error: "No se pudo consultar TON Testnet. El retiro sigue pendiente." });
@@ -3669,11 +3703,20 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
               db.exec("ROLLBACK");
               return json(res, 404, { error: "Solicitud pendiente no encontrada" });
             }
+            let feeSettlement = null;
             if (body.status === "paid") {
               const ledgerChanged = db.prepare("UPDATE mgr_ledger SET kind='withdrawal_paid',tx_hash=? WHERE reference=? AND kind='withdrawal_request'").run(normalizedTxHash, rid).changes;
               if (ledgerChanged !== 1) {
                 db.exec("ROLLBACK");
                 return json(res, 409, { error: "El asiento contable del retiro no existe o no es único; no se cerró la solicitud." });
+              }
+              if (feeFlowWithdrawal) {
+                feeSettlement = settleMgrTonFeeForPaidWithdrawal(db, {
+                  withdrawalId: rid, playerId: row.player_id, txHash: normalizedTxHash,
+                  actualFeeNanoTon: BigInt(verifiedWithdrawal.networkFeeNanoTon),
+                  feeBreakdownNanoTon: verifiedWithdrawal.feeBreakdownNanoTon,
+                  settledAt: updated, manageTransaction: false,
+                });
               }
             } else {
               if (nanoSchema) {
