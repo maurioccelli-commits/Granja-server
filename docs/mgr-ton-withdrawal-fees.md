@@ -83,4 +83,4 @@ Variables:
 5. Probar de punta a punta en Testnet: depósito inicial, retiro Jetton, conciliación, ajuste adicional, crédito sobrante y rechazo previo al envío.
 6. Auditar la base y confirmar que no hubo cambios inesperados.
 
-La nueva PR #155 está en borrador y todavía no tiene un resultado de CI visible; no se debe considerar validada hasta que las pruebas se ejecuten y aprueben. No está fusionada ni desplegada. No se modificó Producción. MGR y los retiros continúan deshabilitados.
+La PR #155 está en borrador y su CI aprobó el commit de código `5b5e1ad287b0530103909f536b65a5fecb8b58f7` (pruebas, sintaxis, compilación y sandbox). Esto valida las pruebas automatizadas, no la comparación en vivo de los cinco hashes reales. La PR no está fusionada ni desplegada. No se modificó Producción. MGR y los retiros continúan deshabilitados.
