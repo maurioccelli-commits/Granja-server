@@ -184,11 +184,13 @@ export async function verifyMGRMainnetWithdrawal({
   recipientOwner,
   amount,
   fetchImpl = globalThis.fetch,
+  apiKey = process.env.TONCENTER_MAINNET_API_KEY || "",
   clientFactory = () => new TonClient({
     endpoint: MAINNET_API + "/jsonRPC",
-    ...(process.env.TONCENTER_MAINNET_API_KEY ? { apiKey: process.env.TONCENTER_MAINNET_API_KEY } : {}),
+    ...(apiKey ? { apiKey } : {}),
   }),
 } = {}) {
+  if (!String(apiKey || "").trim()) return { ok: false, status: "mainnet_api_key_missing" };
   const expectedHash = normalizeHash(txHash);
   if (!expectedHash) return { ok: false, status: "invalid_hash" };
   let expectedUnits;
@@ -216,7 +218,7 @@ export async function verifyMGRMainnetWithdrawal({
 
   // Gram Wallet suele mostrar el hash de la transacción de la wallet propietaria.
   // Primero localizamos esa operación y su mensaje hacia la Jetton wallet de tesorería.
-  const apiOptions = { fetchImpl, apiKey: process.env.TONCENTER_MAINNET_API_KEY };
+  const apiOptions = { fetchImpl, apiKey };
   const ownerSearch = await findTransaction(
     treasuryOwner.toRawString(),
     (tx) => transactionMatchesHash(tx, expectedHash),
