@@ -86,6 +86,7 @@ const clientFactory = () => ({
   runMethod: async () => ({ stack: { readAddress: () => Address.parse(recipientJettonWallet) } }),
 });
 
+const originalOwnerTx = structuredClone(ownerTx);
 const originalTreasuryTx = structuredClone(treasuryTx);
 const originalRecipientTx = structuredClone(recipientTx);
 
@@ -108,6 +109,27 @@ assert.deepEqual(valid.feeBreakdownNanoTon, {
   treasuryJettonWallet: "2000000",
   recipientJettonWallet: "3000000",
 });
+
+// TON Center v2 getTransactions returns the total transaction fee as "fee",
+// while v3 returns "total_fees". Both must reconcile to the same nanoTON values.
+ownerTx = structuredClone(originalOwnerTx);
+treasuryTx = structuredClone(originalTreasuryTx);
+recipientTx = structuredClone(originalRecipientTx);
+for (const tx of [ownerTx, treasuryTx, recipientTx]) delete tx.total_fees;
+ownerTx.fee = "1000000";
+treasuryTx.fee = "2000000";
+recipientTx.fee = "3000000";
+const v2FeeResult = await verifyMGRTestnetWithdrawal(args);
+assert.equal(v2FeeResult.feeReconciliationStatus, "complete");
+assert.equal(v2FeeResult.networkFeeNanoTon, "6000000");
+assert.deepEqual(v2FeeResult.feeBreakdownNanoTon, {
+  treasuryOwner: "1000000",
+  treasuryJettonWallet: "2000000",
+  recipientJettonWallet: "3000000",
+});
+ownerTx = structuredClone(originalOwnerTx);
+treasuryTx = structuredClone(originalTreasuryTx);
+recipientTx = structuredClone(originalRecipientTx);
 // Si falta una tarifa de cualquiera de las operaciones, la transferencia sigue
 // verificable pero el costo queda explícitamente incompleto: nunca se estima.
 const withoutFee = structuredClone(originalRecipientTx);
