@@ -3551,20 +3551,37 @@ export function createServer(db = openDb(), game = createGame(db)) {
           if (CFG.tonNetwork !== "mainnet" || CFG.mgrTransactionsEnabled || MGR.activo) {
             return json(res, 423, { error: "La verificación aislada exige MGR completamente bloqueado en Mainnet." });
           }
-          const verification = await verifyMGRMainnetWithdrawal({
-            txHash: "acc662e5c8ba21725c4aa7e31b689c37c6c9fbc2413fec79846f63773f019593",
-            recipientOwner: "0:084aecb149953cb135a8cb546373d0ad8226a68afc6650bd530aeec7ca3dca925",
-            amount: "170000000",
-          });
-          return json(res, verification.ok ? 200 : 502, {
-            readOnly: true,
-            operation: "liquidity_transfer_verification",
-            ...verification,
-            balancesChanged: false,
-            ledgerChanged: false,
-            withdrawalStatusChanged: false,
-            transactionsEnabled: false,
-          });
+          try {
+            const verification = await verifyMGRMainnetWithdrawal({
+              txHash: "acc662e5c8ba21725c4aa7e31b689c37c6c9fbc2413fec79846f63773f019593",
+              recipientOwner: "0:084aecb149953cb135a8cb546373d0ad8226a68afc6650bd530aeec7ca3dca925",
+              amount: "170000000",
+            });
+            return json(res, verification.ok ? 200 : 502, {
+              readOnly: true,
+              operation: "liquidity_transfer_verification",
+              ...verification,
+              balancesChanged: false,
+              ledgerChanged: false,
+              withdrawalStatusChanged: false,
+              transactionsEnabled: false,
+            });
+          } catch (error) {
+            const diagnosticId = crypto.randomUUID();
+            console.error("MGR liquidity verification exception", diagnosticId, error);
+            return json(res, 502, {
+              ok: false,
+              readOnly: true,
+              operation: "liquidity_transfer_verification",
+              status: "verification_internal_error",
+              diagnosticId,
+              error: String(error?.message || "Error interno del verificador").slice(0, 240),
+              balancesChanged: false,
+              ledgerChanged: false,
+              withdrawalStatusChanged: false,
+              transactionsEnabled: false,
+            });
+          }
         }
         // Consultar wallets y retiros pendientes
         if (req.method === "GET" && url.pathname === "/admin/mgr/pendientes") {
