@@ -9,7 +9,7 @@ El bot debe ser administrador de cada canal para consultar `getChatMember`.
 ## Recompensas
 
 - Canales: 1 semilla de zanahoria por jugador, canal y día, después de verificar que la cuenta de Telegram pertenece al canal.
-- Patrocinadores: 50 cosechas por jugador, patrocinador y día, únicamente después de recibir un callback firmado.
+- Patrocinadores: 25 cosechas por jugador, patrocinador y día, únicamente después de recibir un callback firmado.
 - Las semillas de los canales se guardan con procedencia excluida de conversiones MGR. Las recompensas de Comunidad no acreditan ni modifican saldos, conversiones, retiros o ledger MGR.
 
 ## Callback del patrocinador
