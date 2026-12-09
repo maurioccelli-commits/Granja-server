@@ -64,8 +64,10 @@ try {
   const invalid = await fetch(base + "/sponsors/participation", { method: "POST", headers: { ...callbackHeaders, "x-sponsor-signature": "0".repeat(64) }, body: JSON.stringify({ sponsorId, playerId, eventId: "event-0000002", timestamp }) });
   assert.equal(invalid.status, 401, "invalid sponsor signature is rejected");
 
+  const addSecondChannel = await fetch(base + "/admin/community/channel", { method: "POST", headers: adminHeaders, body: JSON.stringify({ id: "canal_extra", title: "Canal extra", url: "https://t.me/mini_granja_extra", chatId: "@mini_granja_extra" }) });
+  assert.equal(addSecondChannel.status, 200);
   memberStatus = "left";
-  const denied = await fetch(base + "/api/community/reclamar-canal", { method: "POST", headers: playerHeaders, body: JSON.stringify({ channelId: "canal_oficial" }) });
+  const denied = await fetch(base + "/api/community/reclamar-canal", { method: "POST", headers: playerHeaders, body: JSON.stringify({ channelId: "canal_extra" }) });
   assert.equal(denied.status, 400, "non-member cannot receive the channel reward");
   console.log("Community rewards: OK");
 } finally {
