@@ -77,8 +77,12 @@ const excessMessage = {
   msg_data: { "@type": "msg.dataRaw", body: excessBody },
 };
 let treasuryTx = {
-  transaction_id: { hash: "fa".repeat(32) },
+  transaction_id: { hash: "fa".repeat(32), lt: "200" },
   total_fees: { coins: "836185" },
+  storage_fee: "10000", other_fee: "826185",
+  storage_ph: { storage_fees_collected: "10000", storage_fees_due: "0" },
+  compute_ph: { gas_fees: "500000" },
+  action: { total_action_fees: "100000", total_fwd_fees: "226185" },
   in_msg: { hash: ownerOut.hash },
   out_msgs: [{
     hash: messageHash,
@@ -89,27 +93,39 @@ let treasuryTx = {
   }],
 };
 let ownerTx = {
-  transaction_id: { hash: txHash },
+  transaction_id: { hash: txHash, lt: "100" },
   total_fees: { coins: "552032" },
+  storage_fee: "1000", other_fee: "551032",
+  storage_ph: { storage_fees_collected: "1000", storage_fees_due: "0" },
+  compute_ph: { gas_fees: "400000" },
+  action: { total_action_fees: "50000", total_fwd_fees: "101032" },
   in_msg: { hash: "dd".repeat(32) },
   out_msgs: [ownerOut],
 };
 let recipientTx = {
-  transaction_id: { hash: "ef".repeat(32) },
+  transaction_id: { hash: "ef".repeat(32), lt: "300" },
   total_fees: { coins: "740682" },
+  storage_fee: "2000", other_fee: "738682",
+  storage_ph: { storage_fees_collected: "2000", storage_fees_due: "0" },
+  compute_ph: { gas_fees: "500000" },
+  action: { total_action_fees: "100000", total_fwd_fees: "138682" },
   description: { aborted: false, compute_ph: { success: true }, action: { success: true } },
   in_msg: { ...treasuryTx.out_msgs[0], source: MGR_TESTNET_TREASURY_JETTON_WALLET },
   out_msgs: [notificationMessage, excessMessage],
 };
 let notificationTx = {
-  transaction_id: { hash: "21d8cff004c59c94c40e4ad92ac1b93c31a3ca4cc750f0bf082ddc495f58ce7d" },
+  transaction_id: { hash: "21d8cff004c59c94c40e4ad92ac1b93c31a3ca4cc750f0bf082ddc495f58ce7d", lt: "400" },
   total_fees: { coins: "12919" },
+  storage_ph: { storage_fees_collected: "12919", storage_fees_due: "0" },
   description: { aborted: true, compute_ph: { skipped: true, reason: "no_gas" } },
   in_msg: notificationMessage,
 };
 let excessTx = {
-  transaction_id: { hash: "83dcd27f2090a4ae17583bca0e9596d4e2f3fc6974c38bcfbab3c513b1e85272" },
+  transaction_id: { hash: "83dcd27f2090a4ae17583bca0e9596d4e2f3fc6974c38bcfbab3c513b1e85272", lt: "500" },
   total_fees: { coins: "51868" },
+  storage_ph: { storage_fees_collected: "1000", storage_fees_due: "0" },
+  compute_ph: { gas_fees: "20000" },
+  action: { total_action_fees: "10000", total_fwd_fees: "20868" },
   description: { aborted: false, compute_ph: { success: true }, action: { success: true } },
   in_msg: excessMessage,
 };
@@ -189,6 +205,10 @@ assert.equal(valid.amount, "0.002");
 assert.equal(valid.networkFeeNanoTon, "2193686", JSON.stringify(valid.feeSourceReconciliation));
 assert.equal(valid.feeReconciliationStatus, "complete");
 assert.equal(valid.feeSourceReconciliation.length, 5);
+assert.equal(valid.feeSourceReconciliation.find((row) => row.key === "treasuryOwner").apiV2StorageFeeNanoTon, "1000");
+assert.equal(valid.feeSourceReconciliation.find((row) => row.key === "treasuryOwner").apiV2OtherFeeNanoTon, "551032");
+assert.equal(valid.feeSourceReconciliation.find((row) => row.key === "treasuryOwner").apiV3GasFeesNanoTon, "400000");
+assert.equal(valid.feeSourceReconciliation.find((row) => row.key === "treasuryOwner").logicalTimeMatch, true);
 assert.ok(valid.feeSourceReconciliation.every((row) => row.status === "match"));
 assert.deepEqual(valid.feeBreakdownNanoTon, {
   treasuryOwner: "552032",
@@ -206,6 +226,7 @@ ownerTx.fee = "631145";
 const feeMismatch = await verifyMGRTestnetWithdrawal(args);
 assert.equal(feeMismatch.feeReconciliationStatus, "mismatch");
 assert.equal(feeMismatch.networkFeeNanoTon, null);
+assert.equal(feeMismatch.feeSourceReconciliation.find((row) => row.key === "treasuryOwner").apiV3GasFeesNanoTon, "400000");
 assert.equal(feeMismatch.feeSourceReconciliation.find((row) => row.key === "treasuryOwner").differenceNanoTon, "-79113");
 ownerTx = structuredClone(originalOwnerTx);
 
