@@ -65,6 +65,23 @@ try {
   assert.equal(mainnet.ok, true);
   assert.equal(mainnet.network, "mainnet");
 
+  // The production admin-only wallet check uses a reserved non-player key and never writes mgr_wallets.
+  const adminProofId = Number.MAX_SAFE_INTEGER;
+  const adminChallenge = issueTonProofChallenge(db, adminProofId, now);
+  const adminProof = await verifyAndConsumeTonWalletProof({
+    db, playerId: adminProofId, address, chain: "-239", publicKey: "ab".repeat(32),
+    proof: { ...proof, payload: adminChallenge.payload }, stateInit,
+    expectedDomain: "granja.example", expectedNetwork: "-239", now,
+    verify: async (input) => input.network === "-239",
+  });
+  assert.equal(adminProof.ok, true);
+  assert.equal(adminProof.network, "mainnet");
+  assert.equal(
+    db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='mgr_wallets'").get(),
+    undefined,
+    "admin proof verification must not create or persist a player wallet",
+  );
+
   const wrongPayloadChallenge = issueTonProofChallenge(db, playerId, now);
   const wrongPayload = await verifyAndConsumeTonWalletProof({
     db, playerId, address, chain: "-3",
