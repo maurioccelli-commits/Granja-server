@@ -32,7 +32,7 @@ const esc=(x)=>String(x??"").replace(/[&<>"]/g,(c)=>({"&":"&amp;","<":"&lt;",">"
 const n=(x,d=0)=>Number(x).toLocaleString("es-AR",{maximumFractionDigits:d});
 const fecha=(t)=>t?new Date(t).toLocaleString("es-AR",{dateStyle:"short",timeStyle:"short"}):"—";
 async function api(path,body){const r=await fetch("/admin/"+path,{method:body?"POST":"GET",headers:{"x-mgr-admin-secret":KEY,"content-type":"application/json"},body:body?JSON.stringify(body):undefined});
- const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||"Error"),{status:r.status});return j}
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||j.status||"Error"),{status:r.status,data:j});return j}
 function entrar(){KEY=$("key").value||KEY;api("stats").then(()=>{sessionStorage.setItem("k",KEY);$("login").hidden=true;$("app").hidden=false;go("stats")}).catch((e)=>{$("lerr").textContent=e.status===401?"Clave incorrecta o clave de administrador no configurada en Railway":e.message})}
 $("enter").onclick=entrar;$("out").onclick=()=>{sessionStorage.removeItem("k");location.reload()};if(KEY)entrar();
 document.querySelectorAll(".tabs [data-p]").forEach((b)=>b.onclick=()=>go(b.dataset.p));
@@ -104,7 +104,7 @@ async function verificarLiquidezMgr(){
   report.textContent=JSON.stringify(r,null,2);
  }catch(e){
   msg.textContent="No se pudo confirmar automáticamente: "+e.message;
-  report.textContent="No se modificó ningún saldo, ledger ni retiro. Si el error indica falta de API o transacción no localizada, se revisará la respuesta del proveedor.";
+  report.textContent=JSON.stringify({httpStatus:e.status||null,diagnostico:e.data||null,seguridad:{balancesChanged:false,ledgerChanged:false,withdrawalStatusChanged:false,transactionsEnabled:false}},null,2);
  }finally{btn.disabled=false}
 }
 async function ejecutarMigracionMgr(){
