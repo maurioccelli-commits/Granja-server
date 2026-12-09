@@ -96,15 +96,15 @@ try {
   game.canjear(7112, "Código manual", { code: manualCode });
   assert.throws(() => convert(7112, 1), /gratuitas elegibles/i);
 
-  // Admin-created event gifts must remain excluded from MGR conversion.
-  game.estado(7116, "Regalo de evento");
+  // Event reward seeds are eligible; direct admin gifts remain excluded (covered above).
+  game.estado(7116, "Premio de evento");
   convert(7116, RULES.startSeeds);
   const eventGift = game.adminEventoCrear({
-    type: "regalo", title: "Regalo administrativo", durationH: 24,
+    type: "regalo", title: "Premio de evento", durationH: 24,
     params: { crop: 0, qty: 2, harv: 0 }, iniciar: true,
   });
-  game.eventoReclamar(7116, "Regalo de evento", { id: eventGift });
-  assert.throws(() => convert(7116, 1), /gratuitas elegibles/i);
+  game.eventoReclamar(7116, "Premio de evento", { id: eventGift });
+  assert.equal(convert(7116, 1).ok, true, "semillas reclamadas en eventos deben ser convertibles");
 
   // Only the internal automatic-code generator can mark a code reward eligible.
   now += 7 * 60 * 60 * 1000; // the manually named "auto" code must not block the real generator cooldown
