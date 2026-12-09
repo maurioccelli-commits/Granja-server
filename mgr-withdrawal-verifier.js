@@ -242,6 +242,8 @@ async function reconcileFeeSources(entries, apiOptions) {
       : v2Fee === v3Fee ? "match" : "mismatch";
     return {
       key, hash,
+      apiV2Found: Boolean(v2Tx),
+      apiV3Found: Boolean(v3Tx),
       apiV2NanoTon: v2Fee === null ? null : v2Fee.toString(),
       apiV3NanoTon: v3Fee === null ? null : v3Fee.toString(),
       differenceNanoTon: v2Fee === null || v3Fee === null ? null : (v3Fee - v2Fee).toString(),
