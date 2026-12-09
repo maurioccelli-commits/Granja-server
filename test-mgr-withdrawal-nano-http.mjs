@@ -154,7 +154,7 @@ try {
   assert.equal(withdrawal(rejectedId).status, "rejected");
   assert.equal(balance(), 10000000000n);
   assert.equal(getMgrTonFeeCredit(db, playerId), 120000000n, "el depósito TON y el crédito reservado se restauran como crédito");
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM mgr_ton_fee_credit_ledger WHERE reference=? AND kind='withdrawal_rejected_refund'").get(`refund_fee_${rejectedId}`).n, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM mgr_ton_fee_credit_ledger WHERE reference=? AND kind='withdrawal_rejected_refund'").get(`refund_fee:${rejectedId}`).n, 1);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM mgr_ledger WHERE reference=? AND kind='withdrawal_refund'").get(`refund_${rejectedId}`).n, 1);
   result = await post(`/admin/mgr/${rejectedId}`, { status: "rejected" }, adminHeaders);
   assert.equal(result.status, 404);
