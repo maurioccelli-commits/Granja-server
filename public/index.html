@@ -591,6 +591,14 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
 .farm-feature-stack>.level-card,.farm-feature-stack>.weather-card{position:relative;display:flex;flex:0 0 58px;width:92px;height:58px;min-width:92px;min-height:58px;max-width:92px;max-height:58px;margin:0;box-sizing:border-box}
 .farm-feature-cards>.community-card{position:relative;display:flex;flex:0 0 92px;align-self:flex-start;width:92px;height:58px;min-width:92px;min-height:58px;max-width:92px;max-height:58px;margin:0;box-sizing:border-box}
 @media(min-width:420px){.farm-feature-stack{flex-basis:112px;width:112px;min-width:112px;max-width:112px}.farm-feature-stack>.level-card,.farm-feature-stack>.weather-card{flex-basis:64px;width:112px;height:64px;min-width:112px;min-height:64px;max-width:112px;max-height:64px}.farm-feature-cards>.community-card{flex-basis:112px;width:112px;height:64px;min-width:112px;min-height:64px;max-width:112px;max-height:64px}}
+
+/* El dibujo del granjero ocupa su propia columna y no tapa el texto. */
+.farm-feature-stack>.level-card{padding-left:36px!important;text-align:left;}
+.farm-feature-stack>.level-card:before{left:7px;font-size:24px;z-index:0;}
+.farm-feature-stack>.level-card>div{position:relative;z-index:1;min-width:0;}
+.farm-feature-stack>.level-card>div:first-child{flex-wrap:wrap!important;justify-content:flex-start!important;gap:2px!important;}
+.farm-feature-stack>.level-card>div:first-child b{min-width:0;overflow-wrap:anywhere;}
+.farm-feature-stack>.level-card>div:first-child span{white-space:nowrap;}
 </style>
 </head>
 <body class="v-farm">
