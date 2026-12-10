@@ -64,6 +64,7 @@ export const CFG = {
   mgrDecimals: 9,
   mgrValuePerToken: Number(ENV.MGR_VALUE_PER_TOKEN || 120000),
   mgrMinConvert: Number(ENV.MGR_MIN_CONVERT || 0.001),
+  mgrMinWithdraw: 500, // Mínimo fijo Mainnet: 500 MGR; no configurable por entorno.
   mgrDailyMaxConvert: Number(ENV.MGR_DAILY_MAX_CONVERT || 1),
   mgrAdminSecret: ENV.MGR_ADMIN_SECRET || "",
   mgrTransactionsEnabled: false, // Bloqueo fijo en código: no habilitar desde variables de entorno.
@@ -3088,6 +3089,8 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           try { amountNano = parseMgrUnits(String(body.amount)); }
           catch { throw badReq("Ingresá una cantidad válida de hasta 9 decimales"); }
           if (amountNano <= 0n) throw badReq("El retiro debe ser mayor que cero");
+          const minimumWithdrawNano = parseMgrUnits(String(CFG.mgrMinWithdraw));
+          if (amountNano < minimumWithdrawNano) throw badReq(`El retiro mínimo es ${CFG.mgrMinWithdraw} MGR`);
           const wallet = db.prepare("SELECT address,status FROM mgr_wallets WHERE player_id=?").get(id);
           if (!wallet || wallet.status !== "approved") throw badReq("Primero tenés que registrar tu wallet y esperar su aprobación manual");
           const requestId = `mgr_${crypto.randomUUID()}`;
