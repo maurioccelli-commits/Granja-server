@@ -76,8 +76,9 @@ try {
   game.estado(minimumPlayerId, "Withdrawal minimum");
   db.prepare("UPDATE players SET mgr_balance_nano=? WHERE id=?").run(1600000000000n, minimumPlayerId);
   db.prepare("INSERT INTO mgr_ledger(player_id,kind,seeds_delta,mgr_delta_nano,reference,created) VALUES(?, 'convert', 0, ?, 'fixture_withdrawal_minimum', 2)")
-  db.prepare("INSERT INTO mgr_daily_conversions(player_id,day,amount_nano) VALUES(?,?,?)").run(minimumPlayerId, 20261206, 1600000000000n);
     .run(minimumPlayerId, 1600000000000n);
+  db.prepare("INSERT INTO mgr_daily_conversions(player_id,day,amount_nano) VALUES(?,?,?)")
+    .run(minimumPlayerId, 20261206, 1600000000000n);
   db.prepare("INSERT INTO mgr_wallets(player_id,address,network,status,proof_verified,updated) VALUES(?,?,'testnet','approved',1,?)")
     .run(minimumPlayerId, "0:" + "b".repeat(64), Date.now());
   db.prepare("UPDATE mgr_meta_nano SET value=? WHERE key='allocated_total'").run("1610000000000");
