@@ -52,10 +52,14 @@ This is only the initial pool ratio, not a price guarantee, valuation endorsemen
 - Preserve transaction hashes, pool address, token master, amounts, LP token/NFT identifiers (if applicable), timestamps, and fee details.
 - Reconcile pool reserves and LP position independently against TON Mainnet after creation and after each later liquidity change.
 
+## Public pool discovery
+
+- A public web-index search for the exact MGR Jetton master and an MGR/TON STON.fi pair did not return a verifiable pool address or pair record. This is not proof that no pool exists: the final existence check must be performed in the live STON.fi Pools interface using the exact master address before selecting Create.
+
 ## Pre-launch checklist
 
 - [ ] Confirm the official STON.fi interface and supported pool type for this exact MGR Jetton master.
-- [ ] Confirm whether a pool for this pair already exists; do not create a duplicate.
+- [ ] In the live STON.fi Pools interface, search the exact MGR master and confirm whether an MGR/TON pool already exists; do not create a duplicate.
 - [ ] Verify the MGR master, 9 decimals, TON Mainnet network and destination wallet.
 - [ ] Confirm the pool fee tier and exact fee distribution from the live configuration.
 - [x] Record LIQUIDEZ wallet as sole holder/administrator of the LP position; no other LP owner without separate written authorization.
