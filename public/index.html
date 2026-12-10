@@ -578,6 +578,13 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
 .farm-feature-stack{grid-column:1;grid-row:1 / span 2;grid-template-columns:92px;grid-template-rows:58px 58px}
 .farm-feature-cards>.community-card{grid-column:2;grid-row:1}
 @media(max-width:360px){.farm-feature-cards{grid-template-columns:92px 92px;grid-template-rows:58px 58px}.farm-feature-stack{grid-template-rows:58px 58px}}
+
+/* Layout robusto sin superposición: dos columnas flex con separación real. */
+.farm-feature-cards{display:flex!important;flex-direction:row;justify-content:flex-end;align-items:flex-start;gap:6px;width:100%;min-height:122px;box-sizing:border-box}
+.farm-feature-stack{display:flex!important;flex:0 0 92px;flex-direction:column;gap:6px;width:92px;min-width:92px;max-width:92px;min-height:0;box-sizing:border-box}
+.farm-feature-stack>.level-card,.farm-feature-stack>.weather-card{position:relative;display:flex;flex:0 0 58px;width:92px;height:58px;min-width:92px;min-height:58px;max-width:92px;max-height:58px;margin:0;box-sizing:border-box}
+.farm-feature-cards>.community-card{position:relative;display:flex;flex:0 0 92px;align-self:flex-start;width:92px;height:58px;min-width:92px;min-height:58px;max-width:92px;max-height:58px;margin:0;box-sizing:border-box}
+@media(min-width:420px){.farm-feature-stack{flex-basis:112px;width:112px;min-width:112px;max-width:112px}.farm-feature-stack>.level-card,.farm-feature-stack>.weather-card{flex-basis:64px;width:112px;height:64px;min-width:112px;min-height:64px;max-width:112px;max-height:64px}.farm-feature-cards>.community-card{flex-basis:112px;width:112px;height:64px;min-width:112px;min-height:64px;max-width:112px;max-height:64px}}
 </style>
 </head>
 <body class="v-farm">
