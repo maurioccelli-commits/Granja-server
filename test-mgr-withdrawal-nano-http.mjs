@@ -72,6 +72,15 @@ try {
   db.prepare("INSERT INTO mgr_wallets(player_id,address,network,status,proof_verified,updated) VALUES(?,?,'testnet','approved',1,?)")
     .run(playerId, "0:" + "a".repeat(64), Date.now());
 
+  const minimumPlayerId = 7003;
+  game.estado(minimumPlayerId, "Withdrawal minimum");
+  db.prepare("UPDATE players SET mgr_balance_nano=? WHERE id=?").run(1600000000000n, minimumPlayerId);
+  db.prepare("INSERT INTO mgr_ledger(player_id,kind,seeds_delta,mgr_delta_nano,reference,created) VALUES(?, 'convert', 0, ?, 'fixture_withdrawal_minimum', 2)")
+    .run(minimumPlayerId, 1600000000000n);
+  db.prepare("INSERT INTO mgr_wallets(player_id,address,network,status,proof_verified,updated) VALUES(?,?,'testnet','approved',1,?)")
+    .run(minimumPlayerId, "0:" + "b".repeat(64), Date.now());
+  db.prepare("UPDATE mgr_meta_nano SET value=? WHERE key='allocated_total'").run("1610000000000");
+
   CFG.allowLegacyWithdrawalTestRoute = true;
   CFG.dev = true;
   CFG.devAccessSecret = devSecret;
@@ -124,6 +133,22 @@ try {
   };
   const balance = () => { const q = db.prepare("SELECT mgr_balance_nano AS n FROM players WHERE id=?"); q.setReadBigInts(true); return q.get(playerId).n; };
   const withdrawal = (id) => db.prepare("SELECT status,amount,amount_nano,tx_hash FROM mgr_withdrawals WHERE id=?").get(id);
+  const minimumHeaders = { ...playerHeaders, "x-dev-user": String(minimumPlayerId) };
+  const minimumBalance = () => { const q = db.prepare("SELECT mgr_balance_nano AS n FROM players WHERE id=?"); q.setReadBigInts(true); return q.get(minimumPlayerId).n; };
+  CFG.mgrMinWithdraw = 500;
+  result = await post("/api/ton/retirar", { amount: "499.999999999" }, minimumHeaders);
+  assert.equal(result.status, 400, "499.999999999 MGR debe quedar por debajo del mínimo");
+  assert.match(result.body.error, /mínimo es 500 MGR/);
+  assert.equal(minimumBalance(), 1600000000000n, "una solicitud inferior al mínimo no debe descontar saldo");
+  result = await post("/api/ton/retirar", { amount: "500" }, minimumHeaders);
+  assert.equal(result.status, 200, "500 MGR exactos debe aceptarse");
+  assert.equal(result.body.withdrawalMinimum, 500);
+  assert.equal(minimumBalance(), 1100000000000n);
+  result = await post("/api/ton/retirar", { amount: "500.000000001" }, minimumHeaders);
+  assert.equal(result.status, 200, "un importe superior al mínimo debe aceptarse");
+  assert.equal(minimumBalance(), 599999999999n);
+  CFG.mgrMinWithdraw = 0.001;
+
 
   assert.equal((await fetch(base + "/api/ton/retirar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ amount: "1" }) })).status, 401);
 
