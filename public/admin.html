@@ -80,13 +80,40 @@ async function mgr(){
 }
 async function auditarDistribucionMgr(){
  const btn=$("mgr-distribution-audit"),msg=$("mgr-distribution-msg"),report=$("mgr-distribution-report");
- btn.disabled=true;msg.textContent="Consultando cinco Jetton Wallets en TON Mainnet…";report.textContent="";
+ btn.disabled=true;msg.textContent="Consultando las cinco carteras en TON Mainnet…";report.innerHTML="";
  try{
   const r=await api("mgr/audit-distribution");
-  msg.textContent=r.ok?"Auditoría correcta: las cinco billeteras coinciden con la distribución prevista.":"Auditoría completada con diferencias o errores; revisar el detalle.";
-  report.textContent=JSON.stringify(r,null,2);
+  if(!Array.isArray(r.results)||!r.results.length) throw new Error("La auditoría no devolvió las cinco carteras.");
+  const totalSupply=1_000_000_000;
+  const observed=Number(r.observedTotalMGR||0);
+  const cards=r.results.map(w=>{
+   const balance=Number(w.balanceMGR||0),allocation=Number(w.expectedMGR||0);
+   const remaining=allocation>0?balance/allocation*100:0;
+   const supplyShare=balance/totalSupply*100;
+   const identityOk=!!w.ownerMatches&&!!w.masterMatches;
+   const pct=Math.max(0,Math.min(100,remaining));
+   return `<div class="card" style="margin:8px 0">
+    <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3>${esc(w.label)}</h3><b class="${identityOk?"ok":"bad"}">${identityOk?"Identidad validada":"Revisar identidad"}</b></div>
+    <div class="grid" style="margin-top:8px">
+     <div class="k"><small>Saldo actual</small><b>${n(balance,9)} MGR</b></div>
+     <div class="k"><small>De su asignación original</small><b>${remaining.toLocaleString("es-AR",{maximumFractionDigits:2})}%</b></div>
+     <div class="k"><small>Del suministro total</small><b>${supplyShare.toLocaleString("es-AR",{maximumFractionDigits:4})}%</b></div>
+     <div class="k"><small>Asignación inicial</small><b>${n(allocation,0)} MGR</b></div>
+    </div>
+    <div style="height:9px;background:#0e2017;border-radius:9px;overflow:hidden;margin:10px 0"><div style="height:100%;width:${pct}%;background:var(--ok);border-radius:9px"></div></div>
+    <details><summary class="mut">Ver direcciones</summary><p class="mut">Propietario<br><code>${esc(w.owner)}</code></p><p class="mut">Jetton Wallet<br><code>${esc(w.jettonWallet)}</code></p></details>
+   </div>`;
+  }).join("");
+  const allOk=!!r.identitiesValid;
+  msg.textContent=r.ok?"Consulta correcta: las cinco carteras fueron verificadas.":"Consulta completada; hay diferencias de balance o identidad. Revisá cada cartera.";
+  report.innerHTML=`<div class="card"><h3>Resumen de las cinco carteras</h3><div class="grid">
+   <div class="k"><small>Saldo conjunto actual</small><b>${n(observed,9)} MGR</b></div>
+   <div class="k"><small>Del suministro fijo (1.000 millones)</small><b>${(observed/totalSupply*100).toLocaleString("es-AR",{maximumFractionDigits:4})}%</b></div>
+   <div class="k"><small>Identidades</small><b class="${allOk?"ok":"bad"}">${allOk?"Validadas":"Con diferencias"}</b></div>
+   <div class="k"><small>Red consultada</small><b>TON Mainnet</b></div>
+  </div><p class="mut" style="margin-top:8px">“De su asignación original” indica qué porcentaje conserva cada cartera respecto de los MGR que recibió inicialmente. “Del suministro total” indica su participación actual sobre los 1.000 millones.</p></div>${cards}`;
  }catch(e){
-  msg.textContent="No se pudo completar la auditoría: "+e.message;
+  msg.textContent="No se pudo completar la consulta: "+e.message;
   report.textContent=JSON.stringify({httpStatus:e.status||null,diagnostico:e.data||null,readOnly:true,balancesChanged:false,ledgerChanged:false,withdrawalsChanged:false,transactionsEnabled:false},null,2);
  }finally{btn.disabled=false}
 }
