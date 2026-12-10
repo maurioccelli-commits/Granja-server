@@ -30,11 +30,11 @@ All four outgoing transfers were confirmed as "Successful transfer" in Gram Wall
 | Destination | Amount | Date/time shown by wallet | Transaction hash |
 | --- | ---: | --- | --- |
 | Liquidity | 170,000,000 MGR | 2026-12-08 23:44:45 | `1afa7160fda444d948506136578027f850c078bb0e7cef2883f975c50ac10970` |
-| Prizes | 100,000,000 MGR | 2026-12-08 23:49:34 | `0c79398d6a...1f170a` (abbreviated receipt) |
-| Creator | 50,000,000 MGR | 2026-12-08 23:51:45 | `101ead126a...e60d77` (abbreviated receipt) |
-| Development | 85,000,000 MGR | 2026-12-08 23:53:07 | `8c60b38600...1d9959` (abbreviated receipt) |
+| Prizes | 100,000,000 MGR | 2026-12-08 23:49:34 | `6018b0bd3b13c7c9562723c6e34fb4a5fc168874cd7a088e4fbc0c1a8679e689` |
+| Creator | 50,000,000 MGR | 2026-12-08 23:51:45 | `6f4728d4a3c87b7b91c69ae53c7e3047c3e544f8bc56c92c6760e5f3d4e09498` |
+| Development | 85,000,000 MGR | 2026-12-08 23:53:07 | `8c60b38600d83da658a6449dfd7aec9a295f88b22cb04cc71c8735daaf1d9959` |
 
-The owner subsequently confirmed the Treasury Jetton balance is exactly 595,000,000 MGR. The four receipts plus this Treasury balance account for the complete fixed supply. Full transaction hashes for Prizes, Creator, and Development have not been recorded here; abbreviated values are retained as supplied and must not be treated as complete hashes.
+The owner subsequently confirmed the Treasury Jetton balance is exactly 595,000,000 MGR. The four receipts plus this Treasury balance account for the complete fixed supply. The three full hashes above were supplied by the owner and mapped explicitly to Prizes (100M), Creator (50M), and Development (85M); they have not been independently verified against an on-chain explorer in this repository.
 
 ## Accounting and wallet boundaries
 
