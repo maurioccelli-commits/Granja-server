@@ -31,11 +31,15 @@ button:disabled{opacity:.5}
 .playerbar .community-counts{display:flex;align-items:center;gap:8px;margin-left:auto;font-size:10px;line-height:1.2;color:#d9f4dc;flex-wrap:wrap;justify-content:flex-end}.community-counts span{white-space:nowrap;background:#071d10a8;border:1px solid #ffffff24;border-radius:10px;padding:4px 6px}.community-counts b{font-variant-numeric:tabular-nums;color:#fff;font-size:12px}@media(max-width:390px){.playerbar{gap:6px}.community-counts{gap:4px}.community-counts span{font-size:9px;padding:3px 4px}}
 .playername{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:calc(100vw - 76px)}
 
-.stats{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(3,1fr) 44px;gap:8px;padding:10px 12px;background:linear-gradient(#14301aee,#14301acc);backdrop-filter:blur(6px)}
-.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 10px;text-align:center}
-.stat small{display:block;color:var(--muted);font-size:11px;letter-spacing:.3px}
-.stat b{font-size:20px;font-variant-numeric:tabular-nums}
-.stat .ico{font-size:16px;margin-right:2px}
+.stats{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:6px;padding: max(5px,env(safe-area-inset-top)) 8px 6px;background:linear-gradient(180deg,#102b18f7,#14301aef);border-bottom:1px solid #ffffff20;backdrop-filter:blur(10px);box-shadow:0 3px 12px #06190d66}
+.stat{flex:1 1 0;min-width:0;min-height:38px;display:flex;align-items:center;justify-content:space-between;gap:4px;background:linear-gradient(145deg,#2c5b36,#1d4428);border:1px solid #72a77a55;border-radius:11px;padding:4px 6px;text-align:left;box-shadow:inset 0 1px #ffffff12}
+.stat .stat-value{display:flex;align-items:center;gap:4px;min-width:0}
+.stat b{font-size:clamp(13px,3.8vw,17px);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat .ico{font-size:18px;line-height:1;flex:0 0 auto}
+.stat-plus{flex:0 0 21px;width:21px;height:21px;border-radius:7px;background:#ffd54f;color:#26351d;font-size:17px;font-weight:800;line-height:1;display:grid;place-items:center;box-shadow:0 1px 3px #0005}
+.stat-plus:active{transform:scale(.94)}
+.stats .helpb{flex:0 0 31px;width:31px;min-height:31px;justify-content:center;padding:0;border-radius:9px;background:#173923;border-color:#ffffff30;font-size:15px}
+@media(max-width:360px){.stats{gap:4px;padding-left:5px;padding-right:5px}.stat{padding:4px 5px;gap:2px}.stat .ico{font-size:16px}.stat b{font-size:12px}.stat-plus{flex-basis:19px;width:19px;height:19px}}
 
 main{padding:4px 12px 12px;max-width:560px;margin:0 auto}
 h2{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin:16px 2px 8px}
@@ -548,6 +552,12 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
 <text x="166" y="108" font-family="Arial,sans-serif" font-size="31" font-weight="700" letter-spacing="1.1" fill="url(#silver)">ASSOCIATES</text>
 <path d="M166 119H505" stroke="#168dff" stroke-width="2"/>
 <text x="166" y="140" font-family="Arial,sans-serif" font-size="11" font-weight="600" letter-spacing="3.2" fill="#9bc9ef">DEVELOP • INNOVATE • PLAY</text></svg></div><small>DEVELOP • INNOVATE • PLAY</small></div>
+<div class="stats" aria-label="Recursos de la granja">
+  <div class="stat" title="Cosechas disponibles"><span class="stat-value"><span class="ico" aria-hidden="true">🌾</span><b id="harv">0</b></span><button class="stat-plus" id="harvPlus" type="button" aria-label="Buscar cosechas en el mercado">+</button></div>
+  <div class="stat" title="Semillas disponibles"><span class="stat-value"><span class="ico" aria-hidden="true">🌱</span><b id="seed">0</b></span><button class="stat-plus" id="seedPlus" type="button" aria-label="Conseguir semillas en la tienda">+</button></div>
+  <div class="stat" title="Semillas en staking"><span class="stat-value"><span class="ico" aria-hidden="true">🔒</span><b id="stake">0</b></span><button class="stat-plus" id="stakePlus" type="button" aria-label="Ir a staking">+</button></div>
+  <button class="stat helpb" id="bHelp" type="button" aria-label="Ayuda">❔</button>
+</div>
 <div id="scene" aria-hidden="true">
 <svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMin slice">
   <defs>
@@ -576,12 +586,6 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
 </svg><div class="fade"></div></div>
 
 <div class="playerbar" aria-label="Jugador conectado"><span aria-hidden="true">👨‍🌾</span><span class="playername" id="playerName">Granjero</span><span class="community-counts" id="communityCounts" aria-live="polite"><span>🟢 <b id="activeFarmers">—</b> activos ahora</span><span>👥 <b id="totalFarmers">—</b> registrados</span></span></div>
-<div class="stats">
-  <div class="stat"><small>COSECHA</small><span class="ico">🌾</span><b id="harv">0</b></div>
-  <div class="stat"><small>SEMILLAS</small><span class="ico">🌱</span><b id="seed">0</b></div>
-  <div class="stat"><small>STAKEADO</small><span class="ico">🔒</span><b id="stake">0</b></div>
-  <button class="stat helpb" id="bHelp" aria-label="Ayuda">❓</button>
-</div>
 <div id="evBar"></div>
 
 <!-- ============ PANTALLA: GRANJA ============ -->
@@ -2736,6 +2740,9 @@ $("wxBar").onclick = () => show("weather");
 $("weatherBack").onclick = () => show("farm");
 $("levelBack").onclick = () => show("farm");
 $("bHelp").onclick = abrirAyuda;
+$("harvPlus").onclick = () => show("market");
+$("seedPlus").onclick = () => show("shop");
+$("stakePlus").onclick = () => show("stake");
 $("tFarm").onclick = () => show("farm");
 $("tFarmer").onclick = () => show("farmer");
 $("tMgr").onclick = () => show("mgr");
