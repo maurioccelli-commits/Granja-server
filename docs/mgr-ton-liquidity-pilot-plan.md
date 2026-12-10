@@ -1,6 +1,6 @@
 # MGR/TON liquidity pilot — preparation plan
 
-Status: planning only. No pool has been created and no funds have been transferred or approved for signing.
+Status: preparation only. The owner reports sending 2.7 TON to the LIQUIDEZ wallet; the supplied hash is recorded below but has not yet been independently verified on-chain. No pool has been created and no pool-deposit transaction has been approved for signing.
 
 ## Scope and fixed boundaries
 
@@ -14,7 +14,8 @@ Status: planning only. No pool has been created and no funds have been transferr
 
 ## Proposed pilot amounts
 
-- Personal TON contribution offered by the owner: up to 2.7 TON.
+- Personal TON contribution: 2.7 TON sent by the owner to the LIQUIDEZ wallet, as reported by the owner.
+- Supplied incoming-transfer hash: `49dbbb9bf31110f00c4627961d36f7b2e955ae823f55bfc0a9d7bcce65f63a9f` (pending independent verification of Mainnet, successful recipient-side execution, exact amount and destination).
 - Proposed reserve for network fees and transaction margin: 0.3 TON, not deposited into the pool.
 - Proposed TON side of the initial pool: up to 2.4 TON.
 - Proposed project MGR side: up to 8,500,000 MGR (5% of the 170,000,000 MGR liquidity allocation).
@@ -41,11 +42,13 @@ This is only the initial pool ratio, not a price guarantee, valuation endorsemen
 6. Pool TON remains pool liquidity. It is not Treasury cash and must not be counted as spendable operating funds unless liquidity is deliberately withdrawn under an approved process.
 7. Trading fees, protocol fees and LP fee entitlement must be confirmed from the actual STON.fi pool configuration and current documentation; do not hardcode an assumed fee percentage.
 
-## Custody, accounting and ownership — required before deposit
+## Custody, accounting and ownership
 
-- Record the exact wallet that will hold/control the LP position and who controls its signing keys. Never put seed phrases or private keys in the repository or application.
-- Record the owner's 2.4 TON contribution separately from the project's 8,500,000 MGR contribution.
-- Before creating the pool, explicitly agree and document beneficial ownership of the resulting LP position, fee entitlement, withdrawal authority, and how proceeds are split if liquidity is removed. Do not assume the LP tokens are automatically split 50/50 or that the wallet holding them alone determines the parties' economic agreement.
+- The LIQUIDEZ wallet is the sole agreed holder and administrator of the entire LP position (LP tokens/NFT, as applicable) for this pilot. No other wallet or party is to receive a portion of the LP position unless separately authorized in writing.
+- The owner reports a personal contribution of 2.7 TON sent to the LIQUIDEZ wallet. The supplied hash is recorded above and remains pending independent on-chain verification; do not mark the contribution as reconciled until recipient, amount, network and successful receiving transaction are confirmed.
+- Planned accounting: reserve 0.3 TON outside the pool for network fees and transaction margin; up to 2.4 TON is the intended TON-side pool deposit. This is a plan, not an instruction to spend or transfer funds.
+- The project contribution remains up to 8,500,000 MGR from the LIQUIDEZ allocation. Keep it separate from the owner's TON contribution in accounting.
+- The LIQUIDEZ wallet controls signing for the LP position. Never put seed phrases or private keys in the repository or application.
 - Preserve transaction hashes, pool address, token master, amounts, LP token/NFT identifiers (if applicable), timestamps, and fee details.
 - Reconcile pool reserves and LP position independently against TON Mainnet after creation and after each later liquidity change.
 
@@ -55,7 +58,8 @@ This is only the initial pool ratio, not a price guarantee, valuation endorsemen
 - [ ] Confirm whether a pool for this pair already exists; do not create a duplicate.
 - [ ] Verify the MGR master, 9 decimals, TON Mainnet network and destination wallet.
 - [ ] Confirm the pool fee tier and exact fee distribution from the live configuration.
-- [ ] Agree LP custody, beneficial ownership, fees and withdrawal authority in writing.
+- [x] Record LIQUIDEZ wallet as sole holder/administrator of the LP position; no other LP owner without separate written authorization.
+- [ ] Independently verify the reported 2.7 TON incoming transfer (network, recipient-side execution, exact amount and destination).
 - [ ] Preview the initial deposit of no more than 2.4 TON and 8,500,000 MGR.
 - [ ] Keep at least 0.3 TON outside the pool for network fees unless actual fee review supports a different amount.
 - [ ] Obtain separate explicit approval immediately before signing any TON or Jetton transfer.
@@ -63,4 +67,4 @@ This is only the initial pool ratio, not a price guarantee, valuation endorsemen
 
 ## Explicit non-actions
 
-This plan does not create a pool, send TON or MGR, approve a wallet transaction, change Railway variables, modify player balances, enable Mainnet conversions/withdrawals, or reassign any of the five MGR allocations.
+This plan does not create a pool, send additional TON or MGR, approve a pool-deposit transaction, change Railway variables, modify player balances, enable Mainnet conversions/withdrawals, or reassign any of the five MGR allocations.
