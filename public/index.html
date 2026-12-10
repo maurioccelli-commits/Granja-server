@@ -1469,34 +1469,10 @@ main:not([hidden]) .note:empty{display:none}
 
   <div class="mgrbox">
     <h2>Solicitar retiro</h2>
-    <input id="mgrWithdrawAmount" type="number" inputmode="decimal" min="0.000000001" step="0.000000001" placeholder="Cantidad de MGR">
+    <input id="mgrWithdrawAmount" type="number" inputmode="decimal" min="500" step="0.000000001" placeholder="Mínimo 500 MGR">
     <button class="mgrbtn" id="mgrWithdraw">Solicitar retiro manual</button>
-    <p class="note">Antes de procesar el retiro, tendrás que pagar en TON el costo estimado de red. El saldo MGR no se descuenta hasta que el depósito esté confirmado en Testnet.</p>
+    <p class="note" id="mgrWithdrawNote">Mínimo de retiro: 500 MGR. No necesitás enviar TON: la comisión de red la cubre la Tesorería. Los retiros pasan a revisión manual.</p>
   </div>
-  <div class="mgrbox" id="mgrFeePayment" hidden>
-    <h2>Pago de comisión TON</h2>
-    <p class="note" id="mgrFeeAmount"></p>
-    <label>Enviar TON a Tesorería Testnet</label>
-    <input id="mgrFeeTreasury" readonly aria-label="Dirección de Tesorería">
-    <label>Referencia obligatoria del pago</label>
-    <input id="mgrFeeReference" readonly aria-label="Referencia del depósito">
-    <p class="note">Copiá la dirección y la referencia en tu wallet. En el comentario/memo escribí la referencia exactamente como aparece. No envíes fondos a otra dirección ni desde Mainnet.</p>
-    <button class="mgrbtn" id="mgrVerifyFee">Ya envié el TON · verificar depósito</button>
-    <p class="note" id="mgrFeeExpiry"></p>
-  </div>
-
-  <div class="mgrbox" id="mgrFeeAdjustmentPayment" hidden>
-    <h2>Pago adicional de comisión TON</h2>
-    <p class="note" id="mgrFeeAdjustmentAmount"></p>
-    <label>Enviar TON a Tesorería Testnet</label>
-    <input id="mgrFeeAdjustmentTreasury" readonly aria-label="Dirección de Tesorería para ajuste">
-    <label>Referencia obligatoria del pago adicional</label>
-    <input id="mgrFeeAdjustmentReference" readonly aria-label="Referencia del ajuste">
-    <p class="note">Este importe cubre la diferencia detectada al verificar el costo real de la transferencia MGR. Usá la red TON Testnet y copiá la referencia exacta en el comentario.</p>
-    <button class="mgrbtn" id="mgrVerifyFeeAdjustment">Ya envié el TON adicional · verificar</button>
-    <p class="note" id="mgrFeeAdjustmentExpiry"></p>
-  </div>
-  <p class="note" id="mgrFeeCreditBalance">Crédito TON en cuenta: 0.000000000 TON</p>
   <h2>Solicitudes recientes</h2>
   <div class="list" id="mgrWithdrawals"><div class="li">Todavía no hay solicitudes.</div></div>
   <h2>Historial MGR</h2>
@@ -1918,7 +1894,7 @@ function avisoVideo(tipo, empezo) {
 
 /* ---- Mini Token: wallet, conversión y retiros ---- */
 const KIND = { convert: "Conversión", withdrawal_request: "Retiro solicitado", withdrawal_paid: "Retiro pagado", withdrawal_refund: "Retiro devuelto" };
-const STATUS = { awaiting_fee: "esperando pago TON", pending: "pendiente de revisión", paid: "pagado", rejected: "rechazado" };
+const STATUS = { pending: "pendiente de revisión", paid: "pagado", rejected: "rechazado" };
 async function loadMgr() {
   try { M = await api("ton/status", {}); renderMgr(); } catch (e) { toast(e.message, true); }
 }
@@ -1941,24 +1917,11 @@ function renderMgr() {
     : chain?.status === "unavailable"
       ? "No se pudo consultar el saldo en este momento. El saldo interno no se ve afectado."
       : "Conectá y verificá una wallet de TON Testnet para consultar el saldo real.";
+  const minimum = Number(M.withdrawalMinimum || 500);
+  $("mgrWithdrawAmount").min = String(minimum);
+  $("mgrWithdrawAmount").placeholder = `Mínimo ${num(minimum)} MGR`;
+  $("mgrWithdrawNote").textContent = `Mínimo de retiro: ${num(minimum)} MGR. No necesitás enviar TON: la comisión de red la cubre la Tesorería. Los retiros pasan a revisión manual.`;
   $("mgrWithdraw").disabled = !M.withdrawalsEnabled || !w || w.status !== "approved" || w.proof_verified !== 1;
-  const fee = M.feePayment;
-  $("mgrFeeCreditBalance").textContent = "Crédito TON en cuenta: " + (M.feeCreditTon || "0.000000000") + " TON (incluye el crédito reservado en solicitudes pendientes).";
-  $("mgrFeePayment").hidden = !fee;
-  const adjustment = M.feeAdjustment;
-  $("mgrFeeAdjustmentPayment").hidden = !adjustment;
-  if (adjustment) {
-    $("mgrFeeAdjustmentAmount").textContent = "Diferencia adicional detectada: " + (adjustment.required_ton || "—") + " TON.";
-    $("mgrFeeAdjustmentTreasury").value = adjustment.treasury_address || "";
-    $("mgrFeeAdjustmentReference").value = adjustment.payment_ref || "";
-    $("mgrFeeAdjustmentExpiry").textContent = "Vence: " + new Date(adjustment.expires).toLocaleString("es-AR") + ". El retiro seguirá pendiente hasta confirmar este depósito.";
-  }
-  if (fee) {
-    $("mgrFeeAmount").textContent = "Costo estimado total: " + (fee.estimated_total_ton || fee.totalEstimatedTon || fee.estimated_ton || fee.estimatedTon || "—") + " TON. Crédito reservado: " + (fee.credit_used_ton || fee.creditUsedTon || "0.000000000") + " TON. Debés enviar: " + (fee.estimated_ton || fee.estimatedTon || "—") + " TON. Crédito en cuenta (incluye lo reservado): " + (M.feeCreditTon || "0.000000000") + " TON.";
-    $("mgrFeeTreasury").value = fee.treasury_address || fee.treasuryAddress || "";
-    $("mgrFeeReference").value = fee.payment_ref || fee.paymentRef || "";
-    $("mgrFeeExpiry").textContent = "Vence: " + new Date(fee.expires).toLocaleString("es-AR") + ". Si no se confirma dentro del plazo, no se descontarán tus MGR.";
-  }
   const sel$ = $("mgrCrop"), keep = sel$.value;
   sel$.innerHTML = S.crops.map((c) => `<option value="${c.id}">${EMOJI[c.id]} ${c.name} · tenés ${num(M.seeds[c.id])} · compra 🌾${num(c.price)} / cosecha 🌾${num(c.reward)}</option>`).join("");
   if (keep) sel$.value = keep;
@@ -2048,40 +2011,9 @@ $("mgrWithdraw").onclick = async () => {
     M = result;
     $("mgrWithdrawAmount").value = "";
     renderMgr();
-    toast(result?.feeCoveredByCredit ? "Tu crédito TON cubrió la comisión. El retiro pasó a revisión manual." : "Solicitud creada. Pagá la comisión TON indicada para continuar.");
+    toast("Solicitud creada. La Tesorería revisará y procesará el retiro manualmente.");
   } catch (e) { toast(e.message, true); }
 };
-$("mgrVerifyFeeAdjustment").onclick = async () => {
-  const adjustment = M?.feeAdjustment;
-  if (!adjustment?.id) return toast("No hay un ajuste TON pendiente de verificar.", true);
-  $("mgrVerifyFeeAdjustment").disabled = true;
-  try {
-    const result = await api("ton/fee/adjustment/verify", { adjustmentId: adjustment.id });
-    if (result?.ok === false) { toast(result.message || "Todavía no se confirmó el depósito adicional.", true); return; }
-    M = result;
-    renderMgr();
-    toast("Depósito adicional confirmado. El retiro puede volver a verificarse desde la consola administrativa.");
-  } catch (e) { toast(e.message, true); }
-  finally { $("mgrVerifyFeeAdjustment").disabled = false; }
-};
-$("mgrVerifyFee").onclick = async () => {
-  const fee = M?.feePayment;
-  const withdrawalId = fee?.withdrawal_id || fee?.withdrawalId;
-  if (!withdrawalId) return toast("No hay un pago TON pendiente de verificar.", true);
-  $("mgrVerifyFee").disabled = true;
-  try {
-    const result = await api("ton/fee/verify", { withdrawalId });
-    if (result?.ok === false) {
-      toast(result.message || "Todavía no se confirmó el depósito.", true);
-      return;
-    }
-    M = result;
-    renderMgr();
-    toast("Depósito TON confirmado. Tu retiro MGR pasó a revisión manual.");
-  } catch (e) { toast(e.message, true); }
-  finally { $("mgrVerifyFee").disabled = false; }
-};
-
 /* ---- cálculos (la tasa de cada planta la manda el servidor) ---- */
 const hoursSince = (nowMs) => Math.max(0, nowMs - S.stakeT) / HOUR;
 // ganancia ya generada por el staking pero todavía no sumada por el servidor (cada semilla stakeada rinde `rate` por hora)
