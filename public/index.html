@@ -2596,7 +2596,8 @@ function placeProductivePlot(moduleGrid, plot, plotIndex) {
     // Mantiene el mismo ancho que las parcelas superiores y queda centrada.
     plot.style.gridColumn = "2 / span 2";
     plot.style.gridRow = "5 / span 2";
-    plot.style.transform = "none";
+    // La parcela ocupa dos de cinco columnas; desplazar un cuarto de su ancho la centra sobre la columna 3.
+    plot.style.transform = "translateX(25%)";
   }
   moduleGrid.appendChild(plot);
 }
