@@ -2563,7 +2563,8 @@ function placeProductivePlot(moduleGrid, plot, plotIndex) {
     // Mantiene el mismo ancho que las parcelas superiores y queda centrada.
     plot.style.gridColumn = "2 / span 2";
     plot.style.gridRow = "5 / span 2";
-    // Las columnas 2 y 3 ya centran la parcela en el eje del módulo; no aplicar transform.
+    // Igual que Producción: este ajuste alinea el centro visual de la quinta parcela.
+    plot.style.transform = "translateX(25%)";
   }
   moduleGrid.appendChild(plot);
 }
@@ -3344,20 +3345,38 @@ function show(v) {
   if (v === "market") loadMarket();
   if (v === "quest" && qTab === "r") loadRanking();
 }
+// Ayuda accesible desde el HUD: abre una hoja visible con accesos directos.
+function abrirAyudaHud() {
+  cerrarRiego();
+  const d = document.createElement("div");
+  d.id = "sheet";
+  d.innerHTML = '<div class="in"><h3>❔ Ayuda de Mini Granja</h3><p>Elegí una sección para ver cómo funciona.</p>' +
+    '<div class="box"><b>🌱 Cultivos y parcelas</b><p class="note">Elegí una semilla, tocá una parcela vacía para sembrar y esperá a que el cultivo esté listo. La planta necesita agua para seguir creciendo.</p><button class="btn ghost" data-help-view="farm">Ir a la granja</button></div>' +
+    '<div class="box"><b>🛒 Semillas y recursos</b><p class="note">Conseguí semillas en la tienda. Los botones + del HUD llevan al mercado, la tienda y staking.</p><button class="btn ghost" data-help-view="shop">Abrir tienda</button></div>' +
+    '<div class="box"><b>🔒 Staking</b><p class="note">Podés bloquear semillas para generar ganancias y retirarlas desde esta sección.</p><button class="btn ghost" data-help-view="stake">Abrir staking</button></div>' +
+    '<div class="box"><b>🎯 Misiones y recompensas</b><p class="note">Consultá misiones, códigos, invitaciones y ranking.</p><button class="btn ghost" data-help-view="quest">Ver misiones</button></div>' +
+    '<div class="box"><b>🧑‍🌾 Granjero automático</b><p class="note">Configurá las tareas automáticas y administrá sus semillas.</p><button class="btn ghost" data-help-view="farmer">Ver granjero</button></div>' +
+    '<button class="btn gold" id="hudHelpClose" style="margin-top:10px">Cerrar</button></div>';
+  d.onclick = e => { if (e.target === d) cerrarRiego(); };
+  document.body.appendChild(d);
+  $("hudHelpClose").onclick = cerrarRiego;
+  d.querySelectorAll("[data-help-view]").forEach(b => b.onclick = () => {
+    const destination = b.dataset.helpView;
+    cerrarRiego();
+    show(destination);
+  });
+}
 // Navegación del HUD en fase de captura: evita que contenedores/gestores de gestos
 // intercepten el toque antes de llegar a los botones en Telegram móvil.
 document.addEventListener("click", (event) => {
   const button = event.target.closest("#harvPlus, #seedPlus, #stakePlus, #bHelp");
   if (!button) return;
   event.preventDefault();
-  event.stopPropagation();
+  event.stopImmediatePropagation();
   if (button.id === "harvPlus") show("market");
   else if (button.id === "seedPlus") show("shop");
   else if (button.id === "stakePlus") show("stake");
-  else {
-    const help = document.querySelector("#viewFarm details.farm-help");
-    if (help) { help.open = true; help.scrollIntoView({ behavior: "smooth", block: "center" }); }
-  }
+  else abrirAyudaHud();
 }, true);
 // Los clics de navegación se conectan al principio del script para que
 // un fallo en otro módulo no deje la barra inferior sin respuesta.
