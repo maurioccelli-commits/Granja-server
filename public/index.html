@@ -551,6 +551,24 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
 .farm-feature-stack>.level-card,.farm-feature-stack>.weather-card{width:100%;height:64px;min-height:64px;min-width:0;padding:6px 8px;border-radius:12px;box-shadow:0 2px 7px #0003}
 .farm-feature-cards>.community-card{grid-column:2;grid-row:1 / span 2;width:100%;height:135px;min-height:135px;padding:8px;border-radius:12px;box-shadow:0 2px 7px #0003}
 @media(max-width:360px){.farm-feature-cards{gap:6px;grid-template-rows:62px 62px}.farm-feature-stack{grid-template-rows:62px 62px;gap:6px}.farm-feature-stack>.level-card,.farm-feature-stack>.weather-card{height:62px;min-height:62px;padding:5px 6px}.farm-feature-cards>.community-card{height:130px;min-height:130px;padding:6px}}
+
+/* Ajuste fino: tarjetas laterales del mismo tamaño que las acciones de video */
+.farm-feature-cards{display:grid;grid-template-columns:repeat(2, minmax(0, 92px));grid-template-rows:58px 58px;justify-content:start;align-items:start;gap:6px;margin:5px 0 8px}
+.farm-feature-stack{display:grid;grid-template-columns:92px;grid-template-rows:58px 58px;gap:6px;min-width:0;min-height:0}
+.farm-feature-stack>.level-card,.farm-feature-stack>.weather-card,.farm-feature-cards>.community-card{width:92px;height:58px;min-width:92px;min-height:58px;max-width:92px;max-height:58px;padding:5px 6px;border-radius:10px;box-shadow:0 2px 6px #0003}
+.farm-feature-cards>.community-card{grid-column:2;grid-row:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:9px;line-height:1.05}
+.farm-feature-cards>.community-card span{font-size:17px;line-height:1}
+.farm-feature-cards>.community-card small{font-size:7px;line-height:1.05}
+.farm-feature-stack>.level-card{font-size:8px;line-height:1.1}
+.farm-feature-stack>.level-card>div:first-child b{font-size:9px}
+.farm-feature-stack>.level-card>div:nth-child(2){margin:3px 0 0!important;height:3px!important}
+.farm-feature-stack>.weather-card{gap:4px;padding:5px;flex-direction:row;align-items:center}
+.farm-feature-stack>.weather-card>b{font-size:18px}
+.farm-feature-stack>.weather-card strong{font-size:9px}
+.farm-feature-stack>.weather-card small,.farm-feature-stack>.weather-card .nx{font-size:7px;line-height:1.05}
+.farm-feature-stack>.weather-card .nx{max-width:42px}
+.farm-feature-stack>.weather-card .wx-open{font-size:6px;right:5px;bottom:2px}
+@media(min-width:420px){.farm-feature-cards{grid-template-columns:repeat(2,112px);grid-template-rows:64px 64px}.farm-feature-stack{grid-template-columns:112px;grid-template-rows:64px 64px}.farm-feature-stack>.level-card,.farm-feature-stack>.weather-card,.farm-feature-cards>.community-card{width:112px;height:64px;min-width:112px;min-height:64px;max-width:112px;max-height:64px}}
 </style>
 </head>
 <body class="v-farm">
