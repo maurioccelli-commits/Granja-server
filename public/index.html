@@ -552,6 +552,12 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
 <text x="166" y="108" font-family="Arial,sans-serif" font-size="31" font-weight="700" letter-spacing="1.1" fill="url(#silver)">ASSOCIATES</text>
 <path d="M166 119H505" stroke="#168dff" stroke-width="2"/>
 <text x="166" y="140" font-family="Arial,sans-serif" font-size="11" font-weight="600" letter-spacing="3.2" fill="#9bc9ef">DEVELOP • INNOVATE • PLAY</text></svg></div><small>DEVELOP • INNOVATE • PLAY</small></div>
+<div class="stats" aria-label="Recursos de la granja">
+  <div class="stat" title="Cosechas disponibles"><span class="stat-value"><span class="ico" aria-hidden="true">🌾</span><b id="harv">0</b></span><button class="stat-plus" id="harvPlus" type="button" aria-label="Buscar cosechas en el mercado">+</button></div>
+  <div class="stat" title="Semillas disponibles"><span class="stat-value"><span class="ico" aria-hidden="true">🌱</span><b id="seed">0</b></span><button class="stat-plus" id="seedPlus" type="button" aria-label="Conseguir semillas en la tienda">+</button></div>
+  <div class="stat" title="Semillas en staking"><span class="stat-value"><span class="ico" aria-hidden="true">🔒</span><b id="stake">0</b></span><button class="stat-plus" id="stakePlus" type="button" aria-label="Ir a staking">+</button></div>
+  <button class="stat helpb" id="bHelp" type="button" aria-label="Ayuda">❔</button>
+</div>
 <div id="scene" aria-hidden="true">
 <svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMin slice">
   <defs>
@@ -579,12 +585,6 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
   <g><circle cx="20" cy="215" r="2.4" fill="#ff6b6b"/><circle cx="34" cy="222" r="2.4" fill="#ffd54f"/><circle cx="52" cy="217" r="2.4" fill="#fff"/><circle cx="360" cy="228" r="2.4" fill="#ff8ad8"/><circle cx="380" cy="220" r="2.4" fill="#ffd54f"/></g>
 </svg><div class="fade"></div></div>
 
-<div class="stats" aria-label="Recursos de la granja">
-  <div class="stat" title="Cosechas disponibles"><span class="stat-value"><span class="ico" aria-hidden="true">🌾</span><b id="harv">0</b></span><button class="stat-plus" id="harvPlus" type="button" aria-label="Buscar cosechas en el mercado">+</button></div>
-  <div class="stat" title="Semillas disponibles"><span class="stat-value"><span class="ico" aria-hidden="true">🌱</span><b id="seed">0</b></span><button class="stat-plus" id="seedPlus" type="button" aria-label="Conseguir semillas en la tienda">+</button></div>
-  <div class="stat" title="Semillas en staking"><span class="stat-value"><span class="ico" aria-hidden="true">🔒</span><b id="stake">0</b></span><button class="stat-plus" id="stakePlus" type="button" aria-label="Ir a staking">+</button></div>
-  <button class="stat helpb" id="bHelp" type="button" aria-label="Ayuda">❔</button>
-</div>
 <div class="playerbar" aria-label="Jugador conectado"><span aria-hidden="true">👨‍🌾</span><span class="playername" id="playerName">Granjero</span><span class="community-counts" id="communityCounts" aria-live="polite"><span>🟢 <b id="activeFarmers">—</b> activos ahora</span><span>👥 <b id="totalFarmers">—</b> registrados</span></span></div>
 <div id="evBar"></div>
 
