@@ -8,7 +8,7 @@ Last reconciled: 2026-12-10
 - Master contract: `EQCUXalqACftfEjn4SFxFIKTezeYHJN6o_iqxJQuKU3K8z_V`.
 - Supply: 1,000,000,000 MGR; 9 decimals; non-mintable.
 - The owner reports four outgoing allocations completed in Gram Wallet and confirms the Treasury balance is 595,000,000 MGR.
-- The detailed owner-reported wallet registry and available transaction receipts are in [mgr-mainnet-wallet-registry.md](mgr-mainnet-wallet-registry.md).
+- The detailed owner-reported wallet registry contains all four full transaction hashes supplied by the owner and their explicit allocation mapping: Liquidity 170M, Prizes 100M, Creator 50M, Development 85M. See [mgr-mainnet-wallet-registry.md](mgr-mainnet-wallet-registry.md).
 
 ## Application integration status
 
@@ -27,7 +27,7 @@ Production commit: `25875e77f51924703df08386f50e0fa9b2e870b5`.
 
 Older files such as `mgr-mainnet-cutover-checklist.md` and `mgr-mainnet-wallet-address-precheck.md` describe an earlier preparation phase. Their statements that deployment, transfers, or on-chain checks are pending are historical and are superseded by the later owner-reported deployment/distribution record in the wallet registry and this status note. Do not use those older pending statements as the current operational state.
 
-The registry is an owner-reported reconciliation, not an independent on-chain audit. Three transaction hashes remain abbreviated in the available receipt record; do not fabricate or infer their missing characters. Full hashes can be added later from the original Gram Wallet transaction details or a verified explorer record.
+The registry is an owner-reported reconciliation, not an independent on-chain audit. The full hashes were supplied by the owner and mapped explicitly to their respective amounts and destination wallet categories; they have not been independently verified against an on-chain explorer in this repository.
 
 ## Safety boundary
 
