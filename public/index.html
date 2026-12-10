@@ -1260,6 +1260,40 @@ body[data-theme=nieve] .farm-scene>.theme-landscape-nieve{display:block}
   .stats .stat b{font-size:9px}
 }
 
+
+/* Corrección Testnet: el HUD queda antes del nombre del granjero. */
+/* Las parcelas conservan el aspecto original previo a mostrar el paisaje. */
+#viewFarm .farm-scene .farm-module>.grid .plot:not(.locked),
+#viewFarm .farm-scene .grid .plot:not(.locked){
+  position:relative!important;
+  width:100%!important;
+  max-width:none!important;
+  min-width:0!important;
+  height:auto!important;
+  min-height:150px!important;
+  max-height:none!important;
+  margin:0!important;
+  padding:10px 8px!important;
+  border:2px solid #3b2823!important;
+  border-radius:16px!important;
+  clip-path:none!important;
+  background:linear-gradient(var(--soil),var(--soil2))!important;
+  box-shadow:none!important;
+  filter:none!important;
+  transform:none!important;
+}
+#viewFarm .farm-scene .plot:not(.locked)::before{
+  display:none!important;
+  content:none!important;
+}
+#viewFarm .farm-scene .plot.ready:not(.locked){
+  border-color:var(--gold)!important;
+  background:linear-gradient(var(--soil),var(--soil2))!important;
+  box-shadow:0 0 0 2px #ffd54f44,0 0 18px #ffd54f55!important;
+}
+#viewFarm .farm-scene .plot.dead:not(.locked){filter:grayscale(.8) sepia(.4)!important}
+#viewFarm .farm-scene .plot.sick:not(.locked){filter:saturate(.55)!important}
+
 </style>
 </head>
 <body class="v-farm auth-pending">
@@ -1291,12 +1325,12 @@ body[data-theme=nieve] .farm-scene>.theme-landscape-nieve{display:block}
   <g><circle cx="20" cy="215" r="2.4" fill="#ff6b6b"/><circle cx="34" cy="222" r="2.4" fill="#ffd54f"/><circle cx="52" cy="217" r="2.4" fill="#fff"/><circle cx="360" cy="228" r="2.4" fill="#ff8ad8"/><circle cx="380" cy="220" r="2.4" fill="#ffd54f"/></g>
 </svg><div class="fade"></div></div>
 
-<div class="playerbar" aria-label="Jugador conectado"><span aria-hidden="true">👨‍🌾</span><span class="playername" id="playerName">Granjero</span><span class="community-counts" id="communityCounts" aria-live="polite"><span>🟢 <b id="activeFarmers">—</b> activos ahora</span><span>👥 <b id="totalFarmers">—</b> registrados</span></span></div>
 <div class="stats">
   <div class="stat"><small>COSECHA</small><span class="ico">🌾</span><b id="harv">0</b></div>
   <div class="stat"><small>SEMILLAS</small><span class="ico">🌱</span><b id="seed">0</b></div>
   <div class="stat"><small>STAKEADO</small><span class="ico">🔒</span><b id="stake">0</b></div>
 </div>
+<div class="playerbar" aria-label="Jugador conectado"><span aria-hidden="true">👨‍🌾</span><span class="playername" id="playerName">Granjero</span><span class="community-counts" id="communityCounts" aria-live="polite"><span>🟢 <b id="activeFarmers">—</b> activos ahora</span><span>👥 <b id="totalFarmers">—</b> registrados</span></span></div>
 <div id="evBar"></div>
 
 <!-- ============ PANTALLA: GRANJA ============ -->
