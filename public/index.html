@@ -2588,6 +2588,9 @@ function decorSideButton(slot) {
   return b;
 }
 function placeProductivePlot(moduleGrid, plot, plotIndex) {
+  // Esta distribución usa cinco carriles: parcela izquierda (2), decoración central (1), parcela derecha (2).
+  // Una regla CSS posterior forzaba tres columnas en móviles y rompía la quinta parcela.
+  moduleGrid.style.setProperty("grid-template-columns", "repeat(5,minmax(0,1fr))", "important");
   const local = plotIndex % 5;
   if (local < 4) {
     // Dos bandas: cada parcela grande ocupa la altura de dos mini parcelas.
@@ -2821,6 +2824,10 @@ $("levelPanel").onclick = () => show("level");
 $("wxBar").onclick = () => show("weather");
 $("weatherBack").onclick = () => show("farm");
 $("levelBack").onclick = () => show("farm");
+$("harvPlus").onclick = () => show("market");
+$("seedPlus").onclick = () => show("shop");
+$("stakePlus").onclick = () => show("stake");
+$("bHelp").onclick = () => { const help = document.querySelector("#viewFarm .farm-help"); if (help) { help.open = true; help.scrollIntoView({ behavior: "smooth", block: "center" }); } };
 $("fmTrial").onclick = () => call("granjero/prueba").then((ok) => ok && toast(`🧑‍🌾 ¡Granjero activo por ${S.farmer.trialDays} días!`));
 function renderFarmer() {
   const F = S.farmer, now = Date.now() + offset;
