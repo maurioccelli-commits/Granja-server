@@ -74,7 +74,7 @@ export const CFG = {
   mgrMaxSupply: 1_000_000_000,
   mgrValuePerToken: Number(ENV.MGR_VALUE_PER_TOKEN || 120000), // 120.000 de valor de cosecha = 1 MGR
   mgrMinConvert: Number(ENV.MGR_MIN_CONVERT || 0.001),       // mínimo acordado: 0,001 MGR por conversión
-  mgrMinWithdraw: Number(ENV.MGR_MIN_WITHDRAW || 500),      // mínimo independiente para retiros: 500 MGR
+  mgrMinWithdraw: 500,                                      // mínimo independiente para retiros: 500 MGR
   mgrDailyLimit: Number(ENV.MGR_DAILY_LIMIT || 1), // máximo diario inicial por jugador
   mgrAdminSecret: ENV.MGR_ADMIN_SECRET || "",
   // Dirección pública de la tesorería propietaria MGR en TON Testnet (workchain 0).
@@ -2647,7 +2647,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (r === "ton/convertir") { game.convertirMgr(id, name, body); return json(res, 200, await mgrSummaryWithOnchain(db, id, getOnchainBalance)); }
         if (r === "ton/retirar") {
           const amountText = String(body.amount ?? "").trim();
-          if (amountText.length > 17 || !/^\\d+(?:\\.\\d{1,9})?$/.test(amountText)) throw badReq("Ingresá una cantidad válida (hasta 9 decimales)");
+          if (amountText.length > 17 || !/^\d+(?:\.\d{1,9})?$/.test(amountText)) throw badReq("Ingresá una cantidad válida (hasta 9 decimales)");
           const [whole, fraction = ""] = amountText.split(".");
           const units = BigInt(whole + fraction.padEnd(9, "0"));
           if (units <= 0n || units > BigInt("9223372036854775807")) throw badReq("La cantidad de retiro está fuera del rango permitido");
