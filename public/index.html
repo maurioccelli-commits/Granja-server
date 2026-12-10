@@ -572,6 +572,12 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
 .farm-feature-stack>.weather-card .nx{max-width:42px}
 .farm-feature-stack>.weather-card .wx-open{font-size:6px;right:5px;bottom:2px}
 @media(min-width:420px){.farm-feature-cards{grid-template-columns:repeat(2,112px);grid-template-rows:64px 64px}.farm-feature-stack{grid-template-columns:112px;grid-template-rows:64px 64px}.farm-feature-stack>.level-card,.farm-feature-stack>.weather-card,.farm-feature-cards>.community-card{width:112px;height:64px;min-width:112px;min-height:64px;max-width:112px;max-height:64px}}
+
+/* Corrección de ubicación: dos tarjetas apiladas a la izquierda y Comunidad a la derecha, todo el conjunto alineado al borde derecho. */
+.farm-feature-cards{width:100%;grid-template-columns:92px 92px;grid-template-rows:58px 58px;justify-content:end;align-items:start}
+.farm-feature-stack{grid-column:1;grid-row:1 / span 2;grid-template-columns:92px;grid-template-rows:58px 58px}
+.farm-feature-cards>.community-card{grid-column:2;grid-row:1}
+@media(max-width:360px){.farm-feature-cards{grid-template-columns:92px 92px;grid-template-rows:58px 58px}.farm-feature-stack{grid-template-rows:58px 58px}}
 </style>
 </head>
 <body class="v-farm">
@@ -625,8 +631,8 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
     <div class="farm-feature-stack">
       <button type="button" id="levelPanel" class="box level-card" aria-label="Ver nivel y progreso del granjero"></button>
       <button type="button" class="wx weather-card" id="wxBar" aria-label="Ver pronóstico extendido"></button>
-      <button type="button" class="community-card" id="communityCard" aria-label="Abrir comunidad y patrocinadores"><span class="feature-art" aria-hidden="true">🧑‍🤝‍🧑</span><span class="feature-copy"><b>Comunidad</b><small>Canales y premios</small></span></button>
     </div>
+    <button type="button" class="community-card" id="communityCard" aria-label="Abrir comunidad y patrocinadores"><span class="feature-art" aria-hidden="true">🧑‍🤝‍🧑</span><span class="feature-copy"><b>Comunidad</b><small>Canales y premios</small></span></button>
   </section>
   <div class="ptRow"><h2 id="plotsTitle">Tu granja</h2><button class="act hot" id="bPlot2">Nueva parcela</button></div>
   <button class="btn" id="bWaterAll" hidden style="margin:2px 0 8px"></button>
