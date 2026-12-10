@@ -1263,6 +1263,10 @@ body[data-theme=nieve] .farm-scene>.theme-landscape-nieve{display:block}
 <div id="authGate"><div class="panel"><h2 style="color:#ffd54f">Acceso al entorno de pruebas</h2><p id="authMessage">Ingresá la clave privada para continuar.</p><input id="authKey" type="password" autocomplete="off" placeholder="Clave privada"><p class="error" id="authError"></p><button id="authSubmit" type="button">Verificar acceso</button></div></div>
 <div class="stats" aria-label="Recursos de la granja">
   <div class="stat" title="Cosechas disponibles"><span class="stat-value"><span class="ico" aria-hidden="true">🌾</span><b id="harv">0</b></span><button class="stat-plus" id="harvPlus" type="button" aria-label="Buscar cosechas en el mercado">+</button></div>
+  <div class="stat" title="Semillas disponibles"><span class="stat-value"><span class="ico" aria-hidden="true">🌱</span><b id="seed">0</b></span><button class="stat-plus" id="seedPlus" type="button" aria-label="Conseguir semillas en la tienda">+</button></div>
+  <div class="stat" title="Semillas en staking"><span class="stat-value"><span class="ico" aria-hidden="true">🔒</span><b id="stake">0</b></span><button class="stat-plus" id="stakePlus" type="button" aria-label="Ir a staking">+</button></div>
+  <button class="stat helpb" id="bHelp" type="button" aria-label="Ayuda">❔</button>
+</div>
 <div id="scene" aria-hidden="true">
 <svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMin slice">
   <defs>
@@ -1290,10 +1294,6 @@ body[data-theme=nieve] .farm-scene>.theme-landscape-nieve{display:block}
   <g><circle cx="20" cy="215" r="2.4" fill="#ff6b6b"/><circle cx="34" cy="222" r="2.4" fill="#ffd54f"/><circle cx="52" cy="217" r="2.4" fill="#fff"/><circle cx="360" cy="228" r="2.4" fill="#ff8ad8"/><circle cx="380" cy="220" r="2.4" fill="#ffd54f"/></g>
 </svg><div class="fade"></div></div>
 
-  <div class="stat" title="Semillas disponibles"><span class="stat-value"><span class="ico" aria-hidden="true">🌱</span><b id="seed">0</b></span><button class="stat-plus" id="seedPlus" type="button" aria-label="Conseguir semillas en la tienda">+</button></div>
-  <div class="stat" title="Semillas en staking"><span class="stat-value"><span class="ico" aria-hidden="true">🔒</span><b id="stake">0</b></span><button class="stat-plus" id="stakePlus" type="button" aria-label="Ir a staking">+</button></div>
-  <button class="stat helpb" id="bHelp" type="button" aria-label="Ayuda">❔</button>
-</div>
 <div class="playerbar" aria-label="Jugador conectado"><span aria-hidden="true">👨‍🌾</span><span class="playername" id="playerName">Granjero</span><span class="community-counts" id="communityCounts" aria-live="polite"><span>🟢 <b id="activeFarmers">—</b> activos ahora</span><span>👥 <b id="totalFarmers">—</b> registrados</span></span></div>
 <div id="evBar"></div>
 
