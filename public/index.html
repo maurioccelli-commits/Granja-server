@@ -591,6 +591,26 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
 .farm-feature-stack>.level-card,.farm-feature-stack>.weather-card{position:relative;display:flex;flex:0 0 58px;width:92px;height:58px;min-width:92px;min-height:58px;max-width:92px;max-height:58px;margin:0;box-sizing:border-box}
 .farm-feature-cards>.community-card{position:relative;display:flex;flex:0 0 92px;align-self:flex-start;width:92px;height:58px;min-width:92px;min-height:58px;max-width:92px;max-height:58px;margin:0;box-sizing:border-box}
 @media(min-width:420px){.farm-feature-stack{flex-basis:112px;width:112px;min-width:112px;max-width:112px}.farm-feature-stack>.level-card,.farm-feature-stack>.weather-card{flex-basis:64px;width:112px;height:64px;min-width:112px;min-height:64px;max-width:112px;max-height:64px}.farm-feature-cards>.community-card{flex-basis:112px;width:112px;height:64px;min-width:112px;min-height:64px;max-width:112px;max-height:64px}}
+
+/* Paisajes exclusivos para cada tema; se mantienen decorativos detrás de las tarjetas. */
+#scene{z-index:0;overflow:hidden}
+#scene>.theme-landscape{position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none}
+#scene>.theme-landscape-pradera{display:block}
+body[data-theme=otono] #scene>.theme-landscape{display:none}
+body[data-theme=otono] #scene>.theme-landscape-otono{display:block}
+body[data-theme=atardecer] #scene>.theme-landscape{display:none}
+body[data-theme=atardecer] #scene>.theme-landscape-atardecer{display:block}
+body[data-theme=noche] #scene>.theme-landscape{display:none}
+body[data-theme=noche] #scene>.theme-landscape-noche{display:block}
+body[data-theme=nieve] #scene>.theme-landscape{display:none}
+body[data-theme=nieve] #scene>.theme-landscape-nieve{display:block}
+#scene .fade{background:linear-gradient(transparent,var(--scene-fade,#123a1f))}
+body[data-theme=otono]{--scene-fade:#3a1a08}
+body[data-theme=atardecer]{--scene-fade:#2a1538}
+body[data-theme=noche]{--scene-fade:#03040f}
+body[data-theme=nieve]{--scene-fade:#2a3f50}
+@media(prefers-reduced-motion:reduce){#scene>.theme-landscape{animation:none!important}}
+
 </style>
 </head>
 <body class="v-farm">
@@ -609,7 +629,7 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
   <button class="stat helpb" id="bHelp" type="button" aria-label="Ayuda">❔</button>
 </div>
 <div id="scene" aria-hidden="true">
-<svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMin slice">
+<svg class="theme-landscape theme-landscape-pradera" viewBox="0 0 400 260" preserveAspectRatio="xMidYMin slice">
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3fb0f0"/><stop offset=".65" stop-color="#a9e0ff"/><stop offset="1" stop-color="#dff5ff"/></linearGradient>
     <radialGradient id="sun"><stop offset="0" stop-color="#fffbd0"/><stop offset=".45" stop-color="#ffe56a"/><stop offset="1" stop-color="#ffe56a00"/></radialGradient>
@@ -633,6 +653,36 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
   <g stroke="#b98a5a" stroke-width="2.4" stroke-linecap="round"><path d="M200 196 H300 M200 204 H300"/><path d="M206 192 V210 M226 192 V210 M246 192 V210 M266 192 V210 M286 192 V210" stroke-width="3"/></g>
   <g fill="none" stroke="#3a3a4a" stroke-width="1.6" stroke-linecap="round" class="birds"><path d="M200 40 q4 -5 8 0 q4 -5 8 0"/><path d="M232 56 q3 -4 6 0 q3 -4 6 0"/><path d="M180 70 q3 -4 6 0 q3 -4 6 0"/></g>
   <g><circle cx="20" cy="215" r="2.4" fill="#ff6b6b"/><circle cx="34" cy="222" r="2.4" fill="#ffd54f"/><circle cx="52" cy="217" r="2.4" fill="#fff"/><circle cx="360" cy="228" r="2.4" fill="#ff8ad8"/><circle cx="380" cy="220" r="2.4" fill="#ffd54f"/></g>
+</svg>
+<svg class="theme-landscape theme-landscape-otono" viewBox="0 0 400 260" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+ <defs><linearGradient id="autumnSky" x2="0" y2="1"><stop stop-color="#f6a45c"/><stop offset=".62" stop-color="#e97848"/><stop offset="1" stop-color="#f4bd75"/></linearGradient></defs>
+ <rect width="400" height="260" fill="url(#autumnSky)"/><circle cx="305" cy="72" r="35" fill="#ffe4a0" opacity=".95"/><circle cx="305" cy="72" r="52" fill="#ffd68a" opacity=".18"/>
+ <path d="M0 168Q70 115 145 160T290 148T400 158V260H0Z" fill="#a95a32"/><path d="M0 198Q90 158 190 190T400 185V260H0Z" fill="#75402a"/><path d="M0 224Q100 194 220 218T400 210V260H0Z" fill="#4c3024"/>
+ <g stroke="#68402a" stroke-width="8" stroke-linecap="round"><path d="M75 174V105M75 133L48 111M75 139L103 110M190 179V112M190 140L164 119M190 140L216 116M342 178V104M342 133L317 113M342 133L368 111"/></g>
+ <g fill="#d85b32"><circle cx="75" cy="99" r="34"/><circle cx="48" cy="115" r="23"/><circle cx="102" cy="113" r="24"/></g><g fill="#f28a3c"><circle cx="190" cy="103" r="34"/><circle cx="164" cy="120" r="23"/><circle cx="216" cy="118" r="24"/></g><g fill="#b94c2b"><circle cx="342" cy="96" r="36"/><circle cx="316" cy="114" r="23"/><circle cx="368" cy="112" r="24"/></g>
+ <g fill="#ffd77b"><path d="M130 65q14-16 22 0q-10 15-22 0"/><path d="M250 120q13-15 21 0q-10 14-21 0"/><path d="M275 164q13-15 21 0q-10 14-21 0"/></g>
+</svg>
+<svg class="theme-landscape theme-landscape-atardecer" viewBox="0 0 400 260" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+ <defs><linearGradient id="sunsetSky" x2="0" y2="1"><stop stop-color="#ef8355"/><stop offset=".48" stop-color="#f5a16d"/><stop offset="1" stop-color="#755080"/></linearGradient></defs>
+ <rect width="400" height="260" fill="url(#sunsetSky)"/><circle cx="200" cy="133" r="49" fill="#ffe3a0"/><path d="M0 175Q85 125 170 168T330 159T400 170V260H0Z" fill="#7c5365"/><path d="M0 205Q95 163 190 198T400 194V260H0Z" fill="#4f3a5d"/><path d="M0 232Q100 200 210 225T400 220V260H0Z" fill="#302c4a"/>
+ <g fill="#f9bd86" opacity=".8"><path d="M0 100q35-22 70 0q30-18 58 2q-30 12-60 5q-36 10-68-7"/><path d="M270 82q30-19 58 0q32-18 65 3q-28 12-62 5q-34 8-61-8"/></g>
+ <g fill="#293449"><path d="M35 208l19-56 19 56h-9v24H44v-24zM315 204l23-70 23 70h-11v30h-24v-30zM260 212l16-48 16 48h-8v21h-16v-21z"/></g>
+</svg>
+<svg class="theme-landscape theme-landscape-noche" viewBox="0 0 400 260" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+ <defs><linearGradient id="nightSky" x2="0" y2="1"><stop stop-color="#111b48"/><stop offset=".7" stop-color="#27366b"/><stop offset="1" stop-color="#43517a"/></linearGradient></defs>
+ <rect width="400" height="260" fill="url(#nightSky)"/><circle cx="302" cy="65" r="34" fill="#fff0b8"/><circle cx="316" cy="53" r="31" fill="#17234f"/>
+ <g fill="#fff4c9"><circle cx="44" cy="45" r="2.5"/><circle cx="105" cy="78" r="2"/><circle cx="172" cy="35" r="2.2"/><circle cx="225" cy="85" r="1.8"/><circle cx="365" cy="112" r="2.2"/><circle cx="252" cy="30" r="1.5"/><circle cx="67" cy="112" r="1.6"/><path d="M135 54l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/></g>
+ <path d="M0 178Q80 125 160 166T310 156T400 171V260H0Z" fill="#26395b"/><path d="M0 211Q100 167 205 202T400 193V260H0Z" fill="#182b49"/>
+ <g fill="#101f38"><path d="M22 224l22-64 22 64H54v28H34v-28zM78 225l20-57 20 57h-9v26H87v-26zM330 226l24-72 24 72h-11v29h-26v-29zM275 226l18-54 18 54h-8v25h-20v-25z"/></g>
+ <path d="M0 245Q90 220 180 244T400 240V260H0Z" fill="#0d1b31"/>
+</svg>
+<svg class="theme-landscape theme-landscape-nieve" viewBox="0 0 400 260" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+ <defs><linearGradient id="snowSky" x2="0" y2="1"><stop stop-color="#9bc6df"/><stop offset=".62" stop-color="#d6eaf3"/><stop offset="1" stop-color="#f1f7fa"/></linearGradient></defs>
+ <rect width="400" height="260" fill="url(#snowSky)"/><circle cx="315" cy="58" r="29" fill="#fff7dc" opacity=".9"/>
+ <path d="M0 174L78 86l48 58 72-91 77 94 49-57 76 88v82H0Z" fill="#829fb1"/><path d="M40 130l38-44 25 30-17-5-9 10-12-7zM158 99l40-46 46 57-29-17-15 12-15-10zM299 125l25-35 35 40-24-12-13 9z" fill="#f8fcff"/>
+ <path d="M0 190Q90 160 180 185T400 177V260H0Z" fill="#dcebf1"/><path d="M0 222Q100 192 210 217T400 208V260H0Z" fill="#b7d0dc"/>
+ <g fill="#355c68"><path d="M45 208l22-62 22 62H76v31H58v-31zM105 213l18-52 18 52h-8v26h-20v-26zM300 209l24-68 24 68h-11v32h-26v-32zM350 216l17-48 17 48h-8v23h-18v-23z"/></g>
+ <g fill="#fff" opacity=".9"><circle cx="45" cy="55" r="3"/><circle cx="128" cy="37" r="2"/><circle cx="220" cy="67" r="2.5"/><circle cx="370" cy="35" r="2"/><circle cx="265" cy="120" r="2"/></g>
 </svg><div class="fade"></div></div>
 
 <div class="playerbar" aria-label="Jugador conectado"><span aria-hidden="true">👨‍🌾</span><span class="playername" id="playerName">Granjero</span><span class="community-counts" id="communityCounts" aria-live="polite"><span>🟢 <b id="activeFarmers">—</b> activos ahora</span><span>👥 <b id="totalFarmers">—</b> registrados</span></span></div>
