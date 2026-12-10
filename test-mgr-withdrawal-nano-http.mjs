@@ -138,16 +138,17 @@ try {
   const minimumHeaders = { ...playerHeaders, "x-dev-user": String(minimumPlayerId) };
   const minimumBalance = () => { const q = db.prepare("SELECT mgr_balance_nano AS n FROM players WHERE id=?"); q.setReadBigInts(true); return q.get(minimumPlayerId).n; };
   CFG.mgrMinWithdraw = 500;
-  result = await post("/api/ton/retirar", { amount: "499.999999999" }, minimumHeaders);
-  assert.equal(result.status, 400, "499.999999999 MGR debe quedar por debajo del mínimo");
-  assert.match(result.body.error, /mínimo es 500 MGR/);
+  let minimumResult;
+  minimumResult = await post("/api/ton/retirar", { amount: "499.999999999" }, minimumHeaders);
+  assert.equal(minimumResult.status, 400, "499.999999999 MGR debe quedar por debajo del mínimo");
+  assert.match(minimumResult.body.error, /mínimo es 500 MGR/);
   assert.equal(minimumBalance(), 1600000000000n, "una solicitud inferior al mínimo no debe descontar saldo");
-  result = await post("/api/ton/retirar", { amount: "500" }, minimumHeaders);
-  assert.equal(result.status, 200, "500 MGR exactos debe aceptarse");
-  assert.equal(result.body.withdrawalMinimum, 500);
+  minimumResult = await post("/api/ton/retirar", { amount: "500" }, minimumHeaders);
+  assert.equal(minimumResult.status, 200, "500 MGR exactos debe aceptarse");
+  assert.equal(minimumResult.body.withdrawalMinimum, 500);
   assert.equal(minimumBalance(), 1100000000000n);
-  result = await post("/api/ton/retirar", { amount: "500.000000001" }, minimumHeaders);
-  assert.equal(result.status, 200, "un importe superior al mínimo debe aceptarse");
+  minimumResult = await post("/api/ton/retirar", { amount: "500.000000001" }, minimumHeaders);
+  assert.equal(minimumResult.status, 200, "un importe superior al mínimo debe aceptarse");
   assert.equal(minimumBalance(), 599999999999n);
   CFG.mgrMinWithdraw = 0.001;
 
