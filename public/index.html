@@ -1149,6 +1149,117 @@ body[data-theme=nieve] .farm-scene>.theme-landscape-nieve{display:block}
 .decor-photo{display:block;width:100%;height:100%;min-height:46px;max-height:58px;object-fit:cover;object-position:50% 37%;border-radius:10px;filter:drop-shadow(0 2px 2px #1b2a16aa)}
 .decor-photo-helechos{object-position:50% 46%}.decor-photo-margaritas{object-position:50% 42%}.decor-photo-lavandas{object-position:50% 48%}.decor-photo-magnolias{object-position:50% 38%}.decor-photo-orquideas{object-position:50% 42%}
 .decor-photo-thumb{display:block;width:46px;height:46px;object-fit:cover;object-position:50% 37%;border-radius:11px;box-shadow:0 2px 5px #0005}
+
+
+/* Testnet: tarjetas compactas como Producción, en columna a la izquierda. */
+.farm-summary-cards{
+  display:flex!important;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:flex-start;
+  gap:6px;
+  width:100%;
+  margin:5px 0 8px;
+}
+.farm-summary-cards>.wx,
+.farm-summary-cards>.level-card{
+  box-sizing:border-box!important;
+  display:flex!important;
+  flex:0 0 58px;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:center;
+  gap:2px;
+  width:92px!important;
+  min-width:92px!important;
+  max-width:92px!important;
+  height:58px!important;
+  min-height:58px!important;
+  max-height:58px!important;
+  margin:0!important;
+  padding:5px 6px!important;
+  border-radius:10px;
+  overflow:hidden;
+  text-align:left;
+}
+.farm-summary-cards>.wx>b{font-size:18px;line-height:1}
+.farm-summary-cards>.wx strong,
+.farm-summary-cards>.level-card b{
+  display:block;
+  max-width:100%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:9px;
+  line-height:1.1;
+}
+.farm-summary-cards>.wx small,
+.farm-summary-cards>.level-card span{
+  max-width:100%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:7px!important;
+  line-height:1.05;
+}
+.farm-summary-cards>.wx .nx{margin:0;font-size:7px;text-align:left}
+.farm-summary-cards>.wx .wx-open{display:none}
+@media(min-width:420px){
+  .farm-summary-cards>.wx,
+  .farm-summary-cards>.level-card{
+    flex-basis:64px;
+    width:112px!important;min-width:112px!important;max-width:112px!important;
+    height:64px!important;min-height:64px!important;max-height:64px!important;
+    padding:6px 8px!important;
+  }
+  .farm-summary-cards>.wx>b{font-size:21px}
+  .farm-summary-cards>.wx strong,
+  .farm-summary-cards>.level-card b{font-size:10px}
+}
+
+/* Testnet: HUD superior compacto y sin truncar los saldos con puntos. */
+.stats{
+  position:sticky;
+  top:0;
+  z-index:20;
+  display:flex!important;
+  align-items:center;
+  gap:6px;
+  padding:6px 8px!important;
+  background:linear-gradient(180deg,#102b18f7,#14301aef);
+  border-bottom:1px solid #ffffff20;
+  backdrop-filter:blur(10px);
+  box-shadow:0 3px 12px #06190d66;
+}
+.stats .stat{
+  display:flex;
+  flex:1 1 0;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  min-width:0;
+  padding:6px 4px;
+  border-radius:10px;
+}
+.stats .stat small{display:none}
+.stats .stat .ico{flex:0 0 auto;font-size:15px;margin:0}
+.stats .stat b{
+  flex:0 1 auto;
+  min-width:0;
+  font-size:clamp(9px,2.8vw,13px);
+  letter-spacing:-.3px;
+  white-space:nowrap;
+  overflow:visible;
+  text-overflow:clip;
+  font-variant-numeric:tabular-nums;
+}
+@media(max-width:380px){
+  .stats{gap:4px;padding:5px 5px!important}
+  .stats .stat{gap:3px;padding:5px 3px}
+  .stats .stat .ico{font-size:13px}
+  .stats .stat b{font-size:9px}
+}
+
 </style>
 </head>
 <body class="v-farm auth-pending">
