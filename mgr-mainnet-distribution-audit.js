@@ -29,10 +29,6 @@ export async function verifyMGRMainnetDistribution({
     ...(process.env.TONCENTER_MAINNET_API_KEY ? { apiKey: process.env.TONCENTER_MAINNET_API_KEY } : {}),
   }),
 } = {}) {
-  if (!String(process.env.TONCENTER_MAINNET_API_KEY || "").trim()) {
-    return { ok: false, readOnly: true, status: "mainnet_api_key_missing", network: "mainnet" };
-  }
-
   const client = clientFactory();
   const master = Address.parse(MGR_MAINNET_MASTER);
   const results = [];
