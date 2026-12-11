@@ -2642,21 +2642,98 @@ async function visitarGranja(ownerId) {
     let farm = await api("coop/visita", { ownerId });
     const sheet = document.createElement("div");
     sheet.id = "coopFarmSheet";
-    sheet.style.cssText = "position:fixed;inset:0;z-index:10020;background:#000b;display:flex;align-items:flex-end;justify-content:center;padding:12px";
+    sheet.style.cssText = "position:fixed;inset:0;z-index:10020;background:#000c;display:flex;align-items:center;justify-content:center;padding:8px";
+    const close = () => sheet.remove();
     const paint = () => {
-      const rows = farm.plots.map((p) => {
-        const status = !p.planted ? "Parcela vacía" : p.dead ? "Planta seca" : p.sick ? "Necesita curación" : p.dry ? "Necesita agua" : "En buen estado";
-        const action = p.sick ? '<button class="btn gold" data-coop-action="curar" data-plot="' + p.index + '">💊 Curar · usar 1 remedio propio</button>'
-          : p.dry ? '<button class="btn gold" data-coop-action="regar" data-plot="' + p.index + '">💧 Regar 12 h · usar 1 agua propia</button>' : "";
-        return '<div class="li" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span><b>Parcela ' + (p.index + 1) + '</b><br><small>' + esc(p.crop || "—") + ' · ' + status + '</small></span>' + action + '</div>';
-      }).join("");
-      sheet.innerHTML = '<div style="width:100%;max-width:560px;max-height:88vh;overflow:auto;background:var(--card,#17351f);color:var(--text,#fff);border:1px solid var(--line);border-radius:18px;padding:16px">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div><h3 style="margin:0">🌱 Granja de ' + esc(farm.name) + '</h3><small style="color:var(--muted)">🤝 ' + esc(farm.coop) + ' · ayuda cooperativa</small></div><button class="btn" id="coopFarmClose" style="width:auto;padding:7px 12px">Cerrar</button></div>' +
-        '<p class="note">Tus recursos: 💧 ' + farm.resources.waters + ' aguas · 💊 ' + farm.resources.remedies + ' remedios. Ayudas restantes hoy: ' + farm.helpRemaining + '/' + farm.helpDailyLimit + '.</p>' +
-        '<div style="display:grid;gap:7px">' + (rows || '<div class="li">Esta granja todavía no tiene parcelas.</div>') + '</div>' +
-        '<small class="note" style="display:block;margin-top:10px">Solo podés regar o curar. No podés cosechar, sembrar ni retirar objetos.</small></div>';
-      sheet.querySelector("#coopFarmClose").onclick = () => sheet.remove();
-      sheet.querySelectorAll("[data-coop-action]").forEach((button) => button.onclick = async () => {
+      const totalSlots = Math.max(farm.plots.length, Math.min(25, Number(farm.maxPlots) || 25));
+      const totalModules = Math.max(1, Math.ceil(totalSlots / 5));
+      const placed = farm.decor?.placed || [];
+      const plotCards = [];
+      for (let i = 0; i < totalSlots; i++) {
+        const p = farm.plots[i];
+        const d = document.createElement("div");
+        d.className = "plot plot-card";
+        d.dataset.plot = i;
+        if (!p) {
+          d.classList.add(i < farm.plots.length ? "empty" : "locked");
+          d.innerHTML = i < farm.plots.length
+            ? '<div class="em">' + ART(0, -1) + '</div><div class="nm">Parcela ' + (i + 1) + '</div><div class="plot-state">Vacía</div>'
+            : '<div class="em">🔒</div><div class="nm">Parcela ' + (i + 1) + '</div><div class="plot-state">Bloqueada</div>';
+        } else if (!p.planted) {
+          d.classList.add("empty");
+          d.innerHTML = '<div class="em">' + ART(0, -1) + '</div><div class="nm">Parcela ' + (i + 1) + '</div><div class="plot-state">Vacía</div>';
+        } else {
+          const total = Math.max(1, Number(p.totalMs) || 1);
+          const left = Math.max(0, Number(p.remainingMs) || 0);
+          const stage = left <= 0 ? 3 : stageOf(1 - left / total);
+          const state = p.dead ? "dry" : p.sick ? "sick" : p.dry ? "dry" : "wet";
+          const art = plotCropArt(p.cropId, stage, state);
+          if (p.dead) {
+            d.classList.add("dead");
+            d.innerHTML = '<div class="em">' + art + '</div><div class="nm">' + esc(p.crop || "Cultivo") + '</div><div class="plot-state">🥀 Seca</div>';
+          } else if (p.sick) {
+            d.classList.add("sick");
+            d.innerHTML = (p.double ? '<i class="x2">✨ x2</i>' : '') + '<div class="em">' + art + '</div><div class="nm">' + esc(p.crop || "Cultivo") + '</div><div class="plot-state">🤒 Necesita curación</div>' +
+              '<button class="btn gold" data-coop-action="curar" data-plot="' + i + '" style="margin-top:6px;padding:6px 8px;font-size:12px" ' + (farm.helpRemaining <= 0 || farm.resources.remedies < 1 ? "disabled" : "") + '>💊 Curar</button>';
+          } else if (p.dry) {
+            d.classList.add("grow");
+            d.innerHTML = (p.double ? '<i class="x2">✨ x2</i>' : '') + '<div class="em">' + art + '</div><div class="nm">' + esc(p.crop || "Cultivo") + '</div><div class="plot-state">🥀 Necesita agua</div>' +
+              '<button class="btn gold" data-coop-action="regar" data-plot="' + i + '" style="margin-top:6px;padding:6px 8px;font-size:12px" ' + (farm.helpRemaining <= 0 || farm.resources.waters < 1 ? "disabled" : "") + '>💧 Regar</button>';
+          } else if (p.ready) {
+            d.classList.add("ready");
+            d.innerHTML = (p.double ? '<i class="x2">✨ x2</i>' : '') + '<div class="em">' + plotCropArt(p.cropId, 3, "ripe") + '</div><div class="nm">' + esc(p.crop || "Cultivo") + '</div><div class="tm">¡Lista!</div><div class="plot-state">🌾 Lista para cosechar</div>';
+          } else {
+            d.classList.add("grow");
+            d.innerHTML = (p.double ? '<i class="x2">✨ x2</i>' : '') + '<div class="em">' + art + '</div><div class="nm">' + esc(p.crop || "Cultivo") + '</div><div class="tm">' + fmt(left) + '</div><div class="wt">💧 ' + (p.waterRemainingMs > 0 ? fmt(p.waterRemainingMs) : "Con agua") + '</div><div class="bar"><i style="width:' + Math.min(100, Math.max(0, (1 - left / total) * 100)) + '%"></i></div>';
+          }
+        }
+        plotCards.push(d);
+      }
+      const modules = [];
+      for (let module = 0; module < totalModules; module++) {
+        const section = document.createElement("section");
+        section.className = "farm-module";
+        const grid = document.createElement("div");
+        grid.className = "grid";
+        section.appendChild(grid);
+        for (let i = module * 5; i < Math.min(totalSlots, module * 5 + 5); i++) placeProductivePlot(grid, plotCards[i], i);
+        const base = module * 10;
+        const decoPositions = [
+          {slot:base,col:3,row:1},{slot:base+1,col:3,row:2},{slot:base+2,col:3,row:3},{slot:base+3,col:3,row:4},
+          {slot:base+6,col:1,row:5},{slot:base+7,col:5,row:5},{slot:base+8,col:1,row:6},{slot:base+9,col:5,row:6}
+        ];
+        for (const pos of decoPositions) {
+          const item = placed.find(x => x.slot === pos.slot);
+          const deco = document.createElement("div");
+          deco.className = "decor-plot decor-grid-slot" + (item ? " filled" : "");
+          deco.style.gridColumn = String(pos.col);
+          deco.style.gridRow = String(pos.row);
+          deco.innerHTML = item ? decorPlantArt(item.id) : "<span>＋</span>";
+          grid.appendChild(deco);
+        }
+        for (const pos of [{slot:base+4,col:2,row:6},{slot:base+5,col:4,row:6}]) {
+          const item = placed.find(x => x.slot === pos.slot);
+          if (!item) continue;
+          const deco = document.createElement("div");
+          deco.className = "decor-plot decor-grid-slot filled";
+          deco.style.gridColumn = String(pos.col);
+          deco.style.gridRow = String(pos.row);
+          deco.innerHTML = decorPlantArt(item.id);
+          grid.appendChild(deco);
+        }
+        modules.push(section);
+      }
+      sheet.innerHTML = '<div class="coop-visit-panel" style="width:100%;max-width:620px;max-height:94vh;overflow:auto;background:var(--card,#17351f);color:var(--text,#fff);border:1px solid var(--line);border-radius:18px;padding:12px">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px"><div><h3 style="margin:0">🌱 Granja de ' + esc(farm.name) + '</h3><small style="color:var(--muted)">🤝 ' + esc(farm.coop) + ' · Visita cooperativa</small></div><button class="btn" id="coopFarmClose" style="width:auto;padding:8px 14px">Cerrar</button></div>' +
+        '<div class="box" style="padding:8px 10px;margin-bottom:10px"><small>💧 Tus aguas: ' + farm.resources.waters + ' · 💊 Tus remedios: ' + farm.resources.remedies + ' · Ayudas disponibles: ' + farm.helpRemaining + '/' + farm.helpDailyLimit + '</small></div>' +
+        '<div class="farm-scene" style="border-radius:14px;overflow:hidden"><div class="scene-sky"><span class="scene-label">🌿 Granja de ' + esc(farm.name) + '</span><span class="scene-theme">' + esc(farm.theme ? (farm.theme.icon + " " + farm.theme.name) : "Pradera") + '</span></div><div class="decor-layer" id="coopDecorRow" aria-label="Adornos de la granja"></div><div class="farm-modules-viewport" style="overflow:visible"><div class="farm-modules-track" style="display:block;transform:none;transition:none"></div></div></div>' +
+        '<small class="note" style="display:block;margin-top:8px">Solo podés ayudar a regar o curar. La cosecha, siembra y decoración pertenecen al dueño.</small></div>';
+      const track = sheet.querySelector(".farm-modules-track");
+      modules.forEach(section => track.appendChild(section));
+      const decorRow = sheet.querySelector("#coopDecorRow");
+      if (decorRow) decorRow.innerHTML = (farm.landscapeDecor || []).map(d => '<span class="decor-item decor-' + esc(d.id) + '" title="' + esc(d.name) + '" aria-label="' + esc(d.name) + '">' + esc(d.icon) + '</span>').join("");
+      sheet.querySelector("#coopFarmClose").onclick = close;
+      sheet.querySelectorAll("[data-coop-action]").forEach(button => button.onclick = async () => {
         button.disabled = true;
         try {
           await api("coop/ayuda", { ownerId: farm.ownerId, action: button.dataset.coopAction, plot: Number(button.dataset.plot) });
@@ -2669,7 +2746,7 @@ async function visitarGranja(ownerId) {
     };
     document.body.appendChild(sheet);
     paint();
-    sheet.addEventListener("click", (event) => { if (event.target === sheet) sheet.remove(); });
+    sheet.addEventListener("click", event => { if (event.target === sheet) close(); });
   } catch (e) { toast(e.message, true); }
 }
 function pintaCoops() {
