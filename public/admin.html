@@ -42,6 +42,16 @@ function pageList(items,key,render,query,refresh,empty){
  const nav=arr.length>PAGE_SIZE?'<div class="row"><button class="s" '+(s.page===0?'disabled':'')+' onclick="changePage(\''+key+'\','+(s.page-1)+')">← Anterior</button><span class="mut">Página '+(s.page+1)+' de '+pages+' · '+(start+1)+'–'+Math.min(start+PAGE_SIZE,arr.length)+' de '+arr.length+'</span><button class="s" '+(s.page>=pages-1?'disabled':'')+' onclick="changePage(\''+key+'\','+(s.page+1)+')">Siguiente →</button></div>':'<p class="mut">'+arr.length+' resultado(s) · 25 por página</p>';
  return body+nav;
 }
+// Paginación real contra el servidor: cada página pide solo 25 filas (page/limit). Cambiar el filtro reinicia a la página 1.
+const SRV=Object.create(null);
+function srvState(key,query){const q=String(query||"");let s=SRV[key];if(!s||s.query!==q)s=SRV[key]={page:1,query:q,reload:null};return s}
+function srvQS(key,query,extra){return "page="+srvState(key,query).page+"&limit="+PAGE_SIZE+(extra||"")}
+function srvNav(key,m,reload){
+ const s=SRV[key];if(s)s.reload=reload;const total=Number(m.total)||0,from=total?m.offset+1:0,to=Math.min(m.offset+m.limit,total);
+ return '<div class="row"><button class="s" '+(m.page<=1?'disabled':'')+' onclick="srvGo(\''+key+'\','+(m.page-1)+')">← Anterior</button><span class="mut">Página '+m.page+' · '+from+'–'+to+' de '+total+'</span><button class="s" '+(m.hasMore?'':'disabled')+' onclick="srvGo(\''+key+'\','+(m.nextPage||m.page)+')">Siguiente →</button></div>';
+}
+function srvGo(key,page){const s=SRV[key];if(!s||!s.reload)return;s.page=Math.max(1,page);s.reload()}
+function srvLast(key,m){return m.total>0&&m.page>1&&m.offset>=m.total?Math.max(1,Math.ceil(m.total/m.limit)):0}
 function changePage(key,page){const s=PAGE_STATE[key];if(!s)return;s.page=page;if(s.refresh)s.refresh()}
 function entrar(){KEY=$("key").value||KEY;api("stats").then(()=>{sessionStorage.setItem("k",KEY);$("login").hidden=true;$("app").hidden=false;go("stats")}).catch((e)=>{$("lerr").textContent=e.status===401?"Clave incorrecta o clave de administrador no configurada en Railway":e.message})}
 $("enter").onclick=entrar;$("out").onclick=()=>{sessionStorage.removeItem("k");location.reload()};if(KEY)entrar();
@@ -67,6 +77,8 @@ async function mgr(){
  <div class="card"><p class="mut">Cinco billeteras de asignación. El porcentaje corresponde al suministro fijo de 1.000 millones MGR. Los saldos actuales se completan con la consulta on-chain.</p><button class="g" id="mgr-distribution-audit">Actualizar saldos en cadena</button><p id="mgr-distribution-msg" class="mut">Todavía no se consultó la blockchain.</p><div id="mgr-wallets-onchain"></div></div>
  <h2>2. Jugadores y wallets vinculadas</h2>
  <div class="card"><label for="mgr-player-search">Buscar por nombre, ID o wallet</label><input id="mgr-player-search" type="search" placeholder="Escribí al menos 2 caracteres…"><p id="mgr-player-count" class="mut">Ingresá un criterio para buscar.</p><div id="mgr-player-results"></div></div>
+ <h3>Wallets vinculadas (consulta de solo lectura)</h3>
+ <div class="card"><label for="mgr-wallets-status">Estado</label><select id="mgr-wallets-status"><option value="">Todas</option><option value="approved">Aprobadas</option><option value="pending">Pendientes</option><option value="rejected">Rechazadas</option></select><p id="mgr-wallets-count" class="mut"></p><div id="mgr-wallets-list"></div><p class="mut">Solo consulta: desde este panel no se aprueba, rechaza ni modifica ninguna wallet.</p></div>
  <h2>3. Conversiones y procedencia</h2>
  <div class="card"><div id="mgr-conversions"></div></div>
  <h2>4. Retiros</h2>
@@ -76,7 +88,7 @@ async function mgr(){
  <h2>6. Contabilidad y movimientos</h2>
  <div class="card"><div id="mgr-accounting"></div></div>`;
  $("mgr-dashboard-refresh").onclick=cargarDashboardMgr;
- $("mgr-player-search").oninput=renderMgrPlayers;
+ $("mgr-player-search").oninput=()=>{clearTimeout(mgrPlayersTimer);mgrPlayersTimer=setTimeout(renderMgrPlayers,300)};$("mgr-wallets-status").onchange=cargarWalletsMgr;cargarWalletsMgr();
  $("mgr-distribution-audit").onclick=auditarDistribucionMgr;
  $("mgr-treasury-refresh").onclick=auditarDistribucionMgr;
  $("mgr-liquidity-verify").onclick=verificarLiquidezMgr;
@@ -107,7 +119,7 @@ async function cargarDashboardMgr(){
  const ids=["mgr-readonly","mgr-conversions","mgr-withdrawals","mgr-treasury","mgr-accounting","mgr-wallets-onchain","mgr-pool-status"];
  ids.forEach(id=>{if($(id))$(id).textContent="Actualizando…"});
  try{
-  const [d,r]=await Promise.all([api("mgr/dashboard"),api("mgr/readonly-status")]);
+  const [d,r]=await Promise.all([api("mgr/dashboard?compact=1"),api("mgr/readonly-status")]);
   MGR_DASHBOARD=d;
   $("mgr-readonly").innerHTML=`<div class="grid">
    ${k("Red",esc(r.network))}${k("Operaciones Mainnet",r.transactionsEnabled?"Habilitadas":"Bloqueadas")}${k("Suministro fijo",n(r.maxSupply)+" MGR")}${k("Asignado internamente",n(r.allocated,9)+" MGR")}
@@ -124,7 +136,7 @@ async function cargarDashboardMgr(){
   <h3>Consumo diario por jugador · ${esc(String(d.day))}</h3>${d.dailyConversions.length?d.dailyConversions.map(x=>`<div class="li"><span>${esc(x.name)} · #${n(x.playerId)}</span><b>${n(x.amount,9)} MGR</b></div>`).join(""):'<p class="mut">Sin conversiones registradas hoy.</p>'}
   <h3>Últimas conversiones</h3>${converts.length?converts.slice(0,30).map(x=>`<div class="li"><span><b>${esc(x.name)} · #${n(x.playerId)}</b><br><span class="mut">${esc(x.detail||"Conversión")} · ${n(x.seedsDelta)} semillas · ${fecha(x.created)}</span></span><b>+${n(x.delta,9)} MGR</b></div>`).join(""):'<p class="mut">Todavía no hay conversiones registradas en el ledger.</p>'}
   <p class="mut"><b>Procedencia elegible:</b> ${esc(d.provenancePolicy.eligible)}<br><b>Excluida:</b> ${esc(d.provenancePolicy.excluded)}</p>`;
-  $("mgr-withdrawals").innerHTML=d.withdrawals.length?pageList(d.withdrawals,"mgr-withdrawals",w=>`<div class="card"><b>${n(w.amount,9)} MGR</b> · jugador #${n(w.playerId)} <span class="mut">· ${esc(w.status)}</span><p class="mut">${fecha(w.created)} · Wallet destino</p><code>${esc(w.walletAddress)}</code>${w.txHash?`<p class="mut">Hash registrado: <code>${esc(w.txHash)}</code></p>`:""}${w.status==="pending"?'<div class="row"><button class="s" disabled>Aprobar / pagar · bloqueado</button><button class="s" disabled>Rechazar · bloqueado</button></div><p class="mut">Registro de pago y hash deshabilitados mientras Mainnet permanezca bloqueado.</p>':""}</div>`,"",()=>cargarDashboardMgr(),"No hay retiros registrados."):'<p class="mut">No hay retiros registrados.</p>';
+  cargarRetirosMgr();
   $("mgr-treasury").innerHTML=renderTreasuryMgr(MGR_DISTRIBUTION?.results||null);
   // El panel STON.fi se actualiza de forma independiente para evitar pisar su respuesta asíncrona.
   $("mgr-accounting").innerHTML=`<div class="grid">${k("Esquema",d.migration.status)}${k("Integridad SQLite",d.migration.integrity)}${k("Asientos totales",n(d.totals.ledgerEntries))}${k("Jugadores con wallet",n(d.totals.wallets))}</div><h3>Últimos movimientos del ledger</h3>${d.ledger.length?d.ledger.slice(0,60).map(x=>`<div class="li"><span><b>${esc(x.kind)}</b> · ${esc(x.name)} #${n(x.playerId)}<br><span class="mut">${esc(x.detail)} · ${fecha(x.created)} · ${esc(x.reference)}</span>${x.txHash?`<br><code>${esc(x.txHash)}</code>`:""}</span><b>${n(x.delta,9)} MGR</b></div>`).join(""):'<p class="mut">Ledger vacío.</p>'}`;
@@ -172,17 +184,35 @@ async function verificarLiquidezMgr(){
   report.textContent=e.data?.status==="mainnet_api_key_missing"?"Falta configurar TONCENTER_MAINNET_API_KEY en Railway para consultar esta transferencia.":(e.data?.error||e.message)+"\nNo se modificaron saldos, contabilidad ni estados de retiros.";
  }finally{btn.disabled=false}
 }
-function renderMgrPlayers(){
+let mgrPlayersTimer=null;
+async function renderMgrPlayers(){
  const host=$("mgr-player-results"),count=$("mgr-player-count"),input=$("mgr-player-search");
- if(!host||!count||!input||!MGR_DASHBOARD)return;
- const q=input.value.trim().toLocaleLowerCase("es");
- if(q.length<2){host.innerHTML='<p class="mut">Escribí al menos 2 caracteres para consultar jugadores.</p>';count.textContent=MGR_DASHBOARD.players.length+" jugadores disponibles para búsqueda.";return}
- const matches=MGR_DASHBOARD.players.filter(p=>{
-  const hay=[p.name,p.id,p.wallet?.address,p.wallet?.status,p.wallet?.network].join(" ").toLocaleLowerCase("es");
-  return hay.includes(q);
- });
- count.textContent=matches.length+" resultado(s) · 25 por página.";
- host.innerHTML=matches.length?pageList(matches,"mgr-players",p=>`<div class="card"><b>${esc(p.name)} · #${n(p.id)}</b><div class="grid">${k("Saldo MGR",p.mgrBalance==null?"No informado":n(p.mgrBalance,9))}${k("Wallet",p.wallet?esc(p.wallet.status):"No vinculada")}${k("Semillas elegibles",n(p.seedProvenance.eligible,2))}${k("Semillas excluidas",n(p.seedProvenance.excluded,2))}</div>${p.wallet?`<p class="mut">${esc(p.wallet.network)} · ${fecha(p.wallet.updated)}<br><code>${esc(p.wallet.address)}</code></p>`:'<p class="mut">No tiene wallet vinculada.</p>'}${p.wallet?.status==="pending"?'<div class="row"><button class="s" disabled>Aprobar · bloqueado</button><button class="s" disabled>Rechazar · bloqueado</button></div>':""}</div>`,q,()=>renderMgrPlayers(),"No se encontraron coincidencias."):'<p class="mut">No se encontraron coincidencias.</p>';
+ if(!host||!count||!input)return;
+ const q=input.value.trim();
+ if(q.length<2){host.innerHTML='<p class="mut">Escribí al menos 2 caracteres para consultar jugadores.</p>';count.textContent="Ingresá un criterio para buscar.";return}
+ try{const st=srvState("mgr-players",q.toLocaleLowerCase("es"));
+  const r=await api("mgr/players?q="+encodeURIComponent(q)+"&"+srvQS("mgr-players",q.toLocaleLowerCase("es")));
+  const back=srvLast("mgr-players",r);if(back){st.page=back;return renderMgrPlayers()}
+  count.textContent=r.total+" resultado(s) · 25 por página.";
+  host.innerHTML=(r.items.map(p=>`<div class="card"><b>${esc(p.name)} · #${n(p.id)}</b><div class="grid">${k("Saldo MGR",p.mgrBalance==null?"No informado":n(p.mgrBalance,9))}${k("Wallet",p.wallet?esc(p.wallet.status):"No vinculada")}${k("Semillas elegibles",n(p.seedProvenance.eligible,2))}${k("Semillas excluidas",n(p.seedProvenance.excluded,2))}</div>${p.wallet?`<p class="mut">${esc(p.wallet.network)} · ${fecha(p.wallet.updated)}<br><code>${esc(p.wallet.address)}</code></p>`:'<p class="mut">No tiene wallet vinculada.</p>'}${p.wallet?.status==="pending"?'<div class="row"><button class="s" disabled>Aprobar · bloqueado</button><button class="s" disabled>Rechazar · bloqueado</button></div>':""}</div>`).join("")||'<p class="mut">No se encontraron coincidencias.</p>')+srvNav("mgr-players",r,renderMgrPlayers);
+ }catch(e){host.innerHTML='<p class="bad">No se pudo consultar: '+esc(e.message)+'</p>'}
+}
+async function cargarRetirosMgr(){
+ const host=$("mgr-withdrawals");if(!host)return;
+ try{const st=srvState("mgr-withdrawals","");const r=await api("mgr/withdrawals?"+srvQS("mgr-withdrawals",""));
+  const back=srvLast("mgr-withdrawals",r);if(back){st.page=back;return cargarRetirosMgr()}
+  host.innerHTML=(r.items.map(w=>`<div class="card"><b>${n(w.amount,9)} MGR</b> · jugador #${n(w.playerId)} <span class="mut">· ${esc(w.status)}</span><p class="mut">${fecha(w.created)} · Wallet destino</p><code>${esc(w.walletAddress)}</code>${w.txHash?`<p class="mut">Hash registrado: <code>${esc(w.txHash)}</code></p>`:""}${w.status==="pending"?'<div class="row"><button class="s" disabled>Aprobar / pagar · bloqueado</button><button class="s" disabled>Rechazar · bloqueado</button></div><p class="mut">Registro de pago y hash deshabilitados mientras Mainnet permanezca bloqueado.</p>':""}</div>`).join("")||'<p class="mut">No hay retiros registrados.</p>')+srvNav("mgr-withdrawals",r,cargarRetirosMgr);
+ }catch(e){host.innerHTML='<p class="bad">No se pudieron consultar los retiros: '+esc(e.message)+'</p>'}
+}
+// Wallets vinculadas: consulta de solo lectura (sin aprobar, rechazar ni modificar).
+async function cargarWalletsMgr(){
+ const host=$("mgr-wallets-list"),sel=$("mgr-wallets-status");if(!host||!sel)return;
+ const status=sel.value;
+ try{const st=srvState("mgr-wallets",status);const r=await api("mgr/wallets?"+srvQS("mgr-wallets",status,status?"&status="+encodeURIComponent(status):""));
+  const back=srvLast("mgr-wallets",r);if(back){st.page=back;return cargarWalletsMgr()}
+  const c=r.counts||{};$("mgr-wallets-count").textContent=Object.keys(c).length?Object.entries(c).map(([k2,v])=>k2+": "+v).join(" · "):"Sin wallets registradas.";
+  host.innerHTML=(r.items.map(w=>`<div class="li"><span><b>${esc(w.name)} · #${n(w.playerId)}</b> <span class="mut">· ${esc(w.status)} · ${esc(w.network)}</span><br><code>${esc(w.address)}</code></span><span class="mut">${fecha(w.updated)}</span></div>`).join("")||'<p class="mut">No hay wallets con ese estado.</p>')+srvNav("mgr-wallets",r,cargarWalletsMgr);
+ }catch(e){host.innerHTML='<p class="bad">No se pudieron consultar las wallets: '+esc(e.message)+'</p>'}
 }
 const k=(t,v)=>`<div class="k"><small>${t}</small><b>${v}</b></div>`;
 async function actualizarResumenSalud(){
@@ -196,23 +226,20 @@ async function actualizarResumenSalud(){
  if(r2.status==="fulfilled"){const h=r2.value||{},sync=h.sync||{};if(!h.configured)set("health-r2","No configurado","Las copias se conservan localmente.","mut");else if(sync.status==="success")set("health-r2","Sincronización correcta",sync.completedAt?"Última sincronización: "+fecha(Date.parse(sync.completedAt)):"Última sincronización correcta.");else if(sync.status==="failed")set("health-r2","Revisar sincronización",sync.error||"La última sincronización falló.","bad");else set("health-r2","Configurado","Todavía no hay un resultado reciente de sincronización.","mut");}
  else set("health-r2","No disponible",r2.reason?.message||"No se pudo consultar R2","bad");
 }
-let alertasAdminCache=[];
-function renderAlertasAdmin(filtro=""){
- const host=$("alerts"),q=String(filtro||"").trim().toLocaleLowerCase("es");
- const rows=alertasAdminCache.filter(x=>[x.kind,x.name,x.player_id,x.detail].join(" ").toLocaleLowerCase("es").includes(q));
- const kinds=[...new Set(alertasAdminCache.map(x=>String(x.kind||"Sin tipo")))].sort((a,b)=>a.localeCompare(b,"es"));
- const groups=kinds.map(kind=>({kind,items:rows.filter(x=>String(x.kind||"Sin tipo")===kind)})).filter(g=>g.items.length);
- host.innerHTML=`<div class="card"><div class="row"><div><b>${alertasAdminCache.length} alertas registradas</b><br><span class="mut">Últimas alertas guardadas por el sistema. Consultarlas no las elimina.</span></div><button class="s" style="flex:0 0 94px" onclick="cargarAlertas()">↻ Actualizar</button></div>
- <input id="alerts-filter" placeholder="Buscar por tipo, jugador o detalle" value="${esc(filtro)}">
- <p class="mut">${rows.length} coincidencias · ${kinds.length} tipos registrados</p>
- ${pageList(rows,"alerts",x=>`<div class="li"><span><b>${esc(x.kind||"Sin tipo")} · ${esc(x.name||"Jugador")} · ID ${esc(x.player_id)}</b><br>${esc(x.detail||"Sin detalle")}</span><span class="mut">${new Date(x.ts).toLocaleString("es-AR")}</span></div>`,q,()=>renderAlertasAdmin(filtro),"No hay alertas registradas")}
- ${rows.length?"":'<p class="mut">'+(alertasAdminCache.length?"No hay alertas que coincidan con la búsqueda.":"Sin alertas registradas.")+'</p>'}</div>`;
- const input=$("alerts-filter");if(input)input.oninput=()=>renderAlertasAdmin(input.value);
-}
-async function cargarAlertas(){
- const host=$("alerts");host.innerHTML='<div class="card mut">Consultando alertas…</div>';
- try{const result=await api("alertas");if(!Array.isArray(result))throw new Error("Respuesta de alertas inválida");alertasAdminCache=result;renderAlertasAdmin()}
- catch(e){host.innerHTML='<div class="card"><b class="bad">No se pudieron cargar las alertas</b><p class="mut">'+esc(e.message)+'</p><button class="s" onclick="cargarAlertas()">↻ Reintentar</button></div>'}
+let alertasTimer=null;
+async function cargarAlertas(filtro){
+ const host=$("alerts");let input=$("alerts-filter");
+ const q=filtro!==undefined?String(filtro):(input?input.value:"");
+ if(!input){host.innerHTML=`<div class="card"><div class="row"><div><b id="alerts-total">Consultando alertas…</b><br><span class="mut">Últimas alertas guardadas por el sistema, 25 por página. Consultarlas no las elimina.</span></div><button class="s" style="flex:0 0 94px" onclick="cargarAlertas()">↻ Actualizar</button></div>
+ <input id="alerts-filter" placeholder="Buscar por tipo, jugador o detalle" value="${esc(q)}"><div id="alerts-list"></div></div>`;
+  input=$("alerts-filter");input.oninput=()=>{clearTimeout(alertasTimer);alertasTimer=setTimeout(()=>cargarAlertas(input.value),300)}}
+ const list=$("alerts-list");list.innerHTML='<p class="mut">Consultando alertas…</p>';
+ try{const st=srvState("alerts",q.trim());
+  const r=await api("alertas?"+srvQS("alerts",q.trim(),"&q="+encodeURIComponent(q.trim())));if(!Array.isArray(r.items))throw new Error("Respuesta de alertas inválida");
+  const back=srvLast("alerts",r);if(back){st.page=back;return cargarAlertas(q)}
+  $("alerts-total").textContent=r.total+(q.trim()?" coincidencias":" alertas registradas");
+  list.innerHTML=(r.items.map(x=>`<div class="li"><span><b>${esc(x.kind||"Sin tipo")} · ${esc(x.name||"Jugador")} · ID ${esc(x.player_id)}</b><br>${esc(x.detail||"Sin detalle")}</span><span class="mut">${new Date(x.ts).toLocaleString("es-AR")}</span></div>`).join("")||'<p class="mut">'+(q.trim()?"No hay alertas que coincidan con la búsqueda.":"Sin alertas registradas.")+'</p>')+srvNav("alerts",r,()=>cargarAlertas());
+ }catch(e){list.innerHTML='<p class="bad">No se pudieron cargar las alertas</p><p class="mut">'+esc(e.message)+'</p><button class="s" onclick="cargarAlertas()">↻ Reintentar</button>'}
 }
 async function stats(){const s=await api("stats"),j=s.jugadores,e=s.economia,m=await api("monetizacion");
  $("p-stats").innerHTML=`<h2>Estado general</h2><div class="grid">
@@ -310,8 +337,10 @@ async function listaReferidos(){
   <p class="mut">El jugador invitador es quien invitó a ${esc(x.invitado.nombre)}. Si buscás su ID o nombre, también aparecerán los demás jugadores que haya invitado.</p>
  </div>`).join(""):'<p class="mut">No se encontraron invitaciones.</p>';
 }
-async function lista(){const query=$("q").value,l=await api("jugadores?q="+encodeURIComponent(query));
- $("plist").innerHTML='<div class="card">'+pageList(l,"players",p=>'<div class="li" style="cursor:pointer" onclick="det('+p.id+')"><span>'+esc(p.name||"(sin nombre)")+' <span class="mut">#'+p.id+'</span> '+(p.suspendido?'<span class="bad">· suspendido</span>':'')+'</span><span class="mut">'+fecha(p.activo)+'</span></div>',query,()=>lista())+'</div>'}
+async function lista(){const query=$("q").value,key="players",st=srvState(key,query);
+ const l=await api("jugadores?q="+encodeURIComponent(query)+"&"+srvQS(key,query));
+ const back=srvLast(key,l);if(back){st.page=back;return lista()}
+ $("plist").innerHTML='<div class="card">'+(l.items.map(p=>'<div class="li" style="cursor:pointer" onclick="det('+p.id+')"><span>'+esc(p.name||"(sin nombre)")+' <span class="mut">#'+p.id+'</span> '+(p.suspendido?'<span class="bad">· suspendido</span>':'')+'</span><span class="mut">'+fecha(p.activo)+'</span></div>').join("")||'<p class="mut">Sin resultados</p>')+srvNav(key,l,lista)+'</div>'}
 async function det(id){const p=await api("jugador?id="+id);
  const sem=p.semillas.map((x,i)=>x?`${esc(p.cultivos[i])}: ${x}`:"").filter(Boolean).join(" · ")||"ninguna";
  const stk=p.stakes.map((x,i)=>x?`${esc(p.cultivos[i])}: ${x}`:"").filter(Boolean).join(" · ")||"nada";
@@ -360,7 +389,7 @@ const dur=(ms)=>{const m=Math.round(ms/60000),h=Math.floor(m/60);return h?`${h} 
 let TIPOS={};
 function evCampos(){const T=TIPOS[$("et").value];$("etd").textContent=T.desc;
  $("ef").innerHTML=T.fields.map((f)=>`<label class="mut" style="display:block;margin-top:6px">${esc(f.label)} (${f.min}–${f.max})<input class="ep" data-k="${f.k}" type="number" step="${f.int?1:0.1}" min="${f.min}" max="${f.max}" value="${f.def}"></label>`).join("")}
-async function eventos(){const r=await api("eventos"),el=$("p-ev");TIPOS=r.tipos;
+async function eventos(){const r=await api("eventos?"+srvQS("events","")),el=$("p-ev");const back=srvLast("events",r);if(back){SRV.events.page=back;return eventos()}TIPOS=r.tipos;
  const act=(e)=>({draft:[["iniciar","Iniciar","g"],["cancelar","Cancelar","r"]],scheduled:[["iniciar","Iniciar ya","g"],["cancelar","Cancelar","r"]],active:[["pausar","Pausar","s"],["cancelar","Cancelar","r"]],paused:[["reanudar","Reanudar","g"],["cancelar","Cancelar","r"]]}[e.status]||[]);
  el.innerHTML=`<h2>Nuevo evento</h2><div class="card"><select id="et">${Object.entries(r.tipos).map(([k,v])=>`<option value="${k}">${esc(v.name)}</option>`).join("")}</select>
  <p class="mut" id="etd" style="margin:6px 0"></p><div id="ef"></div>
@@ -368,11 +397,11 @@ async function eventos(){const r=await api("eventos"),el=$("p-ev");TIPOS=r.tipos
  <div class="row"><input id="edur" type="number" step="0.5" min="0.1" placeholder="Duración en horas (ej. 24)"></div>
  <label class="mut" style="display:block;margin-top:6px">Inicio programado (opcional)<input id="est" type="datetime-local"></label>
  <div class="row"><button class="s" onclick="evCrear(false)">Guardar / programar</button><button class="g" onclick="evCrear(true)">Crear e iniciar ya</button></div></div>
- <h2>Eventos</h2>${pageList(r.eventos,'events',(e)=>`<div class="card"><b>${esc(e.title)}</b> <span class="mut">#${e.id} · ${esc(r.tipos[e.type]?.name||e.type)}</span><br><span>${EST[e.status]}</span>
+ <h2>Eventos</h2>${(r.eventos.map((e)=>`<div class="card"><b>${esc(e.title)}</b> <span class="mut">#${e.id} · ${esc(r.tipos[e.type]?.name||e.type)}</span><br><span>${EST[e.status]}</span>
  <span class="mut"> · ${e.status==="active"?"termina en "+dur(e.endsIn):e.status==="scheduled"?"empieza "+new Date(e.startsAt).toLocaleString("es-AR")+" · dura "+dur(e.durH*3600000):e.status==="paused"||e.status==="draft"?"quedan "+dur(e.remaining):"duración "+dur(e.durH*3600000)}</span>
- ${e.fx?`<p>⚙️ ${esc(e.fx)}</p>`:""}${e.desc?`<p class="mut">${esc(e.desc)}</p>`:""}${act(e).length?`<div class="row">${act(e).map(([a,t,c])=>`<button class="${c}" onclick="evAccion(${e.id},'${a}')">${t}</button>`).join("")}</div>`:""}</div>`,"",()=>eventos(),"Todavía no hay eventos.")}`;
+ ${e.fx?`<p>⚙️ ${esc(e.fx)}</p>`:""}${e.desc?`<p class="mut">${esc(e.desc)}</p>`:""}${act(e).length?`<div class="row">${act(e).map(([a,t,c])=>`<button class="${c}" onclick="evAccion(${e.id},'${a}')">${t}</button>`).join("")}</div>`:""}</div>`).join("")||'<p class="mut">Todavía no hay eventos.</p>')+srvNav("events",r,eventos)}`;
  $("et").onchange=evCampos;evCampos()}
-async function codigos(){const r=await api("codigos"),el=$("p-cod"),t=Date.now();
+async function codigos(){const r=await api("codigos?"+srvQS("codes","")),el=$("p-cod"),t=Date.now();const back=srvLast("codes",r);if(back){SRV.codes.page=back;return codigos()}
  const est=(c)=>c.status!=="active"?"⛔ Desactivado":c.used>=c.max_uses?"🈵 Agotado":c.ends&&t>=c.ends?"⌛ Vencido":c.starts&&t<c.starts?"🕒 Programado":"✅ Activo";
  const prem=(w)=>[w.harv?w.harv+" 🌾":"",w.qty?w.qty+" × "+esc(r.cultivos[w.crop]):"",w.aguas?w.aguas+" 💧":"",w.remedios?w.remedios+" 💊":"",w.parcelas?w.parcelas+" parcela(s)":""].filter(Boolean).join(" · ");
  el.innerHTML=`<h2>Nuevo código</h2><div class="card"><input id="cc" maxlength="24" placeholder="Código (vacío = se genera uno al azar)" style="text-transform:uppercase">
@@ -385,9 +414,9 @@ async function codigos(){const r=await api("codigos"),el=$("p-cod"),t=Date.now()
  <label class="mut" style="display:block;margin-top:6px"><input id="cpub" type="checkbox" checked style="width:auto"> 📢 Publicar en el canal de códigos</label>${r.error?(r.error.historico?`<p class="mut">ℹ️ Error histórico (${new Date(r.error.ts).toLocaleString("es-AR")}): ${esc(r.error.detail)}. ${esc(r.error.motivo)}.</p>`:`<p style="color:#ff8a80">⚠️ Error actual de publicación (${new Date(r.error.ts).toLocaleString("es-AR")}): ${esc(r.error.detail)}. ${esc(r.error.motivo)}.</p>`):`<p class="mut">✅ Sin errores pendientes de publicación registrados.</p>`}${r.publicacion?`<p class="mut">📢 Última publicación confirmada: ${new Date(r.publicacion.ts).toLocaleString("es-AR")} · ${esc(r.publicacion.detail)}</p>`:""}<p class="mut">🤖 Códigos automáticos: cada ${r.autoCfg.everyH} h, ${r.autoCfg.maxUses} canjes, vale ${r.autoCfg.validH} h — <b>${r.auto?"ACTIVOS":"PAUSADOS"}</b> <button class="s" onclick="codAuto(${!r.auto})">${r.auto?"Pausar":"Activar"}</button></p><p class="mut">${r.canal?"Canal conectado ✅":"⚠️ Canal no configurado: falta la variable CODES_CHAT en Railway"}</p>
  <div class="row"><button class="g" onclick="codCrear()">Crear código</button></div>
  <p class="mut">Cada jugador puede canjearlo una sola vez. Las parcelas llegan hasta el máximo de 25.</p></div>
- <h2>Códigos</h2>${pageList(r.codigos,'codes',(c)=>`<div class="card"><b style="font-size:18px;letter-spacing:1px">${esc(c.code)}</b> <span class="mut">${est(c)}</span><br>🎁 ${prem(c.rewards)}<br>
+ <h2>Códigos</h2>${(r.codigos.map((c)=>`<div class="card"><b style="font-size:18px;letter-spacing:1px">${esc(c.code)}</b> <span class="mut">${est(c)}</span><br>🎁 ${prem(c.rewards)}<br>
  <span class="mut">Canjes: ${c.used}/${c.max_uses}${c.starts?" · empieza "+new Date(c.starts).toLocaleString("es-AR"):""}${c.ends?" · vence "+new Date(c.ends).toLocaleString("es-AR"):" · no vence"}${c.note?" · "+esc(c.note):""}</span>
- <div class="row">${c.status==="active"?`<button class="r" onclick="codAccion('${esc(c.code)}','desactivado')">Desactivar</button>`:`<button class="g" onclick="codAccion('${esc(c.code)}','activo')">Activar</button>`}${r.canal?`<button class="s" onclick="codAccion('${esc(c.code)}','publicar')">${c.posted?"📢 Volver a publicar":"⏳ Se publicará"}</button>`:""}</div></div>`,"",()=>codigos(),"Todavía no hay códigos.")}`}
+ <div class="row">${c.status==="active"?`<button class="r" onclick="codAccion('${esc(c.code)}','desactivado')">Desactivar</button>`:`<button class="g" onclick="codAccion('${esc(c.code)}','activo')">Activar</button>`}${r.canal?`<button class="s" onclick="codAccion('${esc(c.code)}','publicar')">${c.posted?"📢 Volver a publicar":"⏳ Se publicará"}</button>`:""}</div></div>`).join("")||'<p class="mut">Todavía no hay códigos.</p>')+srvNav("codes",r,codigos)}`}
 async function codCrear(){try{const n=(i)=>Number($(i).value)||0;
  const x=await api("codigo",{code:$("cc").value,harv:n("ch"),aguas:n("ca"),remedios:n("cr"),parcelas:n("cp"),crop:n("cs"),qty:n("cq"),maxUses:n("cm"),durationH:n("cd"),startAt:$("cst").value?new Date($("cst").value).getTime():0,note:$("cn").value,publicar:$("cpub").checked});
  alert("Código creado: "+x.code);codigos()}catch(e){alert(e.message)}}
@@ -397,23 +426,22 @@ async function evCrear(iniciar){try{const params={};document.querySelectorAll(".
  const st=$("est").value?new Date($("est").value).getTime():0;
  await api("evento",{type:$("et").value,title:$("etit").value,desc:$("edes").value,durationH:Number($("edur").value),params,iniciar,startAt:st});eventos()}catch(e){alert(e.message)}}
 async function evAccion(id,accion){if(accion==="cancelar"&&!confirm("¿Cancelar el evento? No se puede deshacer."))return;try{await api("evento/accion",{id,accion});eventos()}catch(e){alert(e.message)}}
-let registroAdminCache=null;
-function renderRegistroAdmin(filtro=""){
- const host=$("p-log"),q=String(filtro||"").trim().toLocaleLowerCase("es");
- const rows=(registroAdminCache?.log||[]).filter(x=>[x.action,x.player_id,x.detail].join(" ").toLocaleLowerCase("es").includes(q));
- const pagos=registroAdminCache?.pagos||[];
- host.innerHTML=`<h2>Acciones de administración</h2>
- <div class="card"><p class="mut">Registro guardado en la base de datos. Se muestran hasta 40 acciones recientes; el buscador filtra por tipo, jugador o detalle. Las acciones anteriores a este registro no se reconstruyen.</p>
- <div class="row"><input id="log-filter" placeholder="Filtrar por acción, jugador o detalle" value="${esc(filtro)}"><button class="s" style="flex:0 0 94px" onclick="log()">↻ Actualizar</button></div>
- <p class="mut">${rows.length} de ${(registroAdminCache?.log||[]).length} acciones visibles</p>
- ${pageList(rows,'admin-log',(x)=>`<div class="li"><span><b>${esc(x.action)}</b>${x.player_id==null?"":" · jugador #"+esc(x.player_id)}<br><span class="mut">${esc(x.detail||"Sin detalle")}</span></span><span class="mut">${fecha(x.ts)}</span></div>`,q,()=>renderRegistroAdmin(filtro),"No hay acciones que coincidan con ese filtro.")}
- </div>
- <h2>Últimos pagos con Stars</h2><div class="card">${pageList(pagos,'stars-payments',(x)=>`<div class="li"><span>#${esc(x.player_id)} · ${n(x.stars)} ⭐<br><span class="mut"><code>${esc(x.charge_id)}</code></span></span><span class="mut">${fecha(x.created)}</span></div>`,"",()=>renderRegistroAdmin(filtro),"Nada todavía")}</div>`;
- const input=$("log-filter");if(input)input.oninput=()=>renderRegistroAdmin(input.value);
-}
-async function log(){
- const host=$("p-log");host.innerHTML='<p class="mut">Cargando historial…</p>';
- try{registroAdminCache=await api("registro");renderRegistroAdmin()}
- catch(e){host.innerHTML='<div class="card"><p class="bad">No se pudo cargar el historial: '+esc(e.message)+'</p><button class="s" onclick="log()">↻ Reintentar</button></div>'}
+let logTimer=null;
+async function log(filtro){
+ const host=$("p-log");let input=$("log-filter");const q=filtro!==undefined?String(filtro):(input?input.value:"");
+ if(!input){host.innerHTML=`<h2>Acciones de administración</h2>
+ <div class="card"><p class="mut">Registro guardado en la base de datos, 25 por página; el buscador filtra por tipo, jugador o detalle. Las acciones anteriores a este registro no se reconstruyen.</p>
+ <div class="row"><input id="log-filter" placeholder="Filtrar por acción, jugador o detalle" value="${esc(q)}"><button class="s" style="flex:0 0 94px" onclick="log()">↻ Actualizar</button></div>
+ <p class="mut" id="log-count"></p><div id="log-list"></div></div>
+ <h2>Últimos pagos con Stars</h2><div class="card" id="stars-list"></div>`;
+  input=$("log-filter");input.oninput=()=>{clearTimeout(logTimer);logTimer=setTimeout(()=>log(input.value),300)}}
+ try{const lq=q.trim(),ls=srvState("admin-log",lq),ps=srvState("stars-payments","");
+  const r=await api("registro?logPage="+ls.page+"&logLimit="+PAGE_SIZE+"&pagosPage="+ps.page+"&pagosLimit="+PAGE_SIZE+"&logQ="+encodeURIComponent(lq));
+  const b1=srvLast("admin-log",r.logPage),b2=srvLast("stars-payments",r.pagosPage);
+  if(b1||b2){if(b1)ls.page=b1;if(b2)ps.page=b2;return log(q)}
+  $("log-count").textContent=r.logPage.total+(lq?" acciones coinciden":" acciones registradas");
+  $("log-list").innerHTML=(r.log.map(x=>`<div class="li"><span><b>${esc(x.action)}</b>${x.player_id==null?"":" · jugador #"+esc(x.player_id)}<br><span class="mut">${esc(x.detail||"Sin detalle")}</span></span><span class="mut">${fecha(x.ts)}</span></div>`).join("")||'<p class="mut">No hay acciones que coincidan con ese filtro.</p>')+srvNav("admin-log",r.logPage,()=>log());
+  $("stars-list").innerHTML=(r.pagos.map(x=>`<div class="li"><span>#${esc(x.player_id)} · ${n(x.stars)} ⭐<br><span class="mut"><code>${esc(x.charge_id)}</code></span></span><span class="mut">${fecha(x.created)}</span></div>`).join("")||'<p class="mut">Nada todavía</p>')+srvNav("stars-payments",r.pagosPage,()=>log());
+ }catch(e){host.innerHTML='<div class="card"><p class="bad">No se pudo cargar el historial: '+esc(e.message)+'</p><button class="s" onclick="log()">↻ Reintentar</button></div>'}
 }
 </script><script src="/admin-market.js"></script></body></html>

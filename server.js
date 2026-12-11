@@ -319,6 +319,49 @@ export function elegirPlantaVideo(r) {
 }
 
 // ---- Base de datos ----
+// Fila de jugador para el panel MGR (solo lectura): saldo, wallet y procedencia de semillas.
+function mgrPlayerRow(p, nanoReady) {
+  let seeds = [], extra = {};
+  try { seeds = JSON.parse(p.seeds || "[]"); } catch {}
+  try { extra = JSON.parse(p.extra || "{}"); } catch {}
+  const prov = Array.isArray(extra.seedProv) ? extra.seedProv : [];
+  let eligibleSeeds = 0, excludedSeeds = 0;
+  for (let i = 0; i < seeds.length; i++) {
+    const total = Math.max(0, Number(seeds[i]) || 0);
+    const item = prov[i];
+    const eligible = item && Number.isFinite(Number(item.eligible)) && Number(item.eligible) >= 0
+      ? Math.min(total, Number(item.eligible)) : 0;
+    eligibleSeeds += eligible;
+    excludedSeeds += Math.max(0, total - eligible);
+  }
+  return {
+    id: Number(p.id), name: p.name || "(sin nombre)",
+    mgrBalance: nanoReady ? formatMgrUnits(p.balance) : Number(p.balance || 0).toFixed(9),
+    wallet: p.address ? { address: p.address, network: p.network, status: p.wallet_status, updated: Number(p.wallet_updated || 0) } : null,
+    seedProvenance: { eligible: eligibleSeeds, excluded: excludedSeeds, tracked: prov.length === seeds.length },
+  };
+}
+
+// ---- Paginación administrativa (solo lectura). Máximo 25 por página. ----
+export const ADMIN_PAGE_MAX = 25;
+// Devuelve null si la llamada es antigua (sin page/limit/offset) para conservar la respuesta de siempre.
+export function adminPageOpts(source) {
+  const get = (k) => (source && typeof source.get === "function" ? source.get(k) : source?.[k]);
+  const has = (k) => { const v = get(k); return v !== null && v !== undefined && v !== ""; };
+  if (!has("page") && !has("limit") && !has("offset")) return null;
+  const lim = Math.floor(Number(get("limit")));
+  const limit = Math.min(ADMIN_PAGE_MAX, Number.isFinite(lim) && lim >= 1 ? lim : ADMIN_PAGE_MAX);
+  let offset;
+  if (has("offset")) { const o = Math.floor(Number(get("offset"))); offset = Number.isFinite(o) && o > 0 ? o : 0; }
+  else { const p = Math.floor(Number(get("page"))); offset = ((Number.isFinite(p) && p >= 1 ? p : 1) - 1) * limit; }
+  return { limit, offset };
+}
+export function adminPageMeta(total, o) {
+  total = Number(total) || 0;
+  const hasMore = o.offset + o.limit < total, page = Math.floor(o.offset / o.limit) + 1;
+  return { page, limit: o.limit, offset: o.offset, total, hasMore, nextPage: hasMore ? page + 1 : null };
+}
+
 export function openDb(file = CFG.dbPath) {
   const db = new DatabaseSync(file);
   // Serializa escritores concurrentes entre conexiones SQLite sin fallar por SQLITE_BUSY.
@@ -1625,7 +1668,9 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     // ---- Eventos (consola) ----
     // Devuelve los parámetros del evento activo de ese tipo (o null): sirve para que cada tipo futuro aplique su efecto
     eventoActivo: (type) => { evSync(); const e = db.prepare("SELECT * FROM events WHERE status='active' AND type=? ORDER BY id DESC LIMIT 1").get(type); return e ? evRow(e) : null; },
-    adminEventos: () => { evSync(); return { tipos: EVENT_TYPES, eventos: db.prepare("SELECT * FROM events ORDER BY id DESC LIMIT 50").all().map(evRow) }; },
+    adminEventos: (po = null) => { evSync();
+      if (!po) return { tipos: EVENT_TYPES, eventos: db.prepare("SELECT * FROM events ORDER BY id DESC LIMIT 50").all().map(evRow) };
+      return { tipos: EVENT_TYPES, eventos: db.prepare("SELECT * FROM events ORDER BY id DESC LIMIT ? OFFSET ?").all(po.limit, po.offset).map(evRow), ...adminPageMeta(db.prepare("SELECT COUNT(*) n FROM events").get().n, po) }; },
     adminEventoCrear: ({ type, title, desc = "", durationH, params = {}, iniciar = false, startAt = 0 }) => {
       const T = EVENT_TYPES[type];
       if (!T) fail("Tipo de evento inválido");
@@ -1747,7 +1792,14 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     }),
     puedeBienvenida: (id) => { const p = get(id); return !(p && p.extra.wp); },
     acreditarBienvenida: (id, chargeId, stars) => stars === WELCOME.stars && pagoUnico(id, chargeId, stars, (p) => { if (p.extra.wp) return false; p.extra.wp = 1; darPremio(p, WELCOME, "excluded"); }),
-    adminAlertas: () => db.prepare("SELECT a.id, a.ts, a.player_id, a.kind, a.detail, p.name FROM alerts a LEFT JOIN players p ON p.id=a.player_id ORDER BY a.id DESC LIMIT 50").all(),
+    adminAlertas: (po = null) => {
+      const base = "SELECT a.id, a.ts, a.player_id, a.kind, a.detail, p.name FROM alerts a LEFT JOIN players p ON p.id=a.player_id";
+      if (!po) return db.prepare(base + " ORDER BY a.id DESC LIMIT 50").all();
+      const q = String(po.q || "").trim().slice(0, 64), like = `%${q}%`;
+      const where = q ? " WHERE a.kind LIKE ? OR a.detail LIKE ? OR p.name LIKE ? OR CAST(a.player_id AS TEXT) LIKE ?" : "", args = q ? [like, like, like, like] : [];
+      return { items: db.prepare(base + where + " ORDER BY a.id DESC LIMIT ? OFFSET ?").all(...args, po.limit, po.offset),
+        ...adminPageMeta(db.prepare("SELECT COUNT(*) n FROM alerts a LEFT JOIN players p ON p.id=a.player_id" + where).get(...args).n, po) };
+    },
     // ---- Temas ----
     comprarTema: (id, name, { theme }) => act(id, name, (p) => {
       const T = THEMES.find((t) => t.id === theme); if (!T) fail("Tema inválido");
@@ -1804,7 +1856,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         throw e;
       }
     },
-    adminCodigos: () => ({ canal: !!CFG.codesChat, auto: !db.prepare("SELECT value FROM mgr_meta WHERE key='auto_codes_off'").get()?.value, autoCfg: AUTOCODE, error: (() => {
+    adminCodigos: (po = null) => ({ canal: !!CFG.codesChat, auto: !db.prepare("SELECT value FROM mgr_meta WHERE key='auto_codes_off'").get()?.value, autoCfg: AUTOCODE, error: (() => {
         const last = db.prepare("SELECT ts,detail FROM admin_log WHERE action='código error' ORDER BY id DESC LIMIT 1").get();
         if (!last) return null;
         const code = String(last.detail || "").split(":")[0];
@@ -1816,7 +1868,8 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       publicacion: (() => {
         const ok = db.prepare("SELECT ts,detail FROM admin_log WHERE action='código publicado' ORDER BY id DESC LIMIT 1").get();
         return ok || null;
-      })(), cultivos: CROPS.map((c) => c.name), codigos: db.prepare("SELECT * FROM codes ORDER BY created DESC LIMIT 100").all().map((c) => ({ ...c, rewards: JSON.parse(c.rewards) })) }),
+      })(), cultivos: CROPS.map((c) => c.name), codigos: (po ? db.prepare("SELECT * FROM codes ORDER BY created DESC, rowid DESC LIMIT ? OFFSET ?").all(po.limit, po.offset) : db.prepare("SELECT * FROM codes ORDER BY created DESC LIMIT 100").all()).map((c) => ({ ...c, rewards: JSON.parse(c.rewards) })),
+      ...(po ? adminPageMeta(db.prepare("SELECT COUNT(*) n FROM codes").get().n, po) : {}) }),
     adminCodigoCrear: ({ code = "", harv = 0, crop = 0, qty = 0, aguas = 0, remedios = 0, parcelas = 0, maxUses, durationH = 0, startAt = 0, note = "", publicar = false }) => {
       code = String(code || "").trim().toUpperCase();
       if (!code) { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; code = Array.from(crypto.randomBytes(8), (b) => A[b % A.length]).join(""); }
@@ -1901,10 +1954,13 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         mgr: { asignado: Number(q("SELECT value FROM mgr_meta WHERE key='allocated_total'")?.value || 0), walletsPendientes: q("SELECT COUNT(*) n FROM mgr_wallets WHERE status='pending'").n, retirosPendientes: q("SELECT COUNT(*) n FROM mgr_withdrawals WHERE status='pending'").n },
       };
     },
-    adminJugadores: (texto = "") => {
+    adminJugadores: (texto = "", po = null) => {
       const t = String(texto).trim().slice(0, 40), like = `%${t}%`;
-      return db.prepare("SELECT id,name,harv,stake_t,created,banned,mgr_balance FROM players WHERE ?='' OR CAST(id AS TEXT) LIKE ? OR name LIKE ? ORDER BY stake_t DESC LIMIT 30").all(t, like, like)
-        .map((r) => ({ id: r.id, name: r.name, harv: Math.floor(r.harv), activo: r.stake_t, creado: r.created, suspendido: !!r.banned, mgr: r.mgr_balance }));
+      const map = (r) => ({ id: r.id, name: r.name, harv: Math.floor(r.harv), activo: r.stake_t, creado: r.created, suspendido: !!r.banned, mgr: r.mgr_balance });
+      const cols = "SELECT id,name,harv,stake_t,created,banned,mgr_balance FROM players WHERE ?='' OR CAST(id AS TEXT) LIKE ? OR name LIKE ? ORDER BY stake_t DESC, id";
+      if (!po) return db.prepare(cols + " LIMIT 30").all(t, like, like).map(map);
+      const total = db.prepare("SELECT COUNT(*) n FROM players WHERE ?='' OR CAST(id AS TEXT) LIKE ? OR name LIKE ?").get(t, like, like).n;
+      return { items: db.prepare(cols + " LIMIT ? OFFSET ?").all(t, like, like, po.limit, po.offset).map(map), ...adminPageMeta(total, po) };
     },
     adminJugador: (id) => {
       const p = get(id); if (!p) return null;
@@ -2002,10 +2058,22 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(now(), suspender ? "suspender" : "reactivar", id, "");
       return true;
     },
-    adminRegistro: () => ({
-      log: db.prepare("SELECT ts,action,player_id,detail FROM admin_log ORDER BY id DESC LIMIT 40").all(),
-      pagos: db.prepare("SELECT charge_id,player_id,stars,created FROM payments ORDER BY created DESC LIMIT 30").all(),
-    }),
+    // Sin opciones: respuesta histórica. Con opciones {log, pagos} (cada una {limit, offset}) pagina cada lista por separado.
+    adminRegistro: (po = null) => {
+      if (!po) return {
+        log: db.prepare("SELECT ts,action,player_id,detail FROM admin_log ORDER BY id DESC LIMIT 40").all(),
+        pagos: db.prepare("SELECT charge_id,player_id,stars,created FROM payments ORDER BY created DESC LIMIT 30").all(),
+      };
+      const l = po.log || { limit: ADMIN_PAGE_MAX, offset: 0 }, p = po.pagos || { limit: ADMIN_PAGE_MAX, offset: 0 };
+      const q = String(l.q || "").trim().slice(0, 64), like = `%${q}%`;
+      const lw = q ? " WHERE action LIKE ? OR detail LIKE ? OR CAST(player_id AS TEXT) LIKE ?" : "", la = q ? [like, like, like] : [];
+      return {
+        log: db.prepare("SELECT ts,action,player_id,detail FROM admin_log" + lw + " ORDER BY id DESC LIMIT ? OFFSET ?").all(...la, l.limit, l.offset),
+        pagos: db.prepare("SELECT charge_id,player_id,stars,created FROM payments ORDER BY created DESC, charge_id DESC LIMIT ? OFFSET ?").all(p.limit, p.offset),
+        logPage: adminPageMeta(db.prepare("SELECT COUNT(*) n FROM admin_log" + lw).get(...la).n, l),
+        pagosPage: adminPageMeta(db.prepare("SELECT COUNT(*) n FROM payments").get().n, p),
+      };
+    },
     // ---- Mini Token MGR: convierte semillas de UNA planta, por su valor en 🌾 ----
     convertirMgr: (id, name, { crop: c, qty }) => {
       let mgrNano = 0n;
@@ -3441,7 +3509,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           const recent=db.prepare("SELECT e.player_id,COALESCE(p.name,'(sin jugador asociado)') AS name,e.ymid,e.event_type,e.reward_event_type,e.estimated_price,e.received_at FROM monetag_events e LEFT JOIN players p ON p.id=e.player_id ORDER BY e.received_at DESC,e.id DESC LIMIT 50").all();
           return json(res,200,{total:aggregate(null),last24h:aggregate(Date.now()-24*HOUR),players,recent,configured:!!CFG.monetagSecret&&!!CFG.monetagZone});
         }
-        if (req.method === "GET" && url.pathname === "/admin/jugadores") return json(res, 200, game.adminJugadores(url.searchParams.get("q") || ""));
+        if (req.method === "GET" && url.pathname === "/admin/jugadores") return json(res, 200, game.adminJugadores(url.searchParams.get("q") || "", adminPageOpts(url.searchParams)));
         if (req.method === "GET" && url.pathname === "/admin/referidos") {
           const term = String(url.searchParams.get("q") || "").trim().slice(0, 40);
           const like = `%${term}%`;
@@ -3554,12 +3622,17 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           return json(res,200,clearMarketRestriction(db,Number(b.playerId),Date.now()));
         }
         if (req.method === "GET" && url.pathname === "/admin/jugador") { const j = game.adminJugador(pid()); return j ? json(res, 200, j) : json(res, 404, { error: "No existe" }); }
-        if (req.method === "GET" && url.pathname === "/admin/registro") return json(res, 200, game.adminRegistro());
-        if (req.method === "GET" && url.pathname === "/admin/eventos") return json(res, 200, game.adminEventos());
+        if (req.method === "GET" && url.pathname === "/admin/registro") {
+          const sp = url.searchParams, pre = (p) => adminPageOpts({ get: (k) => sp.get(p + (k === "page" ? "Page" : k === "offset" ? "Offset" : "Limit")) });
+          const lo = pre("log"), po = pre("pagos");
+          if (lo) lo.q = sp.get("logQ") || "";
+          return json(res, 200, game.adminRegistro(lo || po ? { log: lo || undefined, pagos: po || undefined } : null));
+        }
+        if (req.method === "GET" && url.pathname === "/admin/eventos") return json(res, 200, game.adminEventos(adminPageOpts(url.searchParams)));
         if (req.method === "POST" && url.pathname === "/admin/evento") { const b = await readBody(req); return json(res, 200, { ok: true, id: game.adminEventoCrear({ ...b, durationH: Number(b.durationH) }) }); }
         if (req.method === "POST" && url.pathname === "/admin/evento/accion") { const b = await readBody(req); game.adminEventoAccion(Number(b.id), String(b.accion)); return json(res, 200, { ok: true }); }
-        if (req.method === "GET" && url.pathname === "/admin/alertas") return json(res, 200, game.adminAlertas());
-        if (req.method === "GET" && url.pathname === "/admin/codigos") return json(res, 200, game.adminCodigos());
+        if (req.method === "GET" && url.pathname === "/admin/alertas") return json(res, 200, game.adminAlertas((() => { const o = adminPageOpts(url.searchParams); if (o) o.q = url.searchParams.get("q") || ""; return o; })()));
+        if (req.method === "GET" && url.pathname === "/admin/codigos") return json(res, 200, game.adminCodigos(adminPageOpts(url.searchParams)));
         if (req.method === "POST" && url.pathname === "/admin/codigo") { const b = await readBody(req); return json(res, 200, { ok: true, code: game.adminCodigoCrear({ ...b, publicar: !!CFG.codesChat && !!CFG.botToken && b.publicar !== false }) }); }
         if (req.method === "POST" && url.pathname === "/admin/codigo/auto") { const b = await readBody(req); return json(res, 200, { ok: true, auto: game.adminCodigoAuto(!!b.on) }); }
         if (req.method === "POST" && url.pathname === "/admin/codigo/accion") { const b = await readBody(req); game.adminCodigoAccion(String(b.code), String(b.accion)); return json(res, 200, { ok: true }); }
@@ -3788,29 +3861,8 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             ? "SELECT p.id,p.name,p.mgr_balance_nano AS balance,p.seeds,p.extra,w.address,w.network,w.status AS wallet_status,w.updated AS wallet_updated FROM players p LEFT JOIN mgr_wallets w ON w.player_id=p.id ORDER BY p.id"
             : "SELECT p.id,p.name,p.mgr_balance AS balance,p.seeds,p.extra,w.address,w.network,w.status AS wallet_status,w.updated AS wallet_updated FROM players p LEFT JOIN mgr_wallets w ON w.player_id=p.id ORDER BY p.id");
           if (nanoReady) playersStmt.setReadBigInts(true);
-          const players = playersStmt.all().map((p) => {
-            let seeds = [], extra = {};
-            try { seeds = JSON.parse(p.seeds || "[]"); } catch {}
-            try { extra = JSON.parse(p.extra || "{}"); } catch {}
-            const prov = Array.isArray(extra.seedProv) ? extra.seedProv : [];
-            let eligibleSeeds = 0, excludedSeeds = 0;
-            for (let i = 0; i < seeds.length; i++) {
-              const total = Math.max(0, Number(seeds[i]) || 0);
-              const item = prov[i];
-              const eligible = item && Number.isFinite(Number(item.eligible)) && Number(item.eligible) >= 0
-                ? Math.min(total, Number(item.eligible)) : 0;
-              const excluded = item && Number.isFinite(Number(item.excluded)) && Number(item.excluded) >= 0
-                ? Math.min(Math.max(0, total - eligible), Number(item.excluded)) : Math.max(0, total - eligible);
-              eligibleSeeds += eligible;
-              excludedSeeds += Math.max(0, total - eligible);
-            }
-            return {
-              id: Number(p.id), name: p.name || "(sin nombre)",
-              mgrBalance: nanoReady ? formatMgrUnits(p.balance) : Number(p.balance || 0).toFixed(9),
-              wallet: p.address ? { address: p.address, network: p.network, status: p.wallet_status, updated: Number(p.wallet_updated || 0) } : null,
-              seedProvenance: { eligible: eligibleSeeds, excluded: excludedSeeds, tracked: prov.length === seeds.length },
-            };
-          });
+          const compact = url.searchParams.get("compact") === "1";
+          const players = compact ? [] : playersStmt.all().map((p) => mgrPlayerRow(p, nanoReady));
           let daily = [];
           const dailyExists = !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mgr_daily_conversions'").get();
           if (dailyExists) {
@@ -3827,7 +3879,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             ? "SELECT id,player_id,amount_nano AS amount,wallet_address,status,tx_hash,created,updated FROM mgr_withdrawals ORDER BY created DESC LIMIT 200"
             : "SELECT id,player_id,amount,wallet_address,status,tx_hash,created,updated FROM mgr_withdrawals ORDER BY created DESC LIMIT 200");
           if (nanoReady) withdrawalsStmt.setReadBigInts(true);
-          const withdrawals = withdrawalsStmt.all().map((w) => ({
+          const withdrawals = compact ? [] : withdrawalsStmt.all().map((w) => ({
             id: String(w.id), playerId: Number(w.player_id),
             amount: nanoReady ? formatMgrUnits(w.amount) : Number(w.amount || 0).toFixed(9),
             walletAddress: w.wallet_address, status: w.status, txHash: w.tx_hash || null,
@@ -3859,9 +3911,9 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             minimumConversion: CFG.mgrMinConvert, dailyMaximumConversion: CFG.mgrDailyMaxConvert, day,
             distributions, players, dailyConversions: daily, withdrawals, ledger,
             totals: {
-              players: players.length, wallets: players.filter((p) => p.wallet).length,
-              walletsPending: players.filter((p) => p.wallet?.status === "pending").length,
-              withdrawalsPending: withdrawals.filter((w) => w.status === "pending").length,
+              players: db.prepare("SELECT COUNT(*) n FROM players").get().n, wallets: db.prepare("SELECT COUNT(*) n FROM mgr_wallets").get().n,
+              walletsPending: db.prepare("SELECT COUNT(*) n FROM mgr_wallets WHERE status='pending'").get().n,
+              withdrawalsPending: db.prepare("SELECT COUNT(*) n FROM mgr_withdrawals WHERE status='pending'").get().n,
               ledgerEntries: db.prepare("SELECT COUNT(*) AS n FROM mgr_ledger").get().n,
               dailyConversionRows: daily.length,
             },
@@ -3871,6 +3923,45 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             },
             pool: { status: "not_connected", note: "La consulta del pool DEX no está conectada a este panel; la verificación de la transferencia de liquidez está disponible por separado." },
           });
+        }
+        // ---- Consultas MGR paginadas: SOLO LECTURA (SELECT), máximo 25 por página ----
+        if (req.method === "GET" && url.pathname === "/admin/mgr/withdrawals") {
+          const po = adminPageOpts(url.searchParams) || { limit: ADMIN_PAGE_MAX, offset: 0 };
+          const nanoReady = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
+          const status = String(url.searchParams.get("status") || "").slice(0, 20);
+          const where = status ? "WHERE status=?" : "", args = status ? [status] : [];
+          const total = db.prepare(`SELECT COUNT(*) n FROM mgr_withdrawals ${where}`).get(...args).n;
+          const st = db.prepare(`SELECT id,player_id,${nanoReady ? "amount_nano" : "amount"} AS amount,wallet_address,status,tx_hash,created,updated FROM mgr_withdrawals ${where} ORDER BY created DESC, id DESC LIMIT ? OFFSET ?`);
+          if (nanoReady) st.setReadBigInts(true);
+          const items = st.all(...args, po.limit, po.offset).map((w) => ({
+            id: String(w.id), playerId: Number(w.player_id),
+            amount: nanoReady ? formatMgrUnits(w.amount) : Number(w.amount || 0).toFixed(9),
+            walletAddress: w.wallet_address, status: w.status, txHash: w.tx_hash || null, created: Number(w.created), updated: Number(w.updated),
+          }));
+          return json(res, 200, { readOnly: true, items, ...adminPageMeta(total, po) });
+        }
+        if (req.method === "GET" && url.pathname === "/admin/mgr/players") {
+          const po = adminPageOpts(url.searchParams) || { limit: ADMIN_PAGE_MAX, offset: 0 };
+          const nanoReady = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
+          const q = String(url.searchParams.get("q") || "").trim().slice(0, 64), like = `%${q}%`;
+          if (q.length < 2) return json(res, 200, { readOnly: true, items: [], ...adminPageMeta(0, po) });
+          const from = "FROM players p LEFT JOIN mgr_wallets w ON w.player_id=p.id WHERE CAST(p.id AS TEXT) LIKE ? OR p.name LIKE ? OR w.address LIKE ? OR w.status LIKE ? OR w.network LIKE ?";
+          const args = [like, like, like, like, like];
+          const total = db.prepare(`SELECT COUNT(*) n ${from}`).get(...args).n;
+          const st = db.prepare(`SELECT p.id,p.name,${nanoReady ? "p.mgr_balance_nano" : "p.mgr_balance"} AS balance,p.seeds,p.extra,w.address,w.network,w.status AS wallet_status,w.updated AS wallet_updated ${from} ORDER BY p.id LIMIT ? OFFSET ?`);
+          if (nanoReady) st.setReadBigInts(true);
+          return json(res, 200, { readOnly: true, items: st.all(...args, po.limit, po.offset).map((p) => mgrPlayerRow(p, nanoReady)), ...adminPageMeta(total, po) });
+        }
+        // Wallets vinculadas (aprobadas, pendientes, etc.). Solo lectura: no aprueba, rechaza ni modifica nada.
+        if (req.method === "GET" && url.pathname === "/admin/mgr/wallets") {
+          const po = adminPageOpts(url.searchParams) || { limit: ADMIN_PAGE_MAX, offset: 0 };
+          const status = String(url.searchParams.get("status") || "").slice(0, 20);
+          const where = status ? "WHERE w.status=?" : "", args = status ? [status] : [];
+          const total = db.prepare(`SELECT COUNT(*) n FROM mgr_wallets w ${where}`).get(...args).n;
+          const counts = Object.fromEntries(db.prepare("SELECT status, COUNT(*) n FROM mgr_wallets GROUP BY status").all().map((r) => [String(r.status), Number(r.n)]));
+          const items = db.prepare(`SELECT w.player_id,p.name,w.address,w.network,w.status,w.updated FROM mgr_wallets w LEFT JOIN players p ON p.id=w.player_id ${where} ORDER BY w.updated DESC, w.player_id LIMIT ? OFFSET ?`).all(...args, po.limit, po.offset)
+            .map((w) => ({ playerId: Number(w.player_id), name: w.name || "(sin nombre)", address: w.address, network: w.network, status: w.status, updated: Number(w.updated) }));
+          return json(res, 200, { readOnly: true, items, counts, ...adminPageMeta(total, po) });
         }
         // Consultar wallets y retiros pendientes
         if (req.method === "GET" && url.pathname === "/admin/mgr/pendientes") {
