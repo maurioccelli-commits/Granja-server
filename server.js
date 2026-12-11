@@ -11,7 +11,7 @@ import { runR2RecoveryCheck, getR2RecoveryStatus, recordR2SyncStatus, getR2SyncS
 import { decideStartupBackup, BACKUP_INTERVAL_MS } from "./mgr-backup-scheduler.js";
 import { verifyMGRTestnetWithdrawal } from "./mgr-withdrawal-verifier.js";
 import { verifyMGRMainnetWithdrawal } from "./mgr-mainnet-withdrawal-verifier.js";
-import { verifyMGRMainnetDistribution } from "./mgr-mainnet-distribution-audit.js";
+import { verifyMGRMainnetDistribution, MGR_MAINNET_DISTRIBUTION } from "./mgr-mainnet-distribution-audit.js";
 import { verifyWithdrawalBeforeMarkPaid, finalizeVerifiedWithdrawal } from "./mgr-withdrawal-approval.js";
 import { issueTonProofChallenge, verifyAndConsumeTonWalletProof } from "./mgr-wallet-proof.js";
 import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEligibleSeedProvenance, assertSeedProvenance } from "./seed-provenance.js";
@@ -3705,6 +3705,99 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
               transactionsEnabled: false,
             });
           }
+        }
+        // Panel MGR completo: consulta agregada, sin escrituras ni acciones blockchain.
+        if (req.method === "GET" && url.pathname === "/admin/mgr/dashboard") {
+          const schemaVersion = Number(db.prepare("PRAGMA user_version").get().user_version);
+          const nanoReady = schemaVersion === 1;
+          const day = Number(new Date().toISOString().slice(0, 10).replaceAll("-", ""));
+          const playersStmt = db.prepare(nanoReady
+            ? "SELECT p.id,p.name,p.mgr_balance_nano AS balance,p.seeds,p.extra,w.address,w.network,w.status AS wallet_status,w.updated AS wallet_updated FROM players p LEFT JOIN mgr_wallets w ON w.player_id=p.id ORDER BY p.id"
+            : "SELECT p.id,p.name,p.mgr_balance AS balance,p.seeds,p.extra,w.address,w.network,w.status AS wallet_status,w.updated AS wallet_updated FROM players p LEFT JOIN mgr_wallets w ON w.player_id=p.id ORDER BY p.id");
+          if (nanoReady) playersStmt.setReadBigInts(true);
+          const players = playersStmt.all().map((p) => {
+            let seeds = [], extra = {};
+            try { seeds = JSON.parse(p.seeds || "[]"); } catch {}
+            try { extra = JSON.parse(p.extra || "{}"); } catch {}
+            const prov = Array.isArray(extra.seedProv) ? extra.seedProv : [];
+            let eligibleSeeds = 0, excludedSeeds = 0;
+            for (let i = 0; i < seeds.length; i++) {
+              const total = Math.max(0, Number(seeds[i]) || 0);
+              const item = prov[i];
+              const eligible = item && Number.isFinite(Number(item.eligible)) && Number(item.eligible) >= 0
+                ? Math.min(total, Number(item.eligible)) : 0;
+              const excluded = item && Number.isFinite(Number(item.excluded)) && Number(item.excluded) >= 0
+                ? Math.min(Math.max(0, total - eligible), Number(item.excluded)) : Math.max(0, total - eligible);
+              eligibleSeeds += eligible;
+              excludedSeeds += Math.max(0, total - eligible);
+            }
+            return {
+              id: Number(p.id), name: p.name || "(sin nombre)",
+              mgrBalance: nanoReady ? formatMgrUnits(p.balance) : Number(p.balance || 0).toFixed(9),
+              wallet: p.address ? { address: p.address, network: p.network, status: p.wallet_status, updated: Number(p.wallet_updated || 0) } : null,
+              seedProvenance: { eligible: eligibleSeeds, excluded: excludedSeeds, tracked: prov.length === seeds.length },
+            };
+          });
+          let daily = [];
+          const dailyExists = !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mgr_daily_conversions'").get();
+          if (dailyExists) {
+            const dailyStmt = db.prepare(nanoReady
+              ? "SELECT d.player_id,p.name,d.day,d.amount_nano AS amount FROM mgr_daily_conversions d LEFT JOIN players p ON p.id=d.player_id WHERE d.day=? ORDER BY d.amount_nano DESC"
+              : "SELECT d.player_id,p.name,d.day,d.amount FROM mgr_daily_conversions d LEFT JOIN players p ON p.id=d.player_id WHERE d.day=? ORDER BY d.amount DESC");
+            if (nanoReady) dailyStmt.setReadBigInts(true);
+            daily = dailyStmt.all(day).map((r) => ({
+              playerId: Number(r.player_id), name: r.name || "(sin nombre)", day: Number(r.day),
+              amount: nanoReady ? formatMgrUnits(r.amount) : Number(r.amount || 0).toFixed(9),
+            }));
+          }
+          const withdrawalsStmt = db.prepare(nanoReady
+            ? "SELECT id,player_id,amount_nano AS amount,wallet_address,status,tx_hash,created,updated FROM mgr_withdrawals ORDER BY created DESC LIMIT 200"
+            : "SELECT id,player_id,amount,wallet_address,status,tx_hash,created,updated FROM mgr_withdrawals ORDER BY created DESC LIMIT 200");
+          if (nanoReady) withdrawalsStmt.setReadBigInts(true);
+          const withdrawals = withdrawalsStmt.all().map((w) => ({
+            id: String(w.id), playerId: Number(w.player_id),
+            amount: nanoReady ? formatMgrUnits(w.amount) : Number(w.amount || 0).toFixed(9),
+            walletAddress: w.wallet_address, status: w.status, txHash: w.tx_hash || null,
+            created: Number(w.created), updated: Number(w.updated),
+          }));
+          const ledgerStmt = db.prepare(nanoReady
+            ? "SELECT l.id,l.player_id,p.name,l.kind,l.detail,l.seeds_delta,l.mgr_delta_nano AS delta,l.reference,l.tx_hash,l.created FROM mgr_ledger l LEFT JOIN players p ON p.id=l.player_id ORDER BY l.created DESC,l.id DESC LIMIT 100"
+            : "SELECT l.id,l.player_id,p.name,l.kind,l.detail,l.seeds_delta,l.mgr_delta AS delta,l.reference,l.tx_hash,l.created FROM mgr_ledger l LEFT JOIN players p ON p.id=l.player_id ORDER BY l.created DESC,l.id DESC LIMIT 100");
+          if (nanoReady) ledgerStmt.setReadBigInts(true);
+          const ledger = ledgerStmt.all().map((l) => ({
+            id: Number(l.id), playerId: Number(l.player_id), name: l.name || "(sin nombre)",
+            kind: l.kind, detail: l.detail || "", seedsDelta: Number(l.seeds_delta || 0),
+            delta: nanoReady ? formatMgrUnits(l.delta) : Number(l.delta || 0).toFixed(9),
+            reference: l.reference || "", txHash: l.tx_hash || null, created: Number(l.created),
+          }));
+          const allocated = nanoReady
+            ? formatMgrUnits(getAllocatedMgrNano(db))
+            : String(db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0);
+          const integrity = db.prepare("PRAGMA integrity_check").get()?.integrity_check || "sin resultado";
+          const distributions = MGR_MAINNET_DISTRIBUTION.map((item) => ({
+            id: item.id, label: item.label, owner: item.owner,
+            expectedMGR: formatMgrUnits(BigInt(item.expectedNano)),
+            expectedPercent: (Number(BigInt(item.expectedNano)) / 1e18 * 100).toFixed(2),
+          }));
+          return json(res, 200, {
+            readOnly: true, network: CFG.tonNetwork, transactionsEnabled: !!CFG.mgrTransactionsEnabled && !!MGR.activo,
+            schemaVersion, migration: { status: nanoReady ? "nano_v1" : "legacy_v0", integrity, safeToMigrate: false },
+            allocated, maxSupply: String(CFG.mgrMaxSupply), decimals: CFG.mgrDecimals,
+            minimumConversion: CFG.mgrMinConvert, dailyMaximumConversion: CFG.mgrDailyMaxConvert, day,
+            distributions, players, dailyConversions: daily, withdrawals, ledger,
+            totals: {
+              players: players.length, wallets: players.filter((p) => p.wallet).length,
+              walletsPending: players.filter((p) => p.wallet?.status === "pending").length,
+              withdrawalsPending: withdrawals.filter((w) => w.status === "pending").length,
+              ledgerEntries: db.prepare("SELECT COUNT(*) AS n FROM mgr_ledger").get().n,
+              dailyConversionRows: daily.length,
+            },
+            provenancePolicy: {
+              eligible: "Semillas gratuitas/recompensas y semillas compradas con cosechas, con trazabilidad elegible.",
+              excluded: "Compras con Stars, regalos administrativos y semillas sin procedencia verificable.",
+            },
+            pool: { status: "not_connected", note: "La consulta del pool DEX no está conectada a este panel; la verificación de la transferencia de liquidez está disponible por separado." },
+          });
         }
         // Consultar wallets y retiros pendientes
         if (req.method === "GET" && url.pathname === "/admin/mgr/pendientes") {
