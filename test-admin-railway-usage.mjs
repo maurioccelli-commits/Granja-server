@@ -22,7 +22,7 @@ assert.equal(r.volume.used, 0.06); assert.equal(r.volume.capacity, null); assert
 r = buildServiceReport(svc, [ser("DISK_USAGE_GB", 0.06)], { id: "v", sizeMB: 500 });
 assert.equal(r.volume.used, null); assert.equal(r.network.rx.current, null); assert.equal(r.cpu.limit, null);
 r = buildServiceReport(svc, [ser("DISK_USAGE_GB", 9, { serviceId: id, volumeId: "v" })], { id: "v", sizeMB: 500 });
-assert.equal(r.volume.used, null);
+assert.equal(r.volume.used, 9); assert.equal(r.volume.capacity, null);
 
 // sin token: no informado, sin llamadas de red
 let calls = 0;
