@@ -63,7 +63,7 @@ async function mgr(){
  <h2>4. Retiros</h2>
  <div class="card"><p class="mut">El pago manual requiere una transferencia real desde tesorería y verificación del hash en TON Mainnet. Las acciones permanecen bloqueadas.</p><div id="mgr-withdrawals"></div></div>
  <h2>5. Tesorería y liquidez</h2>
- <div class="card"><div id="mgr-treasury"></div><div class="row"><button class="g" id="mgr-treasury-refresh">↻ Actualizar saldos actuales</button><button class="s" id="mgr-liquidity-verify">Verificar transferencia de liquidez</button></div><p id="mgr-liquidity-msg" class="mut">La verificación de la transferencia está pendiente.</p><p id="mgr-liquidity-report" class="mut"></p><div id="mgr-pool-status" class="mut"></div></div>
+ <div class="card"><div id="mgr-treasury"></div><div class="row"><button class="g" id="mgr-treasury-refresh">↻ Actualizar saldos actuales</button><button class="s" id="mgr-liquidity-verify">Verificar transferencia de liquidez</button></div><p id="mgr-liquidity-msg" class="mut">La verificación de la transferencia está pendiente.</p><p id="mgr-liquidity-report" class="mut"></p><div class="card"><p class="mut">Datos de STON.fi Mainnet. Solo consulta: no firma, compra, vende, deposita ni retira liquidez.</p><div class="row"><button class="s" id="mgr-pool-refresh">↻ Actualizar pool y actividad</button></div><div id="mgr-pool-status" class="mut">Consultando STON.fi…</div></div></div>
  <h2>6. Contabilidad y movimientos</h2>
  <div class="card"><div id="mgr-accounting"></div></div>`;
  $("mgr-dashboard-refresh").onclick=cargarDashboardMgr;
@@ -71,7 +71,28 @@ async function mgr(){
  $("mgr-distribution-audit").onclick=auditarDistribucionMgr;
  $("mgr-treasury-refresh").onclick=auditarDistribucionMgr;
  $("mgr-liquidity-verify").onclick=verificarLiquidezMgr;
- await cargarDashboardMgr();
+ $("mgr-pool-refresh").onclick=cargarPoolMGR;
+ await Promise.all([cargarDashboardMgr(),cargarPoolMGR()]);
+}
+async function cargarPoolMGR(){
+ const host=$("mgr-pool-status");if(!host)return;
+ host.textContent="Consultando reservas, comisiones, posición LP y actividad en STON.fi…";
+ try{
+  const r=await api("mgr/ston-pool-read-only");
+  const pct=v=>v==null?"Sin dato":Number(v).toLocaleString("es-AR",{maximumFractionDigits:4})+"%";
+  const usd=v=>v==null?"Sin dato":"$"+n(v,2),qty=(v,d=6)=>v==null?"Sin dato":n(v,d);
+  const periods=(r.periods||[]).map(p=>`<div class="card"><b>${esc(p.label)}</b><div class="grid">${k("Volumen MGR",p.available?qty(p.volumeMGR,3)+" MGR":"Sin dato")}${k("Volumen GRAM",p.available?qty(p.volumeGram,6)+" GRAM":"Sin dato")}${k("Wallets únicas",p.uniqueWalletsAvailable?n(p.uniqueWallets,0):"No informado")}${k("APY informado",pct(p.apy))}</div></div>`).join("");
+  const l=r.liquidity||{},external=l.outsideOurWalletSharePercent;
+  const msg=external==null?"No se pudo calcular la participación externa: suministro LP no informado.":l.outsideWalletLpDetected?"Hay tokens LP fuera de la wallet LIQUIDEZ; pueden pertenecer a otro proveedor o a una dirección de custodia.":"No se detectan tokens LP fuera de la wallet LIQUIDEZ.";
+  host.innerHTML=`<p class="mut"><b>Fuente:</b> STON.fi · <b>Par:</b> ${esc(r.pair)} · <b>Última consulta:</b> ${fecha(r.updatedAt)}</p>
+   <div class="grid">${k("Precio",r.priceMGRPerGram==null?"Sin dato":n(r.priceMGRPerGram,6)+" MGR / GRAM")}${k("TVL",usd(r.tvlUsd))}${k("Volumen 24 h",usd(r.volume24hUsd))}${k("Comisión LP",pct(r.lpFeePercent))}${k("Comisión protocolo",pct(r.protocolFeePercent))}${k("APY 24 h",pct(r.apy1d))}${k("APY 7 días",pct(r.apy7d))}${k("APY 30 días",pct(r.apy30d))}</div>
+   <h3>Reservas actuales</h3><div class="grid">${k("Reserva "+esc(r.token0.symbol),qty(r.token0.reserve))}${k("Reserva "+esc(r.token1.symbol),qty(r.token1.reserve))}</div>
+   <h3>Participación de LIQUIDEZ</h3><div class="grid">${k("Participación del pool",pct(r.position.sharePercent))}${k("MGR estimados",qty(r.position.mgrAmount))}${k("GRAM estimados",qty(r.position.gramAmount))}${k("LP fuera de nuestra wallet",pct(external))}${k("Wallets proveedoras externas","No informado")}</div>
+   <div class="card"><b>¿Hay otros proveedores de liquidez?</b><p>${esc(msg)}</p><p class="mut">La participación externa indica LP fuera de la wallet LIQUIDEZ; no es un recuento de personas.</p></div>
+   <h3>Actividad por período</h3>${periods}
+   <div class="card"><b>Compras y ventas</b><p>STON.fi informa volumen agregado y wallets únicas, pero este panel no separa compras de ventas. No mostramos una división estimada.</p></div>
+   <p class="mut">Los volúmenes por período son acumulados y no deben sumarse entre sí. Todo lo mostrado es consulta; no se modifican saldos, ledger ni operaciones MGR.</p>`;
+ }catch(e){host.innerHTML='<p class="bad">No se pudo consultar STON.fi: '+esc(e.message)+'</p><p class="mut">No se modificaron fondos ni registros contables.</p>'}
 }
 async function cargarDashboardMgr(){
  const ids=["mgr-readonly","mgr-conversions","mgr-withdrawals","mgr-treasury","mgr-accounting","mgr-wallets-onchain","mgr-pool-status"];
@@ -96,7 +117,7 @@ async function cargarDashboardMgr(){
   <p class="mut"><b>Procedencia elegible:</b> ${esc(d.provenancePolicy.eligible)}<br><b>Excluida:</b> ${esc(d.provenancePolicy.excluded)}</p>`;
   $("mgr-withdrawals").innerHTML=d.withdrawals.length?d.withdrawals.map(w=>`<div class="card"><b>${n(w.amount,9)} MGR</b> · jugador #${n(w.playerId)} <span class="mut">· ${esc(w.status)}</span><p class="mut">${fecha(w.created)} · Wallet destino</p><code>${esc(w.walletAddress)}</code>${w.txHash?`<p class="mut">Hash registrado: <code>${esc(w.txHash)}</code></p>`:""}${w.status==="pending"?'<div class="row"><button class="s" disabled>Aprobar / pagar · bloqueado</button><button class="s" disabled>Rechazar · bloqueado</button></div><p class="mut">Registro de pago y hash deshabilitados mientras Mainnet permanezca bloqueado.</p>':""}</div>`).join(""):'<p class="mut">No hay retiros registrados.</p>';
   $("mgr-treasury").innerHTML=renderTreasuryMgr(MGR_DISTRIBUTION?.results||null);
-  $("mgr-pool-status").textContent=d.pool.note+" La cotización, TVL, reservas, volumen y APR del DEX no se inventan ni se muestran como datos actuales sin una fuente conectada.";
+  // El panel STON.fi se actualiza de forma independiente para evitar pisar su respuesta asíncrona.
   $("mgr-accounting").innerHTML=`<div class="grid">${k("Esquema",d.migration.status)}${k("Integridad SQLite",d.migration.integrity)}${k("Asientos totales",n(d.totals.ledgerEntries))}${k("Jugadores con wallet",n(d.totals.wallets))}</div><h3>Últimos movimientos del ledger</h3>${d.ledger.length?d.ledger.slice(0,60).map(x=>`<div class="li"><span><b>${esc(x.kind)}</b> · ${esc(x.name)} #${n(x.playerId)}<br><span class="mut">${esc(x.detail)} · ${fecha(x.created)} · ${esc(x.reference)}</span>${x.txHash?`<br><code>${esc(x.txHash)}</code>`:""}</span><b>${n(x.delta,9)} MGR</b></div>`).join(""):'<p class="mut">Ledger vacío.</p>'}`;
  }catch(e){
   $("mgr-readonly").textContent="No se pudo cargar el panel MGR: "+e.message;
