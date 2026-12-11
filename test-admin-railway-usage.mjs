@@ -18,7 +18,7 @@ assert.deepEqual(RAILWAY_TARGET.services.map((x) => x.serviceId), ["e8a01b91-d56
 const svc = RAILWAY_TARGET.services[0], id = svc.serviceId;
 const ser = (m, v, tags = { serviceId: id }) => ({ measurement: m, tags, values: [{ ts: 10, value: v }] });
 let r = buildServiceReport(svc, [ser("CPU_USAGE", 1.9), ser("CPU_LIMIT", 2), ser("MEMORY_USAGE_GB", 0.1), ser("MEMORY_LIMIT_GB", 1), ser("DISK_USAGE_GB", 0.06, { serviceId: id, volumeId: "v" })], { id: "v", sizeMB: 500 });
-assert.equal(r.volume.used, 0.06); assert.equal(r.volume.capacity, 0.5); assert.equal(r.alerts.length, 1); assert.equal(r.alerts[0].level, "critical");
+assert.equal(r.volume.used, 0.06); assert.equal(r.volume.capacity, null); assert.equal(r.volume.usedReliable, true); assert.equal(r.alerts.length, 1); assert.equal(r.alerts[0].level, "critical");
 r = buildServiceReport(svc, [ser("DISK_USAGE_GB", 0.06)], { id: "v", sizeMB: 500 });
 assert.equal(r.volume.used, null); assert.equal(r.network.rx.current, null); assert.equal(r.cpu.limit, null);
 r = buildServiceReport(svc, [ser("DISK_USAGE_GB", 9, { serviceId: id, volumeId: "v" })], { id: "v", sizeMB: 500 });
