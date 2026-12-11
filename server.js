@@ -3137,7 +3137,8 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
                 volumeMGR: Number.isFinite(volumeMGR) ? volumeMGR : null,
                 volumeGram: Number.isFinite(volumeGram) ? volumeGram : null,
                 // La respuesta documentada de /v1/stats/pool no ofrece wallets únicas por pool.
-                // No reutilizar contadores agregados de alcance desconocido.\n                uniqueWallets: null, uniqueWalletsAvailable: false,
+                // No reutilizar contadores agregados de alcance desconocido.
+                uniqueWallets: null, uniqueWalletsAvailable: false,
                 apy: stat.apy == null ? null : Number(stat.apy),
               };
             });
