@@ -3759,8 +3759,8 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             ? db.prepare("SELECT id,player_id,CAST(amount_nano AS TEXT) AS amount_nano,wallet_address,created FROM mgr_withdrawals WHERE status='pending' ORDER BY created").all().map((w) => ({...w, amount: formatMgrUnits(BigInt(w.amount_nano))}))
             : db.prepare("SELECT id,player_id,amount,wallet_address,created FROM mgr_withdrawals WHERE status='pending' ORDER BY created").all();
           const history = nanoSchema
-            ? db.prepare("SELECT id,player_id,CAST(amount_nano AS TEXT) AS amount_nano,wallet_address,status,tx_hash,created,updated FROM mgr_withdrawals WHERE status IN ('paid','rejected') ORDER BY updated DESC LIMIT 100").all().map((w) => ({...w, amount: formatMgrUnits(BigInt(w.amount_nano))}))
-            : db.prepare("SELECT id,player_id,amount,wallet_address,status,tx_hash,created,updated FROM mgr_withdrawals WHERE status IN ('paid','rejected') ORDER BY updated DESC LIMIT 100").all();
+            ? db.prepare("SELECT id,player_id,CAST(amount_nano AS TEXT) AS amount_nano,wallet_address,status,tx_hash,created,updated FROM mgr_withdrawals WHERE status IN ('paid','rejected') ORDER BY updated DESC").all().map((w) => ({...w, amount: formatMgrUnits(BigInt(w.amount_nano))}))
+            : db.prepare("SELECT id,player_id,amount,wallet_address,status,tx_hash,created,updated FROM mgr_withdrawals WHERE status IN ('paid','rejected') ORDER BY updated DESC").all();
           return json(res, 200, { wallets, walletsAprobadas, withdrawals, history });
         }
         // Aprobar / rechazar solo wallets verificadas criptográficamente
