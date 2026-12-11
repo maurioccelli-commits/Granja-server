@@ -190,6 +190,7 @@ export async function verifyMGRMainnetWithdrawal({
     ...(apiKey ? { apiKey } : {}),
   }),
 } = {}) {
+  if (!String(apiKey || "").trim()) return { ok: false, status: "mainnet_api_key_missing" };
   const expectedHash = normalizeHash(txHash);
   if (!expectedHash) return { ok: false, status: "invalid_hash" };
   let expectedUnits;
