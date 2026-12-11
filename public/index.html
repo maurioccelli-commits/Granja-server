@@ -599,6 +599,14 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
 .farm-feature-stack>.level-card>div:first-child{flex-wrap:wrap!important;justify-content:flex-start!important;gap:2px!important;}
 .farm-feature-stack>.level-card>div:first-child b{min-width:0;overflow-wrap:anywhere;}
 .farm-feature-stack>.level-card>div:first-child span{white-space:nowrap;}
+
+/* Unificación de las tres tarjetas superiores: azul */
+.farm-feature-cards .level-card,
+.farm-feature-cards .weather-card,
+.farm-feature-cards .community-card{
+  background:linear-gradient(145deg,#385a78,#203d5b)!important;
+  border-color:#83b9e8!important;
+}
 </style>
 </head>
 <body class="v-farm">
@@ -668,10 +676,8 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
 
 <div class="dock" id="dock">
   <div class="row" id="dockRow">
-    <button class="act hot" id="adbtn" style="display:none"><span>📺</span>Video</button>
-    <button class="act hot" id="adbtnW" style="display:none"><span>📺</span>Video</button>
-    <button class="act hot" id="adbtnM" style="display:none"><span>📺</span>Video</button>
-    <button class="act hot" id="adbtnMW" style="display:none"><span>📺</span>Video</button>
+    <button class="act hot" id="adbtn" style="display:none"><span>🌱</span>1 semilla</button>
+    <button class="act hot" id="adbtnW" style="display:none"><span>💧</span>1 agua</button>
   </div>
 </div>
 
@@ -756,10 +762,9 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
   <div id="shopList"></div>
 
   <h2>Videos</h2>
-  <p class="note" style="margin-top:0">Cada video da <b id="vidQty">2</b> semillas de una planta al azar. Las más baratas salen más seguido:</p>
+  <p class="note" style="margin-top:0">Cada video da <b id="vidQty">1</b> semilla de una planta al azar. Las más baratas salen más seguido:</p>
   <p class="note" id="vidOdds" style="margin-top:4px"></p>
   <button class="btn gold" id="shVidS">📺 Ver video</button>
-  <button class="btn gold" id="shVidSM" style="margin-top:8px;display:none">📺 Ver video</button>
 
   <details class="shop-details" id="cropYieldDetails">
     <summary>📊 Qué rinde cada semilla <span>Ver tabla</span></summary>
@@ -778,7 +783,6 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
     <p class="note">Cada agua riega una parcela 12 h. Comprala acá y usala cuando quieras desde el botón “💧 Regar” de cada parcela. El cultivo solo crece mientras tiene agua.</p>
     <div id="shWList"></div>
     <button class="btn gold" id="shVidW" style="margin-top:8px">📺 Ver video</button>
-    <button class="btn gold" id="shVidWM" style="margin-top:8px;display:none">📺 Ver video</button>
     <h2 style="margin-top:22px">Parcelas</h2>
     <div class="box" style="text-align:center;padding:14px"><small style="color:var(--muted)">TUS PARCELAS</small><div style="font-size:30px;font-weight:800;font-family:var(--display)">🟫 <span id="shPlotN">0</span></div></div>
     <p class="note">Más parcelas, más cultivos al mismo tiempo. Cada parcela nueva cuesta más que la anterior.</p>
@@ -787,8 +791,6 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
     <div class="box" style="text-align:center;padding:14px"><small style="color:var(--muted)">TUS REMEDIOS EN STOCK</small><div style="font-size:30px;font-weight:800;font-family:var(--display)">💊 <span id="shRStock">0</span></div></div>
     <p class="note">A veces un cultivo o un grupo de animales se enferma: no muere, pero deja de crecer o de producir hasta que le des un remedio. Un remedio cura una parcela o un tipo de animal.</p>
     <div id="shRList"></div>
-    <button class="btn gold" id="shVidR" style="margin-top:8px">📺 Ver video</button>
-    <button class="btn gold" id="shVidRM" style="margin-top:8px;display:none">📺 Ver video</button>
   </div>
   <div id="shD" hidden>
     <h2>🖼️ Temas</h2>
@@ -1314,12 +1316,9 @@ async function mostrarVideo(prov, ymid) {
     if (r && r.reward_event_type && r.reward_event_type !== "valued") throw new Error("No hay videos disponibles ahora");
   }
 }
-// proveedor por defecto (botones sin proveedor propio): Adsgram si tiene videos, si no Monetag
-const provDef = () => (S.ads.enabled && S.ads.left > 0 ? "adsgram" : S.ads.monetag && S.ads.monetag.left > 0 ? "monetag" : S.ads.enabled ? "adsgram" : "monetag");
-async function verAnuncio(tipo, plot, prov = provDef()) {
+async function verAnuncio(tipo, plot) {
   try {
-    if (prov === "monetag" ? !S.ads.monetag : !S.ads.enabled) throw new Error("Los videos no están disponibles todavía");
-    const ini = await api("anuncio/inicio", { tipo, plot, prov });
+    const ini = await api("anuncio/inicio", { tipo, plot });
     const empezo = Date.now() + offset;
     let usado = null, ultimo = null;
     for (const prov of ini.orden || []) {   // alterna Adsgram / Monetag; si uno no tiene videos, prueba el otro
@@ -1947,10 +1946,11 @@ function renderFarm() {
   $("levelDetails").innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px"><b>Nivel ${L.nivel} de ${L.maximo}</b><b>${num(L.xp)} XP</b></div><div style="height:10px;background:#0005;border-radius:9px;overflow:hidden;margin:9px 0"><div style="height:100%;width:${progress}%;background:var(--gold);border-radius:9px"></div></div><p>${L.nivel >= L.maximo ? "¡Alcanzaste el nivel máximo!" : `Te faltan <b>${num(L.xpSiguiente - L.xp)} XP</b> para llegar al nivel ${L.nivel + 1}.`}</p><p>🌱 Próximo cultivo: <b>${nextCrop}</b></p>`;
   { const mx = S.plots.length >= S.rules.maxPlots; $("bPlot2").textContent = mx ? "Máximo" : `＋ Parcela · ${num(S.rules.plotBaseCost * S.plots.length)} 🌾`; $("bPlot2").classList.toggle("off", mx); }
   $("plotsTitle").textContent = `Tu granja · ${S.plots.length}/${S.rules.maxPlots}`;
-  const mo = a.monetag;   // Monetag tiene sus propios límites
-  const vb = (id, on, txt, left) => { const b = $(id); b.style.display = on ? "" : "none"; if (on) b.innerHTML = `<span>📺</span>${txt}<small>quedan ${left}</small>`; return on ? 1 : 0; };
-  const nv = vb("adbtn", a.enabled, `+${was(a.baseReward, a.reward)} 🌱`, a.left) + vb("adbtnW", a.enabled, `+${was(S.rules.adWater, S.rules.adWater * MD().vid)} 💧`, a.left)
-    + vb("adbtnM", mo, `+${was(a.baseReward, a.reward)} 🌱`, mo && mo.left) + vb("adbtnMW", mo, `+${was(S.rules.adWater, S.rules.adWater * MD().vid)} 💧`, mo && mo.left);
+  const mo = a.monetag;
+  const videosDisponibles = !!(a.enabled && mo);
+  const vb = (id, on, txt) => { const b = $(id); b.style.display = on ? "" : "none"; if (on) b.innerHTML = `<span>${txt.icon}</span>${txt.label}<small>Adsgram → Monetag</small>`; return on ? 1 : 0; };
+  const nv = vb("adbtn", videosDisponibles, { icon: "🌱", label: "1 semilla" })
+    + vb("adbtnW", videosDisponibles, { icon: "💧", label: "1 agua" });
   $("dockRow").style.gridTemplateColumns = `repeat(${Math.max(1, nv)},1fr)`;
   $("dock").style.display = nv ? "" : "none";
   const secas = sinAguaIdx(now);
@@ -2125,12 +2125,8 @@ function renderShopTabs() {
   for (const [k, id] of [["s", "shS"], ["a", "shA"], ["w", "shW"], ["d", "shD"]]) { $(id).hidden = shTab !== k; $("shSeg" + k.toUpperCase()).classList.toggle("on", shTab === k); }
 }
 ["s", "a", "w", "d"].forEach((k) => $("shSeg" + k.toUpperCase()).onclick = () => { shTab = k; renderShopTabs(); window.scrollTo(0, 0); });
-$("shVidS").onclick = () => verAnuncio("semillas", undefined, "adsgram");
-$("shVidW").onclick = () => verAnuncio("agua", undefined, "adsgram");
-$("shVidR").onclick = () => verAnuncio("remedio", undefined, "adsgram");
-$("shVidSM").onclick = () => verAnuncio("semillas", undefined, "monetag");
-$("shVidWM").onclick = () => verAnuncio("agua", undefined, "monetag");
-$("shVidRM").onclick = () => verAnuncio("remedio", undefined, "monetag");
+$("shVidS").onclick = () => verAnuncio("semillas");
+$("shVidW").onclick = () => verAnuncio("agua");
 /* ---- compra por cantidad (animales, agua y remedios): el jugador escribe cuánto quiere y ve el total ---- */
 // o: { unit, limit(): máximo permitido, harv(q): total en 🌾 o null, stars(q): total en ⭐ o null, onHarv(q), onStars(q) }
 function qtyUI(x, o) {
@@ -2182,9 +2178,6 @@ function renderShopA() {
 }
 function renderShopR() {
   const R = S.rules.remedy; $("shRStock").textContent = num(S.remedios);
-  $("shVidR").style.display = S.ads.enabled ? "" : "none";
-  $("shVidR").innerHTML = `📺 Ver video: +${was(S.rules.adRemedy, Math.round(S.rules.adRemedy * MD().vid))} 💊 (quedan ${S.ads.left})`;
-  $("shVidRM").style.display = S.ads.monetag ? "" : "none"; if (S.ads.monetag) $("shVidRM").innerHTML = `📺 Ver video: +${was(S.rules.adRemedy, Math.round(S.rules.adRemedy * MD().vid))} 💊 (quedan ${S.ads.monetag.left})`;
   const list = $("shRList");
   if (!list.children.length) {
     const x = document.createElement("div"); x.className = "shopitem"; x.id = "sr";
@@ -2206,11 +2199,11 @@ function renderShopW() {
   $("bPlot").classList.toggle("off", S.plots.length >= S.rules.maxPlots);
   $("shWStock").textContent = num(S.aguas);
   $("shWSub").textContent = `${num(S.aguas * 12)} horas de riego guardadas`;
-  $("shVidW").style.display = a.enabled ? "" : "none";
-  $("shVidW").innerHTML = `📺 Ver video: +${was(S.rules.adWater, S.rules.adWater * MD().vid)} 💧 (quedan ${a.left})`;
-  $("shVidWM").style.display = a.monetag ? "" : "none"; if (a.monetag) $("shVidWM").innerHTML = `📺 Ver video: +${was(S.rules.adWater, S.rules.adWater * MD().vid)} 💧 (quedan ${a.monetag.left})`;
-  $("shVidSM").style.display = a.monetag ? "" : "none"; if (a.monetag) $("shVidSM").innerHTML = `📺 Ver video: +${was(a.baseReward, a.reward)} 🌱 (quedan ${a.monetag.left})`;
-  $("shVidS").style.display = a.enabled ? "" : "none";
+  const videosDisponibles = !!(a.enabled && a.monetag);
+  $("shVidW").style.display = videosDisponibles ? "" : "none";
+  $("shVidW").innerHTML = "📺 1 agua · Adsgram → Monetag";
+  $("shVidS").style.display = videosDisponibles ? "" : "none";
+  $("shVidS").innerHTML = "📺 1 semilla · Adsgram → Monetag";
   const list = $("shWList");
   if (!list.children.length) {
     const x = document.createElement("div"); x.className = "shopitem"; x.id = "sw";
@@ -2672,11 +2665,11 @@ function render() {
 }
 // Cada segundo: cuentas regresivas, barras y semillas del staking, sin redibujar botones ni el campo de texto
 // El tiempo entre videos corre desde que el video terminó y se dio la recompensa (lo cuenta el servidor); acá solo se muestra
-const adCool = (prov) => { const a = prov === "monetag" ? S.ads.monetag : S.ads; if (!a || !a.cooldown) return 0; return Math.max(0, Math.ceil(a.cooldown - (Date.now() + offset - S.now) / 1000)); };
+const adCool = () => { const a = S.ads; if (!a || !a.cooldown) return 0; return Math.max(0, Math.ceil(a.cooldown - (Date.now() + offset - S.now) / 1000)); };
 function tickAds() {
-  [["adbtn", "adsgram"], ["adbtnW", "adsgram"], ["adbtnM", "monetag"], ["adbtnMW", "monetag"], ["shVidS", "adsgram"], ["shVidW", "adsgram"], ["shVidR", "adsgram"], ["shVidSM", "monetag"], ["shVidWM", "monetag"], ["shVidRM", "monetag"]].forEach(([id, prov]) => {
+  ["adbtn", "adbtnW", "shVidS", "shVidW"].forEach((id) => {
     const b = $(id); if (!b || b.style.display === "none") return;
-    const c = adCool(prov), sm = b.querySelector("small");
+    const c = adCool(), sm = b.querySelector("small");
     if (sm) { if (sm.dataset.o === undefined || (c <= 0 && !sm.dataset.cd)) sm.dataset.o = sm.textContent; if (c > 0) { sm.dataset.cd = 1; sm.textContent = `⏳ ${c} s`; } else if (sm.dataset.cd) { delete sm.dataset.cd; sm.textContent = sm.dataset.o; } }
     else { if (b.dataset.cd && !b.textContent.startsWith("⏳")) delete b.dataset.cd;   // se volvió a dibujar: texto nuevo
       if (c > 0) { if (!b.dataset.cd) { b.dataset.cd = 1; b.dataset.o = b.innerHTML; } b.textContent = `⏳ Próximo video en ${c} s`; } else if (b.dataset.cd) { delete b.dataset.cd; b.innerHTML = b.dataset.o; } }
@@ -2852,10 +2845,8 @@ $("activityMore").onclick = () => { if (activityCursor) loadActivity(false); };
 
 /* ---- acciones ---- */
 $("bPlot").onclick = $("bPlot2").onclick = () => call("parcela");
-$("adbtn").onclick = () => verAnuncio("semillas", undefined, "adsgram");
-$("adbtnW").onclick = () => verAnuncio("agua", undefined, "adsgram");
-$("adbtnM").onclick = () => verAnuncio("semillas", undefined, "monetag");
-$("adbtnMW").onclick = () => verAnuncio("agua", undefined, "monetag");
+$("adbtn").onclick = () => verAnuncio("semillas");
+$("adbtnW").onclick = () => verAnuncio("agua");
 
 const amount = () => Math.floor(Number($("stAmt").value));
 document.querySelectorAll("#viewStake .chips button").forEach((b) => b.onclick = () => {
