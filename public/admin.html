@@ -880,9 +880,9 @@ function renderRegistroAdmin(filtro=""){
  <div class="card"><p class="mut">Registro guardado en la base de datos. Se muestran hasta 40 acciones recientes; el buscador filtra por tipo, jugador o detalle. Las acciones anteriores a este registro no se reconstruyen.</p>
  <div class="row"><input id="log-filter" placeholder="Filtrar por acción, jugador o detalle" value="${esc(filtro)}"><button class="s" style="flex:0 0 94px" onclick="log()">↻ Actualizar</button></div>
  <p class="mut">${rows.length} de ${(registroAdminCache?.log||[]).length} acciones visibles</p>
- ${rows.map(x=>`<div class="li"><span><b>${esc(x.action)}</b>${x.player_id==null?"":" · jugador #"+esc(x.player_id)}<br><span class="mut">${esc(x.detail||"Sin detalle")}</span></span><span class="mut">${fecha(x.ts)}</span></div>`).join("")||'<p class="mut">No hay acciones que coincidan con ese filtro.</p>'}
+ ${pageList(rows,'admin-log',(x)=>`<div class="li"><span><b>${esc(x.action)}</b>${x.player_id==null?"":" · jugador #"+esc(x.player_id)}<br><span class="mut">${esc(x.detail||"Sin detalle")}</span></span><span class="mut">${fecha(x.ts)}</span></div>`,"",()=>renderRegistroAdmin(filtro),"No hay acciones que coincidan con ese filtro.")}
  </div>
- <h2>Últimos pagos con Stars</h2><div class="card">${pagos.map(x=>`<div class="li"><span>#${esc(x.player_id)} · ${n(x.stars)} ⭐<br><span class="mut"><code>${esc(x.charge_id)}</code></span></span><span class="mut">${fecha(x.created)}</span></div>`).join("")||"Nada todavía"}</div>`;
+ <h2>Últimos pagos con Stars</h2><div class="card">${pageList(pagos,'stars-payments',(x)=>`<div class="li"><span>#${esc(x.player_id)} · ${n(x.stars)} ⭐<br><span class="mut"><code>${esc(x.charge_id)}</code></span></span><span class="mut">${fecha(x.created)}</span></div>`),"",()=>renderRegistroAdmin(filtro),"Nada todavía")}</div>`;
  const input=$("log-filter");if(input)input.oninput=()=>renderRegistroAdmin(input.value);
 }
 async function log(){
