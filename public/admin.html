@@ -82,6 +82,31 @@ async function cargarAlertas(){
  try{const result=await api("alertas");if(!Array.isArray(result))throw new Error("Respuesta de alertas inválida");alertasAdminCache=result;renderAlertasAdmin()}
  catch(e){host.innerHTML='<div class="card"><b class="bad">No se pudieron cargar las alertas</b><p class="mut">'+esc(e.message)+'</p><button class="s" onclick="cargarAlertas()">↻ Reintentar</button></div>'}
 }
+let railwayPeriod="1h";
+const rwNum=(v,d=2,u="")=>v==null?"No informado":Number(v).toLocaleString("es-AR",{maximumFractionDigits:d})+(u?" "+u:"");
+function rwCard(sv){
+ const a=sv.alerts||[],v=sv.volume||{},net=sv.network||{};
+ return `<div class="card"><b>${esc(sv.label)}</b> <span class="mut">· ${esc(sv.name)}</span>
+ ${a.map(x=>`<p class="${x.level==="critical"?"bad":"mut"}">${x.level==="critical"?"⛔":"⚠️"} ${esc(x.message)}</p>`).join("")}
+ <div class="grid">${k("CPU actual / promedio / máx.",[sv.cpu.current,sv.cpu.avg,sv.cpu.max].map(x=>rwNum(x,3)).join(" / ")+" vCPU")}${k("Límite CPU",rwNum(sv.cpu.limit,2,"vCPU"))}
+ ${k("RAM actual / promedio / máx.",[sv.memory.current,sv.memory.avg,sv.memory.max].map(x=>rwNum(x,3)).join(" / ")+" GB")}${k("Límite RAM",rwNum(sv.memory.limit,3,"GB"))}
+ ${k("Volumen persistente usado",v.usedReliable?rwNum(v.used,3,"GB"):"No informado")}${k("Capacidad del volumen",rwNum(v.capacity,3,"GB"))}
+ ${k("Red RX última muestra / pico",rwNum(net.rx?.current,4)+" / "+rwNum(net.rx?.max,4)+" GB")}${k("Red TX última muestra / pico",rwNum(net.tx?.current,4)+" / "+rwNum(net.tx?.max,4)+" GB")}</div>
+ <p class="mut">${v.note?esc(v.note)+" · ":""}Última muestra: ${sv.lastSampleAt?fecha(sv.lastSampleAt*1000):"No informado"}</p></div>`;
+}
+async function cargarConsumoRailway(period,force){
+ const host=$("railway-usage");if(!host)return;if(period)railwayPeriod=period;
+ host.innerHTML='<p class="mut">Consultando Railway…</p>';
+ try{
+  const r=await api("railway-consumo?period="+encodeURIComponent(railwayPeriod)+(force?"&force=1":""));
+  const opts=(r.periods||[]).map(p=>`<option value="${esc(p)}"${p===r.period?" selected":""}>${esc(p)}</option>`).join("");
+  host.innerHTML=`<div class="row"><label class="mut">Período <select onchange="cargarConsumoRailway(this.value)">${opts}</select></label><button class="s" onclick="cargarConsumoRailway(null,true)">↻ Actualizar consumo</button></div>
+  ${r.available?"":`<p class="bad">${esc(r.reason||"No informado")}</p>`}${r.available&&r.reason?`<p class="mut">${esc(r.reason)}</p>`:""}
+  ${(r.services||[]).map(rwCard).join("")}
+  <div class="card"><b>Costo / crédito</b><p class="mut">${esc(r.cost.notice)}. ${esc(r.cost.detail)}</p></div>
+  <p class="mut">Consultado: ${new Date(r.fetchedAt).toLocaleString("es-AR")}${r.cached?" (caché de hasta 60 s)":""} · Solo lectura, solo servicios de Mini Granja. Red: valores por muestra, no totales del período. ${esc(r.retention)}</p>`;
+ }catch(e){host.innerHTML='<p class="bad">No se pudo consultar el consumo: '+esc(e.message)+'</p><button class="s" onclick="cargarConsumoRailway()">↻ Reintentar</button>'}
+}
 async function stats(){const s=await api("stats"),j=s.jugadores,e=s.economia;
  $("p-stats").innerHTML=`<h2>Estado general</h2><div class="grid">
  <div class="k"><small>Servidor</small><div id="health-server"><b>Consultando…</b></div></div>
@@ -97,11 +122,13 @@ async function stats(){const s=await api("stats"),j=s.jugadores,e=s.economia;
  <h2>🚨 Alertas</h2><div id="alerts"></div>
  <h2>💾 Copia de seguridad y restauración</h2><div class="card"><p class="mut">Descargá la copia antes de migrar. Después de montar el volumen, seleccioná ese mismo archivo para restaurarlo.</p><div class="row"><button class="g" onclick="descargarBackup()">⬇ Descargar copia de seguridad</button><button class="s" onclick="compararBases()">🔎 Comparar bases</button></div><div id="db-compare"></div><label class="mut">Archivo SQLite guardado<input id="restore-file" type="file" accept=".sqlite,.db,application/vnd.sqlite3"></label><div class="row"><button class="s" onclick="subirRestore()">⬆ Cargar copia al volumen persistente</button></div><p id="backup-msg" class="mut"></p></div>
  <h2>🗄️ Backups automáticos e incrementales</h2><div class="card"><p class="mut">Se crea un snapshot SQLite consistente cada 6 horas. El almacenamiento deduplica bloques idénticos entre copias; cada punto de restauración es independiente. Retención local: 30 días o 120 copias. Los bloques se guardan localmente y, si Cloudflare R2 está configurado, se sincronizan también fuera de Railway. La copia local se conserva si falla la sincronización. Las copias remotas no se eliminan automáticamente.</p><div class="row"><button class="g" onclick="crearBackupIncremental()">＋ Crear backup ahora</button><button class="s" onclick="cargarBackups()">↻ Actualizar lista</button><button class="s" onclick="previsualizarRetencionR2()">🧹 Previsualizar retención R2</button><button class="s" onclick="probarRecuperacionR2()">🧪 Probar recuperación real R2</button></div><div class="card"><b>🧬 Restauración pendiente</b><p class="mut">La migración se ensaya sobre una copia temporal. Si pasa las validaciones, se puede actualizar restore.pending conservando el original. La base activa nunca se reemplaza con esta acción.</p><div class="row"><button class="s" onclick="ensayarMigracionPendiente()">🧪 Ensayar migración</button><button class="g" onclick="migrarPendiente()">✓ Migrar copia pendiente</button></div><p id="restore-migration-msg" class="mut">Consultando restore.pending…</p></div><div id="r2-health" class="mut">Estado de recuperación R2: consultando…</div><div id="backups-list" class="mut">Cargando backups…</div><p id="incremental-msg" class="mut"></p></div>
+ <h2>Consumo de Railway</h2><div id="railway-usage"><p class="mut">Consultando…</p></div>
  <div class="row" style="margin-top:12px"><button class="s" onclick="stats()">↻ Actualizar</button></div>`;
  plegarSeccion($("p-stats"),"💾 Copia de seguridad y restauración","Herramientas avanzadas · copia y restauración");
  plegarSeccion($("p-stats"),"🗄️ Backups automáticos e incrementales","Herramientas avanzadas · copias automáticas y Cloudflare R2");
  cargarBackups();
  actualizarResumenSalud();
+ cargarConsumoRailway();
   await cargarAlertas()}
 async function compararBases(){
  const msg=$("backup-msg"),el=$("db-compare");
