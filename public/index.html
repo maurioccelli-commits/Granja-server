@@ -3158,10 +3158,11 @@ function renderExtras() {
       <div class="bar"><i style="width:${Math.min(100, Math.round(c.score / c.goal * 100))}%"></i></div>
       <small>Meta de la semana: ${num(c.score)} / ${num(c.goal)} 🌾 (cierra en ${fmt(c.weekEnds - (Date.now() + offset))}) · Premio para cada miembro: ${rwTxt(c.reward)}</small>
       ${c.claimed ? '<p style="margin:8px 0">✅ Ya cobraste el premio de esta semana.</p>' : c.canClaim ? '<button class="btn gold" id="coopClaim" style="margin:8px 0">🎁 Cobrar premio de la cooperativa</button>' : ""}
-      ${c.list.map((m) => `<div class="mem"><span>${esc(m.name)}${m.owner ? " 👑" : ""}${m.me ? " (vos)" : ""}</span><b>${num(m.score)} 🌾</b></div>`).join("")}
+      ${c.list.map((m) => `<div class="mem"><span>${esc(m.name)}${m.owner ? " 👑" : ""}${m.me ? " (vos)" : ""}</span><span style="display:flex;gap:6px;align-items:center"><b>${num(m.score)} 🌾</b>${m.me ? "" : `<button class="btn" data-coop-visit="${m.id}" style="width:auto;padding:5px 9px">Visitar</button>`}</span></div>`).join("")}
       <button class="btn" id="coopLeave" style="margin-top:10px;background:#0005;color:#fff">Salir de la cooperativa</button></div>`;
     const cl = $("coopClaim"); if (cl) cl.onclick = () => call("coop/reclamar").then((ok) => ok && toast(`🤝 + ${S.premio}`));
     $("coopLeave").onclick = () => { if (confirm("¿Salir de la cooperativa?")) call("coop/salir"); };
+    cb.querySelectorAll("button[data-coop-visit]").forEach((b) => b.onclick = () => visitarGranja(Number(b.dataset.coopVisit)));
   } else {
     cb.innerHTML = `<div class="coop"><p class="note" style="margin:0 0 6px">Sumá 🌾 junto a otros jugadores: si entre todos llegan a la meta semanal, cada uno cobra premio.</p>
       <input id="coopName" maxlength="20" placeholder="Nombre de tu cooperativa"><button class="btn" id="coopNew">Crear cooperativa</button>
@@ -3173,6 +3174,41 @@ function renderExtras() {
   // punto rojo en Misiones
   marcasMisiones();
   if (!S.tutorial.done && !tutShown) { tutShown = true; tutorial(); }
+}
+async function visitarGranja(ownerId) {
+  try {
+    let farm = await api("coop/visita", { ownerId });
+    const sheet = document.createElement("div");
+    sheet.id = "coopFarmSheet";
+    sheet.style.cssText = "position:fixed;inset:0;z-index:10020;background:#000b;display:flex;align-items:flex-end;justify-content:center;padding:12px";
+    const paint = () => {
+      const rows = farm.plots.map((p) => {
+        const status = !p.planted ? "Parcela vacía" : p.dead ? "Planta seca" : p.sick ? "Necesita curación" : p.dry ? "Necesita agua" : "En buen estado";
+        const action = p.sick ? '<button class="btn gold" data-coop-action="curar" data-plot="' + p.index + '">💊 Curar · usar 1 remedio propio</button>'
+          : p.dry ? '<button class="btn gold" data-coop-action="regar" data-plot="' + p.index + '">💧 Regar 12 h · usar 1 agua propia</button>' : "";
+        return '<div class="li" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span><b>Parcela ' + (p.index + 1) + '</b><br><small>' + esc(p.crop || "—") + ' · ' + status + '</small></span>' + action + '</div>';
+      }).join("");
+      sheet.innerHTML = '<div style="width:100%;max-width:560px;max-height:88vh;overflow:auto;background:var(--card,#17351f);color:var(--text,#fff);border:1px solid var(--line);border-radius:18px;padding:16px">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div><h3 style="margin:0">🌱 Granja de ' + esc(farm.name) + '</h3><small style="color:var(--muted)">🤝 ' + esc(farm.coop) + ' · ayuda cooperativa</small></div><button class="btn" id="coopFarmClose" style="width:auto;padding:7px 12px">Cerrar</button></div>' +
+        '<p class="note">Tus recursos: 💧 ' + farm.resources.waters + ' aguas · 💊 ' + farm.resources.remedies + ' remedios. Ayudas restantes hoy: ' + farm.helpRemaining + '/' + farm.helpDailyLimit + '.</p>' +
+        '<div style="display:grid;gap:7px">' + (rows || '<div class="li">Esta granja todavía no tiene parcelas.</div>') + '</div>' +
+        '<small class="note" style="display:block;margin-top:10px">Solo podés regar o curar. No podés cosechar, sembrar ni retirar objetos.</small></div>';
+      sheet.querySelector("#coopFarmClose").onclick = () => sheet.remove();
+      sheet.querySelectorAll("[data-coop-action]").forEach((button) => button.onclick = async () => {
+        button.disabled = true;
+        try {
+          await api("coop/ayuda", { ownerId: farm.ownerId, action: button.dataset.coopAction, plot: Number(button.dataset.plot) });
+          toast(button.dataset.coopAction === "regar" ? "💧 Ayudaste a regar la planta." : "💊 Ayudaste a curar la planta.");
+          farm = await api("coop/visita", { ownerId: farm.ownerId });
+          paint();
+          await refrescar();
+        } catch (e) { toast(e.message, true); button.disabled = false; }
+      });
+    };
+    document.body.appendChild(sheet);
+    paint();
+    sheet.addEventListener("click", (event) => { if (event.target === sheet) sheet.remove(); });
+  } catch (e) { toast(e.message, true); }
 }
 function pintaCoops() {
   const box = $("coopRows"); if (!box) return;
