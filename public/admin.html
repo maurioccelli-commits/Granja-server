@@ -63,12 +63,13 @@ async function mgr(){
  <h2>4. Retiros</h2>
  <div class="card"><p class="mut">El pago manual requiere una transferencia real desde tesorería y verificación del hash en TON Mainnet. Las acciones permanecen bloqueadas.</p><div id="mgr-withdrawals"></div></div>
  <h2>5. Tesorería y liquidez</h2>
- <div class="card"><div id="mgr-treasury"></div><div class="row"><button class="s" id="mgr-liquidity-verify">Verificar transferencia de liquidez</button></div><p id="mgr-liquidity-msg" class="mut">Pendiente de verificación.</p><pre id="mgr-liquidity-report" class="mut" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><div id="mgr-pool-status" class="mut"></div></div>
+ <div class="card"><div id="mgr-treasury"></div><div class="row"><button class="g" id="mgr-treasury-refresh">↻ Actualizar saldos actuales</button><button class="s" id="mgr-liquidity-verify">Verificar transferencia de liquidez</button></div><p id="mgr-liquidity-msg" class="mut">La verificación de la transferencia está pendiente.</p><p id="mgr-liquidity-report" class="mut"></p><div id="mgr-pool-status" class="mut"></div></div>
  <h2>6. Contabilidad y movimientos</h2>
  <div class="card"><div id="mgr-accounting"></div></div>`;
  $("mgr-dashboard-refresh").onclick=cargarDashboardMgr;
  $("mgr-player-search").oninput=renderMgrPlayers;
  $("mgr-distribution-audit").onclick=auditarDistribucionMgr;
+ $("mgr-treasury-refresh").onclick=auditarDistribucionMgr;
  $("mgr-liquidity-verify").onclick=verificarLiquidezMgr;
  await cargarDashboardMgr();
 }
@@ -83,10 +84,8 @@ async function cargarDashboardMgr(){
    ${k("Jugadores con MGR",n(r.playersWithBalance))}${k("Esquema contable","v"+n(d.schemaVersion))}${k("Integridad SQLite",esc(d.migration.integrity))}${k("Retiros pendientes",n(d.totals.withdrawalsPending))}
   </div><p class="mut">Migración: <b>${d.migration.status==="nano_v1"?"Esquema nano v1":"Esquema histórico v0"}</b>. No se ejecutó ni autorizó una migración desde este panel.</p>
   <p class="mut">Mínimo de conversión: ${n(r.minimumConversion,3)} MGR · Máximo diario por jugador: ${n(r.dailyMaximumConversion,9)} MGR · Decimales: ${n(r.decimals)}.</p>
-  <p class="mut"><b>Master</b><br><code>${esc(r.masterAddress)}</code></p>
-  <p class="mut"><b>Tesorería owner</b><br><code>${esc(r.treasuryOwnerAddress)}</code></p>
-  <p class="mut"><b>Tesorería Jetton Wallet</b><br><code>${esc(r.treasuryJettonWalletAddress)}</code></p>`;
-  $("mgr-wallets-onchain").innerHTML=d.distributions.map(w=>`<div class="card"><b>${esc(w.label)}</b><div class="grid">${k("Asignación",n(w.expectedMGR,9)+" MGR")}${k("Porcentaje del supply",w.expectedPercent+"%")}${k("Saldo actual","Sin consulta on-chain")}${k("% actual","—")}</div><p class="mut"><code>${esc(w.owner)}</code></p></div>`).join("");
+`;
+  $("mgr-wallets-onchain").innerHTML=d.distributions.map(w=>`<div class="card"><b>${esc(w.label)}</b><div class="grid">${k("Asignación",n(w.expectedMGR,9)+" MGR")}${k("Porcentaje del supply",w.expectedPercent+"%")}${k("Saldo actual","Sin consulta on-chain")}${k("% actual","—")}</div></div>`).join("");
   MGR_DASHBOARD=d;
   renderMgrPlayers();
   const converts=d.ledger.filter(x=>x.kind==="convert");
@@ -96,7 +95,7 @@ async function cargarDashboardMgr(){
   <h3>Últimas conversiones</h3>${converts.length?converts.slice(0,30).map(x=>`<div class="li"><span><b>${esc(x.name)} · #${n(x.playerId)}</b><br><span class="mut">${esc(x.detail||"Conversión")} · ${n(x.seedsDelta)} semillas · ${fecha(x.created)}</span></span><b>+${n(x.delta,9)} MGR</b></div>`).join(""):'<p class="mut">Todavía no hay conversiones registradas en el ledger.</p>'}
   <p class="mut"><b>Procedencia elegible:</b> ${esc(d.provenancePolicy.eligible)}<br><b>Excluida:</b> ${esc(d.provenancePolicy.excluded)}</p>`;
   $("mgr-withdrawals").innerHTML=d.withdrawals.length?d.withdrawals.map(w=>`<div class="card"><b>${n(w.amount,9)} MGR</b> · jugador #${n(w.playerId)} <span class="mut">· ${esc(w.status)}</span><p class="mut">${fecha(w.created)} · Wallet destino</p><code>${esc(w.walletAddress)}</code>${w.txHash?`<p class="mut">Hash registrado: <code>${esc(w.txHash)}</code></p>`:""}${w.status==="pending"?'<div class="row"><button class="s" disabled>Aprobar / pagar · bloqueado</button><button class="s" disabled>Rechazar · bloqueado</button></div><p class="mut">Registro de pago y hash deshabilitados mientras Mainnet permanezca bloqueado.</p>':""}</div>`).join(""):'<p class="mut">No hay retiros registrados.</p>';
-  $("mgr-treasury").innerHTML=renderTreasuryMgr(null);
+  $("mgr-treasury").innerHTML=renderTreasuryMgr(MGR_DISTRIBUTION?.results||null);
   $("mgr-pool-status").textContent=d.pool.note+" La cotización, TVL, reservas, volumen y APR del DEX no se inventan ni se muestran como datos actuales sin una fuente conectada.";
   $("mgr-accounting").innerHTML=`<div class="grid">${k("Esquema",d.migration.status)}${k("Integridad SQLite",d.migration.integrity)}${k("Asientos totales",n(d.totals.ledgerEntries))}${k("Jugadores con wallet",n(d.totals.wallets))}</div><h3>Últimos movimientos del ledger</h3>${d.ledger.length?d.ledger.slice(0,60).map(x=>`<div class="li"><span><b>${esc(x.kind)}</b> · ${esc(x.name)} #${n(x.playerId)}<br><span class="mut">${esc(x.detail)} · ${fecha(x.created)} · ${esc(x.reference)}</span>${x.txHash?`<br><code>${esc(x.txHash)}</code>`:""}</span><b>${n(x.delta,9)} MGR</b></div>`).join(""):'<p class="mut">Ledger vacío.</p>'}`;
  }catch(e){
@@ -137,10 +136,10 @@ async function verificarLiquidezMgr(){
  try{
   const r=await api("mgr/verify-liquidity-transfer");
   msg.textContent=r.ok?"Verificación correcta: transferencia localizada y coincidente.":"Consulta completada; revisar resultado.";
-  report.textContent=[r.verified?"Transferencia verificada.": "Transferencia no confirmada.",r.status? "Estado: "+r.status:"",r.reason? "Detalle: "+r.reason:"",r.amount? "Importe: "+r.amount+" MGR":"",r.network?"Red: "+r.network:"","No se modificaron saldos, contabilidad ni estados de retiros."].filter(Boolean).join("\\n");
+  report.textContent=[r.verified?"Transferencia verificada.": "Transferencia no confirmada.",r.status? "Estado: "+r.status:"",r.reason? "Detalle: "+r.reason:"",r.amount? "Importe: "+r.amount+" MGR":"",r.network?"Red: "+r.network:"","No se modificaron saldos, contabilidad ni estados de retiros."].filter(Boolean).join("\n");
  }catch(e){
   msg.textContent="No se pudo confirmar automáticamente: "+e.message;
-  report.textContent=e.data?.status==="mainnet_api_key_missing"?"Falta configurar TONCENTER_MAINNET_API_KEY en Railway para consultar esta transferencia.":(e.data?.error||e.message)+"\\nNo se modificaron saldos, contabilidad ni estados de retiros.";
+  report.textContent=e.data?.status==="mainnet_api_key_missing"?"Falta configurar TONCENTER_MAINNET_API_KEY en Railway para consultar esta transferencia.":(e.data?.error||e.message)+"\nNo se modificaron saldos, contabilidad ni estados de retiros.";
  }finally{btn.disabled=false}
 }
 function renderMgrPlayers(){
