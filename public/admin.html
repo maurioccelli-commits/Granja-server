@@ -159,7 +159,7 @@ async function cargarPoolMgr(){
     ${k("Reserva "+esc(r.token1.symbol),qty(r.token1.reserve))}
    </div>
    <h3>Participación de Mini Granja</h3>
-   ${position.status==="found"?`<div class="grid">${k("Participación del pool",pct(position.sharePercent))}${k("Tokens MGR estimados",qty(position.token0Amount))}${k("Tokens GRAM estimados",qty(position.token1Amount))}</div>`:
+   ${position.status==="found"?`<div class="grid">${k("Participación del pool",pct(position.sharePercent))}${k("Tokens MGR estimados",qty(position.mgrAmount))}${k("Tokens GRAM estimados",qty(position.gramAmount))}</div>`:
      position.status==="owner_wallet_not_configured"?'<p class="mut">Los datos generales del pool están conectados. Para mostrar nuestra participación LP exacta falta configurar la wallet propietaria de la posición en Railway.</p>':
      position.status==="zero_balance"?'<p class="mut">La wallet configurada no registra saldo LP en este pool.</p>':'<p class="mut">No se pudo consultar la posición LP: '+esc(position.error||"sin detalle")+'</p>'}
    <p class="mut">Consulta de solo lectura. No firma transacciones, no deposita ni retira liquidez y no modifica la tesorería.</p>`;
