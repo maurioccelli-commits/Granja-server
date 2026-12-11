@@ -63,7 +63,7 @@ async function mgr(){
  <h2>4. Retiros</h2>
  <div class="card"><p class="mut">El pago manual requiere una transferencia real desde tesorería y verificación del hash en TON Mainnet. Las acciones permanecen bloqueadas.</p><div id="mgr-withdrawals"></div></div>
  <h2>5. Tesorería y liquidez</h2>
- <div class="card"><div id="mgr-treasury"></div><div class="row"><button class="g" id="mgr-treasury-refresh">↻ Actualizar saldos actuales</button><button class="s" id="mgr-liquidity-verify">Verificar transferencia de liquidez</button></div><p id="mgr-liquidity-msg" class="mut">La verificación de la transferencia está pendiente.</p><p id="mgr-liquidity-report" class="mut"></p><div id="mgr-pool-status" class="mut"></div></div>
+ <div class="card"><div id="mgr-treasury"></div><div class="row"><button class="g" id="mgr-treasury-refresh">↻ Actualizar saldos actuales</button><button class="s" id="mgr-liquidity-verify">Verificar transferencia de liquidez</button></div><p id="mgr-liquidity-msg" class="mut">La verificación de la transferencia está pendiente.</p><p id="mgr-liquidity-report" class="mut"></p><div id="mgr-pool-status" class="mut">Datos del pool disponibles mediante consulta de solo lectura a STON.fi.</div><div class="row"><button class="g" id="mgr-pool-refresh">↻ Actualizar pool MGR/GRAM</button></div><div id="mgr-pool-data" class="mut">Todavía no se consultó el DEX.</div></div>
  <h2>6. Contabilidad y movimientos</h2>
  <div class="card"><div id="mgr-accounting"></div></div>`;
  $("mgr-dashboard-refresh").onclick=cargarDashboardMgr;
@@ -71,7 +71,9 @@ async function mgr(){
  $("mgr-distribution-audit").onclick=auditarDistribucionMgr;
  $("mgr-treasury-refresh").onclick=auditarDistribucionMgr;
  $("mgr-liquidity-verify").onclick=verificarLiquidezMgr;
+ $("mgr-pool-refresh").onclick=cargarPoolMgr;
  await cargarDashboardMgr();
+ await cargarPoolMgr();
 }
 async function cargarDashboardMgr(){
  const ids=["mgr-readonly","mgr-conversions","mgr-withdrawals","mgr-treasury","mgr-accounting","mgr-wallets-onchain","mgr-pool-status"];
@@ -96,7 +98,7 @@ async function cargarDashboardMgr(){
   <p class="mut"><b>Procedencia elegible:</b> ${esc(d.provenancePolicy.eligible)}<br><b>Excluida:</b> ${esc(d.provenancePolicy.excluded)}</p>`;
   $("mgr-withdrawals").innerHTML=d.withdrawals.length?d.withdrawals.map(w=>`<div class="card"><b>${n(w.amount,9)} MGR</b> · jugador #${n(w.playerId)} <span class="mut">· ${esc(w.status)}</span><p class="mut">${fecha(w.created)} · Wallet destino</p><code>${esc(w.walletAddress)}</code>${w.txHash?`<p class="mut">Hash registrado: <code>${esc(w.txHash)}</code></p>`:""}${w.status==="pending"?'<div class="row"><button class="s" disabled>Aprobar / pagar · bloqueado</button><button class="s" disabled>Rechazar · bloqueado</button></div><p class="mut">Registro de pago y hash deshabilitados mientras Mainnet permanezca bloqueado.</p>':""}</div>`).join(""):'<p class="mut">No hay retiros registrados.</p>';
   $("mgr-treasury").innerHTML=renderTreasuryMgr(MGR_DISTRIBUTION?.results||null);
-  $("mgr-pool-status").textContent=d.pool.note+" La cotización, TVL, reservas, volumen y APR del DEX no se inventan ni se muestran como datos actuales sin una fuente conectada.";
+  $("mgr-pool-status").textContent="Pool STON.fi conectado en modo consulta. No se ejecutan operaciones ni se mueven fondos.";
   $("mgr-accounting").innerHTML=`<div class="grid">${k("Esquema",d.migration.status)}${k("Integridad SQLite",d.migration.integrity)}${k("Asientos totales",n(d.totals.ledgerEntries))}${k("Jugadores con wallet",n(d.totals.wallets))}</div><h3>Últimos movimientos del ledger</h3>${d.ledger.length?d.ledger.slice(0,60).map(x=>`<div class="li"><span><b>${esc(x.kind)}</b> · ${esc(x.name)} #${n(x.playerId)}<br><span class="mut">${esc(x.detail)} · ${fecha(x.created)} · ${esc(x.reference)}</span>${x.txHash?`<br><code>${esc(x.txHash)}</code>`:""}</span><b>${n(x.delta,9)} MGR</b></div>`).join(""):'<p class="mut">Ledger vacío.</p>'}`;
  }catch(e){
   $("mgr-readonly").textContent="No se pudo cargar el panel MGR: "+e.message;
@@ -129,6 +131,43 @@ function renderTreasuryMgr(results){
  }).join("");
  const total=results? k("Saldo total en cadena",n(results.reduce((a,x)=>a+Number(x.balanceMGR||0),0),9)+" MGR"):k("Saldos actuales","Pendiente de consulta");
  return '<div class="grid">'+cards+total+'</div><p class="mut">Los valores asignados son la distribución prevista. Pulsá «Actualizar saldos en cadena» para consultar los cinco balances reales.</p>';
+}
+async function cargarPoolMgr(){
+ const btn=$("mgr-pool-refresh"),host=$("mgr-pool-data"),status=$("mgr-pool-status");
+ if(!btn||!host)return;
+ btn.disabled=true;host.textContent="Consultando datos actuales del pool en STON.fi…";
+ try{
+  const r=await api("mgr/pool-readonly");
+  if(!r.ok)throw new Error(r.error||"No se pudo validar el pool MGR/GRAM.");
+  const usd=(v)=>v==null?"Sin dato":"$"+Number(v).toLocaleString("es-AR",{maximumFractionDigits:2});
+  const pct=(v)=>v==null?"Sin dato":Number(v).toLocaleString("es-AR",{maximumFractionDigits:4})+"%";
+  const qty=(v)=>v==null?"Sin dato":n(v,6);
+  const position=r.position||{};
+  host.innerHTML=`<p class="mut"><b>${esc(r.pair)}</b> · Datos de STON.fi · Actualizado ${new Date(r.updatedAt).toLocaleString("es-AR")}</p>
+   <div class="grid">
+    ${k("Precio",r.priceMGRPerGram==null?"Sin dato":n(r.priceMGRPerGram,6)+" MGR / GRAM")}
+    ${k("Liquidez total (TVL)",usd(r.tvlUsd))}
+    ${k("Volumen últimas 24 h",usd(r.volume24hUsd))}
+    ${k("Comisión LP",pct(r.lpFeePercent))}
+    ${k("Comisión protocolo",pct(r.protocolFeePercent))}
+    ${k("APR 24 h",pct(r.apy1d))}
+    ${k("APR 7 días",pct(r.apy7d))}
+    ${k("APR 30 días",pct(r.apy30d))}
+   </div>
+   <h3>Reservas actuales del pool</h3><div class="grid">
+    ${k("Reserva "+esc(r.token0.symbol),qty(r.token0.reserve))}
+    ${k("Reserva "+esc(r.token1.symbol),qty(r.token1.reserve))}
+   </div>
+   <h3>Participación de Mini Granja</h3>
+   ${position.status==="found"?`<div class="grid">${k("Participación del pool",pct(position.sharePercent))}${k("Tokens MGR estimados",qty(position.token0Amount))}${k("Tokens GRAM estimados",qty(position.token1Amount))}</div>`:
+     position.status==="owner_wallet_not_configured"?'<p class="mut">Los datos generales del pool están conectados. Para mostrar nuestra participación LP exacta falta configurar la wallet propietaria de la posición en Railway.</p>':
+     position.status==="zero_balance"?'<p class="mut">La wallet configurada no registra saldo LP en este pool.</p>':'<p class="mut">No se pudo consultar la posición LP: '+esc(position.error||"sin detalle")+'</p>'}
+   <p class="mut">Consulta de solo lectura. No firma transacciones, no deposita ni retira liquidez y no modifica la tesorería.</p>`;
+  status.textContent="Conexión STON.fi correcta · solo lectura.";
+ }catch(e){
+  host.textContent="No se pudo consultar el pool: "+e.message;
+  status.textContent="La consulta del pool no pudo completarse. La tesorería y las operaciones MGR siguen sin cambios.";
+ }finally{btn.disabled=false}
 }
 async function verificarLiquidezMgr(){
  const btn=$("mgr-liquidity-verify"),msg=$("mgr-liquidity-msg"),report=$("mgr-liquidity-report");
