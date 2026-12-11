@@ -1952,8 +1952,8 @@ function renderFarm() {
   const mo = a.monetag;
   const videosDisponibles = !!(a.enabled && mo);
   const vb = (id, on, txt) => { const b = $(id); b.style.display = on ? "" : "none"; if (on) b.innerHTML = `<span>${txt.icon}</span>${txt.label}`; return on ? 1 : 0; };
-  const nv = vb("adbtn", videosDisponibles, { icon: "🌱", label: "1 semilla" })
-    + vb("adbtnW", videosDisponibles, { icon: "💧", label: "1 agua" });
+  const nv = vb("adbtn", videosDisponibles, { icon: "📺", label: "1 semilla" })
+    + vb("adbtnW", videosDisponibles, { icon: "📺", label: "1 agua" });
   $("dockRow").style.gridTemplateColumns = `repeat(${Math.max(1, nv)},1fr)`;
   $("dock").style.display = nv ? "" : "none";
   const secas = sinAguaIdx(now);
