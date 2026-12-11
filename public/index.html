@@ -1951,7 +1951,7 @@ function renderFarm() {
   $("plotsTitle").textContent = `Tu granja · ${S.plots.length}/${S.rules.maxPlots}`;
   const mo = a.monetag;
   const videosDisponibles = !!(a.enabled && mo);
-  const vb = (id, on, txt) => { const b = $(id); b.style.display = on ? "" : "none"; if (on) b.innerHTML = `<span>${txt.icon}</span>${txt.label}<small>Adsgram → Monetag</small>`; return on ? 1 : 0; };
+  const vb = (id, on, txt) => { const b = $(id); b.style.display = on ? "" : "none"; if (on) b.innerHTML = `<span>${txt.icon}</span>${txt.label}`; return on ? 1 : 0; };
   const nv = vb("adbtn", videosDisponibles, { icon: "🌱", label: "1 semilla" })
     + vb("adbtnW", videosDisponibles, { icon: "💧", label: "1 agua" });
   $("dockRow").style.gridTemplateColumns = `repeat(${Math.max(1, nv)},1fr)`;
@@ -2204,9 +2204,9 @@ function renderShopW() {
   $("shWSub").textContent = `${num(S.aguas * 12)} horas de riego guardadas`;
   const videosDisponibles = !!(a.enabled && a.monetag);
   $("shVidW").style.display = videosDisponibles ? "" : "none";
-  $("shVidW").innerHTML = "📺 1 agua · Adsgram → Monetag";
+  $("shVidW").innerHTML = "📺 1 agua";
   $("shVidS").style.display = videosDisponibles ? "" : "none";
-  $("shVidS").innerHTML = "📺 1 semilla · Adsgram → Monetag";
+  $("shVidS").innerHTML = "📺 1 semilla";
   const list = $("shWList");
   if (!list.children.length) {
     const x = document.createElement("div"); x.className = "shopitem"; x.id = "sw";
