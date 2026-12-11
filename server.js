@@ -3146,7 +3146,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
                 ourLpBalance: String(walletPool.lp_balance || "0"),
                 ourSharePercent: ownerShare * 100,
                 outsideOurWalletLp: String(externalLp),
-                outsideOurWalletSharePercent: (1 - ownerShare) * 100,
+                outsideOurWalletSharePercent: lpSupply > 0 ? (1 - ownerShare) * 100 : null,
                 outsideWalletLpDetected: externalLp > 0,
                 providerWalletCountAvailable: false,
               },
