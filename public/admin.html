@@ -35,6 +35,15 @@ const mgrText=(x)=>String(x??"0").replace(".",",");
 const fecha=(t)=>t?new Date(t).toLocaleString("es-AR",{dateStyle:"short",timeStyle:"short"}):"—";
 async function api(path,body){const r=await fetch("/admin/"+path,{method:body?"POST":"GET",headers:{"x-mgr-admin-secret":KEY,"content-type":"application/json"},body:body?JSON.stringify(body):undefined});
  const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||"Error"),{status:r.status});return j}
+const PAGE_SIZE=25,PAGE_STATE=Object.create(null);
+function pageList(items,key,render,query,refresh,empty){
+ const arr=Array.isArray(items)?items:[],q=String(query||"");let s=PAGE_STATE[key];if(!s||s.query!==q)s=PAGE_STATE[key]={page:0,query:q};
+ const pages=Math.max(1,Math.ceil(arr.length/PAGE_SIZE));s.page=Math.max(0,Math.min(s.page,pages-1));s.refresh=refresh||function(){};
+ const start=s.page*PAGE_SIZE,body=arr.slice(start,start+PAGE_SIZE).map(render).join("")||(arr.length?"":'<p class="mut">'+esc(empty||"Sin resultados")+'</p>');
+ const nav=arr.length>PAGE_SIZE?'<div class="row"><button class="s" '+(s.page===0?'disabled':'')+' onclick="changePage(\''+key+'\','+(s.page-1)+')">← Anterior</button><span class="mut">Página '+(s.page+1)+' de '+pages+' · '+(start+1)+'–'+Math.min(start+PAGE_SIZE,arr.length)+' de '+arr.length+'</span><button class="s" '+(s.page>=pages-1?'disabled':'')+' onclick="changePage(\''+key+'\','+(s.page+1)+')">Siguiente →</button></div>':'<p class="mut">'+arr.length+' resultado(s) · 25 por página</p>';
+ return body+nav;
+}
+function changePage(key,page){const s=PAGE_STATE[key];if(!s)return;s.page=page;if(s.refresh)s.refresh()}
 function entrar(){KEY=$("key").value||KEY;api("stats").then(()=>{sessionStorage.setItem("k",KEY);$("login").hidden=true;$("app").hidden=false;go("stats")}).catch((e)=>{$("lerr").textContent=e.status===401?"Clave incorrecta (o MGR_ADMIN_SECRET no está configurada en Railway)":e.message})}
 $("enter").onclick=entrar;$("out").onclick=()=>{sessionStorage.removeItem("k");location.reload()};if(KEY)entrar();
 document.querySelectorAll(".tabs [data-p]").forEach((b)=>b.onclick=()=>go(b.dataset.p));
