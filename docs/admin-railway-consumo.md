@@ -16,3 +16,10 @@ Railway no expone por API gasto ni crédito atribuible por servicio; la facturac
 ## Límites conocidos
 - Las unidades de red (`NETWORK_RX_GB`/`TX_GB`) se muestran tal como las informa la API (GB por muestra, no acumulado verificado).
 - El esquema GraphQL no pudo probarse en vivo sin token; las consultas fallidas se muestran como "No informado".
+
+
+## Límites de interpretación y facturación
+
+- El uso de volumen se muestra solo cuando Railway devuelve una métrica `DISK_USAGE_GB` etiquetada con `volumeId`. La capacidad no se deduce ni se inventa: si no está disponible por una consulta documentada, se muestra como «No informado» y no se calcula porcentaje ni alerta de volumen.
+- RX/TX del endpoint de métricas se presentan como última muestra y pico de las muestras recibidas, no como bytes acumulados del período.
+- El desglose de gasto por servicio está disponible en Railway Usage (CLI/panel del workspace), no con el token de acceso del proyecto utilizado por este servidor. Por seguridad, no se guarda un token de workspace ni se estiman costos o créditos desde la app.
