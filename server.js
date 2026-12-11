@@ -65,7 +65,7 @@ export const CFG = {
   mgrValuePerToken: Number(ENV.MGR_VALUE_PER_TOKEN || 120000),
   mgrMinConvert: Number(ENV.MGR_MIN_CONVERT || 0.001),
   mgrMinWithdraw: 500, // Mínimo fijo Mainnet: 500 MGR; no configurable por entorno.
-  mgrDailyMaxConvert: Number(ENV.MGR_DAILY_MAX_CONVERT || 1),
+  mgrDailyMaxConvert: Number(ENV.MGR_DAILY_MAX_CONVERT || 500),
   mgrAdminSecret: ENV.MGR_ADMIN_SECRET || "",
   mgrTransactionsEnabled: false, // Bloqueo fijo en código: no habilitar desde variables de entorno.
   mgrMasterAddress: "0:945da96a0027ed7c48e7e121711482937b37981c937aa3f8aac4942e294dcaf3",
