@@ -93,7 +93,7 @@ export function createRailwayUsage({ env = process.env, fetchImpl = globalThis.f
       thresholds: RAILWAY_THRESHOLDS, cached: false,
     };
     const auth = railwayAuthHeaders(env);
-    if (!auth) return { ...base, available: false, reason: "No informado: el servidor no tiene un token de Railway de solo lectura configurado", services: RAILWAY_TARGET.services.map((s) => buildServiceReport(s, [], null)) };
+    if (!auth) return { ...base, available: false, reason: "No informado: falta un token de Railway configurado en el servidor", services: RAILWAY_TARGET.services.map((s) => buildServiceReport(s, [], null)) };
     const errors = [];
     const services = await Promise.all(RAILWAY_TARGET.services.map(async (svc) => {
       let metrics = [];
