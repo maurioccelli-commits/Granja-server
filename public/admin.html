@@ -258,6 +258,32 @@ async function cargarAlertas(filtro){
   list.innerHTML=(r.items.map(x=>`<div class="li"><span><b>${esc(x.kind||"Sin tipo")} · ${esc(x.name||"Jugador")} · ID ${esc(x.player_id)}</b><br>${esc(x.detail||"Sin detalle")}</span><span class="mut">${new Date(x.ts).toLocaleString("es-AR")}</span></div>`).join("")||'<p class="mut">'+(q.trim()?"No hay alertas que coincidan con la búsqueda.":"Sin alertas registradas.")+'</p>')+srvNav("alerts",r,()=>cargarAlertas());
  }catch(e){list.innerHTML='<p class="bad">No se pudieron cargar las alertas</p><p class="mut">'+esc(e.message)+'</p><button class="s" onclick="cargarAlertas()">↻ Reintentar</button>'}
 }
+let railwayPeriod="1h";
+const rwNum=(v,d=2,u="")=>v==null?"No informado":Number(v).toLocaleString("es-AR",{maximumFractionDigits:d})+(u?" "+u:"");
+function rwCard(sv){
+ const a=sv.alerts||[],v=sv.volume||{},net=sv.network||{};
+ return `<div class="card"><b>${esc(sv.label)}</b> <span class="mut">· ${esc(sv.name)}</span>
+ ${a.map(x=>`<p class="${x.level==="critical"?"bad":"mut"}">${x.level==="critical"?"⛔":"⚠️"} ${esc(x.message)}</p>`).join("")}
+ <div class="grid">${k("CPU actual / promedio / máx.",[sv.cpu.current,sv.cpu.avg,sv.cpu.max].map(x=>rwNum(x,3)).join(" / ")+" vCPU")}${k("Límite CPU",rwNum(sv.cpu.limit,2,"vCPU"))}
+ ${k("RAM actual / promedio / máx.",[sv.memory.current,sv.memory.avg,sv.memory.max].map(x=>rwNum(x,3)).join(" / ")+" GB")}${k("Límite RAM",rwNum(sv.memory.limit,3,"GB"))}
+ ${k("Volumen persistente usado",v.usedReliable?rwNum(v.used,3,"GB"):"No informado")}${k("Capacidad del volumen",rwNum(v.capacity,3,"GB"))}
+ ${k("Red RX última muestra / pico",rwNum(net.rx?.current,4)+" / "+rwNum(net.rx?.max,4)+" GB")}${k("Red TX última muestra / pico",rwNum(net.tx?.current,4)+" / "+rwNum(net.tx?.max,4)+" GB")}</div>
+ <p class="mut">${v.note?esc(v.note)+" · ":""}Última muestra: ${sv.lastSampleAt?fecha(sv.lastSampleAt*1000):"No informado"}</p></div>`;
+}
+async function cargarConsumoRailway(period,force){
+ const host=$("railway-usage");if(!host)return;if(period)railwayPeriod=period;
+ host.innerHTML='<p class="mut">Consultando Railway…</p>';
+ try{
+  const r=await api("railway-consumo?period="+encodeURIComponent(railwayPeriod)+(force?"&force=1":""));
+  const opts=(r.periods||[]).map(p=>`<option value="${esc(p)}"${p===r.period?" selected":""}>${esc(p)}</option>`).join("");
+  host.innerHTML=`<div class="row"><label class="mut">Período <select onchange="cargarConsumoRailway(this.value)">${opts}</select></label><button class="s" onclick="cargarConsumoRailway(null,true)">↻ Actualizar consumo</button></div>
+  ${r.available?"":`<p class="bad">${esc(r.reason||"No informado")}</p>`}${r.available&&r.reason?`<p class="mut">${esc(r.reason)}</p>`:""}
+  ${(r.services||[]).map(rwCard).join("")}
+  <div class="card"><b>Costo / crédito</b><p class="mut">${esc(r.cost.notice)}. ${esc(r.cost.detail)}</p></div>
+  <p class="mut">Consultado: ${new Date(r.fetchedAt).toLocaleString("es-AR")}${r.cached?" (caché de hasta 60 s)":""} · Solo lectura, solo servicios de Mini Granja. Red: valores por muestra, no totales del período. ${esc(r.retention)}</p>`;
+ }catch(e){host.innerHTML='<p class="bad">No se pudo consultar el consumo: '+esc(e.message)+'</p><button class="s" onclick="cargarConsumoRailway()">↻ Reintentar</button>'}
+}
+
 async function stats(){const s=await api("stats"),j=s.jugadores,e=s.economia,m=await api("monetizacion");
  $("p-stats").innerHTML=`<h2>Estado general</h2><div class="grid">
  <div class="k"><small>Servidor</small><div id="health-server"><b>Consultando…</b></div></div>
@@ -280,10 +306,12 @@ async function stats(){const s=await api("stats"),j=s.jugadores,e=s.economia,m=a
   <div class="row"><button class="g" onclick="crearBackupIncremental()">＋ Crear copia ahora</button><button class="s" onclick="cargarBackups()">↻ Actualizar</button><button class="s" onclick="probarRecuperacionR2()">🧪 Probar recuperación</button><button class="s" onclick="previsualizarRetencionR2()">🧹 Ver retención</button></div>
   <div id="backups-list" class="mut">Cargando copias…</div><p id="backup-msg" class="mut"></p>
  </div>
+ <h2>Consumo de Railway</h2><div id="railway-usage"><p class="mut">Consultando…</p></div>
  <h2>🚨 Alertas</h2><div id="alerts"></div>
  <div class="row" style="margin-top:12px"><button class="s" onclick="stats()">↻ Actualizar</button></div>`;
  await cargarBackups();
  actualizarResumenSalud();
+ cargarConsumoRailway();
  await cargarAlertas()}
 
 async function cargarBackups(){
