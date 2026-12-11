@@ -679,7 +679,7 @@ async function cargarPoolMGRTestnet(){
    '<div class="grid">'+k("Precio",r.priceMGRPerGram==null?"Sin dato":n(r.priceMGRPerGram,6)+" MGR / GRAM")+
    k("TVL",usd(r.tvlUsd))+k("Volumen 24 h",usd(r.volume24hUsd))+
    k("Comisión LP",pct(r.lpFeePercent))+k("Comisión protocolo",pct(r.protocolFeePercent))+
-   k("APR 24 h",pct(r.apy1d))+k("APR 7 días",pct(r.apy7d))+k("APR 30 días",pct(r.apy30d))+'</div>'+
+   k("APY 24 h",pct(r.apy1d))+k("APY 7 días",pct(r.apy7d))+k("APY 30 días",pct(r.apy30d))+'</div>'+
    '<h3>Reservas actuales</h3><div class="grid">'+k("Reserva "+esc(r.token0.symbol),qty(r.token0.reserve))+k("Reserva "+esc(r.token1.symbol),qty(r.token1.reserve))+'</div>'+
    '<h3>Participación de LIQUIDEZ</h3><div class="grid">'+k("Participación del pool",pct(r.position.sharePercent))+k("MGR estimados",qty(r.position.mgrAmount))+k("GRAM estimados",qty(r.position.gramAmount))+'</div>'+
    '<p class="mut">Posición LP consultada para la wallet de LIQUIDEZ. No se han movido fondos ni se han modificado registros contables.</p>';
