@@ -3706,6 +3706,99 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             });
           }
         }
+        // Datos del pool MGR/GRAM en STON.fi. Solo lectura: no firma ni envía transacciones.
+        if (req.method === "GET" && url.pathname === "/admin/mgr/pool-readonly") {
+          const poolAddress = String(process.env.MGR_STON_POOL_ADDRESS || "EQCH-F-kqpy59cDG_3fwc8VQOhHXWLTRSmbVqYYm70wqOM0S").trim();
+          const liquidityOwner = String(process.env.MGR_LIQUIDITY_OWNER_ADDRESS || "").trim();
+          if (!/^E[QU][A-Za-z0-9_-]{40,60}$/.test(poolAddress)) {
+            return json(res, 503, { ok: false, configured: false, error: "La dirección del pool STON.fi no está configurada correctamente." });
+          }
+          const stonGet = async (endpoint) => {
+            const response = await fetch("https://api.ston.fi" + endpoint, {
+              method: "GET", headers: { accept: "application/json" }, signal: AbortSignal.timeout(12000),
+            });
+            if (!response.ok) throw new Error("STON.fi respondió HTTP " + response.status);
+            return response.json();
+          };
+          try {
+            const poolResponse = await stonGet("/v1/pools/" + encodeURIComponent(poolAddress));
+            const pool = poolResponse.pool || poolResponse;
+            if (!pool || !pool.token0_address || !pool.token1_address) {
+              return json(res, 502, { ok: false, configured: true, error: "STON.fi no devolvió los datos completos del pool." });
+            }
+            const [asset0Response, asset1Response] = await Promise.all([
+              stonGet("/v1/assets/" + encodeURIComponent(pool.token0_address)),
+              stonGet("/v1/assets/" + encodeURIComponent(pool.token1_address)),
+            ]);
+            const asset0 = asset0Response.asset || asset0Response;
+            const asset1 = asset1Response.asset || asset1Response;
+            const symbol0 = String(asset0.symbol || asset0.display_name || "").toUpperCase();
+            const symbol1 = String(asset1.symbol || asset1.display_name || "").toUpperCase();
+            const isGram = (symbol) => ["GRAM", "TON", "WTON"].includes(symbol);
+            if (!([symbol0, symbol1].includes("MGR") && (isGram(symbol0) || isGram(symbol1)))) {
+              return json(res, 409, {
+                ok: false, configured: true, error: "La dirección configurada no corresponde al par MGR/GRAM.",
+                detectedPair: [symbol0 || "TOKEN 0", symbol1 || "TOKEN 1"].join(" / "),
+              });
+            }
+            const decimals0 = Math.max(0, Math.min(18, Number(asset0.decimals) || 0));
+            const decimals1 = Math.max(0, Math.min(18, Number(asset1.decimals) || 0));
+            const units = (raw, decimals) => Number(raw || 0) / (10 ** decimals);
+            const reserve0 = units(pool.reserve0, decimals0);
+            const reserve1 = units(pool.reserve1, decimals1);
+            const mgrPerGram = symbol0 === "MGR"
+              ? (reserve1 > 0 ? reserve0 / reserve1 : null)
+              : (reserve0 > 0 ? reserve1 / reserve0 : null);
+            const lpFee = Number(pool.lp_fee);
+            const protocolFee = Number(pool.protocol_fee);
+            let position = { status: liquidityOwner ? "not_found" : "owner_wallet_not_configured" };
+            if (liquidityOwner) {
+              try {
+                const positionResponse = await stonGet(
+                  "/v1/wallets/" + encodeURIComponent(liquidityOwner) + "/pools/" + encodeURIComponent(poolAddress)
+                );
+                const walletPool = positionResponse.pool || positionResponse;
+                const lpBalance = Number(walletPool.lp_balance || 0);
+                const lpSupply = Number(pool.lp_total_supply || 0);
+                const share = lpSupply > 0 ? lpBalance / lpSupply : 0;
+                position = {
+                  status: lpBalance > 0 ? "found" : "zero_balance",
+                  lpBalance: String(walletPool.lp_balance || "0"),
+                  sharePercent: share * 100,
+                  token0Amount: reserve0 * share,
+                  token1Amount: reserve1 * share,
+                };
+              } catch (positionError) {
+                position = { status: "query_error", error: String(positionError?.message || "No se pudo consultar la posición").slice(0, 160) };
+              }
+            }
+            return json(res, 200, {
+              ok: true, readOnly: true, source: "STON.fi",
+              updatedAt: Date.now(),
+              pair: symbol0 + " / " + symbol1,
+              token0: { symbol: symbol0, reserve: reserve0 },
+              token1: { symbol: symbol1, reserve: reserve1 },
+              priceMGRPerGram: mgrPerGram,
+              tvlUsd: pool.lp_total_supply_usd == null ? null : Number(pool.lp_total_supply_usd),
+              volume24hUsd: pool.volume_24h_usd == null ? null : Number(pool.volume_24h_usd),
+              apy1d: pool.apy_1d == null ? null : Number(pool.apy_1d),
+              apy7d: pool.apy_7d == null ? null : Number(pool.apy_7d),
+              apy30d: pool.apy_30d == null ? null : Number(pool.apy_30d),
+              lpFeePercent: Number.isFinite(lpFee) ? lpFee / 100 : null,
+              protocolFeePercent: Number.isFinite(protocolFee) ? protocolFee / 100 : null,
+              position,
+              transactionsEnabled: false,
+            });
+          } catch (error) {
+            const diagnosticId = crypto.randomUUID();
+            console.error("MGR STON pool readonly query failed", diagnosticId, error);
+            return json(res, 502, {
+              ok: false, readOnly: true, diagnosticId,
+              error: String(error?.message || "No se pudo consultar STON.fi").slice(0, 200),
+              transactionsEnabled: false,
+            });
+          }
+        }
         // Panel MGR completo: consulta agregada, sin escrituras ni acciones blockchain.
         if (req.method === "GET" && url.pathname === "/admin/mgr/dashboard") {
           const schemaVersion = Number(db.prepare("PRAGMA user_version").get().user_version);
