@@ -291,7 +291,7 @@ function rwCard(sv){
  <div class="grid">${k("CPU actual / promedio / máx.",[sv.cpu.current,sv.cpu.avg,sv.cpu.max].map(x=>rwNum(x,3)).join(" / ")+" vCPU")}${k("Límite CPU",rwNum(sv.cpu.limit,2,"vCPU"))}
  ${k("RAM actual / promedio / máx.",[sv.memory.current,sv.memory.avg,sv.memory.max].map(x=>rwNum(x,3)).join(" / ")+" GB")}${k("Límite RAM",rwNum(sv.memory.limit,3,"GB"))}
  ${k("Volumen persistente usado",v.usedReliable?rwNum(v.used,3,"GB"):"No informado")}${k("Capacidad del volumen",rwNum(v.capacity,3,"GB"))}
- ${k("Red RX actual / máx.",rwNum(net.rx?.current,4)+" / "+rwNum(net.rx?.max,4)+" GB")}${k("Red TX actual / máx.",rwNum(net.tx?.current,4)+" / "+rwNum(net.tx?.max,4)+" GB")}</div>
+ ${k("Red RX última muestra / pico",rwNum(net.rx?.current,4)+" / "+rwNum(net.rx?.max,4)+" GB")}${k("Red TX última muestra / pico",rwNum(net.tx?.current,4)+" / "+rwNum(net.tx?.max,4)+" GB")}</div>
  <p class="mut">${v.note?esc(v.note)+" · ":""}Última muestra: ${sv.lastSampleAt?fecha(sv.lastSampleAt*1000):"No informado"}</p></div>`;
 }
 async function cargarConsumoRailway(period,force){
@@ -304,7 +304,7 @@ async function cargarConsumoRailway(period,force){
   ${r.available?"":`<p class="bad">${esc(r.reason||"No informado")}</p>`}${r.available&&r.reason?`<p class="mut">${esc(r.reason)}</p>`:""}
   ${(r.services||[]).map(rwCard).join("")}
   <div class="card"><b>Costo / crédito</b><p class="mut">${esc(r.cost.notice)}. ${esc(r.cost.detail)}</p></div>
-  <p class="mut">Consultado: ${new Date(r.fetchedAt).toLocaleString("es-AR")}${r.cached?" (caché de hasta 60 s)":""} · Solo lectura, solo servicios de Mini Granja. ${esc(r.retention)}</p>`;
+  <p class="mut">Consultado: ${new Date(r.fetchedAt).toLocaleString("es-AR")}${r.cached?" (caché de hasta 60 s)":""} · Solo lectura, solo servicios de Mini Granja. Red: valores por muestra, no totales del período. ${esc(r.retention)}</p>`;
  }catch(e){host.innerHTML='<p class="bad">No se pudo consultar el consumo: '+esc(e.message)+'</p><button class="s" onclick="cargarConsumoRailway()">↻ Reintentar</button>'}
 }
 
