@@ -3710,7 +3710,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (req.method === "GET" && url.pathname === "/admin/mgr/pool-readonly") {
           const poolAddress = String(process.env.MGR_STON_POOL_ADDRESS || "EQCH-F-kqpy59cDG_3fwc8VQOhHXWLTRSmbVqYYm70wqOM0S").trim();
           const liquidityOwner = String(process.env.MGR_LIQUIDITY_OWNER_ADDRESS || "").trim();
-          if (!/^E[QU][A-Za-z0-9_-]{40,60}$/.test(poolAddress)) {
+          if (!/^(?:EQ|UQ)[A-Za-z0-9_-]{40,60}$/.test(poolAddress)) {
             return json(res, 503, { ok: false, configured: false, error: "La dirección del pool STON.fi no está configurada correctamente." });
           }
           const stonGet = async (endpoint) => {
@@ -3765,8 +3765,8 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
                   status: lpBalance > 0 ? "found" : "zero_balance",
                   lpBalance: String(walletPool.lp_balance || "0"),
                   sharePercent: share * 100,
-                  token0Amount: reserve0 * share,
-                  token1Amount: reserve1 * share,
+                  mgrAmount: (symbol0 === "MGR" ? reserve0 : reserve1) * share,
+                  gramAmount: (isGram(symbol0) ? reserve0 : reserve1) * share,
                 };
               } catch (positionError) {
                 position = { status: "query_error", error: String(positionError?.message || "No se pudo consultar la posición").slice(0, 160) };
