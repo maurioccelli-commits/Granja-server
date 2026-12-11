@@ -1325,9 +1325,12 @@ async function verAnuncio(tipo, plot) {
       try { await mostrarVideo(prov, ini.ymid); usado = prov; break; } catch (e) { ultimo = e; if (e.incompleto) throw e; }
     }
     if (!usado) throw ultimo || new Error("No hay videos disponibles ahora, probá más tarde");
-    setState(await api("anuncio/reclamar", { prov: usado, ymid: ini.ymid }));
+    const reclamo = await api("anuncio/reclamar", { prov: usado, ymid: ini.ymid });
+    if (reclamo?.pending) toast("Video visto. Monetag está confirmando la recompensa…");
+    else if (reclamo?.notRewarded) throw new Error("Monetag no validó la recompensa de este video");
+    else setState(reclamo);
     avisoVideo(tipo, empezo);
-    // si el proveedor acredita desde el servidor, puede tardar unos segundos
+    // La confirmación de Monetag puede llegar después de cerrar el reproductor.
     setTimeout(async () => { await refrescar(); avisoVideo(tipo, empezo); }, 3000);
   } catch (e) {
     toast(e?.message || e?.description || "No hay videos disponibles ahora, probá más tarde", true);
