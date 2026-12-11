@@ -10,12 +10,16 @@ assert.match(html, /Nivel de granjero \$\{L\.nivel\}/, "El panel debe mostrar el
 assert.match(farmer[1], /<button[^>]*id="fmBack"[^>]*>/, "Granjero Premium debe incluir el botón Volver");
 assert.match(html, /\$\("fmBack"\)\.onclick\s*=/, "El botón Volver debe tener su controlador");
 
-for (const id of ["mgrFeePayment","mgrFeeAmount","mgrFeeTreasury","mgrFeeReference","mgrVerifyFee","mgrFeeAdjustmentPayment","mgrFeeAdjustmentAmount","mgrFeeAdjustmentTreasury","mgrFeeAdjustmentReference","mgrVerifyFeeAdjustment","mgrFeeAdjustmentExpiry","mgrFeeCreditBalance"]) {
-  assert.match(html, new RegExp('id="' + id + '"'), "El flujo de comisión TON debe incluir " + id);
-}
-assert.match(html, /api\("ton\/fee\/verify"/, "La Mini App debe verificar el depósito TON desde el servidor");
-assert.match(html, /api\("ton\/fee\/adjustment\/verify"/, "La Mini App debe verificar depósitos adicionales de comisión TON");
+assert.match(html, /id="mgrWithdrawAmount"[^>]*min="500"/, "El retiro debe mostrar el mínimo de 500 MGR");
+assert.match(html, /No necesitás enviar TON/, "La Mini App no debe pedir TON al jugador");
+assert.match(html, /la comisión de red la cubre la Tesorería/, "La Tesorería debe asumir la comisión de red");
+assert.match(html, /M\.withdrawalMinimum/, "La interfaz debe leer el mínimo de retiro informado por el servidor");
 assert.match(html, /M\.withdrawalsEnabled/, "El botón de retiro debe respetar el interruptor de habilitación Testnet");
+for (const id of ["mgrFeePayment","mgrFeeTreasury","mgrVerifyFee","mgrFeeAdjustmentPayment","mgrVerifyFeeAdjustment","mgrFeeCreditBalance"]) {
+  assert.ok(!html.includes('id="' + id + '"'), "La interfaz no debe solicitar pagos TON al jugador: " + id);
+}
+assert.ok(!html.includes('api("ton/fee/verify"') && !html.includes('api("ton/fee/adjustment/verify"'),
+  "La Mini App no debe ofrecer verificación de pagos TON del jugador");
 
 assert.match(html, /id="seedCropSelect"/, "La Tienda debe incluir el selector de semillas");
 assert.match(html, /let seedShopCropId = null;/, "Debe conservar la semilla seleccionada");

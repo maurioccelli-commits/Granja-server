@@ -74,6 +74,7 @@ export const CFG = {
   mgrMaxSupply: 1_000_000_000,
   mgrValuePerToken: Number(ENV.MGR_VALUE_PER_TOKEN || 120000), // 120.000 de valor de cosecha = 1 MGR
   mgrMinConvert: Number(ENV.MGR_MIN_CONVERT || 0.001),       // mínimo acordado: 0,001 MGR por conversión
+  mgrMinWithdraw: 500,                                      // mínimo independiente para retiros: 500 MGR
   mgrDailyLimit: Number(ENV.MGR_DAILY_LIMIT || 1), // máximo diario inicial por jugador
   mgrAdminSecret: ENV.MGR_ADMIN_SECRET || "",
   // Dirección pública de la tesorería propietaria MGR en TON Testnet (workchain 0).
@@ -1702,7 +1703,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       db.prepare("UPDATE codes SET seed_eligible=1 WHERE code=?").run(code);
       return code;
     },
-    adminCodigoAuto: (on) => { db.prepare("INSERT OR REPLACE INTO mgr_meta(key,value) VALUES('auto_codes_off',?)").run(on ? 0 : 1); return !!on; },
+    adminCodigoAuto: (on) => { const enabled = !!on; db.prepare("INSERT OR REPLACE INTO mgr_meta(key,value) VALUES('auto_codes_off',?)").run(enabled ? 0 : 1); db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(now(), "códigos automáticos", null, enabled ? "Activados desde administración" : "Pausados desde administración"); return enabled; },
     codigoPublicado: (code, error) => {
       db.prepare("UPDATE codes SET posted=1 WHERE code=?").run(code);
       if (error) db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(now(), "código error", null, `${code}: ${String(error).slice(0, 150)}`);
@@ -2359,7 +2360,8 @@ function mgrSummary(db, playerId) {
     mgrBalanceExact: balanceExact,
     wallet, withdrawals, history, feePayment: feePayment ? { ...feePayment, estimated_ton: formatNanoTon(feePayment.estimated_nano_ton), estimated_total_ton: formatNanoTon(feePayment.estimated_total_nano_ton), credit_used_ton: formatNanoTon(feePayment.credit_used_nano_ton) } : null, feeAdjustment: feeAdjustment ? { ...feeAdjustment, required_ton: formatNanoTon(feeAdjustment.required_nano_ton) } : null,
     feeCreditNanoTon: feeCreditNanoTon.toString(), feeCreditTon: formatNanoTon(feeCreditNanoTon),
-    withdrawalsEnabled: CFG.mgrWithdrawalsEnabled && /^\d+$/.test(String(CFG.mgrWithdrawalTonFeeNano || "")) && BigInt(CFG.mgrWithdrawalTonFeeNano) > 0n && BigInt(CFG.mgrWithdrawalTonFeeNano) <= BigInt("9223372036854775807"),
+    withdrawalsEnabled: CFG.mgrWithdrawalsEnabled,
+    withdrawalMinimum: CFG.mgrMinWithdraw,
     conversion: { valuePerToken: CFG.mgrValuePerToken, minMgr: CFG.mgrMinConvert, maxSupply: CFG.mgrMaxSupply,
       allocated: nanoSchema ? Number(formatMgrUnits(BigInt(allocatedExact))) : Number(allocatedLegacy),
       allocatedExact: nanoSchema ? formatMgrUnits(BigInt(allocatedExact)) : null, network: CFG.tonNetwork },
@@ -2649,100 +2651,41 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           const [whole, fraction = ""] = amountText.split(".");
           const units = BigInt(whole + fraction.padEnd(9, "0"));
           if (units <= 0n || units > BigInt("9223372036854775807")) throw badReq("La cantidad de retiro está fuera del rango permitido");
-          if (CFG.allowLegacyWithdrawalTestRoute) {
-            const nanoSchemaForTest = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
-            const wallet = db.prepare("SELECT address,status,proof_verified FROM mgr_wallets WHERE player_id=?").get(id);
-            if (!wallet || wallet.status !== "approved" || wallet.proof_verified !== 1) throw badReq("Primero verificá tu wallet con TON Proof y esperá su aprobación manual");
-            const requestId = "mgr_" + crypto.randomUUID();
-            const created = Date.now();
-            db.exec("BEGIN IMMEDIATE");
-            try {
-              if (nanoSchemaForTest) {
-                requireMgrNanoSchema(db);
-                const balance = getPlayerMgrNano(db, id);
-                if (balance === null || balance < units) throw badReq("Saldo MGR insuficiente");
-                adjustPlayerMgrNano(db, id, -units);
-                insertMgrWithdrawalNano(db, { id: requestId, playerId: id, amount: units, walletAddress: wallet.address, created });
-                appendMgrLedgerNano(db, { playerId: id, kind: "withdrawal_request", delta: -units, reference: requestId, created });
-              } else {
-                const player = db.prepare("SELECT mgr_balance FROM players WHERE id=?").get(id);
-                if (!player) throw badReq("Jugador no encontrado");
-                const balanceParts = Number(player.mgr_balance || 0).toFixed(9).split(".");
-                const balanceUnits = BigInt(balanceParts[0] + balanceParts[1]);
-                if (balanceUnits < units) throw badReq("Saldo MGR insuficiente");
-                const cant = Number(units) / 1e9;
-                db.prepare("UPDATE players SET mgr_balance=MAX(0,mgr_balance-?) WHERE id=?").run(cant, id);
-                db.prepare("INSERT INTO mgr_withdrawals(id,player_id,amount,wallet_address,status,created,updated) VALUES(?,?,?,?,'pending',?,?)")
-                  .run(requestId, id, cant, wallet.address, created, created);
-                db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_request',?,?,?)")
-                  .run(id, -cant, requestId, created);
-              }
-              db.exec("COMMIT");
-            } catch (e) { db.exec("ROLLBACK"); throw e; }
-            return json(res, 200, await mgrSummaryWithOnchain(db, id, getOnchainBalance));
+          const minimumUnits = parseMgrUnits(Number(CFG.mgrMinWithdraw).toFixed(9));
+          if (units < minimumUnits) throw badReq(`El retiro mínimo es ${CFG.mgrMinWithdraw} MGR`);
+          if (!CFG.allowLegacyWithdrawalTestRoute && !CFG.mgrWithdrawalsEnabled) {
+            return json(res, 503, { error: "Los retiros MGR están temporalmente deshabilitados." });
           }
-          if (!CFG.mgrWithdrawalsEnabled) return json(res, 503, { error: "Los retiros MGR permanecen deshabilitados mientras se completa la prueba de comisiones TON en Testnet." });
-          if (CFG.tonNetwork !== "testnet") throw badReq("El pago de comisiones solo está habilitado para TON Testnet");
-          if (!/^\d+$/.test(String(CFG.mgrWithdrawalTonFeeNano || "")) || BigInt(CFG.mgrWithdrawalTonFeeNano) <= 0n || BigInt(CFG.mgrWithdrawalTonFeeNano) > BigInt("9223372036854775807")) {
-            return json(res, 503, { error: "La estimación de comisión TON todavía no está configurada; no se creó el retiro ni se descontó MGR." });
-          }
-          if (Number(db.prepare("PRAGMA user_version").get().user_version) !== 1) throw badReq("Los retiros con comisión TON requieren el esquema contable MGR v1");
-          requireMgrNanoSchema(db);
+          const nanoSchemaForWithdrawal = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
+          if (!CFG.allowLegacyWithdrawalTestRoute && !nanoSchemaForWithdrawal) throw badReq("Los retiros MGR requieren el esquema contable nano-MGR v1");
+          if (nanoSchemaForWithdrawal) requireMgrNanoSchema(db);
           const wallet = db.prepare("SELECT address,status,proof_verified FROM mgr_wallets WHERE player_id=?").get(id);
           if (!wallet || wallet.status !== "approved" || wallet.proof_verified !== 1) throw badReq("Primero verificá tu wallet con TON Proof y esperá su aprobación manual");
-          const active = db.prepare("SELECT 1 FROM mgr_withdrawals WHERE player_id=? AND status='awaiting_fee' LIMIT 1").get(id);
-          if (active) throw badReq("Ya tenés un retiro esperando el pago de la comisión TON");
-          const unpaidAdjustment = db.prepare("SELECT 1 FROM mgr_ton_fee_adjustments WHERE player_id=? AND status='awaiting_payment' LIMIT 1").get(id);
-          if (unpaidAdjustment) throw badReq("Primero completá el ajuste de comisión TON pendiente del retiro anterior.");
-          let treasuryAddress;
-          try { treasuryAddress = Address.parse(CFG.mgrTreasuryTonAddress).toRawString(); }
-          catch { return json(res, 503, { error: "La dirección de Tesorería TON Testnet no es válida; no se creó el retiro ni se descontó MGR." }); }
           const requestId = "mgr_" + crypto.randomUUID();
-          const paymentRef = "MGRFEE_" + crypto.randomUUID();
-          const created = Date.now(), expires = created + 30 * 60 * 1000;
+          const created = Date.now();
           db.exec("BEGIN IMMEDIATE");
           try {
-            const balance = getPlayerMgrNano(db, id);
-            if (balance === null) throw badReq("Jugador no encontrado");
-            const heldStmt = db.prepare("SELECT amount_nano FROM mgr_withdrawals WHERE player_id=? AND status='awaiting_fee'");
-            heldStmt.setReadBigInts(true);
-            const held = heldStmt.all(id).reduce((sum, row) => sum + row.amount_nano, 0n);
-            if (balance - held < units) throw badReq("Saldo MGR insuficiente o ya reservado en otra solicitud");
-            db.prepare("INSERT INTO mgr_withdrawals(id,player_id,amount,amount_nano,wallet_address,status,created,updated) VALUES(?,?,0,?,?,'awaiting_fee',?,?)")
-              .run(requestId, id, units, wallet.address, created, created);
-            const totalEstimate = BigInt(CFG.mgrWithdrawalTonFeeNano);
-            const creditBalance = getMgrTonFeeCredit(db, id);
-            const creditUsed = creditBalance < totalEstimate ? creditBalance : totalEstimate;
-            const amountDue = totalEstimate - creditUsed;
-            if (amountDue === 0n) {
-              if (creditUsed > 0n) db.prepare("INSERT INTO mgr_ton_fee_credit_ledger(player_id,delta_nano_ton,kind,reference,created) VALUES(?,?,'credit_used',?,?)")
-                .run(id, (-creditUsed).toString(), "use:" + requestId, created);
+            if (nanoSchemaForWithdrawal) {
+              const balance = getPlayerMgrNano(db, id);
+              if (balance === null) throw badReq("Jugador no encontrado");
+              if (balance < units) throw badReq("Saldo MGR insuficiente");
               adjustPlayerMgrNano(db, id, -units);
-              const changed = db.prepare("UPDATE mgr_withdrawals SET status='pending',updated=? WHERE id=? AND status='awaiting_fee'").run(created, requestId).changes;
-              if (changed !== 1) throw badReq("No se pudo finalizar el retiro cubierto por crédito TON");
+              insertMgrWithdrawalNano(db, { id: requestId, playerId: id, amount: units, walletAddress: wallet.address, created });
               appendMgrLedgerNano(db, { playerId: id, kind: "withdrawal_request", delta: -units, reference: requestId, created });
-              db.exec("COMMIT");
-              return json(res, 200, {
-                ...(await mgrSummaryWithOnchain(db, id, getOnchainBalance)),
-                feeCoveredByCredit: true, feeCreditUsedNanoTon: creditUsed.toString(),
-              });
+            } else {
+              const player = db.prepare("SELECT mgr_balance FROM players WHERE id=?").get(id);
+              if (!player) throw badReq("Jugador no encontrado");
+              const parts = Number(player.mgr_balance || 0).toFixed(9).split(".");
+              const balanceUnits = BigInt(parts[0] + parts[1]);
+              if (balanceUnits < units) throw badReq("Saldo MGR insuficiente");
+              const amount = Number(units) / 1e9;
+              db.prepare("UPDATE players SET mgr_balance=MAX(0,mgr_balance-?) WHERE id=?").run(amount, id);
+              db.prepare("INSERT INTO mgr_withdrawals(id,player_id,amount,wallet_address,status,created,updated) VALUES(?,?,?,?,'pending',?,?)").run(requestId, id, amount, wallet.address, created, created);
+              db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_request',?,?,?)").run(id, -amount, requestId, created);
             }
-            const fee = createMgrTonFeeRequest(db, {
-              withdrawalId: requestId, playerId: id, treasuryAddress, paymentRef,
-              estimatedNanoTon: amountDue, totalEstimatedNanoTon: totalEstimate,
-              creditUsedNanoTon: creditUsed, created, expires,
-            });
             db.exec("COMMIT");
-            return json(res, 200, {
-              ...(await mgrSummaryWithOnchain(db, id, getOnchainBalance)),
-              feePayment: {
-                ...fee, treasuryAddress, network: "testnet",
-                estimatedTon: formatNanoTon(fee.estimatedNanoTon),
-                totalEstimatedTon: formatNanoTon(fee.totalEstimatedNanoTon),
-                creditUsedTon: formatNanoTon(fee.creditUsedNanoTon),
-              },
-            });
           } catch (e) { db.exec("ROLLBACK"); throw e; }
+          return json(res, 200, await mgrSummaryWithOnchain(db, id, getOnchainBalance));
         }
         if (r === "ton/fee/adjustment/verify") {
           if (!CFG.mgrWithdrawalsEnabled || CFG.tonNetwork !== "testnet") return json(res, 503, { error: "Los ajustes de comisión permanecen deshabilitados en esta prueba." });
@@ -3037,6 +2980,192 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
               ledgerChanged: false,
               withdrawalsChanged: false,
               creditsChanged: false,
+            });
+          }
+        }
+        // Pool MGR/GRAM de Mainnet consultado desde el servicio aislado Testnet. Solo lectura.
+        if (req.method === "GET" && url.pathname === "/admin/mgr/ston-pool-read-only") {
+          if (CFG.tonNetwork !== "testnet" || String(ENV.RAILWAY_SERVICE_NAME || "").toLowerCase() !== "granja-mgr-testnet") {
+            return json(res, 403, { error: "La consulta del pool Mainnet solo está disponible desde Granja-MGR-Testnet." });
+          }
+          const poolAddress = String(process.env.MGR_STON_POOL_ADDRESS || "EQCH-F-kqpy59cDG_3fwc8VQOhHXWLTRSmbVqYYm70wqOM0S").trim();
+          const liquidityOwner = String(process.env.MGR_LIQUIDITY_OWNER_ADDRESS || "EQAISuyxSZU8sTWoy1Rjc9CtgiamivxmUL1TCu7Hyj3Kkg_3").trim();
+          if (!/^(?:EQ|UQ)[A-Za-z0-9_-]{40,60}$/.test(poolAddress) || !/^(?:EQ|UQ)[A-Za-z0-9_-]{40,60}$/.test(liquidityOwner)) {
+            return json(res, 503, { error: "La dirección del pool o de la wallet de liquidez no tiene un formato válido." });
+          }
+          const stonGet = async (endpoint) => {
+            const response = await fetch("https://api.ston.fi" + endpoint, {
+              method: "GET", headers: { accept: "application/json" }, signal: AbortSignal.timeout(12000),
+            });
+            if (!response.ok) throw new Error("STON.fi respondió HTTP " + response.status);
+            return response.json();
+          };
+          res.setHeader("cache-control", "no-store");
+          try {
+            const poolResponse = await stonGet("/v1/pools/" + encodeURIComponent(poolAddress));
+            const pool = poolResponse.pool || poolResponse;
+            if (!pool || !pool.token0_address || !pool.token1_address) {
+              return json(res, 502, { error: "STON.fi no devolvió los datos completos del pool." });
+            }
+            const [asset0Response, asset1Response] = await Promise.all([
+              stonGet("/v1/assets/" + encodeURIComponent(pool.token0_address)),
+              stonGet("/v1/assets/" + encodeURIComponent(pool.token1_address)),
+            ]);
+            const asset0 = asset0Response.asset || asset0Response;
+            const asset1 = asset1Response.asset || asset1Response;
+            const symbol0 = String(asset0.symbol || asset0.display_name || "").toUpperCase();
+            const symbol1 = String(asset1.symbol || asset1.display_name || "").toUpperCase();
+            const isGram = (symbol) => ["GRAM", "TON", "WTON"].includes(symbol);
+            if (!([symbol0, symbol1].includes("MGR") && (isGram(symbol0) || isGram(symbol1)))) {
+              return json(res, 409, {
+                error: "La dirección consultada no corresponde al par MGR/GRAM.",
+                detectedPair: [symbol0 || "TOKEN 0", symbol1 || "TOKEN 1"].join(" / "),
+              });
+            }
+            const decimals0 = Math.max(0, Math.min(18, Number(asset0.decimals) || 0));
+            const decimals1 = Math.max(0, Math.min(18, Number(asset1.decimals) || 0));
+            const units = (raw, decimals) => Number(raw || 0) / (10 ** decimals);
+            const reserve0 = units(pool.reserve0, decimals0);
+            const reserve1 = units(pool.reserve1, decimals1);
+            const mgrPerGram = symbol0 === "MGR"
+              ? (reserve1 > 0 ? reserve0 / reserve1 : null)
+              : (reserve0 > 0 ? reserve1 / reserve0 : null);
+            const positionResponse = await stonGet(
+              "/v1/wallets/" + encodeURIComponent(liquidityOwner) + "/pools/" + encodeURIComponent(poolAddress)
+            );
+            const walletPool = positionResponse.pool || positionResponse;
+            const lpBalance = Number(walletPool.lp_balance || 0);
+            const lpSupply = Number(pool.lp_total_supply || 0);
+            const share = lpSupply > 0 ? lpBalance / lpSupply : 0;
+            const lpFee = Number(pool.lp_fee);
+            const protocolFee = Number(pool.protocol_fee);
+            return json(res, 200, {
+              ok: true, readOnly: true, source: "STON.fi", updatedAt: Date.now(),
+              pair: symbol0 + " / " + symbol1,
+              token0: { symbol: symbol0, reserve: reserve0 },
+              token1: { symbol: symbol1, reserve: reserve1 },
+              priceMGRPerGram: mgrPerGram,
+              tvlUsd: pool.lp_total_supply_usd == null ? null : Number(pool.lp_total_supply_usd),
+              volume24hUsd: pool.volume_24h_usd == null ? null : Number(pool.volume_24h_usd),
+              apy1d: pool.apy_1d == null ? null : Number(pool.apy_1d),
+              apy7d: pool.apy_7d == null ? null : Number(pool.apy_7d),
+              apy30d: pool.apy_30d == null ? null : Number(pool.apy_30d),
+              lpFeePercent: Number.isFinite(lpFee) ? lpFee / 100 : null,
+              protocolFeePercent: Number.isFinite(protocolFee) ? protocolFee / 100 : null,
+              position: {
+                lpBalance: String(walletPool.lp_balance || "0"),
+                sharePercent: share * 100,
+                mgrAmount: (symbol0 === "MGR" ? reserve0 : reserve1) * share,
+                gramAmount: (isGram(symbol0) ? reserve0 : reserve1) * share,
+              },
+              transactionsEnabled: false,
+            });
+          } catch (error) {
+            const diagnosticId = crypto.randomUUID();
+            console.warn("[MGR STON pool read-only]", diagnosticId, error?.message || error);
+            return json(res, 502, {
+              ok: false, readOnly: true, diagnosticId,
+              error: String(error?.message || "No se pudo consultar STON.fi").slice(0, 200),
+              transactionsEnabled: false,
+            });
+          }
+        }
+        // Analítica del pool MGR/GRAM Mainnet. Consulta agregados STON.fi; estrictamente solo lectura.
+        if (req.method === "GET" && url.pathname === "/admin/mgr/ston-activity-read-only") {
+          if (CFG.tonNetwork !== "testnet" || String(ENV.RAILWAY_SERVICE_NAME || "").toLowerCase() !== "granja-mgr-testnet") {
+            return json(res, 403, { error: "La analítica del pool Mainnet solo está disponible desde Granja-MGR-Testnet." });
+          }
+          const poolAddress = String(process.env.MGR_STON_POOL_ADDRESS || "EQCH-F-kqpy59cDG_3fwc8VQOhHXWLTRSmbVqYYm70wqOM0S").trim();
+          const liquidityOwner = String(process.env.MGR_LIQUIDITY_OWNER_ADDRESS || "EQAISuyxSZU8sTWoy1Rjc9CtgiamivxmUL1TCu7Hyj3Kkg_3").trim();
+          if (!/^(?:EQ|UQ)[A-Za-z0-9_-]{40,60}$/.test(poolAddress) || !/^(?:EQ|UQ)[A-Za-z0-9_-]{40,60}$/.test(liquidityOwner)) {
+            return json(res, 503, { error: "La dirección del pool o de la wallet LIQUIDEZ no es válida." });
+          }
+          const stonGet = async (endpoint) => {
+            const response = await fetch("https://api.ston.fi" + endpoint, {
+              method: "GET", headers: { accept: "application/json" }, signal: AbortSignal.timeout(12000),
+            });
+            if (!response.ok) throw new Error("STON.fi respondió HTTP " + response.status);
+            return response.json();
+          };
+          const now = Date.now();
+          const stamp = (ms) => new Date(ms).toISOString().slice(0, 19);
+          const periods = [
+            { key: "h24", label: "24 horas", since: now - 24 * 60 * 60 * 1000 },
+            { key: "d7", label: "7 días", since: now - 7 * 24 * 60 * 60 * 1000 },
+            { key: "d30", label: "30 días", since: now - 30 * 24 * 60 * 60 * 1000 },
+          ];
+          res.setHeader("cache-control", "no-store");
+          try {
+            const poolResponse = await stonGet("/v1/pools/" + encodeURIComponent(poolAddress));
+            const pool = poolResponse.pool || poolResponse;
+            if (!pool || !pool.token0_address || !pool.token1_address) throw new Error("STON.fi no devolvió los datos completos del pool.");
+            const [asset0Response, asset1Response, positionResponse, ...statResponses] = await Promise.all([
+              stonGet("/v1/assets/" + encodeURIComponent(pool.token0_address)),
+              stonGet("/v1/assets/" + encodeURIComponent(pool.token1_address)),
+              stonGet("/v1/wallets/" + encodeURIComponent(liquidityOwner) + "/pools/" + encodeURIComponent(poolAddress)),
+              ...periods.map((p) => stonGet("/v1/stats/pool?" + new URLSearchParams({
+                since: stamp(p.since), until: stamp(now), pool_address: poolAddress,
+              }).toString())),
+            ]);
+            const asset0 = asset0Response.asset || asset0Response;
+            const asset1 = asset1Response.asset || asset1Response;
+            const symbol0 = String(asset0.symbol || asset0.display_name || "").toUpperCase();
+            const symbol1 = String(asset1.symbol || asset1.display_name || "").toUpperCase();
+            const isGram = (symbol) => ["GRAM", "TON", "WTON"].includes(symbol);
+            if (!([symbol0, symbol1].includes("MGR") && (isGram(symbol0) || isGram(symbol1)))) {
+              return json(res, 409, { error: "La dirección consultada no corresponde al par MGR/GRAM.", detectedPair: [symbol0, symbol1].join(" / ") });
+            }
+            const walletPool = positionResponse.pool || positionResponse;
+            const lpBalance = Number(walletPool.lp_balance || 0);
+            const lpSupply = Number(pool.lp_total_supply || 0);
+            const ownerShare = lpSupply > 0 ? Math.min(1, lpBalance / lpSupply) : 0;
+            const externalLp = Math.max(0, lpSupply - lpBalance);
+            const mappedPeriods = periods.map((period, index) => {
+              const response = statResponses[index] || {};
+              const stats = Array.isArray(response.stats) ? response.stats : [];
+              const stat = stats.find((item) => String(item.pool_address || "").toLowerCase() === poolAddress.toLowerCase()) || null;
+              // Nunca usar stats[0] como fallback: podría pertenecer a otro pool.
+              // Sin coincidencia exacta, el período queda no disponible y no se muestra
+              // el contador agregado como si correspondiera a MGR/GRAM.
+              if (!stat) return { key: period.key, label: period.label, available: false, volumeMGR: null, volumeGram: null, uniqueWallets: null, uniqueWalletsAvailable: false, apy: null };
+              const baseSymbol = String(stat.base_symbol || "").toUpperCase();
+              const quoteSymbol = String(stat.quote_symbol || "").toUpperCase();
+              const volumeMGR = baseSymbol === "MGR" ? Number(stat.base_volume || 0) : quoteSymbol === "MGR" ? Number(stat.quote_volume || 0) : null;
+              const volumeGram = isGram(baseSymbol) ? Number(stat.base_volume || 0) : isGram(quoteSymbol) ? Number(stat.quote_volume || 0) : null;
+              return {
+                key: period.key, label: period.label, available: true,
+                volumeMGR: Number.isFinite(volumeMGR) ? volumeMGR : null,
+                volumeGram: Number.isFinite(volumeGram) ? volumeGram : null,
+                // La consulta incluye pool_address exacto; unique_wallets_count corresponde a este pool.
+                // Si STON.fi no devuelve el campo, mantenerlo como no informado (nunca convertirlo en cero).
+                uniqueWallets: response.unique_wallets_count == null ? null : Number(response.unique_wallets_count),
+                uniqueWalletsAvailable: response.unique_wallets_count != null && Number.isFinite(Number(response.unique_wallets_count)),
+                apy: stat.apy == null ? null : Number(stat.apy),
+              };
+            });
+            return json(res, 200, {
+              ok: true, readOnly: true, source: "STON.fi", poolAddress, updatedAt: now,
+              pair: symbol0 + " / " + symbol1, periods: mappedPeriods,
+              volume24hUsd: pool.volume_24h_usd == null ? null : Number(pool.volume_24h_usd),
+              liquidity: {
+                lpTotalSupply: String(pool.lp_total_supply || "0"),
+                ourLpBalance: String(walletPool.lp_balance || "0"),
+                ourSharePercent: ownerShare * 100,
+                outsideOurWalletLp: String(externalLp),
+                outsideOurWalletSharePercent: lpSupply > 0 ? (1 - ownerShare) * 100 : null,
+                outsideWalletLpDetected: externalLp > 0,
+                providerWalletCountAvailable: false,
+              },
+              directionalBreakdownAvailable: false,
+              transactionsEnabled: false,
+            });
+          } catch (error) {
+            const diagnosticId = crypto.randomUUID();
+            console.warn("[MGR STON activity read-only]", diagnosticId, error?.message || error);
+            return json(res, 502, {
+              ok: false, readOnly: true, diagnosticId,
+              error: String(error?.message || "No se pudo consultar la actividad STON.fi").slice(0, 200),
+              transactionsEnabled: false,
             });
           }
         }
@@ -3630,8 +3759,8 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             ? db.prepare("SELECT id,player_id,CAST(amount_nano AS TEXT) AS amount_nano,wallet_address,created FROM mgr_withdrawals WHERE status='pending' ORDER BY created").all().map((w) => ({...w, amount: formatMgrUnits(BigInt(w.amount_nano))}))
             : db.prepare("SELECT id,player_id,amount,wallet_address,created FROM mgr_withdrawals WHERE status='pending' ORDER BY created").all();
           const history = nanoSchema
-            ? db.prepare("SELECT id,player_id,CAST(amount_nano AS TEXT) AS amount_nano,wallet_address,status,tx_hash,created,updated FROM mgr_withdrawals WHERE status IN ('paid','rejected') ORDER BY updated DESC LIMIT 100").all().map((w) => ({...w, amount: formatMgrUnits(BigInt(w.amount_nano))}))
-            : db.prepare("SELECT id,player_id,amount,wallet_address,status,tx_hash,created,updated FROM mgr_withdrawals WHERE status IN ('paid','rejected') ORDER BY updated DESC LIMIT 100").all();
+            ? db.prepare("SELECT id,player_id,CAST(amount_nano AS TEXT) AS amount_nano,wallet_address,status,tx_hash,created,updated FROM mgr_withdrawals WHERE status IN ('paid','rejected') ORDER BY updated DESC").all().map((w) => ({...w, amount: formatMgrUnits(BigInt(w.amount_nano))}))
+            : db.prepare("SELECT id,player_id,amount,wallet_address,status,tx_hash,created,updated FROM mgr_withdrawals WHERE status IN ('paid','rejected') ORDER BY updated DESC").all();
           return json(res, 200, { wallets, walletsAprobadas, withdrawals, history });
         }
         // Aprobar / rechazar solo wallets verificadas criptográficamente

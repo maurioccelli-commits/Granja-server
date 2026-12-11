@@ -31,11 +31,17 @@ button:disabled{opacity:.5}
 .playername{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:calc(100vw - 76px)}
 
 /* --- barra de recursos --- */
-.stats{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 12px;background:linear-gradient(#14301aee,#14301acc);backdrop-filter:blur(6px)}
-.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 10px;text-align:center}
-.stat small{display:block;color:var(--muted);font-size:11px;letter-spacing:.3px}
-.stat b{font-size:20px;font-variant-numeric:tabular-nums}
-.stat .ico{font-size:16px;margin-right:2px}
+.stats{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:6px;padding:max(5px,env(safe-area-inset-top)) 8px 6px;background:linear-gradient(180deg,#102b18f7,#14301aef);border-bottom:1px solid #ffffff20;backdrop-filter:blur(10px);box-shadow:0 3px 12px #06190d66}
+.stat{flex:1 1 0;min-width:0;min-height:38px;display:flex;align-items:center;justify-content:space-between;gap:4px;background:linear-gradient(145deg,#2c5b36,#1d4428);border:1px solid #72a77a55;border-radius:11px;padding:4px 6px;text-align:left;box-shadow:inset 0 1px #ffffff12}
+.stat .stat-value{display:flex;align-items:center;gap:4px;min-width:0}
+.stat b{font-size:clamp(13px,3.8vw,17px);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat .ico{font-size:18px;line-height:1;flex:0 0 auto}
+.stat-plus{flex:0 0 21px;width:21px;height:21px;border-radius:7px;background:#ffd54f;color:#26351d;font-size:17px;font-weight:800;line-height:1;display:grid;place-items:center;box-shadow:0 1px 3px #0005}
+.stat-plus:active{transform:scale(.94)}
+.stats .helpb{flex:0 0 31px;width:31px;min-height:31px;justify-content:center;padding:0;border-radius:9px;background:#173923;border-color:#ffffff30;font-size:15px}
+@media(max-width:360px){.stats{gap:4px;padding-left:5px;padding-right:5px}.stat{padding:4px 5px;gap:2px}.stat .ico{font-size:16px}.stat b{font-size:12px}.stat-plus{flex-basis:19px;width:19px;height:19px}}
+.stats .stat-plus{flex:0 0 19px;width:19px;height:19px}
+@media(max-width:360px){.stats .stat b{font-size:9px}.stats .stat .ico{font-size:14px}.stats .stat-plus{flex-basis:17px;width:17px;height:17px}}
 
 main{padding:4px 12px 12px;max-width:560px;margin:0 auto}
 h2{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin:16px 2px 8px}
@@ -897,7 +903,16 @@ main:not([hidden]) .note:empty{display:none}
 @media(min-width:420px){.farm-scene.premium-scene .farm-plot-layer,.farm-scene.premium-scene .farm-plot-overflow{grid-template-columns:repeat(3,1fr)!important}}
 
 /* Interfaz limpia de parcelas: sin escenario ilustrado */
-#farmScene,.farm-scene,.farm-artboard,.farm-art,.farm-plot-layer,.farm-plot-overflow,.decor-layer{display:none!important}
+.farm-artboard,.farm-art,.farm-plot-layer,.farm-plot-overflow,.decor-layer{display:none!important}
+/* Ilustraciones del paisaje: cambian con el tema elegido y quedan detrás de las parcelas. */
+.farm-scene>.theme-landscape{position:absolute;inset:0;width:100%;height:100%;z-index:-1;display:none;pointer-events:none;opacity:.78}
+body[data-theme=pradera] .farm-scene>.theme-landscape-pradera,
+body[data-theme=otono] .farm-scene>.theme-landscape-otono,
+body[data-theme=atardecer] .farm-scene>.theme-landscape-atardecer,
+body[data-theme=noche] .farm-scene>.theme-landscape-noche,
+body[data-theme=nieve] .farm-scene>.theme-landscape-nieve{display:block}
+.farm-scene>.theme-landscape-pradera{opacity:.48}
+.farm-scene>.theme-landscape-nieve{opacity:.65}
 #viewFarm .farm-module>.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;position:relative;margin:8px 0;align-items:stretch}
 #viewFarm .farm-module>.grid .plot{min-height:150px;border-radius:16px;padding:10px 8px;background:linear-gradient(var(--soil),var(--soil2));border:2px solid #3b2823;box-shadow:none}
 @media(min-width:420px){#viewFarm .farm-module>.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -1140,10 +1155,118 @@ main:not([hidden]) .note:empty{display:none}
 .decor-photo{display:block;width:100%;height:100%;min-height:46px;max-height:58px;object-fit:cover;object-position:50% 37%;border-radius:10px;filter:drop-shadow(0 2px 2px #1b2a16aa)}
 .decor-photo-helechos{object-position:50% 46%}.decor-photo-margaritas{object-position:50% 42%}.decor-photo-lavandas{object-position:50% 48%}.decor-photo-magnolias{object-position:50% 38%}.decor-photo-orquideas{object-position:50% 42%}
 .decor-photo-thumb{display:block;width:46px;height:46px;object-fit:cover;object-position:50% 37%;border-radius:11px;box-shadow:0 2px 5px #0005}
+
+
+/* Testnet: tarjetas compactas como Producción, en columna a la izquierda. */
+.farm-summary-cards{
+  display:flex!important;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:flex-start;
+  gap:6px;
+  width:100%;
+  margin:5px 0 8px;
+}
+.farm-summary-cards>.wx,
+.farm-summary-cards>.level-card{
+  box-sizing:border-box!important;
+  display:flex!important;
+  flex:0 0 58px;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:center;
+  gap:2px;
+  width:92px!important;
+  min-width:92px!important;
+  max-width:92px!important;
+  height:58px!important;
+  min-height:58px!important;
+  max-height:58px!important;
+  margin:0!important;
+  padding:5px 6px!important;
+  border-radius:10px;
+  overflow:hidden;
+  text-align:left;
+}
+.farm-summary-cards>.wx>b{font-size:18px;line-height:1}
+.farm-summary-cards>.wx strong,
+.farm-summary-cards>.level-card b{
+  display:block;
+  max-width:100%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:9px;
+  line-height:1.1;
+}
+.farm-summary-cards>.wx small,
+.farm-summary-cards>.level-card span{
+  max-width:100%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:7px!important;
+  line-height:1.05;
+}
+.farm-summary-cards>.wx .nx{margin:0;font-size:7px;text-align:left}
+.farm-summary-cards>.wx .wx-open{display:none}
+@media(min-width:420px){
+  .farm-summary-cards>.wx,
+  .farm-summary-cards>.level-card{
+    flex-basis:64px;
+    width:112px!important;min-width:112px!important;max-width:112px!important;
+    height:64px!important;min-height:64px!important;max-height:64px!important;
+    padding:6px 8px!important;
+  }
+  .farm-summary-cards>.wx>b{font-size:21px}
+  .farm-summary-cards>.wx strong,
+  .farm-summary-cards>.level-card b{font-size:10px}
+}
+
+/* El HUD utiliza una única definición, replicada de Producción. */
+/* Corrección Testnet: el HUD queda antes del nombre del granjero. */
+/* Las parcelas conservan el aspecto original previo a mostrar el paisaje. */
+#viewFarm .farm-scene .farm-module>.grid .plot:not(.locked),
+#viewFarm .farm-scene .grid .plot:not(.locked){
+  position:relative!important;
+  width:100%!important;
+  max-width:none!important;
+  min-width:0!important;
+  height:auto!important;
+  min-height:150px!important;
+  max-height:none!important;
+  margin:0!important;
+  padding:10px 8px!important;
+  border:2px solid #3b2823!important;
+  border-radius:16px!important;
+  clip-path:none!important;
+  background:linear-gradient(var(--soil),var(--soil2))!important;
+  box-shadow:none!important;
+  filter:none!important;
+  transform:none!important;
+}
+#viewFarm .farm-scene .plot:not(.locked)::before{
+  display:none!important;
+  content:none!important;
+}
+#viewFarm .farm-scene .plot.ready:not(.locked){
+  border-color:var(--gold)!important;
+  background:linear-gradient(var(--soil),var(--soil2))!important;
+  box-shadow:0 0 0 2px #ffd54f44,0 0 18px #ffd54f55!important;
+}
+#viewFarm .farm-scene .plot.dead:not(.locked){filter:grayscale(.8) sepia(.4)!important}
+#viewFarm .farm-scene .plot.sick:not(.locked){filter:saturate(.55)!important}
+
 </style>
 </head>
 <body class="v-farm auth-pending">
 <div id="authGate"><div class="panel"><h2 style="color:#ffd54f">Acceso al entorno de pruebas</h2><p id="authMessage">Ingresá la clave privada para continuar.</p><input id="authKey" type="password" autocomplete="off" placeholder="Clave privada"><p class="error" id="authError"></p><button id="authSubmit" type="button">Verificar acceso</button></div></div>
+<div class="stats" aria-label="Recursos de la granja">
+  <div class="stat" title="Cosechas disponibles"><span class="stat-value"><span class="ico" aria-hidden="true">🌾</span><b id="harv">0</b></span><button class="stat-plus" id="harvPlus" type="button" aria-label="Buscar cosechas en el mercado">+</button></div>
+  <div class="stat" title="Semillas disponibles"><span class="stat-value"><span class="ico" aria-hidden="true">🌱</span><b id="seed">0</b></span><button class="stat-plus" id="seedPlus" type="button" aria-label="Conseguir semillas en la tienda">+</button></div>
+  <div class="stat" title="Semillas en staking"><span class="stat-value"><span class="ico" aria-hidden="true">🔒</span><b id="stake">0</b></span><button class="stat-plus" id="stakePlus" type="button" aria-label="Ir a staking">+</button></div>
+  <button class="stat helpb" id="bHelp" type="button" aria-label="Ayuda">❔</button>
+</div>
 <div id="scene" aria-hidden="true">
 <svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMin slice">
   <defs>
@@ -1172,18 +1295,13 @@ main:not([hidden]) .note:empty{display:none}
 </svg><div class="fade"></div></div>
 
 <div class="playerbar" aria-label="Jugador conectado"><span aria-hidden="true">👨‍🌾</span><span class="playername" id="playerName">Granjero</span><span class="community-counts" id="communityCounts" aria-live="polite"><span>🟢 <b id="activeFarmers">—</b> activos ahora</span><span>👥 <b id="totalFarmers">—</b> registrados</span></span></div>
-<div class="stats">
-  <div class="stat"><small>COSECHA</small><span class="ico">🌾</span><b id="harv">0</b></div>
-  <div class="stat"><small>SEMILLAS</small><span class="ico">🌱</span><b id="seed">0</b></div>
-  <div class="stat"><small>STAKEADO</small><span class="ico">🔒</span><b id="stake">0</b></div>
-</div>
 <div id="evBar"></div>
 
 <!-- ============ PANTALLA: GRANJA ============ -->
 <main id="viewFarm">
   <div class="farm-summary-cards" aria-label="Resumen del clima y nivel de granjero">
-    <button type="button" class="wx" id="wxBar" aria-label="Ver pronóstico extendido"></button>
     <button type="button" id="levelPanel" class="box level-card" aria-label="Ver nivel y progreso de granjero"></button>
+    <button type="button" class="wx" id="wxBar" aria-label="Ver pronóstico extendido"></button>
   </div>
   <div class="ptRow"><h2 id="plotsTitle">Tu granja</h2><button class="act hot" id="bPlot2">Nueva parcela</button></div>
   <button class="btn" id="bWaterAll" hidden style="margin:2px 0 8px"></button>
@@ -1196,9 +1314,10 @@ main:not([hidden]) .note:empty{display:none}
       <button type="button" class="btn ghost" id="farmModuleNext" aria-label="Módulo siguiente" disabled>›</button>
     </div>
   </div>
-  <div class="farm-modules-viewport" id="farmModulesViewport" aria-label="Módulos de parcelas">
+  <section class="farm-scene" id="farmScene"><svg class="theme-landscape theme-landscape-pradera" viewBox="0 0 800 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="800" height="260" fill="#8acb78"/><circle cx="650" cy="65" r="35" fill="#ffe77b"/><path d="M0 170Q140 100 280 160T560 145T800 155V260H0Z" fill="#6eaf59"/><path d="M0 205Q180 150 360 195T800 185V260H0Z" fill="#458c49"/><g fill="#347b42"><path d="M90 210l30-90 30 90h-18v35h-24v-35zM680 210l30-90 30 90h-18v35h-24v-35z"/></g><g fill="#fff" opacity=".7"><circle cx="190" cy="55" r="17"/><circle cx="215" cy="50" r="22"/><circle cx="238" cy="58" r="15"/></g></svg><svg class="theme-landscape theme-landscape-otono" viewBox="0 0 800 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="autumnSky2" x2="0" y2="1"><stop stop-color="#f6a45c"/><stop offset="1" stop-color="#d96b42"/></linearGradient></defs><rect width="800" height="260" fill="url(#autumnSky2)"/><circle cx="640" cy="70" r="38" fill="#ffe4a0"/><path d="M0 172Q160 112 300 162T590 150T800 166V260H0Z" fill="#a95a32"/><path d="M0 210Q180 158 390 198T800 188V260H0Z" fill="#70402b"/><g stroke="#68402a" stroke-width="13" stroke-linecap="round"><path d="M140 205V112M140 145L105 118M140 148L176 117M400 210V102M400 145L365 116M400 145L435 113M680 207V108M680 145L646 118M680 145L714 116"/></g><g fill="#d85b32"><circle cx="140" cy="100" r="46"/><circle cx="105" cy="122" r="31"/><circle cx="176" cy="122" r="31"/></g><g fill="#f28a3c"><circle cx="400" cy="92" r="48"/><circle cx="365" cy="116" r="31"/><circle cx="435" cy="115" r="31"/></g><g fill="#b94c2b"><circle cx="680" cy="96" r="47"/><circle cx="646" cy="119" r="30"/><circle cx="714" cy="118" r="30"/></g></svg><svg class="theme-landscape theme-landscape-atardecer" viewBox="0 0 800 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="sunsetSky2" x2="0" y2="1"><stop stop-color="#ef8355"/><stop offset=".55" stop-color="#f5a16d"/><stop offset="1" stop-color="#755080"/></linearGradient></defs><rect width="800" height="260" fill="url(#sunsetSky2)"/><circle cx="400" cy="145" r="60" fill="#ffe3a0"/><path d="M0 180Q170 120 330 168T650 158T800 174V260H0Z" fill="#7c5365"/><path d="M0 215Q180 166 390 204T800 194V260H0Z" fill="#493653"/><g fill="#293449"><path d="M70 220l28-78 28 78h-13v31H83v-31zM650 218l30-82 30 82h-14v33h-32v-33zM530 225l20-58 20 58h-9v26h-22v-26z"/></g><g fill="#f9bd86" opacity=".8"><path d="M40 90q55-30 110 0q45-23 92 3q-48 18-100 8q-58 15-102-11"/><path d="M540 78q45-25 90 0q55-23 105 4q-50 18-100 8q-55 13-95-12"/></g></svg><svg class="theme-landscape theme-landscape-noche" viewBox="0 0 800 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="nightSky2" x2="0" y2="1"><stop stop-color="#111b48"/><stop offset="1" stop-color="#43517a"/></linearGradient></defs><rect width="800" height="260" fill="url(#nightSky2)"/><circle cx="640" cy="68" r="39" fill="#fff0b8"/><circle cx="656" cy="52" r="35" fill="#17234f"/><g fill="#fff4c9"><circle cx="90" cy="45" r="3"/><circle cx="205" cy="78" r="2"/><circle cx="340" cy="35" r="2.5"/><circle cx="480" cy="82" r="2"/><circle cx="740" cy="112" r="2.5"/><path d="M270 50l4 9 9 4-9 4-4 9-4-9-9-4 9-4z"/></g><path d="M0 180Q160 120 320 170T640 158T800 172V260H0Z" fill="#26395b"/><path d="M0 215Q180 165 400 205T800 194V260H0Z" fill="#142744"/><g fill="#101f38"><path d="M55 225l28-78 28 78H95v30H71v-30zM180 224l24-68 24 68h-11v30h-26v-30zM650 225l30-83 30 83h-14v32h-32v-32z"/></g></svg><svg class="theme-landscape theme-landscape-nieve" viewBox="0 0 800 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="snowSky2" x2="0" y2="1"><stop stop-color="#9bc6df"/><stop offset="1" stop-color="#f1f7fa"/></linearGradient></defs><rect width="800" height="260" fill="url(#snowSky2)"/><circle cx="660" cy="58" r="32" fill="#fff7dc"/><path d="M0 180L150 75l95 85 150-112 150 120 110-86 145 105v73H0Z" fill="#829fb1"/><path d="M90 117l60-42 44 47-38-15-18 14-20-12zM330 100l65-52 67 65-42-18-22 14-24-13zM610 138l45-56 52 60-35-18-20 12-16-10z" fill="#f8fcff"/><path d="M0 205Q180 158 360 195T800 185V260H0Z" fill="#dcebf1"/><path d="M0 232Q200 192 420 225T800 215V260H0Z" fill="#b7d0dc"/><g fill="#355c68"><path d="M90 225l28-78 28 78h-13v30h-30v-30zM220 226l24-68 24 68h-11v29h-26v-29zM650 225l30-84 30 84h-14v32h-32v-32z"/></g><g fill="#fff"><circle cx="100" cy="45" r="3"/><circle cx="260" cy="35" r="2"/><circle cx="470" cy="62" r="2.5"/><circle cx="745" cy="38" r="2"/></g></svg><div class="farm-modules-viewport" id="farmModulesViewport" aria-label="Módulos de parcelas">
     <div class="farm-modules-track" id="farmModulesTrack"></div>
   </div>
+</section>
   <div id="decorRow" hidden></div>
   <details class="farm-help"><summary>💧 Cómo funciona el cultivo</summary><p>El cultivo solo crece mientras la parcela tiene agua; sin agua se frena, no se pierde nada. Las parcelas nuevas vienen con un poco de agua. A veces, al sembrar, sale una ✨ cosecha doble.</p></details>
   <div class="farm-notifications"><button class="btn ghost" id="bAvisos"></button><details class="farm-help"><summary>🔔 Avisos por Telegram</summary><p>El bot te escribe cuando un cultivo está listo o se termina el agua (no de 23 a 8 h). Para recibirlos tenés que haber iniciado el bot (/start).</p></details></div>
@@ -1469,34 +1588,10 @@ main:not([hidden]) .note:empty{display:none}
 
   <div class="mgrbox">
     <h2>Solicitar retiro</h2>
-    <input id="mgrWithdrawAmount" type="number" inputmode="decimal" min="0.000000001" step="0.000000001" placeholder="Cantidad de MGR">
+    <input id="mgrWithdrawAmount" type="number" inputmode="decimal" min="500" step="0.000000001" placeholder="Mínimo 500 MGR">
     <button class="mgrbtn" id="mgrWithdraw">Solicitar retiro manual</button>
-    <p class="note">Antes de procesar el retiro, tendrás que pagar en TON el costo estimado de red. El saldo MGR no se descuenta hasta que el depósito esté confirmado en Testnet.</p>
+    <p class="note" id="mgrWithdrawNote">Mínimo de retiro: 500 MGR. No necesitás enviar TON: la comisión de red la cubre la Tesorería. Los retiros pasan a revisión manual.</p>
   </div>
-  <div class="mgrbox" id="mgrFeePayment" hidden>
-    <h2>Pago de comisión TON</h2>
-    <p class="note" id="mgrFeeAmount"></p>
-    <label>Enviar TON a Tesorería Testnet</label>
-    <input id="mgrFeeTreasury" readonly aria-label="Dirección de Tesorería">
-    <label>Referencia obligatoria del pago</label>
-    <input id="mgrFeeReference" readonly aria-label="Referencia del depósito">
-    <p class="note">Copiá la dirección y la referencia en tu wallet. En el comentario/memo escribí la referencia exactamente como aparece. No envíes fondos a otra dirección ni desde Mainnet.</p>
-    <button class="mgrbtn" id="mgrVerifyFee">Ya envié el TON · verificar depósito</button>
-    <p class="note" id="mgrFeeExpiry"></p>
-  </div>
-
-  <div class="mgrbox" id="mgrFeeAdjustmentPayment" hidden>
-    <h2>Pago adicional de comisión TON</h2>
-    <p class="note" id="mgrFeeAdjustmentAmount"></p>
-    <label>Enviar TON a Tesorería Testnet</label>
-    <input id="mgrFeeAdjustmentTreasury" readonly aria-label="Dirección de Tesorería para ajuste">
-    <label>Referencia obligatoria del pago adicional</label>
-    <input id="mgrFeeAdjustmentReference" readonly aria-label="Referencia del ajuste">
-    <p class="note">Este importe cubre la diferencia detectada al verificar el costo real de la transferencia MGR. Usá la red TON Testnet y copiá la referencia exacta en el comentario.</p>
-    <button class="mgrbtn" id="mgrVerifyFeeAdjustment">Ya envié el TON adicional · verificar</button>
-    <p class="note" id="mgrFeeAdjustmentExpiry"></p>
-  </div>
-  <p class="note" id="mgrFeeCreditBalance">Crédito TON en cuenta: 0.000000000 TON</p>
   <h2>Solicitudes recientes</h2>
   <div class="list" id="mgrWithdrawals"><div class="li">Todavía no hay solicitudes.</div></div>
   <h2>Historial MGR</h2>
@@ -1918,7 +2013,7 @@ function avisoVideo(tipo, empezo) {
 
 /* ---- Mini Token: wallet, conversión y retiros ---- */
 const KIND = { convert: "Conversión", withdrawal_request: "Retiro solicitado", withdrawal_paid: "Retiro pagado", withdrawal_refund: "Retiro devuelto" };
-const STATUS = { awaiting_fee: "esperando pago TON", pending: "pendiente de revisión", paid: "pagado", rejected: "rechazado" };
+const STATUS = { pending: "pendiente de revisión", paid: "pagado", rejected: "rechazado" };
 async function loadMgr() {
   try { M = await api("ton/status", {}); renderMgr(); } catch (e) { toast(e.message, true); }
 }
@@ -1941,24 +2036,11 @@ function renderMgr() {
     : chain?.status === "unavailable"
       ? "No se pudo consultar el saldo en este momento. El saldo interno no se ve afectado."
       : "Conectá y verificá una wallet de TON Testnet para consultar el saldo real.";
+  const minimum = Number(M.withdrawalMinimum || 500);
+  $("mgrWithdrawAmount").min = String(minimum);
+  $("mgrWithdrawAmount").placeholder = `Mínimo ${num(minimum)} MGR`;
+  $("mgrWithdrawNote").textContent = `Mínimo de retiro: ${num(minimum)} MGR. No necesitás enviar TON: la comisión de red la cubre la Tesorería. Los retiros pasan a revisión manual.`;
   $("mgrWithdraw").disabled = !M.withdrawalsEnabled || !w || w.status !== "approved" || w.proof_verified !== 1;
-  const fee = M.feePayment;
-  $("mgrFeeCreditBalance").textContent = "Crédito TON en cuenta: " + (M.feeCreditTon || "0.000000000") + " TON (incluye el crédito reservado en solicitudes pendientes).";
-  $("mgrFeePayment").hidden = !fee;
-  const adjustment = M.feeAdjustment;
-  $("mgrFeeAdjustmentPayment").hidden = !adjustment;
-  if (adjustment) {
-    $("mgrFeeAdjustmentAmount").textContent = "Diferencia adicional detectada: " + (adjustment.required_ton || "—") + " TON.";
-    $("mgrFeeAdjustmentTreasury").value = adjustment.treasury_address || "";
-    $("mgrFeeAdjustmentReference").value = adjustment.payment_ref || "";
-    $("mgrFeeAdjustmentExpiry").textContent = "Vence: " + new Date(adjustment.expires).toLocaleString("es-AR") + ". El retiro seguirá pendiente hasta confirmar este depósito.";
-  }
-  if (fee) {
-    $("mgrFeeAmount").textContent = "Costo estimado total: " + (fee.estimated_total_ton || fee.totalEstimatedTon || fee.estimated_ton || fee.estimatedTon || "—") + " TON. Crédito reservado: " + (fee.credit_used_ton || fee.creditUsedTon || "0.000000000") + " TON. Debés enviar: " + (fee.estimated_ton || fee.estimatedTon || "—") + " TON. Crédito en cuenta (incluye lo reservado): " + (M.feeCreditTon || "0.000000000") + " TON.";
-    $("mgrFeeTreasury").value = fee.treasury_address || fee.treasuryAddress || "";
-    $("mgrFeeReference").value = fee.payment_ref || fee.paymentRef || "";
-    $("mgrFeeExpiry").textContent = "Vence: " + new Date(fee.expires).toLocaleString("es-AR") + ". Si no se confirma dentro del plazo, no se descontarán tus MGR.";
-  }
   const sel$ = $("mgrCrop"), keep = sel$.value;
   sel$.innerHTML = S.crops.map((c) => `<option value="${c.id}">${EMOJI[c.id]} ${c.name} · tenés ${num(M.seeds[c.id])} · compra 🌾${num(c.price)} / cosecha 🌾${num(c.reward)}</option>`).join("");
   if (keep) sel$.value = keep;
@@ -2048,40 +2130,9 @@ $("mgrWithdraw").onclick = async () => {
     M = result;
     $("mgrWithdrawAmount").value = "";
     renderMgr();
-    toast(result?.feeCoveredByCredit ? "Tu crédito TON cubrió la comisión. El retiro pasó a revisión manual." : "Solicitud creada. Pagá la comisión TON indicada para continuar.");
+    toast("Solicitud creada. La Tesorería revisará y procesará el retiro manualmente.");
   } catch (e) { toast(e.message, true); }
 };
-$("mgrVerifyFeeAdjustment").onclick = async () => {
-  const adjustment = M?.feeAdjustment;
-  if (!adjustment?.id) return toast("No hay un ajuste TON pendiente de verificar.", true);
-  $("mgrVerifyFeeAdjustment").disabled = true;
-  try {
-    const result = await api("ton/fee/adjustment/verify", { adjustmentId: adjustment.id });
-    if (result?.ok === false) { toast(result.message || "Todavía no se confirmó el depósito adicional.", true); return; }
-    M = result;
-    renderMgr();
-    toast("Depósito adicional confirmado. El retiro puede volver a verificarse desde la consola administrativa.");
-  } catch (e) { toast(e.message, true); }
-  finally { $("mgrVerifyFeeAdjustment").disabled = false; }
-};
-$("mgrVerifyFee").onclick = async () => {
-  const fee = M?.feePayment;
-  const withdrawalId = fee?.withdrawal_id || fee?.withdrawalId;
-  if (!withdrawalId) return toast("No hay un pago TON pendiente de verificar.", true);
-  $("mgrVerifyFee").disabled = true;
-  try {
-    const result = await api("ton/fee/verify", { withdrawalId });
-    if (result?.ok === false) {
-      toast(result.message || "Todavía no se confirmó el depósito.", true);
-      return;
-    }
-    M = result;
-    renderMgr();
-    toast("Depósito TON confirmado. Tu retiro MGR pasó a revisión manual.");
-  } catch (e) { toast(e.message, true); }
-  finally { $("mgrVerifyFee").disabled = false; }
-};
-
 /* ---- cálculos (la tasa de cada planta la manda el servidor) ---- */
 const hoursSince = (nowMs) => Math.max(0, nowMs - S.stakeT) / HOUR;
 // ganancia ya generada por el staking pero todavía no sumada por el servidor (cada semilla stakeada rinde `rate` por hora)
@@ -2500,6 +2551,9 @@ function decorSideButton(slot) {
   return b;
 }
 function placeProductivePlot(moduleGrid, plot, plotIndex) {
+  // Esta distribución usa cinco carriles: parcela izquierda (2), decoración central (1), parcela derecha (2).
+  // Una regla CSS posterior forzaba tres columnas en móviles y rompía la quinta parcela.
+  moduleGrid.style.setProperty("grid-template-columns", "repeat(5,minmax(0,1fr))", "important");
   const local = plotIndex % 5;
   if (local < 4) {
     // Dos bandas: cada parcela grande ocupa la altura de dos mini parcelas.
@@ -2509,6 +2563,7 @@ function placeProductivePlot(moduleGrid, plot, plotIndex) {
     // Mantiene el mismo ancho que las parcelas superiores y queda centrada.
     plot.style.gridColumn = "2 / span 2";
     plot.style.gridRow = "5 / span 2";
+    // Igual que Producción: este ajuste alinea el centro visual de la quinta parcela.
     plot.style.transform = "translateX(25%)";
   }
   moduleGrid.appendChild(plot);
@@ -2732,6 +2787,7 @@ $("levelPanel").onclick = () => show("level");
 $("wxBar").onclick = () => show("weather");
 $("weatherBack").onclick = () => show("farm");
 $("levelBack").onclick = () => show("farm");
+// Los controles del HUD se conectan en captura después de declarar show().
 $("fmTrial").onclick = () => call("granjero/prueba").then((ok) => ok && toast(`🧑‍🌾 ¡Granjero activo por ${S.farmer.trialDays} días!`));
 function renderFarmer() {
   const F = S.farmer, now = Date.now() + offset;
@@ -3289,6 +3345,39 @@ function show(v) {
   if (v === "market") loadMarket();
   if (v === "quest" && qTab === "r") loadRanking();
 }
+// Ayuda accesible desde el HUD: abre una hoja visible con accesos directos.
+function abrirAyudaHud() {
+  cerrarRiego();
+  const d = document.createElement("div");
+  d.id = "sheet";
+  d.innerHTML = '<div class="in"><h3>❔ Ayuda de Mini Granja</h3><p>Elegí una sección para ver cómo funciona.</p>' +
+    '<div class="box"><b>🌱 Cultivos y parcelas</b><p class="note">Elegí una semilla, tocá una parcela vacía para sembrar y esperá a que el cultivo esté listo. La planta necesita agua para seguir creciendo.</p><button class="btn ghost" data-help-view="farm">Ir a la granja</button></div>' +
+    '<div class="box"><b>🛒 Semillas y recursos</b><p class="note">Conseguí semillas en la tienda. Los botones + del HUD llevan al mercado, la tienda y staking.</p><button class="btn ghost" data-help-view="shop">Abrir tienda</button></div>' +
+    '<div class="box"><b>🔒 Staking</b><p class="note">Podés bloquear semillas para generar ganancias y retirarlas desde esta sección.</p><button class="btn ghost" data-help-view="stake">Abrir staking</button></div>' +
+    '<div class="box"><b>🎯 Misiones y recompensas</b><p class="note">Consultá misiones, códigos, invitaciones y ranking.</p><button class="btn ghost" data-help-view="quest">Ver misiones</button></div>' +
+    '<div class="box"><b>🧑‍🌾 Granjero automático</b><p class="note">Configurá las tareas automáticas y administrá sus semillas.</p><button class="btn ghost" data-help-view="farmer">Ver granjero</button></div>' +
+    '<button class="btn gold" id="hudHelpClose" style="margin-top:10px">Cerrar</button></div>';
+  d.onclick = e => { if (e.target === d) cerrarRiego(); };
+  document.body.appendChild(d);
+  $("hudHelpClose").onclick = cerrarRiego;
+  d.querySelectorAll("[data-help-view]").forEach(b => b.onclick = () => {
+    const destination = b.dataset.helpView;
+    cerrarRiego();
+    show(destination);
+  });
+}
+// Navegación del HUD en fase de captura: evita que contenedores/gestores de gestos
+// intercepten el toque antes de llegar a los botones en Telegram móvil.
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("#harvPlus, #seedPlus, #stakePlus, #bHelp");
+  if (!button) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (button.id === "harvPlus") show("market");
+  else if (button.id === "seedPlus") show("shop");
+  else if (button.id === "stakePlus") show("stake");
+  else abrirAyudaHud();
+}, true);
 // Los clics de navegación se conectan al principio del script para que
 // un fallo en otro módulo no deje la barra inferior sin respuesta.
 
