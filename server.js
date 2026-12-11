@@ -1804,6 +1804,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
               totalMs, double: !!(s && s.x)
             };
           }),
+          maxPlots: RULES.maxPlots,
           decor: { placed: (owner.extra.dp || []).filter(x => x && Number.isInteger(x.slot) && typeof x.id === "string").map(x => ({ slot: x.slot, id: x.id })) },
           resources: { waters: Math.max(0, Math.floor(helper.extra.ag || 0)), remedies: Math.max(0, Math.floor(helper.extra.rm || 0)) },
           helpUsed: used, helpRemaining: Math.max(0, COOP.helpDailyLimit - used), helpDailyLimit: COOP.helpDailyLimit
