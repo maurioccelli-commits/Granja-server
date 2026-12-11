@@ -882,7 +882,7 @@ function renderRegistroAdmin(filtro=""){
  <p class="mut">${rows.length} de ${(registroAdminCache?.log||[]).length} acciones visibles</p>
  ${pageList(rows,'admin-log',(x)=>`<div class="li"><span><b>${esc(x.action)}</b>${x.player_id==null?"":" · jugador #"+esc(x.player_id)}<br><span class="mut">${esc(x.detail||"Sin detalle")}</span></span><span class="mut">${fecha(x.ts)}</span></div>`,"",()=>renderRegistroAdmin(filtro),"No hay acciones que coincidan con ese filtro.")}
  </div>
- <h2>Últimos pagos con Stars</h2><div class="card">${pageList(pagos,'stars-payments',(x)=>`<div class="li"><span>#${esc(x.player_id)} · ${n(x.stars)} ⭐<br><span class="mut"><code>${esc(x.charge_id)}</code></span></span><span class="mut">${fecha(x.created)}</span></div>`),"",()=>renderRegistroAdmin(filtro),"Nada todavía")}</div>`;
+ <h2>Últimos pagos con Stars</h2><div class="card">${pageList(pagos,'stars-payments',(x)=>`<div class="li"><span>#${esc(x.player_id)} · ${n(x.stars)} ⭐<br><span class="mut"><code>${esc(x.charge_id)}</code></span></span><span class="mut">${fecha(x.created)}</span></div>`,"",()=>renderRegistroAdmin(filtro),"Nada todavía")}</div>`;
  const input=$("log-filter");if(input)input.oninput=()=>renderRegistroAdmin(input.value);
 }
 async function log(){
