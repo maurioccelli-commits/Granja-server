@@ -73,7 +73,7 @@ function renderAlertasAdmin(filtro=""){
  host.innerHTML=`<div class="card"><div class="row"><div><b>${alertasAdminCache.length} alertas registradas</b><br><span class="mut">Últimas alertas guardadas por el sistema. Consultarlas no las elimina.</span></div><button class="s" style="flex:0 0 94px" onclick="cargarAlertas()">↻ Actualizar</button></div>
  <input id="alerts-filter" placeholder="Buscar por tipo, jugador o detalle" value="${esc(filtro)}">
  <p class="mut">${rows.length} coincidencias · ${kinds.length} tipos registrados</p>
- ${groups.map(g=>`<h3>${esc(g.kind)} · ${g.items.length}</h3>${g.items.map(x=>`<div class="li"><span><b>${esc(x.name||"Jugador")} · ID ${esc(x.player_id)}</b><br>${esc(x.detail||"Sin detalle")}</span><span class="mut">${new Date(x.ts).toLocaleString("es-AR")}</span></div>`).join("")}`).join("")}
+ ${pageList(rows,"alerts",x=>`<div class="li"><span><b>${esc(x.kind||"Sin tipo")} · ${esc(x.name||"Jugador")} · ID ${esc(x.player_id)}</b><br>${esc(x.detail||"Sin detalle")}</span><span class="mut">${new Date(x.ts).toLocaleString("es-AR")}</span></div>`,q,()=>renderAlertasAdmin(filtro),"No hay alertas registradas")}
  ${rows.length?"":'<p class="mut">'+(alertasAdminCache.length?"No hay alertas que coincidan con la búsqueda.":"Sin alertas registradas.")+'</p>'}</div>`;
  const input=$("alerts-filter");if(input)input.oninput=()=>renderAlertasAdmin(input.value);
 }
