@@ -268,8 +268,8 @@ async function restaurarBackupIncremental(id){
 async function players(){const el=$("p-players");
  if(!el.dataset.ok){el.dataset.ok=1;el.innerHTML=`<h2>Jugadores</h2><div class="row"><input id="q" placeholder="Buscar por nombre o ID de Telegram"><button id="qb" style="flex:0 0 90px">Buscar</button></div><div id="plist"></div><div id="pdet"></div>`;
   $("qb").onclick=lista;$("q").onkeydown=(e)=>e.key==="Enter"&&lista();el.insertAdjacentHTML("afterbegin","<h2>Compensaciones pendientes de Stars</h2><div class=\"card\"><p class=\"mut\">Pagos cuyo reembolso de Telegram falló. La entrega usa el contenido original de la factura y solo puede ejecutarse una vez.</p><div class=\"row\"><button class=\"s\" onclick=\"cargarCompensaciones()\">↻ Actualizar pendientes</button></div><div id=\"comp-list\"></div></div>")}lista();cargarCompensaciones()}
-async function lista(){const l=await api("jugadores?q="+encodeURIComponent($("q").value));
- $("plist").innerHTML=`<div class="card">${l.map((p)=>`<div class="li" style="cursor:pointer" onclick="det(${p.id})"><span>${esc(p.name||"(sin nombre)")} <span class="mut">#${p.id}</span> ${p.suspendido?'<span class="bad">· suspendido</span>':""}</span><span class="mut">${fecha(p.activo)}</span></div>`).join("")||"Sin resultados"}</div>`}
+async function lista(){const query=$("q").value,l=await api("jugadores?q="+encodeURIComponent(query));
+ $("plist").innerHTML='<div class="card">'+pageList(l,"players",p=>'<div class="li" style="cursor:pointer" onclick="det('+p.id+')"><span>'+esc(p.name||"(sin nombre)")+' <span class="mut">#'+p.id+'</span> '+(p.suspendido?'<span class="bad">· suspendido</span>':'')+'</span><span class="mut">'+fecha(p.activo)+'</span></div>',query,()=>lista())+'</div>'}
 async function det(id){const p=await api("jugador?id="+id);
  const sem=p.semillas.map((x,i)=>x?`${esc(p.cultivos[i])}: ${x}`:"").filter(Boolean).join(" · ")||"ninguna";
  const stk=p.stakes.map((x,i)=>x?`${esc(p.cultivos[i])}: ${x}`:"").filter(Boolean).join(" · ")||"nada";
