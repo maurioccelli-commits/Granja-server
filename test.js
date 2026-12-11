@@ -78,6 +78,11 @@ game.sembrar(900, "Dueño de granja", { plot: 0, crop: 0 });
   db.prepare("UPDATE players SET extra=? WHERE id=?").run(JSON.stringify(helperExtra), 901);
 }
 assert.throws(() => game.coopVisita(902, "Ajeno", { ownerId: 900 }), /cooperativa/);
+assert.throws(
+  () => game.coopAyuda(902, "Ajeno", { ownerId: 900, action: "regar", plot: 0 }),
+  /cooperativa/,
+  "un jugador ajeno no puede ayudar aunque conozca el ID de la granja"
+);
 let coopFarm = game.coopVisita(901, "Ayudante", { ownerId: 900 });
 assert.equal(coopFarm.plots[0].sick, true);
 assert.equal(coopFarm.helpRemaining, 5);
@@ -120,6 +125,11 @@ assert.throws(
 );
 game.coopSalir(901, "Ayudante");
 assert.throws(() => game.coopVisita(901, "Ayudante", { ownerId: 900 }), /cooperativa/);
+assert.throws(
+  () => game.coopAyuda(901, "Ayudante", { ownerId: 900, action: "regar", plot: 0 }),
+  /cooperativa/,
+  "al salir de la cooperativa también se revoca el permiso de ayuda"
+);
 db.close();
 
 // 3. Mini Token MGR: equivalencia basada en el valor de cosecha (reward)
