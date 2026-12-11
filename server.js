@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { createIncrementalBackup, listIncrementalBackups, materializeIncrementalBackup, verifyIncrementalBackup } from "./mgr-backups.js";
 import { r2Configuration, syncAllIncrementalBackupsToR2, hydrateIncrementalBackupFromR2, cacheRemoteIncrementalBackupManifests, planRemoteIncrementalBackupRetention } from "./mgr-backups-r2.js";
 import { runR2RecoveryCheck, getR2RecoveryStatus, recordR2SyncStatus, getR2SyncStatus, getR2HealthHistory, configureR2HealthStore } from "./mgr-backup-recovery.js";
+import { createRailwayUsage } from "./railway-usage.js";
 import { decideStartupBackup, BACKUP_INTERVAL_MS } from "./mgr-backup-scheduler.js";
 import { verifyMGRTestnetWithdrawal } from "./mgr-withdrawal-verifier.js";
 import { verifyMGRMainnetWithdrawal } from "./mgr-mainnet-withdrawal-verifier.js";
@@ -20,6 +21,7 @@ import { executeProductionMgrNanoMigration } from "./mgr-live-migration.js";
 import { requireMgrNanoSchema, getPlayerMgrNano, adjustPlayerMgrNano, getAllocatedMgrNano, adjustAllocatedMgrNano, addDailyConvertedMgrNano, appendMgrLedgerNano, insertMgrWithdrawalNano, getWithdrawalMgrNano, calculateMgrConversionNano } from "./mgr-accounting.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const railwayUsage = createRailwayUsage();
 
 // ---- Configuración (lee .env si existe) ----
 if (fs.existsSync(path.join(__dirname, ".env"))) {
@@ -3497,6 +3499,10 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             stream.pipe(res);
           } catch (error) { cleanup(); return json(res, 404, { error: "No se pudo reconstruir el backup solicitado" }); }
           return;
+        }
+        if (req.method === "GET" && url.pathname === "/admin/railway-consumo") {
+          try { return json(res, 200, await railwayUsage(url.searchParams.get("period") || "1h", { force: url.searchParams.get("force") === "1" })); }
+          catch (error) { console.error("Consumo Railway:", error.message); return json(res, 502, { error: "No se pudo consultar el consumo de Railway" }); }
         }
         if (req.method === "GET" && url.pathname === "/admin/stats") return json(res, 200, game.adminStats());
         if (req.method === "GET" && url.pathname === "/admin/monetizacion") {
