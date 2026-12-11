@@ -28,7 +28,7 @@ code{font-size:11px;word-break:break-all}[hidden]{display:none!important}
 <nav class="tabs"><button data-p="stats" class="on">📊<br>Resumen</button><button data-p="community">🤝<br>Comunidad</button><button data-p="players">👥<br>Jugadores</button><button data-p="ref">🔗<br>Referidos</button><button data-p="market">🛒<br>Mercado</button><button data-p="ev">🎉<br>Eventos</button><button data-p="cod">🎟️<br>Códigos</button><button data-p="log">📜<br>Registro</button><button data-p="mgr">🪙<br>MGR</button><button id="out">🚪<br>Salir</button></nav>
 </div>
 <script>
-const $=(i)=>document.getElementById(i);let KEY=sessionStorage.getItem("k")||"";
+const $=(i)=>document.getElementById(i);let KEY=sessionStorage.getItem("k")||"";let MGR_DASHBOARD=null,MGR_DISTRIBUTION=null;
 const esc=(x)=>String(x??"").replace(/[&<>"]/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const n=(x,d=0)=>Number(x).toLocaleString("es-AR",{maximumFractionDigits:d});
 const fecha=(t)=>t?new Date(t).toLocaleString("es-AR",{dateStyle:"short",timeStyle:"short"}):"—";
@@ -51,60 +51,73 @@ async function community(){
 
 async function mgr(){
  const el=$("p-mgr");
- el.innerHTML=`<h2>🪙 Mini Token · MGR Mainnet</h2>
- <div class="card"><h3>Estado de MGR · solo lectura</h3><p class="mut">Configuración de Mainnet y contabilidad interna de la granja. Estos datos no sustituyen una consulta directa a la blockchain.</p><div id="mgr-readonly">Consultando estado…</div></div>
- <div class="card"><h3>📊 Auditoría de distribución MGR Mainnet</h3><p class="mut">Consulta los balances actuales de Tesorería, Liquidez, Premios, Creador y Desarrollo. Valida la titularidad y el Master de cada Jetton Wallet. Solo lectura: no envía fondos ni modifica contabilidad.</p><div class="row"><button class="g" id="mgr-distribution-audit">Auditar cinco destinos</button></div><p id="mgr-distribution-msg" class="mut" aria-live="polite">Pendiente de consulta.</p><pre id="mgr-distribution-report" class="mut" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div>
- <div class="card"><h3>🔎 Verificación de liquidez Mainnet</h3><p class="mut">Consulta de solo lectura para la transferencia de 170.000.000 MGR. No mueve fondos ni modifica saldos, ledger o retiros.</p><div class="row"><button class="g" id="mgr-liquidity-verify">Verificar transferencia</button></div><p id="mgr-liquidity-msg" class="mut" aria-live="polite">Pendiente de consulta.</p><pre id="mgr-liquidity-report" class="mut" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div>
- <div class="card"><h3>📋 Gestión MGR · solicitudes</h3><p class="mut">Consulta de wallets y retiros pendientes. Las acciones de aprobación, pago y rechazo permanecen bloqueadas mientras las operaciones Mainnet estén deshabilitadas.</p><div id="mgr-pending">Esperando consulta…</div><button class="s" id="mgr-pending-refresh">↻ Actualizar solicitudes</button></div>
-`;
- $("mgr-liquidity-verify").onclick=verificarLiquidezMgr;
+ el.innerHTML=`<h2>🪙 Centro de control · Mini Token MGR</h2>
+ <p class="mut">Panel de consulta y administración. Las operaciones de Mainnet siguen bloqueadas hasta autorización expresa.</p>
+ <div class="card"><h3>Estado general y migración</h3><div id="mgr-readonly">Consultando…</div><button class="s" id="mgr-dashboard-refresh">↻ Actualizar todo</button></div>
+ <h2>1. Carteras · distribución del suministro</h2>
+ <div class="card"><p class="mut">Cinco billeteras de asignación. El porcentaje corresponde al suministro fijo de 1.000 millones MGR. Los saldos actuales se completan con la consulta on-chain.</p><button class="g" id="mgr-distribution-audit">Consultar cinco saldos actuales</button><p id="mgr-distribution-msg" class="mut">Todavía no se consultó la blockchain.</p><div id="mgr-wallets-onchain"></div></div>
+ <h2>2. Jugadores y wallets vinculadas</h2>
+ <div id="mgr-player-wallets"><p class="mut">Cargando jugadores…</p></div>
+ <h2>3. Conversiones y procedencia</h2>
+ <div class="card"><div id="mgr-conversions"></div></div>
+ <h2>4. Retiros</h2>
+ <div class="card"><p class="mut">El pago manual requiere una transferencia real desde tesorería y verificación del hash en TON Mainnet. Las acciones permanecen bloqueadas.</p><div id="mgr-withdrawals"></div></div>
+ <h2>5. Tesorería y liquidez</h2>
+ <div class="card"><div id="mgr-treasury"></div><div class="row"><button class="s" id="mgr-liquidity-verify">Verificar transferencia de liquidez</button></div><p id="mgr-liquidity-msg" class="mut">Pendiente de verificación.</p><pre id="mgr-liquidity-report" class="mut" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><div id="mgr-pool-status" class="mut"></div></div>
+ <h2>6. Contabilidad y movimientos</h2>
+ <div class="card"><div id="mgr-accounting"></div></div>`;
+ $("mgr-dashboard-refresh").onclick=cargarDashboardMgr;
  $("mgr-distribution-audit").onclick=auditarDistribucionMgr;
- $("mgr-pending-refresh").onclick=cargarPendientesMgr;
- try{
-  const readOnly=await api("mgr/readonly-status");
-  $("mgr-readonly").innerHTML=`
-   <div class="grid">
-    <div class="k"><small>Red</small><b>${esc(readOnly.network)}</b></div>
-    <div class="k"><small>Estado del token</small><b>${readOnly.tokenEnabled?"Activo":"Bloqueado"}</b></div>
-    <div class="k"><small>Suministro fijo</small><b>${n(readOnly.maxSupply)} MGR</b></div>
-    <div class="k"><small>Decimales</small><b>${n(readOnly.decimals)}</b></div>
-    <div class="k"><small>Mínimo configurado</small><b>${n(readOnly.minimumConversion,3)} MGR</b></div>
-    <div class="k"><small>Máximo diario por jugador</small><b>${n(readOnly.dailyMaximumConversion,3)} MGR</b></div>
-    <div class="k"><small>Asignación interna</small><b>${n(readOnly.allocated,9)} MGR</b></div>
-    <div class="k"><small>Jugadores con saldo MGR</small><b>${n(readOnly.playersWithBalance)}</b></div>
-    <div class="k"><small>Asientos contables</small><b>${n(readOnly.ledgerEntries)}</b></div>
-    <div class="k"><small>Retiros pendientes</small><b>${n(readOnly.pendingWithdrawals)}</b></div>
-   </div>
-   <p class="mut"><b>Procedencia de semillas para conversión</b><br>Convertibles: semillas iniciales gratuitas, recompensas automáticas gratuitas, premios de eventos y semillas compradas con cosechas. No convertibles: semillas compradas con Telegram Stars, regalos directos administrativos y lotes sin procedencia verificable.</p>
-   <p class="mut"><b>Contrato Master</b><br><code>${esc(readOnly.masterAddress)}</code></p>
-   <p class="mut"><b>Propietario de tesorería</b><br><code>${esc(readOnly.treasuryOwnerAddress)}</code></p>
-   <p class="mut"><b>Jetton Wallet de tesorería</b><br><code>${esc(readOnly.treasuryJettonWalletAddress)}</code></p>
-   <p class="mut"><b>Esquema contable verificado: v${esc(readOnly.accountingSchema)}</b> · Consulta interna del servidor, no verificación on-chain.</p>`;
- }catch(e){$("mgr-readonly").textContent="No se pudo consultar el estado: "+e.message}
- await cargarPendientesMgr();
+ $("mgr-liquidity-verify").onclick=verificarLiquidezMgr;
+ await cargarDashboardMgr();
 }
-async function cargarPendientesMgr(){
- const el=$("mgr-pending"); if(!el)return;
- el.textContent="Consultando solicitudes…";
+async function cargarDashboardMgr(){
+ const ids=["mgr-readonly","mgr-player-wallets","mgr-conversions","mgr-withdrawals","mgr-treasury","mgr-accounting","mgr-wallets-onchain","mgr-pool-status"];
+ ids.forEach(id=>{if($(id))$(id).textContent="Actualizando…"});
  try{
-  const data=await api("mgr/pendientes");
-  const wallets=Array.isArray(data.wallets)?data.wallets:[];
-  const withdrawals=Array.isArray(data.withdrawals)?data.withdrawals:[];
-  el.innerHTML=`<h3>👛 Wallets por revisar</h3>${wallets.length?wallets.map(w=>`<div class="card"><b>Jugador #${n(w.player_id)}</b><p class="mut">${esc(w.network||"Red no informada")} · ${fecha(w.updated)}</p><code>${esc(w.address)}</code><p class="mut">Pendiente de revisión. Las acciones están bloqueadas mientras MGR Mainnet permanezca desactivado.</p><div class="row"><button class="s" disabled>Aprobar bloqueado</button><button class="s" disabled>Rechazar bloqueado</button></div></div>`).join(""):'<p class="mut">No hay wallets pendientes.</p>'}
-   <h3>💸 Retiros pendientes</h3>${withdrawals.length?withdrawals.map(w=>`<div class="card"><b>${n(w.amount,9)} MGR</b> · jugador #${n(w.player_id)}<p class="mut">${fecha(w.created)}</p><code>${esc(w.wallet_address)}</code><p class="mut">Pago y rechazo con devolución bloqueados en Mainnet.</p><div class="row"><button class="s" disabled>Registrar pago bloqueado</button><button class="s" disabled>Rechazar bloqueado</button></div></div>`).join(""):'<p class="mut">No hay retiros pendientes.</p>'}<p class="mut">Consulta de solo lectura; no modifica wallets, saldos, retiros ni ledger.</p>`;
- }catch(e){el.textContent="No se pudieron consultar las solicitudes: "+e.message}
+  const [d,r]=await Promise.all([api("mgr/dashboard"),api("mgr/readonly-status")]);
+  MGR_DASHBOARD=d;
+  $("mgr-readonly").innerHTML=`<div class="grid">
+   ${k("Red",esc(r.network))}${k("Operaciones Mainnet",r.transactionsEnabled?"Habilitadas":"Bloqueadas")}${k("Suministro fijo",n(r.maxSupply)+" MGR")}${k("Asignado internamente",n(r.allocated,9)+" MGR")}
+   ${k("Jugadores con MGR",n(r.playersWithBalance))}${k("Esquema contable","v"+n(d.schemaVersion))}${k("Integridad SQLite",esc(d.migration.integrity))}${k("Retiros pendientes",n(d.totals.withdrawalsPending))}
+  </div><p class="mut">Migración: <b>${d.migration.status==="nano_v1"?"Esquema nano v1":"Esquema histórico v0"}</b>. No se ejecutó ni autorizó una migración desde este panel.</p>
+  <p class="mut">Mínimo de conversión: ${n(r.minimumConversion,3)} MGR · Máximo diario por jugador: ${n(r.dailyMaximumConversion,9)} MGR · Decimales: ${n(r.decimals)}.</p>
+  <p class="mut"><b>Master</b><br><code>${esc(r.masterAddress)}</code></p>
+  <p class="mut"><b>Tesorería owner</b><br><code>${esc(r.treasuryOwnerAddress)}</code></p>
+  <p class="mut"><b>Tesorería Jetton Wallet</b><br><code>${esc(r.treasuryJettonWalletAddress)}</code></p>`;
+  $("mgr-wallets-onchain").innerHTML=d.distributions.map(w=>`<div class="card"><b>${esc(w.label)}</b><div class="grid">${k("Asignación",n(w.expectedMGR,9)+" MGR")}${k("Porcentaje del supply",w.expectedPercent+"%")}${k("Saldo actual","Sin consulta on-chain")}${k("% actual","—")}</div><p class="mut"><code>${esc(w.owner)}</code></p></div>`).join("");
+  $("mgr-player-wallets").innerHTML=d.players.length?d.players.map(p=>`<div class="card"><b>${esc(p.name)} · #${n(p.id)}</b><div class="grid">${k("Saldo MGR",n(p.mgrBalance,9))}${k("Wallet",p.wallet?esc(p.wallet.status):"No vinculada")}${k("Semillas elegibles",n(p.seedProvenance.eligible,2))}${k("Semillas excluidas",n(p.seedProvenance.excluded,2))}</div>${p.wallet?`<p class="mut">${esc(p.wallet.network)} · ${fecha(p.wallet.updated)}<br><code>${esc(p.wallet.address)}</code></p>`:'<p class="mut">No tiene wallet vinculada.</p>'}${p.wallet?.status==="pending"?'<div class="row"><button class="s" disabled>Aprobar · bloqueado</button><button class="s" disabled>Rechazar · bloqueado</button></div>':""}</div>`).join(""):'<p class="mut">No hay jugadores registrados.</p>';
+  const converts=d.ledger.filter(x=>x.kind==="convert");
+  $("mgr-conversions").innerHTML=`<div class="grid">${k("Conversiones registradas",n(converts.length))}${k("Registros diarios de hoy",n(d.dailyConversions.length))}${k("Máximo diario",n(d.dailyMaximumConversion||r.dailyMaximumConversion,9)+" MGR")}${k("Mínimo por conversión",n(r.minimumConversion,3)+" MGR")}</div>
+  <p class="mut">Las conversiones se ejecutan inmediatamente dentro de la granja; no existe una cola separada de solicitudes pendientes. Aquí se muestran las conversiones contabilizadas y el consumo diario.</p>
+  <h3>Consumo diario por jugador · ${esc(String(d.day))}</h3>${d.dailyConversions.length?d.dailyConversions.map(x=>`<div class="li"><span>${esc(x.name)} · #${n(x.playerId)}</span><b>${n(x.amount,9)} MGR</b></div>`).join(""):'<p class="mut">Sin conversiones registradas hoy.</p>'}
+  <h3>Últimas conversiones</h3>${converts.length?converts.slice(0,30).map(x=>`<div class="li"><span><b>${esc(x.name)} · #${n(x.playerId)}</b><br><span class="mut">${esc(x.detail||"Conversión")} · ${n(x.seedsDelta)} semillas · ${fecha(x.created)}</span></span><b>+${n(x.delta,9)} MGR</b></div>`).join(""):'<p class="mut">Todavía no hay conversiones registradas en el ledger.</p>'}
+  <p class="mut"><b>Procedencia elegible:</b> ${esc(d.provenancePolicy.eligible)}<br><b>Excluida:</b> ${esc(d.provenancePolicy.excluded)}</p>`;
+  $("mgr-withdrawals").innerHTML=d.withdrawals.length?d.withdrawals.map(w=>`<div class="card"><b>${n(w.amount,9)} MGR</b> · jugador #${n(w.playerId)} <span class="mut">· ${esc(w.status)}</span><p class="mut">${fecha(w.created)} · Wallet destino</p><code>${esc(w.walletAddress)}</code>${w.txHash?`<p class="mut">Hash registrado: <code>${esc(w.txHash)}</code></p>`:""}${w.status==="pending"?'<div class="row"><button class="s" disabled>Aprobar / pagar · bloqueado</button><button class="s" disabled>Rechazar · bloqueado</button></div><p class="mut">Registro de pago y hash deshabilitados mientras Mainnet permanezca bloqueado.</p>':""}</div>`).join(""):'<p class="mut">No hay retiros registrados.</p>';
+  $("mgr-treasury").innerHTML=`<div class="grid">${k("Tesorería", "595.000.000 MGR · 59,50%")}${k("Liquidez asignada","170.000.000 MGR · 17,00%")}${k("Premios","100.000.000 MGR · 10,00%")}${k("Creador","50.000.000 MGR · 5,00%")}${k("Desarrollo","85.000.000 MGR · 8,50%")}</div><p class="mut">La distribución actual en cadena se actualiza con «Consultar cinco saldos actuales».</p>`;
+  $("mgr-pool-status").textContent=d.pool.note+" La cotización, TVL, reservas, volumen y APR del DEX no se inventan ni se muestran como datos actuales sin una fuente conectada.";
+  $("mgr-accounting").innerHTML=`<div class="grid">${k("Esquema",d.migration.status)}${k("Integridad SQLite",d.migration.integrity)}${k("Asientos totales",n(d.totals.ledgerEntries))}${k("Jugadores con wallet",n(d.totals.wallets))}</div><h3>Últimos movimientos del ledger</h3>${d.ledger.length?d.ledger.slice(0,60).map(x=>`<div class="li"><span><b>${esc(x.kind)}</b> · ${esc(x.name)} #${n(x.playerId)}<br><span class="mut">${esc(x.detail)} · ${fecha(x.created)} · ${esc(x.reference)}</span>${x.txHash?`<br><code>${esc(x.txHash)}</code>`:""}</span><b>${n(x.delta,9)} MGR</b></div>`).join(""):'<p class="mut">Ledger vacío.</p>'}`;
+ }catch(e){
+  $("mgr-readonly").textContent="No se pudo cargar el panel MGR: "+e.message;
+  for(const id of ids.slice(1))if($(id))$(id).textContent="No disponible: "+e.message;
+ }
 }
 async function auditarDistribucionMgr(){
- const btn=$("mgr-distribution-audit"),msg=$("mgr-distribution-msg"),report=$("mgr-distribution-report");
- btn.disabled=true;msg.textContent="Consultando cinco Jetton Wallets en TON Mainnet…";report.textContent="";
+ const btn=$("mgr-distribution-audit"),msg=$("mgr-distribution-msg");
+ btn.disabled=true;msg.textContent="Consultando cinco Jetton Wallets en TON Mainnet…";
  try{
   const r=await api("mgr/audit-distribution");
-  msg.textContent=r.ok?"Auditoría correcta: las cinco billeteras coinciden con la distribución prevista.":"Auditoría completada con diferencias o errores; revisar el detalle.";
-  report.textContent=JSON.stringify(r,null,2);
- }catch(e){
-  msg.textContent="No se pudo completar la auditoría: "+e.message;
-  report.textContent=JSON.stringify({httpStatus:e.status||null,diagnostico:e.data||null,readOnly:true,balancesChanged:false,ledgerChanged:false,withdrawalsChanged:false,transactionsEnabled:false},null,2);
- }finally{btn.disabled=false}
+  MGR_DISTRIBUTION=r;
+  if(!Array.isArray(r.results))throw new Error(r.error||r.status||"La respuesta no contiene los cinco balances");
+  msg.textContent=r.ok?"Auditoría correcta: identidades y saldos coinciden.":"Consulta on-chain completada; revisar diferencias o identidad.";
+  const expected=(MGR_DASHBOARD?.distributions||[]);
+  $("mgr-wallets-onchain").innerHTML=r.results.map(w=>{
+   const pct=(Number(w.balanceMGR||0)/1_000_000_000*100);
+   const exp=expected.find(x=>x.id===w.id);
+   return `<div class="card"><b>${esc(w.label)}</b><div class="grid">${k("Saldo actual",n(w.balanceMGR,9)+" MGR")}${k("% del supply",pct.toFixed(4)+"%")}${k("Asignación prevista",n(w.expectedMGR,9)+" MGR")}${k("Estado",esc(w.status))}</div><p class="mut">${w.ownerMatches&&w.masterMatches?"Owner y Master verificados":"ATENCIÓN: identidad no coincide"} · ${w.balanceMatchesAllocation?"Saldo coincide con la asignación":"Saldo diferente de la asignación"}</p><p class="mut"><code>${esc(w.owner)}</code></p></div>`;
+  }).join("")+`<p class="mut">Total observado: ${n(r.observedTotalMGR,9)} MGR de ${n(r.expectedTotalMGR,9)} MGR esperados.</p>`;
+ }catch(e){msg.textContent="No se pudo consultar la distribución: "+e.message}
+ finally{btn.disabled=false}
 }
 async function verificarLiquidezMgr(){
  const btn=$("mgr-liquidity-verify"),msg=$("mgr-liquidity-msg"),report=$("mgr-liquidity-report");
