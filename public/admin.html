@@ -843,7 +843,23 @@ async function evCrear(iniciar){try{const params={};document.querySelectorAll(".
  const st=$("est").value?new Date($("est").value).getTime():0;
  await api("evento",{type:$("et").value,title:$("etit").value,desc:$("edes").value,durationH:Number($("edur").value),params,iniciar,startAt:st});eventos()}catch(e){alert(e.message)}}
 async function evAccion(id,accion){if(accion==="cancelar"&&!confirm("¿Cancelar el evento? No se puede deshacer."))return;try{await api("evento/accion",{id,accion});eventos()}catch(e){alert(e.message)}}
-async function log(){const r=await api("registro");
- $("p-log").innerHTML=`<h2>Acciones de administración</h2><div class="card">${r.log.map((x)=>`<div class="li"><span>${esc(x.action)} #${x.player_id??""} <span class="mut">${esc(x.detail)}</span></span><span class="mut">${fecha(x.ts)}</span></div>`).join("")||"Nada todavía"}</div>
- <h2>Últimos pagos con Stars</h2><div class="card">${r.pagos.map((x)=>`<div class="li"><span>#${x.player_id} · ${x.stars} ⭐</span><span class="mut">${fecha(x.created)}</span></div>`).join("")||"Nada todavía"}</div>`}
+let registroAdminCache=null;
+function renderRegistroAdmin(filtro=""){
+ const host=$("p-log"),q=String(filtro||"").trim().toLocaleLowerCase("es");
+ const rows=(registroAdminCache?.log||[]).filter(x=>[x.action,x.player_id,x.detail].join(" ").toLocaleLowerCase("es").includes(q));
+ const pagos=registroAdminCache?.pagos||[];
+ host.innerHTML=`<h2>Acciones de administración</h2>
+ <div class="card"><p class="mut">Registro guardado en la base de datos. Se muestran hasta 40 acciones recientes; el buscador filtra por tipo, jugador o detalle. Las acciones anteriores a este registro no se reconstruyen.</p>
+ <div class="row"><input id="log-filter" placeholder="Filtrar por acción, jugador o detalle" value="${esc(filtro)}"><button class="s" style="flex:0 0 94px" onclick="log()">↻ Actualizar</button></div>
+ <p class="mut">${rows.length} de ${(registroAdminCache?.log||[]).length} acciones visibles</p>
+ ${rows.map(x=>`<div class="li"><span><b>${esc(x.action)}</b>${x.player_id==null?"":" · jugador #"+esc(x.player_id)}<br><span class="mut">${esc(x.detail||"Sin detalle")}</span></span><span class="mut">${fecha(x.ts)}</span></div>`).join("")||'<p class="mut">No hay acciones que coincidan con ese filtro.</p>'}
+ </div>
+ <h2>Últimos pagos con Stars</h2><div class="card">${pagos.map(x=>`<div class="li"><span>#${esc(x.player_id)} · ${n(x.stars)} ⭐<br><span class="mut"><code>${esc(x.charge_id)}</code></span></span><span class="mut">${fecha(x.created)}</span></div>`).join("")||"Nada todavía"}</div>`;
+ const input=$("log-filter");if(input)input.oninput=()=>renderRegistroAdmin(input.value);
+}
+async function log(){
+ const host=$("p-log");host.innerHTML='<p class="mut">Cargando historial…</p>';
+ try{registroAdminCache=await api("registro");renderRegistroAdmin()}
+ catch(e){host.innerHTML='<div class="card"><p class="bad">No se pudo cargar el historial: '+esc(e.message)+'</p><button class="s" onclick="log()">↻ Reintentar</button></div>'}
+}
 </script></body></html>
