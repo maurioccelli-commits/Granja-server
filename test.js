@@ -61,6 +61,41 @@ const seedsBeforePayment = game.estado(7).seeds[0];
 assert.equal(game.acreditarPago(7, "charge-test-1", 50), true);
 assert.equal(game.acreditarPago(7, "charge-test-1", 50), false, "el mismo pago no se acredita dos veces");
 assert.equal(game.estado(7).seeds[0], seedsBeforePayment + RULES.packSize);
+
+// 2b. Ayuda cooperativa: acceso solo entre miembros y recursos del ayudante.
+game.estado(900, "Dueño de granja");
+game.estado(901, "Ayudante");
+game.coopCrear(900, "Dueño de granja", { nombre: "Huerta Unida" });
+game.coopUnirse(901, "Ayudante", { coop: 1 });
+game.sembrar(900, "Dueño de granja", { plot: 0, crop: 0 });
+{
+  const owner = db.prepare("SELECT plots,extra FROM players WHERE id=?").get(900);
+  const plots = JSON.parse(owner.plots), extra = JSON.parse(owner.extra);
+  plots[0].en = t; extra.wa[0] = t - 1;
+  db.prepare("UPDATE players SET plots=?,extra=? WHERE id=?").run(JSON.stringify(plots), JSON.stringify(extra), 900);
+  const helper = db.prepare("SELECT extra FROM players WHERE id=?").get(901);
+  const helperExtra = JSON.parse(helper.extra); helperExtra.ag = 1; helperExtra.rm = 1;
+  db.prepare("UPDATE players SET extra=? WHERE id=?").run(JSON.stringify(helperExtra), 901);
+}
+assert.throws(() => game.coopVisita(902, "Ajeno", { ownerId: 900 }), /cooperativa/);
+let coopFarm = game.coopVisita(901, "Ayudante", { ownerId: 900 });
+assert.equal(coopFarm.plots[0].sick, true);
+assert.equal(coopFarm.helpRemaining, 5);
+assert.equal("harv" in coopFarm, false, "la visita no expone el saldo del propietario");
+game.coopAyuda(901, "Ayudante", { ownerId: 900, action: "curar", plot: 0 });
+let helperAfterCure = JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(901).extra);
+assert.equal(helperAfterCure.rm, 0, "la curación consume el remedio del ayudante");
+let ownerAfterCure = JSON.parse(db.prepare("SELECT plots FROM players WHERE id=?").get(900).plots);
+assert.equal(!!ownerAfterCure[0].en, false, "la curación modifica la planta del propietario");
+coopFarm = game.coopVisita(901, "Ayudante", { ownerId: 900 });
+assert.equal(coopFarm.plots[0].dry, true, "la parcela curada sigue necesitando agua");
+game.coopAyuda(901, "Ayudante", { ownerId: 900, action: "regar", plot: 0 });
+const ownerAfterWater = JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(900).extra);
+assert.ok(ownerAfterWater.wa[0] > t, "el riego añade agua a la parcela del propietario");
+const helperAfterWater = JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(901).extra);
+assert.equal(helperAfterWater.ag, 0, "el riego consume el agua del ayudante");
+game.coopSalir(901, "Ayudante");
+assert.throws(() => game.coopVisita(901, "Ayudante", { ownerId: 900 }), /cooperativa/);
 db.close();
 
 // 3. Mini Token MGR: equivalencia basada en el valor de cosecha (reward)

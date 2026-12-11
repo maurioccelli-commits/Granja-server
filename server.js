@@ -181,7 +181,7 @@ export const ACHIEVEMENTS = [
 // Premios del ranking mensual (podio del mes cerrado)
 export const MONTHLY_PRIZES = [20000, 10000, 5000];
 // Cooperativas: meta semanal conjunta (suma de lo que cosechan y recogen los miembros); cada miembro cobra una vez por semana
-export const COOP = { maxMembers: 20, goal: 10000, reward: { harv: 500, aguas: 3, remedios: 1 }, minDays: 1 };
+export const COOP = { maxMembers: 20, goal: 10000, reward: { harv: 500, aguas: 3, remedios: 1 }, minDays: 1, helpDailyLimit: 5, helpWaterHours: 12 };
 // Límites diarios por jugador
 export const LIMITS = { codesPerDay: 10 };
 // Clima: cambia cada 6 horas, igual para todos. Algunos climas dan una ayuda
@@ -441,6 +441,9 @@ export function openDb(file = CFG.dbPath) {
     CREATE TABLE IF NOT EXISTS monthly (month INTEGER NOT NULL, player_id INTEGER NOT NULL, score REAL NOT NULL DEFAULT 0, PRIMARY KEY (month, player_id));
     CREATE TABLE IF NOT EXISTS coops (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL COLLATE NOCASE UNIQUE, owner INTEGER NOT NULL, created INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS coop_members (player_id INTEGER PRIMARY KEY, coop_id INTEGER NOT NULL, joined INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS coop_help_log (id INTEGER PRIMARY KEY AUTOINCREMENT, helper_id INTEGER NOT NULL, owner_id INTEGER NOT NULL, action TEXT NOT NULL, plot_index INTEGER NOT NULL, created INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS coop_help_log_helper_day ON coop_help_log(helper_id, created);
+    CREATE INDEX IF NOT EXISTS coop_help_log_owner ON coop_help_log(owner_id, created);
     CREATE TABLE IF NOT EXISTS alerts (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, player_id INTEGER, kind TEXT NOT NULL, detail TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS redemptions (code TEXT NOT NULL, player_id INTEGER NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (code, player_id));
     CREATE TABLE IF NOT EXISTS code_attempts (
@@ -777,7 +780,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     const c = coopDe(p.id); if (!c) return null;
     const w = weekOf(now()), score = coopScore(c.id, w), n = db.prepare("SELECT COUNT(*) n FROM coop_members WHERE coop_id=?").get(c.id).n;
     const miembros = db.prepare("SELECT m.player_id id, p.name, COALESCE(w.score,0) s FROM coop_members m JOIN players p ON p.id=m.player_id LEFT JOIN weekly w ON w.player_id=m.player_id AND w.week=? WHERE m.coop_id=? ORDER BY s DESC, m.joined ASC LIMIT 20").all(w, c.id)
-      .map((r) => ({ name: (r.name || "Jugador").slice(0, 16), score: Math.floor(r.s), me: r.id === p.id, owner: r.id === c.owner }));
+      .map((r) => ({ id: r.id, name: (r.name || "Jugador").slice(0, 16), score: Math.floor(r.s), me: r.id === p.id, owner: r.id === c.owner }));
     return { id: c.id, name: c.name, owner: c.owner === p.id, members: n, max: COOP.maxMembers, score, goal: COOP.goal, reward: COOP.reward, claimed: p.extra.cw === w,
       canClaim: score >= COOP.goal && p.extra.cw !== w && now() - c.joined >= COOP.minDays * 24 * HOUR, list: miembros, weekEnds: (w * 7 - 3 + 7) * 24 * HOUR + TZ_OFFSET };
   };
@@ -1580,6 +1583,78 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     }),
     coopLista: () => db.prepare("SELECT c.id, c.name, COUNT(m.player_id) n, COALESCE(SUM(wk.score),0) s FROM coops c JOIN coop_members m ON m.coop_id=c.id LEFT JOIN weekly wk ON wk.player_id=m.player_id AND wk.week=? GROUP BY c.id ORDER BY s DESC, n DESC, c.id ASC LIMIT 15").all(weekOf(now()))
       .map((r) => ({ id: r.id, name: r.name, members: r.n, score: Math.floor(r.s), full: r.n >= COOP.maxMembers })),
+    coopVisita: (id, name, { ownerId } = {}) => {
+      ownerId = Number(ownerId);
+      if (!Number.isSafeInteger(ownerId) || ownerId <= 0 || ownerId === id) fail("Granja inválida");
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        const helper = ensure(id, name), owner = get(ownerId);
+        if (!owner) fail("No se encontró esa granja");
+        if (helper.banned || owner.banned) fail("No se puede visitar esta granja");
+        const hc = coopDe(id), oc = coopDe(ownerId);
+        if (!hc || !oc || hc.id !== oc.id) fail("Solo podés visitar granjas de compañeros de tu cooperativa");
+        if (name && name !== helper.name) helper.name = name;
+        granjeroTrabaja(helper); accrue(helper); roll(helper); fmLimpiar(helper);
+        granjeroTrabaja(owner); accrue(owner); roll(owner); fmLimpiar(owner);
+        put(helper); put(owner);
+        const dayStart = dayOf(now()) * 24 * HOUR + TZ_OFFSET;
+        const used = Number(db.prepare("SELECT COUNT(*) n FROM coop_help_log WHERE helper_id=? AND created>=?").get(id, dayStart).n || 0);
+        const result = {
+          ownerId, name: (owner.name || "Granjero").slice(0, 24), coop: hc.name,
+          plots: owner.plots.map((s, i) => ({
+            index: i, crop: s && CROPS[s.c] ? CROPS[s.c].name : null, planted: !!s,
+            sick: !!(s && s.en), dead: !!(s && s.dead),
+            dry: !!(s && creciendo(s) && !s.en && aguaHasta(owner, i) <= now())
+          })),
+          resources: { waters: Math.max(0, Math.floor(helper.extra.ag || 0)), remedies: Math.max(0, Math.floor(helper.extra.rm || 0)) },
+          helpUsed: used, helpRemaining: Math.max(0, COOP.helpDailyLimit - used), helpDailyLimit: COOP.helpDailyLimit
+        };
+        db.exec("COMMIT");
+        return result;
+      } catch (e) { db.exec("ROLLBACK"); throw e; }
+    },
+    coopAyuda: (id, name, { ownerId, action, plot } = {}) => {
+      ownerId = Number(ownerId);
+      if (!Number.isSafeInteger(ownerId) || ownerId <= 0 || ownerId === id) fail("Granja inválida");
+      if (!["regar", "curar"].includes(action)) fail("Ayuda no válida");
+      if (!Number.isInteger(plot) || plot < 0 || plot >= RULES.maxPlots) fail("Parcela inválida");
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        const helper = ensure(id, name), owner = get(ownerId);
+        if (!owner) fail("No se encontró esa granja");
+        if (helper.banned || owner.banned) fail("No se puede ayudar en esta granja");
+        const hc = coopDe(id), oc = coopDe(ownerId);
+        if (!hc || !oc || hc.id !== oc.id) fail("Solo podés ayudar a compañeros de tu cooperativa");
+        if (name && name !== helper.name) helper.name = name;
+        granjeroTrabaja(helper); accrue(helper); roll(helper); fmLimpiar(helper);
+        granjeroTrabaja(owner); accrue(owner); roll(owner); fmLimpiar(owner);
+        const dayStart = dayOf(now()) * 24 * HOUR + TZ_OFFSET;
+        const used = Number(db.prepare("SELECT COUNT(*) n FROM coop_help_log WHERE helper_id=? AND created>=?").get(id, dayStart).n || 0);
+        if (used >= COOP.helpDailyLimit) fail("Ya alcanzaste el límite de ayudas de hoy");
+        const cropState = owner.plots[plot];
+        if (!cropState || cropState.dead || !creciendo(cropState)) fail("Esa parcela no tiene un cultivo que pueda recibir ayuda");
+        if (action === "regar") {
+          if (cropState.en) fail("Primero hay que curar esa planta");
+          if (aguaHasta(owner, plot) > now()) fail("Esa planta todavía tiene agua");
+          const waters = Math.floor(helper.extra.ag || 0);
+          if (waters < 1) fail("No tenés agua disponible. Conseguí agua en tu propia granja.");
+          helper.extra.ag = waters - 1;
+          regarUna(owner, plot, COOP.helpWaterHours);
+        } else {
+          if (!cropState.en) fail("Esa planta no está enferma");
+          const remedies = Math.floor(helper.extra.rm || 0);
+          if (remedies < 1) fail("No tenés remedios disponibles. Conseguí remedios en tu propia granja.");
+          helper.extra.rm = remedies - 1;
+          delete cropState.en;
+          cropState.sa = now();
+        }
+        db.prepare("INSERT INTO coop_help_log(helper_id,owner_id,action,plot_index,created) VALUES(?,?,?,?,?)").run(id, ownerId, action, plot, now());
+        put(helper); put(owner);
+        const remaining = Math.max(0, COOP.helpDailyLimit - used - 1);
+        db.exec("COMMIT");
+        return { ok: true, action, plot, owner: (owner.name || "Granjero").slice(0, 24), helpRemaining: remaining, helpDailyLimit: COOP.helpDailyLimit };
+      } catch (e) { db.exec("ROLLBACK"); throw e; }
+    },
     coopReclamar: (id, name) => { let premio = ""; const v = act(id, name, (p) => {
       const c = coopView(p); if (!c) fail("No estás en una cooperativa");
       if (c.claimed) fail("Ya cobraste el premio de esta semana");
@@ -2877,6 +2952,8 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (r === "coop/unirse") return json(res, 200, game.coopUnirse(id, name, body));
         if (r === "coop/salir") return json(res, 200, game.coopSalir(id, name));
         if (r === "coop/lista") { game.estado(id, name); return json(res, 200, { lista: game.coopLista() }); }
+        if (r === "coop/visita") return json(res, 200, game.coopVisita(id, name, body));
+        if (r === "coop/ayuda") return json(res, 200, game.coopAyuda(id, name, body));
         if (r === "coop/reclamar") return json(res, 200, game.coopReclamar(id, name));
         if (r === "adorno/colocar") return json(res, 200, game.colocarAdorno(id, name, body));
         if (r === "adorno/retirar") return json(res, 200, game.retirarAdorno(id, name, body));
