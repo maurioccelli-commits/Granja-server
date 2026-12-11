@@ -3693,7 +3693,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           }
           try {
             const audit = await verifyMGRMainnetDistribution();
-            return json(res, audit.ok ? 200 : 502, audit);
+            return json(res, Array.isArray(audit.results) ? 200 : 503, audit);
           } catch (error) {
             const diagnosticId = crypto.randomUUID();
             console.error("MGR distribution audit exception", diagnosticId, error);
