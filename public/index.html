@@ -2726,10 +2726,12 @@ async function visitarGranja(ownerId) {
       sheet.innerHTML = '<div class="coop-visit-panel" style="width:100%;max-width:620px;max-height:94vh;overflow:auto;background:var(--card,#17351f);color:var(--text,#fff);border:1px solid var(--line);border-radius:18px;padding:12px">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px"><div><h3 style="margin:0">🌱 Granja de ' + esc(farm.name) + '</h3><small style="color:var(--muted)">🤝 ' + esc(farm.coop) + ' · Visita cooperativa</small></div><button class="btn" id="coopFarmClose" style="width:auto;padding:8px 14px">Cerrar</button></div>' +
         '<div class="box" style="padding:8px 10px;margin-bottom:10px"><small>💧 Tus aguas: ' + farm.resources.waters + ' · 💊 Tus remedios: ' + farm.resources.remedies + ' · Ayudas disponibles: ' + farm.helpRemaining + '/' + farm.helpDailyLimit + '</small></div>' +
-        '<div class="farm-scene" style="border-radius:14px;overflow:hidden"><div class="scene-sky"><span class="scene-label">🌿 Granja de ' + esc(farm.name) + '</span><span class="scene-theme">Visita</span></div><div class="farm-modules-viewport" style="overflow:visible"><div class="farm-modules-track" style="display:block;transform:none;transition:none"></div></div></div>' +
+        '<div class="farm-scene" style="border-radius:14px;overflow:hidden"><div class="scene-sky"><span class="scene-label">🌿 Granja de ' + esc(farm.name) + '</span><span class="scene-theme">' + esc(farm.theme ? (farm.theme.icon + " " + farm.theme.name) : "Pradera") + '</span></div><div class="decor-layer" id="coopDecorRow" aria-label="Adornos de la granja"></div><div class="farm-modules-viewport" style="overflow:visible"><div class="farm-modules-track" style="display:block;transform:none;transition:none"></div></div></div>' +
         '<small class="note" style="display:block;margin-top:8px">Solo podés ayudar a regar o curar. La cosecha, siembra y decoración pertenecen al dueño.</small></div>';
       const track = sheet.querySelector(".farm-modules-track");
       modules.forEach(section => track.appendChild(section));
+      const decorRow = sheet.querySelector("#coopDecorRow");
+      if (decorRow) decorRow.innerHTML = (farm.landscapeDecor || []).map(d => '<span class="decor-item decor-' + esc(d.id) + '" title="' + esc(d.name) + '" aria-label="' + esc(d.name) + '">' + esc(d.icon) + '</span>').join("");
       sheet.querySelector("#coopFarmClose").onclick = close;
       sheet.querySelectorAll("[data-coop-action]").forEach(button => button.onclick = async () => {
         button.disabled = true;
