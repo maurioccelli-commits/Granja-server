@@ -1850,7 +1850,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       db.prepare("UPDATE codes SET seed_eligible=1 WHERE code=?").run(code);
       return code;
     },
-    adminCodigoAuto: (on) => { db.prepare("INSERT OR REPLACE INTO mgr_meta(key,value) VALUES('auto_codes_off',?)").run(on ? 0 : 1); return !!on; },
+    adminCodigoAuto: (on) => { const enabled = !!on; db.prepare("INSERT OR REPLACE INTO mgr_meta(key,value) VALUES('auto_codes_off',?)").run(enabled ? 0 : 1); db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(now(), "códigos automáticos", null, enabled ? "Activados desde administración" : "Pausados desde administración"); return enabled; },
     codigoPublicado: (code, error) => {
       // El estado posted y el historial reflejan el resultado real de cada intento.
       db.prepare("UPDATE codes SET posted=? WHERE code=?").run(error ? 0 : 1, code);
