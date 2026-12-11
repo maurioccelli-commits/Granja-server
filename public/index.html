@@ -513,6 +513,8 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 #coopFarmSheet .farm-module>.grid>.plot::after{display:none!important;content:none!important}
 /* Igual que las parcelas originales: tierra basada en las variables del tema, sin surcos ni marco. */
 #coopFarmSheet .farm-module>.grid>.plot{background:linear-gradient(var(--soil),var(--soil2))!important;color:var(--text)!important}
+/* En pradera, mantener el suelo marrón separado del césped del paisaje. */
+#coopFarmSheet[data-theme=pradera] .farm-module>.grid>.plot{background:linear-gradient(145deg,#8a6042 0%,#765037 52%,#60402e 100%)!important}
 #coopFarmSheet .farm-module>.grid>.plot .em{background:transparent!important}
 #coopFarmSheet .farm-module>.grid>.plot .plot-cluster:after{display:none!important;content:none!important}
 
