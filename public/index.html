@@ -2673,6 +2673,7 @@ async function visitarGranja(ownerId) {
     let farm = await api("coop/visita", { ownerId });
     const sheet = document.createElement("div");
     sheet.id = "coopFarmSheet";
+    sheet.dataset.theme = farm.theme?.id || "pradera";
     sheet.style.cssText = "position:fixed;inset:0;z-index:10020;background:#000c;display:flex;align-items:center;justify-content:center;padding:8px";
     const close = () => sheet.remove();
     const paint = () => {
