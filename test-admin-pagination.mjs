@@ -34,8 +34,9 @@ for (let i = 1; i <= 55; i++) db.prepare("INSERT INTO events(type,title,params,s
 for (let i = 1; i <= 70; i++) db.prepare("INSERT INTO mgr_withdrawals(id,player_id,amount,wallet_address,status,created,updated) VALUES(?,?,?,?,?,?,?)").run("w" + i, 880001 + (i % NP), 1, "EQaddr" + i, i % 2 ? "pending" : "paid", T + Math.floor(i / 3), T);
 for (let i = 1; i <= 60; i++) db.prepare("INSERT INTO mgr_wallets(player_id,address,network,status,updated) VALUES(?,?,?,?,?)").run(880000 + i, "EQwallet" + i, "mainnet", i % 3 === 0 ? "approved" : "pending", T + Math.floor(i / 7));
 
+for (let i = 1; i <= 64; i++) db.prepare("INSERT INTO mgr_ledger(player_id,kind,seeds_delta,mgr_delta,reference,created) VALUES(?,?,?,?,?,?)").run(880001, i % 4 ? "convert" : "refund", 0, 0, "ref" + i, T + Math.floor(i / 6));
 // Todos los endpoints nuevos/modificados exigen autenticación.
-for (const p of ["/admin/jugadores?page=1", "/admin/alertas?page=1", "/admin/eventos?page=1", "/admin/codigos?page=1", "/admin/registro?logPage=1", "/admin/mgr/withdrawals", "/admin/mgr/players?q=ju", "/admin/mgr/wallets", "/admin/mgr/dashboard?compact=1"]) {
+for (const p of ["/admin/jugadores?page=1", "/admin/alertas?page=1", "/admin/eventos?page=1", "/admin/codigos?page=1", "/admin/registro?logPage=1", "/admin/mgr/withdrawals", "/admin/mgr/players?q=ju", "/admin/mgr/wallets", "/admin/mgr/ledger", "/admin/mgr/dashboard?compact=1"]) {
   assert.equal((await get(p, {})).status, 401, p);
   assert.equal((await get(p, { "x-mgr-admin-secret": "mala" })).status, 401, p);
 }
@@ -69,6 +70,8 @@ const uniq = (a, f) => { assert.equal(new Set(a.map(f)).size, a.length, "duplica
   const c = await walk("/admin/eventos", (d) => d.eventos, null, 55); uniq(c, (x) => x.id);
   const d = await walk("/admin/codigos", (d) => d.codigos, null, 58); uniq(d, (x) => x.code);
   const w = await walk("/admin/mgr/withdrawals", (d) => d.items, null, 70); uniq(w, (x) => x.id);
+  const lg = await walk("/admin/mgr/ledger", (d) => d.items, null, 64); uniq(lg, (x) => x.id);
+  const lk = await walk("/admin/mgr/ledger", (d) => d.items, null, 16, "&kind=refund"); assert.ok(lk.every((x) => x.kind === "refund"));
   const wl = await walk("/admin/mgr/wallets", (d) => d.items, null, 60); uniq(wl, (x) => x.playerId);
   const pl = await walk("/admin/mgr/players", (d) => d.items, null, NP, "&q=Jugador"); uniq(pl, (x) => x.id);
   // Registro: log y pagos paginan por separado.
@@ -114,7 +117,7 @@ assert.equal(dash.totals.wallets, 60);
 
 // Ningún GET modificó datos; no existen rutas de escritura nuevas para wallets.
 assert.equal(snap(), before, "los GET no deben modificar datos");
-for (const p of ["/admin/mgr/wallets", "/admin/mgr/withdrawals", "/admin/mgr/players?q=ju"]) {
+for (const p of ["/admin/mgr/wallets", "/admin/mgr/withdrawals", "/admin/mgr/players?q=ju", "/admin/mgr/ledger"]) {
   const r = await fetch(base + p, { method: "POST", headers: { ...H, "content-type": "application/json" }, body: "{}" });
   assert.notEqual(r.status, 200, p + " no debe aceptar POST");
 }
@@ -124,7 +127,7 @@ assert.equal(MGR.activo, false); assert.equal(CFG.mgrTransactionsEnabled, false)
 // UI: paginación real contra el servidor, sin pedir lotes grandes.
 const html = readFileSync("public/admin.html", "utf8");
 assert.match(html, /PAGE_SIZE=25/);
-for (const f of ["srvNav", "srvQS", "mgr/wallets", "mgr/withdrawals", "mgr/players", "compact=1"]) assert.ok(html.includes(f), f);
+for (const f of ["srvNav", "srvQS", "mgr/wallets", "mgr/withdrawals", "mgr/players", "mgr/ledger", "compact=1"]) assert.ok(html.includes(f), f);
 assert.doesNotMatch(html, /limit=(?!"\+PAGE_SIZE)\d{3}/);
 const walletUi = html.slice(html.indexOf("async function cargarWalletsMgr"), html.indexOf("async function cargarWalletsMgr") + 1500);
 assert.doesNotMatch(walletUi, /aprobar|rechazar|method:\s*"POST"|api\([^)]*,\{/i, "la vista de wallets es solo lectura");
