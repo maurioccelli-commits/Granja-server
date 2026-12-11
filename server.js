@@ -18,6 +18,7 @@ import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEli
 import { parseMgrUnits, formatMgrUnits } from "./mgr-amounts.js";
 import { executeProductionMgrNanoMigration } from "./mgr-live-migration.js";
 import { requireMgrNanoSchema, getPlayerMgrNano, adjustPlayerMgrNano, getAllocatedMgrNano, adjustAllocatedMgrNano, addDailyConvertedMgrNano, appendMgrLedgerNano, insertMgrWithdrawalNano, getWithdrawalMgrNano, calculateMgrConversionNano } from "./mgr-accounting.js";
+import { createRailwayUsage } from "./railway-usage.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -29,6 +30,7 @@ if (fs.existsSync(path.join(__dirname, ".env"))) {
   }
 }
 const ENV = process.env;
+const railwayUsage = createRailwayUsage();
 export const CFG = {
   botToken: ENV.BOT_TOKEN || "",
   webhookSecret: ENV.WEBHOOK_SECRET || "",
@@ -3497,6 +3499,10 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             stream.pipe(res);
           } catch (error) { cleanup(); return json(res, 404, { error: "No se pudo reconstruir el backup solicitado" }); }
           return;
+        }
+        if (req.method === "GET" && url.pathname === "/admin/railway-consumo") {
+          try { return json(res, 200, await railwayUsage(url.searchParams.get("period") || "1h", { force: url.searchParams.get("force") === "1" })); }
+          catch (error) { console.error("Consumo Railway:", error.message); return json(res, 502, { error: "No se pudo consultar el consumo de Railway" }); }
         }
         if (req.method === "GET" && url.pathname === "/admin/stats") return json(res, 200, game.adminStats());
         if (req.method === "GET" && url.pathname === "/admin/monetizacion") {
