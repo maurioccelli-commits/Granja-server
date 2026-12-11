@@ -14,8 +14,10 @@ button{background:#2f6a3b;border:0;font-weight:700;cursor:pointer}button.g{backg
 .k{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}.k small{color:var(--mut);display:block;font-size:11px}.k b{font-size:19px}
 .li{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid #ffffff14;font-size:13.5px}.li:first-child{border:0}
 .mut{color:var(--mut);font-size:12px}.bad{color:var(--red)}.ok{color:var(--ok)}
-.tabs{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(10,1fr);background:#0a1a12;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-.tabs button{background:none;border-radius:0;padding:12px 0;font-size:12px;color:var(--mut)}.tabs button.on{color:var(--gold)}
+.tabs{position:fixed;z-index:20;bottom:0;left:0;right:0;display:flex;gap:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scroll-snap-type:x mandatory;background:#0a1a12;border-top:1px solid var(--line);padding:0 8px env(safe-area-inset-bottom);scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:0 0 82px;min-width:82px;background:none;border-radius:0;border-right:1px solid #ffffff0d;padding:12px 5px;font-size:12px;line-height:1.35;color:var(--mut);scroll-snap-align:center;white-space:nowrap}
+.tabs button.on{color:var(--gold);background:#ffffff0b;box-shadow:inset 0 2px 0 var(--gold)}
 code{font-size:11px;word-break:break-all}[hidden]{display:none!important}
 </style></head><body>
 <h1>🛠️ Consola de Mini Granja</h1>
@@ -35,7 +37,7 @@ async function api(path,body){const r=await fetch("/admin/"+path,{method:body?"P
 function entrar(){KEY=$("key").value||KEY;api("stats").then(()=>{sessionStorage.setItem("k",KEY);$("login").hidden=true;$("app").hidden=false;go("stats")}).catch((e)=>{$("lerr").textContent=e.status===401?"Clave incorrecta o clave de administrador no configurada en Railway":e.message})}
 $("enter").onclick=entrar;$("out").onclick=()=>{sessionStorage.removeItem("k");location.reload()};if(KEY)entrar();
 document.querySelectorAll(".tabs [data-p]").forEach((b)=>b.onclick=()=>go(b.dataset.p));
-function go(p){document.querySelectorAll(".tabs [data-p]").forEach((b)=>b.classList.toggle("on",b.dataset.p===p));
+function go(p){document.querySelectorAll(".tabs [data-p]").forEach((b)=>{const active=b.dataset.p===p;b.classList.toggle("on",active);if(active)b.scrollIntoView({behavior:"smooth",block:"nearest",inline:"center"})});
  for(const s of["stats","community","players","ref","market","ev","cod","log","mgr"])$("p-"+s).hidden=s!==p;({stats,community,players,ref:referidos,market:mercado,ev:eventos,cod:codigos,log,mgr})[p]()}
 
 async function community(){
