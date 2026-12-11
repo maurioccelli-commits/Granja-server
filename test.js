@@ -94,6 +94,30 @@ const ownerAfterWater = JSON.parse(db.prepare("SELECT extra FROM players WHERE i
 assert.ok(ownerAfterWater.wa[0] > t, "el riego añade agua a la parcela del propietario");
 const helperAfterWater = JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(901).extra);
 assert.equal(helperAfterWater.ag, 0, "el riego consume el agua del ayudante");
+
+// El límite diario incluye curaciones y riegos: ya se usaron dos ayudas.
+// Se permiten exactamente tres más y se rechaza la sexta.
+{
+  const helperRow = db.prepare("SELECT extra FROM players WHERE id=?").get(901);
+  const helperExtra = JSON.parse(helperRow.extra);
+  helperExtra.ag = 3;
+  db.prepare("UPDATE players SET extra=? WHERE id=?").run(JSON.stringify(helperExtra), 901);
+}
+for (let i = 0; i < 3; i++) {
+  const ownerRow = db.prepare("SELECT extra FROM players WHERE id=?").get(900);
+  const ownerExtra = JSON.parse(ownerRow.extra);
+  ownerExtra.wa[0] = t - 1; // vuelve a dejar seca la parcela en la DB temporal
+  db.prepare("UPDATE players SET extra=? WHERE id=?").run(JSON.stringify(ownerExtra), 900);
+  game.coopAyuda(901, "Ayudante", { ownerId: 900, action: "regar", plot: 0 });
+}
+coopFarm = game.coopVisita(901, "Ayudante", { ownerId: 900 });
+assert.equal(coopFarm.helpUsed, 5, "curaciones y riegos comparten el mismo contador diario");
+assert.equal(coopFarm.helpRemaining, 0, "cinco ayudas agotan el cupo diario");
+assert.throws(
+  () => game.coopAyuda(901, "Ayudante", { ownerId: 900, action: "regar", plot: 0 }),
+  /límite de ayudas de hoy/,
+  "la sexta ayuda diaria debe rechazarse"
+);
 game.coopSalir(901, "Ayudante");
 assert.throws(() => game.coopVisita(901, "Ayudante", { ownerId: 900 }), /cooperativa/);
 db.close();
