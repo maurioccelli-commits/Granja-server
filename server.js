@@ -3123,8 +3123,11 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             const mappedPeriods = periods.map((period, index) => {
               const response = statResponses[index] || {};
               const stats = Array.isArray(response.stats) ? response.stats : [];
-              const stat = stats.find((item) => String(item.pool_address || "").toLowerCase() === poolAddress.toLowerCase()) || stats[0] || null;
-              if (!stat) return { key: period.key, label: period.label, available: false, volumeMGR: null, volumeGram: null, uniqueWallets: Number(response.unique_wallets_count || 0), apy: null };
+              const stat = stats.find((item) => String(item.pool_address || "").toLowerCase() === poolAddress.toLowerCase()) || null;
+              // Nunca usar stats[0] como fallback: podría pertenecer a otro pool.
+              // Sin coincidencia exacta, el período queda no disponible y no se muestra
+              // el contador agregado como si correspondiera a MGR/GRAM.
+              if (!stat) return { key: period.key, label: period.label, available: false, volumeMGR: null, volumeGram: null, uniqueWallets: null, apy: null };
               const baseSymbol = String(stat.base_symbol || "").toUpperCase();
               const quoteSymbol = String(stat.quote_symbol || "").toUpperCase();
               const volumeMGR = baseSymbol === "MGR" ? Number(stat.base_volume || 0) : quoteSymbol === "MGR" ? Number(stat.quote_volume || 0) : null;

@@ -702,10 +702,12 @@ async function cargarActividadPoolMGR(){
    k("Wallets únicas",p.available?n(p.uniqueWallets,0):"Sin dato")+
    k("APY informado",p.apy==null?"Sin dato":pct(p.apy))+'</div></div>').join("");
   const l=r.liquidity||{};
-  const external=Number(l.outsideOurWalletSharePercent||0);
-  const liquidityMessage=l.outsideWalletLpDetected
-   ? "Hay una parte de los tokens LP fuera de nuestra wallet LIQUIDEZ. Esto indica participación LP externa o custodiada por otra dirección; la estadística no permite identificar cuántas personas hay."
-   : "La consulta no detecta tokens LP fuera de nuestra wallet LIQUIDEZ. No hay evidencia de otro proveedor en este momento.";
+  const external=l.outsideOurWalletSharePercent;
+  const liquidityMessage=external==null
+   ? "No se pudo calcular la participación LP externa porque STON.fi no informó un suministro total válido."
+   : l.outsideWalletLpDetected
+    ? "Hay una parte de los tokens LP fuera de nuestra wallet LIQUIDEZ. Esto indica participación LP externa o custodiada por otra dirección; la estadística no permite identificar cuántas personas hay."
+    : "La consulta no detecta tokens LP fuera de nuestra wallet LIQUIDEZ. No hay evidencia de otro proveedor en este momento.";
   host.innerHTML='<p class="mut"><b>Fuente:</b> STON.fi · <b>Última consulta:</b> '+fecha(r.updatedAt)+'</p>'+
    '<div class="grid">'+k("Volumen negociado 24 h",r.volume24hUsd==null?"Sin dato":"$"+n(r.volume24hUsd,2))+
    k("Participación de LIQUIDEZ",pct(l.ourSharePercent))+
