@@ -1525,10 +1525,10 @@ body[data-theme=nieve] .farm-scene>.theme-landscape-nieve{display:block}
   <p class="note">Solo recursos internos del juego. MGR y TON están excluidos por completo. Al publicar, el producto queda reservado; al cancelar o vencer la oferta, vuelve a tu inventario. Las compras se liquidan en una única operación.</p>
   <h2>📦 Publicar una oferta</h2>
   <div class="box">
-    <label>Qué ofrecés</label><select id="mkItemType"><option value="seed">🌱 Semillas</option><option value="product">📦 Producto animal</option><option value="harv">🌾 Cosecha</option></select>
+    <label>Qué ofrecés</label><select id="mkItemType"><option value="seed">🌱 Semillas</option><option value="product">📦 Producto animal</option><option value="harv">🌾 Cosecha</option><option value="water">💧 Agua (12 h)</option><option value="remedy">💊 Remedios</option></select>
     <select id="mkItemId"></select>
     <label>Cantidad ofrecida</label><input id="mkQty" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="Cantidad">
-    <label>Qué querés recibir</label><select id="mkPayType"><option value="harv">🌾 Cosecha</option><option value="seed">🌱 Semillas</option><option value="product">📦 Producto animal</option></select>
+    <label>Qué querés recibir</label><select id="mkPayType"><option value="harv">🌾 Cosecha</option><option value="seed">🌱 Semillas</option><option value="product">📦 Producto animal</option><option value="water">💧 Agua (12 h)</option><option value="remedy">💊 Remedios</option></select>
     <select id="mkPayId"></select>
     <label>Precio por unidad ofrecida</label><input id="mkPrice" type="number" inputmode="numeric" min="1" max="1000000000" step="1" placeholder="Cantidad que pedís por cada unidad">
     <p class="note">Comisión del mercado: 2% del pago recibido por el vendedor (redondeada hacia abajo). Máximo 10 ofertas activas por jugador. Cada oferta vence a las 72 horas.</p>
@@ -1543,8 +1543,8 @@ body[data-theme=nieve] .farm-scene>.theme-landscape-nieve{display:block}
     <label for="mkSearch">Buscar producto o vendedor</label>
     <input id="mkSearch" type="search" placeholder="Ej.: trigo, leche, nombre del granjero">
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-      <div><label for="mkFilterItem">Producto ofrecido</label><select id="mkFilterItem"><option value="all">Todos</option><option value="harv">Cosechas</option><option value="seed">Semillas</option><option value="product">Productos animales</option></select></div>
-      <div><label for="mkFilterPay">Qué acepta</label><select id="mkFilterPay"><option value="all">Cualquier pago</option><option value="harv">Cosecha</option><option value="seed">Semillas</option><option value="product">Productos animales</option></select></div>
+      <div><label for="mkFilterItem">Producto ofrecido</label><select id="mkFilterItem"><option value="all">Todos</option><option value="harv">Cosechas</option><option value="seed">Semillas</option><option value="product">Productos animales</option><option value="water">Agua</option><option value="remedy">Remedios</option></select></div>
+      <div><label for="mkFilterPay">Qué acepta</label><select id="mkFilterPay"><option value="all">Cualquier pago</option><option value="harv">Cosecha</option><option value="seed">Semillas</option><option value="product">Productos animales</option><option value="water">Agua</option><option value="remedy">Remedios</option></select></div>
     </div>
     <label for="mkSort">Ordenar ofertas</label>
     <select id="mkSort"><option value="new">Más recientes</option><option value="price-up">Menor precio por unidad</option><option value="price-down">Mayor precio por unidad</option><option value="rating">Mejor reputación</option></select>
@@ -3315,11 +3315,11 @@ function tick() {
 
 /* ---- mercado entre jugadores (sin MGR/TON) ---- */
 let marketData = null;
-const marketLabel = (type,id) => type==="harv" ? {name:"Cosecha",icon:"🌾"} : type==="seed" ? {name:S.crops[id]?.name||"Semilla",icon:"🌱"} : {name:S.animalDefs[id]?.product||"Producto",icon:S.animalDefs[id]?.icon||"📦"};
+const marketLabel = (type,id) => type==="harv" ? {name:"Cosecha",icon:"🌾"} : type==="seed" ? {name:S.crops[id]?.name||"Semilla",icon:"🌱"} : type==="product" ? {name:S.animalDefs[id]?.product||"Producto",icon:S.animalDefs[id]?.icon||"📦"} : type==="water" ? {name:"Agua (12 horas)",icon:"💧"} : {name:"Remedio",icon:"💊"};
 const marketAssetText = (type,id,qty) => { const x=marketLabel(type,id); return `${x.icon} ${num(qty)} ${x.name}`; };
 function marketFillSelect(typeId, selectId) {
   const type=$(typeId).value, el=$(selectId), old=el.value;
-  const arr=type==="seed"?S.crops.map((x)=>({id:x.id,name:x.name,icon:EMOJI[x.id]})):type==="product"?S.animalDefs.map((x,i)=>({id:i,name:x.product,icon:x.icon})):[{id:0,name:"Cosecha",icon:"🌾"}];
+  const arr=type==="seed"?S.crops.map((x)=>({id:x.id,name:x.name,icon:EMOJI[x.id]})):type==="product"?S.animalDefs.map((x,i)=>({id:i,name:x.product,icon:x.icon})):type==="water"?[{id:0,name:"Agua (12 horas)",icon:"💧"}]:type==="remedy"?[{id:0,name:"Remedio",icon:"💊"}]:[{id:0,name:"Cosecha",icon:"🌾"}];
   el.innerHTML=arr.map(x=>`<option value="${x.id}">${x.icon} ${esc(x.name)}</option>`).join("");
   if(arr.some(x=>String(x.id)===old))el.value=old;
   el.hidden=type==="harv";
