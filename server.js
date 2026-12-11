@@ -1806,6 +1806,8 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
             };
           }),
           maxPlots: RULES.maxPlots,
+          theme: THEMES.find(t => t.id === owner.extra.th) || null,
+          landscapeDecor: (owner.extra.dc || []).map(id => DECOR.find(d => d.id === id)).filter(Boolean).map(d => ({ id: d.id, name: d.name, icon: d.icon })),
           decor: { placed: (owner.extra.dp || []).filter(x => x && Number.isInteger(x.slot) && typeof x.id === "string").map(x => ({ slot: x.slot, id: x.id })) },
           resources: { waters: Math.max(0, Math.floor(helper.extra.ag || 0)), remedies: Math.max(0, Math.floor(helper.extra.rm || 0)) },
           helpUsed: used, helpRemaining: Math.max(0, COOP.helpDailyLimit - used), helpDailyLimit: COOP.helpDailyLimit
