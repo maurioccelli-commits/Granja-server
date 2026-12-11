@@ -3070,6 +3070,99 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             });
           }
         }
+        // Analítica del pool MGR/GRAM Mainnet. Consulta agregados STON.fi; estrictamente solo lectura.
+        if (req.method === "GET" && url.pathname === "/admin/mgr/ston-activity-read-only") {
+          if (CFG.tonNetwork !== "testnet" || String(ENV.RAILWAY_SERVICE_NAME || "").toLowerCase() !== "granja-mgr-testnet") {
+            return json(res, 403, { error: "La analítica del pool Mainnet solo está disponible desde Granja-MGR-Testnet." });
+          }
+          const poolAddress = String(process.env.MGR_STON_POOL_ADDRESS || "EQCH-F-kqpy59cDG_3fwc8VQOhHXWLTRSmbVqYYm70wqOM0S").trim();
+          const liquidityOwner = String(process.env.MGR_LIQUIDITY_OWNER_ADDRESS || "EQAISuyxSZU8sTWoy1Rjc9CtgiamivxmUL1TCu7Hyj3Kkg_3").trim();
+          if (!/^(?:EQ|UQ)[A-Za-z0-9_-]{40,60}$/.test(poolAddress) || !/^(?:EQ|UQ)[A-Za-z0-9_-]{40,60}$/.test(liquidityOwner)) {
+            return json(res, 503, { error: "La dirección del pool o de la wallet LIQUIDEZ no es válida." });
+          }
+          const stonGet = async (endpoint) => {
+            const response = await fetch("https://api.ston.fi" + endpoint, {
+              method: "GET", headers: { accept: "application/json" }, signal: AbortSignal.timeout(12000),
+            });
+            if (!response.ok) throw new Error("STON.fi respondió HTTP " + response.status);
+            return response.json();
+          };
+          const now = Date.now();
+          const stamp = (ms) => new Date(ms).toISOString().slice(0, 19);
+          const periods = [
+            { key: "h24", label: "24 horas", since: now - 24 * 60 * 60 * 1000 },
+            { key: "d7", label: "7 días", since: now - 7 * 24 * 60 * 60 * 1000 },
+            { key: "d30", label: "30 días", since: now - 30 * 24 * 60 * 60 * 1000 },
+          ];
+          res.setHeader("cache-control", "no-store");
+          try {
+            const poolResponse = await stonGet("/v1/pools/" + encodeURIComponent(poolAddress));
+            const pool = poolResponse.pool || poolResponse;
+            if (!pool || !pool.token0_address || !pool.token1_address) throw new Error("STON.fi no devolvió los datos completos del pool.");
+            const [asset0Response, asset1Response, positionResponse, ...statResponses] = await Promise.all([
+              stonGet("/v1/assets/" + encodeURIComponent(pool.token0_address)),
+              stonGet("/v1/assets/" + encodeURIComponent(pool.token1_address)),
+              stonGet("/v1/wallets/" + encodeURIComponent(liquidityOwner) + "/pools/" + encodeURIComponent(poolAddress)),
+              ...periods.map((p) => stonGet("/v1/stats/pool?" + new URLSearchParams({
+                since: stamp(p.since), until: stamp(now), pool_address: poolAddress,
+              }).toString())),
+            ]);
+            const asset0 = asset0Response.asset || asset0Response;
+            const asset1 = asset1Response.asset || asset1Response;
+            const symbol0 = String(asset0.symbol || asset0.display_name || "").toUpperCase();
+            const symbol1 = String(asset1.symbol || asset1.display_name || "").toUpperCase();
+            const isGram = (symbol) => ["GRAM", "TON", "WTON"].includes(symbol);
+            if (!([symbol0, symbol1].includes("MGR") && (isGram(symbol0) || isGram(symbol1)))) {
+              return json(res, 409, { error: "La dirección consultada no corresponde al par MGR/GRAM.", detectedPair: [symbol0, symbol1].join(" / ") });
+            }
+            const walletPool = positionResponse.pool || positionResponse;
+            const lpBalance = Number(walletPool.lp_balance || 0);
+            const lpSupply = Number(pool.lp_total_supply || 0);
+            const ownerShare = lpSupply > 0 ? Math.min(1, lpBalance / lpSupply) : 0;
+            const externalLp = Math.max(0, lpSupply - lpBalance);
+            const mappedPeriods = periods.map((period, index) => {
+              const response = statResponses[index] || {};
+              const stats = Array.isArray(response.stats) ? response.stats : [];
+              const stat = stats.find((item) => String(item.pool_address || "").toLowerCase() === poolAddress.toLowerCase()) || stats[0] || null;
+              if (!stat) return { key: period.key, label: period.label, available: false, volumeMGR: null, volumeGram: null, uniqueWallets: Number(response.unique_wallets_count || 0), apy: null };
+              const baseSymbol = String(stat.base_symbol || "").toUpperCase();
+              const quoteSymbol = String(stat.quote_symbol || "").toUpperCase();
+              const volumeMGR = baseSymbol === "MGR" ? Number(stat.base_volume || 0) : quoteSymbol === "MGR" ? Number(stat.quote_volume || 0) : null;
+              const volumeGram = isGram(baseSymbol) ? Number(stat.base_volume || 0) : isGram(quoteSymbol) ? Number(stat.quote_volume || 0) : null;
+              return {
+                key: period.key, label: period.label, available: true,
+                volumeMGR: Number.isFinite(volumeMGR) ? volumeMGR : null,
+                volumeGram: Number.isFinite(volumeGram) ? volumeGram : null,
+                uniqueWallets: Number(response.unique_wallets_count || 0),
+                apy: stat.apy == null ? null : Number(stat.apy),
+              };
+            });
+            return json(res, 200, {
+              ok: true, readOnly: true, source: "STON.fi", poolAddress, updatedAt: now,
+              pair: symbol0 + " / " + symbol1, periods: mappedPeriods,
+              volume24hUsd: pool.volume_24h_usd == null ? null : Number(pool.volume_24h_usd),
+              liquidity: {
+                lpTotalSupply: String(pool.lp_total_supply || "0"),
+                ourLpBalance: String(walletPool.lp_balance || "0"),
+                ourSharePercent: ownerShare * 100,
+                outsideOurWalletLp: String(externalLp),
+                outsideOurWalletSharePercent: (1 - ownerShare) * 100,
+                outsideWalletLpDetected: externalLp > 0,
+                providerWalletCountAvailable: false,
+              },
+              directionalBreakdownAvailable: false,
+              transactionsEnabled: false,
+            });
+          } catch (error) {
+            const diagnosticId = crypto.randomUUID();
+            console.warn("[MGR STON activity read-only]", diagnosticId, error?.message || error);
+            return json(res, 502, {
+              ok: false, readOnly: true, diagnosticId,
+              error: String(error?.message || "No se pudo consultar la actividad STON.fi").slice(0, 200),
+              transactionsEnabled: false,
+            });
+          }
+        }
         // Consulta pública TON Mainnet: GET fijo, allowlist cerrada y sin capacidad de firma/envío.
         if (req.method === "GET" && url.pathname === "/admin/mgr/mainnet-wallets/read-only") {
           if (CFG.tonNetwork !== "testnet" || String(ENV.RAILWAY_SERVICE_NAME || "").toLowerCase() !== "granja-mgr-testnet") {
