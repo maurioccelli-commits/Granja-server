@@ -53,9 +53,11 @@ async function mgr(){
  <div class="card"><h3>Estado de MGR · solo lectura</h3><p class="mut">Configuración de Mainnet y contabilidad interna de la granja. Estos datos no sustituyen una consulta directa a la blockchain.</p><div id="mgr-readonly">Consultando estado…</div></div>
  <div class="card"><h3>📊 Auditoría de distribución MGR Mainnet</h3><p class="mut">Consulta los balances actuales de Tesorería, Liquidez, Premios, Creador y Desarrollo. Valida la titularidad y el Master de cada Jetton Wallet. Solo lectura: no envía fondos ni modifica contabilidad.</p><div class="row"><button class="g" id="mgr-distribution-audit">Auditar cinco destinos</button></div><p id="mgr-distribution-msg" class="mut" aria-live="polite">Pendiente de consulta.</p><pre id="mgr-distribution-report" class="mut" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div>
  <div class="card"><h3>🔎 Verificación de liquidez Mainnet</h3><p class="mut">Consulta de solo lectura para la transferencia de 170.000.000 MGR. No mueve fondos ni modifica saldos, ledger o retiros.</p><div class="row"><button class="g" id="mgr-liquidity-verify">Verificar transferencia</button></div><p id="mgr-liquidity-msg" class="mut" aria-live="polite">Pendiente de consulta.</p><pre id="mgr-liquidity-report" class="mut" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div>
+ <div class="card"><h3>📋 Gestión MGR · solicitudes</h3><p class="mut">Consulta de wallets y retiros pendientes. Las acciones de aprobación, pago y rechazo permanecen bloqueadas mientras las operaciones Mainnet estén deshabilitadas.</p><div id="mgr-pending">Esperando consulta…</div><button class="s" id="mgr-pending-refresh">↻ Actualizar solicitudes</button></div>
 `;
  $("mgr-liquidity-verify").onclick=verificarLiquidezMgr;
  $("mgr-distribution-audit").onclick=auditarDistribucionMgr;
+ $("mgr-pending-refresh").onclick=cargarPendientesMgr;
  try{
   const readOnly=await api("mgr/readonly-status");
   $("mgr-readonly").innerHTML=`
@@ -77,6 +79,18 @@ async function mgr(){
    <p class="mut"><b>Jetton Wallet de tesorería</b><br><code>${esc(readOnly.treasuryJettonWalletAddress)}</code></p>
    <p class="mut"><b>Esquema contable verificado: v${esc(readOnly.accountingSchema)}</b> · Consulta interna del servidor, no verificación on-chain.</p>`;
  }catch(e){$("mgr-readonly").textContent="No se pudo consultar el estado: "+e.message}
+ await cargarPendientesMgr();
+}
+async function cargarPendientesMgr(){
+ const el=$("mgr-pending"); if(!el)return;
+ el.textContent="Consultando solicitudes…";
+ try{
+  const data=await api("mgr/pendientes");
+  const wallets=Array.isArray(data.wallets)?data.wallets:[];
+  const withdrawals=Array.isArray(data.withdrawals)?data.withdrawals:[];
+  el.innerHTML=`<h3>👛 Wallets por revisar</h3>${wallets.length?wallets.map(w=>`<div class="card"><b>Jugador #${n(w.player_id)}</b><p class="mut">${esc(w.network||"Red no informada")} · ${fecha(w.updated)}</p><code>${esc(w.address)}</code><p class="mut">Pendiente de revisión. Las acciones están bloqueadas mientras MGR Mainnet permanezca desactivado.</p><div class="row"><button class="s" disabled>Aprobar bloqueado</button><button class="s" disabled>Rechazar bloqueado</button></div></div>`).join(""):'<p class="mut">No hay wallets pendientes.</p>'}
+   <h3>💸 Retiros pendientes</h3>${withdrawals.length?withdrawals.map(w=>`<div class="card"><b>${n(w.amount,9)} MGR</b> · jugador #${n(w.player_id)}<p class="mut">${fecha(w.created)}</p><code>${esc(w.wallet_address)}</code><p class="mut">Pago y rechazo con devolución bloqueados en Mainnet.</p><div class="row"><button class="s" disabled>Registrar pago bloqueado</button><button class="s" disabled>Rechazar bloqueado</button></div></div>`).join(""):'<p class="mut">No hay retiros pendientes.</p>'}<p class="mut">Consulta de solo lectura; no modifica wallets, saldos, retiros ni ledger.</p>`;
+ }catch(e){el.textContent="No se pudieron consultar las solicitudes: "+e.message}
 }
 async function auditarDistribucionMgr(){
  const btn=$("mgr-distribution-audit"),msg=$("mgr-distribution-msg"),report=$("mgr-distribution-report");
