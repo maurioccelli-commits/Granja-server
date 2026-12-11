@@ -1801,6 +1801,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
               dry: !!(s && creciendo(s) && !s.en && aguaHasta(owner, i) <= now()),
               ready: !!(s && !s.dead && !s.en && !creciendo(s)),
               remainingMs: s ? Math.max(0, Number(s.rem) || 0) : 0,
+              waterRemainingMs: s ? Math.max(0, aguaHasta(owner, i) - now()) : 0,
               totalMs, double: !!(s && s.x)
             };
           }),
