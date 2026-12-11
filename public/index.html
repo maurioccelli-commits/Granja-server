@@ -501,6 +501,24 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
 #coopFarmSheet[data-theme=pradera] .farm-scene .plot{background:repeating-linear-gradient(165deg,#70452b 0 8px,#855432 9px 13px,#70452b 14px 19px)}
 @media(max-width:390px){#coopFarmSheet .farm-scene{padding:7px}#coopFarmSheet .farm-module>.grid{column-gap:5px!important;padding:10px 5px!important}#coopFarmSheet .plot-plant{width:62px!important;height:62px!important}#coopFarmSheet .plot-plant svg{width:62px!important;height:62px!important}}
 
+
+/* Ajustes finales de visita: carrusel horizontal y parcelas sin bordes ni surcos. */
+#coopFarmSheet .farm-modules-viewport{display:block!important;width:100%!important;overflow:hidden!important;touch-action:pan-y!important;position:relative!important}
+#coopFarmSheet .farm-modules-track{display:flex!important;width:100%;will-change:transform;align-items:flex-start!important}
+#coopFarmSheet .farm-module{display:block!important;flex:0 0 100%;width:100%!important;min-width:0!important;box-sizing:border-box!important;height:580px!important;min-height:580px!important;max-height:580px!important;overflow:visible!important}
+#coopFarmSheet .farm-module>.grid>.plot,
+#coopFarmSheet .farm-module>.grid>.plot.plot-card,
+#coopFarmSheet .farm-module>.grid>.plot.locked{border:0!important;outline:0!important;border-radius:14px!important;box-shadow:none!important;background-image:none!important;padding:8px 3px!important}
+#coopFarmSheet .farm-module>.grid>.plot::before,
+#coopFarmSheet .farm-module>.grid>.plot::after{display:none!important;content:none!important}
+#coopFarmSheet[data-theme=pradera] .farm-module>.grid>.plot{background:#477b3c!important;color:#fff!important}
+#coopFarmSheet[data-theme=otono] .farm-module>.grid>.plot{background:#85502f!important;color:#fff!important}
+#coopFarmSheet[data-theme=atardecer] .farm-module>.grid>.plot{background:#754b50!important;color:#fff!important}
+#coopFarmSheet[data-theme=noche] .farm-module>.grid>.plot{background:#303b68!important;color:#fff!important}
+#coopFarmSheet[data-theme=nieve] .farm-module>.grid>.plot{background:#789cab!important;color:#173342!important}
+#coopFarmSheet .farm-module>.grid>.plot .em{background:transparent!important}
+#coopFarmSheet .farm-module>.grid>.plot .plot-cluster:after{display:none!important;content:none!important}
+
 body[data-theme=pradera] .farm-scene{background:linear-gradient(145deg,#4b9144,#285c32 52%,#173b24)}
 body[data-theme=otono] .farm-scene{background:linear-gradient(145deg,#c87936,#8c4b25 48%,#542b1b);border-color:#f4b36b88}body[data-theme=otono] .farm-scene:before{background:radial-gradient(ellipse at 15% 10%,#ffe0a477,transparent 35%),repeating-linear-gradient(125deg,#ffd08a16 0 3px,transparent 3px 16px)}body[data-theme=otono] .farm-scene .plot{background:linear-gradient(#9a603b,#57331f);border-color:#d08b4f}
 body[data-theme=atardecer] .farm-scene{background:linear-gradient(160deg,#f09a61,#9b4c58 48%,#49305d);border-color:#ffcf9c99}body[data-theme=atardecer] .farm-scene:before{background:radial-gradient(ellipse at 50% 0%,#ffe2a899,transparent 42%),linear-gradient(180deg,#efb16a22,transparent)}body[data-theme=atardecer] .farm-scene .plot{background:linear-gradient(#98604e,#4c3442);border-color:#d28c76}
@@ -2758,10 +2776,36 @@ async function visitarGranja(ownerId) {
       sheet.innerHTML = '<div class="coop-visit-panel" style="width:100%;max-width:620px;max-height:94vh;overflow:auto;background:var(--card,#17351f);color:var(--text,#fff);border:1px solid var(--line);border-radius:18px;padding:12px">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px"><div><h3 style="margin:0">🌱 Granja de ' + esc(farm.name) + '</h3><small style="color:var(--muted)">🤝 ' + esc(farm.coop) + ' · Visita cooperativa</small></div><button class="btn" id="coopFarmClose" style="width:auto;padding:8px 14px">Cerrar</button></div>' +
         '<div class="box" style="padding:8px 10px;margin-bottom:10px"><small>💧 Tus aguas: ' + farm.resources.waters + ' · 💊 Tus remedios: ' + farm.resources.remedies + ' · Ayudas disponibles: ' + farm.helpRemaining + '/' + farm.helpDailyLimit + '</small></div>' +
-        '<div class="farm-scene" style="border-radius:14px;overflow:hidden"><div class="scene-sky"><span class="scene-label">🌿 Granja de ' + esc(farm.name) + '</span><span class="scene-theme">' + esc(farm.theme ? (farm.theme.icon + " " + farm.theme.name) : "Pradera") + '</span></div><div class="decor-layer" id="coopDecorRow" aria-label="Adornos de la granja"></div><div class="farm-modules-viewport" style="overflow:visible"><div class="farm-modules-track" style="display:block;transform:none;transition:none"></div></div></div>' +
+        '<div class="farm-scene" style="border-radius:14px;overflow:hidden"><div class="scene-sky"><span class="scene-label">🌿 Granja de ' + esc(farm.name) + '</span><span class="scene-theme">' + esc(farm.theme ? (farm.theme.icon + " " + farm.theme.name) : "Pradera") + '</span></div><div class="decor-layer" id="coopDecorRow" aria-label="Adornos de la granja"></div><div class="farm-modules-head"><span class="note" id="coopFarmModuleLabel">Módulo 1 de 1</span><div class="farm-module-controls"><button type="button" class="btn ghost" id="coopFarmModulePrev" aria-label="Módulo anterior" disabled>‹</button><button type="button" class="btn ghost" id="coopFarmModuleNext" aria-label="Módulo siguiente" disabled>›</button></div></div><div class="farm-modules-viewport" id="coopFarmModulesViewport" aria-label="Módulos de parcelas"><div class="farm-modules-track" id="coopFarmModulesTrack"></div></div></div>' +
         '<small class="note" style="display:block;margin-top:8px">Solo podés ayudar a regar o curar. La cosecha, siembra y decoración pertenecen al dueño.</small></div>';
-      const track = sheet.querySelector(".farm-modules-track");
+      const track = sheet.querySelector("#coopFarmModulesTrack");
       modules.forEach(section => track.appendChild(section));
+      let moduleIndex = 0;
+      const updateModuleCarousel = (animate = true) => {
+        const count = Math.max(1, track.children.length);
+        moduleIndex = Math.max(0, Math.min(moduleIndex, count - 1));
+        track.style.width = (count * 100) + "%";
+        [...track.children].forEach(slide => { slide.style.flex = "0 0 " + (100 / count) + "%"; });
+        track.style.transition = animate ? "transform .28s ease" : "none";
+        track.style.transform = "translateX(-" + (moduleIndex * 100 / count) + "%)";
+        sheet.querySelector("#coopFarmModuleLabel").textContent = "Módulo " + (moduleIndex + 1) + " de " + count;
+        sheet.querySelector("#coopFarmModulePrev").disabled = moduleIndex === 0;
+        sheet.querySelector("#coopFarmModuleNext").disabled = moduleIndex >= count - 1;
+      };
+      sheet.querySelector("#coopFarmModulePrev").onclick = () => { moduleIndex--; updateModuleCarousel(); };
+      sheet.querySelector("#coopFarmModuleNext").onclick = () => { moduleIndex++; updateModuleCarousel(); };
+      const moduleViewport = sheet.querySelector("#coopFarmModulesViewport");
+      let swipeX = 0, swipeY = 0;
+      moduleViewport.addEventListener("touchstart", event => { swipeX = event.touches[0].clientX; swipeY = event.touches[0].clientY; }, {passive:true});
+      moduleViewport.addEventListener("touchend", event => {
+        const dx = event.changedTouches[0].clientX - swipeX;
+        const dy = event.changedTouches[0].clientY - swipeY;
+        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          moduleIndex += dx < 0 ? 1 : -1;
+          updateModuleCarousel();
+        }
+      }, {passive:true});
+      updateModuleCarousel(false);
       const decorRow = sheet.querySelector("#coopDecorRow");
       if (decorRow) decorRow.innerHTML = (farm.landscapeDecor || []).map(d => '<span class="decor-item decor-' + esc(d.id) + '" title="' + esc(d.name) + '" aria-label="' + esc(d.name) + '">' + esc(d.icon) + '</span>').join("");
       sheet.querySelector("#coopFarmClose").onclick = close;
