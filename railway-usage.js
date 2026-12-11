@@ -15,13 +15,12 @@ export const RAILWAY_PERIODS = Object.freeze({
   "24h": { ms: 86400e3, sample: 600, window: 600, label: "24 horas" },
   "7d": { ms: 7 * 86400e3, sample: 3600, window: 3600, label: "7 días" },
 });
-export const RAILWAY_COST_NOTICE = "Costo exacto no disponible desde API";
+export const RAILWAY_COST_NOTICE = "Gasto por servicio no disponible con el token del proyecto";
 export const RAILWAY_THRESHOLDS = Object.freeze({ warn: 0.8, critical: 0.9 });
 const ENDPOINT = "https://backboard.railway.com/graphql/v2";
 const MEASUREMENTS = ["CPU_USAGE", "CPU_LIMIT", "MEMORY_USAGE_GB", "MEMORY_LIMIT_GB", "NETWORK_RX_GB", "NETWORK_TX_GB", "DISK_USAGE_GB"];
 const METRICS_QUERY = `query($projectId:String!,$environmentId:String!,$serviceId:String!,$startDate:DateTime!,$measurements:[MetricMeasurement!]!,$sampleRateSeconds:Int,$averagingWindowSeconds:Int){
   metrics(projectId:$projectId,environmentId:$environmentId,serviceId:$serviceId,startDate:$startDate,measurements:$measurements,sampleRateSeconds:$sampleRateSeconds,averagingWindowSeconds:$averagingWindowSeconds){measurement tags{serviceId volumeId} values{ts value}}}`;
-const VOLUMES_QUERY = `query($projectId:String!){project(id:$projectId){volumes{edges{node{id name volumeInstances{edges{node{serviceId environmentId sizeMB}}}}}}}}`;
 
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const round = (v, d = 4) => (v == null ? null : Math.round(v * 10 ** d) / 10 ** d);
@@ -45,20 +44,20 @@ export function buildServiceReport(svc, metrics, volume) {
   const S = (m) => summarizeSeries(pickSeries(metrics, m, svc.serviceId).flatMap((x) => x.values || []));
   const cpu = S("CPU_USAGE"), mem = S("MEMORY_USAGE_GB"), rx = S("NETWORK_RX_GB"), tx = S("NETWORK_TX_GB"), disk = S("DISK_USAGE_GB");
   const cpuLimit = S("CPU_LIMIT").current, memLimit = S("MEMORY_LIMIT_GB").current;
-  const capGB = num(volume?.sizeMB) != null ? volume.sizeMB / 1000 : null;
-  // El disco solo es fiable si hay etiqueta de volumen persistente y el valor no supera la capacidad.
-  const diskTagged = pickSeries(metrics, "DISK_USAGE_GB", svc.serviceId).some((m) => m.tags?.volumeId && (!volume?.id || m.tags.volumeId === volume.id));
-  const diskReliable = diskTagged && disk.current != null && capGB != null && disk.current <= capGB * 1.01;
+  // DISK_USAGE_GB solo se atribuye a almacenamiento persistente cuando Railway incluye volumeId.
+  // La capacidad no se infiere: el endpoint de métricas no la devuelve y la relación GraphQL anterior no está documentada.
+  const diskTagged = pickSeries(metrics, "DISK_USAGE_GB", svc.serviceId).some((m) => Boolean(m.tags?.volumeId));
+  const diskReliable = diskTagged && disk.current != null && disk.current >= 0;
+  const volumeId = pickSeries(metrics, "DISK_USAGE_GB", svc.serviceId).find((m) => m.tags?.volumeId)?.tags?.volumeId ?? null;
   const alerts = [];
   const chk = (label, v, lim) => { const l = usageLevel(v, lim); if (l && l !== "ok") alerts.push({ level: l, message: `${label} al ${Math.round((v / lim) * 100)}% del límite` }); };
   chk("CPU", cpu.current, cpuLimit); chk("RAM", mem.current, memLimit);
-  if (diskReliable) chk("Volumen", disk.current, capGB);
   return {
     key: svc.key, label: svc.label, name: svc.name,
     cpu: { unit: "vCPU", current: cpu.current, avg: cpu.avg, max: cpu.max, limit: cpuLimit },
     memory: { unit: "GB", current: mem.current, avg: mem.avg, max: mem.max, limit: memLimit },
-    volume: { unit: "GB", persistent: true, capacity: round(capGB), used: diskReliable ? disk.current : null, usedReliable: diskReliable,
-      note: diskReliable ? null : "Uso de volumen no informado: la métrica no es fiable o no hay datos" },
+    volume: { unit: "GB", persistent: true, id: volumeId, capacity: null, used: diskReliable ? disk.current : null, usedReliable: diskReliable,
+      note: diskReliable ? "Capacidad no informada por la consulta de métricas" : "Uso de volumen no informado: Railway no devolvió una métrica identificada por volumen" },
     network: { unit: "GB", rx: { current: rx.current, max: rx.max }, tx: { current: tx.current, max: tx.max } },
     lastSampleAt: [cpu, mem, rx, tx, disk].map((s) => s.lastTs).filter((t) => t != null).sort().pop() ?? null,
     alerts,
@@ -90,17 +89,11 @@ export function createRailwayUsage({ env = process.env, fetchImpl = globalThis.f
       period: p, periods: Object.keys(RAILWAY_PERIODS), retention: "Históricos según la retención de Railway; el período mostrado puede tener menos datos.",
       fetchedAt: new Date(t).toISOString(), project: { id: RAILWAY_TARGET.projectId, environmentId: RAILWAY_TARGET.environmentId },
       cost: { exact: false, notice: RAILWAY_COST_NOTICE, estimate: null,
-        detail: "Railway no expone por API el gasto ni el crédito atribuible a cada servicio; la facturación es global de la cuenta/workspace y no se atribuye a Mini Granja." },
+        detail: "El desglose monetario por servicio se consulta en Railway Usage mediante la CLI o el panel del workspace. No se incorpora una credencial de workspace al servidor de Mini Granja; este panel no estima importes ni atribuye el crédito mensual." },
       thresholds: RAILWAY_THRESHOLDS, cached: false,
     };
     const auth = railwayAuthHeaders(env);
     if (!auth) return { ...base, available: false, reason: "No informado: el servidor no tiene un token de Railway de solo lectura configurado", services: RAILWAY_TARGET.services.map((s) => buildServiceReport(s, [], null)) };
-    let volumes = [], volErr = false;
-    try {
-      const d = await gql(fetchImpl, auth, VOLUMES_QUERY, { projectId: RAILWAY_TARGET.projectId });
-      for (const e of d?.project?.volumes?.edges || []) for (const i of e.node?.volumeInstances?.edges || [])
-        if (i.node?.environmentId === RAILWAY_TARGET.environmentId) volumes.push({ id: e.node.id, serviceId: i.node.serviceId, sizeMB: num(i.node.sizeMB) });
-    } catch { volErr = true; }
     const errors = [];
     const services = await Promise.all(RAILWAY_TARGET.services.map(async (svc) => {
       let metrics = [];
@@ -109,9 +102,9 @@ export function createRailwayUsage({ env = process.env, fetchImpl = globalThis.f
           startDate: new Date(t - cfg.ms).toISOString(), measurements: MEASUREMENTS, sampleRateSeconds: cfg.sample, averagingWindowSeconds: cfg.window });
         metrics = d?.metrics || [];
       } catch (e) { errors.push(`${svc.label}: ${e.message}`); }
-      return buildServiceReport(svc, metrics, volumes.find((v) => v.serviceId === svc.serviceId) || null);
+      return buildServiceReport(svc, metrics, null);
     }));
-    const data = { ...base, available: errors.length < services.length, reason: errors.length ? errors.join("; ") : volErr ? "No se pudo leer la capacidad de volumen" : null, services };
+    const data = { ...base, available: errors.length < services.length, reason: errors.length ? errors.join("; ") : null, services };
     if (data.available) cache.set(p, { at: t, data });
     return data;
   };
