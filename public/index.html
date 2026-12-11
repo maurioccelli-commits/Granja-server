@@ -1006,10 +1006,6 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
     <p class="note" id="qEnds" style="margin-top:2px"></p>
     <div id="qList"></div>
     <div class="qcard" id="qBonus"></div>
-    <div class="qcard" id="codeBox"><b>🎟️ Canjear código</b><input id="codeIn" maxlength="24" autocapitalize="characters" autocomplete="off" placeholder="Escribí tu código" style="display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:12px;height:auto;border-radius:12px;border:2px solid #d9c9a0;background:#fff;color:#222;font:inherit;text-transform:uppercase"><button class="btn" id="codeBtn" style="width:100%">Canjear</button><p class="note" style="margin:6px 0 0">Los códigos se publican en nuestro canal de Telegram.</p></div>
-    <div id="refBox" hidden></div>
-    <h2 style="margin-top:16px">🤝 Cooperativa</h2>
-    <div id="coopBox"></div>
     <h2 style="margin-top:16px">🏅 Logros</h2>
     <div id="achList"></div>
     <p class="note">Las misiones y el premio de la racha se renuevan todos los días a medianoche (hora de Argentina). El calendario se reinicia cada mes y el día que no entrás se pierde.</p>
@@ -1024,6 +1020,18 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
 <div class="brand-credit" aria-label="Desarrollado por Rikc &amp; Associates"><svg class="brand-inline-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Rikc &amp; Associates RA"><circle cx="80" cy="80" r="72" fill="#07172c" stroke="#164b83" stroke-width="3"/><path d="M22 95C42 18 124 17 144 68M12 104C55 145 124 125 148 57" fill="none" stroke="#087bff" stroke-width="6" stroke-linecap="round"/><path d="M35 48V112M35 49H78Q101 49 101 72Q101 94 78 94H35M77 94L108 119M88 119L116 42L145 119M98 91H134" fill="none" stroke="#AEBDCE" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="143" cy="57" r="6" fill="#69DCFF"/></svg><div><b>Desarrollado por Rikc &amp; Associates</b><small>DEVELOP • INNOVATE • PLAY</small></div></div>
 </main>
 
+<!-- ============ PANTALLA: SOCIALES ============ -->
+<main id="viewSocial" hidden>
+  <div class="box" style="margin-top:8px;padding:14px">
+    <h2 style="margin:0 0 6px">🌐 Sociales</h2>
+    <p class="note" style="margin:0">Invitá amigos, colaborá en una cooperativa y canjeá códigos promocionales.</p>
+  </div>
+  <div id="refBox" hidden></div>
+  <h2 style="margin-top:16px">🤝 Cooperativa</h2>
+  <div id="coopBox"></div>
+  <div class="qcard" id="codeBox" style="margin-top:12px"><b>🎟️ Canjear código</b><input id="codeIn" maxlength="24" autocapitalize="characters" autocomplete="off" placeholder="Escribí tu código" style="display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:12px;height:auto;border-radius:12px;border:2px solid #d9c9a0;background:#fff;color:#222;font:inherit;text-transform:uppercase"><button class="btn" id="codeBtn" style="width:100%">Canjear</button><p class="note" style="margin:6px 0 0">Los códigos se publican en nuestro canal de Telegram.</p></div>
+</main>
+
 <div id="toast"></div>
 
 <nav class="tabs">
@@ -1036,9 +1044,10 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
   <button class="tab" id="tStake"><b>🔒</b>Staking</button>
   <button class="tab" id="tQuest"><b>🎯</b>Misiones</button>
   <button class="tab" id="tMarket"><b>🤝</b>Mercado</button>
-  <button class="tab" id="tActivity"><b>📖</b>Mi Granja</button>
   <button class="tab" id="tMgr"><b>🪙</b>MGR</button>
   <button class="tab" id="tFarmer"><b>🧑‍🌾</b>Premium</button>
+  <button class="tab" id="tActivity"><b>📖</b>Mi Granja</button>
+  <button class="tab" id="tSocial"><b>🌐</b>Sociales</button>
 </nav>
 
 <script>
@@ -2290,10 +2299,11 @@ const AYUDA = [
   ["📅", "Racha y calendario mensual", "Entrá cada día para mantener la racha y reclamar los premios del calendario.", "quest", "#rcBox", null, () => { qTab = "q"; }],
   ["🗓️", "Metas semanales, quincenales y mensuales", "Avanzá en objetivos de mayor duración y cobrá las recompensas por escalones.", "quest", "#pMain", null, () => { qTab = "w"; }],
   ["🏅", "Logros", "Revisá tus hitos y las insignias o premios que hayas conseguido.", "quest", "#achList", null, () => { qTab = "q"; }],
-  ["🎟️", "Canjear códigos", "Ingresá los códigos publicados en el canal oficial de Telegram.", "quest", "#codeBox", null, () => { qTab = "q"; }],
-  ["🤝", "Cooperativa", "Creá una cooperativa o unite a otra para colaborar y alcanzar premios grupales.", "quest", "#coopBox", null, () => { qTab = "q"; }],
-  ["👥", "Invitar amigos", "Compartí tu enlace personal. Las recompensas se acreditan cuando los invitados cumplen los requisitos del programa.", "quest", "#refBox", null, () => { qTab = "q"; }],
   ["🏆", "Ranking semanal y mensual", "Compará tu posición y consultá los premios de cada período.", "quest", "#rMain", null, () => { qTab = "r"; }],
+  ["🌐 SOCIALES"],
+  ["🎟️", "Canjear códigos", "Ingresá los códigos publicados en el canal oficial de Telegram.", "social", "#codeBox"],
+  ["🤝", "Cooperativa", "Creá una cooperativa o unite a otra para colaborar y alcanzar premios grupales.", "social", "#coopBox"],
+  ["👥", "Invitar amigos", "Compartí tu enlace personal. Las recompensas se acreditan cuando los invitados cumplen los requisitos del programa.", "social", "#refBox"],
   ["🤝 MERCADO ENTRE JUGADORES"],
   ["📦", "Publicar una oferta", "Reservá cosechas, semillas o productos animales y elegí qué recurso querés recibir a cambio.", "market", "#mkPublish"],
   ["🌍", "Buscar y comprar ofertas", "Explorá las ofertas de otros jugadores, filtrá por producto o forma de pago y compará precios y reputación.", "market", "#mkBoard"],
@@ -2762,7 +2772,7 @@ $("mkPublish").onclick=()=>{
   marketAction("mercado/publicar",{itemType,itemId,qty,payType,payId,unitPrice},"Oferta publicada; el inventario quedó reservado.");
 };
 /* ---- pestañas ---- */
-const VIEWS = { farm: ["viewFarm", "tFarm"], community: ["viewCommunity", "tCommunity"], weather: ["viewWeather", "tWeather"], level: ["viewLevel", "tLevel"], mgr: ["viewMgr", "tMgr"], farmer: ["viewFarmer", "tFarmer"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], market: ["viewMarket", "tMarket"], activity: ["viewActivity", "tActivity"] };
+const VIEWS = { farm: ["viewFarm", "tFarm"], community: ["viewCommunity", "tCommunity"], weather: ["viewWeather", "tWeather"], level: ["viewLevel", "tLevel"], mgr: ["viewMgr", "tMgr"], farmer: ["viewFarmer", "tFarmer"], shop: ["viewShop", "tShop"], ani: ["viewAni", "tAni"], stake: ["viewStake", "tStake"], quest: ["viewQuest", "tQuest"], market: ["viewMarket", "tMarket"], activity: ["viewActivity", "tActivity"], social: ["viewSocial", "tSocial"] };
 function show(v) {
   view = v;
   for (const [k, [m, t]] of Object.entries(VIEWS)) { $(m).hidden = k !== v; $(t).classList.toggle("on", k === v); }
@@ -2808,6 +2818,7 @@ $("tStake").onclick = () => show("stake");
 $("tQuest").onclick = () => show("quest");
 $("tMarket").onclick = () => show("market");
 $("tActivity").onclick = () => show("activity");
+$("tSocial").onclick = () => show("social");
 
 let activityCursor = null, activityDate = null, activityItems = [];
 const ACTIVITY_ICONS = { siembra:"🌱", cosecha:"🌾", parcela:"🟫", video:"📺", staking:"🔒", mision:"🎯", evento:"🎉", codigo:"🎟️", racha:"🔥", ranking:"🏆", riego:"💧", granjero:"🧑‍🌾", compra:"🛒", animal:"🐔", venta:"💰", pedido:"📋", referido:"🤝", tutorial:"📖", logro:"🏅", cooperativa:"👥", mercado:"🧺", granja:"🌿", cuidado:"💊" };
@@ -2887,11 +2898,11 @@ async function refrescar() { // actualización silenciosa (sin vibración ni avi
   try { setState(await api("estado", {})); } catch (e) {}
 }
 // Los canales oficiales se gestionan desde la pestaña Comunidad.
-// Enlace del canal de códigos (?startapp=c_CODIGO): abre directo en Misiones, en la caja de canje, con el código ya escrito
+// Enlace del canal de códigos (?startapp=c_CODIGO): abre directamente Sociales, en la caja de canje, con el código ya escrito
 refrescar().then(() => {
   const sp = String(tgw?.initDataUnsafe?.start_param || "");
   if (!/^c(_[A-Za-z0-9_-]{3,24})?$/.test(sp)) return;
-  show("quest");
+  show("social");
   if (sp.length > 2) $("codeIn").value = sp.slice(2).toUpperCase();
   setTimeout(() => { $("codeBox").scrollIntoView({ block: "center" }); $("codeIn").classList.add("pulse"); }, 300);
 });
