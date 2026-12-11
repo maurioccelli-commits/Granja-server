@@ -86,9 +86,11 @@ async function mgr(){
  <h2>5. Tesorería y liquidez</h2>
  <div class="card"><div id="mgr-treasury"></div><div class="row"><button class="g" id="mgr-treasury-refresh">↻ Actualizar saldos actuales</button><button class="s" id="mgr-liquidity-verify">Verificar transferencia de liquidez</button></div><p id="mgr-liquidity-msg" class="mut">La verificación de la transferencia está pendiente.</p><p id="mgr-liquidity-report" class="mut"></p><div class="card"><p class="mut">Datos de STON.fi Mainnet. Solo consulta: no firma, compra, vende, deposita ni retira liquidez.</p><div class="row"><button class="s" id="mgr-pool-refresh">↻ Actualizar pool y actividad</button></div><div id="mgr-pool-status" class="mut">Consultando STON.fi…</div></div></div>
  <h2>6. Contabilidad y movimientos</h2>
- <div class="card"><div id="mgr-accounting"></div></div>`;
+ <div class="card"><div id="mgr-accounting"></div></div>
+ <h3>Historial de asientos MGR (consulta de solo lectura)</h3>
+ <div class="card"><label for="mgr-ledger-kind">Tipo</label><select id="mgr-ledger-kind"><option value="">Todos</option><option value="convert">Conversiones</option><option value="withdraw">Retiros</option><option value="refund">Devoluciones</option></select><div id="mgr-ledger-list"></div><p class="mut">Solo consulta: no se modifica ningún asiento ni saldo.</p></div>`;
  $("mgr-dashboard-refresh").onclick=cargarDashboardMgr;
- $("mgr-player-search").oninput=()=>{clearTimeout(mgrPlayersTimer);mgrPlayersTimer=setTimeout(renderMgrPlayers,300)};$("mgr-wallets-status").onchange=cargarWalletsMgr;cargarWalletsMgr();
+ $("mgr-player-search").oninput=()=>{clearTimeout(mgrPlayersTimer);mgrPlayersTimer=setTimeout(renderMgrPlayers,300)};$("mgr-wallets-status").onchange=cargarWalletsMgr;cargarWalletsMgr();$("mgr-ledger-kind").onchange=cargarLedgerMgr;cargarLedgerMgr();
  $("mgr-distribution-audit").onclick=auditarDistribucionMgr;
  $("mgr-treasury-refresh").onclick=auditarDistribucionMgr;
  $("mgr-liquidity-verify").onclick=verificarLiquidezMgr;
@@ -213,6 +215,15 @@ async function cargarWalletsMgr(){
   const c=r.counts||{};$("mgr-wallets-count").textContent=Object.keys(c).length?Object.entries(c).map(([k2,v])=>k2+": "+v).join(" · "):"Sin wallets registradas.";
   host.innerHTML=(r.items.map(w=>`<div class="li"><span><b>${esc(w.name)} · #${n(w.playerId)}</b> <span class="mut">· ${esc(w.status)} · ${esc(w.network)}</span><br><code>${esc(w.address)}</code></span><span class="mut">${fecha(w.updated)}</span></div>`).join("")||'<p class="mut">No hay wallets con ese estado.</p>')+srvNav("mgr-wallets",r,cargarWalletsMgr);
  }catch(e){host.innerHTML='<p class="bad">No se pudieron consultar las wallets: '+esc(e.message)+'</p>'}
+}
+// Historial de asientos MGR: consulta de solo lectura paginada a 25.
+async function cargarLedgerMgr(){
+ const host=$("mgr-ledger-list"),sel=$("mgr-ledger-kind");if(!host||!sel)return;
+ const kind=sel.value;
+ try{const st=srvState("mgr-ledger",kind);const r=await api("mgr/ledger?"+srvQS("mgr-ledger",kind,kind?"&kind="+encodeURIComponent(kind):""));
+  const back=srvLast("mgr-ledger",r);if(back){st.page=back;return cargarLedgerMgr()}
+  host.innerHTML=(r.items.map(x=>`<div class="li"><span><b>${esc(x.name)} · #${n(x.playerId)}</b> <span class="mut">· ${esc(x.kind)} · ${esc(x.delta)} MGR · ${n(x.seedsDelta)} semillas</span><br><span class="mut">${esc(x.detail||x.reference)}</span></span><span class="mut">${fecha(x.created)}</span></div>`).join("")||'<p class="mut">No hay asientos.</p>')+srvNav("mgr-ledger",r,cargarLedgerMgr);
+ }catch(e){host.innerHTML='<p class="bad">No se pudo consultar el historial: '+esc(e.message)+'</p>'}
 }
 const k=(t,v)=>`<div class="k"><small>${t}</small><b>${v}</b></div>`;
 async function actualizarResumenSalud(){

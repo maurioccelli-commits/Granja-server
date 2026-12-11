@@ -3952,6 +3952,22 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           if (nanoReady) st.setReadBigInts(true);
           return json(res, 200, { readOnly: true, items: st.all(...args, po.limit, po.offset).map((p) => mgrPlayerRow(p, nanoReady)), ...adminPageMeta(total, po) });
         }
+        // Historial de asientos MGR (ledger): SOLO LECTURA, paginado a 25. Filtro opcional por tipo.
+        if (req.method === "GET" && url.pathname === "/admin/mgr/ledger") {
+          const po = adminPageOpts(url.searchParams) || { limit: ADMIN_PAGE_MAX, offset: 0 };
+          const nanoReady = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
+          const kind = String(url.searchParams.get("kind") || "").slice(0, 40);
+          const where = kind ? "WHERE l.kind=?" : "", args = kind ? [kind] : [];
+          const total = db.prepare(`SELECT COUNT(*) n FROM mgr_ledger l ${where}`).get(...args).n;
+          const st = db.prepare(`SELECT l.id,l.player_id,p.name,l.kind,l.detail,l.seeds_delta,l.${nanoReady ? "mgr_delta_nano" : "mgr_delta"} AS delta,l.reference,l.tx_hash,l.created FROM mgr_ledger l LEFT JOIN players p ON p.id=l.player_id ${where} ORDER BY l.created DESC, l.id DESC LIMIT ? OFFSET ?`);
+          if (nanoReady) st.setReadBigInts(true);
+          const items = st.all(...args, po.limit, po.offset).map((l) => ({
+            id: Number(l.id), playerId: Number(l.player_id), name: l.name || "(sin nombre)", kind: l.kind, detail: l.detail || "",
+            seedsDelta: Number(l.seeds_delta || 0), delta: nanoReady ? formatMgrUnits(l.delta) : Number(l.delta || 0).toFixed(9),
+            reference: l.reference || "", txHash: l.tx_hash || null, created: Number(l.created),
+          }));
+          return json(res, 200, { readOnly: true, items, ...adminPageMeta(total, po) });
+        }
         // Wallets vinculadas (aprobadas, pendientes, etc.). Solo lectura: no aprueba, rechaza ni modifica nada.
         if (req.method === "GET" && url.pathname === "/admin/mgr/wallets") {
           const po = adminPageOpts(url.searchParams) || { limit: ADMIN_PAGE_MAX, offset: 0 };
