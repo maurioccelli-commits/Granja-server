@@ -3136,9 +3136,10 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
                 key: period.key, label: period.label, available: true,
                 volumeMGR: Number.isFinite(volumeMGR) ? volumeMGR : null,
                 volumeGram: Number.isFinite(volumeGram) ? volumeGram : null,
-                // La respuesta documentada de /v1/stats/pool no ofrece wallets únicas por pool.
-                // No reutilizar contadores agregados de alcance desconocido.
-                uniqueWallets: null, uniqueWalletsAvailable: false,
+                // La consulta incluye pool_address exacto; unique_wallets_count corresponde a este pool.
+                // Si STON.fi no devuelve el campo, mantenerlo como no informado (nunca convertirlo en cero).
+                uniqueWallets: response.unique_wallets_count == null ? null : Number(response.unique_wallets_count),
+                uniqueWalletsAvailable: response.unique_wallets_count != null && Number.isFinite(Number(response.unique_wallets_count)),
                 apy: stat.apy == null ? null : Number(stat.apy),
               };
             });

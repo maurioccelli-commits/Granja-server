@@ -699,7 +699,7 @@ async function cargarActividadPoolMGR(){
   const periods=(r.periods||[]).map(p=>'<div class="card"><b>'+esc(p.label)+'</b><div class="grid">'+
    k("Volumen MGR",p.available?qty(p.volumeMGR,3)+" MGR":"Sin dato")+
    k("Volumen GRAM",p.available?qty(p.volumeGram,6)+" GRAM":"Sin dato")+
-   k("Wallets únicas","No informado")+
+   k("Wallets únicas",p.uniqueWalletsAvailable?n(p.uniqueWallets,0):"No informado")+
    k("APY informado",p.apy==null?"Sin dato":pct(p.apy))+'</div></div>').join("");
   const l=r.liquidity||{};
   const external=l.outsideOurWalletSharePercent;
@@ -715,7 +715,7 @@ async function cargarActividadPoolMGR(){
    k("Wallets proveedoras externas","No informado")+'</div>'+
    '<h3>Actividad por período</h3>'+periods+
    '<div class="card"><b>💧 ¿Hay otros proveedores de liquidez?</b><p>'+esc(liquidityMessage)+'</p><p class="mut">La cifra “LP fuera de nuestra wallet” es la parte de la emisión LP que no figura en nuestra wallet. No equivale a un recuento de personas.</p></div>'+
-   '<div class="card"><b>👥 ¿Cuántas wallets operaron?</b><p>STON.fi no entrega en esta respuesta un contador verificable de wallets únicas para este pool. Por eso se muestra “No informado” y no se reutilizan cifras de alcance desconocido.</p></div><div class="card"><b>🛒 ¿Cuántas compras y ventas hubo?</b><p>Este resumen muestra volumen total por token, pero no separa compras de ventas. Para hacerlo hay que analizar las operaciones individuales y confirmar que cada una pertenece a este pool.</p></div>'+
+   '<div class="card"><b>👥 ¿Cuántas wallets operaron?</b><p>La consulta de STON.fi está filtrada por la dirección exacta de este pool. Cuando la API devuelve el contador unique_wallets_count, se muestra aquí; si no lo devuelve, aparece “No informado”.</p></div><div class="card"><b>🛒 ¿Cuántas compras y ventas hubo?</b><p>Este resumen muestra volumen total por token, pero no separa compras de ventas. Para hacerlo hay que analizar las operaciones individuales y confirmar que cada una pertenece a este pool.</p></div>'+
    '<p class="mut">Los volúmenes MGR y GRAM son acumulados de cada período y no deben sumarse entre sí. Esta consulta no modifica saldos, registros contables ni operaciones del token.</p>';
  }catch(e){
   host.innerHTML='<p class="bad">No se pudo actualizar la actividad: '+esc(e.message)+'</p><p class="mut">El panel seguirá intentando consultar automáticamente. No se modificó ningún dato.</p>';
