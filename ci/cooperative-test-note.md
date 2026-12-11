@@ -1,0 +1,1 @@
+Temporary CI-only branch to run the existing isolated test suite against test/railway-consumo-testnet. This branch is not connected to Railway and is not intended for merge.
