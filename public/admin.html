@@ -74,7 +74,7 @@ async function mgr(){
  await cargarDashboardMgr();
 }
 async function cargarDashboardMgr(){
- const ids=["mgr-readonly","mgr-player-wallets","mgr-conversions","mgr-withdrawals","mgr-treasury","mgr-accounting","mgr-wallets-onchain","mgr-pool-status"];
+ const ids=["mgr-readonly","mgr-conversions","mgr-withdrawals","mgr-treasury","mgr-accounting","mgr-wallets-onchain","mgr-pool-status"];
  ids.forEach(id=>{if($(id))$(id).textContent="Actualizando…"});
  try{
   const [d,r]=await Promise.all([api("mgr/dashboard"),api("mgr/readonly-status")]);
@@ -115,7 +115,7 @@ async function auditarDistribucionMgr(){
   $("mgr-wallets-onchain").innerHTML=r.results.map(w=>{
    const pct=(Number(w.balanceMGR||0)/1_000_000_000*100);
    const exp=expected.find(x=>x.id===w.id);
-   return `<div class="card"><b>${esc(w.label)}</b><div class="grid">${k("Saldo actual",n(w.balanceMGR,9)+" MGR")}${k("% del supply",pct.toFixed(4)+"%")}${k("Asignación prevista",n(w.expectedMGR,9)+" MGR")}${k("Estado",esc(w.status))}</div><p class="mut">${w.ownerMatches&&w.masterMatches?"Owner y Master verificados":"ATENCIÓN: identidad no coincide"} · ${w.balanceMatchesAllocation?"Saldo coincide con la asignación":"Saldo diferente de la asignación"}</p><p class="mut"><code>${esc(w.owner)}</code></p></div>`;
+   return `<div class="card"><b>${esc(w.label)}</b><div class="grid">${k("Saldo actual",n(w.balanceMGR,9)+" MGR")}${k("% del supply",pct.toFixed(4)+"%")}${k("Asignación prevista",n(w.expectedMGR,9)+" MGR")}${k("Estado",esc(w.status))}</div><p class="mut">${w.ownerMatches&&w.masterMatches?"Identidad verificada":"Revisar identidad"} · ${w.balanceMatchesAllocation?"Saldo coincide con la asignación":"Saldo diferente de la asignación"}</p></div>`;
   }).join("")+`<p class="mut">Total observado: ${n(r.observedTotalMGR,9)} MGR de ${n(r.expectedTotalMGR,9)} MGR esperados.</p>`;
   $("mgr-treasury").innerHTML=renderTreasuryMgr(r.results);
  }catch(e){msg.textContent="No se pudo consultar la distribución: "+e.message}
