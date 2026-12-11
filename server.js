@@ -1792,11 +1792,19 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         const used = Number(db.prepare("SELECT COUNT(*) n FROM coop_help_log WHERE helper_id=? AND created>=?").get(id, dayStart).n || 0);
         const result = {
           ownerId, name: (owner.name || "Granjero").slice(0, 24), coop: hc.name,
-          plots: owner.plots.map((s, i) => ({
-            index: i, crop: s && CROPS[s.c] ? CROPS[s.c].name : null, planted: !!s,
-            sick: !!(s && s.en), dead: !!(s && s.dead),
-            dry: !!(s && creciendo(s) && !s.en && aguaHasta(owner, i) <= now())
-          })),
+          plots: owner.plots.map((s, i) => {
+            const crop = s && CROPS[s.c] ? CROPS[s.c] : null;
+            const totalMs = s ? (s.tot || (crop ? crop.hours * HOUR : 0)) : 0;
+            return {
+              index: i, crop: crop ? crop.name : null, cropId: crop ? crop.id : null, planted: !!s,
+              sick: !!(s && s.en), dead: !!(s && s.dead),
+              dry: !!(s && creciendo(s) && !s.en && aguaHasta(owner, i) <= now()),
+              ready: !!(s && !s.dead && !s.en && !creciendo(s)),
+              remainingMs: s ? Math.max(0, Number(s.rem) || 0) : 0,
+              totalMs, double: !!(s && s.x)
+            };
+          }),
+          decor: { placed: (owner.extra.dp || []).filter(x => x && Number.isInteger(x.slot) && typeof x.id === "string").map(x => ({ slot: x.slot, id: x.id })) },
           resources: { waters: Math.max(0, Math.floor(helper.extra.ag || 0)), remedies: Math.max(0, Math.floor(helper.extra.rm || 0)) },
           helpUsed: used, helpRemaining: Math.max(0, COOP.helpDailyLimit - used), helpDailyLimit: COOP.helpDailyLimit
         };
