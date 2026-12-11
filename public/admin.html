@@ -44,8 +44,25 @@ function go(p){document.querySelectorAll(".tabs [data-p]").forEach((b)=>b.classL
  for(const s of["stats","players","mgr","ev","cod","log"])$("p-"+s).hidden=s!==p;({stats,players,mgr,ev:eventos,cod:codigos,log})[p]()}
 function plegarSeccion(root,titulo,resumen){const h=[...root.querySelectorAll("h2")].find(x=>x.textContent.trim()===titulo);if(!h||h.parentElement.tagName==="DETAILS")return;const d=document.createElement("details");d.className="advanced";const s=document.createElement("summary");s.textContent=resumen;h.parentNode.insertBefore(d,h);d.appendChild(s);let node=h;while(node){const next=node.nextSibling;if(node!==h&&node.nodeType===1&&node.tagName==="H2")break;d.appendChild(node);node=next}}
 const k=(t,v)=>`<div class="k"><small>${t}</small><b>${v}</b></div>`;
+async function actualizarResumenSalud(){
+ const set=(id,estado,detalle,clase="ok")=>{const el=$(id);if(!el)return;el.innerHTML='<b class="'+clase+'">'+esc(estado)+'</b><br><span class="mut">'+esc(detalle)+'</span>';};
+ for(const id of ["health-server","health-db","health-backup","health-r2"])set(id,"Consultando…","Esperá un momento","mut");
+ const [app,backups,r2]=await Promise.allSettled([api("stats"),api("db/backups"),api("db/backups/r2-health")]);
+ if(app.status==="fulfilled"){set("health-server","Operativo","La consola respondió correctamente.");set("health-db","Consulta correcta","La base de datos respondió a la consulta administrativa.");}
+ else{set("health-server","No disponible",app.reason?.message||"No se pudo consultar el servidor","bad");set("health-db","Sin verificar","No se pudo completar la consulta a la base de datos","bad");}
+ if(backups.status==="fulfilled"){const count=Array.isArray(backups.value.backups)?backups.value.backups.length:0;set("health-backup",count+" copias locales",count?"Historial de copias accesible.":"No hay copias listadas.",count?"ok":"mut");}
+ else set("health-backup","No disponible",backups.reason?.message||"No se pudo consultar el historial","bad");
+ if(r2.status==="fulfilled"){const h=r2.value||{},sync=h.sync||{};if(!h.configured)set("health-r2","No configurado","Las copias se conservan localmente.","mut");else if(sync.status==="success")set("health-r2","Sincronización correcta",sync.completedAt?"Última sincronización: "+fecha(Date.parse(sync.completedAt)):"Última sincronización correcta.");else if(sync.status==="failed")set("health-r2","Revisar sincronización",sync.error||"La última sincronización falló.","bad");else set("health-r2","Configurado","Todavía no hay un resultado reciente de sincronización.","mut");}
+ else set("health-r2","No disponible",r2.reason?.message||"No se pudo consultar R2","bad");
+}
 async function stats(){const s=await api("stats"),j=s.jugadores,e=s.economia;
- $("p-stats").innerHTML=`<h2>Jugadores</h2><div class="grid">${k("Total",n(j.total))}${k("Activos 24 h",n(j.activos24h))}${k("Activos 7 días",n(j.activos7d))}${k("Nuevos 24 h",n(j.nuevos24h))}${k("Suspendidos",n(j.suspendidos))}</div>
+ $("p-stats").innerHTML=`<h2>Estado general</h2><div class="grid">
+ <div class="k"><small>Servidor</small><div id="health-server"><b>Consultando…</b></div></div>
+ <div class="k"><small>Base de datos</small><div id="health-db"><b>Consultando…</b></div></div>
+ <div class="k"><small>Copias locales</small><div id="health-backup"><b>Consultando…</b></div></div>
+ <div class="k"><small>Cloudflare R2</small><div id="health-r2"><b>Consultando…</b></div></div>
+ </div><div class="row"><button class="s" onclick="actualizarResumenSalud()">↻ Actualizar estado</button></div>
+ <h2>Jugadores</h2>`;<div class="grid">${k("Total",n(j.total))}${k("Activos 24 h",n(j.activos24h))}${k("Activos 7 días",n(j.activos7d))}${k("Nuevos 24 h",n(j.nuevos24h))}${k("Suspendidos",n(j.suspendidos))}</div>
  <h2>⭐ Stars</h2><div class="grid">${k("Total recibido",n(s.stars.total)+" ⭐")}${k("Últimas 24 h",n(s.stars.total24h)+" ⭐")}${k("Últimos 7 días",n(s.stars.total7d)+" ⭐")}${k("Pagos",n(s.stars.pagos))}</div>
  <h2>Economía</h2><div class="grid">${k("🌾 en circulación",n(e.cosecha))}${k("🌱 semillas",n(e.semillas))}${k("🔒 stakeado (en 🌾)",n(e.stakeadoEnCosecha))}${k("🐔 animales",n(e.animales))}</div>
  <h2>Videos</h2><div class="grid">${k("Vistos 24 h",n(s.videos.h24))}${k("Total",n(s.videos.total))}</div><p class="mut">${s.videos.configurado?"Adsgram configurado":"Adsgram sin configurar (falta ADSGRAM_BLOCK_ID)"}</p>
@@ -57,6 +74,7 @@ async function stats(){const s=await api("stats"),j=s.jugadores,e=s.economia;
  plegarSeccion($("p-stats"),"💾 Copia de seguridad y restauración","Herramientas avanzadas · copia y restauración");
  plegarSeccion($("p-stats"),"🗄️ Backups automáticos e incrementales","Herramientas avanzadas · copias automáticas y Cloudflare R2");
  cargarBackups();
+ actualizarResumenSalud();
  const al=await api("alertas");$("alerts").innerHTML=al.length?al.map((x)=>`<div class="card"><b>${esc(x.kind)}</b> · ${esc(x.name||"Jugador")} <span class="mut">(ID ${x.player_id})</span><br>${esc(x.detail)}<br><span class="mut">${new Date(x.ts).toLocaleString("es-AR")}</span></div>`).join(""):'<p class="mut">Sin alertas. Acá aparecen jugadores con demasiados videos, intentos fallidos de códigos o que chocan con el límite diario.</p>'}
 async function compararBases(){
  const msg=$("backup-msg"),el=$("db-compare");
