@@ -3127,7 +3127,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
               // Nunca usar stats[0] como fallback: podría pertenecer a otro pool.
               // Sin coincidencia exacta, el período queda no disponible y no se muestra
               // el contador agregado como si correspondiera a MGR/GRAM.
-              if (!stat) return { key: period.key, label: period.label, available: false, volumeMGR: null, volumeGram: null, uniqueWallets: null, apy: null };
+              if (!stat) return { key: period.key, label: period.label, available: false, volumeMGR: null, volumeGram: null, uniqueWallets: null, uniqueWalletsAvailable: false, apy: null };
               const baseSymbol = String(stat.base_symbol || "").toUpperCase();
               const quoteSymbol = String(stat.quote_symbol || "").toUpperCase();
               const volumeMGR = baseSymbol === "MGR" ? Number(stat.base_volume || 0) : quoteSymbol === "MGR" ? Number(stat.quote_volume || 0) : null;
@@ -3136,7 +3136,9 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
                 key: period.key, label: period.label, available: true,
                 volumeMGR: Number.isFinite(volumeMGR) ? volumeMGR : null,
                 volumeGram: Number.isFinite(volumeGram) ? volumeGram : null,
-                uniqueWallets: Number(response.unique_wallets_count || 0),
+                // La respuesta documentada de /v1/stats/pool no ofrece wallets únicas por pool.
+                // No reutilizar contadores agregados de alcance desconocido.
+                uniqueWallets: null, uniqueWalletsAvailable: false,
                 apy: stat.apy == null ? null : Number(stat.apy),
               };
             });
