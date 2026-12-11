@@ -18,6 +18,7 @@ import { auditMgrDatabase } from "./mgr-audit.js";
 import { createIncrementalBackup, listIncrementalBackups, materializeIncrementalBackup, verifyIncrementalBackup } from "./mgr-backups.js";
 import { r2Configuration, syncAllIncrementalBackupsToR2, applyRemoteIncrementalBackupRetention, hydrateIncrementalBackupFromR2, cacheRemoteIncrementalBackupManifests, planRemoteIncrementalBackupRetention, listRemoteIncrementalBackupIds } from "./mgr-backups-r2.js";
 import { runR2RecoveryCheck, getR2RecoveryStatus, recordR2SyncStatus, getR2SyncStatus, getR2HealthHistory, configureR2HealthStore } from "./mgr-backup-recovery.js";
+import { createRailwayUsage } from "./railway-usage.js";
 import { rehearseMgrMigration } from "./scripts/mgr-migration-dryrun.mjs";
 import {
   requireMgrNanoSchema, calculateMgrConversionNano, adjustPlayerMgrNano,
@@ -31,6 +32,7 @@ import { verifyMgrTonFeeDepositOnTestnet } from "./mgr-ton-fee-deposit-verifier.
 import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEligibleSeedProvenance, assertSeedProvenance } from "./seed-provenance.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const railwayUsage = createRailwayUsage();
 
 // ---- Configuración (lee .env si existe) ----
 if (fs.existsSync(path.join(__dirname, ".env"))) {
@@ -3730,6 +3732,10 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             console.error("MGR deploy request:", e.message);
             return json(res, 503, { error: "La solicitud de despliegue Testnet no está disponible o no superó la validación" });
           }
+        }
+        if (req.method === "GET" && url.pathname === "/admin/railway-consumo") {
+          try { return json(res, 200, await railwayUsage(url.searchParams.get("period") || "1h", { force: url.searchParams.get("force") === "1" })); }
+          catch (error) { console.error("Consumo Railway:", error.message); return json(res, 502, { error: "No se pudo consultar el consumo de Railway" }); }
         }
         if (req.method === "GET" && url.pathname === "/admin/stats") return json(res, 200, game.adminStats());
         if (req.method === "GET" && url.pathname === "/admin/jugadores") return json(res, 200, game.adminJugadores(url.searchParams.get("q") || ""));
