@@ -1,0 +1,91 @@
+const DEFAULT_POOL_ADDRESS = "EQCH-F-kqpy59cDG_3fwc8VQOhHXWLTRSmbVqYYm70wqOM0S";
+
+const friendlyAddress = value => /^(?:EQ|UQ)[A-Za-z0-9_-]{40,60}$/.test(String(value || "").trim());
+const assetData = response => response?.asset || response || {};
+const isGram = symbol => String(symbol || "").toUpperCase() === "GRAM";
+const units = (raw, decimals) => {
+  const value = Number(raw || 0) / (10 ** decimals);
+  if (!Number.isFinite(value) || value < 0) throw new Error("STON.fi devolvió reservas inválidas.");
+  return value;
+};
+
+export function calculateMGRExchangeQuote({ direction, amount, pool }) {
+  const input = Number(amount);
+  if (!Number.isFinite(input) || input <= 0) throw new Error("Ingresá una cantidad válida.");
+  if (!pool || !(pool.reserveMGR > 0) || !(pool.reserveGRAM > 0)) throw new Error("El pool no tiene reservas disponibles.");
+  const buy = direction === "buy";
+  const reserveIn = buy ? pool.reserveGRAM : pool.reserveMGR;
+  const reserveOut = buy ? pool.reserveMGR : pool.reserveGRAM;
+  const feePercent = Number(pool.totalFeePercent || 0);
+  if (!(feePercent >= 0 && feePercent < 100)) throw new Error("La comisión informada por STON.fi no es válida.");
+  const afterFee = input * (1 - feePercent / 100);
+  const output = reserveOut * afterFee / (reserveIn + afterFee);
+  const spot = reserveOut / reserveIn;
+  const effective = output / input;
+  const impactPercent = Math.max(0, (1 - effective / spot) * 100);
+  return {
+    input,
+    output,
+    feeInput: input - afterFee,
+    feePercent,
+    impactPercent,
+    minOutput: output * 0.99,
+    outputSymbol: buy ? "MGR" : "GRAM",
+    inputSymbol: buy ? "GRAM" : "MGR",
+  };
+}
+
+export async function getMGRExchangePool({ env = process.env, fetchImpl = fetch } = {}) {
+  const poolAddress = String(env.MGR_STON_POOL_ADDRESS || DEFAULT_POOL_ADDRESS).trim();
+  if (!friendlyAddress(poolAddress)) throw new Error("La dirección del pool STON.fi no tiene un formato válido.");
+  const get = async endpoint => {
+    const response = await fetchImpl("https://api.ston.fi" + endpoint, {
+      method: "GET",
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!response.ok) throw new Error("STON.fi respondió HTTP " + response.status);
+    return response.json();
+  };
+  const poolResponse = await get("/v1/pools/" + encodeURIComponent(poolAddress));
+  const pool = poolResponse?.pool || poolResponse;
+  if (!pool?.token0_address || !pool?.token1_address) throw new Error("STON.fi no devolvió los datos completos del pool.");
+  const [asset0Response, asset1Response] = await Promise.all([
+    get("/v1/assets/" + encodeURIComponent(pool.token0_address)),
+    get("/v1/assets/" + encodeURIComponent(pool.token1_address)),
+  ]);
+  const asset0 = assetData(asset0Response), asset1 = assetData(asset1Response);
+  const symbol0 = String(asset0.symbol || asset0.display_name || "").toUpperCase();
+  const symbol1 = String(asset1.symbol || asset1.display_name || "").toUpperCase();
+  if (!([symbol0, symbol1].includes("MGR") && (isGram(symbol0) || isGram(symbol1)))) {
+    throw new Error("El pool configurado no corresponde al par MGR/GRAM. Par detectado: " + [symbol0, symbol1].join(" / "));
+  }
+  const decimals0 = Math.max(0, Math.min(18, Number(asset0.decimals) || 0));
+  const decimals1 = Math.max(0, Math.min(18, Number(asset1.decimals) || 0));
+  const reserve0 = units(pool.reserve0, decimals0), reserve1 = units(pool.reserve1, decimals1);
+  const reserveMGR = symbol0 === "MGR" ? reserve0 : reserve1;
+  const reserveGRAM = isGram(symbol0) ? reserve0 : reserve1;
+  const lpFee = Number(pool.lp_fee), protocolFee = Number(pool.protocol_fee);
+  const lpFeePercent = Number.isFinite(lpFee) ? lpFee / 100 : 0;
+  const protocolFeePercent = Number.isFinite(protocolFee) ? protocolFee / 100 : 0;
+  const totalFeePercent = lpFeePercent + protocolFeePercent;
+  return {
+    ok: true,
+    readOnly: true,
+    transactionsEnabled: false,
+    network: "mainnet",
+    source: "STON.fi",
+    poolAddress,
+    pair: "MGR / GRAM",
+    updatedAt: Date.now(),
+    reserveMGR,
+    reserveGRAM,
+    priceMGRPerGRAM: reserveGRAM > 0 ? reserveMGR / reserveGRAM : null,
+    priceGRAMPerMGR: reserveMGR > 0 ? reserveGRAM / reserveMGR : null,
+    lpFeePercent,
+    protocolFeePercent,
+    totalFeePercent,
+    tvlUsd: pool.lp_total_supply_usd == null ? null : Number(pool.lp_total_supply_usd),
+    volume24hUsd: pool.volume_24h_usd == null ? null : Number(pool.volume_24h_usd),
+  };
+}
