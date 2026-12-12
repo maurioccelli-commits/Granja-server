@@ -1,3 +1,4 @@
+# CI aislado: usa PostgreSQL efímero en GitHub Actions; nunca Railway ni datos de jugadores.
 name: PostgreSQL isolated pilot
 
 on:
