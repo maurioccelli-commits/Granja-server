@@ -62,7 +62,7 @@ assert.equal(officialQuote.outputAmount, "1");
 assert.equal(officialQuote.minOutputAmount, "0.985");
 assert.equal(officialQuote.feePercent, 0.2);
 assert.equal(officialQuote.priceImpactPercent, 0.5);
-assert.equal(officialQuote.gasBudgetGRAM, "0.03");
+assert.equal(officialQuote.gasBudgetTON, "0.03");
 assert.equal(officialQuote.routerVersion, 2);
 await assert.rejects(() => simulateMGRExchangeQuote({ direction: "buy", amount: "1e2", fetchImpl: fakeFetch }), /cantidad inválida/i);
 console.log("MGR Exchange: simulación oficial STON.fi y precisión decimal OK.");
