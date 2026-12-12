@@ -118,6 +118,7 @@ on:
       - "src/db/postgres.js"
       - "src/jobs/worker-runner.js"
       - "src/jobs/postgres-job-store.js"
+      - "src/db/migrations/002-background-jobs-fencing.sql"
       - "src/db/postgres-idempotency-store.js"
       - "src/db/migrations/002-operation-idempotency.sql"
       - "src/db/migrations/001-background-jobs.sql"
