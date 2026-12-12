@@ -52,3 +52,25 @@ La huella comparó SQLite en memoria y PostgreSQL 16 efímero, con enteros mayor
 Se corrigieron dos fallos detectados durante la construcción de estas pruebas: la lectura de BigInt de SQLite debe configurarse en la sentencia antes de ejecutar `.all()`, y la normalización decimal no debe usar una expresión regular que acepte una cadena numérica redondeada o ambigua.
 
 **Alcance:** se validó una tabla de ensayo con datos sintéticos, no se copiaron todavía las 37 tablas de una copia real. El paso siguiente es el importador transaccional completo, con huella por tabla, conciliación de dominios económicos y sincronización de secuencias.
+
+
+## Ensayo de importación completa — 2026-12-12
+
+Se añadió `src/db/sqlite-postgres-migrator.js`. En un PostgreSQL 16 efímero, la prueba crea el esquema completo, copia datos sintéticos y verifica todas las tablas antes de confirmar la transacción.
+
+El importador:
+- Ordena las tablas según sus claves foráneas.
+- Crea un esquema destino nuevo; nunca sobrescribe uno existente.
+- Copia columnas explícitas por lotes y conserva BIGINT como texto decimal exacto al enviarlo a PostgreSQL.
+- Calcula huellas del origen mientras lee y del destino por páginas, sin necesitar ordenar todos los registros en memoria.
+- Compara cantidad y huella SHA-256 de cada tabla.
+- Sincroniza las secuencias identity después de copiar IDs históricos.
+- Revierte el esquema y todos los datos si cualquier valor no se puede representar sin pérdida o si una conciliación falla.
+
+La prueba cubre datos de jugadores, libro MGR nano, retiros, reservas y subpresupuestos, comisiones TON, mercado, pagos, eventos, cooperativas y logs duplicados sin clave primaria. Comprueba enteros superiores a (2^{53}), JSON/texto exacto, BLOB, NULL, valores reales y continuidad de secuencias.
+
+También introduce deliberadamente un texto inválido en una columna INTEGER: el importador lo rechaza y verifica que PostgreSQL no conserve el esquema parcial. La segunda ejecución contra un esquema ya existente también se rechaza.
+
+Resultado de CI en PostgreSQL 16: el paso `Rehearse full SQLite to PostgreSQL data migration` pasó junto con la traducción de esquema y las huellas.
+
+**Límite importante:** la prueba usa una base SQLite de memoria y datos sintéticos; todavía no se ha abierto ni copiado una copia real de Testnet o Producción. El módulo exige que el llamador abra la fuente como snapshot de solo lectura. El CLI controlado para una copia real y la conciliación económica completa por dominio siguen pendientes.
