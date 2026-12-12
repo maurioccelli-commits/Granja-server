@@ -6,6 +6,7 @@ import {
   verifyMGRExchangeTrialWallet,
   hasMGRExchangeTrialAuthorization,
   consumeMGRExchangeTrialAllowance,
+  getMGRExchangeTrialState,
   validateMGRExchangeTrialTransaction,
   MGR_EXCHANGE_TRIAL_MAX_NANOTON,
 } from "./mgr-exchange-trial.js";
@@ -102,8 +103,13 @@ try {
     ...tx, messages: [{ ...tx.messages[0], amount: "not-a-number" }],
   }, verifiedPool), /importes finales/i);
   assert.equal(consumeMGRExchangeTrialAllowance(db, playerId, wallet, now + 1), true);
+  assert.deepEqual(getMGRExchangeTrialState(db, playerId), {
+    status: "issued", signatureStatus: "awaiting_wallet_signature",
+    verifiedAt: now, issuedAt: now + 1,
+  }, "one-shot is consumed when the unsigned payload is prepared, while signature remains unconfirmed");
   assert.equal(consumeMGRExchangeTrialAllowance(db, playerId, wallet, now + 2), false);
   assert.equal(hasMGRExchangeTrialAuthorization(db, playerId, wallet), false);
+  assert.equal(getMGRExchangeTrialState(db, playerId).signatureStatus, "awaiting_wallet_signature");
 
   const otherPlayerChallenge = issueMGRExchangeTrialChallenge(db, playerId + 1, now);
   await assert.rejects(() => verifyMGRExchangeTrialWallet({
