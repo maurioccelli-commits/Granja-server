@@ -375,6 +375,9 @@ export function openDb(file = CFG.dbPath) {
   }
   // Avisos: localizar solo jugadores con notificación vencida sin recorrer toda la tabla.
   db.exec("CREATE INDEX IF NOT EXISTS players_due_notifications ON players(nt_at, id) WHERE nt_at > 0");
+  // El contador comunitario consulta jugadores activos por last_seen cada 5 segundos.
+  // Este índice cubriente evita recorrer todas las cuentas para ese conteo.
+  db.exec("CREATE INDEX IF NOT EXISTS players_last_seen ON players(last_seen)");
   try { db.exec("ALTER TABLE players ADD COLUMN mgr_balance REAL NOT NULL DEFAULT 0"); } catch { /* ya existe */ }
   // Libro contable MGR: no crea tokens on-chain, registra créditos que se distribuyen manualmente desde la tesorería Testnet
   db.exec(`
