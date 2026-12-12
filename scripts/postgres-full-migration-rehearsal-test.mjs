@@ -19,20 +19,26 @@ try {
 
   sqlite.prepare("INSERT INTO players(id,name,harv,seed,stake,stake_t,plots,created,extra,mgr_balance_nano) VALUES(?,?,?,?,?,?,?,?,?,?)").run(
     playerId, "Jugador de ensayo", 125.5, 0, 0, now, '[{"c":2,"rem":12345}]', now,
-    '{"orderRandomSeed":"0123456789abcdef","po":{"w":12,"generation":3,"l":[{"id":0,"dn":true}]}}', nano,
+    '{"orderRandomSeed":"0123456789abcdef","po":{"w":12,"generation":3,"l":[{"id":0,"dn":true}]}}', 0,
   );
   sqlite.prepare("INSERT INTO mgr_ledger(player_id,kind,seeds_delta,mgr_delta,reference,tx_hash,created,detail,mgr_delta_nano) VALUES(?,?,?,?,?,?,?,?,?)")
-    .run(playerId, "crop_conversion", 1, 0.001, "migration-ledger-1", null, now, "nano exacto", nano);
+    .run(playerId, "convert", 1, 0.001, "migration-ledger-1", null, now, "nano exacto", nano);
   sqlite.prepare("INSERT INTO mgr_withdrawals(id,player_id,amount,wallet_address,status,tx_hash,created,updated,amount_nano) VALUES(?,?,?,?,?,?,?,?,?)")
-    .run("withdrawal-migration-1", playerId, 0.001, "0:abc", "pending", null, now, now, nano);
+    .run("withdrawal-migration-1", playerId, 0.001, "0:abc", "paid", "b".repeat(64), now, now, nano);
+  sqlite.prepare("INSERT INTO mgr_ledger(player_id,kind,seeds_delta,mgr_delta,reference,tx_hash,created,detail,mgr_delta_nano) VALUES(?,?,?,?,?,?,?,?,?)")
+    .run(playerId, "withdrawal_paid", 0, -0.001, "withdrawal-migration-1", "b".repeat(64), now, "retiro pagado", -nano);
   sqlite.prepare("INSERT INTO mgr_daily_conversions(player_id,day,amount,amount_nano) VALUES(?,?,?,?)")
     .run(playerId, 21000, 0.001, nano);
   sqlite.prepare("INSERT INTO mgr_reserve_ledger(bucket,app_id,player_id,kind,amount_nano,reference,actor,reason,created) VALUES('ecosystem','mini-granja',?,'crop_conversion',?,'reserve-migration-1','test','asiento de prueba',?)")
     .run(playerId, nano, now);
-  sqlite.prepare("INSERT INTO mgr_ecosystem_budget_ledger(budget,amount_nano,reference,kind,reason,created) VALUES('rewards',?,'budget-migration-1','earned_reward','asiento de prueba',?)")
+  sqlite.prepare("UPDATE mgr_reserve_accounts SET available_nano=available_nano-?,spent_nano=spent_nano+? WHERE bucket='ecosystem'").run(nano, nano);
+  sqlite.prepare("UPDATE mgr_ecosystem_budgets SET available_nano=available_nano-?,spent_nano=spent_nano+? WHERE budget='rewards'").run(nano, nano);
+  sqlite.prepare("INSERT INTO mgr_ecosystem_budget_ledger(budget,amount_nano,reference,kind,reason,created) VALUES('rewards',?,'budget-migration-1','crop_conversion','asiento de prueba',?)")
     .run(nano, now);
+  sqlite.prepare("UPDATE mgr_meta_nano SET value=? WHERE key='allocated_total'").run(nano.toString());
+  sqlite.prepare("UPDATE mgr_meta SET value=? WHERE key='allocated_total'").run(0.001);
 
-  sqlite.prepare("INSERT INTO mgr_ton_fee_requests(withdrawal_id,player_id,network,treasury_address,payment_ref,estimated_nano_ton,estimated_total_nano_ton,credit_used_nano_ton,status,created,expires) VALUES(?,?,'testnet','0:treasury','fee-request-migration-1','1000000','1000000','0','awaiting_payment',?,?)")
+  sqlite.prepare("INSERT INTO mgr_ton_fee_requests(withdrawal_id,player_id,network,treasury_address,payment_ref,estimated_nano_ton,estimated_total_nano_ton,credit_used_nano_ton,status,created,expires) VALUES(?,?,'testnet','0:treasury','fee-request-migration-1','1000000','1000000','0','paid',?,?)")
     .run("withdrawal-migration-1", playerId, now, now + 3600000);
   sqlite.prepare("INSERT INTO mgr_ton_fee_deposits(tx_hash,withdrawal_id,player_id,amount_nano_ton,verified_at,verification_json) VALUES(?,?,?,?,?,?)")
     .run("a".repeat(64), "withdrawal-migration-1", playerId, "1000000", now, '{"verified":true}');
@@ -40,8 +46,8 @@ try {
     .run(playerId, "12345678901234567890", now);
   sqlite.prepare("INSERT INTO mgr_ton_fee_settlements(withdrawal_id,player_id,tx_hash,network,estimated_budget_nano_ton,actual_fee_nano_ton,credit_returned_nano_ton,fee_breakdown_json,settled_at) VALUES(?,?,'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb','testnet','1000000','900000','100000','{\"fee\":900000}',?)")
     .run("withdrawal-migration-1", playerId, now);
-  sqlite.prepare("INSERT INTO mgr_ton_fee_adjustments(id,withdrawal_id,player_id,network,treasury_address,payment_ref,required_nano_ton,status,tx_hash,created,expires,verified_at,verification_json) VALUES('adjust-migration-1',? ,?,'testnet','0:treasury','fee-adjust-migration-1','100000','awaiting_payment',NULL,?,?,NULL,NULL)")
-    .run("withdrawal-migration-1", playerId, now, now + 3600000);
+  sqlite.prepare("INSERT INTO mgr_ton_fee_adjustments(id,withdrawal_id,player_id,network,treasury_address,payment_ref,required_nano_ton,status,tx_hash,created,expires,verified_at,verification_json) VALUES('adjust-migration-1',? ,?,'testnet','0:treasury','fee-adjust-migration-1','100000','paid','cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',?,?,?,?)")
+    .run("withdrawal-migration-1", playerId, now, now + 3600000, now, '{"verified":true}');
 
   sqlite.prepare("INSERT INTO market_listings(id,seller_id,item_type,item_id,qty_total,qty_left,pay_type,pay_id,unit_price,status,created,expires,updated,item_provenance) VALUES('listing-migration-1',?,'seed',0,10,8,'harv',0,25,'active',?,?,?,'{\"eligible\":8,\"excluded\":2}')")
     .run(playerId, now, now + 3600000, now);
@@ -75,6 +81,9 @@ try {
   const afterChanges = sqlite.prepare("SELECT total_changes() AS n").get().n;
   assert.equal(afterChanges, beforeChanges, "La migración no debe escribir en la base SQLite de origen");
   assert.equal(result.totalTables, 37);
+  assert.equal(result.economicAudit.ok, true);
+  assert.equal(result.economicAudit.players, 1);
+  assert.equal(result.economicAudit.withdrawals, 1);
   assert(result.totalRows > 30);
   assert(result.tables.some((table) => table.table === "players" && table.rows === 1));
   assert(result.tables.some((table) => table.table === "ad_log" && table.rows === 2));
@@ -82,7 +91,7 @@ try {
   const player = await client.query("SELECT name,harv,extra,mgr_balance_nano::text FROM " + schema + ".players WHERE id=$1", [String(playerId)]);
   assert.equal(player.rows[0].name, "Jugador de ensayo");
   assert.equal(player.rows[0].harv, 125.5);
-  assert.equal(player.rows[0].mgr_balance_nano, nano.toString());
+  assert.equal(player.rows[0].mgr_balance_nano, "0");
   assert.equal(player.rows[0].extra, '{"orderRandomSeed":"0123456789abcdef","po":{"w":12,"generation":3,"l":[{"id":0,"dn":true}]}}');
 
   const ledger = await client.query("SELECT mgr_delta_nano::text FROM " + schema + ".mgr_ledger WHERE reference='migration-ledger-1'");
