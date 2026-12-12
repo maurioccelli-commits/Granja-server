@@ -1,34 +1,24 @@
 import assert from "node:assert/strict";
-import pg from "pg";
-
-const { Pool } = pg;
+import { createPostgresDatabase, assertInt64String } from "../src/db/postgres.js";
 const connectionString = process.env.PG_TEST_URL;
 if (!connectionString) throw new Error("Falta PG_TEST_URL: esta prueba solo debe ejecutarse contra PostgreSQL temporal de CI.");
 
-const pool = new Pool({
+const db = createPostgresDatabase({
   connectionString,
   max: 8,
   connectionTimeoutMillis: 5000,
   idleTimeoutMillis: 10000,
-  application_name: "mini-granja-postgres-ci-smoke",
+  applicationName: "mini-granja-postgres-ci-smoke",
 });
-
-async function withTransaction(fn) {
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    const result = await fn(client);
-    await client.query("COMMIT");
-    return result;
-  } catch (error) {
-    try { await client.query("ROLLBACK"); } catch {}
-    throw error;
-  } finally {
-    client.release();
-  }
-}
+const pool = { query: (...args) => db.query(...args) };
 
 try {
+  assert.equal(await db.healthCheck(), true, "La comprobación de salud debe responder");
+  assert.equal(assertInt64String("9007199254740993"), "9007199254740993");
+  assert.throws(() => assertInt64String(123), /cadena entera decimal/);
+  assert.throws(() => assertInt64String("9223372036854775808"), /64 bits/);
+  assert.throws(() => assertInt64String("1.5"), /cadena entera decimal/);
+
   const ping = await pool.query("SELECT current_database() AS db, version() AS version");
   assert.ok(ping.rows[0].db, "PostgreSQL debe identificar la base de prueba");
 
@@ -48,14 +38,14 @@ try {
   const exact = await pool.query("SELECT balance_nano::text AS value FROM smoke_accounts WHERE id=1");
   assert.equal(exact.rows[0].value, exactNano, "BIGINT debe conservar exactitud sin pasar por Number");
 
-  await withTransaction(async (client) => {
+  await db.withTransaction(async (client) => {
     await client.query("UPDATE smoke_accounts SET balance_nano = balance_nano + $1 WHERE id=1", ["7"]);
     await client.query("INSERT INTO smoke_ledger(reference,delta_nano) VALUES($1,$2)", ["commit-check", "7"]);
   });
   let row = await pool.query("SELECT balance_nano::text AS value FROM smoke_accounts WHERE id=1");
   assert.equal(row.rows[0].value, "9007199254741000");
 
-  await assert.rejects(withTransaction(async (client) => {
+  await assert.rejects(db.withTransaction(async (client) => {
     await client.query("UPDATE smoke_accounts SET balance_nano = balance_nano + 99 WHERE id=1");
     await client.query("INSERT INTO smoke_ledger(reference,delta_nano) VALUES($1,$2)", ["rollback-check", "99"]);
     throw new Error("interrupción simulada");
@@ -83,5 +73,5 @@ try {
   console.log("POSTGRESQL_CI_SMOKE_OK");
   console.log("Conexión, BIGINT exacto, commit, rollback, referencia única y 100 escrituras concurrentes: OK");
 } finally {
-  await pool.end();
+  await db.close();
 }
