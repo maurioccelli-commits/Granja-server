@@ -27,6 +27,7 @@ import {
 } from "./mgr-accounting.js";
 import { ensureMgrReserveSchema, debitMgrReserveNano, auditMgrReserves } from "./mgr-reserve-accounting.js";
 import { parseMgrUnits, formatMgrUnits } from "./mgr-amounts.js";
+import { getMGRExchangePool, simulateMGRExchangeQuote, buildMGRExchangeTransaction } from "./mgr-exchange.js";
 import { ensureMgrTonFeeSchema, createMgrTonFeeRequest, confirmMgrTonFeeDeposit, getMgrTonFeeCredit, refundMgrTonFeeOnRejectedWithdrawal, settleMgrTonFeeForPaidWithdrawal, createMgrTonFeeAdjustment, getMgrTonFeeAdjustment, confirmMgrTonFeeAdjustmentDeposit } from "./mgr-ton-fees.js";
 import { verifyMgrTonFeeDepositOnTestnet } from "./mgr-ton-fee-deposit-verifier.js";
 import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEligibleSeedProvenance, assertSeedProvenance } from "./seed-provenance.js";
@@ -2539,6 +2540,18 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
     let s = ""; req.on("data", (c) => { s += c; if (s.length > 1e5) { no(new Error("grande")); req.destroy(); } });
     req.on("end", () => { try { ok(s ? JSON.parse(s) : {}); } catch (e) { no(e); } });
   });
+  const mgrExchangeRateLimit = new Map();
+  const allowMgrExchangeRequest = playerId => {
+    const now = Date.now();
+    let entry = mgrExchangeRateLimit.get(playerId);
+    if (!entry || now - entry.startedAt >= 60000) entry = { startedAt: now, count: 0 };
+    entry.count += 1;
+    mgrExchangeRateLimit.set(playerId, entry);
+    if (mgrExchangeRateLimit.size > 5000) {
+      for (const [key, value] of mgrExchangeRateLimit) if (now - value.startedAt >= 60000) mgrExchangeRateLimit.delete(key);
+    }
+    return { allowed: entry.count <= 24, retryAfter: Math.max(1, Math.ceil((60000 - (now - entry.startedAt)) / 1000)) };
+  };
   // Los tickets de anuncios se guardan en SQLite: sobreviven reinicios y no se pisan entre solicitudes.
   const auth = (req) => {
     const u = validarTelegram(req.headers["x-init-data"], CFG.botToken);
@@ -2555,6 +2568,17 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
   return http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, "http://x");
+
+      if (req.method === "GET" && url.pathname === "/tonconnect-manifest.json") {
+        const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim().toLowerCase();
+        if (!/^[a-z0-9.-]+(?::\d{1,5})?$/.test(host)) return json(res, 400, { error: "Host inválido" });
+        const origin = "https://" + host;
+        return json(res, 200, {
+          url: origin,
+          name: "Mini Granja - MGR Exchange",
+          iconUrl: origin + "/mgr-icon.png",
+        });
+      }
 
       // Webhook de Telegram (pagos con Stars)
       if (req.method === "POST" && url.pathname === "/telegram/webhook") {
@@ -2687,6 +2711,51 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         }
         if (req.method !== "POST") return json(res, 405, { error: "Método no permitido" });
         const body = await readBody(req);
+        if (r === "exchange/mgr/pool") {
+          const limit = allowMgrExchangeRequest(id);
+          if (!limit.allowed) { res.setHeader("retry-after", String(limit.retryAfter)); return json(res, 429, { error: "Demasiadas consultas al Exchange. Esperá un momento.", retryAfter: limit.retryAfter }); }
+          try {
+            const pool = await getMGRExchangePool();
+            return json(res, 200, { ...pool, transactionsEnabled: process.env.MGR_EXCHANGE_SWAPS_ENABLED === "1" });
+          } catch (error) {
+            console.warn("[MGR Exchange pool read-only]", error?.message || error);
+            return json(res, 502, {
+              ok: false, readOnly: true, transactionsEnabled: false,
+              error: String(error?.message || "No se pudo consultar el pool MGR/GRAM en STON.fi").slice(0, 200),
+            });
+          }
+        }
+        if (r === "exchange/mgr/quote") {
+          const limit = allowMgrExchangeRequest(id);
+          if (!limit.allowed) { res.setHeader("retry-after", String(limit.retryAfter)); return json(res, 429, { error: "Demasiadas cotizaciones. Esperá un momento.", retryAfter: limit.retryAfter }); }
+          try {
+            const quote = await simulateMGRExchangeQuote({ direction: body?.direction, amount: body?.amount });
+            return json(res, 200, { ...quote, transactionsEnabled: process.env.MGR_EXCHANGE_SWAPS_ENABLED === "1" });
+          } catch (error) {
+            return json(res, 422, {
+              ok: false, readOnly: true, transactionsEnabled: false,
+              error: String(error?.message || "No se pudo cotizar el intercambio").slice(0, 200),
+            });
+          }
+        }
+        if (r === "exchange/mgr/transaction") {
+          if (process.env.MGR_EXCHANGE_SWAPS_ENABLED !== "1") return json(res, 423, { error: "Los swaps reales están deshabilitados durante la validación del Exchange." });
+          const limit = allowMgrExchangeRequest(id);
+          if (!limit.allowed) { res.setHeader("retry-after", String(limit.retryAfter)); return json(res, 429, { error: "Demasiadas solicitudes. Esperá un momento.", retryAfter: limit.retryAfter }); }
+          try {
+            const tx = await buildMGRExchangeTransaction({
+              direction: body?.direction,
+              amount: body?.amount,
+              walletAddress: body?.walletAddress,
+            });
+            return json(res, 200, tx);
+          } catch (error) {
+            return json(res, 422, {
+              ok: false, readOnly: true, requiresWalletSignature: true,
+              error: String(error?.message || "No se pudo preparar la transacción").slice(0, 200),
+            });
+          }
+        }
         if (r === "mercado/estado") { game.estado(id,name); return json(res,200,game.mercadoEstado(id)); }
         if (r === "mercado/publicar") return json(res,200,game.mercadoPublicar(id,name,body));
         if (r === "mercado/comprar") return json(res,200,game.mercadoComprar(id,name,body));
