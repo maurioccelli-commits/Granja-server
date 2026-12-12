@@ -55,6 +55,8 @@ on:
       - "scripts/game-state-characterization-test.mjs"
       - "scripts/farmer-settlement-cursor-test.mjs"
       - "scripts/player-random-transaction-test.mjs"
+      - "scripts/player-event-random-test.mjs"
+      - "src/game/player-event-random.js"
       - "src/game/player-random.js"
       - "src/game/farmer-settlement-cursor.js"
       - "scripts/plot-projection-test.mjs"
@@ -138,6 +140,8 @@ jobs:
         run: node scripts/farmer-settlement-cursor-test.mjs
       - name: Verify deterministic player random rollback and retry
         run: node scripts/player-random-transaction-test.mjs
+      - name: Verify deterministic event-scoped player random
+        run: node scripts/player-event-random-test.mjs
       - name: Verify deterministic event-scoped player random
         run: node scripts/player-event-random-test.mjs
       - name: Verify player random rollback and concurrency in PostgreSQL
