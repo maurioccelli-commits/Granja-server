@@ -10,6 +10,8 @@ on:
       - "scripts/postgres-schema-translation-test.mjs"
       - "src/db/sqlite-postgres-ddl.js"
       - "scripts/postgres-data-fingerprint-test.mjs"
+      - "scripts/postgres-full-migration-rehearsal-test.mjs"
+      - "src/db/sqlite-postgres-migrator.js"
       - "src/db/data-fingerprint.js"
       - "scripts/postgres-job-store-test.js"
       - "scripts/postgres-worker-runner-test.js"
@@ -90,6 +92,8 @@ on:
       - "scripts/events-database-maintenance-test.mjs"
       - "scripts/postgres-smoke-test.js"
       - "scripts/postgres-data-fingerprint-test.mjs"
+      - "scripts/postgres-full-migration-rehearsal-test.mjs"
+      - "src/db/sqlite-postgres-migrator.js"
       - "src/db/data-fingerprint.js"
       - "scripts/postgres-job-store-test.js"
       - "scripts/postgres-worker-runner-test.js"
@@ -182,6 +186,8 @@ jobs:
         run: node scripts/postgres-smoke-test.js
       - name: Verify exact SQLite to PostgreSQL data fingerprints
         run: node scripts/postgres-data-fingerprint-test.mjs
+      - name: Rehearse full SQLite to PostgreSQL data migration
+        run: node scripts/postgres-full-migration-rehearsal-test.mjs
       - name: Run durable background-job checks
         run: node scripts/postgres-job-store-test.js
       - name: Run isolated worker execution checks
