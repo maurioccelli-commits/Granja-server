@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import { createPlayerStateCodec } from "./src/db/player-state-codec.js";
+import { normalizeSeedProvenance } from "./seed-provenance.js";
+
+const N = 3;
+const emptyAnimals = () => [{ n: 0 }, { n: 0 }];
+const zeros = () => Array(N).fill(0);
+const codec = createPlayerStateCodec({
+  cropCount: N, emptyAnimals, zeros, decorIds: ["tree", "pond"], normalizeSeedProvenance,
+});
+const row = {
+  id: 42, name: "legacy", harv: 12, seed: 0, stake: 0, stake_t: 100,
+  plots: "[null,null]", created: 50, stake_earned: 0,
+  seeds: "[10,0,2]", stakes: "[4,0,0]", earned: "[1,0,0]",
+  collect_t: 900, animals: null, collects: null,
+  extra: JSON.stringify({ mgrLocked: [3,0,0], mgrStakeLocked: [1,0,0], dc: ["tree","obsolete"], dp: [{id:"pond"},{id:"obsolete"}] }),
+  banned: 0, nt_at: 0, last_seen: 0, mgr_balance: 0,
+};
+const player = codec.decode(row);
+assert.deepEqual(player.collects, [900,900,900], "legacy collect_t fallback");
+assert.deepEqual(player.animals, emptyAnimals(), "nullable animals get runtime defaults");
+assert.deepEqual(player.extra.seedProv, [
+  {eligible:7,excluded:3}, {eligible:0,excluded:0}, {eligible:2,excluded:0},
+]);
+assert.deepEqual(player.extra.stakeProv, [
+  {eligible:3,excluded:1}, {eligible:0,excluded:0}, {eligible:0,excluded:0},
+]);
+assert.deepEqual(player.extra.earnedProv, [
+  {eligible:0,excluded:1}, {eligible:0,excluded:0}, {eligible:0,excluded:0},
+], "untracked historical earnings remain excluded");
+assert.deepEqual(player.extra.dc, ["tree"]);
+assert.deepEqual(player.extra.dp, [{id:"pond"}]);
+assert.equal("mgrLocked" in player.extra, false);
+const encoded = codec.encode(player, 1234);
+assert.equal(encoded.id, 42);
+assert.equal(encoded.nt_at, 1234);
+assert.deepEqual(JSON.parse(encoded.seeds), [10,0,2]);
+assert.deepEqual(JSON.parse(encoded.collects), [900,900,900]);
+assert.deepEqual(JSON.parse(encoded.extra).seedProv, player.extra.seedProv);
+assert.throws(() => codec.decode({...row, seeds:"not-json"}), /JSON inválido en seeds/);
+assert.throws(() => codec.decode({...row, seeds:"[1]"}), /Estructura de inventario/);
+console.log("PLAYER_STATE_CODEC_OK legacy_defaults=verified provenance=fail_closed roundtrip=verified");
