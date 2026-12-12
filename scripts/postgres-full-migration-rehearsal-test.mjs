@@ -81,9 +81,14 @@ try {
   const afterChanges = sqlite.prepare("SELECT total_changes() AS n").get().n;
   assert.equal(afterChanges, beforeChanges, "La migración no debe escribir en la base SQLite de origen");
   assert.equal(result.totalTables, 37);
+  assert.equal(result.sourceReserveAudit.ok, true);
   assert.equal(result.economicAudit.ok, true);
   assert.equal(result.economicAudit.players, 1);
   assert.equal(result.economicAudit.withdrawals, 1);
+  assert.equal(result.economicAudit.conversions, 1);
+  assert.equal(result.economicAudit.feeRequests, 1);
+  assert.equal(result.economicAudit.feeSettlements, 1);
+  assert.equal(result.economicAudit.feeAdjustments, 1);
   assert(result.totalRows > 30);
   assert(result.tables.some((table) => table.table === "players" && table.rows === 1));
   assert(result.tables.some((table) => table.table === "ad_log" && table.rows === 2));
