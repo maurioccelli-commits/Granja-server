@@ -34,3 +34,5 @@ Reducir escrituras y transacciones innecesarias en cada solicitud autenticada, s
 - Esta prueba usa un único proceso Node, SQLite en memoria, loopback y hasta 500 solicitudes simultáneas; no prueba Railway, PostgreSQL, red pública, varias instancias ni todas las operaciones económicas.
 - Antes de promover el cambio, ampliar pruebas de regresión para jugador nuevo, cuenta suspendida, cambio de nombre, `last_seen`, progreso temporal, anuncios/Stars, mercado, cooperativas, MGR y TON.
 - Mantener Producción, Testnet, sus bases y respaldos sin cambios. No fusionar ni desplegar automáticamente.
+
+- Commit `791b87c`: consolidó los dos conteos de límites de anuncios por jugador/proveedor en una sola consulta SQL. El workflow `48996778592` completó todas las etapas y rutas con cero errores; p95 aislado: estado 616,7 ms, mercado 390,8 ms y tutorial 721,5 ms. Esta ejecución fue más lenta que la anterior con el mismo conjunto de pruebas; no atribuyo una mejora de latencia a este cambio, aunque reduce una consulta por proveedor y conserva los mismos cálculos de límites.
