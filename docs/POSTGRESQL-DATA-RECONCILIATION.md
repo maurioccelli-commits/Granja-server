@@ -74,3 +74,16 @@ También introduce deliberadamente un texto inválido en una columna INTEGER: el
 Resultado de CI en PostgreSQL 16: el paso `Rehearse full SQLite to PostgreSQL data migration` pasó junto con la traducción de esquema y las huellas.
 
 **Límite importante:** la prueba usa una base SQLite de memoria y datos sintéticos; todavía no se ha abierto ni copiado una copia real de Testnet o Producción. El módulo exige que el llamador abra la fuente como snapshot de solo lectura. El CLI controlado para una copia real y la conciliación económica completa por dominio siguen pendientes.
+
+
+## Preflight de una copia SQLite congelada
+
+Se añadió `scripts/sqlite-snapshot-preflight.mjs`. Es una herramienta de solo lectura: abre el archivo con `DatabaseSync(..., { readOnly: true })`, ejecuta `PRAGMA integrity_check` y `foreign_key_check`, calcula conteos y huellas por tabla y emite un informe JSON sin imprimir datos de jugadores.
+
+Uso local cuando exista una copia congelada:
+
+```bash
+node scripts/sqlite-snapshot-preflight.mjs --source /ruta/a/copia-congelada.sqlite
+```
+
+No usar el archivo activo del volumen Railway ni una base que esté recibiendo escrituras. El archivo debe ser una copia consistente y completa. La prueba automatizada crea una copia SQLite de ensayo, la abre en modo solo lectura y confirma que el archivo no cambia y que las escrituras son rechazadas.
