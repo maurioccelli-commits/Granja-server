@@ -33,6 +33,20 @@ function parseArgs(argv) {
   if (existsSync(args.workingCopy)) throw new Error("El archivo de trabajo ya existe; no se sobrescribe.");
   if (!/^[a-z_][a-z0-9_]*$/i.test(args.schema)) throw new Error("Nombre de esquema PostgreSQL inválido.");
   if (!process.env.DATABASE_URL) throw new Error("Falta DATABASE_URL del PostgreSQL destino.");
+  const targetKey = args.targetLabel.toUpperCase();
+  const expectedHost = process.env["MIGRATION_" + targetKey + "_HOST"];
+  const expectedDatabase = process.env["MIGRATION_" + targetKey + "_DATABASE"];
+  if (!expectedHost || !expectedDatabase) {
+    throw new Error("Falta la identidad autorizada del destino: MIGRATION_" + targetKey + "_HOST y MIGRATION_" + targetKey + "_DATABASE.");
+  }
+  let connectionUrl;
+  try { connectionUrl = new URL(process.env.DATABASE_URL); }
+  catch { throw new Error("DATABASE_URL debe ser una URL PostgreSQL válida."); }
+  if (connectionUrl.hostname.toLowerCase() !== expectedHost.toLowerCase()) {
+    throw new Error("El servidor de DATABASE_URL no coincide con el host autorizado para " + args.targetLabel + ".");
+  }
+  args.expectedHost = expectedHost.toLowerCase();
+  args.expectedDatabase = expectedDatabase;
   return args;
 }
 
@@ -75,6 +89,10 @@ try {
   const { Client } = pg.default || pg;
   client = new Client({ connectionString: process.env.DATABASE_URL });
   await client.connect();
+  const identity = await client.query("SELECT current_database() AS database, inet_server_addr()::text AS server_address");
+  if (identity.rows[0]?.database !== args.expectedDatabase) {
+    throw new Error("La base PostgreSQL conectada no coincide con el nombre autorizado para " + args.targetLabel + ".");
+  }
   const result = await migrateSqliteDatabase({
     sqliteDb: workingDb,
     pgClient: client,
@@ -83,6 +101,8 @@ try {
   console.log(JSON.stringify({
     targetLabel: args.targetLabel,
     targetSchema: args.schema,
+    verifiedTargetDatabase: identity.rows[0].database,
+    verifiedTargetHost: args.expectedHost,
     sourceFile: args.source,
     workingCopy: args.workingCopy,
     sourcePreflight,
