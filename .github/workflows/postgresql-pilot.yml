@@ -26,12 +26,16 @@ on:
       - "scripts/farmer-level-projection-test.mjs"
       - "scripts/orders-projection-test.mjs"
       - "scripts/events-projection-test.mjs"
+      - "scripts/events-active-projection-test.mjs"
+      - "scripts/events-maintenance-test.mjs"
       - "src/game/plot-projection.js"
       - "src/game/staking-projection.js"
       - "src/game/period-projection.js"
       - "src/game/farmer-level-projection.js"
       - "src/game/orders-projection.js"
       - "src/game/events-projection.js"
+      - "src/game/events-active-projection.js"
+      - "src/game/events-maintenance.js"
       - "server.js"
       - "mgr-reserve-accounting.js"
       - "mgr-ton-fees.js"
@@ -101,6 +105,10 @@ jobs:
         run: node scripts/orders-projection-test.mjs
       - name: Verify read-only public event projection
         run: node scripts/events-projection-test.mjs
+      - name: Verify active event effects without writes
+        run: node scripts/events-active-projection-test.mjs
+      - name: Verify independent event maintenance scheduler
+        run: node scripts/events-maintenance-test.mjs
       - name: Run isolated PostgreSQL safety checks
         run: node scripts/postgres-smoke-test.js
       - name: Run durable background-job checks
