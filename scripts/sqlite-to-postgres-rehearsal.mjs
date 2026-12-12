@@ -48,6 +48,13 @@ const indexes=db.prepare("SELECT name,tbl_name,sql FROM sqlite_master WHERE type
 const hasSequenceTable=db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sqlite_sequence'").get();
 const sequences=hasSequenceTable?db.prepare("SELECT name,seq FROM sqlite_sequence ORDER BY name").all():[];
 if (!tables.length) throw new Error("Snapshot sin tablas de usuario.");
+for (const table of tables) {
+ const cols=db.prepare("PRAGMA table_info("+qi(table.name)+")").all();
+ for (const col of cols) {
+  const nul=db.prepare("SELECT 1 AS found FROM "+qi(table.name)+" WHERE typeof("+qi(col.name)+")='text' AND instr(CAST("+qi(col.name)+" AS BLOB), X'00')>0 LIMIT 1").get();
+  if (nul) throw new Error("Texto con byte NUL no representable sin pérdida en PostgreSQL: "+table.name+"."+col.name);
+ }
+}
 
 const meta=tables.map(t=>{
  const columns=db.prepare("PRAGMA table_info("+qi(t.name)+")").all();
