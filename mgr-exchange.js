@@ -1,6 +1,7 @@
 import { Address } from "@ton/core";
 
 const DEFAULT_POOL_ADDRESS = "EQCH-F-kqpy59cDG_3fwc8VQOhHXWLTRSmbVqYYm70wqOM0S";
+let cachedPool = null, cachedPoolUntil = 0;
 const MGR_MASTER_RAW = "0:945da96a0027ed7c48e7e121711482937b37981c937aa3f8aac4942e294dcaf3";
 const rawAddress = value => Address.parse(String(value || "")).toRawString().toLowerCase();
 
@@ -54,11 +55,16 @@ export async function getMGRExchangePool({ env = process.env, fetchImpl = fetch 
   const poolResponse = await get("/v1/pools/" + encodeURIComponent(poolAddress));
   const pool = poolResponse?.pool || poolResponse;
   if (!pool?.token0_address || !pool?.token1_address) throw new Error("STON.fi no devolvió los datos completos del pool.");
-  const [asset0Response, asset1Response] = await Promise.all([
+  const [asset0Response, asset1Response, routerResponse] = await Promise.all([
     get("/v1/assets/" + encodeURIComponent(pool.token0_address)),
     get("/v1/assets/" + encodeURIComponent(pool.token1_address)),
+    get("/v1/routers/" + encodeURIComponent(pool.router_address)),
   ]);
   const asset0 = assetData(asset0Response), asset1 = assetData(asset1Response);
+  const router = routerResponse?.router || routerResponse;
+  const routerVersion = Number(router.major_version);
+  if (![1, 2].includes(routerVersion)) throw new Error("No se pudo identificar la versión del Router STON.fi.");
+  if (router.is_locked === true) throw new Error("El Router STON.fi está bloqueado.");
   const symbol0 = String(asset0.symbol || asset0.display_name || "").toUpperCase();
   const symbol1 = String(asset1.symbol || asset1.display_name || "").toUpperCase();
   if (!([symbol0, symbol1].includes("MGR") && (isGram(symbol0) || isGram(symbol1)))) {
@@ -87,7 +93,7 @@ export async function getMGRExchangePool({ env = process.env, fetchImpl = fetch 
   const lpFeePercent = lpFee / 100;
   const protocolFeePercent = protocolFee / 100;
   const totalFeePercent = lpFeePercent + protocolFeePercent;
-  return {
+  const result = {
     ok: true,
     readOnly: true,
     transactionsEnabled: false,
@@ -100,6 +106,8 @@ export async function getMGRExchangePool({ env = process.env, fetchImpl = fetch 
     tokenGRAMAddress: isGram(symbol0) ? pool.token0_address : pool.token1_address,
     decimalsMGR: symbol0 === "MGR" ? decimals0 : decimals1,
     decimalsGRAM: isGram(symbol0) ? decimals0 : decimals1,
+    routerAddress: pool.router_address,
+    routerVersion,
     updatedAt: Date.now(),
     reserveMGR,
     reserveGRAM,
@@ -110,5 +118,71 @@ export async function getMGRExchangePool({ env = process.env, fetchImpl = fetch 
     totalFeePercent,
     tvlUsd: pool.lp_total_supply_usd == null ? null : Number(pool.lp_total_supply_usd),
     volume24hUsd: pool.volume_24h_usd == null ? null : Number(pool.volume_24h_usd),
+  };
+  if (fetchImpl === fetch) {
+    cachedPool = result;
+    cachedPoolUntil = Date.now() + 8000;
+  }
+  return result;
+}
+
+function toAtomicUnits(value, decimals) {
+  const text = String(value ?? "").trim();
+  if (!/^(?:0|[1-9]\\d*)(?:\\.\\d+)?$/.test(text)) throw new Error("Cantidad inválida.");
+  const [whole, fraction = ""] = text.split(".");
+  if (fraction.length > decimals) throw new Error("La cantidad tiene más decimales que el token.");
+  return (BigInt(whole) * (10n ** BigInt(decimals)) + BigInt((fraction + "0".repeat(decimals)).slice(0, decimals) || "0")).toString();
+}
+
+function fromAtomicUnits(value, decimals) {
+  const raw = BigInt(String(value || "0"));
+  const scale = 10n ** BigInt(decimals);
+  const whole = raw / scale, fraction = (raw % scale).toString().padStart(decimals, "0").replace(/0+$/, "");
+  return fraction ? whole.toString() + "." + fraction : whole.toString();
+}
+
+export async function simulateMGRExchangeQuote({ direction, amount, fetchImpl = fetch } = {}) {
+  if (!["buy", "sell"].includes(direction)) throw new Error("Dirección de intercambio inválida.");
+  const pool = fetchImpl === fetch && cachedPool && Date.now() < cachedPoolUntil
+    ? cachedPool
+    : await getMGRExchangePool({ fetchImpl });
+  const buy = direction === "buy";
+  const offerAddress = buy ? pool.tokenGRAMAddress : pool.tokenMGRAddress;
+  const askAddress = buy ? pool.tokenMGRAddress : pool.tokenGRAMAddress;
+  const offerDecimals = buy ? pool.decimalsGRAM : pool.decimalsMGR;
+  const askDecimals = buy ? pool.decimalsMGR : pool.decimalsGRAM;
+  const units = toAtomicUnits(amount, offerDecimals);
+  const query = new URLSearchParams({
+    offer_address: offerAddress,
+    ask_address: askAddress,
+    units,
+    slippage_tolerance: "0.01",
+    pool_address: pool.poolAddress,
+    dex_version: String(pool.routerVersion),
+  });
+  const response = await fetchImpl("https://api.ston.fi/v1/swap/simulate?" + query.toString(), {
+    method: "POST",
+    headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!response.ok) throw new Error("STON.fi no pudo simular el intercambio (HTTP " + response.status + ").");
+  const simulation = await response.json();
+  if (!simulation?.ask_units || !simulation?.min_ask_units) throw new Error("STON.fi devolvió una simulación incompleta.");
+  return {
+    ok: true,
+    readOnly: true,
+    transactionsEnabled: false,
+    direction,
+    inputAmount: fromAtomicUnits(simulation.offer_units || units, offerDecimals),
+    outputAmount: fromAtomicUnits(simulation.ask_units, askDecimals),
+    minOutputAmount: fromAtomicUnits(simulation.recommended_min_ask_units || simulation.min_ask_units, askDecimals),
+    feePercent: Number(simulation.fee_percent),
+    priceImpactPercent: Number(simulation.price_impact) * 100,
+    slippageTolerance: Number(simulation.slippage_tolerance) * 100,
+    gasBudgetGRAM: simulation.gas_params?.gas_budget ? fromAtomicUnits(simulation.gas_params.gas_budget, 9) : null,
+    poolAddress: simulation.pool_address,
+    routerAddress: simulation.router_address,
+    routerVersion: pool.routerVersion,
+    updatedAt: Date.now(),
   };
 }
