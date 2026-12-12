@@ -1169,6 +1169,15 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   const cropDesbloqueado = (p,c) => c <= nivelGranjero(p).unlockedCrop;
   const sumarXP = (p,n) => { nivelGranjero(p); p.extra.gxp = Math.min(xpParaNivel(NIVEL_MAXIMO_GRANJERO), p.extra.gxp + n); };
   return {
+    // Prepara una solicitud autenticada sin ejecutar la actualización económica completa.
+    // Las acciones llaman a act() o administran su propia transacción; solo las lecturas
+    // que necesitan producción actualizada deben llamar a estado().
+    prepararSolicitud: (id, name) => {
+      const p = ensure(id, name);
+      if (p.banned) fail("Tu cuenta está suspendida");
+      if (name && name !== p.name) p.name = name;
+      db.prepare("UPDATE players SET name=?,last_seen=? WHERE id=?").run(p.name, now(), id);
+    },
     estado: (id, name) => act(id, name, (p) => {
       const valid = new Set(DECOR.map((d) => d.id));
       p.extra.dc = (p.extra.dc || []).filter((did) => valid.has(did));
@@ -2674,11 +2683,17 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         const user = auth(req);
         if (!user) return json(res, 401, { error: "No autorizado" });
         const { id, name } = user;
-        // Calcular/actualizar el estado una sola vez por solicitud autenticada.
-        // Antes /api/estado repetía esta operación inmediatamente después del middleware.
-        const playerState = game.estado(id, name);
-        db.prepare("UPDATE players SET last_seen=? WHERE id=?").run(Date.now(), id);
         const r = url.pathname.slice(5);
+        // Solo estas lecturas/prevalidaciones necesitan producción y estado de parcelas
+        // recalculados. Las acciones ya hacen ese trabajo dentro de su propia operación.
+        const requiereEstadoActualizado = new Set([
+          "estado", "anuncio/reclamar", "acelerar", "regar-stars",
+          "animal/regar-stars", "animal/comprar-stars", "adorno/comprar-stars",
+          "bienvenida/comprar-stars", "comprar-semillas",
+        ]);
+        const playerState = requiereEstadoActualizado.has(r)
+          ? game.estado(id, name)
+          : (game.prepararSolicitud(id, name), null);
         if (r === "estado") {
           const state = playerState;
           const now = Date.now();
