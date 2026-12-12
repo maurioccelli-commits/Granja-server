@@ -30,6 +30,7 @@ import { parseMgrUnits, formatMgrUnits } from "./mgr-amounts.js";
 import { ensureMgrTonFeeSchema, createMgrTonFeeRequest, confirmMgrTonFeeDeposit, getMgrTonFeeCredit, refundMgrTonFeeOnRejectedWithdrawal, settleMgrTonFeeForPaidWithdrawal, createMgrTonFeeAdjustment, getMgrTonFeeAdjustment, confirmMgrTonFeeAdjustmentDeposit } from "./mgr-ton-fees.js";
 import { verifyMgrTonFeeDepositOnTestnet } from "./mgr-ton-fee-deposit-verifier.js";
 import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEligibleSeedProvenance, assertSeedProvenance } from "./seed-provenance.js";
+import { createPlayerStateCodec } from "./src/db/player-state-codec.js";
 import { projectPlots } from "./src/game/plot-projection.js";
 import { projectFarmerLevel } from "./src/game/farmer-level-projection.js";
 import { projectPeriods } from "./src/game/period-projection.js";
@@ -573,34 +574,16 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   const now = () => (reloj ?? nowReal());
   const lastAd = new Map(); // id jugador -> { crop, qty, ts } del último video con semillas
   const fail = (msg) => { const e = new Error(msg); e.status = 400; throw e; };
-  const get = (id) => {
-    const r = db.prepare("SELECT * FROM players WHERE id=?").get(id);
-    if (!r) return r;
-    const an = animalesVacios(); (r.animals ? JSON.parse(r.animals) : []).forEach((a, i) => { if (an[i]) an[i] = a; });
-    const cl = zeros(); if (r.collects) JSON.parse(r.collects).forEach((x, i) => { if (i < N) cl[i] = x; }); else if (r.collect_t > 0) cl.fill(r.collect_t);
-    const p = { ...r, collects: cl, plots: JSON.parse(r.plots), seeds: JSON.parse(r.seeds), stakes: JSON.parse(r.stakes), earned: JSON.parse(r.earned), animals: an, extra: r.extra ? JSON.parse(r.extra) : {} };
-    // Procedencia fail-closed. Inventario guardado con el modelo anterior de bloqueos (mgrLocked): lo bloqueado queda excluido y el resto conserva su estado.
-    const fromLocks = (vals, locked) => vals.map((v, i) => { const l = Math.min(Math.max(0, Number(locked?.[i]) || 0), Math.max(0, Number(v) || 0)); return { eligible: Math.max(0, Number(v) - l), excluded: l }; });
-    const x = p.extra;
-    // Limpieza definitiva del catálogo anterior: solo conserva compras y colocaciones botánicas.
-    const decorOwnedBefore = Array.isArray(x.dc) ? x.dc : [];
-    const decorPlacedBefore = Array.isArray(x.dp) ? x.dp : [];
-    const decorOwnedClean = decorOwnedBefore.filter((id) => DECOR.some((d) => d.id === id));
-    const decorPlacedClean = decorPlacedBefore.filter((item) => item && DECOR.some((d) => d.id === item.id));
-    if (decorOwnedClean.length !== decorOwnedBefore.length || decorPlacedClean.length !== decorPlacedBefore.length) {
-      // Sanitiza la copia cargada; la persistencia queda para el próximo guardado económico (put).
-      x.dc = decorOwnedClean;
-      x.dp = decorPlacedClean;
-    }
-    if (!Array.isArray(x.seedProv) && Array.isArray(x.mgrLocked)) x.seedProv = fromLocks(p.seeds, x.mgrLocked);
-    if (!Array.isArray(x.stakeProv) && Array.isArray(x.mgrStakeLocked)) x.stakeProv = fromLocks(p.stakes, x.mgrStakeLocked);
-    if (x.fm && Array.isArray(x.fm.sd) && !Array.isArray(x.fm.sp) && Array.isArray(x.fm.mgrLocked)) x.fm.sp = fromLocks(x.fm.sd, x.fm.mgrLocked);
-    delete x.mgrLocked; delete x.mgrStakeLocked; if (x.fm) delete x.fm.mgrLocked;
-    x.seedProv = normalizeSeedProvenance(p.seeds, x.seedProv, N);
-    x.stakeProv = normalizeSeedProvenance(p.stakes, x.stakeProv, N);
-    x.earnedProv = normalizeSeedProvenance(p.earned, x.earnedProv, N);
-    return p;
-  };
+  // Shared decoder for SQLite and PostgreSQL row shapes. The current runtime
+  // still uses synchronous SQLite; only the pure row/state boundary is shared.
+  const playerStateCodec = createPlayerStateCodec({
+    cropCount: N,
+    emptyAnimals: animalesVacios,
+    zeros,
+    decorIds: DECOR.map((item) => item.id),
+    normalizeSeedProvenance,
+  });
+  const get = (id) => playerStateCodec.decode(db.prepare("SELECT * FROM players WHERE id=?").get(id));
   const pool = (p, key, values) => { const prop = `${key}Prov`; p.extra[prop] = normalizeSeedProvenance(values, p.extra[prop], N); return p.extra[prop]; };
   const addSeeds = (p, c, qty, source = "eligible") => { if (!Number.isFinite(qty) || qty < 0) fail("Cantidad de semillas inválida"); addSeedProvenance(pool(p, "seed", p.seeds), c, qty, source); p.seeds[c] += qty; };
   const takeSeeds = (p, c, qty, preferred = "excluded") => { const lot = takeSeedProvenance(pool(p, "seed", p.seeds), c, qty, preferred); if (!lot) fail("No hay semillas suficientes con esa procedencia"); p.seeds[c] = Math.max(0, p.seeds[c] - qty); return lot; };
