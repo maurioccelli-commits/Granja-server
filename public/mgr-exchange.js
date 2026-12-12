@@ -89,9 +89,9 @@
     return window.api("exchange/mgr/quote", { direction: dir, amount: String(amount) });
   }
   function updateSwapButton() {
-    const enabled = !!(pool && lastQuote && connectedWallet?.account?.address && String(connectedWallet.account.chain) === "-239" && !sendingSwap);
+    const enabled = !!(pool?.transactionsEnabled && lastQuote && connectedWallet?.account?.address && String(connectedWallet.account.chain) === "-239" && !sendingSwap);
     $("exSwap").disabled = !enabled;
-    $("exSwap").textContent = sendingSwap ? "Preparando intercambio…" : enabled ? (direction === "buy" ? "Comprar MGR en STON.fi" : "Vender MGR en STON.fi") : "🔒 Conectá tu wallet y cotizá";
+    $("exSwap").textContent = sendingSwap ? "Preparando intercambio…" : enabled ? (direction === "buy" ? "Comprar MGR en STON.fi" : "Vender MGR en STON.fi") : pool && !pool.transactionsEnabled ? "🔒 Swaps deshabilitados durante la validación" : "🔒 Conectá tu wallet y cotizá";
   }
   function renderQuote() {
     lastQuote = null;
