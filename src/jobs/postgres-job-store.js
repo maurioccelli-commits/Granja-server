@@ -83,8 +83,7 @@ export function createPostgresJobStore(database) {
       });
     },
 
-    async renew({ id, lockToken, extendSeconds = 300 }) {
-      positiveInteger(extendSeconds, "extendSeconds", 86400);
+    async renew({ id, lockToken }) {
       const result = await database.query(
         `UPDATE background_jobs
          SET locked_at = NOW(), updated_at = NOW()
