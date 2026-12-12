@@ -220,6 +220,11 @@ export async function simulateMGRExchangeQuote({ direction, amount, fetchImpl = 
     gasBudgetTON: simulation.gas_params?.gas_budget ? fromAtomicUnits(simulation.gas_params.gas_budget, 9) : null,
     poolAddress: simulation.pool_address,
     routerAddress: simulation.router_address,
+    // Carry forward the independently verified native-TON identity from the pool lookup.
+    // STON.fi may label this native asset "GRAM"; the SDK must validate its kind and address,
+    // not infer native TON from the display symbol.
+    gramAssetKind: pool.gramAssetKind,
+    tokenGRAMAddress: pool.tokenGRAMAddress,
     routerVersion: pool.routerVersion,
     routerMinorVersion: pool.routerMinorVersion,
     routerInfo: {
