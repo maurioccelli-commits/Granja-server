@@ -37,6 +37,8 @@ try {
  assert.equal(player.rows[0].id,"9007199254740991");
  assert.equal(player.rows[0].amount,1.25);
  assert.equal(player.rows[0].payload,'{"preserve":true}');
+ const generatedPlayer=await client.query("INSERT INTO players(amount,payload) VALUES(2.5,'generated') RETURNING id::text");
+ assert.equal(generatedPlayer.rows[0].id,"9007199254740992","la PK INTEGER de SQLite debe conservar generación automática incluso por encima de Number.MAX_SAFE_INTEGER");
 
  const ad=await client.query("SELECT prov FROM ad_log ORDER BY ts");
  assert.deepEqual(ad.rows.map(r=>r.prov),[null,"network"]);
@@ -52,7 +54,7 @@ try {
   "scripts/sqlite-to-postgres-rehearsal.mjs","--source",source,"--apply","--confirm-empty-target"
  ],{encoding:"utf8",env:process.env}),/Command failed/);
  const counts=await client.query("SELECT (SELECT COUNT(*) FROM players)::int AS players,(SELECT COUNT(*) FROM coops)::int AS coops");
- assert.deepEqual(counts.rows[0],{players:1,coops:2});
+ assert.deepEqual(counts.rows[0],{players:2,coops:2});
  console.log("PostgreSQL migration integration tests passed.");
 } finally {
  await client.end();
