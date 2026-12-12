@@ -149,3 +149,19 @@ Pruebas:
 ## Siguiente extracción
 
 El siguiente candidato debe ser la proyección de staking, que hoy actualiza `earned` y `stake_t` dentro de `accrue()`. Antes de extraerla, hay que diseñar cómo calcular la recompensa pendiente para mostrarla sin persistirla y cómo liquidarla exactamente una vez cuando una acción económica la necesite. Después vendrá la producción animal y, por separado, el granjero automático, que puede gastar recursos y afectar rankings.
+
+
+## Proyección pura de staking (sin conectar aún a la vista)
+
+Se añadió `src/game/staking-projection.js`:
+- calcula la recompensa pendiente a partir de capital, tasa y tiempo transcurrido;
+- conserva la proporción elegible/excluida del capital, importante para que semillas regaladas o compradas no se vuelvan convertibles a MGR;
+- devuelve nuevos importes y procedencias sin mutar el jugador;
+- si falta procedencia, aplica la regla fail-closed y clasifica la recompensa como excluida;
+- no escribe `earned` ni avanza `stake_t` en la base de datos.
+
+El helper todavía no está conectado a `view()` ni sustituye `accrue()`. Es intencional: primero se valida el cálculo por separado, después se integrará en una vista proyectada y se comparará contra el resultado actual con reloj fijo antes de cambiar el endpoint.
+
+Workflow PostgreSQL aislado: https://github.com/maurioccelli-commits/Granja-server/actions/runs/49001830840 — éxito, incluida la prueba de procedencia proporcional, reloj anterior, inmutabilidad y fail-closed.
+
+Workflow HTTP aislado: https://github.com/maurioccelli-commits/Granja-server/actions/runs/49001816377 — éxito, 5.000 solicitudes mezcladas y recurrentes sin errores. En esta ejecución, jugadores recurrentes p95 349,8 ms; 1.000 en vuelo p95 3.738,9 ms; 2.000 en vuelo p95 2.987,8 ms. Son mediciones de un runner compartido y no una garantía de capacidad productiva.
