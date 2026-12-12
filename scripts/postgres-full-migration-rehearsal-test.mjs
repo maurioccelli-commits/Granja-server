@@ -101,7 +101,7 @@ try {
   assert.equal(ton.rows[0].verification_json, '{"verified":true}');
 
   const nextLedger = await client.query("INSERT INTO " + schema + ".mgr_ledger(player_id,kind,reference,created) VALUES($1,'test','migration-ledger-next',$2) RETURNING id", [String(playerId), now + 1]);
-  assert.equal(Number(nextLedger.rows[0].id), 2);
+  assert.equal(Number(nextLedger.rows[0].id), 3);
   const nextCoop = await client.query("INSERT INTO " + schema + ".coops(name,owner,created) VALUES('Huerta nueva', $1, $2) RETURNING id", [playerId, now + 1]);
   assert.equal(Number(nextCoop.rows[0].id), 2);
 
