@@ -38,11 +38,19 @@ export function createPostgresJobStore(database) {
     );
     if (result.rows[0]) return { created: true, job: result.rows[0] };
     const existing = await queryable.query(
-      `SELECT id, topic, dedupe_key, status, attempts, available_at
+      `SELECT id, topic, dedupe_key, status, attempts, available_at,
+              (payload = $3::jsonb) AS same_payload
        FROM background_jobs WHERE topic = $1 AND dedupe_key = $2`,
-      [topic, dedupeKey],
+      [topic, dedupeKey, JSON.stringify(payload)],
     );
-    return { created: false, job: existing.rows[0] };
+    if (!existing.rows[0]) {
+      throw new Error("No se pudo recuperar el trabajo existente tras una deduplicación.");
+    }
+    if (!existing.rows[0].same_payload) {
+      throw new Error("La clave de deduplicación ya existe con un contenido diferente.");
+    }
+    const { same_payload: _samePayload, ...existingJob } = existing.rows[0];
+    return { created: false, job: existingJob };
   }
 
   return Object.freeze({
