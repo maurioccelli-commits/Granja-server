@@ -16,6 +16,8 @@ const row = {
   extra: JSON.stringify({ mgrLocked: [3,0,0], mgrStakeLocked: [1,0,0], dc: ["girasoles","obsolete"], dp: [{id:"rosas"},{id:"obsolete"}] }),
   banned: 0, nt_at: 0, last_seen: 0, mgr_balance: 0,
 };
+assert.equal(codec.decode(undefined), undefined, "missing SQLite row preserves undefined");
+assert.equal(codec.decode(null), null, "missing PostgreSQL row preserves null");
 const player = codec.decode(row);
 assert.deepEqual(player.collects, [900,900,900], "legacy collect_t fallback");
 assert.deepEqual(player.animals, emptyAnimals(), "nullable animals get runtime defaults");
