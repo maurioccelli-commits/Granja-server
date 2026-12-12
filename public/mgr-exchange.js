@@ -134,12 +134,12 @@
       if (!result || result.ok !== true || !Number.isFinite(Number(result.priceMGRPerGRAM)) || !Number.isFinite(Number(result.reserveMGR)) || !Number.isFinite(Number(result.reserveGRAM))) {
         throw new Error(result?.error || "La respuesta del pool llegó incompleta desde el servidor.");
       }
-      pool = result; error = ""; renderPool();
+      pool = result; renderPool();
     } catch (e) {
-      error = e.message;
+      const errorMessage = e?.message || "Error desconocido al consultar el pool.";
       $("exPrice").textContent = "No disponible";
       $("exReserveMgr").textContent = $("exReserveGram").textContent = "—";
-      $("exPoolStatus").textContent = "No se pudo verificar el pool: " + error;
+      $("exPoolStatus").textContent = "No se pudo verificar el pool: " + errorMessage;
     } finally { loading = false; $("exRefresh").disabled = false; }
   }
   function setDirection(next) {
