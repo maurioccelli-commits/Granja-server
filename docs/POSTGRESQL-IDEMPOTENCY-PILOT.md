@@ -26,7 +26,7 @@ La tabla `operation_idempotency` conserva el alcance, la clave de solicitud, la 
 
 El script `scripts/postgres-idempotency-test.js` prueba conversiones simultáneas, repetición de respuesta, clave reutilizada con importe distinto, rollback/reintento y dos solicitudes concurrentes del mismo retiro.
 
-La primera ejecución detectó un error en el propio script: creaba dos veces la tabla de prueba `economic_test_ledger`. Se eliminó la creación duplicada. La corrección aún necesita una ejecución CI satisfactoria; no declarar el piloto aprobado hasta ver `POSTGRESQL_IDEMPOTENCY_OK`.
+La ejecución CI del 12/12/2026 completó correctamente y produjo `POSTGRESQL_IDEMPOTENCY_OK`. Se corrigió una expectativa incorrecta de la prueba concurrente: cualquiera de las dos solicitudes puede ganar la carrera, pero solo una debe ejecutar el movimiento y la otra debe recuperar la respuesta guardada. Se añadió además una prueba para dos claves distintas que compiten por el mismo saldo, que debe permitir una sola reserva cuando el saldo no alcanza para ambas. La ampliación está pendiente de su nueva ejecución CI.
 
 ## Próximos pasos antes de integrar
 
