@@ -115,3 +115,16 @@ Se añadió `src/game/player-event-random.js` y su prueba `scripts/player-event-
 Una clave candidata es `orders:<semana>:<posición>:<versión-de-generación>`. La versión debe incrementarse únicamente cuando se regeneran los pedidos pendientes por un cambio real en los animales disponibles; no debe cambiar al consultar, reintentar ni reiniciar. Cada valor aleatorio interno de `genPedido` utilizaría un índice fijo (0, 1, 2...) dentro de esa clave.
 
 Antes de conectar `genPedido`, faltan pruebas de caracterización de la regeneración semanal, pedidos completados, cambios de composición, liquidación offline y reinicio. El prototipo actual solo prueba el generador aislado; no certifica todavía equivalencia económica del juego.
+## Piloto de identidad y generación determinista de pedidos
+
+Se añadieron tres piezas aisladas, todavía no conectadas al runtime:
+
+- `src/game/order-generation-state.js`: modela semana, versión de generación y conservación de pedidos completados.
+- `src/game/deterministic-order-generator.js`: reproduce el orden de sorteos de `genPedido` (cantidad de productos, selección y cantidades) usando la clave estable del evento.
+- Pruebas `scripts/order-generation-state-test.mjs` y `scripts/deterministic-order-generator-test.mjs`.
+
+La identidad propuesta es `orders:v1:week:<semana>:generation:<versión>:slot:<posición>`. Si se modifica la composición animal, los pedidos pendientes se sustituyen y la versión avanza; los completados se conservan. Una semana nueva comienza con una versión nueva. Una lectura/reintento con la misma semana y composición no avanza la versión.
+
+**Límite de seguridad:** la versión todavía no se escribe en `p.extra.po`, ni el generador reemplaza `genPedido(ty)`. El código de producción sigue usando el RNG compartido. Las funciones nuevas son un modelo puro y un generador aislado; aún no prueban equivalencia de recompensas ni el comportamiento completo de liquidación offline. La integración requerirá guardar la versión y la semilla en la misma actualización atómica del jugador, además de una migración compatible para pedidos existentes.
+
+La CI aislada incorpora las pruebas nuevas. Esto valida el modelo en Node, no el juego completo ni la base PostgreSQL real.
