@@ -30,6 +30,8 @@ jobs:
         run: npm ci
       - name: Run complete project regression suite
         run: npm test
+      - name: Verify Telegram code publication retries
+        run: node --no-warnings test-telegram-code-publication-retry.mjs
       - name: Verify indexed offline notifications and community activity counts
         run: node test-offline-notification-index.mjs
       - name: Verify deterministic weekly orders in game runtime
