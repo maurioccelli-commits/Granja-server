@@ -218,6 +218,8 @@ export async function simulateMGRExchangeQuote({ direction, amount, fetchImpl = 
     priceImpactPercent,
     slippageTolerance: Number(simulation.slippage_tolerance) * 100,
     gasBudgetTON: simulation.gas_params?.gas_budget ? fromAtomicUnits(simulation.gas_params.gas_budget, 9) : null,
+    estimatedGasConsumptionTON: simulation.gas_params?.estimated_gas_consumption ? fromAtomicUnits(simulation.gas_params.estimated_gas_consumption, 9) : null,
+    forwardGasTON: simulation.gas_params?.forward_gas ? fromAtomicUnits(simulation.gas_params.forward_gas, 9) : null,
     poolAddress: simulation.pool_address,
     routerAddress: simulation.router_address,
     // Carry forward the independently verified native-TON identity from the pool lookup.
@@ -244,6 +246,7 @@ export async function simulateMGRExchangeQuote({ direction, amount, fetchImpl = 
     recommendedMinAskUnits: simulation.recommended_min_ask_units || simulation.min_ask_units,
     gasParams: {
       gasBudget: simulation.gas_params?.gas_budget || null,
+      estimatedGasConsumption: simulation.gas_params?.estimated_gas_consumption || null,
       forwardGas: simulation.gas_params?.forward_gas || null,
     },
     updatedAt: Date.now(),
@@ -259,6 +262,9 @@ export async function buildMGRExchangeTransaction({ direction, amount, walletAdd
   if (rawAddress(quote.routerInfo.address) !== rawAddress(quote.routerAddress)) throw new Error("El Router de la simulación no coincide con el Router verificado.");
   if (String(quote.gramAssetKind).toLowerCase() !== "ton" || rawAddress(quote.tokenGRAMAddress) !== rawAddress(TON_NATIVE_ADDRESS)) {
     throw new Error("El SDK no puede preparar la ruta: GRAM no coincide con el TON nativo verificado.");
+  }
+  if (direction === "buy" && (!quote.gasParams?.forwardGas || BigInt(String(quote.gasParams.forwardGas)) <= 0n)) {
+    throw new Error("STON.fi no informó forward_gas para esta compra. Se bloqueó la preparación para evitar el gas predeterminado de 0,3 TON del SDK.");
   }
   const contracts = dexFactory(quote.routerInfo);
   const client = new Client({
@@ -295,6 +301,14 @@ export async function buildMGRExchangeTransaction({ direction, amount, walletAdd
     queryId: queryId.toString(),
     requiresWalletSignature: true,
     network: "mainnet",
+    gasBreakdown: direction === "buy" ? {
+      principalTON: fromAtomicUnits(quote.offerUnits, 9),
+      forwardGasTON: quote.forwardGasTON,
+      estimatedGasConsumptionTON: quote.estimatedGasConsumptionTON,
+      gasBudgetTON: quote.gasBudgetTON,
+      totalRequestedTON: fromAtomicUnits(txParams.value, 9),
+      additionalTON: fromAtomicUnits(BigInt(txParams.value) - BigInt(quote.offerUnits), 9),
+    } : null,
     validUntil: Math.floor(Date.now() / 1000) + 300,
     messages: [{
       address: txParams.to.toString(),

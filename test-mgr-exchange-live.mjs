@@ -20,7 +20,10 @@ assert.equal(buy.askAddress, pool.tokenMGRAddress);
 assert.ok(Number(buy.outputAmount) > 0);
 assert.ok(Number(buy.minOutputAmount) > 0);
 assert.ok(Number.isFinite(buy.priceImpactPercent));
+assert.ok(Number(buy.forwardGasTON) > 0, "STON.fi debe informar forward_gas para evitar el default de 0,3 TON del SDK");
+assert.ok(Number(buy.estimatedGasConsumptionTON) > 0, "STON.fi debe informar el consumo de gas estimado");
 console.log("STON.fi live buy simulation:", buy.inputAmount, "GRAM →", buy.outputAmount, "MGR · minimum", buy.minOutputAmount);
+console.log("STON.fi live gas:", { estimatedGasConsumptionTON: buy.estimatedGasConsumptionTON, forwardGasTON: buy.forwardGasTON, gasBudgetTON: buy.gasBudgetTON });
 
 const sell = await simulateMGRExchangeQuote({ direction: "sell", amount: "1000" });
 assert.equal(sell.poolAddress, pool.poolAddress);
