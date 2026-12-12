@@ -28,7 +28,7 @@ try {
  const coop=plan.ddlPreview.find(x=>x.startsWith("CREATE TABLE coops"));
  assert.ok(coop);
  assert.doesNotMatch(coop,/COLLATE|UNIQUE/i);
- assert.ok(plan.indexPreview.some(x=>/UNIQUE INDEX coops_name_lower_unique.*lower\(name\)/i.test(x)));
+ assert.ok(plan.indexPreview.some(x=>/UNIQUE INDEX coops_name_lower_unique.*lower\\(name\\s+COLLATE\\s+\"C\"\\)/i.test(x)));
  assert.ok(plan.indexPreview.some(x=>/players_amount/i.test(x)));
  assert.equal(plan.sqliteSequences[0].table,"coops");
  assert.equal(plan.sqliteSequences[0].sequence,"1");
