@@ -23,7 +23,8 @@
     "@ton/core": "^0.63.1",
     "@ton/crypto": "^3.3.0",
     "@ton/ton": "^16.0.0",
-    "tweetnacl": "^1.0.3"
+    "tweetnacl": "^1.0.3",
+    "pg": "^8.16.3"
   },
   "devDependencies": {
     "@ton/blueprint": "^0.47.1",
