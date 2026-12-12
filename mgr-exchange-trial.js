@@ -156,8 +156,13 @@ export function validateMGRExchangeTrialTransaction(tx, verifiedPool) {
     minAskUnits = BigInt(String(quote.recommendedMinAskUnits));
     value = BigInt(String(message.amount));
   } catch { throw new Error("Los importes finales de la transacción no son válidos."); }
-  if (offerUnits <= 0n || minAskUnits <= 0n || value <= 0n || value > MGR_EXCHANGE_TRIAL_MAX_NANOTON) {
-    throw new Error("La operación supera el límite total de 0,01 TON, incluido el gas, o contiene importes inválidos.");
+  // The 0.01 TON trial cap applies to the swap principal only. The outer
+  // TON Connect message also carries execution gas, which is paid on top.
+  // Never cap message.amount at the purchase limit; ensure it can fund the
+  // requested principal and is a positive, valid amount.
+  if (offerUnits <= 0n || offerUnits > MGR_EXCHANGE_TRIAL_MAX_NANOTON ||
+      minAskUnits <= 0n || value <= 0n || value < offerUnits) {
+    throw new Error("La compra supera el límite de 0,01 TON (sin incluir gas) o contiene importes inválidos.");
   }
   return true;
 }
