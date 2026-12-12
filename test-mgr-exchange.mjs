@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { Address } from "@ton/core";
+import { Client, dexFactory } from "@ston-fi/sdk";
 import { calculateMGRExchangeQuote, getMGRExchangePool, simulateMGRExchangeQuote, buildMGRExchangeTransaction } from "./mgr-exchange.js";
 
 const pool = { reserveMGR: 3_460_412, reserveGRAM: 5.90459, totalFeePercent: 0.2 };
@@ -73,3 +74,20 @@ await assert.rejects(
   /TON Mainnet/i
 );
 console.log("MGR Exchange: rechazo de wallets fuera de Mainnet OK.");
+
+const sdkRouterInfo = {
+  address: gramMaster,
+  majorVersion: 2,
+  minorVersion: 2,
+  ptonMasterAddress: gramMaster,
+  ptonVersion: "v2",
+  ptonWalletAddress: gramMaster,
+  routerType: "ConstantProduct",
+};
+const sdkContracts = dexFactory(sdkRouterInfo);
+const sdkClient = new Client({ endpoint: "https://toncenter.com/api/v2/jsonRPC" });
+const sdkRouter = sdkClient.open(sdkContracts.Router.create(gramMaster));
+assert.equal(typeof sdkRouter.getSwapTonToJettonTxParams, "function");
+assert.equal(typeof sdkRouter.getSwapJettonToTonTxParams, "function");
+assert.ok(sdkContracts.pTON.create(gramMaster));
+console.log("MGR Exchange: métodos SDK TON↔Jetton y pTON disponibles OK.");
