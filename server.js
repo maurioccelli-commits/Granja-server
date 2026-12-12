@@ -1165,12 +1165,16 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     if(type==="harv"){if(p.harv<qty)fail("No tenés suficiente 🌾 para esta operación");p.harv-=qty;return null;}
     else if(type==="seed"){if(Math.floor(p.seeds[aid]+1e-9)<qty)fail("No tenés suficientes semillas");return takeSeeds(p,aid,qty);}
     else if(type==="product"){const pr=p.extra.pr||(p.extra.pr=ANIMALS.map(()=>0));if(Math.floor((pr[aid]||0)+1e-9)<qty)fail("No tenés suficientes productos en stock");pr[aid]-=qty;return null;}
+    else if(type==="water"){const stock=p.extra.ag||0;if(stock<qty)fail("No tenés suficientes unidades de agua");p.extra.ag=stock-qty;return null;}
+    else if(type==="remedy"){const stock=p.extra.rm||0;if(stock<qty)fail("No tenés suficientes remedios");p.extra.rm=stock-qty;return null;}
     else fail("Recurso no permitido");
   };
   const marketGive=(p,type,aid,qty,lot=null)=>{
     if(type==="harv")p.harv+=qty;
     else if(type==="seed"){if(lot){if(Math.abs(lot.eligible+lot.excluded-qty)>1e-8)fail("Lote de semillas incompleto");addSeeds(p,aid,lot.eligible,"eligible");addSeeds(p,aid,lot.excluded,"excluded");}else addSeeds(p,aid,qty,"excluded");}
     else if(type==="product"){const pr=p.extra.pr||(p.extra.pr=ANIMALS.map(()=>0));pr[aid]=(pr[aid]||0)+qty;}
+    else if(type==="water")p.extra.ag=(p.extra.ag||0)+qty;
+    else if(type==="remedy")p.extra.rm=(p.extra.rm||0)+qty;
     else fail("Recurso no permitido");
   };
   const splitSeedLot=(lot,part,total)=>{ if(!lot||!Number.isFinite(part)||!Number.isFinite(total)||part<0||part>total||total<=0) fail("Lote de semillas inválido"); const ratio=part/total; const eligible=lot.eligible*ratio; const excluded=lot.excluded*ratio; return {part:{eligible,excluded},rest:{eligible:lot.eligible-eligible,excluded:lot.excluded-excluded}}; };
@@ -1239,7 +1243,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         (SELECT COUNT(*) FROM market_ledger m WHERE m.counterparty_id=l.seller_id AND m.kind='purchase') seller_sales
         FROM market_listings l JOIN players p ON p.id=l.seller_id
         WHERE l.status='active' AND l.expires>? ORDER BY l.created DESC LIMIT 100`).all(t);
-      const label=(type,aid)=>type==="harv"?{name:"Cosecha",icon:"🌾"}:type==="seed"?{name:CROPS[aid]?.name||"Semilla",icon:"🌱"}:{name:ANIMALS[aid]?.product||"Producto",icon:ANIMALS[aid]?.icon||"📦"};
+      const label=(type,aid)=>type==="harv"?{name:"Cosecha",icon:"🌾"}:type==="seed"?{name:CROPS[aid]?.name||"Semilla",icon:"🌱"}:type==="product"?{name:ANIMALS[aid]?.product||"Producto",icon:ANIMALS[aid]?.icon||"📦"}:type==="water"?{name:"Agua (12 horas)",icon:"💧"}:{name:"Remedio",icon:"💊"};
       const listings=rows.map(l=>({id:l.id,seller:(l.seller_name||"Granjero").slice(0,24),mine:l.seller_id===id,itemType:l.item_type,itemId:l.item_id,item:label(l.item_type,l.item_id),qty:l.qty_left,payType:l.pay_type,payId:l.pay_id,payment:label(l.pay_type,l.pay_id),unitPrice:l.unit_price,created:l.created,expires:l.expires,sellerRating:Number(l.seller_rating)||0,sellerReviews:l.seller_reviews,sellerSales:l.seller_sales}));
       const own=db.prepare("SELECT COUNT(*) n FROM market_listings WHERE seller_id=? AND status='active' AND expires>?").get(id,t).n;
       const purchases=db.prepare(`SELECT m.listing_id,m.item_type,m.item_id,m.item_qty,m.pay_type,m.pay_id,m.pay_qty,m.created,
@@ -1256,11 +1260,13 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         const prev=db.prepare("SELECT actor_id,action,result FROM market_requests WHERE request_id=?").get(requestId);
         if(prev){if(prev.actor_id!==id||prev.action!=="publish")fail("Identificador de solicitud ya utilizado");const out=JSON.parse(prev.result);db.exec("COMMIT");return out;}
         assertMarketNotRestricted(db,id,now());
-        const allowed=t=>["harv","seed","product"].includes(t);
+        const allowed=t=>["harv","seed","product","water","remedy"].includes(t);
         if(!allowed(itemType)||!allowed(payType))fail("Tipo de recurso no permitido");
         if(itemType==="seed"&&(!Number.isInteger(itemId)||itemId<0||itemId>=N))fail("Semilla inválida");
         if(itemType==="product"&&(!Number.isInteger(itemId)||!ANIMALS[itemId]))fail("Producto inválido");
         if(payType==="seed"&&(!Number.isInteger(payId)||payId<0||payId>=N)||payType==="product"&&(!Number.isInteger(payId)||!ANIMALS[payId]))fail("Recurso de pago inválido");
+        if(["water","remedy"].includes(itemType))itemId=0;
+        if(["water","remedy"].includes(payType))payId=0;
         if(itemType==="harv")itemId=0;if(payType==="harv")payId=0;
         if(itemType===payType&&itemId===payId)fail("No podés ofrecer y cobrar el mismo recurso");
         if(!Number.isSafeInteger(qty)||qty<1||qty>1000000||!Number.isSafeInteger(unitPrice)||unitPrice<1||unitPrice>1000000000)fail("Cantidad o precio inválido");
