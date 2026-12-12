@@ -7,6 +7,14 @@ function requiredText(value, label, max = 200) {
   return value;
 }
 
+function requiredFencingToken(value) {
+  if (typeof value !== "string" || !/^(0|[1-9]\\d*)$/.test(value)) {
+    throw new TypeError("fencingToken debe ser una cadena BIGINT decimal exacta.");
+  }
+  if (BigInt(value) > 9223372036854775807n) throw new RangeError("fencingToken excede BIGINT.");
+  return value;
+}
+
 function positiveInteger(value, label, max = 1000) {
   if (!Number.isInteger(value) || value < 1 || value > max) {
     throw new RangeError(`${label} debe estar entre 1 y ${max}.`);
@@ -93,41 +101,42 @@ export function createPostgresJobStore(database) {
            )
            UPDATE background_jobs AS jobs
            SET status = 'processing', attempts = jobs.attempts + 1,
+               fencing_token = jobs.fencing_token + 1,
                locked_at = NOW(), lock_token = $3, updated_at = NOW()
            FROM picked
            WHERE jobs.id = picked.id
            RETURNING jobs.id, jobs.topic, jobs.dedupe_key, jobs.payload,
-                     jobs.attempts, jobs.lock_token`,
+                     jobs.attempts, jobs.lock_token, jobs.fencing_token`,
           [limit, maxAttempts, lockToken],
         );
         return result.rows;
       });
     },
 
-    async renew({ id, lockToken }) {
+    async renew({ id, lockToken, fencingToken }) {
       const result = await database.query(
         `UPDATE background_jobs
          SET locked_at = NOW(), updated_at = NOW()
-         WHERE id = $1 AND status = 'processing' AND lock_token = $2
+         WHERE id = $1 AND status = 'processing' AND lock_token = $2 AND fencing_token = $3
          RETURNING id`,
-        [id, requiredText(lockToken, "lockToken", 200)],
+        [id, requiredText(lockToken, "lockToken", 200), requiredFencingToken(fencingToken)],
       );
       return result.rowCount === 1;
     },
 
-    async complete({ id, lockToken }) {
+    async complete({ id, lockToken, fencingToken }) {
       const result = await database.query(
         `UPDATE background_jobs
          SET status = 'done', completed_at = NOW(), updated_at = NOW(),
              locked_at = NULL, lock_token = NULL, last_error = NULL
-         WHERE id = $1 AND status = 'processing' AND lock_token = $2
+         WHERE id = $1 AND status = 'processing' AND lock_token = $2 AND fencing_token = $3
          RETURNING id`,
-        [id, requiredText(lockToken, "lockToken", 200)],
+        [id, requiredText(lockToken, "lockToken", 200), requiredFencingToken(fencingToken)],
       );
       return result.rowCount === 1;
     },
 
-    async retry({ id, lockToken, error, delaySeconds = 30, maxAttempts = 8 }) {
+    async retry({ id, lockToken, fencingToken, error, delaySeconds = 30, maxAttempts = 8 }) {
       positiveInteger(delaySeconds, "delaySeconds", 86400);
       positiveInteger(maxAttempts, "maxAttempts", 100);
       const result = await database.query(
@@ -136,10 +145,10 @@ export function createPostgresJobStore(database) {
              available_at = NOW() + ($3 * INTERVAL '1 second'),
              locked_at = NULL, lock_token = NULL,
              last_error = LEFT($5, 1000), updated_at = NOW()
-         WHERE id = $1 AND status = 'processing' AND lock_token = $2
+         WHERE id = $1 AND status = 'processing' AND lock_token = $2 AND fencing_token = $6
          RETURNING id, status, attempts, available_at`,
         [id, requiredText(lockToken, "lockToken", 200), delaySeconds,
-         maxAttempts, String(error ?? "Error desconocido")],
+         maxAttempts, String(error ?? "Error desconocido"), requiredFencingToken(fencingToken)],
       );
       return result.rows[0] ?? null;
     },
