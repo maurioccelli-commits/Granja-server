@@ -30,6 +30,8 @@ on:
       - "scripts/events-maintenance-test.mjs"
       - "scripts/events-database-maintenance-test.mjs"
       - "scripts/farmer-settlement-cursor-test.mjs"
+      - "scripts/player-random-transaction-test.mjs"
+      - "src/game/player-random.js"
       - "src/game/farmer-settlement-cursor.js"
       - "src/game/plot-projection.js"
       - "src/game/staking-projection.js"
