@@ -1842,8 +1842,14 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     },
     adminCodigoAuto: (on) => { const enabled = !!on; db.prepare("INSERT OR REPLACE INTO mgr_meta(key,value) VALUES('auto_codes_off',?)").run(enabled ? 0 : 1); db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(now(), "códigos automáticos", null, enabled ? "Activados desde administración" : "Pausados desde administración"); return enabled; },
     codigoPublicado: (code, error) => {
-      db.prepare("UPDATE codes SET posted=1 WHERE code=?").run(code);
-      if (error) db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(now(), "código error", null, `${code}: ${String(error).slice(0, 150)}`);
+      // Un fallo temporal de Telegram no confirma la publicación: dejar posted=0
+      // permite que el trabajador vuelva a intentarlo en el siguiente ciclo.
+      if (!error) {
+        db.prepare("UPDATE codes SET posted=1 WHERE code=?").run(code);
+        return true;
+      }
+      db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(now(), "código error", null, `${code}: ${String(error).slice(0, 150)}`);
+      return false;
     },
     adminCodigoAccion: (code, accion) => {
       code = String(code).toUpperCase();
