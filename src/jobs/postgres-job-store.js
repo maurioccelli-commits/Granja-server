@@ -8,7 +8,7 @@ function requiredText(value, label, max = 200) {
 }
 
 function requiredFencingToken(value) {
-  if (typeof value !== "string" || !/^(0|[1-9]\\d*)$/.test(value)) {
+  if (typeof value !== "string" || !/^(0|[1-9]\d*)$/.test(value)) {
     throw new TypeError("fencingToken debe ser una cadena BIGINT decimal exacta.");
   }
   if (BigInt(value) > 9223372036854775807n) throw new RangeError("fencingToken excede BIGINT.");
