@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { executeClaimedJob } from "../src/jobs/worker-runner.js";
 
-function fakeStore({ complete = true, retryResult = { status: "pending" } } = {}) {
+function fakeStore({ complete = true, renewed = true, retryResult = { status: "pending" } } = {}) {
   const calls = [];
   return {
     calls,
+    async renew(input) { calls.push({ method: "renew", input }); return renewed; },
     async complete(input) { calls.push({ method: "complete", input }); return complete; },
     async retry(input) { calls.push({ method: "retry", input }); return retryResult; },
   };
@@ -67,6 +68,44 @@ const job = { id: "job-1", topic: "telegram.notice", payload: { playerId: "test-
     handlers: { "telegram.notice": async () => { throw new Error("temporary"); } },
   });
   assert.equal(result.status, "lease_lost");
+}
+
+
+{
+  const store = fakeStore();
+  let receivedSignal;
+  const result = await executeClaimedJob({
+    job, lockToken: "long-worker", store, heartbeatIntervalMs: 5,
+    handlers: {
+      "telegram.notice": async (_payload, _job, context) => {
+        receivedSignal = context.signal;
+        await new Promise(resolve => setTimeout(resolve, 30));
+      },
+    },
+  });
+  assert.equal(result.status, "done");
+  assert.ok(store.calls.filter(call => call.method === "renew").length >= 1,
+    "Un handler largo debe renovar su lease mientras sigue ejecutándose");
+  assert.equal(store.calls.at(-1).method, "complete");
+  assert.equal(receivedSignal.aborted, false);
+}
+
+{
+  const store = fakeStore({ renewed: false });
+  let receivedSignal;
+  const result = await executeClaimedJob({
+    job, lockToken: "expired-worker", store, heartbeatIntervalMs: 2,
+    handlers: {
+      "telegram.notice": async (_payload, _job, context) => {
+        receivedSignal = context.signal;
+        await new Promise(resolve => setTimeout(resolve, 15));
+      },
+    },
+  });
+  assert.equal(result.status, "lease_lost");
+  assert.equal(receivedSignal.aborted, true, "El handler debe recibir señal de cancelación al perder el lease");
+  assert.equal(store.calls.some(call => call.method === "complete" || call.method === "retry"), false,
+    "Un worker que perdió el lease no debe confirmar ni reintentar");
 }
 
 console.log("POSTGRESQL_WORKER_RUNNER_OK");
