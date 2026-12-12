@@ -1,0 +1,78 @@
+import assert from "node:assert/strict";
+import pg from "pg";
+import { createPostgresDatabase } from "../src/db/postgres.js";
+import { createPostgresPlayerRepository } from "../src/db/postgres-player-repository.js";
+
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) throw new Error("DATABASE_URL es obligatorio para esta prueba.");
+
+const schema = "player_repo_" + process.pid;
+const admin = new pg.Pool({ connectionString, max: 2 });
+const database = createPostgresDatabase({ connectionString, max: 8, applicationName: "mini-granja-player-repository-ci" });
+const scopedDatabase = {
+  query: (sql, values) => database.query(sql, values),
+  withTransaction: work => database.withTransaction(async client => {
+    await client.query("SET LOCAL search_path TO " + '"' + schema + '"');
+    return work(client);
+  }),
+};
+const repository = createPostgresPlayerRepository(scopedDatabase);
+const json = value => JSON.stringify(value);
+const initial = () => ({
+  name: "Jugador de prueba", harv: 0, seed: 0, stake: 0, stake_t: 1800000000000,
+  plots: json([null, null, null]), created: 1800000000000, stake_earned: 0,
+  seeds: json(Array(25).fill(0)), stakes: json(Array(25).fill(0)), earned: json(Array(25).fill(0)),
+  collect_t: 0, animals: json([]), collects: json(Array(25).fill(0)), extra: json({}),
+  banned: 0, nt_at: 0, last_seen: 0, mgr_balance: 0,
+});
+
+try {
+  await admin.query('CREATE SCHEMA "' + schema + '"');
+  await admin.query('CREATE TABLE "' + schema + '".players (' +
+    'id BIGINT PRIMARY KEY, name TEXT, harv DOUBLE PRECISION NOT NULL, seed DOUBLE PRECISION NOT NULL,' +
+    'stake DOUBLE PRECISION NOT NULL, stake_t BIGINT NOT NULL, plots TEXT NOT NULL, created BIGINT NOT NULL,' +
+    'stake_earned DOUBLE PRECISION NOT NULL DEFAULT 0, seeds TEXT, stakes TEXT, earned TEXT,' +
+    'collect_t BIGINT NOT NULL DEFAULT 0, animals TEXT, collects TEXT, extra TEXT,' +
+    'banned BIGINT NOT NULL DEFAULT 0, nt_at BIGINT NOT NULL DEFAULT 0, last_seen BIGINT NOT NULL DEFAULT 0,' +
+    'mgr_balance DOUBLE PRECISION NOT NULL DEFAULT 0)');
+  const id = 990000071;
+
+  await repository.withPlayer(id, initial(), player => {
+    assert.equal(player.name, "Jugador de prueba");
+    player.harv = 10;
+    player.seeds = json([10, ...Array(24).fill(0)]);
+  });
+  assert.equal((await repository.read(id)).harv, 10);
+
+  // Concurrent increments must serialize on SELECT ... FOR UPDATE.
+  await Promise.all(Array.from({ length: 40 }, () =>
+    repository.withPlayer(id, initial(), async player => {
+      const current = player.harv;
+      await new Promise(resolve => setTimeout(resolve, 2));
+      player.harv = current + 1;
+    })
+  ));
+  assert.equal((await repository.read(id)).harv, 50);
+
+  // Failed business logic must roll back the player mutation.
+  await assert.rejects(repository.withPlayer(id, initial(), player => {
+    player.harv = 999999;
+    throw new Error("simulated game action failure");
+  }), /simulated game action failure/);
+  assert.equal((await repository.read(id)).harv, 50);
+
+  // Existing player data must never be replaced by a later "initial" state.
+  await repository.withPlayer(id, { ...initial(), name: "Estado inicial distinto", harv: 1 }, player => {
+    assert.equal(player.name, "Jugador de prueba");
+    assert.equal(player.harv, 50);
+    player.last_seen = 1800000001000;
+  });
+  assert.equal((await repository.read(id)).harv, 50);
+  assert.equal((await repository.read(id)).last_seen, "1800000001000");
+
+  console.log("POSTGRES_PLAYER_REPOSITORY_OK create=1 concurrentIncrements=40 rollback=verified existingStatePreserved=true");
+} finally {
+  await admin.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE').catch(() => {});
+  await admin.end();
+  await database.close();
+}
