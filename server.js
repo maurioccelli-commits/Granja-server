@@ -3236,7 +3236,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           if (!limit.allowed) { res.setHeader("retry-after", String(limit.retryAfter)); return json(res, 429, { error: "Demasiadas consultas al Exchange. Esperá un momento.", retryAfter: limit.retryAfter }); }
           try {
             const pool = await getMGRExchangePool();
-            return json(res, 200, pool);
+            return json(res, 200, { ...pool, transactionsEnabled: process.env.MGR_EXCHANGE_SWAPS_ENABLED === "1" });
           } catch (error) {
             console.warn("[MGR Exchange pool read-only]", error?.message || error);
             return json(res, 502, {
@@ -3252,7 +3252,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             const direction = body?.direction;
             const amount = body?.amount;
             const quote = await simulateMGRExchangeQuote({ direction, amount });
-            return json(res, 200, quote);
+            return json(res, 200, { ...quote, transactionsEnabled: process.env.MGR_EXCHANGE_SWAPS_ENABLED === "1" });
           } catch (error) {
             return json(res, 422, {
               ok: false, readOnly: true, transactionsEnabled: false,
@@ -3261,6 +3261,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           }
         }
         if (r === "exchange/mgr/transaction" && req.method === "POST") {
+          if (process.env.MGR_EXCHANGE_SWAPS_ENABLED !== "1") return json(res, 423, { error: "Los swaps reales están deshabilitados durante la validación del Exchange." });
           const limit = allowMgrExchangeRequest(id);
           if (!limit.allowed) { res.setHeader("retry-after", String(limit.retryAfter)); return json(res, 429, { error: "Demasiadas solicitudes. Esperá un momento.", retryAfter: limit.retryAfter }); }
           try {
