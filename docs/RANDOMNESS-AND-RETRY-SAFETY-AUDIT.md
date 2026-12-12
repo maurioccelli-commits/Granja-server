@@ -85,3 +85,10 @@ El módulo deriva cada valor de una semilla individual, un contador decimal y un
 La prueba simula una transacción que consume dos valores y falla: el estado persistido permanece igual y el reintento reproduce exactamente ambos valores. También comprueba avance del contador al confirmar, separación de secuencias entre jugadores, separación por dominio y validación de entradas.
 
 El workflow aislado de GitHub Actions ejecutará esta prueba. Hasta que la prueba y la revisión de integración estén completas, esto es solo un prototipo matemático; no demuestra todavía concurrencia real ni persistencia transaccional PostgreSQL.
+
+
+### Resultado de la prueba del prototipo
+
+Se ejecutó la prueba del módulo y sus escenarios en un entorno Node.js aislado: `PLAYER_RANDOM_TRANSACTIONAL_RETRY_OK`. Pasaron rollback/reintento idéntico, avance al confirmar, aislamiento de secuencias, separación por dominio y validación de datos.
+
+La ejecución fue local y aislada; no fue una prueba de PostgreSQL ni de concurrencia real. El workflow quedó configurado para ejecutar la misma prueba en GitHub Actions, pero todavía no hay una ejecución asociada al último commit. Por eso no se declara CI aprobado para este nuevo prototipo.
