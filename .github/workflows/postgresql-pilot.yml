@@ -32,7 +32,11 @@ on:
       - "scripts/farmer-settlement-cursor-test.mjs"
       - "scripts/player-random-transaction-test.mjs"
       - "scripts/player-event-random-test.mjs"
+      - "scripts/order-generation-state-test.mjs"
+      - "scripts/deterministic-order-generator-test.mjs"
       - "src/game/player-event-random.js"
+      - "src/game/order-generation-state.js"
+      - "src/game/deterministic-order-generator.js"
       - "scripts/player-random-postgres-transaction-test.mjs"
       - "src/game/player-random.js"
       - "src/game/farmer-settlement-cursor.js"
@@ -142,6 +146,10 @@ jobs:
         run: node scripts/player-random-transaction-test.mjs
       - name: Verify deterministic event-scoped player random
         run: node scripts/player-event-random-test.mjs
+      - name: Verify weekly order generation identity transitions
+        run: node scripts/order-generation-state-test.mjs
+      - name: Verify deterministic order generation and retry stability
+        run: node scripts/deterministic-order-generator-test.mjs
       - name: Verify player random rollback and concurrency in PostgreSQL
         run: node scripts/player-random-postgres-transaction-test.mjs
       - name: Run isolated PostgreSQL safety checks
