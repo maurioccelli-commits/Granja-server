@@ -285,19 +285,20 @@ test("la API rechaza iniciar y reclamar videos si falta confirmación autenticad
   const db = openDb(":memory:");
   const game = createGame(db);
   const saved = {
-    dev: CFG.dev, adsBlockId: CFG.adsBlockId, adsSecret: CFG.adsSecret,
+    dev: CFG.dev, devAccessSecret: CFG.devAccessSecret, adsBlockId: CFG.adsBlockId, adsSecret: CFG.adsSecret,
     monetagZone: CFG.monetagZone, monetagSecret: CFG.monetagSecret,
   };
   const server = createServer(db, game);
   try {
     CFG.dev = true;
+    CFG.devAccessSecret = "test-dev-access-secret-long-enough-123";
     CFG.adsBlockId = "adsgram-block";
     CFG.adsSecret = "";
     CFG.monetagZone = "monetag-zone";
     CFG.monetagSecret = "";
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     const base = `http://127.0.0.1:${server.address().port}/api/`;
-    const headers = { "content-type": "application/json", "x-dev-user": "713" };
+    const headers = { "content-type": "application/json", "x-dev-user": "713", "x-dev-access-secret": CFG.devAccessSecret };
     const startAdsgram = await fetch(base + "anuncio/inicio", { method: "POST", headers, body: JSON.stringify({ tipo: "semillas", prov: "adsgram" }) });
     assert.equal(startAdsgram.status, 503);
     const startMonetag = await fetch(base + "anuncio/inicio", { method: "POST", headers, body: JSON.stringify({ tipo: "semillas", prov: "monetag" }) });

@@ -1,0 +1,171 @@
+name: Import local botanical photos
+
+on:
+  push:
+    branches:
+      - mgr-testnet-integrated
+    paths:
+      - .github/workflows/import-decor-commons.yml
+      - public/assets/decor/**
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mini-granja-botanical-import-testnet
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: mgr-testnet-integrated
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Find, verify, download and optimize remaining botanical photos
+        run: |
+          python -m pip install --quiet pillow requests
+          python - <<'PY'
+          from pathlib import Path
+          from urllib.parse import quote, urlsplit, urlunsplit
+          from PIL import Image
+          from io import BytesIO
+          import requests, time, html, re, sys
+
+          items = [
+            ("rosas","rose flower","Rosas"),("tulipanes","tulip flower","Tulipanes"),
+            ("peonias","peony flower","Peonías"),("hortensias","hydrangea flower","Hortensias"),
+            ("hibiscos","hibiscus flower","Hibiscos"),("camelias","camellia flower","Camelias"),
+            ("jazmines","jasmine flower","Jazmines"),("geranios","geranium flower","Geranios"),
+            ("zinnias","zinnia flower","Zinnias"),("dalias","dahlia flower","Dalias"),
+            ("crisantemos","chrysanthemum flower","Crisantemos"),("claveles","carnation flower","Claveles"),
+            ("lirios","lily flower","Lirios"),("gladiolos","gladiolus flower","Gladiolos"),
+            ("bocasdragon","snapdragon flower","Bocas de dragón"),("dedaleras","foxglove flower","Dedaleras"),
+            ("delfinios","delphinium flower","Delfinios"),("lupinos","lupine flower","Lupinos"),
+            ("equinaceas","echinacea flower","Equináceas"),("rudbeckias","rudbeckia flower","Rudbeckias"),
+            ("coreopsis","coreopsis flower","Coreopsis"),("verbenas","verbena flower","Verbenas"),
+            ("salvias","salvia flower","Salvias"),("romero","rosemary plant","Romero"),
+            ("menta","mint plant","Menta"),("hostas","hosta plant","Hostas"),
+            ("gramineas","ornamental grass plant","Gramíneas ornamentales"),
+            ("bambu","bamboo plant","Bambú"),("boj","boxwood shrub","Boj")
+          ]
+          allowed = {"CC0","CC BY 1.0","CC BY 2.0","CC BY 2.5","CC BY 3.0","CC BY 4.0",
+                     "CC BY-SA 1.0","CC BY-SA 2.0","CC BY-SA 2.5","CC BY-SA 3.0","CC BY-SA 4.0",
+                     "Public domain","PD"}
+          session=requests.Session()
+          session.headers.update({"User-Agent":"MiniGranja/1.0 botanical local asset import"})
+          out=Path("public/assets/decor"); out.mkdir(parents=True,exist_ok=True)
+          attr=out/"ATTRIBUTION.md"
+          credits=attr.read_text(encoding="utf-8").splitlines() if attr.exists() else ["# Créditos de fotografías botánicas","","Imágenes alojadas localmente. Se conservan autoría, licencia y enlace a la ficha original de Commons."]
+          if "## Fotografías aportadas por el usuario" not in credits:
+            credits += ["","## Fotografías aportadas por el usuario","- Girasoles, margaritas, helechos, magnolias, orquídeas y lavandas: archivos proporcionados directamente por el usuario para este proyecto."]
+          missing=[]
+          for slug,query,display in items:
+            if (out/f"{slug}.jpg").exists():
+              print(f"SKIP existente {slug}",flush=True); continue
+            api="https://commons.wikimedia.org/w/api.php"
+            params={"action":"query","format":"json","generator":"search","gsrsearch":f'filetype:bitmap "{query}"',
+                    "gsrnamespace":6,"gsrlimit":50,"prop":"imageinfo","iiprop":"url|size|extmetadata","iiurlwidth":1600}
+            last="sin resultados"; candidates=[]
+            for attempt in range(5):
+              try:
+                r=session.get(api,params=params,timeout=90)
+                if r.status_code==429 or r.status_code>=500:
+                  last=f"Commons HTTP {r.status_code}"
+                  time.sleep(8*(attempt+1)); continue
+                r.raise_for_status(); data=r.json()
+                pages=data.get("query",{}).get("pages",{})
+                ordered=sorted(pages.values(),key=lambda p: (query.split()[0].lower() not in p.get("title","").lower(),p.get("title","")))
+                for p in ordered:
+                  ii=p.get("imageinfo",[{}])[0]; meta=ii.get("extmetadata",{})
+                  lic=html.unescape(meta.get("LicenseShortName",{}).get("value","")).strip()
+                  if lic not in allowed: continue
+                  if int(ii.get("width",0))<600 or int(ii.get("height",0))<600: continue
+                  if not ii.get("url"): continue
+                  candidates.append((p,ii,lic,meta))
+                if candidates: break
+                # Fallback verificado para gramíneas ornamentales: Pennisetum setaceum.
+                if slug == "gramineas":
+                  exact={"action":"query","format":"json","titles":"File:Ornamental Grass (3052146417).jpg","prop":"imageinfo","iiprop":"url|size|extmetadata","iiurlwidth":1600}
+                  er=session.get(api,params=exact,timeout=45)
+                  er.raise_for_status()
+                  epages=er.json().get("query",{}).get("pages",{})
+                  for ep in epages.values():
+                    eii=ep.get("imageinfo",[{}])[0]; emeta=eii.get("extmetadata",{})
+                    elic=html.unescape(emeta.get("LicenseShortName",{}).get("value","")).strip()
+                    if elic in allowed and int(eii.get("width",0))>=600 and int(eii.get("height",0))>=600 and eii.get("url"):
+                      candidates.append((ep,eii,elic,emeta))
+                if candidates: break
+                last=f"sin candidatos con licencia permitida y resolución suficiente para {query}"
+              except Exception as e:
+                last=str(e)
+              time.sleep(6*(attempt+1))
+            downloaded=None
+            for p,ii,lic,meta in candidates:
+              original=ii.get("url","")
+              parts=urlsplit(original)
+              clean_original=urlunsplit((parts.scheme,parts.netloc,parts.path,"","")) if original else ""
+              filetitle=p.get("title","").split(":",1)[-1]
+              redirect="https://commons.wikimedia.org/wiki/Special:Redirect/file/"+quote(filetitle,safe="/()")
+              urls=[]
+              for u in [ii.get("thumburl"),clean_original,redirect]:
+                if u and u not in urls: urls.append(u)
+              for u in urls:
+                for attempt in range(3):
+                  try:
+                    rr=session.get(u,timeout=90)
+                    if rr.status_code==404:
+                      last=f"404 {u}"
+                      break
+                    if rr.status_code==429 or rr.status_code>=500:
+                      last=f"HTTP {rr.status_code} {u}"
+                      time.sleep(8*(attempt+1)); continue
+                    rr.raise_for_status()
+                    raw=rr.content
+                    im=Image.open(BytesIO(raw)); im.verify()
+                    im=Image.open(BytesIO(raw))
+                    if min(im.size)<600:
+                      last=f"resolución insuficiente {im.size}"
+                      break
+                    downloaded=(raw,p,ii,lic,meta)
+                    break
+                  except Exception as e:
+                    last=str(e)
+                    if "404" in last: break
+                    time.sleep(4*(attempt+1))
+                if downloaded: break
+              if downloaded: break
+            if not downloaded:
+              missing.append(f"{display}: {last}")
+              print(f"MISSING {slug}: {last}",flush=True)
+              continue
+            raw,p,ii,lic,meta=downloaded
+            image=Image.open(BytesIO(raw)).convert("RGB")
+            image.thumbnail((1600,1600),Image.Resampling.LANCZOS)
+            target=out/f"{slug}.jpg"; image.save(target,"JPEG",quality=88,optimize=True,progressive=True)
+            author=html.unescape(meta.get("Artist",{}).get("value","Autor no indicado"))
+            author=re.sub("<[^>]+>","",author).strip()
+            source="https://commons.wikimedia.org/wiki/"+quote(p["title"].replace(" ","_"),safe=":_()")
+            credits += ["",f"## {display}",f"- Archivo: {p['title']}",f"- Autor: {author}",f"- Licencia: {lic}",f"- Fuente: {source}",f"- Copia local: public/assets/decor/{slug}.jpg"]
+            print(f"OK {slug}: {image.width}x{image.height}; {lic}; {target.stat().st_size} bytes",flush=True)
+            time.sleep(3)
+          attr.write_text("\n".join(credits)+"\n",encoding="utf-8")
+          if missing:
+            print("FOTOGRAFÍAS PENDIENTES:", " | ".join(missing),flush=True)
+            sys.exit(1)
+          print("IMPORTACIÓN COMPLETA: las 29 fotografías restantes están guardadas localmente.",flush=True)
+          PY
+      - name: Commit local image assets, including partial progress
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/assets/decor/
+          git diff --cached --quiet && exit 0
+          git commit -m "Import local botanical decoration photos (testnet)"
+          git push origin HEAD:mgr-testnet-integrated

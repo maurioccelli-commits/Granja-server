@@ -3,12 +3,28 @@ import nacl from "tweetnacl";
 import { beginCell, Cell, contractAddress, storeStateInit } from "@ton/core";
 import { WalletContractV4 } from "@ton/ton";
 import { sha256 } from "@ton/crypto";
+import { normalizeSeedProvenance } from "./seed-provenance.js";
 import { verifyTonProof, isWalletTgStateInit } from "./ton-proof.js";
 import { verifyTestnetWallet, inspectTestnetWallet } from "./ton-testnet.js";
 import crypto from "node:crypto";
-import { openDb, createGame, createServer, validarTelegram, CFG, CROPS, RULES } from "./server.js";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { openDb, createGame, createServer, validarTelegram, CFG, CROPS, RULES, WELCOME } from "./server.js";
+import { normalizeMGRTransactionHash } from "./mgr-withdrawal-verifier.js";
 
 const TOKEN = "123:TEST";
+// Fixture: agrega semillas de procedencia ganada (no comprada ni entregada por administración).
+function addEligibleSeeds(db, playerId, crop, qty) {
+  const row = db.prepare("SELECT seeds,extra FROM players WHERE id=?").get(playerId);
+  assert.ok(row, "el jugador del fixture debe existir");
+  const seeds = JSON.parse(row.seeds || "[]");
+  const extra = row.extra ? JSON.parse(row.extra) : {};
+  const prov = normalizeSeedProvenance(seeds, extra.seedProv, seeds.length);
+  seeds[crop] += qty; prov[crop].eligible += qty; extra.seedProv = prov;
+  db.prepare("UPDATE players SET seeds=?,extra=? WHERE id=?").run(JSON.stringify(seeds), JSON.stringify(extra), playerId);
+}
+
 function firmar(user, authDate = Math.floor(Date.now() / 1000), token = TOKEN) {
   const p = new URLSearchParams({ auth_date: String(authDate), user: JSON.stringify(user), query_id: "q1" });
   const txt = [...p.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}=${v}`).join("\n");
@@ -50,31 +66,33 @@ db.close();
 // 3. Mini Token MGR: equivalencia basada en el valor de cosecha (reward)
 const oldMgrValue = CFG.mgrValuePerToken;
 const oldMgrMin = CFG.mgrMinConvert;
+const oldMgrDaily = CFG.mgrDailyLimit;
 try {
   CFG.mgrValuePerToken = 120000;
   CFG.mgrMinConvert = 1;
+  CFG.mgrDailyLimit = 10;
   const dbMgr = openDb(":memory:");
   try {
     const mgrGame = createGame(dbMgr, () => t);
     mgrGame.estado(700, "MGR test");
 
     // Zanahoria: reward=120. 1000 semillas equivalen a 120000 🌾 = 1 MGR.
-    mgrGame.adminDar(700, { crop: 0, qty: 990, nota: "test MGR carrot" });
+    addEligibleSeeds(dbMgr, 700, 0, 990);
     assert.equal(CROPS[0].reward, 120);
     assert.equal(mgrGame.convertirMgr(700, "MGR test", { crop: 0, qty: 1000 }), 1);
     assert.equal(mgrGame.estado(700).seeds[0], 0);
 
     // Ananá: 40 semillas alcanzan el mínimo de 1 MGR; 41 equivalen a 1.025 MGR.
-    mgrGame.adminDar(700, { crop: 24, qty: 1, nota: "test MGR minimum" });
+    addEligibleSeeds(dbMgr, 700, 24, 1);
     assert.equal(CROPS[24].reward, 3000);
     assert.throws(() => mgrGame.convertirMgr(700, "MGR test", { crop: 24, qty: 1 }), /Mínimo/);
     assert.equal(mgrGame.estado(700).seeds[24], 1, "un intento bajo el mínimo no consume semillas");
-    mgrGame.adminDar(700, { crop: 24, qty: 40, nota: "test MGR pineapple" });
+    addEligibleSeeds(dbMgr, 700, 24, 40);
     assert.equal(mgrGame.convertirMgr(700, "MGR test", { crop: 24, qty: 41 }), 1.025);
 
     // Precisión: una semilla de ananá equivale a 0.025 MGR.
     CFG.mgrMinConvert = 0.001;
-    mgrGame.adminDar(700, { crop: 24, qty: 1, nota: "test MGR precision" });
+    addEligibleSeeds(dbMgr, 700, 24, 1);
     assert.equal(mgrGame.convertirMgr(700, "MGR test", { crop: 24, qty: 1 }), 0.025);
 
     // Validación de cantidad mínima y saldo insuficiente.
@@ -83,14 +101,175 @@ try {
     assert.equal(dbMgr.prepare("SELECT mgr_balance FROM players WHERE id=?").get(700).mgr_balance, 2.05);
     assert.equal(dbMgr.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get().value, 2.05);
     assert.equal(dbMgr.prepare("SELECT COUNT(*) n FROM mgr_ledger WHERE player_id=? AND kind='convert'").get(700).n, 3);
+    const ledgerBalance = dbMgr.prepare("SELECT COALESCE(SUM(mgr_delta),0) total FROM mgr_ledger WHERE player_id=?").get(700).total;
+    const playerBalance = dbMgr.prepare("SELECT mgr_balance FROM players WHERE id=?").get(700).mgr_balance;
+    const convertedTotal = dbMgr.prepare("SELECT COALESCE(SUM(mgr_delta),0) total FROM mgr_ledger WHERE kind='convert'").get().total;
+    const allocatedTotal = dbMgr.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get().value;
+    assert.ok(Math.abs(ledgerBalance - playerBalance) < 1e-9, "el libro MGR reconcilia exactamente con el saldo del jugador");
+    assert.ok(Math.abs(convertedTotal - allocatedTotal) < 1e-9, "el suministro asignado reconcilia con todas las conversiones");
   } finally {
     dbMgr.close();
   }
 } finally {
   CFG.mgrValuePerToken = oldMgrValue;
   CFG.mgrMinConvert = oldMgrMin;
+  CFG.mgrDailyLimit = oldMgrDaily;
 }
 
+// 3b. Protección económica MGR: tope diario y semillas compradas no convertibles.
+{
+  const dbGuard = openDb(":memory:");
+  try {
+    const guardGame = createGame(dbGuard, () => t);
+    guardGame.estado(701, "MGR daily limit");
+    addEligibleSeeds(dbGuard, 701, 0, 2990);
+    CFG.mgrDailyLimit = 1;
+    assert.equal(guardGame.convertirMgr(701, "MGR daily limit", { crop: 0, qty: 1000 }), 1);
+    assert.throws(() => guardGame.convertirMgr(701, "MGR daily limit", { crop: 0, qty: 1000 }), /Límite diario/);
+    assert.equal(guardGame.estado(701).seeds[0], 2000, "una conversión bloqueada no consume semillas");
+    t += 24 * 3600e3;
+    assert.equal(guardGame.convertirMgr(701, "MGR daily limit", { crop: 0, qty: 1000 }), 1, "el límite se reinicia al día siguiente de Argentina");
+
+    // Un nano-MGR adicional no debe atravesar el límite diario exacto.
+    const savedValue = CFG.mgrValuePerToken, savedMin = CFG.mgrMinConvert;
+    try {
+      const nanoGame = createGame(dbGuard, () => t);
+      nanoGame.estado(705, "MGR nano daily cap");
+      addEligibleSeeds(dbGuard, 705, 0, 2);
+      CFG.mgrDailyLimit = 1;
+      CFG.mgrValuePerToken = 120;
+      CFG.mgrMinConvert = 1;
+      assert.equal(nanoGame.convertirMgr(705, "MGR nano daily cap", { crop: 0, qty: 1 }), 1);
+      CFG.mgrValuePerToken = 120000000000;
+      CFG.mgrMinConvert = 0.000000001;
+      assert.throws(() => nanoGame.convertirMgr(705, "MGR nano daily cap", { crop: 0, qty: 1 }), /Límite diario/,
+        "el límite diario rechaza incluso un nano-MGR adicional");
+      assert.equal(nanoGame.estado(705).seeds[0], RULES.startSeeds + 1, "la conversión excedente no consume semillas");
+    } finally {
+      CFG.mgrValuePerToken = savedValue;
+      CFG.mgrMinConvert = savedMin;
+    }
+
+    // El tope global también debe bloquear el nano-MGR que excede el suministro.
+    const savedMax = CFG.mgrMaxSupply, savedDaily = CFG.mgrDailyLimit;
+    const supplyDb = openDb(":memory:");
+    try {
+      const supplyGame = createGame(supplyDb, () => t);
+      supplyGame.estado(706, "MGR nano supply cap");
+      addEligibleSeeds(supplyDb, 706, 0, 2);
+      CFG.mgrMaxSupply = 1;
+      CFG.mgrDailyLimit = 2;
+      CFG.mgrValuePerToken = 120;
+      CFG.mgrMinConvert = 1;
+      assert.equal(supplyGame.convertirMgr(706, "MGR nano supply cap", { crop: 0, qty: 1 }), 1);
+      CFG.mgrValuePerToken = 120000000000;
+      CFG.mgrMinConvert = 0.000000001;
+      assert.throws(() => supplyGame.convertirMgr(706, "MGR nano supply cap", { crop: 0, qty: 1 }), /suministro máximo/,
+        "el suministro global rechaza incluso un nano-MGR adicional");
+      assert.equal(supplyGame.estado(706).seeds[0], RULES.startSeeds + 1, "la conversión excedente no consume semillas");
+    } finally {
+      supplyDb.close();
+      CFG.mgrMaxSupply = savedMax;
+      CFG.mgrDailyLimit = savedDaily;
+      CFG.mgrValuePerToken = savedValue;
+      CFG.mgrMinConvert = savedMin;
+    }
+
+    guardGame.estado(702, "MGR purchased seeds");
+    guardGame.adminDar(702, { harv: 1000000, nota: "fund seed purchase test" });
+    guardGame.comprarSemilla(702, "MGR purchased seeds", { crop: 0, qty: 1000 });
+    assert.throws(() => guardGame.convertirMgr(702, "MGR purchased seeds", { crop: 0, qty: 1000 }), /gratuitas elegibles/, "semillas compradas con cosecha excluidas");
+    guardGame.stake(702, "MGR purchased seeds", { crop: 0, qty: 1000 });
+    guardGame.unstake(702, "MGR purchased seeds", { crop: 0, qty: 1000 });
+    assert.throws(() => guardGame.convertirMgr(702, "MGR purchased seeds", { crop: 0, qty: 1000 }), /gratuitas elegibles/, "el bloqueo persiste al pasar por staking");
+    guardGame.granjeroSemillas(702, "MGR purchased seeds", { crop: 0, qty: 1000 });
+    guardGame.granjeroSemillas(702, "MGR purchased seeds", { crop: 0, qty: -1000 });
+    assert.throws(() => guardGame.convertirMgr(702, "MGR purchased seeds", { crop: 0, qty: 1000 }), /gratuitas elegibles/, "el bloqueo persiste al pasar por el granjero premium");
+    const launder = guardGame.mercadoPublicar(702, "MGR purchased seeds", { requestId: "mgr-market-locked-seeds", itemType: "seed", itemId: 0, qty: 1000, payType: "harv", unitPrice: 1 });
+    guardGame.mercadoCancelar(702, "MGR purchased seeds", { requestId: "mgr-market-locked-seeds-cancel", listingId: launder.listingId });
+    assert.throws(() => guardGame.convertirMgr(702, "MGR purchased seeds", { crop: 0, qty: 1000 }), /gratuitas elegibles/, "publicar y cancelar en el mercado no lava semillas compradas");
+
+    guardGame.estado(703, "MGR Stars seeds");
+    addEligibleSeeds(dbGuard, 703, 0, 990);
+    assert.equal(guardGame.acreditarPago(703, "mgr-stars-seeds-test", 50), true);
+    assert.throws(() => guardGame.convertirMgr(703, "MGR Stars seeds", { crop: 0, qty: 1000 + RULES.packSize }), /gratuitas elegibles/, "las semillas compradas con Stars no se convierten");
+  } finally {
+    dbGuard.close();
+    CFG.mgrDailyLimit = oldMgrDaily;
+  }
+}
+
+// 3c. Procedencia: semillas administrativas y compensaciones de compras nunca se convierten a MGR.
+{
+  const dbProv = openDb(":memory:");
+  try {
+    const provGame = createGame(dbProv, () => t);
+    provGame.estado(710, "MGR admin seeds");
+    provGame.adminDar(710, { crop: 0, qty: 1000, nota: "grant de prueba" });
+    let row = dbProv.prepare("SELECT seeds,extra FROM players WHERE id=710").get();
+    let seeds = JSON.parse(row.seeds), extra = JSON.parse(row.extra);
+    assert.equal(seeds[0], RULES.startSeeds + 1000);
+    assert.equal(extra.seedProv[0].excluded, 1000, "las semillas otorgadas por administración quedan bloqueadas");
+    assert.throws(() => provGame.convertirMgr(710, "MGR admin seeds", { crop: 0, qty: 1000 }), /gratuitas elegibles/);
+    provGame.adminDar(710, { crop: 0, qty: -500, nota: "ajuste administrativo" });
+    row = dbProv.prepare("SELECT seeds,extra FROM players WHERE id=710").get();
+    seeds = JSON.parse(row.seeds); extra = JSON.parse(row.extra);
+    assert.equal(seeds[0], RULES.startSeeds + 500);
+    assert.equal(extra.seedProv[0].excluded, 500, "un ajuste negativo reduce primero el inventario bloqueado");
+
+    provGame.estado(711, "MGR refunded seed purchase");
+    dbProv.prepare("INSERT INTO payment_refunds(charge_id,player_id,stars,status,created,detail,invoice_payload) VALUES(?,711,50,'failed',?,'test','sem:0:1000')")
+      .run("mgr-refund-seed-711", t);
+    provGame.adminCompensar("mgr-refund-seed-711");
+    row = dbProv.prepare("SELECT seeds,extra FROM players WHERE id=711").get();
+    seeds = JSON.parse(row.seeds); extra = JSON.parse(row.extra);
+    assert.equal(seeds[0], RULES.startSeeds + 1000);
+    assert.equal(extra.seedProv[0].excluded, 1000, "la compensación de una compra de semillas conserva el bloqueo");
+    assert.throws(() => provGame.convertirMgr(711, "MGR refunded seed purchase", { crop: 0, qty: 1000 }), /gratuitas elegibles/);
+    assert.throws(() => provGame.adminCompensar("mgr-refund-seed-711"), /ya fue compensado/, "la compensación no puede acreditar las mismas semillas dos veces");
+
+    provGame.estado(712, "MGR welcome paid pack");
+    assert.equal(provGame.acreditarBienvenida(712, "mgr-welcome-paid-712", WELCOME.stars), true);
+    assert.equal(provGame.acreditarBienvenida(712, "mgr-welcome-paid-712", WELCOME.stars), false, "el pack pagado no se acredita dos veces");
+    row = dbProv.prepare("SELECT seeds,extra FROM players WHERE id=712").get();
+    seeds = JSON.parse(row.seeds); extra = JSON.parse(row.extra);
+    assert.equal(seeds[WELCOME.crop], WELCOME.qty);
+    assert.equal(extra.seedProv[WELCOME.crop].excluded, WELCOME.qty, "el pack de bienvenida pagado queda bloqueado");
+
+    provGame.estado(713, "MGR welcome compensation");
+    dbProv.prepare("INSERT INTO payment_refunds(charge_id,player_id,stars,status,created,detail,invoice_payload) VALUES(?,713,?,'failed',?,'test','wel')")
+      .run("mgr-refund-welcome-713", WELCOME.stars, t);
+    provGame.adminCompensar("mgr-refund-welcome-713");
+    row = dbProv.prepare("SELECT seeds,extra FROM players WHERE id=713").get();
+    seeds = JSON.parse(row.seeds); extra = JSON.parse(row.extra);
+    assert.equal(seeds[WELCOME.crop], WELCOME.qty);
+    assert.equal(extra.seedProv[WELCOME.crop].excluded, WELCOME.qty, "la compensación del pack de bienvenida queda bloqueada");
+  } finally { dbProv.close(); }
+}
+
+// 3c. Migración segura: el inventario anterior y las ofertas de semillas activas quedan bloqueados.
+{
+  const legacyDir = mkdtempSync(join(tmpdir(), "mgr-seed-migration-"));
+  const legacyPath = join(legacyDir, "legacy.sqlite");
+  let legacyDb = openDb(legacyPath);
+  try {
+    const legacyGame = createGame(legacyDb, () => t);
+    legacyGame.estado(704, "MGR legacy inventory");
+    addEligibleSeeds(legacyDb, 704, 0, 990);
+    const listing = legacyGame.mercadoPublicar(704, "MGR legacy inventory", { requestId: "mgr-legacy-market-listing", itemType: "seed", itemId: 0, qty: 1000, payType: "harv", unitPrice: 1 });
+    legacyDb.prepare("DELETE FROM mgr_meta WHERE key='mgr_seed_provenance_v1'").run();
+  } finally { legacyDb.close(); }
+  legacyDb = openDb(legacyPath);
+  try {
+    const migratedGame = createGame(legacyDb, () => t);
+    assert.equal(legacyDb.prepare("SELECT status FROM market_listings WHERE item_type='seed'").get().status, "cancelled");
+    assert.throws(() => migratedGame.convertirMgr(704, "MGR legacy inventory", { crop: 0, qty: 1000 }), /gratuitas elegibles/, "inventario histórico de procedencia desconocida bloqueado");
+    assert.equal(migratedGame.estado(704).seeds[0], 1000, "las semillas de ofertas antiguas vuelven al propietario");
+  } finally {
+    legacyDb.close();
+    rmSync(legacyDir, { recursive: true, force: true });
+  }
+}
 // 4. HTTP: el endpoint requiere autenticación Telegram y entrega el esquema vigente.
 process.env.BOT_TOKEN = TOKEN;
 CFG.botToken = TOKEN;
@@ -112,6 +291,18 @@ try {
   assert.equal(payload.seeds[0], RULES.startSeeds);
   assert.equal((await fetch(base + "/telegram/webhook", { method: "POST", body: "{}" })).status, 401);
   assert.equal((await fetch(base + "/")).status, 200);
+
+  // TON Connect wallet metadata must be readable cross-origin by wallet apps.
+  const tonManifest = await fetch(base + "/tonconnect-manifest.json");
+  assert.equal(tonManifest.status, 200);
+  assert.equal(tonManifest.headers.get("access-control-allow-origin"), "*");
+  const tonManifestBody = await tonManifest.json();
+  assert.equal(tonManifestBody.url, "https://granja-mgr-testnet-production.up.railway.app");
+  assert.equal(tonManifestBody.iconUrl, "https://granja-mgr-testnet-production.up.railway.app/mgr-icon.png");
+  const tonIcon = await fetch(base + "/mgr-icon.png");
+  assert.equal(tonIcon.status, 200);
+  assert.equal(tonIcon.headers.get("access-control-allow-origin"), "*");
+  assert.match(tonIcon.headers.get("content-type") || "", /image\/png/);
 
   // TON Proof: rechaza el registro antiguo sin firma y bloquea aprobaciones sin verificación.
   const userHeaders = { "x-init-data": firmar({ id: 99, first_name: "A" }), "content-type": "application/json" };
@@ -143,22 +334,56 @@ try {
   const approveUnverified = await fetch(base + "/admin/mgr-wallet/99", {
     method: "POST", headers: { ...adminHeaders, "x-mgr-wallet-status": "approved" },
   });
-  assert.equal(approveUnverified.status, 403, "el administrador no puede aprobar wallets sin TON Proof");
+  assert.equal(approveUnverified.status, 409, "el administrador no puede aprobar wallets inexistentes o sin TON Proof");
   // Fixture verificada para probar el circuito financiero de retiros sin claves privadas de prueba.
   httpDb.prepare("INSERT INTO mgr_wallets(player_id,address,network,status,proof_verified,updated) VALUES(99,?,'testnet','approved',1,?)").run("A".repeat(48), Date.now());
   httpDb.prepare("UPDATE players SET mgr_balance=1.25 WHERE id=?").run(99);
 
+  // Las cantidades inválidas o superiores al saldo no deben crear solicitudes ni tocar el balance.
+  for (const amount of ["0", "-1", "1.1234567890", "1.250000001", "NaN", "9".repeat(20000)]) {
+    const invalid = await fetch(base + "/api/ton/retirar", {
+      method: "POST", headers: userHeaders, body: JSON.stringify({ amount }),
+    });
+    assert.equal(invalid.status, 400, `cantidad inválida rechazada: ${amount}`);
+  }
+  assert.equal(httpDb.prepare("SELECT COUNT(*) n FROM mgr_withdrawals WHERE player_id=99").get().n, 0,
+    "las cantidades inválidas no crean retiros");
+  assert.equal(httpDb.prepare("SELECT mgr_balance FROM players WHERE id=99").get().mgr_balance, 1.25,
+    "las cantidades inválidas no modifican el saldo");
+  
   const withdrawRes = await fetch(base + "/api/ton/retirar", {
     method: "POST", headers: userHeaders, body: JSON.stringify({ amount: "0.123456789" }),
   });
   assert.equal(withdrawRes.status, 200);
   const withdrawal = (await withdrawRes.json()).withdrawals[0];
   assert.equal(withdrawal.amount, 0.123456789, "el retiro conserva sus 9 decimales");
+  const unauthReject = await fetch(base + "/admin/mgr/" + withdrawal.id, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ status: "rejected" }),
+  });
+  assert.equal(unauthReject.status, 401, "un cierre de retiro sin secreto administrativo se rechaza");
+  assert.equal(httpDb.prepare("SELECT status FROM mgr_withdrawals WHERE id=?").get(withdrawal.id).status, "pending",
+    "una petición administrativa no autorizada no altera el retiro");
+  // Un hash pagado en Base64 no puede reutilizarse en hex para otro retiro,
+  // aunque coincidan wallet e importe.
+  const reusedHexHash = "ab".repeat(32);
+  const reusedBase64Hash = Buffer.from(reusedHexHash, "hex").toString("base64");
+  assert.equal(normalizeMGRTransactionHash(reusedBase64Hash), reusedHexHash);
+  httpDb.prepare("INSERT INTO mgr_withdrawals(id,player_id,amount,wallet_address,status,tx_hash,created,updated) VALUES(?,99,?,?,'paid',?,?,?)")
+    .run("mgr_paid_hash_fixture", withdrawal.amount, "A".repeat(48), reusedBase64Hash, Date.now(), Date.now());
+  const reusedPaid = await fetch(base + "/admin/mgr/" + withdrawal.id, {
+    method: "POST", headers: adminHeaders,
+    body: JSON.stringify({ status: "paid", txHash: reusedHexHash }),
+  });
+  assert.equal(reusedPaid.status, 409, "un hash pagado no puede justificar otro retiro con la misma wallet e importe");
+  assert.equal(httpDb.prepare("SELECT status FROM mgr_withdrawals WHERE id=?").get(withdrawal.id).status, "pending",
+    "el intento de reutilizar el hash conserva el retiro pendiente");
+
   const paidBody = JSON.stringify({ status: "paid", txHash: "0x" + "a".repeat(64) });
   const paidRes = await fetch(base + "/admin/mgr/" + withdrawal.id, { method: "POST", headers: adminHeaders, body: paidBody });
-  assert.equal(paidRes.status, 200);
-  const paidAgain = await fetch(base + "/admin/mgr/" + withdrawal.id, { method: "POST", headers: adminHeaders, body: paidBody });
-  assert.equal(paidAgain.status, 404, "un retiro pagado no puede procesarse dos veces");
+  assert.equal(paidRes.status, 400, "un hash con prefijo o formato no admitido se rechaza antes de consultar TON");
+  const stillPending = httpDb.prepare("SELECT status FROM mgr_withdrawals WHERE id=?").get(withdrawal.id);
+  assert.equal(stillPending.status, "pending", "una verificación fallida conserva el retiro pendiente");
 
   const rejectRequest = await fetch(base + "/api/ton/retirar", {
     method: "POST", headers: userHeaders, body: JSON.stringify({ amount: 0.25 }),
@@ -172,6 +397,41 @@ try {
   assert.equal(rejectAgain.status, 404, "un retiro rechazado no puede reembolsarse dos veces");
   assert.ok(Math.abs(httpDb.prepare("SELECT mgr_balance FROM players WHERE id=?").get(99).mgr_balance - 1.126543211) < 1e-9,
     "el rechazo devuelve el saldo una sola vez");
+  assert.equal(httpDb.prepare("SELECT COUNT(*) n FROM mgr_ledger WHERE player_id=99 AND kind='withdrawal_refund' AND reference=?")
+    .get(`refund_${rejectedWithdrawal.id}`).n, 1, "el ledger registra exactamente un reembolso");
+  assert.equal(httpDb.prepare("SELECT COUNT(*) n FROM mgr_ledger WHERE player_id=99 AND kind='withdrawal_request' AND reference=?")
+    .get(rejectedWithdrawal.id).n, 1, "el asiento original del retiro se conserva en el historial");
+  const adminHistory = await fetch(base + "/admin/mgr/pendientes", { headers: adminHeaders });
+  const historyPayload = await adminHistory.json();
+  assert.ok(historyPayload.history.some((item) => item.id === rejectedWithdrawal.id && item.status === "rejected"),
+    "el historial administrativo muestra el retiro rechazado");
+  const userHistory = await fetch(base + "/api/ton/status", { method: "POST", headers: userHeaders, body: "{}" });
+  const userHistoryPayload = await userHistory.json();
+  assert.ok(userHistoryPayload.history.some((item) => item.reference === `refund_${rejectedWithdrawal.id}` && item.kind === "withdrawal_refund"),
+    "el historial del jugador muestra el reembolso");
+
+  // Si la cuenta desaparece o queda inconsistente, no se marca el retiro rechazado
+  // ni se registra un reembolso contable sin haber acreditado el saldo.
+  const user100Headers = { "x-init-data": firmar({ id: 100, first_name: "B" }), "content-type": "application/json" };
+  const create100 = await fetch(base + "/api/estado", { headers: user100Headers });
+  assert.equal(create100.status, 200);
+  httpDb.prepare("INSERT INTO mgr_wallets(player_id,address,network,status,proof_verified,updated) VALUES(100,?,'testnet','approved',1,?)")
+    .run("B".repeat(48), Date.now());
+  httpDb.prepare("UPDATE players SET mgr_balance=0.5 WHERE id=100").run();
+  const orphanReq = await fetch(base + "/api/ton/retirar", {
+    method: "POST", headers: user100Headers, body: JSON.stringify({ amount: "0.1" }),
+  });
+  assert.equal(orphanReq.status, 200);
+  const orphanWithdrawal = (await orphanReq.json()).withdrawals[0];
+  httpDb.prepare("DELETE FROM players WHERE id=100").run();
+  const orphanReject = await fetch(base + "/admin/mgr/" + orphanWithdrawal.id, {
+    method: "POST", headers: adminHeaders, body: JSON.stringify({ status: "rejected" }),
+  });
+  assert.equal(orphanReject.status, 409, "sin cuenta de destino, el reembolso no puede cerrarse");
+  assert.equal(httpDb.prepare("SELECT status FROM mgr_withdrawals WHERE id=?").get(orphanWithdrawal.id).status, "pending",
+    "un reembolso imposible deja el retiro pendiente para revisión");
+  assert.equal(httpDb.prepare("SELECT COUNT(*) n FROM mgr_ledger WHERE reference=?").get(`refund_${orphanWithdrawal.id}`).n, 0,
+    "no se crea un asiento de devolución sin acreditar el saldo");
 
 } finally {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));

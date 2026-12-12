@@ -14,21 +14,24 @@ button{background:#2f6a3b;border:0;font-weight:700;cursor:pointer}button.g{backg
 .k{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}.k small{color:var(--mut);display:block;font-size:11px}.k b{font-size:19px}
 .li{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid #ffffff14;font-size:13.5px}.li:first-child{border:0}
 .mut{color:var(--mut);font-size:12px}.bad{color:var(--red)}.ok{color:var(--ok)}
-.tabs{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(6,1fr);background:#0a1a12;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-.tabs button{background:none;border-radius:0;padding:12px 0;font-size:12px;color:var(--mut)}.tabs button.on{color:var(--gold)}
+.tabs{position:fixed;bottom:0;left:0;right:0;display:flex;overflow-x:auto;gap:4px;background:#0a1a12;border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom));scrollbar-width:thin}
+.tabs button{flex:0 0 auto;min-width:76px;width:auto;background:none;border-radius:10px;padding:9px 8px;font-size:12px;color:var(--mut)}.tabs button.on{color:var(--gold);background:#ffffff12}
+#guide{border-color:#6c8c63;background:#203e2b;margin:10px 0 14px}#guide b{display:block;margin-bottom:4px}.advanced{border:1px solid var(--line);border-radius:12px;margin:10px 0;padding:0 10px;background:#10291c}.advanced summary{cursor:pointer;color:var(--gold);font-weight:700;padding:12px 2px}.advanced[open]{padding-bottom:8px}.advanced .card{margin:6px 0}.tabs button:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 code{font-size:11px;word-break:break-all}[hidden]{display:none!important}
 </style></head><body>
 <h1>🛠️ Consola de Mini Granja</h1>
 <div id="login" class="card"><p class="mut" style="margin-bottom:8px">Ingresá la clave de administrador (la variable MGR_ADMIN_SECRET de Railway). Se guarda solo mientras esta pestaña esté abierta.</p>
 <input id="key" type="password" placeholder="Clave" autocomplete="off"><div class="row"><button id="enter" class="g">Entrar</button></div><p id="lerr" class="bad"></p></div>
 <div id="app" hidden>
-<section id="p-stats"></section><section id="p-players" hidden></section><section id="p-mgr" hidden></section><section id="p-ev" hidden></section><section id="p-cod" hidden></section><section id="p-log" hidden></section>
-<nav class="tabs"><button data-p="stats" class="on">📊<br>Resumen</button><button data-p="players">👥<br>Jugadores</button><button data-p="mgr">💎<br>MGR</button><button data-p="ev">🎉<br>Eventos</button><button data-p="cod">🎟️<br>Códigos</button><button data-p="log">📜<br>Registro</button><button id="out">🚪<br>Salir</button></nav>
+<div id="guide" class="card" role="status"><b>Bienvenido/a al panel</b><span class="mut">Elegí una sección de abajo. Las acciones importantes explican qué hacen y piden confirmación antes de ejecutarse.</span></div><section id="p-stats"></section><section id="p-players" hidden></section><section id="p-mgr" hidden></section><section id="p-ev" hidden></section><section id="p-cod" hidden></section><section id="p-log" hidden></section>
+<nav class="tabs"><button data-p="stats" class="on">🏠 Inicio</button><button data-p="players">👥 Jugadores</button><button data-p="mgr">💎 Pagos</button><button data-p="ev">🎉 Eventos</button><button data-p="cod">🎟️ Códigos</button><button data-p="log">📜 Historial</button><button id="out">🚪<br>Salir</button></nav>
 </div>
+<script src="https://unpkg.com/@tonconnect/ui@6.2.1/dist/tonconnect-ui.min.js"></script>
 <script>
 const $=(i)=>document.getElementById(i);let KEY=sessionStorage.getItem("k")||"";
 const esc=(x)=>String(x??"").replace(/[&<>"]/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const n=(x,d=0)=>Number(x).toLocaleString("es-AR",{maximumFractionDigits:d});
+const mgrText=(x)=>String(x??"0").replace(".",",");
 const fecha=(t)=>t?new Date(t).toLocaleString("es-AR",{dateStyle:"short",timeStyle:"short"}):"—";
 async function api(path,body){const r=await fetch("/admin/"+path,{method:body?"POST":"GET",headers:{"x-mgr-admin-secret":KEY,"content-type":"application/json"},body:body?JSON.stringify(body):undefined});
  const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||"Error"),{status:r.status});return j}
@@ -36,17 +39,187 @@ function entrar(){KEY=$("key").value||KEY;api("stats").then(()=>{sessionStorage.
 $("enter").onclick=entrar;$("out").onclick=()=>{sessionStorage.removeItem("k");location.reload()};if(KEY)entrar();
 document.querySelectorAll(".tabs [data-p]").forEach((b)=>b.onclick=()=>go(b.dataset.p));
 function go(p){document.querySelectorAll(".tabs [data-p]").forEach((b)=>b.classList.toggle("on",b.dataset.p===p));
+ const tips={stats:["Inicio","Este es el resumen del juego. Revisá jugadores, economía y alertas. Las herramientas técnicas de copias están guardadas más abajo."],players:["Jugadores","Buscá una persona para consultar su cuenta y administrar su progreso. Leé cada acción antes de confirmarla."],mgr:["Pagos y MGR","Revisá wallets y retiros. Primero usá “Verificar en TON”; no confirmes un pago si no comprobaste la transferencia."],ev:["Eventos","Creá, programá, pausá o finalizá eventos que verán los jugadores."],cod:["Códigos de regalo","Creá códigos, elegí sus premios y definí cuántas veces pueden canjearse."],log:["Historial","Consultá las acciones administrativas y los pagos registrados."]};
+ $("guide").innerHTML="<b>"+tips[p][0]+"</b><span class=mut>"+tips[p][1]+"</span>";
  for(const s of["stats","players","mgr","ev","cod","log"])$("p-"+s).hidden=s!==p;({stats,players,mgr,ev:eventos,cod:codigos,log})[p]()}
+function plegarSeccion(root,titulo,resumen){const h=[...root.querySelectorAll("h2")].find(x=>x.textContent.trim()===titulo);if(!h||h.parentElement.tagName==="DETAILS")return;const d=document.createElement("details");d.className="advanced";const s=document.createElement("summary");s.textContent=resumen;h.parentNode.insertBefore(d,h);d.appendChild(s);let node=h;while(node){const next=node.nextSibling;if(node!==h&&node.nodeType===1&&node.tagName==="H2")break;d.appendChild(node);node=next}}
 const k=(t,v)=>`<div class="k"><small>${t}</small><b>${v}</b></div>`;
 async function stats(){const s=await api("stats"),j=s.jugadores,e=s.economia;
  $("p-stats").innerHTML=`<h2>Jugadores</h2><div class="grid">${k("Total",n(j.total))}${k("Activos 24 h",n(j.activos24h))}${k("Activos 7 días",n(j.activos7d))}${k("Nuevos 24 h",n(j.nuevos24h))}${k("Suspendidos",n(j.suspendidos))}</div>
  <h2>⭐ Stars</h2><div class="grid">${k("Total recibido",n(s.stars.total)+" ⭐")}${k("Últimas 24 h",n(s.stars.total24h)+" ⭐")}${k("Últimos 7 días",n(s.stars.total7d)+" ⭐")}${k("Pagos",n(s.stars.pagos))}</div>
  <h2>Economía</h2><div class="grid">${k("🌾 en circulación",n(e.cosecha))}${k("🌱 semillas",n(e.semillas))}${k("🔒 stakeado (en 🌾)",n(e.stakeadoEnCosecha))}${k("🐔 animales",n(e.animales))}</div>
  <h2>Videos</h2><div class="grid">${k("Vistos 24 h",n(s.videos.h24))}${k("Total",n(s.videos.total))}</div><p class="mut">${s.videos.configurado?"Adsgram configurado":"Adsgram sin configurar (falta ADSGRAM_BLOCK_ID)"}</p>
- <h2>💎 MGR</h2><div class="grid">${k("Asignado",n(s.mgr.asignado,4))}${k("Wallets pendientes",s.mgr.walletsPendientes)}${k("Retiros pendientes",s.mgr.retirosPendientes)}</div>
+ <h2>💎 MGR</h2><div class="grid">${k("Asignado",typeof s.mgr.asignado==="string"?mgrText(s.mgr.asignado):n(s.mgr.asignado,9))}${k("Wallets pendientes",s.mgr.walletsPendientes)}${k("Retiros pendientes",s.mgr.retirosPendientes)}</div>
  <h2>🚨 Alertas</h2><div id="alerts"></div>
+ <h2>💾 Copia de seguridad y restauración</h2><div class="card"><p class="mut">Descargá la copia antes de migrar. Después de montar el volumen, seleccioná ese mismo archivo para restaurarlo.</p><div class="row"><button class="g" onclick="descargarBackup()">⬇ Descargar copia de seguridad</button><button class="s" onclick="compararBases()">🔎 Comparar bases</button></div><div id="db-compare"></div><label class="mut">Archivo SQLite guardado<input id="restore-file" type="file" accept=".sqlite,.db,application/vnd.sqlite3"></label><div class="row"><button class="s" onclick="subirRestore()">⬆ Cargar copia al volumen persistente</button></div><p id="backup-msg" class="mut"></p></div>
+ <h2>🗄️ Backups automáticos e incrementales</h2><div class="card"><p class="mut">Se crea un snapshot SQLite consistente cada 6 horas. El almacenamiento deduplica bloques idénticos entre copias; cada punto de restauración es independiente. Retención local: 30 días o 120 copias. Los bloques se guardan localmente y, si Cloudflare R2 está configurado, se sincronizan también fuera de Railway. La copia local se conserva si falla la sincronización. Las copias remotas no se eliminan automáticamente.</p><div class="row"><button class="g" onclick="crearBackupIncremental()">＋ Crear backup ahora</button><button class="s" onclick="cargarBackups()">↻ Actualizar lista</button><button class="s" onclick="previsualizarRetencionR2()">🧹 Previsualizar retención R2</button><button class="s" onclick="probarRecuperacionR2()">🧪 Probar recuperación real R2</button></div><div class="card"><b>🧬 Restauración pendiente</b><p class="mut">La migración se ensaya sobre una copia temporal. Si pasa las validaciones, se puede actualizar restore.pending conservando el original. La base activa nunca se reemplaza con esta acción.</p><div class="row"><button class="s" onclick="ensayarMigracionPendiente()">🧪 Ensayar migración</button><button class="g" onclick="migrarPendiente()">✓ Migrar copia pendiente</button></div><p id="restore-migration-msg" class="mut">Consultando restore.pending…</p></div><div id="r2-health" class="mut">Estado de recuperación R2: consultando…</div><div id="backups-list" class="mut">Cargando backups…</div><p id="incremental-msg" class="mut"></p></div>
  <div class="row" style="margin-top:12px"><button class="s" onclick="stats()">↻ Actualizar</button></div>`;
+ plegarSeccion($("p-stats"),"💾 Copia de seguridad y restauración","Herramientas avanzadas · copia y restauración");
+ plegarSeccion($("p-stats"),"🗄️ Backups automáticos e incrementales","Herramientas avanzadas · copias automáticas y Cloudflare R2");
+ cargarBackups();
  const al=await api("alertas");$("alerts").innerHTML=al.length?al.map((x)=>`<div class="card"><b>${esc(x.kind)}</b> · ${esc(x.name||"Jugador")} <span class="mut">(ID ${x.player_id})</span><br>${esc(x.detail)}<br><span class="mut">${new Date(x.ts).toLocaleString("es-AR")}</span></div>`).join(""):'<p class="mut">Sin alertas. Acá aparecen jugadores con demasiados videos, intentos fallidos de códigos o que chocan con el límite diario.</p>'}
+async function compararBases(){
+ const msg=$("backup-msg"),el=$("db-compare");
+ msg.textContent="Comparando la base activa con la copia pendiente…";
+ el.innerHTML="";
+ try{
+  const r=await fetch("/admin/db/compare",{headers:{"x-mgr-admin-secret":KEY,"cache-control":"no-store"}});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error||"No se pudo comparar");
+  const fmt=(x,d=4)=>Number(x||0).toLocaleString("es-AR",{maximumFractionDigits:d});
+  const val=(x)=>x==null?"No existe":fmt(x,0);
+  const wallet=(x)=>x?x.total+" wallet(s), "+x.verified+" con TON Proof válida · "+x.byStatus.map(v=>v.status+": "+v.count).join(", ")+" · redes: "+x.networks.map(v=>v.network+": "+v.count).join(", "):"Tabla ausente";
+  const ledger=(x)=>x?x.rows+" movimientos · "+fmt(x.mgrDelta)+" MGR · "+fmt(x.seedsDelta)+" semillas":"Tabla ausente";
+  const withdrawals=(x)=>x?.length?x.map(v=>v.status+": "+v.count+" ("+fmt(v.amount)+" MGR)").join(" · "):"Ninguno / tabla ausente";
+  const meta=(x)=>x?.length?x.map(v=>esc(v.key)+" = "+fmt(v.value)).join(" · "):"Sin metadatos";
+  const pair=(label,c,p)=>'<div class="li"><span>'+label+'</span><span><b>Actual:</b> '+c+'<br><b>Copia:</b> '+p+'</span></div>';
+  const c=j.current,p=j.pending;
+  el.innerHTML='<div class="card"><b>Integridad SQLite</b><br>Base actual: '+esc(c.integrity)+' · Copia: '+esc(p.integrity)+'<br><span class="mut">Copia pendiente: '+fmt(j.pendingBytes/1024,0)+' KB. No se modificó ningún archivo.</span>'+
+   pair("Jugadores",val(c.key.players),val(p.key.players))+
+   pair("Wallets TON",wallet(c.key.mgrWallets),wallet(p.key.mgrWallets))+
+   pair("Movimientos MGR",ledger(c.key.mgrLedger),ledger(p.key.mgrLedger))+
+   pair("Meta legacy",meta(c.key.mgrMeta),meta(p.key.mgrMeta))+pair("Meta nano / MGR asignado",meta(c.key.mgrMetaNano),meta(p.key.mgrMetaNano))+
+   pair("Retiros",withdrawals(c.key.mgrWithdrawals),withdrawals(p.key.mgrWithdrawals))+
+   pair("Pagos con Stars",val(c.key.payments),val(p.key.payments))+
+   pair("Reembolsos",val(c.key.paymentRefunds),val(p.key.paymentRefunds))+
+   pair("Compensaciones",val(c.key.paymentCompensations),val(p.key.paymentCompensations))+
+   '<h3>Comparación de todas las tablas</h3><div style="overflow-x:auto"><table style="width:100%;font-size:12px"><thead><tr><th>Tabla</th><th>Actual</th><th>Copia</th><th>Dif.</th></tr></thead><tbody>'+
+   j.tables.map(t=>'<tr><td>'+esc(t.name)+'</td><td>'+fmt(t.current,0)+'</td><td>'+fmt(t.pending,0)+'</td><td>'+fmt(t.difference,0)+'</td></tr>').join("")+
+   '</tbody></table></div><p class="mut">La diferencia es copia menos base actual. Esta herramienta solo consulta; no restaura, fusiona ni aprueba wallets.</p></div>';
+  msg.textContent="Comparación terminada. Revisá el informe antes de decidir cualquier restauración.";
+  msg.className="mut";
+ }catch(e){msg.textContent=e.message;msg.className="bad"}
+}
+async function subirRestore(){
+ const msg=$("backup-msg"),file=$("restore-file").files[0];
+ if(!file)return msg.textContent="Seleccioná el archivo SQLite que guardaste.";
+ if(!confirm("Se validará y guardará la copia en el volumen persistente. La base activa no se modificará hasta reiniciar el servicio. ¿Continuar?"))return;
+ msg.textContent="Subiendo y verificando la copia…";
+ try{
+  const r=await fetch("/admin/db/restore",{method:"PUT",headers:{"x-mgr-admin-secret":KEY,"content-type":"application/vnd.sqlite3"},body:file});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error||"No se pudo cargar la copia");
+  msg.textContent="Copia validada ("+Math.ceil(j.bytes/1024)+" KB). Quedó pendiente de restauración; el servidor debe reiniciarse para aplicarla.";
+ }catch(e){msg.textContent=e.message;msg.className="bad"}
+}
+async function descargarBackup(){
+ const msg=$("backup-msg");msg.textContent="Generando copia consistente…";
+ try{
+  const r=await fetch("/admin/db/backup",{headers:{"x-mgr-admin-secret":KEY}});
+  if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||"No se pudo descargar la copia");}
+  const blob=await r.blob();
+  if(!blob.size)throw new Error("La copia descargada está vacía");
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="mini-granja-testnet-backup.sqlite";document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  msg.textContent="Copia generada ("+Math.ceil(blob.size/1024)+" KB). Confirmá que el archivo quedó guardado en tu dispositivo antes de continuar.";
+ }catch(e){msg.textContent=e.message;msg.className="bad"}
+}
+async function cargarBackups(){
+ cargarEstadoPendiente();
+ const el=$("backups-list");if(!el)return;el.textContent="Consultando historial…";
+ try{
+  const j=await api("db/backups");
+  const healthEl=$("r2-health");
+  if(healthEl){
+   try{
+    const health=await api("db/backups/r2-health");
+    const state=health.recovery||{};
+    if(!health.configured)healthEl.textContent="R2 no está configurado.";
+    else if(state.status==="success")healthEl.innerHTML="<b>✓ Recuperación R2 verificada</b> · "+esc(state.sourceId||"")+
+      " · última comprobación: "+esc(state.completedAt?fecha(Date.parse(state.completedAt)):"sin fecha")+
+      " · SQLite: "+esc(state.integrity||"ok")+" · "+n(state.tables||0,0)+" tablas · carpeta temporal eliminada.";
+    else if(state.status==="failed")healthEl.innerHTML="<b class=bad>⚠ Falló la última comprobación R2</b> · "+esc(state.error||"Error")+
+      " · "+esc(state.completedAt?fecha(Date.parse(state.completedAt)):"");
+    else healthEl.textContent=state.status==="running"?"Comprobación de recuperación R2 en curso…":"Comprobación automática R2 pendiente; se ejecuta al iniciar y cada 24 horas.";
+    const sync=health.sync||{};
+    const syncText=sync.status==="success"?"✓ última sincronización R2 correcta · "+esc(sync.completedAt?fecha(Date.parse(sync.completedAt)):""):
+      sync.status==="failed"?"⚠ última sincronización R2 fallida · "+esc(sync.error||"Error")+
+      " · "+esc(sync.completedAt?fecha(Date.parse(sync.completedAt)):""):
+      "Sincronización R2 todavía sin resultado registrado";
+    healthEl.innerHTML+="<br>"+syncText;
+    const events=(health.history||[]).slice(0,6);
+    if(events.length)healthEl.innerHTML+="<br><small>Historial persistente: "+events.map(e=>esc(fecha(Date.parse(e.at)))+" · "+esc(e.type)+" · "+esc(e.status)+(e.error?" · "+esc(e.error):"")).join(" | ")+"</small>";
+   }catch{healthEl.textContent="No se pudo consultar el estado de recuperación R2."}
+  }
+  const ext=!j.external?.configured?"Cloudflare R2 pendiente de configurar · solo almacenamiento local":j.external?.catalog?.available?"Cloudflare R2 conectado · catálogo remoto: "+j.external.catalog.discovered+" copias":"Cloudflare R2 configurado, pero no se pudo consultar el catálogo remoto";
+  el.innerHTML="<p class=mut>"+esc(ext)+"</p>"+(j.backups.length?j.backups.map(b=>'<div class="card"><b>'+esc(fecha(Date.parse(b.createdAt)))+'</b><br><span class="mut">'+n(Math.ceil(b.size/1024))+' KB · '+b.chunks+' bloques · '+esc(b.type)+'</span><br><code>'+esc(b.id)+'</code><div class="row"><button class="s" onclick="verificarBackup(\''+esc(b.id)+'\')">Verificar</button><button class="s" onclick="descargarBackupIncremental(\''+esc(b.id)+'\')">Descargar</button><button class="r" onclick="restaurarBackupIncremental(\''+esc(b.id)+'\')">Preparar restauración (requiere reinicio)</button></div></div>').join(""):'<p class="mut">Todavía no hay copias incrementales. Se generará una automáticamente al iniciar el servicio.</p>');
+ }catch(e){el.textContent=e.message;el.className="bad"}
+}
+async function previsualizarRetencionR2(){
+ const msg=$("incremental-msg");msg.textContent="Analizando manifiestos R2 y referencias compartidas…";
+ try{
+  const j=await api("db/backups/retention-preview");
+  const p=j.plan;
+  const dateIds=(p.removableManifests||[]).map(x=>"<code>"+esc(x)+"</code>").join("<br>")||"Ninguno";
+  const hashes=(p.removableObjectHashes||[]).map(x=>"<code>"+esc(x)+"</code>").join("<br>")||"Ninguno";
+  msg.className="mut";
+  msg.innerHTML="<b>Vista previa solamente · no se borró nada</b><br>Copias remotas detectadas: "+n(p.discovered,0)+" · conservar: "+p.retainedManifests.length+" · candidatas a retirar: "+p.removableManifests.length+"<br><br><b>Manifiestos candidatos:</b><br>"+dateIds+"<br><br><b>Bloques sin referencias en copias retenidas:</b><br>"+hashes+"<br><br><span class=mut>La política propuesta conserva las últimas 120 copias y las de los últimos 30 días. La eliminación remota todavía no está habilitada.</span>";
+ }catch(e){msg.textContent=e.message;msg.className="bad"}
+}
+async function probarRecuperacionR2(){
+ const msg=$("incremental-msg");
+ if(!confirm("Se descargará la copia remota más reciente a una carpeta temporal, se reconstruirá y se comprobará SQLite. No se tocarán la base activa, los backups locales ni los objetos R2. ¿Continuar?"))return;
+ msg.textContent="Descargando desde R2 y verificando una recuperación temporal…";
+ msg.className="mut";
+ try{
+  const j=await api("db/backups/r2-recovery-test",{});
+  msg.textContent="✓ Recuperación real desde Cloudflare R2 correcta · copia "+j.sourceId+" · "+n(Math.ceil(j.bytes/1024))+" KB · "+j.chunks+" bloques · SQLite: "+j.integrity+" · "+j.tables+" tablas · "+j.pages+" páginas. La carpeta temporal se eliminó. Base activa, backups locales y R2: sin modificaciones.";
+  msg.className="ok";
+ }catch(e){msg.textContent="Prueba R2 no completada: "+e.message+" · No se modificaron la base activa ni los objetos remotos.";msg.className="bad"}
+}
+async function cargarEstadoPendiente(){
+ const el=$("restore-migration-msg");if(!el)return;
+ try{
+  const j=await api("db/restore/pending-status");
+  if(!j.exists){el.textContent="No hay restore.pending.";return}
+  el.textContent="restore.pending detectada · "+n(Math.ceil(j.bytes/1024))+" KB · SQLite: "+(j.integrity||"sin verificar")+" · user_version: "+j.userVersion+" · "+(j.tables||[]).length+" tablas.";
+ }catch(e){el.textContent="No se pudo inspeccionar restore.pending: "+e.message;el.className="bad"}
+}
+async function ensayarMigracionPendiente(){
+ const el=$("restore-migration-msg");el.textContent="Copiando restore.pending a un área temporal y ensayando nano-MGR v1…";el.className="mut";
+ try{
+  const j=await api("db/restore/migration-rehearsal",{});
+  el.textContent=j.alreadyMigrated?"✓ restore.pending ya está en nano-MGR v1 y supera la auditoría.":"✓ Ensayo correcto · "+j.migration.counts.players+" jugadores · "+j.migration.counts.ledger+" asientos · "+j.migration.counts.withdrawals+" retiros · "+j.migration.counts.daily+" conversiones · conciliación y precisión verificadas. Original intacto.";
+  el.className="ok";
+ }catch(e){el.textContent="Ensayo bloqueado: "+e.message+" · restore.pending y base activa sin cambios.";el.className="bad"}
+}
+async function migrarPendiente(){
+ const el=$("restore-migration-msg");
+ if(!confirm("Se migrará únicamente restore.pending a nano-MGR v1. El archivo original se conservará como copia .pre-nano-v1. La base activa, saldos en producción y transacciones TON no se modificarán. ¿Continuar?"))return;
+ el.textContent="Migrando una copia temporal, verificando la auditoría y preparando el reemplazo atómico…";el.className="mut";
+ try{
+  const j=await api("db/restore/migrate-pending",{confirm:true});
+  el.textContent=j.alreadyMigrated?"✓ restore.pending ya estaba migrada y validada.": "✓ restore.pending migrada y validada en nano-MGR v1. Original conservado: "+j.archivedOriginal+". La base activa no fue modificada; la restauración todavía requiere comparar y decidir una eventual conciliación.";
+  el.className="ok";
+ }catch(e){el.textContent="Migración abortada: "+e.message+" · El original se conserva y la base activa no se modificó.";el.className="bad"}
+}
+async function crearBackupIncremental(){
+ const msg=$("incremental-msg");msg.textContent="Creando snapshot y deduplicando bloques…";
+ try{const j=await api("db/backups/create",{});msg.textContent="Backup creado: "+j.backup.id+" · "+n(Math.ceil(j.backup.size/1024))+" KB · "+j.backup.chunks+" bloques. "+(j.external?.synced?"Copia externa R2 confirmada.":j.external?.configured?"ATENCIÓN: R2 no confirmó la sincronización; se conserva la copia local.":"R2 todavía no está configurado.");await cargarBackups()}
+ catch(e){msg.textContent=e.message;msg.className="bad"}
+}
+async function verificarBackup(id){
+ const msg=$("incremental-msg");msg.textContent="Verificando todos los bloques y el hash completo…";
+ try{const j=await api("db/backups/verify",{id});msg.textContent=j.ok?"Verificación correcta: "+id+" · SHA-256 "+j.sha256:"Verificación fallida";msg.className=j.ok?"ok":"bad"}
+ catch(e){msg.textContent=e.message;msg.className="bad"}
+}
+async function descargarBackupIncremental(id){
+ const msg=$("incremental-msg");msg.textContent="Reconstruyendo copia para descargar…";
+ try{
+  const r=await fetch("/admin/db/backups/download?id="+encodeURIComponent(id),{headers:{"x-mgr-admin-secret":KEY}});
+  if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||"No se pudo descargar")}
+  const blob=await r.blob();if(!blob.size)throw new Error("La copia está vacía");
+  const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download="mini-granja-"+id+".sqlite";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
+  msg.textContent="Descarga preparada ("+n(Math.ceil(blob.size/1024))+" KB). Guardala fuera de Railway para protección ante pérdida del volumen.";
+ }catch(e){msg.textContent=e.message;msg.className="bad"}
+}
+async function restaurarBackupIncremental(id){
+ if(!confirm("Se reconstruirá y validará el backup "+id+". No se reemplazará la base activa ahora; quedará restore.pending para aplicar en el siguiente reinicio. ¿Continuar?"))return;
+ const msg=$("incremental-msg");msg.textContent="Reconstruyendo y conciliando la copia…";
+ try{const j=await api("db/backups/restore",{id});msg.textContent=j.message;msg.className="ok"}
+ catch(e){msg.textContent=e.message;msg.className="bad"}
+}
 async function players(){const el=$("p-players");
  if(!el.dataset.ok){el.dataset.ok=1;el.innerHTML=`<h2>Jugadores</h2><div class="row"><input id="q" placeholder="Buscar por nombre o ID de Telegram"><button id="qb" style="flex:0 0 90px">Buscar</button></div><div id="plist"></div><div id="pdet"></div>`;
   $("qb").onclick=lista;$("q").onkeydown=(e)=>e.key==="Enter"&&lista();el.insertAdjacentHTML("afterbegin","<h2>Compensaciones pendientes de Stars</h2><div class=\"card\"><p class=\"mut\">Pagos cuyo reembolso de Telegram falló. La entrega usa el contenido original de la factura y solo puede ejecutarse una vez.</p><div class=\"row\"><button class=\"s\" onclick=\"cargarCompensaciones()\">↻ Actualizar pendientes</button></div><div id=\"comp-list\"></div></div>")}lista();cargarCompensaciones()}
@@ -56,7 +229,7 @@ async function det(id){const p=await api("jugador?id="+id);
  const sem=p.semillas.map((x,i)=>x?`${esc(p.cultivos[i])}: ${x}`:"").filter(Boolean).join(" · ")||"ninguna";
  const stk=p.stakes.map((x,i)=>x?`${esc(p.cultivos[i])}: ${x}`:"").filter(Boolean).join(" · ")||"nada";
  $("pdet").innerHTML=`<div class="card"><h2 style="margin-top:0">${esc(p.name||"(sin nombre)")} <span class="mut">#${p.id}</span></h2>
- <div class="li"><span>🌾 Cosecha</span><b>${n(p.harv)}</b></div><div class="li"><span>💎 MGR</span><b>${n(p.mgr,4)}</b></div>
+ <div class="li"><span>🌾 Cosecha</span><b>${n(p.harv)}</b></div><div class="li"><span>💎 MGR</span><b>${typeof p.mgr==="string"?mgrText(p.mgr):n(p.mgr,9)}</b></div>
  <div class="li"><span>Parcelas</span><b>${p.plantadas} / ${p.parcelas}</b></div><div class="li"><span>Racha</span><b>${p.racha}</b></div>
  <div class="li"><span>Última actividad</span><b>${fecha(p.activo)}</b></div><div class="li"><span>Registro</span><b>${fecha(p.creado)}</b></div>
  <p class="mut" style="margin-top:8px">🌱 Semillas: ${sem}</p><p class="mut">🔒 Stakeadas: ${stk}</p><p class="mut">🐔 Animales: ${p.animalesInfo.map((d,i)=>esc(d.name)+" "+p.animales[i]).join(" · ")}</p><p class="mut">📺 Videos vistos: <b>${p.videos.total}</b> (hoy ${p.videos.h24||0} · 7 días ${p.videos.d7||0}${p.videos.ultimo?" · último "+new Date(p.videos.ultimo).toLocaleString("es-AR"):""})</p><p class="mut">💧 Aguas en stock: ${p.aguas} · 💊 Remedios: ${p.remedios} · 🤒 Enfermos: ${p.enfermos.parcelas} parcela(s), ${p.enfermos.animales} animal(es) · 🥀 Plantas secas: ${p.secas}</p><p class="mut">📦 Stock: ${p.stock.map(x=>esc(x.name)+" "+x.q).join(" · ")} · 📋 Pedidos de la semana: <b>${p.pedidos.hechos}</b> / ${p.pedidos.total} · 🔥 Calendario del mes: <b>${p.calendario}</b> / ${p.diasMes} días cobrados</p>
@@ -66,6 +239,14 @@ async function det(id){const p=await api("jugador?id="+id);
  <div class="row"><input id="gw" type="number" placeholder="💧 Aguas (±)"><input id="gr" type="number" placeholder="💊 Remedios (±)"></div>
  <div class="row"><select id="ga">${p.animalesInfo.map((d,i)=>`<option value="${i}">${esc(d.name)} (máx. ${d.max})</option>`).join("")}</select><input id="gaq" type="number" placeholder="Animales (±)"></div>
  <div class="row"><input id="gn" placeholder="Motivo (opcional)"></div><div class="row"><button class="g" onclick="dar(${p.id})">Aplicar</button></div>
+ <h2>🎨 Temas y adornos</h2>
+ <p class="mut">Temas de granja y adornos exclusivos de la tienda. Esta gestión no cobra ni devuelve 🌾 o ⭐.</p>
+ <p class="mut">🌿 Temas disponibles: ${p.themes.owned.map(id=>{const x=p.themes.defs.find(t=>t.id===id);return x?esc(x.name):esc(id)}).join(" · ")||"ninguno"} · Activo: ${esc((p.themes.defs.find(t=>t.id===p.themes.active)||{}).name||"Pradera")}</p>
+ <div class="row"><select id="gtheme">${p.themes.defs.filter(x=>x.id!=="pradera").map(x=>`<option value="${esc(x.id)}">${esc(x.icon)} ${esc(x.name)} · ${n(x.price)} 🌾</option>`).join("")}</select></div>
+ <div class="row"><button class="g" onclick="cosmetico(${p.id},'tema','dar')">Dar tema</button><button class="r" onclick="cosmetico(${p.id},'tema','quitar')">Quitar tema</button></div>
+ <p class="mut">⭐ Adornos disponibles: ${p.decor.owned.map(id=>{const x=p.decor.defs.find(d=>d.id===id);return x?esc(x.name):esc(id)}).join(" · ")||"ninguno"}</p>
+ <div class="row"><select id="gdecor">${p.decor.defs.map(x=>`<option value="${esc(x.id)}">${esc(x.icon)} ${esc(x.name)} · ${n(x.stars)} ⭐</option>`).join("")}</select></div>
+ <div class="row"><button class="g" onclick="cosmetico(${p.id},'adorno','dar')">Dar adorno</button><button class="r" onclick="cosmetico(${p.id},'adorno','quitar')">Quitar adorno</button></div>
  <h2>🧑‍🌾 Granjero premium</h2><p class="mut">${p.granjero.activo?"Activo hasta "+fecha(p.granjero.hasta):p.granjero.hasta?"Vencido el "+fecha(p.granjero.hasta):"Sin granjero"}</p>
  <div class="row"><input id="gd" type="number" step="1" placeholder="Cantidad de días"></div>
  <div class="row"><button class="g" onclick="grj(${p.id},1)">Dar días</button><button class="s" onclick="grj(${p.id},-1)">Quitar días</button></div>
@@ -77,19 +258,448 @@ async function compensar(chargeId,playerId){if(!confirm("Se entregará al jugado
 async function dar(id){const harv=Number($("gh").value)||0,qty=Number($("gq").value)||0,aguas=Number($("gw").value)||0,remedios=Number($("gr").value)||0,aqty=Number($("gaq").value)||0;if(!harv&&!qty&&!aguas&&!aqty&&!remedios)return alert("Escribí una cantidad");
  if(!confirm("¿Aplicar el cambio al jugador #"+id+"?"))return;
  try{await api("dar",{id,harv,crop:Number($("gc").value),qty,aguas,remedios,animal:Number($("ga").value),aqty,nota:$("gn").value});alert("Listo");det(id)}catch(e){alert(e.message)}}
+async function cosmetico(id,tipo,accion){
+ const item=$(tipo==="tema"?"gtheme":"gdecor").value;
+ const nombre=tipo==="tema"?"tema":"adorno";
+ if(!item)return alert("Seleccioná un elemento");
+ if(!confirm((accion==="dar"?"¿Dar ":"¿Quitar ")+nombre+" "+item+" al jugador #"+id+"?"))return;
+ try{await api("cosmeticos",{id,tipo,item,accion,nota:"Gestión desde consola administrativa"});alert("Cambio aplicado");det(id)}catch(e){alert(e.message)}
+}
 async function grj(id,sg){const d=Math.abs(Number($("gd").value));if(!d)return alert("Escribí la cantidad de días");
  if(!confirm((sg>0?"¿Dar ":"¿Quitar ")+d+" día(s) de granjero al jugador #"+id+"?"))return;
  try{await api("granjero",{id,dias:sg*d});det(id)}catch(e){alert(e.message)}}
 async function grjQuitar(id){if(!confirm("¿Quitar el granjero ya? Deja de trabajar."))return;try{await api("granjero",{id,quitar:true});det(id)}catch(e){alert(e.message)}}
 async function susp(id,v){if(!confirm(v?"¿Suspender esta cuenta? No podrá jugar.":"¿Reactivar la cuenta?"))return;await api("suspender",{id,suspender:v});det(id);lista()}
-async function mgr(){const m=await api("mgr/pendientes");
- $("p-mgr").innerHTML=`<h2>Wallets pendientes</h2>${m.wallets.map((w)=>`<div class="card"><b>Jugador #${w.player_id}</b><br><code>${esc(w.address)}</code><div class="row"><button onclick="wal(${w.player_id},'approved')">Aprobar</button><button class="r" onclick="wal(${w.player_id},'rejected')">Rechazar</button></div></div>`).join("")||'<p class="mut">Ninguna.</p>'}
- <h2>Retiros pendientes</h2>${m.withdrawals.map((w)=>`<div class="card"><b>${n(w.amount,4)} MGR</b> · jugador #${w.player_id}<br><code>${esc(w.wallet_address)}</code><br><span class="mut">${fecha(w.created)}</span>
- <input id="tx-${esc(w.id)}" placeholder="Hash de la transacción (si lo pagaste)"><div class="row"><button class="g" onclick="ret('${esc(w.id)}','paid')">Marcar pagado</button><button class="r" onclick="ret('${esc(w.id)}','rejected')">Rechazar y devolver</button></div></div>`).join("")||'<p class="mut">Ninguno.</p>'}`}
-async function wal(id,status){if(!confirm("Verificá la titularidad de la wallet por fuera. ¿Continuar?"))return;
+let tonUI=null,tonWallet=null,tonSending=false,tonDeployRequest=null,tonDiagnosticEvents=[],tonConnectMode="testnet";
+let tonMainnetWallet=null,tonMainnetRequest=null,tonMainnetConnecting=false,tonMainnetSending=false;
+const TON_TREASURY_RAW="0:923dbcd80e265df9e458f4f1c16c92413696cb662f1e8695a4c881c29fd9a87b";
+const TON_TREASURY_FRIENDLY="0QCSPbzYDiZd-eRY9PHBbJJBNpbLZi8ehpWkyIHCn9moe0wJ";
+function tonRawAddress(address){
+ const value=String(address||"");
+ if(/^-?\d+:[0-9a-fA-F]{64}$/.test(value)){const [wc,hash]=value.split(":");return Number(wc)+":"+hash.toLowerCase()}
+ try{
+  const b64=value.replace(/-/g,"+").replace(/_/g,"/");
+  const bytes=Uint8Array.from(atob(b64),ch=>ch.charCodeAt(0));
+  if(bytes.length!==36)return null;
+  let crc=0;
+  for(let i=0;i<34;i++){crc^=bytes[i]<<8;for(let j=0;j<8;j++)crc=(crc&0x8000)?((crc<<1)^0x1021)&0xffff:(crc<<1)&0xffff}
+  if(bytes[34]!==((crc>>8)&255)||bytes[35]!== (crc&255))return null;
+  const wc=bytes[1]>127?bytes[1]-256:bytes[1];
+  const hash=Array.from(bytes.slice(2,34),x=>x.toString(16).padStart(2,"0")).join("");
+  return wc+":"+hash;
+ }catch(_){return null}
+}
+function tonTreasuryMatches(address){return tonRawAddress(address)===TON_TREASURY_RAW}
+function tonStatus(message,isBad=false){const el=$("ton-deploy-status");if(el){el.textContent=message;el.className=isBad?"bad":"mut"}}
+function tonRecordDiagnostic(type,detail={}){
+ const safe={type,at:new Date().toISOString()};
+ if(detail&&typeof detail==="object")safe.detailKeys=Object.keys(detail).slice(0,24);
+ for(const key of ["status","closeReason","traceId","trace_id","attemptTraceId","walletName","walletAppName","error","code","error_code","message","error_message","responseId","dispatched","reason","origin","platform","appName","appVersion","maxProtocolVersion","type"]){
+  const value=detail?.[key];
+  if(["string","number","boolean"].includes(typeof value))safe[key]=String(value).slice(0,500);
+ }
+ for(const key of ["error","walletError","cause"]){
+  const nested=detail?.[key];
+  if(nested&&typeof nested==="object"){
+   const item={};
+   for(const field of ["name","message","code","responseId","traceId","type"])if(["string","number","boolean"].includes(typeof nested[field]))item[field]=String(nested[field]).slice(0,500);
+   if(Object.keys(item).length)safe[key]=item;
+  }
+ }
+ if(detail?.state&&typeof detail.state==="string")safe.state=detail.state;
+ if(detail?.wallet&&typeof detail.wallet==="object"){
+  safe.wallet={name:detail.wallet.name||detail.wallet.appName||null,aboutUrl:detail.wallet.aboutUrl||null};
+ }
+ tonDiagnosticEvents.push(safe);if(tonDiagnosticEvents.length>30)tonDiagnosticEvents.shift();
+ const rendered=JSON.stringify(tonDiagnosticEvents,null,2);const panel=$("ton-event-diagnostics");if(panel)panel.textContent=rendered;const mainnetPanel=$("mgr-mainnet-ton-event-diagnostics");if(mainnetPanel)mainnetPanel.textContent=rendered;
+ console.info("MGR TON Connect event",JSON.stringify(safe));
+}
+function tonInstallDiagnostics(){
+ if(!tonUI||tonUI.__mgrDiagnosticsInstalled)return;
+ tonUI.__mgrDiagnosticsInstalled=true;
+ if(typeof tonUI.onModalStateChange==="function"){
+  tonUI.onModalStateChange(state=>tonRecordDiagnostic("modal-state",state||{}));
+ }
+ for(const name of ["transaction-sent-for-signature","transaction-signed","transaction-signing-failed","wallet-modal-opened","selected-wallet","connection-started","connection-completed","connection-error"]){
+  window.addEventListener("ton-connect-ui-"+name,event=>tonRecordDiagnostic(name,event?.detail||{}));
+ }
+ window.addEventListener("error",event=>tonRecordDiagnostic("window-error",{message:event?.message||"unknown",origin:event?.filename||null}));
+ window.addEventListener("unhandledrejection",event=>{
+  const reason=event?.reason;
+  tonRecordDiagnostic("unhandled-rejection",{message:reason?.message||String(reason||"unknown"),code:reason?.code??null});
+ });
+ tonRecordDiagnostic("diagnostics-installed",{});
+}
+async function conectarMGR(){
+ try{await prepararTonConnect("testnet");if(tonUI)await tonUI.openModal()}
+ catch(e){tonStatus("No se pudo abrir Gram Wallet Testnet: "+(e?.message||String(e)),true)}
+}
+function initTonConnect(mode="testnet"){
+ if(tonUI){tonConnectMode=mode;return}
+ if(!window.TON_CONNECT_UI){throw new Error("No se pudo cargar TON Connect UI. Actualizá la página e intentá nuevamente.")}
+ tonConnectMode=mode;
+ tonUI=new TON_CONNECT_UI.TonConnectUI({manifestUrl:"https://granja-mgr-testnet-production.up.railway.app/tonconnect-manifest.json",actionsConfiguration:{returnStrategy:"back"}});
+ tonUI.setConnectionNetwork(mode==="mainnet"?"-239":"-3");
+ tonInstallDiagnostics();
+ tonUI.onStatusChange(wallet=>{
+  const account=wallet?.account;
+  if(tonConnectMode==="mainnet"){
+   tonMainnetWallet=wallet||null;
+   const valid=!!account&&tonRawAddress(account.address)==="0:d14904e1f4e2f2d25b85699519e183960571efa25676355ad23b2386e64a4843"&&String(account.chain)==="-239";
+   const label=$("mgr-mainnet-wallet"),button=$("mgr-mainnet-verify"),deploy=$("mgr-mainnet-deploy");
+   if(label)label.textContent=account?"Wallet conectada: "+account.address+" · Red "+account.chain+(valid?" · Tesorería Mainnet verificada":" · No coincide con Tesorería Mainnet"):"Conectá la wallet MGR - TESORERÍA - MAINNET.";
+   if(button)button.disabled=!valid||tonMainnetConnecting||tonMainnetSending;
+   if(deploy)deploy.disabled=!valid||!tonMainnetRequest||tonMainnetSending;
+   if(!valid){tonMainnetRequest=null;const preview=$("mgr-mainnet-preview");if(preview)preview.textContent="Solicitud descartada: wallet o red incorrecta."}
+   if(valid)mgrMainnetStatus("Tesorería y red Mainnet verificadas. Aún no se solicitó firma ni se envió nada.");
+   else if(account)mgrMainnetStatus("Conexión bloqueada: se requiere la dirección exacta de Tesorería y la red Mainnet (-239).",true);
+   return;
+  }
+  tonWallet=wallet||null;
+  const valid=!!account&&tonTreasuryMatches(account.address)&&String(account.chain)==="-3";
+  const label=$("ton-deploy-wallet"),button=$("ton-verify-button");
+  if(label)label.textContent=account?"Wallet conectada: "+account.address+" · Red "+account.chain+(valid?" · Tesorería verificada":" · No coincide con la tesorería Testnet"):"Conectá la wallet de tesorería en TON Testnet.";
+  if(button)button.disabled=!valid||tonSending;
+  if(!valid){tonDeployRequest=null;const sign=$("ton-sign-button");if(sign)sign.disabled=true;}
+  if(wallet?.device){
+   const d=wallet.device;
+   const info={appName:d.appName||null,appVersion:d.appVersion||null,platform:d.platform||null,maxProtocolVersion:d.maxProtocolVersion??null,features:d.features||[],network:account?.chain||null,treasuryMatch:!!account&&tonTreasuryMatches(account.address)};
+   console.info("MGR TON Connect wallet diagnostics",JSON.stringify(info));
+   const panel=$("ton-wallet-diagnostics");if(panel)panel.textContent=JSON.stringify(info,null,2);
+  }
+  if(!valid&&account)tonStatus("Firma bloqueada: se requiere la dirección exacta de tesorería y TON Testnet.",true);
+  else if(valid)tonStatus("Tesorería y red verificadas. El despliegue todavía requiere tu confirmación en Gram Wallet.");
+ },error=>{
+  const detail=tonErrorDiagnostics(error);
+  tonRecordDiagnostic("on-status-change-error",{name:error?.name||null,message:error?.message||String(error||"unknown"),code:error?.code??error?.walletError?.code??null,responseId:error?.walletError?.responseId??null,traceId:error?.traceId??error?.walletError?.traceId??null});
+  console.error("MGR TON Connect connection error",detail);
+  if(tonConnectMode==="mainnet")mgrMainnetStatus("Error de conexión Mainnet: "+detail,true);
+  else tonStatus("Error de conexión TON Connect: "+detail,true);
+ });
+}
+async function prepararTonConnect(mode){
+ const target=mode==="mainnet"?"-239":"-3";
+ if(!tonUI){initTonConnect(mode);return}
+ const current=tonUI.wallet?.account?.chain;
+ if(tonUI.connected&&String(current)!==target){
+  const label=mode==="mainnet"?"Mainnet":"Testnet";
+  if(!confirm("La Dapp ya tiene una sesión TON Connect en otra red. Para continuar con "+label+" hay que desconectar esa sesión y volver a conectar. No se mueve ningún fondo. ¿Continuar?"))throw new Error("Cambio de red cancelado.");
+  await tonUI.disconnect();
+  tonWallet=null;tonMainnetWallet=null;tonDeployRequest=null;tonMainnetRequest=null;
+ }
+ tonConnectMode=mode;
+ if(!tonUI.connected)tonUI.setConnectionNetwork(target);
+}
+function tonErrorDiagnostics(e,attemptTraceId=null){
+ const w=e?.walletError||e?.data?.walletError||e?.error||{};
+ const out={attemptTraceId,name:e?.name||null,message:e?.message||null,code:e?.code??w.code??null,walletMessage:w.message||e?.data?.message||null,responseId:w.responseId||e?.data?.responseId||null,traceId:e?.traceId||e?.data?.traceId||w.traceId||null,cause:e?.cause?.message||null,stack:e?.stack||null,data:e?.data||null};
+ return JSON.stringify(out);
+}
+function validarSolicitudMGR(request){
+ if(request.network!=="-3"||request.transaction?.network!=="-3"||tonRawAddress(request.transaction?.from)!==TON_TREASURY_RAW||request.transaction?.messages?.length!==1)throw new Error("La solicitud no coincide con los controles de seguridad.");
+ const msg=request.transaction.messages[0];
+ if(request.treasury!==TON_TREASURY_FRIENDLY||msg.address!=="kQB8uhbQsH6bU4L6zuuSZ2oRnfFc2ncbI6SDRfUk3qvmvqpM"||msg.amount!=="50000000"||!msg.stateInit||!msg.payload)throw new Error("La transacción no coincide con el despliegue autorizado de 0,05 TON.");
+ if(request.transaction.validUntil<=Math.floor(Date.now()/1000))throw new Error("La solicitud venció. Volvé a verificarla.");
+ if(!tonTreasuryMatches(tonWallet?.account?.address)||String(tonWallet?.account?.chain)!=="-3")throw new Error("La wallet cambió o se desconectó. No se enviará nada.");
+ return msg;
+}
+async function desplegarMGR(){
+ if(tonSending)return;
+ const account=tonWallet?.account;
+ if(!account||!tonTreasuryMatches(account.address)||String(account.chain)!=="-3"){tonStatus("Wallet incorrecta o red distinta de Testnet. No se solicitará nada.",true);return}
+ const button=$("ton-verify-button");tonSending=true;if(button)button.disabled=true;
+ try{
+  tonDeployRequest=null;
+  const sign=$("ton-sign-button");if(sign)sign.disabled=true;
+  tonStatus("Consultando y validando la solicitud de despliegue. No se enviará ninguna transacción.");
+  const request=await api("mgr/deploy-request");
+  validarSolicitudMGR(request);
+  tonDeployRequest=request;
+  const msg=request.transaction.messages[0];
+  const preview=$("ton-deploy-preview");
+  if(preview)preview.textContent=JSON.stringify({network:"TON Testnet",from:request.transaction.from,to:msg.address,amountNano:msg.amount,stateInitPresent:!!msg.stateInit,payloadPresent:!!msg.payload,validUntil:new Date(request.transaction.validUntil*1000).toISOString()},null,2);
+  if(sign)sign.disabled=false;
+  tonStatus("Solicitud validada. No se envió ni firmó nada. Revisá el resumen y, si coincide, podrás solicitar la firma.");
+ }catch(e){tonDeployRequest=null;const sign=$("ton-sign-button");if(sign)sign.disabled=true;tonStatus("Validación detenida: "+e.message,true)}
+ finally{tonSending=false;if(button)button.disabled=!(tonTreasuryMatches(tonWallet?.account?.address)&&String(tonWallet?.account?.chain)==="-3")}
+}
+async function firmarMGR(){
+ if(tonSending||!tonDeployRequest)return;
+ const account=tonWallet?.account;
+ if(!account||!tonTreasuryMatches(account.address)||String(account.chain)!=="-3"){tonStatus("Wallet incorrecta o red distinta de Testnet. No se enviará nada.",true);return}
+ try{validarSolicitudMGR(tonDeployRequest)}catch(e){tonDeployRequest=null;const sign=$("ton-sign-button");if(sign)sign.disabled=true;tonStatus("La validación venció o dejó de ser válida. Volvé a verificar: "+e.message,true);return}
+ if(!confirm("ÚNICA TRANSACCIÓN AUTORIZADA: desplegar el contrato MGR en TON Testnet. Destino: kQB8uhbQsH6bU4L6zuuSZ2oRnfFc2ncbI6SDRfUk3qvmvqpM. Importe exacto: 0,05 TON. ¿Solicitar firma en Gram Wallet?"))return;
+ const button=$("ton-sign-button");tonSending=true;if(button)button.disabled=true;
+ let attemptTraceId=null;
+ try{
+  validarSolicitudMGR(tonDeployRequest);
+  attemptTraceId=crypto.randomUUID();
+  const tx=tonDeployRequest.transaction;
+  const msg=tx.messages[0];
+  const diagnostic={attemptTraceId,network:tx.network,from:tx.from,to:msg.address,amountNano:msg.amount,messageCount:tx.messages.length,stateInitLength:msg.stateInit?.length||0,payloadLength:msg.payload?.length||0,validUntil:tx.validUntil,startedAt:new Date().toISOString()};
+  console.info("MGR TON Connect sendTransaction request",JSON.stringify(diagnostic));
+  tonStatus("Solicitud preparada. Esperando respuesta de Gram Wallet. Referencia: "+attemptTraceId);
+  const result=await tonUI.sendTransaction({validUntil:tx.validUntil,network:"-3",from:tx.from,messages:tx.messages},{traceId:attemptTraceId});
+  console.info("MGR TON Connect sendTransaction response",JSON.stringify({attemptTraceId,responseTraceId:result?.traceId||null,bocReceived:!!result?.boc,bocLength:result?.boc?.length||0}));
+  tonRecordDiagnostic("transaction-response",{attemptTraceId,traceId:result?.traceId||null,message:result?.boc?"wallet-response-received":"wallet-response-without-boc"});
+  tonDeployRequest=null;
+  tonStatus("Gram Wallet devolvió una respuesta. Aún falta verificar la transacción en TON Testnet antes de confirmar el despliegue.");
+  if(result?.boc)tonStatus("BOC recibido de Gram Wallet. Todavía falta verificar la transacción en TON Testnet.");
+ }catch(e){
+  const detail=tonErrorDiagnostics(e,typeof attemptTraceId==="string"?attemptTraceId:null);
+  let parsed={};try{parsed=JSON.parse(detail)}catch{}
+  tonRecordDiagnostic("transaction-error",{attemptTraceId,error:parsed.name||e?.name||"Error",code:parsed.code??e?.code??null,message:parsed.walletMessage||parsed.message||e?.message||"Error sin detalle",responseId:parsed.responseId||null,traceId:parsed.traceId||null,walletAppName:tonWallet?.device?.appName||null});
+  console.error("MGR TON Connect sendTransaction diagnostics",detail,e);
+  tonStatus("No se confirmó el despliegue: "+detail,true)
+ }
+ finally{tonSending=false;if(button)button.disabled=!tonDeployRequest}
+}
+function mgrMainnetStatus(message,isBad=false){const el=$("mgr-mainnet-status");if(el){el.textContent=message;el.className=isBad?"bad":"mut"}}
+async function conectarMGRMainnet(){
+ try{await prepararTonConnect("mainnet");if(tonUI)await tonUI.openModal()}
+ catch(e){mgrMainnetStatus("No se pudo abrir Gram Wallet Mainnet: "+(e?.message||String(e)),true)}
+}
+function validarSolicitudMGRMainnet(request){
+ if(request.stage!=="deploy_master_only"||request.network!=="-239"||request.transaction?.network!=="-239"||
+    request.treasury!=="UQDRSQTh9OLy0luFaZUZ4YOWBXHvolZ2NVrSOyOG5kpIQxZ1"||
+    request.masterAddress!=="UQCUXalqACftfEjn4SFxFIKTezeYHJN6o_iqxJQuKU3K82IQ"||
+    tonRawAddress(request.transaction?.from)!=="0:d14904e1f4e2f2d25b85699519e183960571efa25676355ad23b2386e64a4843"||
+    request.transaction?.messages?.length!==1||request.genesis!==undefined||request.transactions!==undefined)
+  throw new Error("La solicitud no coincide con el despliegue único Mainnet autorizado.");
+ const msg=request.transaction.messages[0];
+ if(msg.address!=="UQCUXalqACftfEjn4SFxFIKTezeYHJN6o_iqxJQuKU3K82IQ"||msg.amount!=="50000000"||
+    typeof msg.stateInit!=="string"||msg.stateInit.length<100||
+    msg.payload!=="te6cckEBAQEADgAAGNNyFYwAAAAAAAAAAA9LJRA="||
+    request.metadataUri!=="https://arweave.net/ouHQJ3pceFla9-Stzoa-44uI3TbKbtrs0Gw9TUHSSCU"||
+    request.totalSupply!=="1000000000"||request.decimals!==9||request.mintable!==false)
+  throw new Error("Destino, importe, StateInit, payload o metadata no coinciden.");
+ if(!Number.isSafeInteger(request.transaction.validUntil)||request.transaction.validUntil<=Math.floor(Date.now()/1000))
+  throw new Error("La solicitud venció. Volvé a verificarla.");
+ if(tonRawAddress(tonMainnetWallet?.account?.address)!=="0:d14904e1f4e2f2d25b85699519e183960571efa25676355ad23b2386e64a4843"||
+    String(tonMainnetWallet?.account?.chain)!=="-239")
+  throw new Error("La wallet cambió o se desconectó. No se puede continuar.");
+ return msg;
+}
+async function verificarSolicitudMGRMainnet(){
+ if(tonMainnetConnecting)return;
+ const a=tonMainnetWallet?.account;
+ if(!a||tonRawAddress(a.address)!=="0:d14904e1f4e2f2d25b85699519e183960571efa25676355ad23b2386e64a4843"||String(a.chain)!=="-239"){
+  mgrMainnetStatus("Wallet incorrecta o red distinta de Mainnet. No se consultará la solicitud.",true);return;
+ }
+ tonMainnetConnecting=true;const button=$("mgr-mainnet-verify");if(button)button.disabled=true;
+ try{
+  tonMainnetRequest=null;mgrMainnetStatus("Consultando la solicitud Mainnet. No se firmará ni enviará ninguna transacción.");
+  const request=await api("mgr/mainnet-deploy-request");
+  validarSolicitudMGRMainnet(request);tonMainnetRequest=request;
+  const msg=request.transaction.messages[0];
+  $("mgr-mainnet-preview").textContent=JSON.stringify({
+   stage:request.stage,network:"TON Mainnet (-239)",from:request.transaction.from,to:msg.address,
+   attachedAmountNano:msg.amount,attachedAmount:"0.05 TON (GRAM en Gram Wallet)",
+   stateInitPresent:!!msg.stateInit,payload:msg.payload,metadataUri:request.metadataUri,
+   supply:request.totalSupply+" MGR",decimals:request.decimals,mintable:request.mintable,
+   messageCount:request.transaction.messages.length,genesisIncluded:false,
+   validUntil:new Date(request.transaction.validUntil*1000).toISOString()
+  },null,2);
+  mgrMainnetStatus("Solicitud validada. Ya podés iniciar el despliegue del Master; se pedirá una segunda confirmación y Gram Wallet exigirá tu aprobación. Genesis no está incluido.");
+ }catch(e){tonMainnetRequest=null;mgrMainnetStatus("Validación detenida: "+e.message,true)}
+ finally{tonMainnetConnecting=false;const valid=tonRawAddress(tonMainnetWallet?.account?.address)==="0:d14904e1f4e2f2d25b85699519e183960571efa25676355ad23b2386e64a4843"&&String(tonMainnetWallet?.account?.chain)==="-239";if(button)button.disabled=!valid;if($("mgr-mainnet-deploy"))$("mgr-mainnet-deploy").disabled=!tonMainnetRequest||tonMainnetSending||!valid}
+}
+async function desplegarMasterMGRMainnet(){
+ if(tonMainnetSending)return;
+ const connected=tonRawAddress(tonMainnetWallet?.account?.address)==="0:d14904e1f4e2f2d25b85699519e183960571efa25676355ad23b2386e64a4843"&&String(tonMainnetWallet?.account?.chain)==="-239";
+ if(!connected){mgrMainnetStatus("Wallet incorrecta o red distinta de Mainnet. No se solicitará firma.",true);return}
+ if(!tonMainnetRequest){mgrMainnetStatus("Primero verificá una solicitud vigente.",true);return}
+ if(!confirm("DESPLIEGUE DEL MASTER MGR EN TON MAINNET.\\n\\nTesorería: UQDRSQTh9OLy0luFaZUZ4YOWBXHvolZ2NVrSOyOG5kpIQxZ1\\nDestino: UQCUXalqACftfEjn4SFxFIKTezeYHJN6o_iqxJQuKU3K82IQ\\nImporte adjunto: 0,05 TON (GRAM) más la comisión que indique Gram Wallet.\\nUna sola operación: deploy del Master. NO incluye Genesis ni emisión de MGR.\\n\\n¿Continuar y abrir Gram Wallet para revisar y, si estás de acuerdo, aprobar?"))return;
+ const button=$("mgr-mainnet-deploy");tonMainnetSending=true;if(button)button.disabled=true;
+ try{
+  mgrMainnetStatus("Renovando la solicitud Mainnet y repitiendo todas las validaciones antes de abrir Gram Wallet.");
+  const fresh=await api("mgr/mainnet-deploy-request");
+  validarSolicitudMGRMainnet(fresh);tonMainnetRequest=fresh;
+  const tx=fresh.transaction,msg=tx.messages[0],traceId=crypto.randomUUID();
+  console.info("MGR Mainnet deploy request",JSON.stringify({traceId,network:tx.network,from:tx.from,to:msg.address,amountNano:msg.amount,messageCount:tx.messages.length,validUntil:tx.validUntil}));
+  mgrMainnetStatus("Solicitud validada. Gram Wallet se abrirá para que revises y decidas. El BOC no se considerará confirmación on-chain.");
+  const result=await tonUI.sendTransaction({validUntil:tx.validUntil,network:"-239",from:tx.from,messages:tx.messages},{traceId});
+  tonMainnetRequest=null;
+  if(result?.boc){
+   const chainButton=$("mgr-mainnet-chain-check");if(chainButton)chainButton.disabled=false;
+   $("mgr-mainnet-preview").textContent+="\\n\\nRespuesta de Gram Wallet: BOC recibido ("+result.boc.length+" caracteres). Esto NO demuestra por sí solo que el Master esté desplegado; consultá el estado on-chain.";
+   mgrMainnetStatus("Gram Wallet devolvió un BOC. Falta confirmar el despliegue en TON Mainnet mediante consulta independiente.");
+  }else{
+   mgrMainnetStatus("Gram Wallet respondió sin BOC. No se considera desplegado; verificá el estado on-chain antes de reintentar.",true);
+  }
+ }catch(e){
+  console.error("MGR Mainnet deploy signing error",e);
+  mgrMainnetStatus("No se confirmó el despliegue desde la respuesta de la wallet: "+(e?.message||String(e)),true);
+ }finally{
+  tonMainnetSending=false;
+  if(button)button.disabled=!tonMainnetRequest||tonRawAddress(tonMainnetWallet?.account?.address)!=="0:d14904e1f4e2f2d25b85699519e183960571efa25676355ad23b2386e64a4843"||String(tonMainnetWallet?.account?.chain)!=="-239";
+ }
+}
+async function verificarMasterMGRMainnet(){
+ const button=$("mgr-mainnet-chain-check");if(button)button.disabled=true;
+ try{
+  mgrMainnetStatus("Consultando el estado del Master en TON Mainnet. Consulta de solo lectura.");
+  const result=await api("mgr/mainnet-master/read-only");
+  $("mgr-mainnet-preview").textContent+="\\n\\nVerificación on-chain (solo lectura):\\n"+JSON.stringify(result,null,2);
+  if(result.state==="active"&&result.verificationPassed&&result.phase==="deployed_waiting_for_genesis"){
+   mgrMainnetStatus("MASTER ACTIVO Y VERIFICADO EN MAINNET. Suministro cero; Genesis sigue pendiente y no se ejecutó.");
+  }else if(result.state==="uninitialized"){
+   mgrMainnetStatus("El Master todavía figura uninitialized. No se considera desplegado; puede haber demora de indexación.",true);
+  }else if(result.state==="active"&&!result.verificationPassed){
+   mgrMainnetStatus("El Master figura activo, pero una o más comprobaciones no coinciden. No ejecutar Genesis.",true);
+  }else{
+   mgrMainnetStatus("Resultado Mainnet recibido. Revisá cada comprobación; Genesis permanece bloqueado.",true);
+  }
+ }catch(e){mgrMainnetStatus("No se pudo verificar el Master Mainnet: "+e.message+". No se presumió el despliegue.",true)}
+ finally{if(button)button.disabled=false}
+}
+async function auditarMGR(){
+ const el=$("mgr-audit");el.textContent="Ejecutando auditoría de solo lectura…";
+ try{
+  const r=await api("mgr/audit"),x=r.reconciliation;
+  const warnings=(r.warnings||[]).map(v=>'<li class="bad">'+esc(v)+'</li>').join("");
+  const tables=Object.entries(r.tables).map(([k,v])=>esc(k)+': '+n(v)).join(' · ');
+  const withdrawals=r.withdrawals.map(w=>esc(w.status)+': '+n(w.count)+' ('+esc(w.amount)+' MGR)').join(' · ')||'Ninguno';
+  const precision=(r.precisionReview||[]).map(p=>'<li>'+esc(p.table)+'.'+esc(p.column)+': '+n(p.rowsChecked)+' revisados · '+n(p.offNanoGrid)+' fuera de la grilla de 9 decimales</li>').join('')||'<li>Sin datos de revisión de precisión</li>';
+  const legacyRows=r.legacyPrecisionDetails?.rows||[];
+  const legacyDetails=legacyRows.length?'<div class="card"><b>Detalle individual de importes históricos REAL</b><p class="mut">Solo lectura. “Valor almacenado” muestra la representación decimal del REAL de SQLite; “a 9 decimales” muestra la cuantización que usaría el ensayo. No modifica ningún dato.</p><ul>'+legacyRows.map(v=>'<li><b>'+esc(v.table)+'.'+esc(v.column)+' · fila '+esc(v.recordId)+'</b><br>Valor almacenado: <code>'+esc(v.storedValue??'NULL')+'</code><br>A 9 decimales: <code>'+esc(v.nineDecimalValue??'NULL')+'</code><br>Grilla: '+(v.offNanoGrid?'<span class="bad">requiere revisión</span>':'<span class="ok">coincide</span>')+' · Precisión nano segura: '+(v.safeNanoPrecision?'<span class="ok">sí</span>':'<span class="bad">no</span>')+'</li>').join('')+'</ul>'+(r.legacyPrecisionDetails.truncated?'<p class="bad">Se alcanzó el límite de filas mostrado por tabla; el detalle está truncado.</p>':'')+'</div>':'';
+  const reserve=r.reserveAudit;
+  const bucketNames={ecosystem:'Economía del ecosistema · 85%',promotions:'Promociones · 10%',creator:'Reserva del creador · 5%'};
+  const reserveHtml=reserve?'<div class="card"><b>Reservas compartidas 85/10/5:</b> <span class="'+(reserve.ok?'ok':'bad')+'">'+(reserve.ok?'Conciliadas':'Con observaciones')+'</span>'+Object.entries(reserve.summary||{}).map(([bucket,v])=>'<div class="li"><span>'+esc(bucketNames[bucket]||bucket)+'</span><span><b>Disponible:</b> '+esc(mgrNanoDisplay(v.availableNano))+' MGR<br><b>Gastado:</b> '+esc(mgrNanoDisplay(v.spentNano))+' MGR<br><b>Límite:</b> '+esc(mgrNanoDisplay(v.capNano))+' MGR</span></div>').join('')+((reserve.problems||[]).length?'<ul>'+reserve.problems.map(v=>'<li class="bad">'+esc(v)+'</li>').join('')+'</ul>':'')+'</div>':'<div class="card"><b>Reservas compartidas 85/10/5:</b><br><span class="mut">Todavía no inicializadas. Esta consulta no crea tablas ni modifica la base.</span></div>';
+  const ecosystemBudgetNames={rewards:'Conversiones y recompensas · 70% del ecosistema',liquidity:'Liquidez · 20% del ecosistema',growth:'Desarrollo y crecimiento · 10% del ecosistema'};
+  const ecosystemBudgetHtml=reserve?.ecosystemBudgets?'<div class="card"><b>Distribución interna del ecosistema · 850.000.000 MGR</b><p class="mut">Subpresupuestos incluidos dentro del 85%; no son suministro adicional ni movimientos on-chain.</p>'+reserve.ecosystemBudgets.map(v=>'<div class="li"><span>'+esc(ecosystemBudgetNames[v.budget]||v.budget)+'</span><span><b>Disponible:</b> '+esc(mgrNanoDisplay(v.availableNano))+' MGR<br><b>Gastado:</b> '+esc(mgrNanoDisplay(v.spentNano))+' MGR<br><b>Presupuesto:</b> '+esc(mgrNanoDisplay(v.capNano))+' MGR</span></div>').join('')+'</div>':'<div class="card"><b>Distribución interna del ecosistema:</b><br><span class="mut">Todavía no disponible en la auditoría.</span></div>';
+  el.innerHTML='<div class="card"><b>Integridad SQLite:</b> '+esc(r.integrity)+'<br><b>Filas:</b> '+tables+'<br><b>Jugadores conciliados:</b> '+n(x.playersChecked)+' · <b>Desajustes:</b> '+n(x.balanceMismatches)+'<br><b>Conversiones / allocated:</b> '+esc(x.conversionLedgerNano)+' / '+esc(x.allocatedNano)+' nano-MGR<br><b>Coinciden:</b> '+(x.allocationMatches?'Sí':'No')+'<br><b>Conversiones diarias:</b> '+esc(x.dailyConversionNano||'0')+' nano-MGR · <b>Desajustes por jugador:</b> '+n(x.dailyConversionMismatches)+'<br><b>Asientos huérfanos:</b> '+n(r.orphanLedgerRows)+'<br><b>Retiros:</b> '+withdrawals+'<br><b>¿Autoriza migración?</b> No</div>'+reserveHtml+ecosystemBudgetHtml+'<div class="card"><b>Revisión individual de precisión</b><ul>'+precision+'</ul></div>'+legacyDetails+(warnings?'<div class="card"><b>Observaciones</b><ul>'+warnings+'</ul></div>':'<p class="ok">Sin discrepancias detectadas en las comprobaciones iniciales.</p>')+'<p class="mut">Auditoría de solo lectura. La revisión de grilla no demuestra por sí sola ausencia de pérdida histórica; no se realizó backfill ni se modificó ningún saldo.</p>';
+ }catch(e){el.textContent="No se pudo auditar: "+e.message}
+}
+async function registrarDisposicionCreator(){
+ const el=$("creator-disposition-result");
+ const amount=$("creator-amount").value.trim(),recipient=$("creator-recipient").value.trim(),reason=$("creator-reason").value.trim(),txHash=$("creator-tx").value.trim();
+ if(!confirm("La operación consultará TON Testnet y solo descontará la reserva Creator si verifica una transferencia exacta desde la tesorería al destino indicado. No firma ni envía tokens. ¿Continuar?"))return;
+ el.textContent="Verificando la transferencia en TON Testnet…";el.className="mut";
+ try{
+  const j=await api("mgr/creator-disposition",{amount,recipient,reason,txHash});
+  el.innerHTML="<b class=ok>✓ Disposición Creator verificada y registrada</b><br>"+esc(j.amount)+" MGR · destino <code>"+esc(j.recipient)+"</code><br>TX: <code>"+esc(j.txHash)+"</code><br>La reserva fue debitada después de confirmar la recepción.";
+  el.className="ok";$("creator-amount").value="";$("creator-recipient").value="";$("creator-reason").value="";$("creator-tx").value="";
+  await auditarMGR();
+ }catch(e){el.textContent="No se debitó la reserva: "+e.message;el.className="bad"}
+}
+async function migrarBaseActivaMGR(){
+ const el=$("mgr-live-migration-result");
+ if(!confirm("ÚLTIMA CONFIRMACIÓN: se modificará la base activa del servicio Granja-MGR-Testnet. Se hará backup recuperable en R2, backfill a nano-MGR v1 e inicialización 85/10/5 en una sola transacción. Producción y TON no se modifican. ¿Aplicar ahora?"))return;
+ el.textContent="Creando y recuperando el backup remoto antes de bloquear la contabilidad…";el.className="mut";
+ try{
+  const j=await api("mgr/migrate-live",{confirm:"MIGRAR MGR TESTNET"});
+  el.innerHTML="<b class=ok>✓ Migración aplicada y auditada</b><br>Backup R2: <code>"+esc(j.backup.id)+"</code><br>SQLite: "+esc(j.audit.integrity)+" · esquema nano-MGR v"+j.userVersion+"<br>Conversiones / allocated: "+esc(j.audit.reconciliation.conversionLedgerNano)+" / "+esc(j.audit.reconciliation.allocatedNano)+" nano-MGR<br>Retiros conciliados: "+n(j.migration.withdrawalAudit.withdrawalsChecked)+"<br>Reservas: "+Object.entries(j.reserves.summary||{}).map(([k,v])=>esc(k)+": disponible "+esc(mgrNanoDisplay(v.availableNano))+" MGR · gastado "+esc(mgrNanoDisplay(v.spentNano))+" MGR").join("<br>")+"<br><span class=mut>Sin movimientos on-chain. Producción intacta.</span>";
+  el.className="ok";
+  await auditarMGR();
+ }catch(e){el.textContent="Migración no aplicada: "+e.message+" · Revisá el backup y la auditoría; no se informó ningún cambio contable confirmado.";el.className="bad"}
+}
+const MGR_MAINNET_WALLETS = [
+ {role:"Tesorería · conversiones y recompensas",label:"MGR - TESORERÍA - MAINNET",address:"UQDRSQTh9OLy0luFaZUZ4YOWBXHvolZ2NVrSOyOG5kpIQxZ1",allocation:"595.000.000 MGR"},
+ {role:"Liquidez",label:"MGR - LIQUIDEZ - MAINNET",address:"UQAISuyxSZU8sTWoy1Rjc9CtgiamivxmUL1TCu7Hyj3KklIy",allocation:"170.000.000 MGR"},
+ {role:"Premios y promociones",label:"MGR - PREMIOS - MAINNET",address:"UQDz8y0hFoA1ONzgzjdyBdjc9imgJI1yr7_NyUP5t_Gfrct-",allocation:"100.000.000 MGR"},
+ {role:"Reserva personal del creador",label:"MGR - CREADOR - MAINNET",address:"UQDvqwtp4Z7Ok2aIRU5HdLUWLqQQN3NmezfR1CW7wl1oEp4a",allocation:"50.000.000 MGR"},
+ {role:"Desarrollo y crecimiento",label:"MGR - DESARROLLO - MAINNET",address:"UQAbYvzuEf8eKjJmnepVgpG54vhIZD6MT07ARryPyAcpRSYg",allocation:"85.000.000 MGR"}
+];
+function renderMGRMainnetRegistry(){
+ return '<h2>Registro de wallets MGR · TON Mainnet</h2><div class="card"><p class="bad"><b>Consulta de balances · SOLO LECTURA</b></p><p class="mut">Estas son las cinco direcciones públicas registradas. La consulta lee estados y TON nativo desde TON Center Mainnet; no firma, no envía transacciones y no mueve fondos. Las asignaciones son límites contables previstos, no saldos confirmados.</p>'+
+ MGR_MAINNET_WALLETS.map(w=>'<div class="card"><b>'+esc(w.role)+'</b><br><span class="mut">'+esc(w.label)+' · '+esc(w.allocation)+'</span><br><code>'+esc(w.address)+'</code><br><span class="mut">Dirección registrada; su etiqueta debe confirmarse visualmente en Gram Wallet.</span></div>').join('')+
+ '<p class="mut"><b>Regla de separación:</b> Tesorería administra únicamente los 595 millones de conversiones/recompensas. Liquidez, Premios, Creador y Desarrollo mantienen sus asignaciones separadas; no se toman fondos prestados entre wallets.</p><div class="row"><button class="g" onclick="consultarWalletsMainnet()">🔎 Consultar wallets Mainnet</button><button class="s" onclick="consultarMasterMainnet()">🧪 Verificar master MGR Mainnet</button></div><div id="mgr-mainnet-readonly" class="mut">Todavía no se realizó ninguna consulta. No se muestran balances hasta recibir una respuesta válida del proveedor.</div><div id="mgr-mainnet-master-readonly" class="mut">Master MGR Mainnet: sin verificar. La consulta será exclusivamente de lectura.</div><p class="mut">Fuente: TON Center API v2, consulta de estado de cuenta en modo lectura. No se firma ni envía nada. Un estado “uninitialized” indica que todavía no hay contrato desplegado en esa dirección; no equivale a un error del indexador. No se consulta saldo Jetton MGR porque todavía no hay un master MGR Mainnet registrado aquí.</p></div>';
+}
+
+async function consultarMasterMainnet(){
+ const el=$("mgr-mainnet-master-readonly");
+ if(!el)return;
+ el.textContent="Consultando estado, código, metadata y Jetton Wallet de Tesorería en TON Mainnet…";
+ try{
+  const r=await api("mgr/mainnet-master/read-only");
+  if(r.network!=="TON Mainnet"||r.readOnly!==true||typeof r.deployed!=="boolean")throw new Error("La respuesta recibida no coincide con el verificador esperado.");
+  if(!r.deployed){el.innerHTML='<p class="bad"><b>Master no desplegado o no activo</b></p><p class="mut">Dirección candidata: <code>'+esc(r.address)+'</code> · Estado: '+esc(r.state)+'</p><p class="mut">No enviar genesis.</p>';return;}
+  const checks=[
+   ["Código master",r.masterCodeMatches],["Tesorería configurada",r.treasuryMatches],["Código Jetton Wallet",r.walletCodeMatches&&r.getterWalletCodeMatches],
+   ["URI metadata",r.metadataUriMatches],["Sin administrador posterior",r.nextAdminIsNone&&r.getterAdminIsNone],
+   ["Supply y estado genesis",r.supplyValid&&r.genesisStateValid&&r.mintabilityValid],["Dirección Jetton Wallet Tesorería",r.treasuryJettonWalletAddressMatches],["Saldo y propietario Tesorería",r.treasuryWalletChecks]
+  ];
+  const rows=checks.map(([label,ok])=>'<div>'+(ok?'<span class="ok">✓</span> ':'<span class="bad">✗</span> ')+esc(label)+'</div>').join("");
+  const approved=r.verificationPassed===true;
+  el.innerHTML='<p class="'+(approved?'ok':'bad')+'"><b>'+(approved?'Verificación técnica aprobada':'Verificación incompleta · detenerse')+'</b></p><p class="mut">Observado: '+esc(fecha(r.observedAt))+' · Fase: '+esc(r.phase)+'</p><p>Supply: <b>'+esc(r.totalSupplyMGR)+' MGR</b> · Mintable: <b>'+(r.mintable?'sí':'no')+'</b> · Genesis: <b>'+(r.genesisDone?'registrado':'pendiente')+'</b></p><div class="card">'+rows+'</div><p class="mut">Jetton Wallet de Tesorería: <code>'+esc(r.treasuryJettonWallet)+'</code><br>Saldo: '+(r.treasuryJettonBalanceNano===null?'aún no creada':esc(r.treasuryJettonBalanceNano)+' nano-MGR')+'</p><p class="mut">Metadata URI: <code>'+esc(r.metadataUri)+'</code></p><p class="bad"><b>Esta lectura no autoriza a enviar genesis ni a mover fondos.</b> TON Center es un indexador; antes de una operación irreversible hay que contrastar el resultado con otra fuente.</p>';
+ }catch(e){el.innerHTML='<p class="bad"><b>No disponible</b></p><p class="mut">'+esc(e.message||"No se pudo verificar el master")+'. No se presumió ningún estado ni se modificaron fondos.</p>';}
+}
+
+async function consultarWalletsMainnet(){
+ const el=$("mgr-mainnet-readonly");
+ if(!el)return;
+ el.textContent="Consultando las cinco direcciones en TON Mainnet…";
+ try{
+  const r=await api("mgr/mainnet-wallets/read-only");
+  if(r.network!=="TON Mainnet"||r.readOnly!==true||!Array.isArray(r.wallets)||r.wallets.length!==5)throw new Error("La respuesta recibida no coincide con el registro esperado.");
+  const rows=r.wallets.map(w=>{
+   const balance=esc(w.balanceTon)+" TON";
+   const status=w.status==="uninitialized"?"Sin contrato desplegado (uninitialized)":w.status==="active"?"Contrato activo":w.status==="frozen"?"Cuenta congelada":esc(w.status);
+   return '<div class="card"><b>'+esc(w.role)+'</b><br><span class="mut">'+esc(w.label)+'</span><br><code>'+esc(w.address)+'</code><br>Estado: '+status+'<br>TON nativo: <b>'+balance+'</b>'+
+    (w.lastTransactionLt?'<br><span class="mut">Última transacción LT: '+esc(w.lastTransactionLt)+'</span>':'')+'</div>';
+  }).join("");
+  el.innerHTML='<p class="ok"><b>Consulta completada · TON Mainnet</b></p><p class="mut">Observado: '+esc(fecha(r.observedAt))+' · '+esc(r.source)+'</p>'+rows+'<p class="mut">“Uninitialized” significa que la dirección aún no tiene el contrato de wallet desplegado; TON distingue las cuentas no existentes de las que ya recibieron fondos pero siguen sin contrato. La API presenta aquí el estado operativo y el saldo, pero no demuestra por sí sola que las etiquetas de Gram Wallet correspondan a estas direcciones.</p>';
+ }catch(e){
+  el.innerHTML='<p class="bad"><b>No disponible</b></p><p class="mut">'+esc(e.message||"No se pudo consultar TON Mainnet")+'. No se muestran saldos estimados ni se modificó ningún dato.</p>';
+ }
+}
+async function mgr(){
+ const m=await api("mgr/pendientes");
+ const aprobadas=(m.walletsAprobadas||[]).map((w)=>'<div class="card"><b>Jugador #'+esc(w.player_id)+'</b> <span class="ok">✓ Aprobada</span><br><code>'+esc(w.address)+'</code><br><span class="mut">Red: '+esc(w.network)+' · TON Proof: '+(w.proof_verified===1?'Válida':'No válida')+' · Revisada: '+fecha(w.updated)+'</span></div>').join("")||'<p class="mut">Ninguna wallet aprobada.</p>';
+ const pendientes=(m.wallets||[]).map((w)=>'<div class="card"><b>Jugador #'+esc(w.player_id)+'</b><br><code>'+esc(w.address)+'</code><br><span class="mut">Red: '+esc(w.network)+' · TON Proof: '+(w.proof_verified===1?'Válida':'No válida')+'</span><div class="row"><button onclick="wal('+Number(w.player_id)+',\'approved\')">Aprobar</button><button class="r" onclick="wal('+Number(w.player_id)+',\'rejected\')">Rechazar</button></div></div>').join("")||'<p class="mut">Ninguna.</p>';
+ const retiros=(m.withdrawals||[]).map((w)=>'<div class="card"><b>'+n(w.amount,9)+' MGR</b> · jugador #'+esc(w.player_id)+'<br><code>'+esc(w.wallet_address)+'</code><br><span class="mut">'+fecha(w.created)+'</span><input id="tx-'+esc(w.id)+'" placeholder="Hash de la transacción (TON Testnet)"><div class="row"><button class="s" onclick="verificarMGR(\''+esc(w.id)+'\')">🔎 Verificar en TON</button></div><p id="verify-'+esc(w.id)+'" class="mut"></p><div class="row"><button class="g" onclick="ret(\''+esc(w.id)+'\',\'paid\')">Confirmar pago enviado</button><button class="r" onclick="ret(\''+esc(w.id)+'\',\'rejected\')">Rechazar y devolver</button></div></div>').join("")||'<p class="mut">Ninguno.</p>';
+ const historial=(m.history||[]).map(w=>'<div class="card"><b>'+n(w.amount,9)+' MGR</b> · jugador #'+esc(w.player_id)+'<br><span class="'+(w.status==='paid'?'ok':'mut')+'">'+(w.status==='paid'?'✓ Pagado':'↩ Rechazado y devuelto')+'</span><br><code>'+esc(w.wallet_address)+'</code><br><span class="mut">Solicitado: '+fecha(w.created)+' · Actualizado: '+fecha(w.updated)+'</span>'+(w.tx_hash?'<br><small class="mut">TX: <code>'+esc(w.tx_hash)+'</code></small>':'')+'</div>').join('')||'<p class="mut">Todavía no hay retiros finalizados.</p>';
+ $("p-mgr").innerHTML=renderMGRMainnetRegistry()+'<h2>Ensayo de migración nano-MGR</h2><div class="card"><p class="mut">Seleccioná el backup SQLite descargado. Se ensaya sobre una copia temporal aislada; no restaura ni modifica la base activa ni el archivo original. Los archivos temporales se eliminan al terminar. El resultado no autoriza una migración real.</p><label class="mut">Backup SQLite<input id="mgr-migration-file" type="file" accept=".sqlite,.db,application/vnd.sqlite3"></label><div class="row"><button class="s" onclick="ensayarMigracionMGR()">🧪 Ejecutar ensayo sobre copia</button></div><p id="mgr-migration-result" class="mut"></p></div><h2>Auditoría contable MGR</h2><div class="card"><p class="mut">Consulta de solo lectura: concilia saldos y ledger, conversiones y suministro asignado, e informa retiros. No modifica la base.</p><button class="s" onclick="auditarMGR()">🔎 Ejecutar auditoría MGR</button><div id="mgr-audit"></div></div><h2>Migración contable activa · solo Testnet</h2><div class="card"><p class="mut">Migra la base activa de este servicio a nano-MGR v1 e inicializa las reservas 85/10/5 en una única transacción. Antes exige auditoría completa, backup incremental, sincronización y recuperación verificada desde R2. Si cualquier control falla, no aplica el backfill.</p><p class="bad">No usar en Producción. No mueve tokens TON ni modifica el contrato.</p><div class="row"><button class="r" onclick="migrarBaseActivaMGR()">Aplicar backfill y reservas en Testnet</button></div><p id="mgr-live-migration-result" class="mut">La operación permanece sin ejecutar hasta que la confirmes aquí.</p></div><h2>Reserva Creator · disposición propia</h2><div class="card"><p class="mut">La reserva del creador no se usa para promociones. Para descontar una disposición, primero realizá la transferencia desde la tesorería MGR Testnet y luego registrala aquí. El sistema verifica hash, importe, destino y recepción antes de actualizar el libro contable. Esta pantalla no firma ni envía tokens.</p><label class="mut">Importe MGR<input id="creator-amount" inputmode="decimal" placeholder="Ej. 2500.5"></label><label class="mut">Wallet destinataria<input id="creator-recipient" placeholder="Dirección TON de destino"></label><label class="mut">Motivo / referencia<input id="creator-reason" maxlength="240" placeholder="Ej. disposición de reserva Creator"></label><label class="mut">Hash de la transferencia<input id="creator-tx" placeholder="Hash TON Testnet"></label><div class="row"><button class="s" onclick="registrarDisposicionCreator()">Verificar y registrar disposición</button></div><p id="creator-disposition-result" class="mut"></p><p class="mut">La reserva permanece disponible hasta que se compruebe una transferencia real. No se admite registrar intenciones como gastos. Solo Testnet.</p></div><h2>Despliegue del contrato MGR · Testnet</h2><div class="card"><p class="mut">Esta operación solicita únicamente el despliegue del contrato. No emite tokens ni ejecuta Genesis.</p><div class="row"><button class="s" onclick="conectarMGR()">Conectar Gram Wallet</button></div><p id="ton-deploy-wallet" class="mut">Conectá la wallet de tesorería en TON Testnet.</p><pre id="ton-wallet-diagnostics" class="mut" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">Esperando datos de compatibilidad de Gram Wallet.</pre><p class="mut">Registro técnico de TON Connect (no contiene claves ni frase semilla):</p><pre id="ton-event-diagnostics" class="mut" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">Todavía no hay eventos registrados.</pre><div class="li"><span>Red</span><b>TON Testnet</b></div><div class="li"><span>Destino</span><code>kQB8uhbQsH6bU4L6zuuSZ2oRnfFc2ncbI6SDRfUk3qvmvqpM</code></div><div class="li"><span>Importe</span><b>0,05 TON</b></div><div class="row"><button id="ton-verify-button" class="s" disabled onclick="desplegarMGR()">Verificar solicitud (sin firmar)</button></div><pre id="ton-deploy-preview" class="mut" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">Todavía no se consultó la solicitud.</pre><div class="row"><button id="ton-sign-button" class="g" disabled onclick="firmarMGR()">Solicitar firma de 0,05 TON</button></div><p id="ton-deploy-status" class="mut">La firma se realizará en Gram Wallet. Nunca ingreses aquí tu frase semilla.</p></div><h2>Despliegue del contrato MGR · Mainnet (preparación)</h2><div class="card"><p class="bad">Operación irreversible: esta sección permite solicitar en Gram Wallet únicamente el despliegue del Master Mainnet. No incluye Genesis ni distribución de MGR. Revisá cuidadosamente destino, importe y comisión en la wallet antes de aprobar.</p><div class="row"><button class="s" onclick="conectarMGRMainnet()">Conectar Tesorería Mainnet</button></div><p id="mgr-mainnet-wallet" class="mut">Conectá la wallet MGR - TESORERÍA - MAINNET en TON Mainnet.</p><p class="mut">Diagnóstico de conexión Gram Wallet (sin datos secretos):</p><pre id="mgr-mainnet-ton-event-diagnostics" class="mut" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">Todavía no hay eventos registrados.</pre><div class="li"><span>Red</span><b>TON Mainnet (-239)</b></div><div class="li"><span>Destino candidato</span><code>UQCUXalqACftfEjn4SFxFIKTezeYHJN6o_iqxJQuKU3K82IQ</code></div><div class="li"><span>Importe adjunto preparado</span><b>0,05 TON (GRAM en Gram Wallet)</b></div><div class="row"><button id="mgr-mainnet-verify" class="s" disabled onclick="verificarSolicitudMGRMainnet()">Verificar solicitud</button></div><div class="row"><button id="mgr-mainnet-deploy" class="g" disabled onclick="desplegarMasterMGRMainnet()">Desplegar Master Mainnet · solicitar firma</button></div><div class="row"><button id="mgr-mainnet-chain-check" class="s" disabled onclick="verificarMasterMGRMainnet()">Verificar estado on-chain</button></div><pre id="mgr-mainnet-preview" class="mut" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">Todavía no se consultó la solicitud Mainnet.</pre><p id="mgr-mainnet-status" class="mut">Primero verificá la solicitud. El botón de despliegue pedirá una confirmación adicional y abrirá Gram Wallet; nada se envía sin tu aprobación en la wallet.</p></div><h2>Wallets aprobadas</h2>'+aprobadas+'<h2>Wallets pendientes</h2><div class="card"><b>Antes de aprobar o rechazar</b><p class="mut">Comprobá que la persona sea titular de la wallet. La aprobación requiere una TON Proof válida y la red correcta. Si no podés verificarlo, no apruebes.</p></div>'+pendientes+'<h2>Retiros pendientes</h2>'+retiros+'<h2>Historial de retiros</h2>'+historial;
+ plegarSeccion($("p-mgr"),"Ensayo de migración nano-MGR","Herramientas técnicas · ensayo de migración");
+ plegarSeccion($("p-mgr"),"Despliegue del contrato MGR · Testnet","Herramientas avanzadas · contrato TON Testnet");
+ plegarSeccion($("p-mgr"),"Despliegue del contrato MGR · Mainnet (preparación)","Preparación avanzada · TON Mainnet (sin firma)");
+}
+function mgrNanoDisplay(raw){
+ const v=BigInt(String(raw)),neg=v<0n,abs=neg?-v:v,whole=abs/1000000000n,frac=String(abs%1000000000n).padStart(9,"0").replace(/0+$/,"");
+ return (neg?"-":"")+String(whole)+(frac?"."+frac:"");
+}
+async function ensayarMigracionMGR(){
+ const file=$("mgr-migration-file").files[0],el=$("mgr-migration-result");
+ if(!file){el.textContent="Seleccioná primero el backup SQLite descargado.";return}
+ if(!confirm("Se enviará el backup al entorno Testnet para ensayar sobre una copia temporal. No se modificará el archivo original ni la base activa. ¿Continuar?"))return;
+ el.textContent="Subiendo y verificando la copia…";
+ try{
+  const r=await fetch("/admin/mgr/migration-rehearsal",{method:"PUT",headers:{"x-mgr-admin-secret":KEY,"content-type":"application/vnd.sqlite3"},body:file});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error||"No se pudo completar el ensayo");
+  const p=j.report,b=p.before;
+  const precision=p.precision.map(x=>'<div class="li"><span>'+esc(x.table)+'</span><b>'+n(x.checked,0)+' revisados · '+n(x.offNanoGrid,0)+' fuera de grilla</b></div>').join("");
+  const withdrawals=p.withdrawals.map(x=>'<div class="li"><span>'+esc(x.status)+' · '+n(x.count,0)+' retiro(s)</span><b>'+mgrNanoDisplay(x.amountNano)+' MGR</b></div>').join("")||'<p class="mut">Sin retiros.</p>';
+  el.innerHTML='<div class="card"><p class="ok">✓ Ensayo completado en la copia temporal.</p><div class="li"><span>Base activa modificada</span><b>No</b></div><div class="li"><span>Backup original modificado</span><b>No</b></div><div class="li"><span>Autorización para migrar</span><b>No</b></div><div class="li"><span>Integridad SQLite</span><b>Correcta</b></div><div class="li"><span>Filas</span><b>'+n(b.counts.players,0)+' jugadores · '+n(b.counts.ledger,0)+' ledger · '+n(b.counts.withdrawals,0)+' retiros · '+n(b.counts.daily,0)+' conversiones</b></div><div class="li"><span>Allocated</span><b>'+mgrNanoDisplay(b.allocatedNano)+' MGR</b></div><h3>Precisión histórica</h3>'+precision+'<h3>Retiros conservados</h3>'+withdrawals+'<p class="mut">La copia de ensayo fue eliminada después de generar este informe. Este resultado no reemplaza la revisión técnica ni habilita el backfill en la base activa.</p></div>';
+ }catch(e){el.textContent="Ensayo abortado: "+e.message;el.className="bad"}
+}
+async function wal(id,status){if(!confirm(status==="approved"?"Solo aprobá si verificaste la titularidad, TON Proof y red Testnet de esta wallet. ¿Aprobarla?":"¿Rechazar la wallet pendiente? El jugador no podrá usarla para retiros."))return;
  const r=await fetch("/admin/mgr-wallet/"+id,{method:"POST",headers:{"x-mgr-admin-secret":KEY,"x-mgr-wallet-status":status,"content-type":"application/json"},body:"{}"});if(!r.ok)alert("Error");mgr()}
-async function ret(id,status){const txHash=($("tx-"+id)||{}).value;if(!confirm(status==="paid"?"¿Confirmás que ya enviaste los MGR?":"¿Rechazar y devolver el saldo al jugador?"))return;
- try{await api("mgr/"+encodeURIComponent(id),{status,txHash});mgr()}catch(e){alert(e.message)}}
+async function verificarMGR(id){
+ const txHash=($("tx-"+id)||{}).value,el=$("verify-"+id);
+ if(!txHash){alert("Pegá primero el hash de la transacción.");return}
+ el.textContent="Consultando TON Testnet…";
+ try{
+  const r=await api("mgr/verify",{id,txHash});
+  el.textContent=r.ok?"✓ Transferencia observada en TON Testnet · "+r.amount+" MGR · wallet coincidente":"No verificada: "+({invalid_hash:"hash inválido",transaction_not_found:"transacción no encontrada en la wallet Jetton de tesorería",transfer_mismatch:(r.reason==="hash_belongs_to_different_treasury_transfer"?"hash ya utilizado: pertenece a otra transferencia anterior de tesorería":r.reason==="hash_belongs_to_recipient_owner_transaction"?"hash ya utilizado en una transacción de la wallet propietaria destinataria":r.reason==="hash_belongs_to_recipient_transaction"?"hash ya utilizado en una transacción de la wallet Jetton destinataria":"no coincide destino o importe"),recipient_not_confirmed:"todavía no aparece la recepción en la wallet destinataria",history_limit_reached:"se alcanzó el límite de búsqueda de 2.000 transacciones; no significa que el pago no exista",recipient_history_limit_reached:"se alcanzó el límite de búsqueda de 2.000 transacciones en la wallet destinataria; la recepción no pudo confirmarse"}[r.status]||r.status)+". El retiro sigue pendiente.";
+ }catch(e){el.textContent="No se pudo verificar: "+e.message+" · El retiro sigue pendiente."}
+}
+async function ret(id,status){
+ const txHash=(($("tx-"+id)||{}).value||"").trim();
+ if(status==="paid"){
+  if(!txHash){alert("Pegá el hash de la transferencia antes de confirmar.");return}
+  const el=$("verify-"+id);el.textContent="Comprobando importe, destino y recepción en TON Testnet…";
+  let check;
+  try{check=await api("mgr/verify",{id,txHash})}
+  catch(e){el.textContent="No se pudo consultar TON Testnet. El retiro sigue pendiente. "+e.message;return}
+  if(!check.ok){el.textContent="No se puede confirmar: la transferencia no está verificada. El retiro sigue pendiente.";return}
+  el.textContent="✓ Transferencia comprobada: "+check.amount+" MGR · wallet coincidente.";
+  if(!confirm("TON Testnet confirmó "+check.amount+" MGR para la wallet solicitante. El servidor volverá a verificar antes de cerrar el retiro. ¿Marcar como pagado?"))return;
+ }else if(!confirm("¿Rechazar esta solicitud y devolver el saldo al jugador? Esta acción cierra el retiro."))return;
+ try{await api("mgr/"+encodeURIComponent(id),{status,txHash});mgr()}
+ catch(e){alert(e.message)}
+}
 const EST={draft:"📝 Borrador",scheduled:"🗓 Programado",active:"🟢 Activo",paused:"⏸ Pausado",cancelled:"⛔ Cancelado",ended:"🏁 Terminado"};
 const dur=(ms)=>{const m=Math.round(ms/60000),h=Math.floor(m/60);return h?`${h} h ${m%60} min`:`${m} min`};
 let TIPOS={};

@@ -2,11 +2,30 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 import crypto from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { verifyTonProof, isWalletTgStateInit } from "./ton-proof.js";
 import { inspectTestnetWallet } from "./ton-testnet.js";
+import { getOnchainMGRBalance } from "./mgr-onchain.js";
+import { verifyMGRTestnetWithdrawal, normalizeMGRTransactionHash } from "./mgr-withdrawal-verifier.js";
+import { readMGRMainnetWalletStates } from "./mgr-mainnet-wallet-reader.js";
+import { readMGRMainnetMaster } from "./mgr-mainnet-master-reader.js";
+import { buildMGRMainnetDeployRequest } from "./mgr-mainnet-deploy-request.js";
+import { auditMgrDatabase } from "./mgr-audit.js";
+import { createIncrementalBackup, listIncrementalBackups, materializeIncrementalBackup, verifyIncrementalBackup } from "./mgr-backups.js";
+import { r2Configuration, syncAllIncrementalBackupsToR2, applyRemoteIncrementalBackupRetention, hydrateIncrementalBackupFromR2, cacheRemoteIncrementalBackupManifests, planRemoteIncrementalBackupRetention, listRemoteIncrementalBackupIds } from "./mgr-backups-r2.js";
+import { runR2RecoveryCheck, getR2RecoveryStatus, recordR2SyncStatus, getR2SyncStatus, getR2HealthHistory, configureR2HealthStore } from "./mgr-backup-recovery.js";
+import { rehearseMgrMigration } from "./scripts/mgr-migration-dryrun.mjs";
+import {
+  requireMgrNanoSchema, calculateMgrConversionNano, adjustPlayerMgrNano,
+  adjustAllocatedMgrNano, addDailyConvertedMgrNano, appendMgrLedgerNano,
+  getPlayerMgrNano, getAllocatedMgrNano, insertMgrWithdrawalNano, getWithdrawalMgrNano,
+} from "./mgr-accounting.js";
+import { ensureMgrReserveSchema, debitMgrReserveNano, auditMgrReserves } from "./mgr-reserve-accounting.js";
+import { parseMgrUnits, formatMgrUnits } from "./mgr-amounts.js";
+import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEligibleSeedProvenance, assertSeedProvenance } from "./seed-provenance.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -28,6 +47,7 @@ export const CFG = {
   dbPath: ENV.DB_PATH || path.join(__dirname, "granja.db"),
   port: Number(ENV.PORT || 3000),
   dev: ENV.DEV_MODE === "1",
+  devAccessSecret: ENV.DEV_ACCESS_SECRET || "",
   starsPrice: Number(ENV.STARS_PRICE || 50),
   // Video con recompensa (Adsgram)
   adsBlockId: ENV.ADSGRAM_BLOCK_ID || "",
@@ -49,8 +69,9 @@ export const CFG = {
   stakeCooldownH: ENV.STAKE_COOLDOWN_HOURS !== undefined && ENV.STAKE_COOLDOWN_HOURS !== "" ? Number(ENV.STAKE_COOLDOWN_HOURS) : 24,
   // Mini Token (MGR) — Testnet; las transferencias se procesan manualmente
   mgrMaxSupply: 1_000_000_000,
-  mgrValuePerToken: Number(ENV.MGR_VALUE_PER_TOKEN || 120000), // 🌾 de valor en semillas que equivalen a 1 MGR
-  mgrMinConvert: Number(ENV.MGR_MIN_CONVERT || 1),             // mínimo de MGR por conversión
+  mgrValuePerToken: Number(ENV.MGR_VALUE_PER_TOKEN || 120000), // 120.000 de valor de cosecha = 1 MGR
+  mgrMinConvert: Number(ENV.MGR_MIN_CONVERT || 0.001),       // mínimo acordado: 0,001 MGR por conversión
+  mgrDailyLimit: Number(ENV.MGR_DAILY_LIMIT || 1), // máximo diario inicial por jugador
   mgrAdminSecret: ENV.MGR_ADMIN_SECRET || "",
   tonNetwork: "testnet",
   tonProofDomain: ENV.TON_PROOF_DOMAIN || "granja-server-production.up.railway.app",
@@ -73,6 +94,18 @@ export const CROPS = NAMES.map((name, i) => ({
   rate: BASE_RATE + RATE_STEP * i,     // fracción por hora que rinde cada semilla stakeada, pagada en semillas de la misma planta
   starsPack: Math.round(CFG.starsPrice * PRICES[i] / PRICES[0]), // Stars por un pack: mismo valor por ⭐ en todas las plantas
 }));
+export const esImporteAceleradorValido = (amount) => Number.isInteger(amount) && amount === CFG.accelStars;
+export const XP_POR_COSECHA = 10;
+export const NIVEL_MAXIMO_GRANJERO = 100;
+export const xpParaNivel = (nivel) => {
+  const n = Math.max(0, Math.min(NIVEL_MAXIMO_GRANJERO - 1, Math.floor(nivel) - 1));
+  return 50 * n + 5 * n * (n - 1);
+};
+export const nivelPorXP = (xp) => {
+  let nivel = 1;
+  while (nivel < NIVEL_MAXIMO_GRANJERO && xp >= xpParaNivel(nivel + 1)) nivel++;
+  return nivel;
+};
 export const adsProviderStatus = (cfg = CFG) => ({
   adsgram: !!(cfg.adsBlockId && cfg.adsSecret),
   monetag: !!(cfg.monetagZone && cfg.monetagSecret),
@@ -147,15 +180,50 @@ export const WEATHER = [
   { k: "viento", icon: "🌬️", name: "Ventoso", w: 12, desc: "Los cultivos crecen 10 % más rápido.", grow: 1.1 },
   { k: "arcoiris", icon: "🌈", name: "Arcoíris", w: 8, desc: "+5 % de chance de producción doble.", dbl: 0.05 },
 ];
-// Adornos exclusivos: solo se compran con Stars
+// Catálogo botánico: adornos vivos y propios de una huerta, comprados con Stars.
 export const DECOR = [
   { id: "girasoles", name: "Girasoles", icon: "🌻", stars: 25 },
-  { id: "farol", name: "Farol", icon: "🏮", stars: 40 },
-  { id: "espantapajaros", name: "Espantapájaros", icon: "🧑‍🌾", stars: 60 },
-  { id: "fuente", name: "Fuente", icon: "⛲", stars: 90 },
-  { id: "cabana", name: "Cabaña", icon: "🏡", stars: 150 },
-  { id: "arcoiris", name: "Arcoíris dorado", icon: "🌈", stars: 250 },
+  { id: "margaritas", name: "Margaritas", icon: "🌼", stars: 25 },
+  { id: "helechos", name: "Helechos", icon: "🌿", stars: 25 },
+  { id: "magnolias", name: "Magnolias", icon: "🤍", stars: 25 },
+  { id: "orquideas", name: "Orquídeas", icon: "🪷", stars: 25 },
+  { id: "lavandas", name: "Lavandas", icon: "🪻", stars: 25 },
+  { id: "petunias", name: "Petunias", icon: "🌺", stars: 25 },
+  { id: "buganvillas", name: "Buganvillas", icon: "🌺", stars: 25 },
+  { id: "begonias", name: "Begonias", icon: "🌸", stars: 25 },
+  { id: "gardenias", name: "Gardenias", icon: "🤍", stars: 25 },
+  { id: "iris", name: "Iris", icon: "💠", stars: 25 },
+  { id: "rosas", name: "Rosas", icon: "🌹", stars: 25 },
+  { id: "tulipanes", name: "Tulipanes", icon: "🌷", stars: 25 },
+  { id: "peonias", name: "Peonías", icon: "🌸", stars: 25 },
+  { id: "hortensias", name: "Hortensias", icon: "💠", stars: 25 },
+  { id: "hibiscos", name: "Hibiscos", icon: "🌺", stars: 25 },
+  { id: "camelias", name: "Camelias", icon: "🌺", stars: 25 },
+  { id: "jazmines", name: "Jazmines", icon: "🤍", stars: 25 },
+  { id: "geranios", name: "Geranios", icon: "🌺", stars: 25 },
+  { id: "zinnias", name: "Zinnias", icon: "🌼", stars: 25 },
+  { id: "dalias", name: "Dalias", icon: "🌸", stars: 25 },
+  { id: "crisantemos", name: "Crisantemos", icon: "🌼", stars: 25 },
+  { id: "claveles", name: "Claveles", icon: "🌸", stars: 25 },
+  { id: "lirios", name: "Lirios", icon: "🌷", stars: 25 },
+  { id: "gladiolos", name: "Gladiolos", icon: "🌺", stars: 25 },
+  { id: "bocasdragon", name: "Bocas de dragón", icon: "🌺", stars: 25 },
+  { id: "dedaleras", name: "Dedaleras", icon: "🌸", stars: 25 },
+  { id: "delfinios", name: "Delfinios", icon: "💙", stars: 25 },
+  { id: "lupinos", name: "Lupinos", icon: "💜", stars: 25 },
+  { id: "equinaceas", name: "Equináceas", icon: "🌸", stars: 25 },
+  { id: "rudbeckias", name: "Rudbeckias", icon: "🌻", stars: 25 },
+  { id: "coreopsis", name: "Coreopsis", icon: "🌼", stars: 25 },
+  { id: "verbenas", name: "Verbenas", icon: "🪻", stars: 25 },
+  { id: "salvias", name: "Salvias", icon: "💜", stars: 25 },
+  { id: "romero", name: "Romero", icon: "🌿", stars: 25 },
+  { id: "menta", name: "Menta", icon: "🌿", stars: 25 },
+  { id: "hostas", name: "Hostas", icon: "🌿", stars: 25 },
+  { id: "gramineas", name: "Gramíneas ornamentales", icon: "🌾", stars: 25 },
+  { id: "bambu", name: "Bambú", icon: "🎋", stars: 25 },
+  { id: "boj", name: "Boj", icon: "🌳", stars: 25 },
 ];
+
 // Pack de bienvenida: una sola compra por jugador
 export const WELCOME = { stars: 50, harv: 3000, aguas: 10, remedios: 3, parcelas: 1, crop: 1, qty: 5 };
 export const ANIMALS = [
@@ -280,7 +348,7 @@ export function openDb(file = CFG.dbPath) {
   try { db.exec("ALTER TABLE payment_refunds ADD COLUMN invoice_payload TEXT NOT NULL DEFAULT ''"); } catch { /* ya existe */ }
   try { db.exec("ALTER TABLE ad_log ADD COLUMN prov TEXT"); } catch {}   // de qué proveedor fue cada video (adsgram / monetag)
   // Migraciones para bases ya creadas
-  for (const col of ["stake_earned REAL NOT NULL DEFAULT 0", "seeds TEXT", "stakes TEXT", "earned TEXT", "collect_t INTEGER NOT NULL DEFAULT 0", "animals TEXT", "collects TEXT", "extra TEXT", "banned INTEGER NOT NULL DEFAULT 0", "nt_at INTEGER NOT NULL DEFAULT 0"]) {
+  for (const col of ["stake_earned REAL NOT NULL DEFAULT 0", "seeds TEXT", "stakes TEXT", "earned TEXT", "collect_t INTEGER NOT NULL DEFAULT 0", "animals TEXT", "collects TEXT", "extra TEXT", "banned INTEGER NOT NULL DEFAULT 0", "nt_at INTEGER NOT NULL DEFAULT 0", "last_seen INTEGER NOT NULL DEFAULT 0"]) {
     try { db.exec(`ALTER TABLE players ADD COLUMN ${col}`); } catch { /* ya existe */ }
   }
   try { db.exec("ALTER TABLE players ADD COLUMN mgr_balance REAL NOT NULL DEFAULT 0"); } catch { /* ya existe */ }
@@ -318,11 +386,13 @@ export function openDb(file = CFG.dbPath) {
     CREATE INDEX IF NOT EXISTS mgr_withdrawals_player ON mgr_withdrawals(player_id, created);
     CREATE TABLE IF NOT EXISTS mgr_meta (key TEXT PRIMARY KEY, value REAL NOT NULL);
     INSERT OR IGNORE INTO mgr_meta(key,value) VALUES ('allocated_total',0);
+    CREATE TABLE IF NOT EXISTS mgr_daily_conversions (player_id INTEGER NOT NULL, day INTEGER NOT NULL, amount REAL NOT NULL DEFAULT 0, PRIMARY KEY (player_id, day));
     CREATE TABLE IF NOT EXISTS mgr_wallet_challenges (player_id INTEGER PRIMARY KEY, payload TEXT NOT NULL UNIQUE, expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS market_listings (
       id TEXT PRIMARY KEY, seller_id INTEGER NOT NULL, item_type TEXT NOT NULL, item_id INTEGER NOT NULL DEFAULT 0,
       qty_total INTEGER NOT NULL, qty_left INTEGER NOT NULL, pay_type TEXT NOT NULL, pay_id INTEGER NOT NULL DEFAULT 0,
-      unit_price INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'active', created INTEGER NOT NULL, expires INTEGER NOT NULL, updated INTEGER NOT NULL
+      unit_price INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'active', created INTEGER NOT NULL, expires INTEGER NOT NULL, updated INTEGER NOT NULL,
+      item_provenance TEXT
     );
     CREATE INDEX IF NOT EXISTS market_active ON market_listings(status, expires, created);
     CREATE INDEX IF NOT EXISTS market_seller ON market_listings(seller_id, status, created);
@@ -369,6 +439,8 @@ export function openDb(file = CFG.dbPath) {
   `);
   try { db.exec("ALTER TABLE mgr_ledger ADD COLUMN detail TEXT"); } catch { /* ya existe */ }
   try { db.exec("ALTER TABLE codes ADD COLUMN posted INTEGER NOT NULL DEFAULT 1"); } catch { /* ya existe */ }
+  try { db.exec("ALTER TABLE codes ADD COLUMN seed_eligible INTEGER NOT NULL DEFAULT 0"); } catch { /* ya existe */ }
+  try { db.exec("ALTER TABLE market_listings ADD COLUMN item_provenance TEXT"); } catch { /* ya existe */ }
   try { db.exec("ALTER TABLE events ADD COLUMN starts INTEGER NOT NULL DEFAULT 0"); } catch { /* ya existe */ }
   // Jugadores de la versión con una sola semilla: sus semillas y su stake pasan a la zanahoria
   const viejos = db.prepare("SELECT id, seed, stake, stake_earned FROM players WHERE seeds IS NULL").all();
@@ -388,6 +460,53 @@ export function openDb(file = CFG.dbPath) {
     }
     db.prepare("INSERT INTO mgr_meta(key,value) VALUES('staking_semillas',1)").run();
   }
+  // Migración conservadora: el inventario anterior no tiene procedencia verificable, por lo que queda excluido de MGR.
+  if (!db.prepare("SELECT 1 FROM mgr_meta WHERE key='mgr_seed_provenance_v1'").get()) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const players = db.prepare("SELECT id,seeds,stakes,extra FROM players").all();
+      const update = db.prepare("UPDATE players SET extra=? WHERE id=?");
+      for (const p of players) {
+        const stock = JSON.parse(p.seeds || "[]"), staked = JSON.parse(p.stakes || "[]");
+        const extra = p.extra ? JSON.parse(p.extra) : {};
+        extra.mgrLocked = stock.map((n) => Math.max(0, Number(n) || 0));
+        extra.mgrStakeLocked = staked.map((n) => Math.max(0, Number(n) || 0));
+        if (extra.fm && Array.isArray(extra.fm.sd)) extra.fm.mgrLocked = extra.fm.sd.map((n) => Math.max(0, Number(n) || 0));
+        update.run(JSON.stringify(extra), p.id);
+      }
+      const oldListings = db.prepare("SELECT id,seller_id,item_id,qty_left FROM market_listings WHERE status='active' AND item_type='seed'").all();
+      for (const l of oldListings) {
+        const p = db.prepare("SELECT seeds,extra FROM players WHERE id=?").get(l.seller_id);
+        if (p) {
+          const seeds = JSON.parse(p.seeds || "[]"), extra = p.extra ? JSON.parse(p.extra) : {};
+          extra.mgrLocked = extra.mgrLocked || zeros();
+          seeds[l.item_id] = (seeds[l.item_id] || 0) + l.qty_left;
+          extra.mgrLocked[l.item_id] = (extra.mgrLocked[l.item_id] || 0) + l.qty_left;
+          db.prepare("UPDATE players SET seeds=?,extra=? WHERE id=?").run(JSON.stringify(seeds), JSON.stringify(extra), l.seller_id);
+        }
+        db.prepare("UPDATE market_listings SET status='cancelled',updated=? WHERE id=?").run(Date.now(), l.id);
+      }
+      db.prepare("INSERT INTO mgr_meta(key,value) VALUES('mgr_seed_provenance_v1',1)").run();
+      db.exec("COMMIT");
+    } catch (e) { db.exec("ROLLBACK"); throw e; }
+  }
+
+  // Las bases nano-MGR ya migradas reciben el desglose interno del ecosistema al iniciar.
+  // La inicialización es idempotente y solo se ejecuta si ya existe el libro de reservas.
+  const reserveTable = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mgr_reserve_accounts'").get();
+  if (Number(db.prepare("PRAGMA user_version").get().user_version) === 1 && reserveTable) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      ensureMgrReserveSchema(db, { legacyEcosystemSpent: getAllocatedMgrNano(db) });
+      const reserveAudit = auditMgrReserves(db);
+      if (!reserveAudit.ok) throw new Error("La auditoría de reservas MGR falló al inicializar el desglose interno");
+      db.exec("COMMIT");
+    } catch (error) {
+      try { db.exec("ROLLBACK"); } catch {}
+      throw error;
+    }
+  }
+
   return db;
 }
 
@@ -427,10 +546,41 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     if (!r) return r;
     const an = animalesVacios(); (r.animals ? JSON.parse(r.animals) : []).forEach((a, i) => { if (an[i]) an[i] = a; });
     const cl = zeros(); if (r.collects) JSON.parse(r.collects).forEach((x, i) => { if (i < N) cl[i] = x; }); else if (r.collect_t > 0) cl.fill(r.collect_t);
-    return { ...r, collects: cl, plots: JSON.parse(r.plots), seeds: JSON.parse(r.seeds), stakes: JSON.parse(r.stakes), earned: JSON.parse(r.earned), animals: an, extra: r.extra ? JSON.parse(r.extra) : {} };
+    const p = { ...r, collects: cl, plots: JSON.parse(r.plots), seeds: JSON.parse(r.seeds), stakes: JSON.parse(r.stakes), earned: JSON.parse(r.earned), animals: an, extra: r.extra ? JSON.parse(r.extra) : {} };
+    // Procedencia fail-closed. Inventario guardado con el modelo anterior de bloqueos (mgrLocked): lo bloqueado queda excluido y el resto conserva su estado.
+    const fromLocks = (vals, locked) => vals.map((v, i) => { const l = Math.min(Math.max(0, Number(locked?.[i]) || 0), Math.max(0, Number(v) || 0)); return { eligible: Math.max(0, Number(v) - l), excluded: l }; });
+    const x = p.extra;
+    // Limpieza definitiva del catálogo anterior: solo conserva compras y colocaciones botánicas.
+    const decorOwnedBefore = Array.isArray(x.dc) ? x.dc : [];
+    const decorPlacedBefore = Array.isArray(x.dp) ? x.dp : [];
+    const decorOwnedClean = decorOwnedBefore.filter((id) => DECOR.some((d) => d.id === id));
+    const decorPlacedClean = decorPlacedBefore.filter((item) => item && DECOR.some((d) => d.id === item.id));
+    if (decorOwnedClean.length !== decorOwnedBefore.length || decorPlacedClean.length !== decorPlacedBefore.length) {
+      x.dc = decorOwnedClean;
+      x.dp = decorPlacedClean;
+      db.prepare("UPDATE players SET extra=? WHERE id=?").run(JSON.stringify(x), id);
+    }
+    if (!Array.isArray(x.seedProv) && Array.isArray(x.mgrLocked)) x.seedProv = fromLocks(p.seeds, x.mgrLocked);
+    if (!Array.isArray(x.stakeProv) && Array.isArray(x.mgrStakeLocked)) x.stakeProv = fromLocks(p.stakes, x.mgrStakeLocked);
+    if (x.fm && Array.isArray(x.fm.sd) && !Array.isArray(x.fm.sp) && Array.isArray(x.fm.mgrLocked)) x.fm.sp = fromLocks(x.fm.sd, x.fm.mgrLocked);
+    delete x.mgrLocked; delete x.mgrStakeLocked; if (x.fm) delete x.fm.mgrLocked;
+    x.seedProv = normalizeSeedProvenance(p.seeds, x.seedProv, N);
+    x.stakeProv = normalizeSeedProvenance(p.stakes, x.stakeProv, N);
+    x.earnedProv = normalizeSeedProvenance(p.earned, x.earnedProv, N);
+    return p;
   };
-  const put = (p) => db.prepare("UPDATE players SET name=?,harv=?,stake_t=?,plots=?,seeds=?,stakes=?,earned=?,collects=?,animals=?,extra=?,nt_at=? WHERE id=?")
-    .run(p.name, p.harv, p.stake_t, JSON.stringify(p.plots), JSON.stringify(p.seeds), JSON.stringify(p.stakes), JSON.stringify(p.earned), JSON.stringify(p.collects), JSON.stringify(p.animals), JSON.stringify(p.extra || {}), proximoAviso(p), p.id);
+  const pool = (p, key, values) => { const prop = `${key}Prov`; p.extra[prop] = normalizeSeedProvenance(values, p.extra[prop], N); return p.extra[prop]; };
+  const addSeeds = (p, c, qty, source = "eligible") => { if (!Number.isFinite(qty) || qty < 0) fail("Cantidad de semillas inválida"); addSeedProvenance(pool(p, "seed", p.seeds), c, qty, source); p.seeds[c] += qty; };
+  const takeSeeds = (p, c, qty, preferred = "excluded") => { const lot = takeSeedProvenance(pool(p, "seed", p.seeds), c, qty, preferred); if (!lot) fail("No hay semillas suficientes con esa procedencia"); p.seeds[c] = Math.max(0, p.seeds[c] - qty); return lot; };
+  const takeEligibleSeeds = (p, c, qty) => { const lot = takeEligibleSeedProvenance(pool(p, "seed", p.seeds), c, qty); if (!lot) return null; p.seeds[c] = Math.max(0, p.seeds[c] - qty); return lot; };
+  const put = (p) => {
+    assertSeedProvenance(p.seeds, pool(p, "seed", p.seeds));
+    assertSeedProvenance(p.stakes, pool(p, "stake", p.stakes));
+    assertSeedProvenance(p.earned, pool(p, "earned", p.earned));
+    if (p.extra.fm) { p.extra.fm.sp = normalizeSeedProvenance(p.extra.fm.sd, p.extra.fm.sp, N); assertSeedProvenance(p.extra.fm.sd, p.extra.fm.sp); }
+    return db.prepare("UPDATE players SET name=?,harv=?,stake_t=?,plots=?,seeds=?,stakes=?,earned=?,collects=?,animals=?,extra=?,nt_at=? WHERE id=?")
+      .run(p.name, p.harv, p.stake_t, JSON.stringify(p.plots), JSON.stringify(p.seeds), JSON.stringify(p.stakes), JSON.stringify(p.earned), JSON.stringify(p.collects), JSON.stringify(p.animals), JSON.stringify(p.extra || {}), proximoAviso(p), p.id);
+  };
   // Cobrar intereses: cada planta tiene su propio enfriamiento de CFG.stakeCooldownH horas
   const falta = (p, c) => (CFG.stakeCooldownH > 0 && p.collects[c] > 0) ? Math.max(0, p.collects[c] + CFG.stakeCooldownH * HOUR - now()) : 0;
   const cooldown = (p, c) => {
@@ -443,7 +593,12 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   // Cada semilla stakeada rinde rate por hora, en semillas de su misma planta. La ganancia queda pendiente (earned) hasta cobrarla o retirar
   const accrue = (p) => {
     const h = Math.max(0, now() - p.stake_t) / HOUR;
-    for (let c = 0; c < N; c++) if (p.stakes[c] > 0) p.earned[c] += p.stakes[c] * CROPS[c].rate * h;
+    for (let c = 0; c < N; c++) if (p.stakes[c] > 0) {
+      // La recompensa hereda la procedencia del capital: capital excluido produce recompensa excluida.
+      const reward = p.stakes[c] * CROPS[c].rate * h; const capital = pool(p, "stake", p.stakes)[c];
+      const eligible = Math.min(reward, reward * capital.eligible / p.stakes[c]); const earnedPool = pool(p, "earned", p.earned);
+      addSeedProvenance(earnedPool, c, eligible, "eligible"); addSeedProvenance(earnedPool, c, reward - eligible, "excluded"); p.earned[c] += reward;
+    }
     p.stake_t = now();
     stepPlots(p);
     // animales: cada uno tiene su propio estado (enfermedad, producción doble). Producen solo con comida Y agua.
@@ -533,7 +688,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     }
     return null;
   };
-  const dar = (p, r) => { if (r.harv) p.harv += r.harv; if (r.q) p.seeds[r.c] += r.q; };
+  const dar = (p, r) => { if (r.harv) p.harv += r.harv; if (r.q) addSeeds(p, r.c, r.q, "eligible"); };
   // Riego: el cultivo guarda cuánto le falta (rem) y solo avanza mientras la parcela tiene agua (extra.wa[i] = hasta cuándo)
   const stepPlots = (p) => {
     const t = now(), wa = p.extra.wa || (p.extra.wa = []);
@@ -568,10 +723,10 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   // ---- Avisos por Telegram: cultivo listo / se terminó el agua ----
   // Eventos futuros de las parcelas, proyectados desde el último cálculo guardado (s.lt)
   // ---- Premios genéricos, logros, cooperativas, alertas ----
-  const darPremio = (p, r) => {
+  const darPremio = (p, r, seedSource = "eligible") => {
     const det = [];
     if (r.harv > 0) { p.harv += r.harv; det.push(`${r.harv} 🌾`); }
-    if (r.qty > 0) { p.seeds[r.crop] += r.qty; det.push(`${r.qty} × ${CROPS[r.crop].name}`); }
+    if (r.qty > 0) { addSeeds(p, r.crop, r.qty, seedSource); det.push(`${r.qty} × ${CROPS[r.crop].name}`); }
     if (r.aguas > 0) { p.extra.ag = (p.extra.ag || 0) + r.aguas; det.push(`${r.aguas} 💧`); }
     if (r.remedios > 0) { p.extra.rm = (p.extra.rm || 0) + r.remedios; det.push(`${r.remedios} 💊`); }
     if (r.parcelas > 0) {
@@ -626,7 +781,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     achievements: ACHIEVEMENTS.map((a) => { const pr = Math.min(a.goal, achProg(p, a.k)); return { id: a.id, icon: a.icon, name: a.name, desc: a.desc, goal: a.goal, prog: pr, done: pr >= a.goal, claimed: (p.extra.lg || []).includes(a.id), r: a.r }; }),
     milestones: STREAK_MILESTONES.map((m) => ({ d: m.d, r: m.r, ok: (p.extra.st || 0) >= m.d, claimed: (p.extra.sm || []).includes(m.d) })),
     weather: climaView(),
-    decor: { defs: DECOR, owned: p.extra.dc || [] },
+    decor: { defs: DECOR, owned: p.extra.dc || [], placed: p.extra.dp || [] },
     welcome: { available: !p.extra.wp, stars: WELCOME.stars, r: { harv: WELCOME.harv, aguas: WELCOME.aguas, remedios: WELCOME.remedios, parcelas: WELCOME.parcelas, qty: WELCOME.qty, crop: WELCOME.crop } },
     coop: coopView(p), prizeM: premioMes(p), badge: badgeDe(p.extra),
   });
@@ -723,7 +878,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   };
   // ---- Granjero premium: siembra, cosecha, riega y alimenta animales con lo que el jugador le dejó ----
   // Trabaja "en diferido": al abrir el juego se reconstruye, evento por evento, lo que hizo desde la última vez
-  const fmNuevo = (t) => ({ until: 0, lt: t, crop: 0, sd: zeros(), on: { pl: 1, co: 1, re: 1, al: 1, cu: 1 }, cnt: { co: 0, si: 0, re: 0, al: 0 }, tr: false });
+  const fmNuevo = (t) => ({ until: 0, lt: t, crop: 0, sd: zeros(), sp: Array.from({ length: N }, () => ({ eligible: 0, excluded: 0 })), on: { pl: 1, co: 1, re: 1, al: 1, cu: 1 }, cnt: { co: 0, si: 0, re: 0, al: 0 }, tr: false });
   const fmActivo = (p) => !!(p.extra.fm && p.extra.fm.until > nowReal());
   // semilla que va a sembrar: la elegida y, si no le queda, cualquiera que tenga en su stock (-1 = ninguna)
   const fmSemilla = (f) => ((f.sd[f.crop] || 0) >= 1 ? f.crop : f.sd.findIndex((x) => x >= 1));
@@ -759,11 +914,11 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (s && s.en && f.on.cu !== 0 && (p.extra.rm || 0) >= 1) { p.extra.rm -= 1; delete s.en; s.sa = t; f.cnt.cu = (f.cnt.cu || 0) + 1; hecho = true; } // curar con remedios del jugador
       if (s && s.rem <= 0 && f.on.co) { // cosechar
         const gan = pago(s);
-        p.harv += gan; p.plots[i] = null; weekAdd(p, gan); trackF(p, "cosechar"); f.cnt.co++; hecho = true;
+        p.harv += gan; p.plots[i] = null; weekAdd(p, gan); trackF(p, "cosechar"); sumarXP(p, XP_POR_COSECHA); f.cnt.co++; hecho = true;
       }
       const sc = !p.plots[i] && f.on.pl ? fmSemilla(f) : -1;
       if (sc >= 0) { // sembrar con las semillas del granjero (la elegida o, si no queda, cualquier otra)
-        f.sd[sc] -= 1; f.cnt.si++; hecho = true;
+        const fp = normalizeSeedProvenance(f.sd, f.sp, N); const seedLot = takeSeedProvenance(fp, sc, 1); if (!seedLot) throw new Error("Procedencia del stock del granjero inválida"); f.sp = fp; f.sd[sc] -= 1; f.cnt.si++; hecho = true;
         p.plots[i] = sembrada(sc, t); trackF(p, "sembrar");
       }
       const q = p.plots[i];
@@ -789,6 +944,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     return hecho;
   };
   const granjeroTrabaja = (p) => {
+    nivelGranjero(p);
     const f = p.extra.fm; if (!f || !f.until) return;
     const fin = Math.min(nowReal(), f.until);
     if (!(fin > f.lt)) return;
@@ -823,7 +979,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       const sd = zeros(); sd[0] = RULES.startSeeds;
       db.prepare("INSERT INTO players (id,name,harv,seed,stake,stake_t,plots,created,seeds,stakes,earned,extra) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
         .run(id, name || "", 0, 0, 0, now(), JSON.stringify(Array(RULES.startPlots).fill(null)), now(),
-          JSON.stringify(sd), JSON.stringify(zeros()), JSON.stringify(zeros()), JSON.stringify({ wa: Array(RULES.startPlots).fill(now() + RULES.startWaterH * HOUR) }));
+          JSON.stringify(sd), JSON.stringify(zeros()), JSON.stringify(zeros()), JSON.stringify({ wa: Array(RULES.startPlots).fill(now() + RULES.startWaterH * HOUR), seedProv: Array.from({ length: N }, (_, i) => ({ eligible: i === 0 ? RULES.startSeeds : 0, excluded: 0 })), stakeProv: Array.from({ length: N }, () => ({ eligible: 0, excluded: 0 })), earnedProv: Array.from({ length: N }, () => ({ eligible: 0, excluded: 0 })) }));
     }
     return get(id);
   };
@@ -862,8 +1018,9 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     for (const w of WEATHER) { if (r < w.w) return w; r -= w.w; }
     return WEATHER[0];
   };
-  const climaView = () => { const t = now(), w = RULES.weather ? climaEn(t) : WEATHER[0], fin = (Math.floor((t - TZ_OFFSET) / (6 * HOUR)) + 1) * 6 * HOUR + TZ_OFFSET;
-    return { k: w.k, icon: w.icon, name: w.name, desc: w.desc, until: fin, next: RULES.weather ? climaEn(fin + 1).icon : w.icon }; };
+  const climaView = () => { const t = now(), bloque = Math.floor((t - TZ_OFFSET) / (6 * HOUR)), fin = (bloque + 1) * 6 * HOUR + TZ_OFFSET, w = RULES.weather ? climaEn(t) : WEATHER[0];
+    const forecast = Array.from({ length: 9 }, (_, i) => { const at = (bloque + i) * 6 * HOUR + TZ_OFFSET, wx = RULES.weather ? climaEn(at + 1) : WEATHER[0]; return { at, icon: wx.icon, k: wx.k, name: wx.name, desc: wx.desc }; });
+    return { k: w.k, icon: w.icon, name: w.name, desc: w.desc, until: fin, next: RULES.weather ? climaEn(fin + 1).icon : w.icon, forecast }; };
   const mods = () => {
     const m = { rew: 1, grow: 1, dbl: 0, wdisc: 0, sdisc: 0, rdisc: 0, ani: 1, vid: 1 };
     // si el granjero trabaja "en el pasado" se usan los eventos que estaban activos en ese momento (ventana: fin - duración)
@@ -936,7 +1093,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     const a = adState(p.id), am = adState(p.id, "monetag");
     const la = lastAd.get(p.id);
     return {
-      harv: Math.floor(p.harv), now: now(), rules: RULES, crops: CROPS, plots: p.plots.map((s, i) => s && { c: s.c, rem: s.rem, tot: s.tot || 0, x: !!s.x, en: !!s.en, sk: s.sk || 0, dead: !!s.dead, die: s.rem > 0 && !s.dead ? Math.max(aguaHasta(p, i), s.sa || 0) + RULES.dryH * HOUR : 0 }), water: p.plots.map((_, i) => aguaHasta(p, i)),
+      harv: Math.floor(p.harv), now: now(), rules: RULES, crops: CROPS, level: nivelGranjero(p), plots: p.plots.map((s, i) => s && { c: s.c, rem: s.rem, tot: s.tot || 0, x: !!s.x, en: !!s.en, sk: s.sk || 0, dead: !!s.dead, die: s.rem > 0 && !s.dead ? Math.max(aguaHasta(p, i), s.sa || 0) + RULES.dryH * HOUR : 0 }), water: p.plots.map((_, i) => aguaHasta(p, i)),
       seeds: p.seeds.map((x) => Math.floor(x + 1e-9)), seedsF: p.seeds.map(r4),
       stakes: p.stakes, earned: p.earned.map(r4), stakeT: p.stake_t, collects: p.collects, stakeCd: CFG.stakeCooldownH * HOUR,
       animals: p.animals.map((a) => ({ n: a.n, fu: a.fu, pt: a.pt, st: r4(a.st), wa: a.wa || 0, sick: enfermos(a), die: (a.an || []).filter((r) => r.en).reduce((m, r) => Math.min(m, r.en + RULES.sickDieH * HOUR), Infinity) === Infinity ? 0 : (a.an || []).filter((r) => r.en).reduce((m, r) => Math.min(m, r.en + RULES.sickDieH * HOUR), Infinity), dbl: (a.an || []).filter((r) => r.dx && r.dx > now() && !r.en).length, an: (a.an || []).map((r) => ({ en: r.en || 0, dx: r.dx && r.dx > now() ? r.dx : 0 })) })), stock: p.animals.map((_, i) => Math.floor(((p.extra.pr || [])[i] || 0) + 1e-9)), remedios: p.extra.rm || 0, animalDefs: ANIMALS, maxFeedH: MAX_FEED_H,
@@ -963,26 +1120,48 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     catch (e) { db.exec("ROLLBACK"); throw e; }
   };
   const marketTake=(p,type,aid,qty)=>{
-    if(type==="harv"){if(p.harv<qty)fail("No tenés suficiente 🌾 para esta operación");p.harv-=qty;}
-    else if(type==="seed"){if(Math.floor(p.seeds[aid]+1e-9)<qty)fail("No tenés suficientes semillas");p.seeds[aid]-=qty;}
-    else if(type==="product"){const pr=p.extra.pr||(p.extra.pr=ANIMALS.map(()=>0));if(Math.floor((pr[aid]||0)+1e-9)<qty)fail("No tenés suficientes productos en stock");pr[aid]-=qty;}
+    if(type==="harv"){if(p.harv<qty)fail("No tenés suficiente 🌾 para esta operación");p.harv-=qty;return null;}
+    else if(type==="seed"){if(Math.floor(p.seeds[aid]+1e-9)<qty)fail("No tenés suficientes semillas");return takeSeeds(p,aid,qty);}
+    else if(type==="product"){const pr=p.extra.pr||(p.extra.pr=ANIMALS.map(()=>0));if(Math.floor((pr[aid]||0)+1e-9)<qty)fail("No tenés suficientes productos en stock");pr[aid]-=qty;return null;}
     else fail("Recurso no permitido");
   };
-  const marketGive=(p,type,aid,qty)=>{
+  const marketGive=(p,type,aid,qty,lot=null)=>{
     if(type==="harv")p.harv+=qty;
-    else if(type==="seed")p.seeds[aid]+=qty;
+    else if(type==="seed"){if(lot){if(Math.abs(lot.eligible+lot.excluded-qty)>1e-8)fail("Lote de semillas incompleto");addSeeds(p,aid,lot.eligible,"eligible");addSeeds(p,aid,lot.excluded,"excluded");}else addSeeds(p,aid,qty,"excluded");}
     else if(type==="product"){const pr=p.extra.pr||(p.extra.pr=ANIMALS.map(()=>0));pr[aid]=(pr[aid]||0)+qty;}
     else fail("Recurso no permitido");
   };
+  const splitSeedLot=(lot,part,total)=>{ if(!lot||!Number.isFinite(part)||!Number.isFinite(total)||part<0||part>total||total<=0) fail("Lote de semillas inválido"); const ratio=part/total; const eligible=lot.eligible*ratio; const excluded=lot.excluded*ratio; return {part:{eligible,excluded},rest:{eligible:lot.eligible-eligible,excluded:lot.excluded-excluded}}; };
+  const listingSeedLot=(listing)=>{ const raw=listing.item_provenance?JSON.parse(listing.item_provenance):null; const normalized=normalizeSeedProvenance([listing.qty_left],raw?[raw]:null,1)[0]; return {eligible:normalized.eligible,excluded:normalized.excluded}; };
   const crop = (c) => { if (!Number.isInteger(c) || c < 0 || c >= N) fail("Planta inválida"); return CROPS[c]; };
+  const nivelGranjero = (p) => {
+    if (!Number.isFinite(p.extra.gxp)) {
+      const legacyMax = Math.max(0, ...p.seeds.map((q,i)=>q>0?i:0), ...p.stakes.map((q,i)=>q>0?i:0), ...p.earned.map((q,i)=>q>0?i:0), ...p.plots.map(s=>s?s.c:0), ...((p.extra.fm?.sd||[]).map((q,i)=>q>0?i:0)));
+      const cosechasPrevias = Math.max(0, Number(p.extra.lc?.h || 0));
+      p.extra.gxp = cosechasPrevias * XP_POR_COSECHA;
+      p.extra.gmax = legacyMax;
+    }
+    const xp = Math.max(0, Math.floor(Number(p.extra.gxp) || 0));
+    const nivel = nivelPorXP(xp);
+    const unlockedCrop = Math.max(1, nivel, Math.floor(Number(p.extra.gmax) || 0));
+    return { nivel, xp, xpNivel: xpParaNivel(nivel), xpSiguiente: nivel >= NIVEL_MAXIMO_GRANJERO ? xpParaNivel(NIVEL_MAXIMO_GRANJERO) : xpParaNivel(nivel + 1), maximo: NIVEL_MAXIMO_GRANJERO, unlockedCrop };
+  };
+  const cropDesbloqueado = (p,c) => c <= nivelGranjero(p).unlockedCrop;
+  const sumarXP = (p,n) => { nivelGranjero(p); p.extra.gxp = Math.min(xpParaNivel(NIVEL_MAXIMO_GRANJERO), p.extra.gxp + n); };
   return {
-    estado: (id, name) => act(id, name, () => {}),
+    estado: (id, name) => act(id, name, (p) => {
+      const valid = new Set(DECOR.map((d) => d.id));
+      p.extra.dc = (p.extra.dc || []).filter((did) => valid.has(did));
+      p.extra.dp = (p.extra.dp || []).filter((item) => valid.has(item.id));
+    }),
+    puedeComprarSemilla: (id,c) => { if (!Number.isInteger(c) || c<0 || c>=N) return false; const p=get(id); return p ? cropDesbloqueado(p,c) : c<=1; },
     sembrar: (id, name, { plot, crop: c }) => act(id, name, (p) => {
       const cr = crop(c);
+      if (!cropDesbloqueado(p,c)) fail(`Desbloqueás ${cr.name} al alcanzar el nivel ${Math.max(1,c)}`);
       if (!Number.isInteger(plot) || plot < 0 || plot >= p.plots.length) fail("Parcela inválida");
       if (p.plots[plot]) fail("La parcela está ocupada");
       if (p.seeds[c] < 1 - 1e-9) fail(`No tenés semillas de ${cr.name}`);
-      p.seeds[c] -= 1; p.plots[plot] = sembrada(c, now()); track(p, "sembrar");
+      takeSeeds(p, c, 1); p.plots[plot] = sembrada(c, now()); track(p, "sembrar");
     }),
     tirar: (id, name, { plot, todas } = {}) => act(id, name, (p) => {
       const lista = todas ? p.plots.map((s, i) => (s && s.dead ? i : -1)).filter((i) => i >= 0) : [plot];
@@ -996,7 +1175,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (s.en) fail("Está enferma: aplicale un remedio para que siga creciendo");
       if (s.rem > 0) fail(aguaHasta(p, plot) <= now() ? "Le falta agua para seguir creciendo" : "Todavía no está listo");
       const gan = pago(s);
-      p.harv += gan; p.plots[plot] = null; track(p, "cosechar"); weekAdd(p, gan);
+      p.harv += gan; p.plots[plot] = null; track(p, "cosechar"); sumarXP(p, XP_POR_COSECHA); weekAdd(p, gan);
     }),
     parcela: (id, name) => act(id, name, (p) => {
       if (p.plots.length >= RULES.maxPlots) fail("Máximo de parcelas");
@@ -1007,17 +1186,19 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     // Tienda: semillas de una planta pagadas con 🌾
     comprarSemilla: (id, name, { crop: c, qty }) => act(id, name, (p) => {
       const cr = crop(c);
+      if (!cropDesbloqueado(p,c)) fail(`Desbloqueás ${cr.name} al alcanzar el nivel ${Math.max(1,c)}`);
       if (!Number.isInteger(qty) || qty < 1 || qty > 1000) fail("Cantidad inválida");
       const costo = Math.ceil(cr.price * qty * (1 - mods().sdisc) - 1e-9);
       if (p.harv < costo) fail(`Necesitás ${costo} 🌾 para ${qty} semilla${qty > 1 ? "s" : ""} de ${cr.name}`);
-      p.harv -= costo; p.seeds[c] += qty;
+      p.harv -= costo; addSeeds(p, c, qty, "excluded");
     }),
     // Staking con semillas, de a 1: stakeás semillas de una planta y ganás semillas de ESA planta
     stake: (id, name, { crop: c, qty }) => act(id, name, (p) => {
       const cr = crop(c);
+      if (!cropDesbloqueado(p,c)) fail(`Desbloqueás ${cr.name} al alcanzar el nivel ${Math.max(1,c)}`);
       if (!Number.isInteger(qty) || qty < 1) fail("Cantidad inválida");
       if (p.seeds[c] < qty - 1e-9) fail(`No tenés ${qty} semilla${qty > 1 ? "s" : ""} de ${cr.name}`);
-      p.seeds[c] = Math.max(0, p.seeds[c] - qty); p.stakes[c] += qty; track(p, "stakear");
+      const lot = takeSeeds(p, c, qty); const stakePool = pool(p, "stake", p.stakes); addSeedProvenance(stakePool, c, lot.eligible, "eligible"); addSeedProvenance(stakePool, c, lot.excluded, "excluded"); p.stakes[c] += qty; track(p, "stakear");
     }),
     // Retirar el capital: siempre disponible. Devuelve solo las semillas stakeadas; la ganancia pendiente queda guardada
     // (no crece más al no haber capital) y se cobra cuando termine el enfriamiento de esa planta
@@ -1026,7 +1207,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (p.stakes[c] <= 0) fail(`No tenés semillas de ${cr.name} stakeadas`);
       const q = qty === undefined || qty === null ? p.stakes[c] : qty;
       if (!Number.isInteger(q) || q < 1 || q > p.stakes[c]) fail("Cantidad inválida");
-      p.stakes[c] -= q; p.seeds[c] += q;
+      const lot = takeSeedProvenance(pool(p, "stake", p.stakes), c, q); if (!lot) fail("Procedencia del staking inválida"); p.stakes[c] -= q; addSeeds(p, c, lot.eligible, "eligible"); addSeeds(p, c, lot.excluded, "excluded");
     }),
     // Cobrar la ganancia sin retirar lo stakeado: una planta, o todas las que estén habilitadas si no se indica
     cobrar: (id, name, { crop: c } = {}) => act(id, name, (p) => {
@@ -1037,7 +1218,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       }
       const lista = c === undefined || c === null ? [...Array(N).keys()].filter((i) => p.earned[i] > 1e-9 && falta(p, i) === 0) : [c];
       if (!lista.length) fail(p.earned.some((x) => x > 1e-9) ? "Tus ganancias están en enfriamiento" : "Todavía no hay ganancia para cobrar");
-      for (const i of lista) { p.seeds[i] += p.earned[i]; p.earned[i] = 0; p.collects[i] = now(); }
+      for (const i of lista) { const lot = takeSeedProvenance(pool(p, "earned", p.earned), i, p.earned[i], "eligible"); if (!lot) fail("Procedencia de ganancias inválida"); p.earned[i] = 0; addSeeds(p, i, lot.eligible, "eligible"); addSeeds(p, i, lot.excluded, "excluded"); p.collects[i] = now(); }
       track(p, "cobrar");
     }),
     // ---- Misiones, racha y premio semanal ----
@@ -1046,13 +1227,13 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (!q) fail("Misión inválida");
       if (q.cl) fail("Ya cobraste esta misión");
       if (q.prog < q.goal) fail("Todavía no completaste esta misión");
-      q.cl = true; dar(p, QUEST_REWARD);
+      q.cl = true; dar(p, QUEST_REWARD); sumarXP(p, 10);
     }),
     cobrarBonus: (id, name) => act(id, name, (p) => {
       const q = p.extra.q || [];
       if (p.extra.bc) fail("Ya cobraste el bonus de hoy");
       if (!q.length || !q.every((x) => x.cl)) fail("Cobrá primero todas las misiones");
-      p.extra.bc = true; dar(p, QUEST_BONUS);
+      p.extra.bc = true; dar(p, QUEST_BONUS); sumarXP(p, 10);
     }),
     cobrarRacha: (id, name) => act(id, name, (p) => {
       const d = dayOf(now());
@@ -1130,20 +1311,24 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     }),
     granjeroConfig: (id, name, { crop: c, on }) => act(id, name, (p) => {
       const f = p.extra.fm || (p.extra.fm = fmNuevo(now()));
-      if (c !== undefined) { crop(c); f.crop = c; }
+      if (c !== undefined) { crop(c); if (!cropDesbloqueado(p,c)) fail(`Desbloqueás ${CROPS[c].name} al alcanzar el nivel ${Math.max(1,c)}`); f.crop = c; }
       if (on && typeof on === "object") for (const k of ["pl", "co", "re", "al", "cu"]) if (k in on) f.on[k] = on[k] ? 1 : 0;
     }),
     // qty > 0: pasa semillas de tu stock al del granjero · qty < 0: las recuperás
     granjeroSemillas: (id, name, { crop: c, qty }) => act(id, name, (p) => {
       crop(c);
       if (!Number.isInteger(qty) || qty === 0 || Math.abs(qty) > 1e6) fail("Cantidad inválida");
+      if (qty > 0 && !cropDesbloqueado(p,c)) fail(`Desbloqueás ${CROPS[c].name} al alcanzar el nivel ${Math.max(1,c)}`);
       const f = p.extra.fm || (p.extra.fm = fmNuevo(now()));
       if (qty > 0) {
         if (Math.floor(p.seeds[c] + 1e-9) < qty) fail(`Solo tenés ${Math.floor(p.seeds[c] + 1e-9)} semillas de ${CROPS[c].name}`);
-        p.seeds[c] -= qty; f.sd[c] += qty;
+        f.sp = normalizeSeedProvenance(f.sd, f.sp, N);
+        const lot = takeSeeds(p, c, qty); addSeedProvenance(f.sp, c, lot.eligible, "eligible"); addSeedProvenance(f.sp, c, lot.excluded, "excluded"); f.sd[c] += qty;
       } else {
         if (f.sd[c] < -qty) fail(`El granjero solo tiene ${f.sd[c]} semillas de ${CROPS[c].name}`);
-        f.sd[c] += qty; p.seeds[c] -= qty;
+        f.sp = normalizeSeedProvenance(f.sd, f.sp, N);
+        const lot = takeSeedProvenance(f.sp, c, -qty); if (!lot) fail("Procedencia del stock del granjero inválida");
+        f.sd[c] += qty; addSeeds(p, c, lot.eligible, "eligible"); addSeeds(p, c, lot.excluded, "excluded");
       }
     }),
     puedeAlquilarGranjero: (days) => !!RULES.farmer.plans[days],
@@ -1247,7 +1432,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (tipo === "semillas") {
         const c = elegirPlantaVideo(rng());
         const q = Math.round(CFG.adReward * mods().vid);
-        p.seeds[c] += q;
+        addSeeds(p, c, q, "eligible");
         lastAd.set(id, { crop: c, qty: q, ts: now() });
       } else if (tipo === "remedio") {
         const q = Math.round(RULES.adRemedy * mods().vid);
@@ -1335,7 +1520,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       const eg = p.extra.eg || (p.extra.eg = []);
       if (eg.includes(e.id)) fail("Ya reclamaste este regalo");
       const q = JSON.parse(e.params);
-      if (q.qty > 0) p.seeds[q.crop] += q.qty;
+      if (q.qty > 0) addSeeds(p, q.crop, q.qty, "eligible");
       if (q.harv > 0) p.harv += q.harv;
       eg.push(e.id); if (eg.length > 40) eg.shift();
     }),
@@ -1391,8 +1576,21 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     // ---- Adornos y pack de bienvenida (Stars) ----
     puedeAdorno: (id, did) => { const p = get(id); return !!DECOR.find((x) => x.id === did) && !((p && p.extra.dc) || []).includes(did); },
     acreditarAdorno: (id, chargeId, stars, did) => { const d = DECOR.find((x) => x.id === did); if (!d || stars !== d.stars) return false; return pagoUnico(id, chargeId, stars, (p) => { const dc = p.extra.dc || (p.extra.dc = []); if (dc.includes(did)) return false; dc.push(did); }); },
+    colocarAdorno: (id, name, { slot, did }) => act(id, name, (p) => {
+      if (!Number.isInteger(slot) || slot < 0 || slot >= 50) fail("Espacio decorativo inválido");
+      if (!DECOR.some((d) => d.id === did) || !(p.extra.dc || []).includes(did)) fail("Todavía no tenés ese adorno");
+      const placed = p.extra.dp || (p.extra.dp = []);
+      if (placed.some((x) => x.id === did && x.slot !== slot)) fail("Ese adorno ya está colocado en otro camino");
+      const at = placed.findIndex((x) => x.slot === slot); if (at >= 0) placed.splice(at, 1);
+      placed.push({ slot, id: did });
+    }),
+    retirarAdorno: (id, name, { slot }) => act(id, name, (p) => {
+      if (!Number.isInteger(slot) || slot < 0 || slot >= 50) fail("Espacio decorativo inválido");
+      const placed = p.extra.dp || (p.extra.dp = []), at = placed.findIndex((x) => x.slot === slot);
+      if (at < 0) fail("Ese espacio ya está vacío"); placed.splice(at, 1);
+    }),
     puedeBienvenida: (id) => { const p = get(id); return !(p && p.extra.wp); },
-    acreditarBienvenida: (id, chargeId, stars) => stars === WELCOME.stars && pagoUnico(id, chargeId, stars, (p) => { if (p.extra.wp) return false; p.extra.wp = 1; darPremio(p, WELCOME); }),
+    acreditarBienvenida: (id, chargeId, stars) => stars === WELCOME.stars && pagoUnico(id, chargeId, stars, (p) => { if (p.extra.wp) return false; p.extra.wp = 1; darPremio(p, WELCOME, "excluded"); }),
     adminAlertas: () => db.prepare("SELECT a.id, a.ts, a.player_id, a.kind, a.detail, p.name FROM alerts a LEFT JOIN players p ON p.id=a.player_id ORDER BY a.id DESC LIMIT 50").all(),
     // ---- Temas ----
     comprarTema: (id, name, { theme }) => act(id, name, (p) => {
@@ -1427,7 +1625,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
           if (db.prepare("SELECT 1 FROM redemptions WHERE code=? AND player_id=?").get(code, id)) fail("Ya canjeaste este código");
           const r = JSON.parse(c.rewards), det = [];
           if (r.harv > 0) { p.harv += r.harv; det.push(`${r.harv} 🌾`); }
-          if (r.qty > 0) { p.seeds[r.crop] += r.qty; det.push(`${r.qty} × ${CROPS[r.crop].name}`); }
+          if (r.qty > 0) { addSeeds(p, r.crop, r.qty, c.seed_eligible ? "eligible" : "excluded"); det.push(`${r.qty} × ${CROPS[r.crop].name}`); }
           if (r.aguas > 0) { p.extra.ag = (p.extra.ag || 0) + r.aguas; det.push(`${r.aguas} 💧`); }
           if (r.remedios > 0) { p.extra.rm = (p.extra.rm || 0) + r.remedios; det.push(`${r.remedios} 💊`); }
           if (r.parcelas > 0) {
@@ -1490,7 +1688,9 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       const t = now(), last = db.prepare("SELECT MAX(created) m FROM codes WHERE note='auto'").get().m || 0;
       if (t - last < AUTOCODE.everyH * HOUR) return null;
       const w = AUTOCODE.rewards[Math.floor(rng() * AUTOCODE.rewards.length)];
-      return this.adminCodigoCrear({ code: "GRANJA" + Array.from(crypto.randomBytes(5), (b) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 32]).join(""), ...w, maxUses: AUTOCODE.maxUses, durationH: AUTOCODE.validH, note: "auto", publicar: true });
+      const code = this.adminCodigoCrear({ code: "GRANJA" + Array.from(crypto.randomBytes(5), (b) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 32]).join(""), ...w, maxUses: AUTOCODE.maxUses, durationH: AUTOCODE.validH, note: "auto", publicar: true });
+      db.prepare("UPDATE codes SET seed_eligible=1 WHERE code=?").run(code);
+      return code;
     },
     adminCodigoAuto: (on) => { db.prepare("INSERT OR REPLACE INTO mgr_meta(key,value) VALUES('auto_codes_off',?)").run(on ? 0 : 1); return !!on; },
     codigoPublicado: (code, error) => {
@@ -1526,13 +1726,20 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         stars: { pagos: q("SELECT COUNT(*) n FROM payments").n, total: q("SELECT COALESCE(SUM(stars),0) n FROM payments").n,
           total24h: q("SELECT COALESCE(SUM(stars),0) n FROM payments WHERE created>?", t - 24 * HOUR).n, total7d: q("SELECT COALESCE(SUM(stars),0) n FROM payments WHERE created>?", t - 7 * 24 * HOUR).n },
         videos: { total: q("SELECT COUNT(*) n FROM ad_log").n, h24: q("SELECT COUNT(*) n FROM ad_log WHERE ts>?", t - 24 * HOUR).n, configurado: adsProviderStatus().enabledAny, adsgram: adsProviderStatus().adsgram, monetag: adsProviderStatus().monetag },
-        mgr: { asignado: Number(q("SELECT value FROM mgr_meta WHERE key='allocated_total'")?.value || 0), walletsPendientes: q("SELECT COUNT(*) n FROM mgr_wallets WHERE status='pending'").n, retirosPendientes: q("SELECT COUNT(*) n FROM mgr_withdrawals WHERE status='pending'").n },
+        mgr: { asignado: Number(db.prepare("PRAGMA user_version").get().user_version) === 1
+          ? formatMgrUnits(BigInt(q("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'")?.value || "0"))
+          : Number(q("SELECT value FROM mgr_meta WHERE key='allocated_total'")?.value || 0),
+          walletsPendientes: q("SELECT COUNT(*) n FROM mgr_wallets WHERE status='pending'").n, retirosPendientes: q("SELECT COUNT(*) n FROM mgr_withdrawals WHERE status='pending'").n },
       };
     },
     adminJugadores: (texto = "") => {
       const t = String(texto).trim().slice(0, 40), like = `%${t}%`;
-      return db.prepare("SELECT id,name,harv,stake_t,created,banned,mgr_balance FROM players WHERE ?='' OR CAST(id AS TEXT) LIKE ? OR name LIKE ? ORDER BY stake_t DESC LIMIT 30").all(t, like, like)
-        .map((r) => ({ id: r.id, name: r.name, harv: Math.floor(r.harv), activo: r.stake_t, creado: r.created, suspendido: !!r.banned, mgr: r.mgr_balance }));
+      const nanoSchema = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
+      const rows = nanoSchema
+        ? db.prepare("SELECT id,name,harv,stake_t,created,banned,CAST(mgr_balance_nano AS TEXT) AS mgr_balance_nano FROM players WHERE ?='' OR CAST(id AS TEXT) LIKE ? OR name LIKE ? ORDER BY stake_t DESC LIMIT 30").all(t, like, like)
+        : db.prepare("SELECT id,name,harv,stake_t,created,banned,mgr_balance FROM players WHERE ?='' OR CAST(id AS TEXT) LIKE ? OR name LIKE ? ORDER BY stake_t DESC LIMIT 30").all(t, like, like);
+      return rows.map((r) => ({ id: r.id, name: r.name, harv: Math.floor(r.harv), activo: r.stake_t, creado: r.created, suspendido: !!r.banned,
+        mgr: nanoSchema ? formatMgrUnits(BigInt(r.mgr_balance_nano)) : r.mgr_balance }));
     },
     adminCompensaciones: () => db.prepare(`
       SELECT r.charge_id,r.player_id,r.stars,r.created,r.detail,r.invoice_payload,p.name
@@ -1556,9 +1763,9 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         if ((x=/^sem:(\d+)(?::(\d+))?$/.exec(payload))) {
           const c=Number(x[1]), q=x[2]?Number(x[2]):RULES.packSize;
           if (!Number.isInteger(c)||c<0||c>=N||!Number.isInteger(q)||q<1||q>1000) fail("Factura de semillas no reconocida");
-          p.seeds[c]+=q; benefit=`${q} semillas de ${CROPS[c].name}`;
+          addSeeds(p,c,q,"excluded"); benefit=`${q} semillas de ${CROPS[c].name}`;
         } else if (payload==="semillas10") {
-          p.seeds[0]+=RULES.packSize; benefit=`${RULES.packSize} semillas de ${CROPS[0].name}`;
+          addSeeds(p,0,RULES.packSize,"excluded"); benefit=`${RULES.packSize} semillas de ${CROPS[0].name}`;
         } else if ((x=/^rmd:(\d+)$/.exec(payload))) {
           const q=Number(x[1]); if(!Number.isInteger(q)||q<1||q>100) fail("Cantidad de remedios inválida");
           p.extra.rm=(p.extra.rm||0)+q; benefit=`${q} remedios`;
@@ -1590,7 +1797,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         } else if (payload==="wel") {
           if(p.extra.wp) fail("El pack de bienvenida ya figura como entregado");
           if(p.plots.length+WELCOME.parcelas>RULES.maxPlots) fail("No hay espacio para la parcela del pack de bienvenida");
-          p.extra.wp=1; darPremio(p,WELCOME); benefit="Pack de bienvenida completo";
+          p.extra.wp=1; darPremio(p,WELCOME,"excluded"); benefit="Pack de bienvenida completo";
         } else if ((x=/^acel:(\d+)$/.exec(payload))) {
           const plot=Number(x[1]); stepPlots(p); const cropPlot=p.plots[plot];
           if(!Number.isInteger(plot)||!creciendo(cropPlot)) fail("La parcela ya no admite la aceleración; requiere revisión");
@@ -1610,10 +1817,12 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       const p = get(id); if (!p) return null;
       const pagos = db.prepare("SELECT charge_id,stars,created FROM payments WHERE player_id=? ORDER BY created DESC LIMIT 20").all(id);
       return {
-        id: p.id, name: p.name, creado: p.created, activo: p.stake_t, suspendido: !!p.banned, harv: Math.floor(p.harv), mgr: p.mgr_balance,
+        id: p.id, name: p.name, creado: p.created, activo: p.stake_t, suspendido: !!p.banned, harv: Math.floor(p.harv), mgr: Number(db.prepare("PRAGMA user_version").get().user_version) === 1 ? formatMgrUnits(BigInt(p.mgr_balance_nano)) : p.mgr_balance,
         semillas: p.seeds.map((x) => Math.floor(x + 1e-9)), stakes: p.stakes, ganancia: p.earned.map((x) => Math.round(x * 1e4) / 1e4),
         parcelas: p.plots.length, plantadas: p.plots.filter(Boolean).length, animales: p.animals.map((a) => a.n), animalesInfo: ANIMALS.map((d) => ({ name: d.name, max: d.max })), aguas: p.extra.ag || 0, remedios: p.extra.rm || 0, enfermos: { parcelas: p.plots.filter((x) => x && x.en).length, animales: p.animals.reduce((x, a) => x + enfermos(a), 0) }, secas: p.plots.filter((x) => x && x.dead).length, stock: ANIMALS.map((d, i) => ({ name: d.product, q: Math.floor(((p.extra.pr || [])[i] || 0) + 1e-9) })), pedidos: (() => { const o = pedidosSemana(p); return { hechos: o.l.filter((x) => x.dn).length, total: RULES.orders.count }; })(), calendario: (p.extra.cal && p.extra.cal.m === monthOf(now()) ? p.extra.cal.d.length : 0), diasMes: daysIn(now()), granjero: { activo: fmActivo(p), hasta: (p.extra.fm && p.extra.fm.until) || 0 }, racha: p.extra.st || 0, pagos,
         cultivos: CROPS.map((c) => c.name),
+        themes: { defs: THEMES, owned: ["pradera", ...(p.extra.th || [])], active: THEMES.some((t) => t.id === p.extra.ta) ? p.extra.ta : "pradera" },
+        decor: { defs: DECOR, owned: p.extra.dc || [] },
         videos: db.prepare("SELECT COUNT(*) total, SUM(ts>?) h24, SUM(ts>?) d7, MAX(ts) ultimo FROM ad_log WHERE player_id=?").get(now() - 24 * HOUR, now() - 7 * 24 * HOUR, id),
       };
     },
@@ -1636,12 +1845,43 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
           if (aqty > 0) for (let k = 0; k < aqty; k++) sumarAnimal(a);
           else { a.n += aqty; if (a.n === 0) { a.fu = 0; a.st = 0; a.wa = 0; a.an = []; } else { normAni(a); a.an.length = a.n; } }
         }
-        p.harv = Math.max(0, p.harv + harv); if (qty) p.seeds[c] = Math.max(0, p.seeds[c] + qty);
+        p.harv = Math.max(0, p.harv + harv); if (qty > 0) addSeeds(p, c, qty, "excluded"); else if (qty < 0) takeSeeds(p, c, -qty, "excluded");
         if (aguas) p.extra.ag = (p.extra.ag || 0) + aguas;
         if (remedios) p.extra.rm = (p.extra.rm || 0) + remedios;
       }, true);
       const det = [harv ? `${harv} 🌾` : "", qty ? `${qty} × ${CROPS[c].name}` : "", aguas ? `${aguas} 💧` : "", remedios ? `${remedios} 💊` : "", aqty ? `${aqty} × ${ANIMALS[animal].name}` : ""].filter(Boolean).join(" · ");
       db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(now(), "dar", id, `${det} ${String(nota).slice(0, 80)}`.trim());
+      return true;
+    },
+    adminCosmeticos: (id, { tipo, item, accion, nota = "" } = {}) => {
+      if (!get(id)) fail("Jugador no encontrado");
+      if (!["tema", "adorno"].includes(tipo) || !["dar", "quitar"].includes(accion)) fail("Operación cosmética inválida");
+      const key = String(item || "");
+      const def = tipo === "tema" ? THEMES.find((x) => x.id === key) : DECOR.find((x) => x.id === key);
+      if (!def || (tipo === "tema" && key === "pradera" && accion === "quitar")) fail("Elemento cosmético inválido");
+      let detail = "";
+      act(id, "", (p) => {
+        if (tipo === "tema") {
+          const owned = p.extra.th || (p.extra.th = []);
+          if (accion === "dar") {
+            if (!owned.includes(key)) owned.push(key);
+          } else {
+            if (!owned.includes(key)) fail("El jugador no tiene ese tema");
+            p.extra.th = owned.filter((x) => x !== key);
+            if (p.extra.ta === key) p.extra.ta = "pradera";
+          }
+        } else {
+          const owned = p.extra.dc || (p.extra.dc = []);
+          if (accion === "dar") {
+            if (!owned.includes(key)) owned.push(key);
+          } else {
+            if (!owned.includes(key)) fail("El jugador no tiene ese adorno");
+            p.extra.dc = owned.filter((x) => x !== key);
+          }
+        }
+        detail = `${accion} ${tipo}: ${def.name}`;
+      }, true);
+      db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)").run(now(), "cosmetico", id, `${detail} ${String(nota).slice(0, 80)}`.trim());
       return true;
     },
     // Granjero premium desde la consola: dias > 0 suma (si estaba vencido, cuenta desde hoy), dias < 0 resta, quitar = termina ya
@@ -1680,18 +1920,77 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         const cr = crop(c);
         if (!Number.isSafeInteger(qty) || qty < 1) fail("Cantidad inválida");
         if (p.seeds[c] < qty - 1e-9) fail(`No tenés ${qty} semillas de ${cr.name}`);
-        mgr = Math.round(qty * cr.reward / CFG.mgrValuePerToken * 1e9) / 1e9;
-        if (mgr < CFG.mgrMinConvert - 1e-12) {
-          const min = Math.ceil(CFG.mgrMinConvert * CFG.mgrValuePerToken / cr.reward);
-          fail(`Mínimo ${CFG.mgrMinConvert} MGR: necesitás al menos ${min} semillas de ${cr.name}`);
+        if (pool(p, "seed", p.seeds)[c].eligible < qty - 1e-9) fail("Solo podés convertir semillas gratuitas elegibles; las compradas, administrativas o sin historial están excluidas");
+        const day = dayOf(now());
+        const schemaVersion = Number(db.prepare("PRAGMA user_version").get().user_version);
+        if (schemaVersion === 1) {
+          requireMgrNanoSchema(db);
+          const mgrUnits = calculateMgrConversionNano({ qty, reward: cr.reward, valuePerToken: CFG.mgrValuePerToken });
+          const minimumUnits = parseMgrUnits(Number(CFG.mgrMinConvert).toFixed(9));
+          if (mgrUnits < minimumUnits) {
+            const numerator = minimumUnits * BigInt(CFG.mgrValuePerToken);
+            const denominator = BigInt(cr.reward) * 1_000_000_000n;
+            const minSeeds = Number((numerator + denominator - 1n) / denominator);
+            fail(`Mínimo ${CFG.mgrMinConvert} MGR: necesitás al menos ${minSeeds} semillas de ${cr.name}`);
+          }
+          const dailyLimitUnits = parseMgrUnits(Number(CFG.mgrDailyLimit).toFixed(9));
+          const maxSupplyUnits = parseMgrUnits(Number(CFG.mgrMaxSupply).toFixed(9));
+
+          // Before opening the 85/10/5 buckets, prove the legacy conversion baseline
+          // against both the exact allocated counter and the immutable convert ledger.
+          const legacyAllocated = getAllocatedMgrNano(db);
+          const conversionSumStmt = db.prepare("SELECT mgr_delta_nano FROM mgr_ledger WHERE kind='convert'");
+          conversionSumStmt.setReadBigInts(true);
+          const legacyConversionSum = conversionSumStmt.all().reduce((sum, row) => sum + row.mgr_delta_nano, 0n);
+          if (legacyConversionSum !== legacyAllocated) {
+            fail("La contabilidad histórica MGR no concilia; conversión pausada para proteger las reservas");
+          }
+          ensureMgrReserveSchema(db, { legacyEcosystemSpent: legacyAllocated });
+          const dailyNext = addDailyConvertedMgrNano(db, id, day, mgrUnits, { limit: dailyLimitUnits });
+
+          const reference = `conv_${id}_${crypto.randomUUID()}`;
+          const created = now();
+          const reserveDebit = debitMgrReserveNano(db, {
+            bucket: "ecosystem", amount: mgrUnits, appId: "mini-granja",
+            playerId: id, kind: "crop_conversion", reference,
+            actor: null, reason: `Conversión de cosecha: ${qty} × ${cr.name}`, created,
+          });
+          if (reserveDebit.replayed) fail("La conversión ya fue procesada; no se acreditó dos veces");
+          adjustAllocatedMgrNano(db, mgrUnits, { max: maxSupplyUnits });
+          adjustPlayerMgrNano(db, id, mgrUnits);
+          appendMgrLedgerNano(db, {
+            playerId: id, kind: "convert", delta: mgrUnits, seedsDelta: -qty,
+            reference, created, detail: `${qty} × ${cr.name}`,
+          });
+          if (!takeEligibleSeeds(p, c, qty)) fail("Solo podés convertir semillas gratuitas elegibles; las compradas, administrativas o sin historial están excluidas");
+          mgr = formatMgrUnits(mgrUnits);
+          if (dailyNext > dailyLimitUnits) fail("Se excedió el límite diario de conversión MGR");
+        } else {
+          // Compatibilidad temporal: las bases sin migrar continúan usando el esquema histórico.
+          mgr = Math.round(qty * cr.reward / CFG.mgrValuePerToken * 1e9) / 1e9;
+          if (mgr < CFG.mgrMinConvert - 1e-12) {
+            const min = Math.ceil(CFG.mgrMinConvert * CFG.mgrValuePerToken / cr.reward);
+            fail(`Mínimo ${CFG.mgrMinConvert} MGR: necesitás al menos ${min} semillas de ${cr.name}`);
+          }
+          const daily = db.prepare("SELECT amount FROM mgr_daily_conversions WHERE player_id=? AND day=?").get(id, day)?.amount || 0;
+          const mgrUnits = BigInt(mgr.toFixed(9).replace(".", ""));
+          const dailyUnits = BigInt(Number(daily).toFixed(9).replace(".", ""));
+          const dailyLimitUnits = BigInt(Number(CFG.mgrDailyLimit).toFixed(9).replace(".", ""));
+          if (dailyUnits + mgrUnits > dailyLimitUnits) {
+            const remaining = Math.max(0, CFG.mgrDailyLimit - daily);
+            fail("Límite diario de conversión: " + CFG.mgrDailyLimit + " MGR. Te quedan " + remaining.toFixed(9) + " MGR hoy");
+          }
+          const allocated = db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0;
+          const allocatedUnits = BigInt(Number(allocated).toFixed(9).replace(".", ""));
+          const maxSupplyUnits = BigInt(Number(CFG.mgrMaxSupply).toFixed(9).replace(".", ""));
+          if (allocatedUnits + mgrUnits > maxSupplyUnits) fail("Se alcanzó el suministro máximo de MGR");
+          if (!takeEligibleSeeds(p, c, qty)) fail("Solo podés convertir semillas gratuitas elegibles; las compradas, administrativas o sin historial están excluidas");
+          db.prepare("UPDATE players SET mgr_balance=mgr_balance+? WHERE id=?").run(mgr, id);
+          db.prepare("UPDATE mgr_meta SET value=value+? WHERE key='allocated_total'").run(mgr);
+          db.prepare("INSERT INTO mgr_daily_conversions(player_id,day,amount) VALUES(?,?,?) ON CONFLICT(player_id,day) DO UPDATE SET amount=amount+excluded.amount").run(id, day, mgr);
+          db.prepare("INSERT INTO mgr_ledger(player_id,kind,seeds_delta,mgr_delta,reference,created,detail) VALUES(?,'convert',?,?,?,?,?)")
+            .run(id, -qty, mgr, `conv_${id}_${crypto.randomUUID()}`, now(), `${qty} × ${cr.name}`);
         }
-        const allocated = db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0;
-        if (allocated + mgr > CFG.mgrMaxSupply) fail("Se alcanzó el suministro máximo de MGR");
-        p.seeds[c] = Math.max(0, p.seeds[c] - qty);
-        db.prepare("UPDATE players SET mgr_balance=mgr_balance+? WHERE id=?").run(mgr, id);
-        db.prepare("UPDATE mgr_meta SET value=value+? WHERE key='allocated_total'").run(mgr);
-        db.prepare("INSERT INTO mgr_ledger(player_id,kind,seeds_delta,mgr_delta,reference,created,detail) VALUES(?,'convert',?,?,?,?,?)")
-          .run(id, -qty, mgr, `conv_${id}_${crypto.randomUUID()}`, now(), `${qty} × ${cr.name}`);
       });
       return mgr;
     },
@@ -1702,11 +2001,12 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       return creciendo(s);
     },
     acelerar: (id, plot, chargeId, stars) => {
+      if (!esImporteAceleradorValido(stars) || !Number.isInteger(plot) || plot < 0) return false;
       db.exec("BEGIN IMMEDIATE");
       try {
         const ya = db.prepare("SELECT 1 FROM payments WHERE charge_id=?").get(chargeId);
         let aplicado = false;
-        if (!ya && stars === CFG.accelStars) {
+        if (!ya) {
           const p = get(id); if (p) accrue(p);
           const s = p && Number.isInteger(plot) ? p.plots[plot] : null;
           if (creciendo(s)) {
@@ -1882,9 +2182,10 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         let aplicado = false;
         if (!ya && Number.isInteger(c) && c >= 0 && c < N && Number.isInteger(qty) && qty >= 1 && qty <= 1000 &&
             Number.isInteger(stars) && stars === starsSemillas(c, qty)) {
-          const p = ensure(id); accrue(p); p.seeds[c] += qty; put(p);
+          const p = ensure(id); nivelGranjero(p);
+          if (!cropDesbloqueado(p,c)) fail(`Desbloqueás ${CROPS[c].name} al alcanzar el nivel ${Math.max(1,c)}`);
           db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(chargeId, id, stars, now());
-          aplicado = true;
+          accrue(p); addSeeds(p, c, qty, "excluded"); put(p); aplicado = true;
         }
         db.exec("COMMIT"); return aplicado;
       } catch (e) { db.exec("ROLLBACK"); throw e; }
@@ -1895,7 +2196,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       const t=now(); db.exec("BEGIN IMMEDIATE");
       try {
         const vencidas=db.prepare("SELECT * FROM market_listings WHERE status='active' AND expires<=?").all(t);
-        for(const l of vencidas){const seller=get(l.seller_id);if(seller){marketGive(seller,l.item_type,l.item_id,l.qty_left);put(seller);}
+        for(const l of vencidas){const seller=get(l.seller_id);if(seller){marketGive(seller,l.item_type,l.item_id,l.qty_left,l.item_type==="seed"?listingSeedLot(l):null);put(seller);}
           db.prepare("UPDATE market_listings SET status='expired',updated=? WHERE id=? AND status='active'").run(t,l.id);
           db.prepare("INSERT INTO market_ledger(listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created) VALUES(?,?,?,'expired',?,?,?,?,?,?,0,?)")
             .run(l.id,l.seller_id,l.seller_id,l.item_type,l.item_id,l.qty_left,l.pay_type,l.pay_id,0,t);}
@@ -1936,10 +2237,10 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         if(n>=10)fail("Ya tenés 10 ofertas activas. Cancelá una antes de publicar");
         const recent=db.prepare("SELECT COUNT(*) n FROM market_listings WHERE seller_id=? AND created>?").get(id,now()-10*60e3).n;
         if(recent>=5)fail("Límite de publicaciones: esperá unos minutos");
-        marketTake(p,itemType,itemId,qty);put(p);
+        const itemLot=marketTake(p,itemType,itemId,qty);put(p);
         const listingId=crypto.randomUUID(),t=now(),expires=t+72*HOUR;
-        db.prepare("INSERT INTO market_listings(id,seller_id,item_type,item_id,qty_total,qty_left,pay_type,pay_id,unit_price,status,created,expires,updated) VALUES(?,?,?,?,?,?,?, ?,?,'active',?,?,?)")
-          .run(listingId,id,itemType,itemId,qty,qty,payType,payId,unitPrice,t,expires,t);
+        db.prepare("INSERT INTO market_listings(id,seller_id,item_type,item_id,qty_total,qty_left,pay_type,pay_id,unit_price,status,created,expires,updated,item_provenance) VALUES(?,?,?,?,?,?,?, ?,?,'active',?,?,?,?)")
+          .run(listingId,id,itemType,itemId,qty,qty,payType,payId,unitPrice,t,expires,t,itemLot?JSON.stringify(itemLot):null);
         db.prepare("INSERT INTO market_ledger(listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created) VALUES(?,?,?,'published',?,?,?,?,?,?,0,?)")
           .run(listingId,id,id,itemType,itemId,qty,payType,payId,0,t);
         const out={ok:true,listingId};db.prepare("INSERT INTO market_requests(request_id,actor_id,action,result,created) VALUES(?,?, 'publish',?,?)").run(requestId,id,JSON.stringify(out),t);
@@ -1956,13 +2257,18 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         const l=db.prepare("SELECT * FROM market_listings WHERE id=? AND status='active' AND expires>?").get(listingId,now());
         if(!l)fail("La oferta ya no está disponible");if(l.seller_id===id)fail("No podés comprar tu propia oferta");if(qty>l.qty_left)fail("La cantidad disponible cambió. Actualizá el mercado");
         const buyer=ensure(id,name),seller=get(l.seller_id);if(!seller)fail("El vendedor ya no existe");if(buyer.banned||seller.banned)fail("Una de las cuentas no puede operar en el mercado");
+        if(l.item_type==="seed"&&!cropDesbloqueado(buyer,l.item_id))fail(`Desbloqueás ${CROPS[l.item_id].name} al alcanzar el nivel ${Math.max(1,l.item_id)}`);
         for(const p of [buyer,seller]){granjeroTrabaja(p);accrue(p);roll(p);fmLimpiar(p);pedidosSemana(p);}
         const total=qty*l.unit_price;if(!Number.isSafeInteger(total)||total>1e12)fail("El total de la compra supera el límite");
-        marketTake(buyer,l.pay_type,l.pay_id,total);marketGive(buyer,l.item_type,l.item_id,qty);
-        const fee=Math.floor(total*0.02),net=total-fee;if(net>0)marketGive(seller,l.pay_type,l.pay_id,net);
+        const paymentLot=marketTake(buyer,l.pay_type,l.pay_id,total);
+        let itemLot=null, remainingItemLot=null;
+        if(l.item_type==="seed"){const split=splitSeedLot(listingSeedLot(l),qty,l.qty_left);itemLot=split.part;remainingItemLot=split.rest;}
+        marketGive(buyer,l.item_type,l.item_id,qty,itemLot);
+        const fee=Math.floor(total*0.02),net=total-fee;
+        if(net>0){const sellerPaymentLot=l.pay_type==="seed"?splitSeedLot(paymentLot,net,total).part:null;marketGive(seller,l.pay_type,l.pay_id,net,sellerPaymentLot);}
         put(buyer);put(seller);
         const left=l.qty_left-qty,status=left===0?"filled":"active";
-        const changed=db.prepare("UPDATE market_listings SET qty_left=?,status=?,updated=? WHERE id=? AND status='active' AND qty_left>=?").run(left,status,now(),l.id,qty).changes;
+        const changed=db.prepare("UPDATE market_listings SET qty_left=?,status=?,updated=?,item_provenance=? WHERE id=? AND status='active' AND qty_left>=?").run(left,status,now(),remainingItemLot?JSON.stringify(remainingItemLot):null,l.id,qty).changes;
         if(changed!==1)fail("La oferta cambió durante la compra. Actualizá el mercado");
         db.prepare("INSERT INTO market_ledger(listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created) VALUES(?,?,?,'purchase',?,?,?,?,?,?,?,?)")
           .run(l.id,id,l.seller_id,l.item_type,l.item_id,qty,l.pay_type,l.pay_id,total,fee,now());
@@ -1979,7 +2285,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
         if(prev){if(prev.actor_id!==id||prev.action!=="cancel")fail("Identificador de solicitud ya utilizado");const out=JSON.parse(prev.result);db.exec("COMMIT");return out;}
         const l=db.prepare("SELECT * FROM market_listings WHERE id=? AND seller_id=? AND status='active' AND expires>?").get(String(listingId||""),id,now());
         if(!l)fail("No se encontró tu oferta activa");const p=get(id);if(!p)fail("Jugador no encontrado");
-        marketGive(p,l.item_type,l.item_id,l.qty_left);put(p);
+        marketGive(p,l.item_type,l.item_id,l.qty_left,l.item_type==="seed"?listingSeedLot(l):null);put(p);
         db.prepare("UPDATE market_listings SET status='cancelled',qty_left=0,updated=? WHERE id=? AND status='active'").run(now(),l.id);
         db.prepare("INSERT INTO market_ledger(listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created) VALUES(?,?,?,'cancelled',?,?,?,?,?,?,0,?)")
           .run(l.id,id,id,l.item_type,l.item_id,l.qty_left,l.pay_type,l.pay_id,0,now());
@@ -2014,17 +2320,47 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
 
 // ---- Mini Token MGR: resumen, wallet y retiros manuales ----
 function mgrSummary(db, playerId) {
-  const p = db.prepare("SELECT seeds, mgr_balance FROM players WHERE id=?").get(playerId);
+  const nanoSchema = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
+  const p = db.prepare(nanoSchema
+    ? "SELECT seeds, mgr_balance, CAST(mgr_balance_nano AS TEXT) AS mgr_balance_nano FROM players WHERE id=?"
+    : "SELECT seeds, mgr_balance FROM players WHERE id=?").get(playerId);
   const wallet = db.prepare("SELECT address,status,network,proof_verified FROM mgr_wallets WHERE player_id=?").get(playerId) || null;
-  const withdrawals = db.prepare("SELECT id,amount,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId);
-  const allocated = db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0;
-  const history = db.prepare("SELECT kind,detail,seeds_delta,mgr_delta,reference,tx_hash,created FROM mgr_ledger WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId);
+  const withdrawals = nanoSchema
+    ? db.prepare("SELECT id,CAST(amount_nano AS TEXT) AS amount_nano,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId).map((w) => ({...w, amount: formatMgrUnits(BigInt(w.amount_nano)), amount_display: formatMgrUnits(BigInt(w.amount_nano))}))
+    : db.prepare("SELECT id,amount,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId).map((w) => ({...w, amount_display: Number(w.amount).toFixed(9)}));
+  const allocatedLegacy = db.prepare("SELECT value FROM mgr_meta WHERE key='allocated_total'").get()?.value || 0;
+  const allocatedExact = nanoSchema
+    ? db.prepare("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'").get()?.value || "0"
+    : null;
+  const history = nanoSchema
+    ? db.prepare("SELECT kind,detail,seeds_delta,CAST(mgr_delta_nano AS TEXT) AS mgr_delta_nano,reference,tx_hash,created FROM mgr_ledger WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId).map((h) => ({...h, mgr_delta: formatMgrUnits(BigInt(h.mgr_delta_nano)), mgr_delta_display: formatMgrUnits(BigInt(h.mgr_delta_nano))}))
+    : db.prepare("SELECT kind,detail,seeds_delta,mgr_delta,reference,tx_hash,created FROM mgr_ledger WHERE player_id=? ORDER BY created DESC LIMIT 20").all(playerId).map((h) => ({...h, mgr_delta_display: Number(h.mgr_delta).toFixed(9)}));
   const seeds = p ? JSON.parse(p.seeds).map((x) => Math.floor(x + 1e-9)) : zeros();
+  const balanceExact = nanoSchema && p ? formatMgrUnits(BigInt(p.mgr_balance_nano)) : null;
   return {
-    seeds, mgrBalance: Number((p?.mgr_balance || 0).toFixed(9)), wallet, withdrawals, history,
-    conversion: { valuePerToken: CFG.mgrValuePerToken, minMgr: CFG.mgrMinConvert, maxSupply: CFG.mgrMaxSupply, allocated: Number(allocated), network: CFG.tonNetwork },
+    seeds, mgrBalance: balanceExact ?? Number((p?.mgr_balance || 0).toFixed(9)),
+    mgrBalanceExact: balanceExact,
+    wallet, withdrawals, history,
+    conversion: { valuePerToken: CFG.mgrValuePerToken, minMgr: CFG.mgrMinConvert, maxSupply: CFG.mgrMaxSupply,
+      allocated: nanoSchema ? Number(formatMgrUnits(BigInt(allocatedExact))) : Number(allocatedLegacy),
+      allocatedExact: nanoSchema ? formatMgrUnits(BigInt(allocatedExact)) : null, network: CFG.tonNetwork },
   };
 }
+async function mgrSummaryWithOnchain(db, playerId, getBalance = getOnchainMGRBalance) {
+  const summary = mgrSummary(db, playerId);
+  const wallet = summary.wallet;
+  if (!wallet || wallet.network !== "testnet" || wallet.proof_verified !== 1) {
+    return { ...summary, onchainMGR: { ok: false, status: "not_connected" } };
+  }
+  try {
+    const onchainMGR = await getBalance(wallet.address);
+    return { ...summary, onchainMGR };
+  } catch (error) {
+    console.warn("[MGR Testnet] No se pudo leer el saldo on-chain:", error?.message || error);
+    return { ...summary, onchainMGR: { ok: false, status: "unavailable" } };
+  }
+}
+
 function validTonAddress(a) {
   // Formato friendly TON (base64url, 48 caracteres) o raw workchain:hex
   return typeof a === "string" && (/^[A-Za-z0-9_-]{48}$/.test(a) || /^-?\d+:[0-9a-fA-F]{64}$/.test(a));
@@ -2042,7 +2378,7 @@ async function tg(method, body) {
 }
 
 // ---- HTTP ----
-const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".png": "image/png", ".webmanifest": "application/manifest+json", ".json": "application/json" };
+const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".webmanifest": "application/manifest+json", ".json": "application/json" };
 
 // Cada minuto revisa a quién avisar y le escribe por el bot (si el jugador bloqueó el bot, se le apagan los avisos)
 export function iniciarAvisos(game, enviar = (id, text) => tg("sendMessage", {
@@ -2088,7 +2424,12 @@ export function iniciarCodigos(game, enviar = (c) => tg("sendMessage", {
   return vuelta;
 }
 
-export function createServer(db = openDb(), game = createGame(db), telegram = tg) {
+export function createServer(db = openDb(), game = createGame(db), telegram = tg, options = {}) {
+  const verifyWithdrawal = options.verifyWithdrawal || verifyMGRTestnetWithdrawal;
+  const getOnchainBalance = options.getOnchainBalance || getOnchainMGRBalance;
+  const backupStorePath = path.join(path.dirname(CFG.dbPath), "backups");
+  configureR2HealthStore(backupStorePath);
+  let backupOperationRunning = false;
   const json = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
   const readBody = (req) => new Promise((ok, no) => {
     let s = ""; req.on("data", (c) => { s += c; if (s.length > 1e5) { no(new Error("grande")); req.destroy(); } });
@@ -2098,7 +2439,12 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
   const auth = (req) => {
     const u = validarTelegram(req.headers["x-init-data"], CFG.botToken);
     if (u) return { id: u.id, name: u.first_name || "" };
-    if (CFG.dev && req.headers["x-dev-user"]) return { id: Number(req.headers["x-dev-user"]) || 1, name: "dev" };
+    const devSecret = Buffer.from(String(req.headers["x-dev-access-secret"] || ""));
+    const expectedDevSecret = Buffer.from(CFG.devAccessSecret || "");
+    if (CFG.dev && expectedDevSecret.length >= 24 && devSecret.length === expectedDevSecret.length &&
+        crypto.timingSafeEqual(devSecret, expectedDevSecret) && req.headers["x-dev-user"]) {
+      return { id: Number(req.headers["x-dev-user"]) || 1, name: "dev" };
+    }
     return null;
   };
 
@@ -2133,7 +2479,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           else if (ac) { if (pq.total_amount !== CFG.accelStars || !game.puedeAcelerar(pq.from.id, Number(ac[1]))) { ok = false; error_message = "Ese cultivo ya no está creciendo o el precio cambió"; } }
           else if (an) { const q = an[2] ? Number(an[2]) : 1; if (!game.puedeComprarAnimal(pq.from.id, Number(an[1]), q) || pq.total_amount !== ANIMALS[Number(an[1])].stars * q) { ok = false; error_message = "No se puede comprar ese animal"; } }
           else if (aq) { const q = Number(aq[1]); if (q < 1 || q > 100 || pq.total_amount !== aguaStars(q)) { ok = false; error_message = "El precio cambió, probá de nuevo"; } }
-          else if (sm) { const q = sm[2] ? Number(sm[2]) : RULES.packSize; if (Number(sm[1]) >= CROPS.length || q < 1 || q > 1000 || pq.total_amount !== starsSemillas(Number(sm[1]), q)) { ok = false; error_message = "El precio cambió, probá de nuevo"; } }
+          else if (sm) { const q = sm[2] ? Number(sm[2]) : RULES.packSize; if (Number(sm[1]) >= CROPS.length || q < 1 || q > 1000 || !game.puedeComprarSemilla(pq.from.id, Number(sm[1])) || pq.total_amount !== starsSemillas(Number(sm[1]), q)) { ok = false; error_message = "La planta está bloqueada o el precio cambió"; } }
           else if (pq.invoice_payload !== "semillas10") { ok = false; error_message = "Compra no reconocida"; }
           await telegram("answerPreCheckoutQuery", { pre_checkout_query_id: pq.id, ok, ...(ok ? {} : { error_message }) });
         }
@@ -2224,8 +2570,17 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         const user = auth(req);
         if (!user) return json(res, 401, { error: "No autorizado" });
         const { id, name } = user;
+        // Registrar actividad para el contador de granjeros conectados, igual que en Producción.
+        game.estado(id, name);
+        db.prepare("UPDATE players SET last_seen=? WHERE id=?").run(Date.now(), id);
         const r = url.pathname.slice(5);
-        if (r === "estado") return json(res, 200, game.estado(id, name));
+        if (r === "estado") {
+          const state = game.estado(id, name);
+          const now = Date.now();
+          const total = Number(db.prepare("SELECT COUNT(*) AS n FROM players").get().n || 0);
+          const active = Number(db.prepare("SELECT COUNT(*) AS n FROM players WHERE last_seen>?").get(now - 5 * 60e3).n || 0);
+          return json(res, 200, { ...state, community: { active, total, updatedAt: now } });
+        }
         if (req.method !== "POST") return json(res, 405, { error: "Método no permitido" });
         const body = await readBody(req);
         if (r === "mercado/estado") { game.estado(id,name); return json(res,200,game.mercadoEstado(id)); }
@@ -2233,7 +2588,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (r === "mercado/comprar") return json(res,200,game.mercadoComprar(id,name,body));
         if (r === "mercado/cancelar") return json(res,200,game.mercadoCancelar(id,name,body));
         if (r === "mercado/calificar") return json(res,200,game.mercadoCalificar(id,body));
-        if (r === "ton/status") { game.estado(id, name); return json(res, 200, mgrSummary(db, id)); }
+        if (r === "ton/status") { game.estado(id, name); return json(res, 200, await mgrSummaryWithOnchain(db, id, getOnchainBalance)); }
         if (r === "ton/proof/payload") {
           game.estado(id, name);
           const payload = crypto.randomBytes(32).toString("hex");
@@ -2266,29 +2621,43 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             db.prepare("INSERT INTO mgr_wallets(player_id,address,network,status,proof_verified,updated) VALUES(?,?,'testnet','pending',1,?) ON CONFLICT(player_id) DO UPDATE SET address=excluded.address,network='testnet',status='pending',proof_verified=1,updated=excluded.updated").run(id, body.address, Date.now());
             db.exec("COMMIT");
           } catch (e) { db.exec("ROLLBACK"); throw e; }
-          return json(res, 200, mgrSummary(db, id));
+          return json(res, 200, await mgrSummaryWithOnchain(db, id, getOnchainBalance));
         }
-        if (r === "ton/convertir") { game.convertirMgr(id, name, body); return json(res, 200, mgrSummary(db, id)); }
+        if (r === "ton/convertir") { game.convertirMgr(id, name, body); return json(res, 200, await mgrSummaryWithOnchain(db, id, getOnchainBalance)); }
         if (r === "ton/retirar") {
           const amountText = String(body.amount ?? "").trim();
-          if (!/^\d+(?:\.\d{1,9})?$/.test(amountText)) throw badReq("Ingresá una cantidad válida (hasta 9 decimales)");
+          if (amountText.length > 17 || !/^\d+(?:\.\d{1,9})?$/.test(amountText)) throw badReq("Ingresá una cantidad válida (hasta 9 decimales)");
           const [whole, fraction = ""] = amountText.split(".");
           const units = BigInt(`${whole}${fraction.padEnd(9, "0")}`);
-          if (units <= 0n || units > BigInt(Number.MAX_SAFE_INTEGER)) throw badReq("La cantidad de retiro está fuera del rango permitido");
-          const cant = Number(units) / 1e9;
+          if (units <= 0n || units > BigInt("9223372036854775807")) throw badReq("La cantidad de retiro está fuera del rango permitido");
+          const nanoSchema = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
           const wallet = db.prepare("SELECT address,status,proof_verified FROM mgr_wallets WHERE player_id=?").get(id);
           if (!wallet || wallet.status !== "approved" || wallet.proof_verified !== 1) throw badReq("Primero verificá tu wallet con TON Proof y esperá su aprobación manual");
           const requestId = `mgr_${crypto.randomUUID()}`;
           db.exec("BEGIN IMMEDIATE");
           try {
-            const p = db.prepare("SELECT mgr_balance FROM players WHERE id=?").get(id);
-            if (!p || p.mgr_balance + 1e-9 < cant) throw badReq("Saldo MGR insuficiente");
-            db.prepare("UPDATE players SET mgr_balance=MAX(0,mgr_balance-?) WHERE id=?").run(cant, id);
-            db.prepare("INSERT INTO mgr_withdrawals(id,player_id,amount,wallet_address,status,created,updated) VALUES(?,?,?,?,'pending',?,?)").run(requestId, id, cant, wallet.address, Date.now(), Date.now());
-            db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_request',?,?,?)").run(id, -cant, requestId, Date.now());
+            if (nanoSchema) {
+              requireMgrNanoSchema(db);
+              const balance = getPlayerMgrNano(db, id);
+              if (balance === null) throw badReq("Jugador no encontrado");
+              if (balance < units) throw badReq("Saldo MGR insuficiente");
+              adjustPlayerMgrNano(db, id, -units);
+              insertMgrWithdrawalNano(db, { id: requestId, playerId: id, amount: units, walletAddress: wallet.address, created: Date.now() });
+              appendMgrLedgerNano(db, { playerId: id, kind: "withdrawal_request", delta: -units, reference: requestId, created: Date.now() });
+            } else {
+              const p = db.prepare("SELECT mgr_balance FROM players WHERE id=?").get(id);
+              if (!p) throw badReq("Jugador no encontrado");
+              const balanceParts = Number(p.mgr_balance || 0).toFixed(9).split(".");
+              const balanceUnits = BigInt(balanceParts[0] + balanceParts[1]);
+              if (balanceUnits < units) throw badReq("Saldo MGR insuficiente");
+              const cant = Number(units) / 1e9;
+              db.prepare("UPDATE players SET mgr_balance=MAX(0,mgr_balance-?) WHERE id=?").run(cant, id);
+              db.prepare("INSERT INTO mgr_withdrawals(id,player_id,amount,wallet_address,status,created,updated) VALUES(?,?,?,?,'pending',?,?)").run(requestId, id, cant, wallet.address, Date.now(), Date.now());
+              db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_request',?,?,?)").run(id, -cant, requestId, Date.now());
+            }
             db.exec("COMMIT");
           } catch (e) { db.exec("ROLLBACK"); throw e; }
-          return json(res, 200, mgrSummary(db, id));
+          return json(res, 200, await mgrSummaryWithOnchain(db, id, getOnchainBalance));
         }
         if (r === "sembrar") return json(res, 200, game.sembrar(id, name, body));
         if (r === "cosechar") return json(res, 200, game.cosechar(id, name, body));
@@ -2410,6 +2779,8 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (r === "coop/salir") return json(res, 200, game.coopSalir(id, name));
         if (r === "coop/lista") { game.estado(id, name); return json(res, 200, { lista: game.coopLista() }); }
         if (r === "coop/reclamar") return json(res, 200, game.coopReclamar(id, name));
+        if (r === "adorno/colocar") return json(res, 200, game.colocarAdorno(id, name, body));
+        if (r === "adorno/retirar") return json(res, 200, game.retirarAdorno(id, name, body));
         if (r === "adorno/comprar-stars") {
           const d = DECOR.find((x) => x.id === body.id); if (!d) throw badReq("Adorno inválido");
           if (!game.puedeAdorno(id, d.id)) throw badReq("Ya tenés este adorno");
@@ -2451,6 +2822,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         }
         if (r === "comprar-semilla") return json(res, 200, game.comprarSemilla(id, name, body)); // con 🌾
         if (r === "comprar-semillas") { // pack con Stars de la planta elegida
+          if (!game.puedeComprarSemilla(id, body.crop)) throw badReq(`Desbloqueás ${CROPS[body.crop]?.name || "esta planta"} al alcanzar el nivel ${Math.max(1,Number(body.crop)||0)}`);
           if (!Number.isInteger(body.crop) || body.crop < 0 || body.crop >= CROPS.length) { const e = new Error("Planta inválida"); e.status = 400; throw e; }
           const cr = CROPS[body.crop], qty = body.qty === undefined ? RULES.packSize : body.qty;
           if (!Number.isInteger(qty) || qty < 1 || qty > 1000) throw badReq("Cantidad inválida");
@@ -2469,6 +2841,568 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         const a = Buffer.from(String(req.headers["x-mgr-admin-secret"] || "")), b = Buffer.from(CFG.mgrAdminSecret);
         if (!CFG.mgrAdminSecret || a.length !== b.length || !crypto.timingSafeEqual(a, b)) return json(res, 401, { error: "No autorizado" });
         const pid = () => { const n = Number(url.searchParams.get("id")); if (!Number.isSafeInteger(n) || n <= 0) throw badReq("Id inválido"); return n; };
+        // Consulta pública TON Mainnet: GET fijo, allowlist cerrada y sin capacidad de firma/envío.
+        if (req.method === "GET" && url.pathname === "/admin/mgr/mainnet-wallets/read-only") {
+          if (CFG.tonNetwork !== "testnet" || String(ENV.RAILWAY_SERVICE_NAME || "").toLowerCase() !== "granja-mgr-testnet") {
+            return json(res, 403, { error: "La consulta Mainnet solo está disponible desde la consola Granja-MGR-Testnet" });
+          }
+          res.setHeader("cache-control", "no-store");
+          try {
+            const result = await readMGRMainnetWalletStates({ apiKey: ENV.TONCENTER_API_KEY || "" });
+            return json(res, 200, result);
+          } catch (e) {
+            console.warn("[MGR Mainnet read-only] Consulta no disponible:", e?.message || e);
+            return json(res, 502, { error: "Consulta Mainnet no disponible. No se actualizaron ni se presumieron saldos." });
+          }
+        }
+
+        if (req.method === "GET" && url.pathname === "/admin/mgr/mainnet-master/read-only") {
+          if (CFG.tonNetwork !== "testnet" || String(ENV.RAILWAY_SERVICE_NAME || "").toLowerCase() !== "granja-mgr-testnet") {
+            return json(res, 403, { error: "La verificación del master Mainnet solo está disponible desde Granja-MGR-Testnet" });
+          }
+          res.setHeader("cache-control", "no-store");
+          try {
+            const result = await readMGRMainnetMaster({ apiKey: ENV.TONCENTER_API_KEY || "" });
+            return json(res, 200, result);
+          } catch (e) {
+            console.warn("[MGR Mainnet master read-only] Consulta no disponible:", e?.message || e);
+            return json(res, 502, { error: "Verificación del master Mainnet no disponible. No se presumió ningún estado ni se modificaron fondos." });
+          }
+        }
+
+        // Solicitud de despliegue Mainnet preparada desde Testnet: solo lectura/previsualización, sin firma ni broadcast.
+        if (req.method === "GET" && url.pathname === "/admin/mgr/mainnet-deploy-request") {
+          if (CFG.tonNetwork !== "testnet" || String(ENV.RAILWAY_SERVICE_NAME || "").toLowerCase() !== "granja-mgr-testnet") {
+            return json(res, 403, { error: "La preparación Mainnet solo está disponible desde Granja-MGR-Testnet" });
+          }
+          res.setHeader("cache-control", "no-store");
+          try {
+            const templatePath = path.join(__dirname, "config", "mgr-mainnet-deploy-template.json");
+            const template = JSON.parse(fs.readFileSync(templatePath, "utf8"));
+            const request = buildMGRMainnetDeployRequest(template);
+            return json(res, 200, request, { "cache-control": "no-store" });
+          } catch (e) {
+            console.error("[MGR Mainnet deploy request]", e.message);
+            return json(res, 503, { error: "La solicitud de previsualización Mainnet no está disponible o no superó la validación" });
+          }
+        }
+        // Creator reserve disposition: debit only after TON Testnet confirms the exact treasury transfer.
+        if (req.method === "POST" && url.pathname === "/admin/mgr/creator-disposition") {
+          if (String(ENV.RAILWAY_SERVICE_NAME || "").toLowerCase() !== "granja-mgr-testnet") return json(res, 403, { error: "La reserva Creator solo puede operarse desde Granja-MGR-Testnet" });
+          if (backupOperationRunning) return json(res, 409, { error: "Hay otra operación contable o de backup en curso" });
+          const body = await readBody(req);
+          let amount;
+          try { amount = parseMgrUnits(String(body.amount || "")); }
+          catch (e) { return json(res, 400, { error: e.message }); }
+          if (amount <= 0n) return json(res, 400, { error: "El importe debe ser mayor que cero" });
+          const recipient = String(body.recipient || "").trim();
+          const reason = String(body.reason || "").trim();
+          const txHash = normalizeMGRTransactionHash(body.txHash);
+          if (!recipient || recipient.length > 128 || !reason || reason.length < 8 || reason.length > 240 || !txHash) {
+            return json(res, 400, { error: "Destino, motivo (8–240 caracteres) y hash TON válido son obligatorios" });
+          }
+          backupOperationRunning = true;
+          try {
+            const verification = await verifyMGRTestnetWithdrawal({
+              txHash, recipientOwner: recipient, amount: formatMgrUnits(amount),
+            });
+            if (!verification.ok) return json(res, 409, {
+              error: "La transferencia no quedó verificada en TON Testnet; la reserva no se debitó",
+              verification: verification.status,
+            });
+            db.exec("BEGIN IMMEDIATE");
+            try {
+              const result = debitMgrReserveNano(db, {
+                bucket: "creator", amount, appId: "creator-reserve", playerId: null,
+                kind: "creator_allocation", reference: "creator:ton:" + txHash,
+                actor: "admin", reason, created: Math.floor(Date.now() / 1000),
+              });
+              if (result.replayed) throw new Error("Este hash ya fue registrado en la reserva Creator");
+              const reserveAudit = validatePendingMgrRestore(db).reserveAudit;
+              if (!reserveAudit?.ok) throw new Error("La auditoría de reservas falló; operación revertida");
+              db.exec("COMMIT");
+              return json(res, 200, {
+                ok: true, bucket: "creator", amount: formatMgrUnits(amount),
+                recipient: verification.recipient, txHash, reserveAudit,
+                onChainVerified: true, productionChanged: false,
+              });
+            } catch (e) { try { db.exec("ROLLBACK"); } catch {} throw e; }
+          } catch (e) {
+            console.error("MGR creator disposition:", e.message);
+            return json(res, 409, { error: String(e.message || "No se pudo registrar la disposición Creator").slice(0, 220) });
+          } finally { backupOperationRunning = false; }
+        }
+        if (req.method === "GET" && url.pathname === "/admin/mgr/audit") {
+          try { return json(res, 200, { ...auditMgrDatabase(db), reserveAudit: auditMgrReserves(db) }); }
+          catch (e) { console.error("MGR audit:", e.message); return json(res, 500, { error: "No se pudo completar la auditoría de solo lectura" }); }
+        }
+        // Backfill único de la base activa Testnet. Requiere confirmación explícita,
+        // snapshot remoto recuperable y una sola transacción para nano-MGR + reservas.
+        if (req.method === "POST" && url.pathname === "/admin/mgr/migrate-live") {
+          if (String(ENV.RAILWAY_SERVICE_NAME || "").toLowerCase() !== "granja-mgr-testnet") return json(res, 403, { error: "Esta migración está restringida al servicio Granja-MGR-Testnet" });
+          if (backupOperationRunning) return json(res, 409, { error: "Hay otra operación de backup o migración en curso" });
+          const body = await readBody(req);
+          if (body.confirm !== "MIGRAR MGR TESTNET") return json(res, 400, { error: "Confirmación exacta requerida" });
+          if (Number(db.prepare("PRAGMA user_version").get().user_version) !== 0) {
+            return json(res, 409, { error: "La base ya no está en esquema legacy; no se repite el backfill" });
+          }
+          if (!r2Configuration().configured) return json(res, 503, { error: "Migración bloqueada: Cloudflare R2 no está configurado" });
+          const preflight = auditMgrDatabase(db);
+          const precision = preflight.precisionReview || [];
+          const details = preflight.legacyPrecisionDetails || {};
+          const preflightOk = preflight.integrity === "ok" &&
+            preflight.reconciliation?.balanceMismatches === 0 &&
+            preflight.reconciliation?.dailyConversionMismatches === 0 &&
+            preflight.reconciliation?.allocationMatches === true &&
+            Number(preflight.orphanLedgerRows || 0) === 0 &&
+            (preflight.withdrawalMismatches || []).length === 0 &&
+            precision.length === 5 && precision.every(x => Number(x.offNanoGrid || 0) === 0 && Number(x.unsafeNanoPrecision || 0) === 0) &&
+            details.truncated === false && Array.isArray(details.rows) &&
+            details.rows.every(x => x.safeNanoPrecision && !x.offNanoGrid);
+          if (!preflightOk) return json(res, 409, { error: "Migración bloqueada: la auditoría previa no cumple todos los controles", audit: preflight });
+          backupOperationRunning = true;
+          let committed = false, backupId = null;
+          try {
+            const backup = createIncrementalBackup(db, CFG.dbPath, backupStorePath, { retentionDays: 30, maxBackups: 120 });
+            backupId = backup.id;
+            const synced = await syncAllIncrementalBackupsToR2(backupStorePath);
+            if (!synced.ids?.includes(backup.id)) throw new Error("R2 no confirmó el manifiesto de la copia previa");
+            const recovery = await runR2RecoveryCheck(process.env);
+            if (!recovery.ok || recovery.sourceId !== backup.id || recovery.integrity !== "ok" || !recovery.temporaryDirectoryRemoved) {
+              throw new Error("La recuperación independiente desde R2 no verificó exactamente la copia previa");
+            }
+            // Snapshot de control después de la comprobación remota: si el juego cambió
+            // mientras se verificaba R2, se aborta en vez de migrar una versión distinta.
+            const control = createIncrementalBackup(db, CFG.dbPath, backupStorePath, { retentionDays: 30, maxBackups: 120 });
+            if (control.sha256 !== backup.sha256 || control.size !== backup.size) {
+              throw new Error("La base cambió durante la verificación del backup; se conserva el esquema legacy y se debe reintentar");
+            }
+            db.exec("BEGIN IMMEDIATE");
+            try {
+              if (Number(db.prepare("PRAGMA user_version").get().user_version) !== 0) throw new Error("El esquema cambió antes de iniciar el backfill");
+              const lockedAudit = auditMgrDatabase(db);
+              if (lockedAudit.integrity !== "ok" ||
+                  lockedAudit.reconciliation?.balanceMismatches !== 0 ||
+                  lockedAudit.reconciliation?.dailyConversionMismatches !== 0 ||
+                  lockedAudit.reconciliation?.allocationMatches !== true ||
+                  Number(lockedAudit.orphanLedgerRows || 0) !== 0 ||
+                  (lockedAudit.withdrawalMismatches || []).length !== 0 ||
+                  (lockedAudit.precisionReview || []).some(x => Number(x.offNanoGrid || 0) !== 0 || Number(x.unsafeNanoPrecision || 0) !== 0)) {
+                throw new Error("La auditoría bajo bloqueo detectó cambios o diferencias; backfill cancelado");
+              }
+              const migration = rehearseMgrMigration(db, { manageTransaction: false });
+              const legacyEcosystemSpent = getAllocatedMgrNano(db);
+              ensureMgrReserveSchema(db, { legacyEcosystemSpent });
+              const validation = validatePendingMgrRestore(db);
+              if (!validation.reserveAudit?.ok) throw new Error("La auditoría final de reservas 85/10/5 no concilia");
+              db.exec("COMMIT");
+              committed = true;
+              return json(res, 200, {
+                ok: true, applied: true, userVersion: 1,
+                backup: { id: backup.id, size: backup.size, sha256: backup.sha256, r2Recovered: true },
+                migration: { counts: migration.before.counts, withdrawalAudit: migration.before.withdrawalAudit,
+                  allocatedNano: migration.allocatedNano, withdrawals: migration.withdrawals },
+                reserves: validation.reserveAudit,
+                audit: { integrity: validation.integrity, reconciliation: validation.reconciliation,
+                  orphanLedgerRows: validation.orphanLedgerRows, withdrawalMismatches: validation.withdrawalMismatches,
+                  invalidNanoRows: validation.invalidNanoRows },
+                onChainChanged: false, productionChanged: false
+              });
+            } catch (error) {
+              try { db.exec("ROLLBACK"); } catch {}
+              throw error;
+            }
+          } catch (e) {
+            console.error("MGR live migration aborted:", e.message);
+            return json(res, 409, { error: String(e.message || "Migración abortada").slice(0, 240),
+              committed, activeDatabaseChanged: committed, backupId });
+          } finally { backupOperationRunning = false; }
+        }
+        // Ensayo de migración sobre una copia temporal subida por el administrador.
+        // Nunca abre ni modifica CFG.dbPath; elimina los archivos temporales al finalizar.
+        if (req.method === "PUT" && url.pathname === "/admin/mgr/migration-rehearsal") {
+          const maxBytes = 150 * 1024 * 1024;
+          const declared = Number(req.headers["content-length"] || 0);
+          if (declared > maxBytes) return json(res, 413, { error: "La copia supera el límite de 150 MB" });
+          const dir = path.join(path.dirname(CFG.dbPath), ".mgr-migration-rehearsal");
+          const sourcePath = path.join(dir, "source-" + crypto.randomUUID() + ".sqlite");
+          const trialPath = path.join(dir, "trial-" + crypto.randomUUID() + ".sqlite");
+          let trialDb;
+          try {
+            fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+            await new Promise((resolve, reject) => {
+              let size = 0, settled = false;
+              const out = fs.createWriteStream(sourcePath, { flags: "wx", mode: 0o600 });
+              const fail = (err) => { if (settled) return; settled = true; out.destroy(); reject(err); };
+              req.on("data", (chunk) => {
+                size += chunk.length;
+                if (size > maxBytes) { const e = new Error("La copia supera el límite de 150 MB"); e.status = 413; fail(e); req.destroy(); }
+              });
+              req.on("aborted", () => fail(new Error("Carga interrumpida")));
+              out.on("error", fail);
+              out.on("finish", () => { if (!settled) { settled = true; resolve(size); } });
+              req.pipe(out);
+            });
+            const fd = fs.openSync(sourcePath, "r");
+            const header = Buffer.alloc(16);
+            fs.readSync(fd, header, 0, 16, 0);
+            fs.closeSync(fd);
+            if (header.toString("binary") !== "SQLite format 3\u0000") throw badReq("El archivo no es una base SQLite válida");
+            const sourceDb = new DatabaseSync(sourcePath, { readOnly: true });
+            try {
+              const integrity = sourceDb.prepare("PRAGMA integrity_check").get()?.integrity_check;
+              if (integrity !== "ok") throw badReq("La copia no superó la verificación de integridad SQLite");
+            } finally { sourceDb.close(); }
+            fs.copyFileSync(sourcePath, trialPath, fs.constants.COPYFILE_EXCL);
+            trialDb = new DatabaseSync(trialPath);
+            trialDb.exec("PRAGMA journal_mode=DELETE");
+            const report = rehearseMgrMigration(trialDb);
+            trialDb.close(); trialDb = null;
+            return json(res, 200, { ok: true, migrationAuthorized: false, activeDatabaseChanged: false, sourceBackupChanged: false, report });
+          } catch (e) {
+            console.error("MGR migration rehearsal:", e.message);
+            return json(res, e.status || 400, { error: e.status ? e.message : "El ensayo se abortó; la copia original y la base activa permanecen intactas" });
+          } finally {
+            try { trialDb?.close(); } catch {}
+            try { fs.unlinkSync(sourcePath); } catch {}
+            try { fs.unlinkSync(trialPath); } catch {}
+          }
+        }
+        // Vista previa de retención R2: consulta metadatos y nunca borra objetos.
+        if (req.method === "GET" && url.pathname === "/admin/db/backups/retention-preview") {
+          if (!r2Configuration().configured) return json(res, 503, { error: "Cloudflare R2 no está configurado" });
+          try {
+            const plan = await planRemoteIncrementalBackupRetention(process.env, { retentionDays: 30, maxBackups: 120 });
+            return json(res, 200, { ok: true, plan });
+          } catch (e) {
+            console.error("Vista previa de retención R2:", e.message);
+            return json(res, 502, { error: "No se pudo calcular la retención remota; no se modificó ningún objeto" });
+          }
+        }
+        if (req.method === "GET" && url.pathname === "/admin/db/backups/r2-health") {
+          return json(res, 200, { configured: r2Configuration().configured, recovery: getR2RecoveryStatus(), sync: getR2SyncStatus(), history: getR2HealthHistory() });
+        }
+        // Prueba real y automatizada de recuperación R2 en un directorio temporal aislado.
+        if (req.method === "POST" && url.pathname === "/admin/db/backups/r2-recovery-test") {
+          if (backupOperationRunning) return json(res, 409, { error: "Ya hay otra operación de backup en curso" });
+          if (!r2Configuration().configured) return json(res, 503, { error: "Cloudflare R2 no está configurado" });
+          backupOperationRunning = true;
+          try {
+            const result = await runR2RecoveryCheck(process.env);
+            if (!result.ok) {
+              console.error("Alerta de recuperación R2:", JSON.stringify({ status: result.status, error: result.error, at: result.completedAt }));
+              return json(res, 502, { error: result.error || "Falló la recuperación temporal desde R2", recovery: result });
+            }
+            console.log("Recuperación R2 verificada:", JSON.stringify({ sourceId: result.sourceId, bytes: result.bytes, chunks: result.chunks, tables: result.tables, pages: result.pages }));
+            return json(res, 200, result);
+          } finally { backupOperationRunning = false; }
+        }
+        // Backups automáticos e incrementales por bloques SHA-256 deduplicados.
+        if (req.method === "GET" && url.pathname === "/admin/db/backups") {
+          let remoteCatalog = { available: false };
+          if (r2Configuration().configured) {
+            try { remoteCatalog = { available: true, ...(await cacheRemoteIncrementalBackupManifests(backupStorePath)) }; }
+            catch (e) { console.error("No se pudo consultar el catálogo R2:", e.message); remoteCatalog = { available: false, error: "No se pudo consultar el catálogo externo" }; }
+          }
+          return json(res, 200, { ok: true, strategy: "incremental-deduplicated", retentionDays: 30,
+            intervalHours: 6, external: { ...r2Configuration(), catalog: remoteCatalog },
+            backups: listIncrementalBackups(backupStorePath) });
+        }
+        if (req.method === "POST" && url.pathname === "/admin/db/backups/create") {
+          if (backupOperationRunning) return json(res, 409, { error: "Ya hay una operación de backup en curso" });
+          backupOperationRunning = true;
+          try {
+            const result = createIncrementalBackup(db, CFG.dbPath, backupStorePath, { retentionDays: 30, maxBackups: 120 });
+            let external = { configured: false, synced: false };
+            if (r2Configuration().configured) {
+              try {
+                const synced = await syncAllIncrementalBackupsToR2(backupStorePath);
+                const retention = await applyRemoteIncrementalBackupRetention(process.env, { retentionDays: 30, maxBackups: 120 });
+                recordR2SyncStatus({ status: "success", ok: true, ...synced, retention });
+                external = { configured: true, synced: true, ...synced };
+              } catch (e) {
+                recordR2SyncStatus({ status: "failed", ok: false, error: String(e.message || "Error R2").slice(0, 240) });
+                console.error("ALERTA: sincronización manual R2 falló:", e.message);
+                external = { configured: true, synced: false, error: "No se pudo confirmar la copia externa; la copia local se conserva." };
+              }
+            }
+            return json(res, 200, { ok: true, backup: result, external });
+          } catch (e) {
+            console.error("Backup incremental:", e.message);
+            return json(res, 500, { error: "No se pudo completar y guardar el backup incremental" });
+          } finally { backupOperationRunning = false; }
+        }
+        if (req.method === "POST" && url.pathname === "/admin/db/backups/verify") {
+          const body = await readBody(req);
+          try {
+            if (r2Configuration().configured) {
+              try { await hydrateIncrementalBackupFromR2(backupStorePath, body.id); } catch {}
+            }
+            return json(res, 200, verifyIncrementalBackup(backupStorePath, body.id));
+          } catch (e) { return json(res, 400, { error: "La copia no superó la verificación: " + e.message }); }
+        }
+        if (req.method === "GET" && url.pathname === "/admin/db/backups/download") {
+          const id = url.searchParams.get("id");
+          const temp = path.join(backupStorePath, ".download-" + crypto.randomUUID() + ".sqlite");
+          const cleanup = () => { try { fs.unlinkSync(temp); } catch {} };
+          try {
+            if (r2Configuration().configured) { try { await hydrateIncrementalBackupFromR2(backupStorePath, id); } catch {} }
+            const manifest = materializeIncrementalBackup(backupStorePath, id, temp);
+            const stat = fs.statSync(temp), stream = fs.createReadStream(temp);
+            res.on("finish", cleanup); res.on("close", cleanup);
+            res.writeHead(200, { "content-type": "application/vnd.sqlite3", "content-length": stat.size,
+              "content-disposition": "attachment; filename=mini-granja-" + manifest.id + ".sqlite",
+              "cache-control": "no-store", "x-content-type-options": "nosniff" });
+            stream.on("error", e => { cleanup(); if (!res.headersSent) json(res, 500, { error: "No se pudo descargar el backup" }); else res.destroy(e); });
+            stream.pipe(res); return;
+          } catch (e) { cleanup(); return json(res, 404, { error: "No se pudo reconstruir el backup solicitado" }); }
+        }
+        if (req.method === "POST" && url.pathname === "/admin/db/backups/restore") {
+          if (backupOperationRunning) return json(res, 409, { error: "Hay otra operación de backup en curso" });
+          const body = await readBody(req);
+          const dir = path.dirname(CFG.dbPath), pending = path.join(dir, "restore.pending");
+          const temp = path.join(dir, ".restore-backup-" + crypto.randomUUID() + ".sqlite");
+          if (fs.existsSync(pending)) return json(res, 409, { error: "Ya existe una restauración pendiente" });
+          backupOperationRunning = true;
+          try {
+            if (r2Configuration().configured) { try { await hydrateIncrementalBackupFromR2(backupStorePath, body.id); } catch {} }
+            materializeIncrementalBackup(backupStorePath, body.id, temp);
+            const check = new DatabaseSync(temp, { readOnly: true });
+            try { validatePendingMgrRestore(check); } finally { check.close(); }
+            fs.renameSync(temp, pending);
+            return json(res, 200, { ok: true, pending: true, message: "Backup reconstruido y validado; queda pendiente de restauración tras reiniciar el servicio." });
+          } catch (e) {
+            try { fs.unlinkSync(temp); } catch {}
+            return json(res, 400, { error: "Restauración no preparada: el backup no pasó las validaciones contables y SQLite." });
+          } finally { backupOperationRunning = false; }
+        }
+        // Recibe una copia SQLite en el volumen persistente. No toca la base activa.
+        if (req.method === "PUT" && url.pathname === "/admin/db/restore") {
+          const dir = path.dirname(CFG.dbPath);
+          const pendingPath = path.join(dir, "restore.pending");
+          const tempPath = path.join(dir, ".restore-upload-" + crypto.randomUUID() + ".sqlite");
+          if (!fs.existsSync(dir)) return json(res, 503, { error: "El volumen persistente todavía no está montado" });
+          if (fs.existsSync(pendingPath)) return json(res, 409, { error: "Ya hay una restauración pendiente" });
+          const maxBytes = 150 * 1024 * 1024;
+          const declared = Number(req.headers["content-length"] || 0);
+          if (declared > maxBytes) return json(res, 413, { error: "La copia supera el límite de 150 MB" });
+          try {
+            await new Promise((resolve, reject) => {
+              let size = 0, settled = false;
+              const out = fs.createWriteStream(tempPath, { flags: "wx" });
+              const fail = (err) => { if (settled) return; settled = true; out.destroy(); reject(err); };
+              req.on("data", (chunk) => { size += chunk.length; if (size > maxBytes) { const e = new Error("La copia supera el límite de 150 MB"); e.status = 413; fail(e); req.destroy(); } });
+              req.on("aborted", () => fail(new Error("Carga interrumpida")));
+              out.on("error", fail);
+              out.on("finish", () => { if (!settled) { settled = true; resolve(size); } });
+              req.pipe(out);
+            });
+            const fd = fs.openSync(tempPath, "r");
+            const header = Buffer.alloc(16);
+            fs.readSync(fd, header, 0, 16, 0);
+            fs.closeSync(fd);
+            if (header.toString("binary") !== "SQLite format 3\u0000") throw badReq("El archivo no es una base SQLite válida");
+            const check = new DatabaseSync(tempPath);
+            try {
+              const result = check.prepare("PRAGMA integrity_check").get();
+              if (!result || result.integrity_check !== "ok") throw badReq("La copia no superó la verificación de integridad SQLite");
+            } finally { check.close(); }
+            fs.renameSync(tempPath, pendingPath);
+            return json(res, 200, { ok: true, bytes: fs.statSync(pendingPath).size, pending: true, message: "Copia validada y guardada. Reiniciá el servicio para aplicarla." });
+          } catch (e) {
+            try { fs.unlinkSync(tempPath); } catch {}
+            console.error("Restore upload:", e.message);
+            return json(res, e.status || 400, { error: e.status ? e.message : "No se pudo validar o guardar la copia SQLite" });
+          }
+        }
+        if (req.method === "GET" && url.pathname === "/admin/db/restore/pending-status") {
+          const pendingPath = path.join(path.dirname(CFG.dbPath), "restore.pending");
+          if (!fs.existsSync(pendingPath)) return json(res, 200, { exists: false });
+          let pendingDb;
+          try {
+            pendingDb = new DatabaseSync(pendingPath, { readOnly: true });
+            const integrity = pendingDb.prepare("PRAGMA integrity_check").get()?.integrity_check;
+            const version = Number(pendingDb.prepare("PRAGMA user_version").get()?.user_version);
+            const tables = pendingDb.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(row => row.name);
+            return json(res, 200, { exists: true, bytes: fs.statSync(pendingPath).size, integrity, userVersion: version, tables });
+          } catch (error) {
+            return json(res, 400, { exists: true, error: String(error.message || "No se pudo inspeccionar restore.pending").slice(0, 200) });
+          } finally { try { pendingDb?.close(); } catch {} }
+        }
+        if (req.method === "POST" && url.pathname === "/admin/db/restore/migration-rehearsal") {
+          if (backupOperationRunning) return json(res, 409, { error: "Hay otra operación de backup en curso" });
+          backupOperationRunning = true;
+          try {
+            const pendingPath = path.join(path.dirname(CFG.dbPath), "restore.pending");
+            const result = migratePendingRestoreFile(pendingPath, { apply: false });
+            return json(res, 200, result);
+          } catch (error) {
+            console.error("Ensayo de migración restore.pending:", error.message);
+            return json(res, 400, { error: String(error.message || "El ensayo de migración falló").slice(0, 240), pendingChanged: false, activeDatabaseChanged: false });
+          } finally { backupOperationRunning = false; }
+        }
+        if (req.method === "POST" && url.pathname === "/admin/db/restore/migrate-pending") {
+          if (backupOperationRunning) return json(res, 409, { error: "Hay otra operación de backup en curso" });
+          const body = await readBody(req);
+          if (body.confirm !== true) return json(res, 400, { error: "Falta la confirmación explícita de migración de restore.pending" });
+          backupOperationRunning = true;
+          try {
+            const pendingPath = path.join(path.dirname(CFG.dbPath), "restore.pending");
+            const result = migratePendingRestoreFile(pendingPath, { apply: true });
+            console.log("restore.pending migrada y validada en copia aislada:", JSON.stringify({
+              applied: result.applied, alreadyMigrated: result.alreadyMigrated,
+              archivedOriginal: result.archivedOriginal || null, activeDatabaseChanged: false
+            }));
+            return json(res, 200, result);
+          } catch (error) {
+            console.error("Migración restore.pending abortada:", error.message);
+            return json(res, 400, { error: String(error.message || "No se pudo migrar restore.pending"), pendingChanged: false, activeDatabaseChanged: false });
+          } finally { backupOperationRunning = false; }
+        }
+        // Compara la copia pendiente con la base activa sin modificar ninguna de las dos.
+        if (req.method === "GET" && url.pathname === "/admin/db/compare") {
+          const pendingPath = path.join(path.dirname(CFG.dbPath), "restore.pending");
+          if (!fs.existsSync(pendingPath)) return json(res, 404, { error: "No hay una copia pendiente para comparar" });
+          let pendingDb;
+          try {
+            pendingDb = new DatabaseSync(pendingPath);
+            const inspect = (source) => {
+              const integrity = source.prepare("PRAGMA integrity_check").get()?.integrity_check || "sin resultado";
+              if (integrity !== "ok") throw new Error("Una de las bases no supera integrity_check");
+              const names = source.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(x => x.name);
+              const has = (name) => names.includes(name);
+              const count = (name) => has(name) ? Number(source.prepare('SELECT COUNT(*) AS n FROM "' + name.replace(/"/g, '""') + '"').get().n) : null;
+              const grouped = (sql) => { try { return source.prepare(sql).all(); } catch { return []; } };
+              // Los agregados nano se calculan con BigInt en JavaScript: SUM(INTEGER)
+              // puede desbordar int64 aunque cada fila individual sea válida.
+              const sumNano = (table, column, groupColumn = null) => {
+                const select = groupColumn ? `"${groupColumn}", "${column}"` : `"${column}"`;
+                const order = groupColumn ? `"${groupColumn}", rowid` : "rowid";
+                const stmt = source.prepare(`SELECT ${select} FROM "${table}" ORDER BY ${order}`);
+                stmt.setReadBigInts(true);
+                const rows = stmt.all();
+                if (!groupColumn) return rows.reduce((total, row) => total + row[column], 0n).toString();
+                const totals = new Map();
+                for (const row of rows) {
+                  const key = String(row[groupColumn]);
+                  const entry = totals.get(key) || { count: 0, amount: 0n };
+                  entry.count++;
+                  entry.amount += row[column];
+                  totals.set(key, entry);
+                }
+                return [...totals.entries()].sort(([a], [b]) => a.localeCompare(b))
+                  .map(([status, entry]) => ({ status, count: entry.count, amountNano: entry.amount.toString() }));
+              };
+              const tables = Object.fromEntries(names.map(name => [name, count(name)]));
+              const mgrWallets = has("mgr_wallets") ? {
+                total: count("mgr_wallets"),
+                byStatus: grouped("SELECT status, COUNT(*) AS count FROM mgr_wallets GROUP BY status ORDER BY status"),
+                verified: Number(source.prepare("SELECT COUNT(*) AS n FROM mgr_wallets WHERE proof_verified=1").get().n),
+                networks: grouped("SELECT network, COUNT(*) AS count FROM mgr_wallets GROUP BY network ORDER BY network")
+              } : null;
+              const nanoSchema = Number(source.prepare("PRAGMA user_version").get().user_version) === 1;
+              const ledger = has("mgr_ledger") ? source.prepare("SELECT COUNT(*) AS rows, COALESCE(SUM(mgr_delta),0) AS mgrDelta, COALESCE(SUM(seeds_delta),0) AS seedsDelta FROM mgr_ledger").get() : null;
+              const ledgerNano = nanoSchema && has("mgr_ledger")
+                ? { rows: count("mgr_ledger"), mgrDeltaNano: sumNano("mgr_ledger", "mgr_delta_nano") }
+                : null;
+              const meta = has("mgr_meta") ? grouped("SELECT key,value FROM mgr_meta ORDER BY key") : [];
+              const metaNano = nanoSchema && has("mgr_meta_nano") ? grouped("SELECT key,value FROM mgr_meta_nano ORDER BY key") : [];
+              const withdrawals = nanoSchema && has("mgr_withdrawals")
+                ? sumNano("mgr_withdrawals", "amount_nano", "status")
+                : has("mgr_withdrawals") ? grouped("SELECT status, COUNT(*) AS count, COALESCE(SUM(amount),0) AS amount FROM mgr_withdrawals GROUP BY status ORDER BY status") : [];
+              return {
+                integrity, tables,
+                key: {
+                  players: count("players"),
+                  mgrWallets, mgrLedger: ledger, mgrLedgerNano: ledgerNano, mgrMeta: meta, mgrMetaNano: metaNano, mgrWithdrawals: withdrawals,
+                  payments: count("payments"), paymentRefunds: count("payment_refunds"),
+                  paymentCompensations: count("payment_compensations")
+                }
+              };
+            };
+            const current = inspect(db);
+            const pending = inspect(pendingDb);
+            const names = [...new Set([...Object.keys(current.tables), ...Object.keys(pending.tables)])].sort();
+            const tables = names.map(name => ({
+              name, current: current.tables[name] ?? 0, pending: pending.tables[name] ?? 0,
+              difference: (pending.tables[name] ?? 0) - (current.tables[name] ?? 0)
+            }));
+            return json(res, 200, {
+              ok: true, pendingBytes: fs.statSync(pendingPath).size,
+              current, pending, tables
+            });
+          } catch (e) {
+            console.error("DB compare:", e.message);
+            return json(res, 500, { error: e.message || "No se pudieron comparar las bases" });
+          } finally {
+            try { pendingDb?.close(); } catch {}
+          }
+        }
+        // Snapshot consistente de SQLite (incluye WAL confirmado) antes de migrar a almacenamiento persistente.
+        if (req.method === "GET" && url.pathname === "/admin/db/backup") {
+          const backupPath = path.join(path.dirname(CFG.dbPath), ".mgr-backup-" + crypto.randomUUID() + ".sqlite");
+          try {
+            const quoted = backupPath.split("'").join("''");
+            db.exec("VACUUM INTO '" + quoted + "'");
+            const stat = fs.statSync(backupPath);
+            const stream = fs.createReadStream(backupPath);
+            let cleaned = false;
+            const cleanup = () => { if (cleaned) return; cleaned = true; try { fs.unlinkSync(backupPath); } catch {} };
+            res.on("finish", cleanup);
+            res.on("close", cleanup);
+            res.writeHead(200, {
+              "content-type": "application/vnd.sqlite3",
+              "content-length": stat.size,
+              "content-disposition": "attachment; filename=mini-granja-testnet-backup.sqlite",
+              "cache-control": "no-store",
+              "x-content-type-options": "nosniff",
+            });
+            stream.on("error", (e) => { cleanup(); if (!res.headersSent) json(res, 500, { error: "No se pudo leer la copia de seguridad" }); else res.destroy(e); });
+            stream.pipe(res);
+            return;
+          } catch (e) {
+            try { fs.unlinkSync(backupPath); } catch {}
+            console.error("Backup SQLite:", e.message);
+            return json(res, 500, { error: "No se pudo generar una copia consistente de la base de datos" });
+          }
+        }
+        if (req.method === "GET" && url.pathname === "/admin/mgr/deploy-request") {
+          try {
+            const templatePath = path.join(__dirname, "config", "mgr-testnet-deploy-template.json");
+            const template = JSON.parse(fs.readFileSync(templatePath, "utf8"));
+            if (template.network !== "testnet" || template.treasury !== "0QCSPbzYDiZd-eRY9PHBbJJBNpbLZi8ehpWkyIHCn9moe0wJ" ||
+                template.transaction?.amountNano !== "50000000" || !template.transaction?.stateInit || !template.transaction?.payload ||
+                template.transaction?.to !== template.masterAddress) {
+              throw new Error("La plantilla de despliegue no supera las comprobaciones de seguridad");
+            }
+            const validUntil = Math.floor(Date.now() / 1000) + 300;
+            res.setHeader("cache-control", "no-store");
+            return json(res, 200, {
+              network: "-3",
+              treasury: template.treasury,
+              masterAddress: template.masterAddress,
+              totalSupply: "1000000000",
+              decimals: 9,
+              mintable: false,
+              metadataUri: template.metadataUri,
+              transaction: {
+                validUntil,
+                network: "-3",
+                // TON Connect SDK expects `from` as a raw workchain:hex address.
+                from: "0:923dbcd80e265df9e458f4f1c16c92413696cb662f1e8695a4c881c29fd9a87b",
+                messages: [{
+                  address: template.transaction.to,
+                  amount: template.transaction.amountNano,
+                  stateInit: template.transaction.stateInit,
+                  payload: template.transaction.payload
+                }]
+              }
+            }, { "cache-control": "no-store" });
+          } catch (e) {
+            console.error("MGR deploy request:", e.message);
+            return json(res, 503, { error: "La solicitud de despliegue Testnet no está disponible o no superó la validación" });
+          }
+        }
         if (req.method === "GET" && url.pathname === "/admin/stats") return json(res, 200, game.adminStats());
         if (req.method === "GET" && url.pathname === "/admin/jugadores") return json(res, 200, game.adminJugadores(url.searchParams.get("q") || ""));
         if (req.method === "GET" && url.pathname === "/admin/compensaciones") return json(res, 200, game.adminCompensaciones());
@@ -2485,21 +3419,58 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (req.method === "POST" && url.pathname === "/admin/codigo/auto") { const b = await readBody(req); return json(res, 200, { ok: true, auto: game.adminCodigoAuto(!!b.on) }); }
         if (req.method === "POST" && url.pathname === "/admin/codigo/accion") { const b = await readBody(req); game.adminCodigoAccion(String(b.code), String(b.accion)); return json(res, 200, { ok: true }); }
         if (req.method === "POST" && url.pathname === "/admin/dar") { const b = await readBody(req); game.adminDar(Number(b.id), b); return json(res, 200, { ok: true }); }
+        if (req.method === "POST" && url.pathname === "/admin/cosmeticos") { const b = await readBody(req); game.adminCosmeticos(Number(b.id), b); return json(res, 200, { ok: true }); }
         if (req.method === "POST" && url.pathname === "/admin/granjero") { const b = await readBody(req); game.adminGranjero(Number(b.id), { dias: Number(b.dias), quitar: !!b.quitar }); return json(res, 200, { ok: true }); }
         if (req.method === "POST" && url.pathname === "/admin/suspender") { const b = await readBody(req); game.adminSuspender(Number(b.id), !!b.suspender); return json(res, 200, { ok: true }); }
         // Consultar wallets y retiros pendientes
         if (req.method === "GET" && url.pathname === "/admin/mgr/pendientes") {
           const wallets = db.prepare("SELECT player_id,address,network,proof_verified,updated FROM mgr_wallets WHERE status='pending' ORDER BY updated").all();
-          const withdrawals = db.prepare("SELECT id,player_id,amount,wallet_address,created FROM mgr_withdrawals WHERE status='pending' ORDER BY created").all();
-          return json(res, 200, { wallets, withdrawals });
+          const walletsAprobadas = db.prepare("SELECT player_id,address,network,proof_verified,updated FROM mgr_wallets WHERE status='approved' ORDER BY updated DESC").all();
+          const nanoSchema = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
+          const withdrawals = nanoSchema
+            ? db.prepare("SELECT id,player_id,CAST(amount_nano AS TEXT) AS amount_nano,wallet_address,created FROM mgr_withdrawals WHERE status='pending' ORDER BY created").all().map((w) => ({...w, amount: formatMgrUnits(BigInt(w.amount_nano))}))
+            : db.prepare("SELECT id,player_id,amount,wallet_address,created FROM mgr_withdrawals WHERE status='pending' ORDER BY created").all();
+          const history = nanoSchema
+            ? db.prepare("SELECT id,player_id,CAST(amount_nano AS TEXT) AS amount_nano,wallet_address,status,tx_hash,created,updated FROM mgr_withdrawals WHERE status IN ('paid','rejected') ORDER BY updated DESC LIMIT 100").all().map((w) => ({...w, amount: formatMgrUnits(BigInt(w.amount_nano))}))
+            : db.prepare("SELECT id,player_id,amount,wallet_address,status,tx_hash,created,updated FROM mgr_withdrawals WHERE status IN ('paid','rejected') ORDER BY updated DESC LIMIT 100").all();
+          return json(res, 200, { wallets, walletsAprobadas, withdrawals, history });
         }
         // Aprobar / rechazar solo wallets verificadas criptográficamente
         if (req.method === "POST" && url.pathname.startsWith("/admin/mgr-wallet/")) {
           const playerId = Number(url.pathname.slice("/admin/mgr-wallet/".length));
           const status = req.headers["x-mgr-wallet-status"];
           if (!Number.isSafeInteger(playerId) || playerId <= 0 || !["approved", "rejected"].includes(status)) return json(res, 400, { error: "Datos inválidos" });
-          const changed = db.prepare("UPDATE mgr_wallets SET status=?,updated=? WHERE player_id=? AND proof_verified=1").run(status, Date.now(), playerId).changes;
-          return json(res, changed ? 200 : 403, changed ? { ok: true, playerId, status } : { error: "Wallet no encontrada o sin TON Proof válido" });
+          const wallet = db.prepare("SELECT address,status FROM mgr_wallets WHERE player_id=? AND proof_verified=1 AND network='testnet'").get(playerId);
+          if (!wallet || wallet.status !== "pending") return json(res, 409, { error: "Wallet no encontrada, sin TON Proof válido o ya revisada" });
+          const updated = Date.now();
+          db.exec("BEGIN IMMEDIATE");
+          try {
+            const changed = db.prepare("UPDATE mgr_wallets SET status=?,updated=? WHERE player_id=? AND status='pending' AND proof_verified=1 AND network='testnet'").run(status, updated, playerId).changes;
+            if (changed !== 1) { db.exec("ROLLBACK"); return json(res, 409, { error: "La wallet ya fue revisada; actualizá la consola" }); }
+            db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)")
+              .run(updated, status === "approved" ? "MGR wallet aprobada" : "MGR wallet rechazada", playerId,
+                `TON Testnet · ${wallet.address} · TON Proof válida · acción realizada por administrador autenticado`);
+            db.exec("COMMIT");
+          } catch (e) { db.exec("ROLLBACK"); throw e; }
+          return json(res, 200, { ok: true, playerId, status, updated });
+        }
+        // Verificación de solo lectura: contrasta el hash, el importe y la wallet en TON Testnet.
+        if (req.method === "POST" && url.pathname === "/admin/mgr/verify") {
+          const body = await readBody(req);
+          const rid = String(body.id || "");
+          const nanoSchema = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
+          const row = nanoSchema
+            ? db.prepare("SELECT id,CAST(amount_nano AS TEXT) AS amount_nano,wallet_address,status FROM mgr_withdrawals WHERE id=? AND status='pending'").get(rid)
+            : db.prepare("SELECT id,amount,wallet_address,status FROM mgr_withdrawals WHERE id=? AND status='pending'").get(rid);
+          if (!row) return json(res, 404, { error: "Solicitud pendiente no encontrada" });
+          const verifyAmount = nanoSchema ? formatMgrUnits(BigInt(row.amount_nano)) : row.amount;
+          try {
+            const verification = await verifyWithdrawal({ txHash: body.txHash, recipientOwner: row.wallet_address, amount: verifyAmount });
+            return json(res, 200, verification);
+          } catch (error) {
+            console.warn("[MGR Testnet] Error verificando retiro:", error?.message || error);
+            return json(res, 503, { ok: false, status: "verification_unavailable", error: "No se pudo consultar TON Testnet. El retiro sigue pendiente." });
+          }
         }
         // Cierre atómico e idempotente de retiros: evita doble confirmación o reembolso concurrente.
         if (req.method === "POST" && url.pathname.startsWith("/admin/mgr/")) {
@@ -2509,27 +3480,92 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           if (body.status === "paid" && (typeof body.txHash !== "string" || body.txHash.length < 20 || body.txHash.length > 200)) {
             return json(res, 400, { error: "Hash de transacción inválido" });
           }
+          const normalizedTxHash = body.status === "paid" ? normalizeMGRTransactionHash(body.txHash) : "";
+          if (body.status === "paid" && !normalizedTxHash) return json(res, 400, { error: "Hash de transacción inválido" });
+          // Un hash de pago es globalmente de un solo uso, incluso si coincide wallet e importe.
+          if (body.status === "paid") {
+            const reused = db.prepare("SELECT id,tx_hash FROM mgr_withdrawals WHERE status='paid' AND tx_hash IS NOT NULL").all()
+              .some((item) => normalizeMGRTransactionHash(item.tx_hash) === normalizedTxHash);
+            if (reused) return json(res, 409, { error: "Este hash ya fue utilizado para otro retiro." });
+          }
+          // Un retiro solo puede marcarse pagado si la transferencia exacta fue observada en TON Testnet.
+          if (body.status === "paid") {
+            const nanoSchema = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
+            const pending = nanoSchema
+              ? db.prepare("SELECT CAST(amount_nano AS TEXT) AS amount_nano,wallet_address FROM mgr_withdrawals WHERE id=? AND status='pending'").get(rid)
+              : db.prepare("SELECT amount,wallet_address FROM mgr_withdrawals WHERE id=? AND status='pending'").get(rid);
+            if (!pending) return json(res, 404, { error: "Solicitud pendiente no encontrada" });
+            const verifyAmount = nanoSchema ? formatMgrUnits(BigInt(pending.amount_nano)) : pending.amount;
+            try {
+              const verification = await verifyWithdrawal({
+                txHash: body.txHash, recipientOwner: pending.wallet_address, amount: verifyAmount
+              });
+              if (!verification.ok) return json(res, 409, {
+                error: "La transferencia no pudo verificarse en TON Testnet. El retiro sigue pendiente.",
+                verification
+              });
+            } catch (error) {
+              console.warn("[MGR Testnet] No se pudo verificar antes del cierre:", error?.message || error);
+              return json(res, 503, { error: "No se pudo consultar TON Testnet. El retiro sigue pendiente." });
+            }
+          }
           db.exec("BEGIN IMMEDIATE");
           try {
+            const nanoSchema = Number(db.prepare("PRAGMA user_version").get().user_version) === 1;
             const row = db.prepare("SELECT * FROM mgr_withdrawals WHERE id=? AND status='pending'").get(rid);
             if (!row) {
               db.exec("ROLLBACK");
               return json(res, 404, { error: "Solicitud pendiente no encontrada" });
             }
+            const withdrawalAmount = nanoSchema
+              ? getWithdrawalMgrNano(db, rid)
+              : parseMgrUnits(String(row.amount)); 
+            const withdrawalAmountText = formatMgrUnits(withdrawalAmount);
+            const originalRequest = nanoSchema
+              ? db.prepare("SELECT COUNT(*) AS count,MIN(CAST(mgr_delta_nano AS TEXT)) AS delta FROM mgr_ledger WHERE reference=? AND kind='withdrawal_request'").get(rid)
+              : db.prepare("SELECT COUNT(*) AS count FROM mgr_ledger WHERE reference=? AND kind='withdrawal_request'").get(rid);
+            if (originalRequest.count !== 1 || (nanoSchema && originalRequest.delta !== (-withdrawalAmount).toString())) {
+              db.exec("ROLLBACK");
+              return json(res, 409, { error: "El asiento contable original del retiro no existe, no es único o no coincide; no se cerró la solicitud." });
+            }
+            if (body.status === "paid") {
+              const duplicate = db.prepare("SELECT id,tx_hash FROM mgr_withdrawals WHERE status='paid' AND tx_hash IS NOT NULL").all()
+                .some((item) => normalizeMGRTransactionHash(item.tx_hash) === normalizedTxHash);
+              if (duplicate) {
+                db.exec("ROLLBACK");
+                return json(res, 409, { error: "Este hash ya fue utilizado para otro retiro." });
+              }
+            }
             const updated = Date.now();
             const changed = body.status === "paid"
-              ? db.prepare("UPDATE mgr_withdrawals SET status='paid',tx_hash=?,updated=? WHERE id=? AND status='pending'").run(body.txHash, updated, rid).changes
+              ? db.prepare("UPDATE mgr_withdrawals SET status='paid',tx_hash=?,updated=? WHERE id=? AND status='pending'").run(normalizedTxHash, updated, rid).changes
               : db.prepare("UPDATE mgr_withdrawals SET status='rejected',updated=? WHERE id=? AND status='pending'").run(updated, rid).changes;
             if (changed !== 1) {
               db.exec("ROLLBACK");
               return json(res, 404, { error: "Solicitud pendiente no encontrada" });
             }
             if (body.status === "paid") {
-              db.prepare("UPDATE mgr_ledger SET kind='withdrawal_paid',tx_hash=? WHERE reference=?").run(body.txHash, rid);
+              const ledgerChanged = db.prepare("UPDATE mgr_ledger SET kind='withdrawal_paid',tx_hash=? WHERE reference=? AND kind='withdrawal_request'").run(normalizedTxHash, rid).changes;
+              if (ledgerChanged !== 1) {
+                db.exec("ROLLBACK");
+                return json(res, 409, { error: "El asiento contable del retiro no existe o no es único; no se cerró la solicitud." });
+              }
             } else {
-              db.prepare("UPDATE players SET mgr_balance=mgr_balance+? WHERE id=?").run(row.amount, row.player_id);
-              db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_refund',?,?,?)").run(row.player_id, row.amount, `refund_${rid}`, updated);
+              if (nanoSchema) {
+                adjustPlayerMgrNano(db, row.player_id, withdrawalAmount);
+                appendMgrLedgerNano(db, { playerId: row.player_id, kind: "withdrawal_refund", delta: withdrawalAmount, reference: `refund_${rid}`, created: updated });
+              } else {
+                const refunded = db.prepare("UPDATE players SET mgr_balance=mgr_balance+? WHERE id=?").run(row.amount, row.player_id).changes;
+                if (refunded !== 1) {
+                  db.exec("ROLLBACK");
+                  return json(res, 409, { error: "No se pudo localizar la cuenta para devolver el saldo; el retiro sigue pendiente." });
+                }
+                db.prepare("INSERT INTO mgr_ledger(player_id,kind,mgr_delta,reference,created) VALUES(?,'withdrawal_refund',?,?,?)").run(row.player_id, row.amount, `refund_${rid}`, updated);
+              }
             }
+            db.prepare("INSERT INTO admin_log(ts,action,player_id,detail) VALUES(?,?,?,?)")
+              .run(updated, body.status === "paid" ? "MGR retiro pagado" : "MGR retiro rechazado y reembolsado",
+                row.player_id, `${rid} · ${withdrawalAmountText} MGR · wallet ${row.wallet_address}${body.txHash ? " · tx " + normalizedTxHash : ""} · acción realizada por administrador autenticado`);
             db.exec("COMMIT");
           } catch (e) { db.exec("ROLLBACK"); throw e; }
           return json(res, 200, { ok: true, id: rid, status: body.status });
@@ -2541,7 +3577,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
       let f = url.pathname === "/" ? "/index.html" : url.pathname === "/admin" ? "/admin.html" : url.pathname;
       const full = path.join(__dirname, "public", path.normalize(f).replace(/^(\.\.[/\\])+/, ""));
       if (!full.startsWith(path.join(__dirname, "public")) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) { res.writeHead(404); return res.end("No encontrado"); }
-      res.writeHead(200, { "content-type": MIME[path.extname(full)] || "application/octet-stream" });
+      res.writeHead(200, { "content-type": MIME[path.extname(full)] || "application/octet-stream", "access-control-allow-origin": "*", "cross-origin-resource-policy": "cross-origin" });
       fs.createReadStream(full).pipe(res);
     } catch (e) {
       json(res, e.status || 500, { error: e.status ? e.message : "Error del servidor" });
@@ -2550,10 +3586,251 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
   });
 }
 
+// Valida una copia restaurable antes de permitir que sustituya la base activa.
+export function validatePendingMgrRestore(db) {
+  const integrity = db.prepare("PRAGMA integrity_check").get()?.integrity_check;
+  if (integrity !== "ok") throw new Error("La copia pendiente no superó integrity_check");
+  const version = Number(db.prepare("PRAGMA user_version").get()?.user_version);
+  if (version !== 1) throw new Error("Restauración bloqueada: se requiere una copia ya migrada al esquema nano-MGR versión 1; ejecutá primero el ensayo de migración");
+  const requiredColumns = {
+    players: ["id", "mgr_balance_nano"],
+    mgr_wallets: ["player_id", "address", "network", "status", "proof_verified", "updated"],
+    mgr_ledger: ["id", "player_id", "kind", "mgr_delta_nano", "reference", "tx_hash"],
+    mgr_withdrawals: ["id", "player_id", "status", "amount_nano", "tx_hash"],
+    mgr_daily_conversions: ["player_id", "day", "amount_nano"],
+    mgr_meta: ["key", "value"],
+    mgr_meta_nano: ["key", "value"],
+  };
+  for (const [table, columns] of Object.entries(requiredColumns)) {
+    const exists = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table);
+    if (!exists) throw new Error("Restauración bloqueada: falta la tabla " + table);
+    const actual = new Set(db.prepare('PRAGMA table_info("' + table + '")').all().map(row => row.name));
+    for (const column of columns) {
+      if (!actual.has(column)) throw new Error("Restauración bloqueada: falta la columna " + table + "." + column);
+    }
+  }
+  const report = auditMgrDatabase(db);
+  const reconciliation = report.reconciliation || {};
+  const invalidNanoRows = (report.precisionReview || []).reduce((total, item) => total + Number(item.invalidRows || 0), 0);
+  if (report.integrity !== "ok" ||
+      reconciliation.balanceMismatches !== 0 ||
+      reconciliation.dailyConversionMismatches !== 0 ||
+      reconciliation.allocationMatches !== true ||
+      Number(report.orphanLedgerRows || 0) !== 0 ||
+      (report.withdrawalMismatches || []).length !== 0 ||
+      invalidNanoRows !== 0) {
+    throw new Error("Restauración bloqueada: la auditoría MGR detectó diferencias contables; la copia pendiente se conserva para revisión");
+  }
+
+  return report;
+}
+
+// Migra exclusivamente restore.pending en una copia temporal. La base activa nunca se abre.
+// Si apply=true, conserva una copia byte a byte del original y reemplaza el pendiente atómicamente.
+export function migratePendingRestoreFile(pendingPath, { apply = false } = {}) {
+  if (!fs.existsSync(pendingPath)) throw new Error("No existe restore.pending");
+  const stat = fs.lstatSync(pendingPath);
+  if (!stat.isFile() || stat.isSymbolicLink()) throw new Error("restore.pending no es un archivo regular");
+  if (stat.size <= 0 || stat.size > 150 * 1024 * 1024) throw new Error("restore.pending tiene un tamaño inválido");
+  const dir = path.dirname(pendingPath);
+  const sourcePath = path.join(dir, ".restore-migration-source-" + crypto.randomUUID() + ".sqlite");
+  const trialPath = path.join(dir, ".restore-migration-trial-" + crypto.randomUUID() + ".sqlite");
+  const hashFile = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+  let trialDb;
+  try {
+    fs.copyFileSync(pendingPath, sourcePath, fs.constants.COPYFILE_EXCL);
+    const sourceHash = hashFile(sourcePath);
+    if (sourceHash !== hashFile(pendingPath)) throw new Error("restore.pending cambió durante la lectura");
+    const sourceDb = new DatabaseSync(sourcePath, { readOnly: true });
+    let sourceIntegrity, sourceVersion;
+    try {
+      sourceIntegrity = sourceDb.prepare("PRAGMA integrity_check").get()?.integrity_check;
+      sourceVersion = Number(sourceDb.prepare("PRAGMA user_version").get()?.user_version);
+    } finally { sourceDb.close(); }
+    if (sourceIntegrity !== "ok") throw new Error("restore.pending no supera integrity_check");
+    if (sourceVersion === 1) {
+      const current = new DatabaseSync(sourcePath, { readOnly: true });
+      let validation;
+      try { validation = validatePendingMgrRestore(current); } finally { current.close(); }
+      return { ok: true, alreadyMigrated: true, applied: false, userVersion: 1,
+        bytes: stat.size, sourceIntegrity, validation: summarizeRestoreValidation(validation) };
+    }
+    if (sourceVersion !== 0) throw new Error("restore.pending tiene una versión de esquema no compatible: " + sourceVersion);
+    fs.copyFileSync(sourcePath, trialPath, fs.constants.COPYFILE_EXCL);
+    trialDb = new DatabaseSync(trialPath);
+    trialDb.exec("PRAGMA journal_mode=DELETE");
+    const migration = rehearseMgrMigration(trialDb);
+    const validation = validatePendingMgrRestore(trialDb);
+    trialDb.close(); trialDb = null;
+    const verified = new DatabaseSync(trialPath, { readOnly: true });
+    try {
+      if (verified.prepare("PRAGMA integrity_check").get()?.integrity_check !== "ok") {
+        throw new Error("La copia migrada no supera integrity_check");
+      }
+      const finalValidation = validatePendingMgrRestore(verified);
+      if (Number(verified.prepare("PRAGMA user_version").get()?.user_version) !== 1) {
+        throw new Error("La copia migrada no quedó en nano-MGR v1");
+      }
+      Object.assign(validation, finalValidation);
+    } finally { verified.close(); }
+    let archived = null;
+    if (apply) {
+      if (hashFile(pendingPath) !== sourceHash) throw new Error("restore.pending cambió después del ensayo; no se reemplazó");
+      archived = pendingPath + ".pre-nano-v1-" + Date.now() + "-" + crypto.randomUUID().slice(0, 8);
+      fs.copyFileSync(pendingPath, archived, fs.constants.COPYFILE_EXCL);
+      if (hashFile(archived) !== sourceHash) {
+        try { fs.unlinkSync(archived); } catch {}
+        throw new Error("No se pudo verificar la copia original; no se reemplazó restore.pending");
+      }
+      fs.renameSync(trialPath, pendingPath);
+      try {
+        const installed = new DatabaseSync(pendingPath, { readOnly: true });
+        try { validatePendingMgrRestore(installed); } finally { installed.close(); }
+      } catch (error) {
+        const rollback = pendingPath + ".rollback-" + crypto.randomUUID();
+        fs.copyFileSync(archived, rollback, fs.constants.COPYFILE_EXCL);
+        fs.renameSync(rollback, pendingPath);
+        throw new Error("La verificación posterior falló; se restauró el original desde su archivo: " + error.message);
+      }
+    }
+    return { ok: true, alreadyMigrated: false, applied: !!apply, userVersion: 1,
+      bytes: stat.size, sourceIntegrity, migration: {
+        counts: migration.before.counts, withdrawalAudit: migration.before.withdrawalAudit,
+        precision: migration.precision, allocatedNano: migration.allocatedNano,
+        withdrawals: migration.withdrawals
+      }, validation: summarizeRestoreValidation(validation),
+      archivedOriginal: archived ? path.basename(archived) : null,
+      activeDatabaseChanged: false };
+  } finally {
+    try { trialDb?.close(); } catch {}
+    try { fs.unlinkSync(sourcePath); } catch {}
+    try { fs.unlinkSync(trialPath); } catch {}
+  }
+}
+
+function summarizeRestoreValidation(report) {
+  return {
+    integrity: report.integrity,
+    reconciliation: report.reconciliation,
+    orphanLedgerRows: Number(report.orphanLedgerRows || 0),
+    withdrawalMismatches: (report.withdrawalMismatches || []).length,
+    invalidNanoRows: (report.precisionReview || []).reduce((total, item) => total + Number(item.invalidRows || 0), 0)
+  };
+}
+
+// Archiva una base destino vacía sin dejar WAL/SHM huérfanos junto a la copia restaurada.
+export function archiveEmptyRestoreTarget(dbPath) {
+  const current = new DatabaseSync(dbPath);
+  try {
+    const integrity = current.prepare("PRAGMA integrity_check").get();
+    if (!integrity || integrity.integrity_check !== "ok") throw new Error("La base destino existente no supera integrity_check");
+    const checkpoint = current.prepare("PRAGMA wal_checkpoint(TRUNCATE)").get();
+    if (checkpoint && Number(checkpoint.busy || 0) !== 0) throw new Error("No se pudo completar el checkpoint WAL de la base destino");
+    const journalMode = current.prepare("PRAGMA journal_mode=DELETE").get()?.journal_mode;
+    if (String(journalMode).toLowerCase() !== "delete") throw new Error("No se pudo cerrar el modo WAL de la base destino");
+  } finally { current.close(); }
+  // Tras checkpoint y cierre, estos sidecars ya no contienen cambios pendientes.
+  // Se eliminan antes del rename; si el proceso cae aquí, la base original sigue en su ruta.
+  for (const suffix of ["-wal", "-shm", "-journal"]) {
+    const sidecar = dbPath + suffix;
+    if (fs.existsSync(sidecar)) fs.rmSync(sidecar);
+  }
+  const archived = dbPath + ".pre-restore-empty-" + Date.now();
+  fs.renameSync(dbPath, archived);
+  return archived;
+}
+
+// Elimina solo una restore.pending obsoleta después de crear y recuperar desde R2
+// una copia nueva de la base activa. Ante cualquier duda, conserva el archivo.
+export async function cleanupObsoletePendingRestore(db, dbPath, backupStorePath, env = process.env) {
+  const pendingPath = path.join(path.dirname(dbPath), "restore.pending");
+  if (!fs.existsSync(pendingPath)) return { status: "absent" };
+  const pendingStat = fs.lstatSync(pendingPath);
+  if (!pendingStat.isFile() || pendingStat.isSymbolicLink()) throw new Error("restore.pending no es un archivo regular; se conserva");
+  if (pendingStat.size <= 0 || pendingStat.size > 150 * 1024 * 1024) throw new Error("restore.pending tiene un tamaño inesperado; se conserva");
+  const pendingHash = crypto.createHash("sha256").update(fs.readFileSync(pendingPath)).digest("hex");
+  const integrity = db.prepare("PRAGMA integrity_check").get()?.integrity_check;
+  if (integrity !== "ok") throw new Error("La base activa no supera integrity_check; se conserva restore.pending");
+  const players = Number(db.prepare("SELECT COUNT(*) AS n FROM players").get()?.n || 0);
+  if (players < 1) throw new Error("La base activa no contiene jugadores; se conserva restore.pending");
+  if (!r2Configuration(env).configured) throw new Error("Cloudflare R2 no está configurado; no se elimina restore.pending");
+  const backup = createIncrementalBackup(db, dbPath, backupStorePath, { retentionDays: 30, maxBackups: 120 });
+  const sync = await syncAllIncrementalBackupsToR2(backupStorePath, env);
+  if (!sync.ids?.includes(backup.id)) throw new Error("R2 no confirmó la copia recién creada; se conserva restore.pending");
+  const recovery = await runR2RecoveryCheck(env);
+  if (!recovery.ok || recovery.sourceId !== backup.id || recovery.integrity !== "ok") {
+    throw new Error("La recuperación R2 no verificó exactamente la copia nueva; se conserva restore.pending");
+  }
+  await applyRemoteIncrementalBackupRetention(env, { retentionDays: 30, maxBackups: 120 });
+  if (!fs.existsSync(pendingPath)) return { status: "already_absent", backupId: backup.id };
+  const currentStat = fs.lstatSync(pendingPath);
+  if (!currentStat.isFile() || currentStat.isSymbolicLink() ||
+      crypto.createHash("sha256").update(fs.readFileSync(pendingPath)).digest("hex") !== pendingHash) {
+    throw new Error("restore.pending cambió durante la verificación; no se elimina");
+  }
+  fs.unlinkSync(pendingPath);
+  return { status: "deleted", backupId: backup.id, backupBytes: backup.size,
+    r2Recovery: "ok", players, pendingBytes: pendingStat.size, pendingSha256: pendingHash };
+}
+
 // ---- Arranque ----
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (!CFG.botToken && !CFG.dev) { console.error("Falta BOT_TOKEN en .env"); process.exit(1); }
   const db = openDb(), game = createGame(db);
+  const obsoletePendingCleanup = cleanupObsoletePendingRestore(db, CFG.dbPath,
+    path.join(path.dirname(CFG.dbPath), "backups"));
+  obsoletePendingCleanup.then(result => {
+    if (result.status === "deleted") console.log("restore.pending obsoleta eliminada tras backup activo y recuperación R2 verificados:", JSON.stringify(result));
+    else if (result.status === "absent") console.log("No existe restore.pending; no se requiere limpieza.");
+  }).catch(error => console.error("No se eliminó restore.pending; la copia pendiente se conserva:", String(error?.message || error).slice(0, 240)));
+  const scheduledR2RecoveryCheck = async () => {
+    if (!r2Configuration().configured) return;
+    const result = await runR2RecoveryCheck(process.env);
+    if (result.ok) {
+      console.log("Comprobación periódica de recuperación R2 correcta:", JSON.stringify({
+        sourceId: result.sourceId, bytes: result.bytes, chunks: result.chunks,
+        integrity: result.integrity, tables: result.tables, pages: result.pages,
+        temporaryDirectoryRemoved: result.temporaryDirectoryRemoved
+      }));
+      // La limpieza se ejecuta solo después de comprobar que la última copia remota se puede recuperar.
+      try {
+        const retention = await applyRemoteIncrementalBackupRetention(process.env, { retentionDays: 30, maxBackups: 120 });
+        console.log("Retención R2 aplicada tras recuperación verificada:", JSON.stringify(retention));
+      } catch (retentionError) {
+        console.error("ALERTA: no se pudo aplicar la retención R2; no se eliminó ningún bloque no verificado:", retentionError.message);
+      }
+    } else {
+      console.error("ALERTA: comprobación periódica de recuperación R2 fallida:", JSON.stringify({
+        error: result.error, completedAt: result.completedAt,
+        temporaryDirectoryRemoved: result.temporaryDirectoryRemoved
+      }));
+    }
+  };
+  // Primera comprobación después de la copia inicial; luego una vez cada 24 horas.
+  const initialR2RecoveryTimer = setTimeout(scheduledR2RecoveryCheck, 120_000);
+  initialR2RecoveryTimer.unref?.();
+  const periodicR2RecoveryTimer = setInterval(scheduledR2RecoveryCheck, 24 * 60 * 60 * 1000);
+  periodicR2RecoveryTimer.unref?.();
+  const backupTimer = setInterval(() => {
+    try {
+      const store = path.join(path.dirname(CFG.dbPath), "backups");
+      const result = createIncrementalBackup(db, CFG.dbPath, store, { retentionDays: 30, maxBackups: 120 });
+      console.log("Backup incremental automático:", result.id, result.size, "bytes");
+      if (r2Configuration().configured) syncAllIncrementalBackupsToR2(store)
+        .then(async x => {
+          const retention = await applyRemoteIncrementalBackupRetention(process.env, { retentionDays: 30, maxBackups: 120 });
+          recordR2SyncStatus({ status: "success", ok: true, ...x, retention });
+          console.log("Sincronización R2 correcta:", JSON.stringify({ backups: x.backups, uploaded: x.uploaded, reused: x.reused, retention: { retained: retention.retainedManifests, removed: retention.removedManifests, objectsRemoved: retention.removedObjects } }));
+        })
+        .catch(e => {
+          recordR2SyncStatus({ status: "failed", ok: false, error: String(e.message || "Error R2").slice(0, 240) });
+          console.error("ALERTA: sincronización R2 falló; se reintentará en el próximo ciclo:", e.message);
+        });
+    } catch (e) { console.error("Backup incremental automático falló:", e.message); }
+  }, 6 * 60 * 60 * 1000);
+  backupTimer.unref?.();
+  // No crear backups al arrancar: Railway puede reiniciar el proceso por despliegues o mantenimiento.
+
   createServer(db, game).listen(CFG.port, async () => {
     console.log(`Granja escuchando en el puerto ${CFG.port}${CFG.dev ? " (MODO DEV)" : ""}`);
     if (CFG.botToken) { iniciarAvisos(game); console.log("Avisos por Telegram activados"); }

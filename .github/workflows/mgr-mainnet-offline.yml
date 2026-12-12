@@ -1,0 +1,68 @@
+name: MGR Mainnet offline preparation
+
+on:
+  pull_request:
+    branches:
+      - mgr-gramwallet-tonproof-final
+    paths:
+      - "contracts/mgr-jetton/**"
+      - "wrappers/MgrJetton*.compile.ts"
+      - "scripts/prepare-mgr-mainnet.js"
+      - "scripts/prepare-mgr-testnet.js"
+      - "test-prepare-mgr-mainnet.mjs"
+      - "mgr-mainnet-master-reader.js"
+      - "test-mgr-mainnet-master-reader.mjs"
+      - "test-prepare-mgr-testnet.mjs"
+      - "package.json"
+      - ".github/workflows/mgr-mainnet-offline.yml"
+  push:
+    branches:
+      - mgr-testnet-integrated
+    paths:
+      - "contracts/mgr-jetton/**"
+      - "wrappers/MgrJetton*.compile.ts"
+      - "scripts/prepare-mgr-mainnet.js"
+      - "scripts/prepare-mgr-testnet.js"
+      - "test-prepare-mgr-mainnet.mjs"
+      - "mgr-mainnet-master-reader.js"
+      - "test-mgr-mainnet-master-reader.mjs"
+      - "test-prepare-mgr-testnet.mjs"
+      - "package.json"
+      - ".github/workflows/mgr-mainnet-offline.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile-and-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout test branch
+        uses: actions/checkout@v4
+        with:
+          ref: mgr-testnet-integrated
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Compile reviewed Jetton contracts
+        run: npm run build:jetton
+      - name: Verify Testnet preparation
+        run: npm run test:prepare:jetton
+      - name: Verify Mainnet preparation offline
+        run: npm run test:prepare:mainnet
+      - name: Verify read-only Mainnet master reader
+        run: npm run test:mainnet:reader
+      - name: Generate deploy-only Mainnet request artifact
+        run: node scripts/prepare-mgr-mainnet.js > mgr-mainnet-deploy-request.json
+      - name: Upload deploy-only Mainnet request
+        uses: actions/upload-artifact@v4
+        with:
+          name: mgr-mainnet-deploy-request
+          path: mgr-mainnet-deploy-request.json
+          if-no-files-found: error
+          retention-days: 3
