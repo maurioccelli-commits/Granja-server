@@ -3283,7 +3283,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             });
             if (!globalSwapsEnabled) {
               const pool = await getMGRExchangePool();
-              validateMGRExchangeTrialTransaction(tx, pool.routerAddress);
+              validateMGRExchangeTrialTransaction(tx, pool);
               if (!consumeMGRExchangeTrialAllowance(db, Number(id), body?.walletAddress)) {
                 return json(res, 409, { error: "La única compra de prueba ya fue utilizada o está en curso." });
               }
