@@ -1,0 +1,30 @@
+name: MGR Exchange checks
+
+on:
+  pull_request:
+    paths:
+      - "mgr-exchange.js"
+      - "test-mgr-exchange.mjs"
+      - "test-mgr-exchange-live.mjs"
+      - "server.js"
+      - "public/mgr-exchange.js"
+      - "package.json"
+  push:
+    branches:
+      - feature/mgr-exchange-readonly
+      - feature/mgr-exchange-testnet
+
+jobs:
+  exchange:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: node --check server.js
+      - run: node --check mgr-exchange.js
+      - run: node --check public/mgr-exchange.js
+      - run: node --no-warnings test-mgr-exchange.mjs
+      - run: node --no-warnings test-mgr-exchange-live.mjs
