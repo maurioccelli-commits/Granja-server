@@ -48,9 +48,14 @@
       <div class="ex-row"><span>TVL</span><b id="exTvl">—</b></div>
       <div class="ex-row"><span>Volumen 24 h</span><b id="exVolume">—</b></div>
       <div class="ex-row"><span>Actualización</span><b id="exUpdated">—</b></div>
-      <p class="ex-note">Datos consultados directamente a la API de STON.fi. Las cotizaciones de esta primera etapa son orientativas y no constituyen una simulación final de transacción.</p>
+      <p class="ex-note">Datos del pool consultados directamente a la API de STON.fi. Las cotizaciones se calculan con el simulador oficial y se restringen a este pool.</p>
       <div class="ex-status" id="exPoolStatus" role="status">Conectando con STON.fi…</div>
       <button class="btn ghost" id="exRefresh" style="width:100%;margin-top:10px">↻ Actualizar pool</button>
+    </div>
+    <div class="ex-card">
+      <b>Wallet TON</b>
+      <button class="btn" id="exConnectWallet" style="width:100%;margin-top:10px">🔗 Conectar wallet</button>
+      <div class="ex-status" id="exWalletStatus" role="status" style="margin-top:8px">Wallet no conectada. La conexión no autoriza ninguna operación.</div>
     </div>
     <div class="ex-card">
       <b>Operar MGR</b>
@@ -63,8 +68,10 @@
       <div class="ex-row"><span>Recibirías</span><b id="exOutput">—</b></div>
       <div class="ex-row"><span>Comisión estimada (%)</span><b id="exFeeAmount">—</b></div>
       <div class="ex-row"><span>Impacto estimado</span><b id="exImpact">—</b></div>
-      <div class="ex-row"><span>Mínimo con 1 % de tolerancia</span><b id="exMinimum">—</b></div>
-      <p class="ex-note">La estimación usa las reservas actuales y el modelo AMM del pool. Antes de habilitar swaps, conectaremos el simulador oficial de STON.fi y verificaremos los parámetros exactos de la ruta.</p>
+      <div class="ex-row"><span>Mínimo recibido recomendado</span><b id="exMinimum">—</b></div>
+      <div class="ex-row"><span>Gas estimado</span><b id="exGas">—</b></div>
+      <div class="ex-status" id="exQuoteStatus" role="status">Ingresá una cantidad para consultar la simulación oficial.</div>
+      <p class="ex-note">La cotización proviene del simulador oficial de STON.fi con tolerancia de slippage del 1 %. La conexión de wallet no implica autorizar ni enviar una operación.</p>
       <button class="ex-disabled" id="exSwap" disabled>🔒 Swaps en integración · no se envían transacciones</button>
     </div>
     <p class="ex-note" style="margin:12px 3px">La wallet siempre conserva el control de los fondos. La integración final usará TON Connect y el SDK oficial de STON.fi; esta pantalla no custodia fondos ni firma operaciones.</p>
