@@ -21,7 +21,7 @@ export function createPlayerStateCodec({ cropCount, emptyAnimals, zeros, decorId
   const decor = new Set(decorIds);
 
   function decode(row) {
-    if (!row) return null;
+    if (!row) return row;
     const animals = emptyAnimals();
     (parseJson(row.animals, "animals", []) || []).forEach((animal, index) => {
       if (animals[index]) animals[index] = animal;
