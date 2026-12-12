@@ -1,0 +1,31 @@
+# API: evitar cálculos de estado duplicados — 2026-12-12
+
+## Objetivo
+Reducir escrituras y transacciones innecesarias en cada solicitud autenticada, sin cambiar reglas de juego, saldos ni recompensas. Trabajo aislado en `work/postgresql-scalability`; no desplegado ni fusionado.
+
+## Hallazgos confirmados
+- `game.estado(id,name)` ejecuta `act()`: abre `BEGIN IMMEDIATE`, asegura al jugador, procesa granjero, producción, ciclos, limpieza, pedidos semanales, guarda el jugador y confirma.
+- Varias acciones ya llaman `act()` por sí mismas. Antes, el middleware ejecutaba `game.estado()` y después la acción abría otra transacción de escritura.
+- Otras operaciones (mercado y cooperativas) tienen transacciones propias y algunas ya procesan producción de uno o más jugadores.
+- Algunas rutas son lecturas o prevalidaciones que sí necesitan que el estado de parcelas/producción esté actualizado antes de responder.
+
+## Cambios realizados
+1. Commit `7b1b222a601a18d86d8fd15dd3f9fa827f270aeb`: quitó cinco llamadas explícitas redundantes a `game.estado()` que se ejecutaban después del middleware: estado MGR, desafío TON Proof, ranking, reclamación de anuncio y lista de cooperativas.
+2. Commit `e64f0049edd13fdcd5f9aeb49fc3491aef812f84`: introdujo `prepararSolicitud()` para asegurar jugador y validar suspensión sin ejecutar el cálculo económico completo. El middleware conserva `game.estado()` solo para las rutas que necesitan estado recalculado: estado principal, reclamación que devuelve ese estado y prevalidaciones dependientes de cultivos/parcelas o desbloqueos. Las acciones y operaciones que tienen su propia transacción evitan la transacción de estado previa.
+3. Commit `7d384da78531dedfbc0e604f8919a16917eaae90`: mantuvo el seguimiento `last_seen` para todas las rutas y movió la lista de rutas que necesitan estado fuera del ciclo por solicitud.
+
+## Clasificación aplicada
+- Necesitan estado completo: `estado`, `anuncio/reclamar`, `acelerar`, `regar-stars`, `animal/regar-stars`, `animal/comprar-stars`, `adorno/comprar-stars`, `bienvenida/comprar-stars`, `comprar-semillas`.
+- Acciones que actualizan estado mediante `act()`: siembra, cosecha, parcelas, staking, cobros, misiones, riego, granjero, animales, curación, pedidos, cooperativa, adornos, temas, códigos, etc.
+- Operaciones con transacción propia: mercado, visitas/ayudas de cooperativa y operaciones TON/MGR. Se mantiene la preparación de jugador y control de cuenta suspendida antes de despachar.
+
+## Pruebas
+- Workflow de carga aislada: `48995866950` ejecutó la versión del commit `7b1b222`; su salida terminó con `GAME_HTTP_LOAD_OK`, 5.000 solicitudes, máximo 500 en vuelo y cero errores. p95 final 1.527,6 ms. Esta prueba no medía específicamente las cinco rutas cuya repetición se eliminó.
+- Workflow `48996057110` ejecutó el commit `e64f004`; la salida registrada terminó con `GAME_HTTP_LOAD_OK`, 5.000 solicitudes, máximo 500 en vuelo, cero errores, p95 1.493,7 ms y event loop p95 1.366,3 ms.
+- Workflow iniciado para el commit `7d384da`: pendiente de resultado al redactar este documento.
+- Los resultados varían entre ejecuciones del runner. No se afirma todavía una mejora cuantificada ni capacidad real para 5.000 jugadores concurrentes.
+
+## Límites y siguiente validación
+- Esta prueba usa un único proceso Node, SQLite en memoria, loopback y hasta 500 solicitudes simultáneas; no prueba Railway, PostgreSQL, red pública, varias instancias ni todas las operaciones económicas.
+- Antes de promover el cambio, ampliar pruebas de regresión para jugador nuevo, cuenta suspendida, cambio de nombre, `last_seen`, progreso temporal, anuncios/Stars, mercado, cooperativas, MGR y TON.
+- Mantener Producción, Testnet, sus bases y respaldos sin cambios. No fusionar ni desplegar automáticamente.
