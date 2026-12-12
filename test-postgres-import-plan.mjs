@@ -51,7 +51,7 @@ try {
  const nulSource=path.join(dir,"nul.sqlite");
  const nulDb=new DatabaseSync(nulSource);
  nulDb.exec("CREATE TABLE text_values (id INTEGER PRIMARY KEY, value TEXT);");
- nulDb.prepare("INSERT INTO text_values VALUES(1,?)").run("before\\u0000after");
+ nulDb.prepare("INSERT INTO text_values VALUES(1,?)").run("before\u0000after");
  nulDb.close();
  let nulError;
  try {
