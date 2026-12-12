@@ -50,6 +50,7 @@ try {
     'collect_t BIGINT NOT NULL DEFAULT 0, animals TEXT, collects TEXT, extra TEXT,' +
     'banned BIGINT NOT NULL DEFAULT 0, nt_at BIGINT NOT NULL DEFAULT 0, last_seen BIGINT NOT NULL DEFAULT 0,' +
     'mgr_balance DOUBLE PRECISION NOT NULL DEFAULT 0)');
+  await admin.query('CREATE TABLE "' + schema + '".player_service_audit (id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, player_id BIGINT NOT NULL, action TEXT NOT NULL)');
   const id = 990000071;
 
   await repository.withPlayer(id, initial(), player => {
@@ -115,21 +116,27 @@ try {
 
   // Exercise the async game-state unit of work, not only the raw SQL row repository.
   assert.equal(await playerService.read(legacyId + 100), null);
-  await playerService.withPlayer(legacyId, initial(), async player => {
+  await playerService.withPlayer(legacyId, initial(), async (player, client) => {
     assert.equal(player.id, legacyId);
     assert.equal(player.animals.length, 5);
     player.harv = 17;
     player.extra.serviceRoundtrip = true;
+    await client.query('INSERT INTO player_service_audit(player_id, action) VALUES ($1, $2)', [legacyId, 'service_commit']);
   });
+  const committedAudit = await admin.query('SELECT COUNT(*)::int AS n FROM "' + schema + '".player_service_audit WHERE player_id = $1', [legacyId]);
+  assert.equal(committedAudit.rows[0].n, 1);
   const serviceRead = await playerService.read(legacyId);
   assert.equal(serviceRead.harv, 17);
   assert.equal(serviceRead.nt_at, 1800000002000);
   assert.equal(serviceRead.extra.serviceRoundtrip, true);
-  await assert.rejects(playerService.withPlayer(legacyId, initial(), player => {
+  await assert.rejects(playerService.withPlayer(legacyId, initial(), async (player, client) => {
     player.harv = 999;
+    await client.query('INSERT INTO player_service_audit(player_id, action) VALUES ($1, $2)', [legacyId, 'service_rollback']);
     throw new Error("simulated service rollback");
   }), /simulated service rollback/);
   assert.equal((await playerService.read(legacyId)).harv, 17);
+  const rolledBackAudit = await admin.query('SELECT COUNT(*)::int AS n FROM "' + schema + '".player_service_audit WHERE player_id = $1', [legacyId]);
+  assert.equal(rolledBackAudit.rows[0].n, 1);
 
   // Never silently round a PostgreSQL BIGINT beyond JavaScript's safe integer range.
   await admin.query('UPDATE "' + schema + '".players SET stake_t = $1 WHERE id = $2', ["9007199254740992", legacyId]);
