@@ -1011,6 +1011,23 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     const cool = d.last ? Math.max(0, Math.ceil((d.last + CFG.adCooldownSec * 1000 - t) / 1000)) : 0;
     return { leftDay, leftHour, left: Math.min(leftDay, leftHour), cool };
   };
+  const adStates = (id) => {
+    const t = now();
+    const rows = db.prepare(`SELECT CASE WHEN prov='monetag' THEN 'monetag' ELSE 'adsgram' END provider,
+      COUNT(*) n, MAX(ts) last, SUM(CASE WHEN ts>? THEN 1 ELSE 0 END) h
+      FROM ad_log WHERE player_id=? AND ts>?
+      GROUP BY CASE WHEN prov='monetag' THEN 'monetag' ELSE 'adsgram' END`)
+      .all(t - HOUR, id, t - 24 * HOUR);
+    const byProvider = new Map(rows.map((r) => [r.provider, r]));
+    const build = (mon) => {
+      const d = byProvider.get(mon ? "monetag" : "adsgram") || { n: 0, h: 0, last: null };
+      const leftDay = Math.max(0, (mon ? CFG.monetagDailyLimit : CFG.adDailyLimit) - Number(d.n || 0));
+      const leftHour = Math.max(0, (mon ? CFG.monetagHourlyLimit : CFG.adHourlyLimit) - Number(d.h || 0));
+      const cool = d.last ? Math.max(0, Math.ceil((d.last + CFG.adCooldownSec * 1000 - t) / 1000)) : 0;
+      return { leftDay, leftHour, left: Math.min(leftDay, leftHour), cool };
+    };
+    return { adsgram: build(false), monetag: build(true) };
+  };
   const adCheck = (id, prov) => {
     const a = adState(id, prov);
     if (a.leftDay <= 0) fail("Llegaste al límite de videos de hoy");
@@ -1112,7 +1129,8 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     return { quests: q, reward: QUEST_REWARD, bonus: QUEST_BONUS, bonusClaimed: !!p.extra.bc, bonusReady: q.length > 0 && q.every((x) => x.claimed) && !p.extra.bc, endsIn: (dayOf(now()) + 1) * 24 * HOUR + TZ_OFFSET - now() };
   };
   const view = (p) => {
-    const a = adState(p.id), am = adState(p.id, "monetag");
+    const adStatesForPlayer = adStates(p.id);
+    const a = adStatesForPlayer.adsgram, am = adStatesForPlayer.monetag;
     const la = lastAd.get(p.id);
     return {
       harv: Math.floor(p.harv), now: now(), rules: RULES, crops: CROPS, level: nivelGranjero(p), plots: p.plots.map((s, i) => s && { c: s.c, rem: s.rem, tot: s.tot || 0, x: !!s.x, en: !!s.en, sk: s.sk || 0, dead: !!s.dead, die: s.rem > 0 && !s.dead ? Math.max(aguaHasta(p, i), s.sa || 0) + RULES.dryH * HOUR : 0 }), water: p.plots.map((_, i) => aguaHasta(p, i)),
