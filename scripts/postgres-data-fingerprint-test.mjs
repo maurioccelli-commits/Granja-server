@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { openDb } from "../server.js";
 import pg from "pg";
-import { fingerprintRows } from "../src/db/data-fingerprint.js";
+import { createFingerprintAccumulator, fingerprintRows } from "../src/db/data-fingerprint.js";
 
 const { Client } = pg;
 const sqlite = openDb(":memory:");
@@ -42,6 +42,12 @@ try {
 
   // Row order must not affect the fingerprint.
   assert.deepEqual(fingerprintRows([...sqliteRows].reverse(), columns), sqliteFingerprint);
+  const streamed = createFingerprintAccumulator(columns);
+  for (const row of [...sqliteRows].reverse()) streamed.add(row);
+  assert.deepEqual(streamed.finish(), sqliteFingerprint, "Streaming fingerprints must match the regular fingerprint");
+  assert.throws(() => streamed.add(sqliteRows[0]), /finalizada/);
+  assert.notDeepEqual(fingerprintRows([...sqliteRows, sqliteRows[0]], columns), sqliteFingerprint,
+    "Repeated identical rows must affect the multiset fingerprint");
 
   // A single changed byte/value must be detected.
   const changed = pgRows.map((row) => ({ ...row }));
