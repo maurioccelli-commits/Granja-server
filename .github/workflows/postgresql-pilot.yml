@@ -11,6 +11,8 @@ on:
       - "src/db/sqlite-postgres-ddl.js"
       - "scripts/postgres-data-fingerprint-test.mjs"
       - "scripts/postgres-full-migration-rehearsal-test.mjs"
+      - "scripts/sqlite-snapshot-preflight.mjs"
+      - "scripts/sqlite-snapshot-preflight-test.mjs"
       - "src/db/sqlite-postgres-migrator.js"
       - "src/db/data-fingerprint.js"
       - "scripts/postgres-job-store-test.js"
@@ -93,6 +95,8 @@ on:
       - "scripts/postgres-smoke-test.js"
       - "scripts/postgres-data-fingerprint-test.mjs"
       - "scripts/postgres-full-migration-rehearsal-test.mjs"
+      - "scripts/sqlite-snapshot-preflight.mjs"
+      - "scripts/sqlite-snapshot-preflight-test.mjs"
       - "src/db/sqlite-postgres-migrator.js"
       - "src/db/data-fingerprint.js"
       - "scripts/postgres-job-store-test.js"
@@ -186,6 +190,8 @@ jobs:
         run: node scripts/postgres-smoke-test.js
       - name: Verify exact SQLite to PostgreSQL data fingerprints
         run: node scripts/postgres-data-fingerprint-test.mjs
+      - name: Verify read-only SQLite snapshot preflight
+        run: node scripts/sqlite-snapshot-preflight-test.mjs
       - name: Rehearse full SQLite to PostgreSQL data migration
         run: node scripts/postgres-full-migration-rehearsal-test.mjs
       - name: Run durable background-job checks
