@@ -343,3 +343,16 @@ Nueva comprobación de Railway production:
 ### Preservación explícita del rowid de códigos
 
 El importador ahora conserva también el rowid oculto de SQLite que usa el panel de códigos para desempatar `created DESC, rowid DESC`. En PostgreSQL se materializa como `codes.sqlite_rowid` identity; el importador carga el valor original y restaura su secuencia. El portado del runtime debe cambiar esa consulta a `ORDER BY created DESC, sqlite_rowid DESC`. La prueba de esquema completo comprueba que el valor histórico sobrevive y que la secuencia continúa.
+
+
+### CI final del ensayo con rowid legado
+
+En el HEAD de código `32d6ab26a13484e4f7286be0b98812a981cf98a3`:
+- PostgreSQL migration rehearsal run `49040237772`: **completed / success**.
+- Tests run `49040237752`: **completed / success**.
+- El ensayo de 40 tablas verifica ahora `codes.sqlite_rowid` y la continuidad de su identity, además de los demás controles descritos.
+- PR draft #241 permanece sin fusionar.
+
+#### Protección de la base Railway antes de datos reales
+
+La lectura actual de Railway confirma que el servicio Postgres no tiene backups de volumen ni schedules configurados y que PITR está desactivado. No se activaron porque su disponibilidad/coste depende del plan y no quiero generar un cargo o alterar el servicio sin una decisión informada. Antes de importar un snapshot real debe existir una copia recuperable comprobada del destino y una estrategia de rollback independiente; el backup SQLite/R2 de origen debe conservarse intacto.
