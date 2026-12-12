@@ -84,7 +84,7 @@ export function createPostgresDatabase({
 
 /** Accept only exact decimal integer strings for PostgreSQL BIGINT values. */
 export function assertInt64String(value, label = "BIGINT") {
-  if (typeof value !== "string" || !/^-?(0|[1-9]\\d*)$/.test(value)) {
+  if (typeof value !== "string" || !/^-?(0|[1-9]\d*)$/.test(value)) {
     throw new TypeError(`${label} debe ser una cadena entera decimal exacta.`);
   }
   const parsed = BigInt(value);
