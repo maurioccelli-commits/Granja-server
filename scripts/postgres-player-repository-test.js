@@ -31,7 +31,7 @@ const playerCodec = createPlayerStateCodec({
   decorIds: ["girasoles", "margaritas", "helechos", "magnolias", "orquideas", "lavandas", "petunias", "buganvillas", "begonias", "gardenias", "iris", "rosas", "tulipanes", "peonias", "hortensias", "hibiscos", "camelias", "jazmines", "geranios", "zinnias", "dalias", "crisantemos", "claveles", "lirios", "gladiolos", "bocasdragon", "dedaleras", "delfinios", "lupinos", "equinaceas", "rudbeckias", "coreopsis", "verbenas", "salvias", "romero", "menta", "hostas", "gramineas", "bambu", "boj"],
   normalizeSeedProvenance,
 });
-const playerService = createPostgresPlayerService({ repository, codec: playerCodec });
+const playerService = createPostgresPlayerService({ repository, codec: playerCodec, nextNotificationAt: player => player.harv > 0 ? 1800000002000 : 0 });
 const json = value => JSON.stringify(value);
 const initial = () => ({
   name: "Jugador de prueba", harv: 0, seed: 0, stake: 0, stake_t: 1800000000000,
@@ -123,6 +123,7 @@ try {
   });
   const serviceRead = await playerService.read(legacyId);
   assert.equal(serviceRead.harv, 17);
+  assert.equal(serviceRead.nt_at, 1800000002000);
   assert.equal(serviceRead.extra.serviceRoundtrip, true);
   await assert.rejects(playerService.withPlayer(legacyId, initial(), player => {
     player.harv = 999;
