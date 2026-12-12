@@ -9,6 +9,7 @@ on:
       - "scripts/postgres-smoke-test.js"
       - "scripts/postgres-job-store-test.js"
       - "scripts/postgres-idempotency-test.js"
+      - "scripts/postgres-concurrency-test.js"
       - "src/db/postgres.js"
       - "src/jobs/postgres-job-store.js"
       - "src/db/postgres-idempotency-store.js"
@@ -65,5 +66,7 @@ jobs:
         run: node scripts/postgres-job-store-test.js
       - name: Run economic idempotency checks
         run: node scripts/postgres-idempotency-test.js
+      - name: Run staged PostgreSQL concurrency checks (100 to 2000)
+        run: node scripts/postgres-concurrency-test.js
 
 # Re-ejecutar validación tras ajustar la prueba concurrente.
