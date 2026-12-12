@@ -21,7 +21,9 @@ on:
       - "scripts/sqlite-schema-inventory.mjs"
       - "scripts/game-state-characterization-test.mjs"
       - "scripts/plot-projection-test.mjs"
+      - "scripts/staking-projection-test.mjs"
       - "src/game/plot-projection.js"
+      - "src/game/staking-projection.js"
       - "server.js"
       - "mgr-reserve-accounting.js"
       - "mgr-ton-fees.js"
@@ -81,6 +83,8 @@ jobs:
         run: node scripts/game-state-characterization-test.mjs
       - name: Verify immutable crop plot projection
         run: node scripts/plot-projection-test.mjs
+      - name: Verify pending staking reward projection
+        run: node scripts/staking-projection-test.mjs
       - name: Run isolated PostgreSQL safety checks
         run: node scripts/postgres-smoke-test.js
       - name: Run durable background-job checks
