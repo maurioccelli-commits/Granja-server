@@ -1200,6 +1200,14 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
       if (p.banned) fail("Tu cuenta está suspendida");
       if (name && name !== p.name) db.prepare("UPDATE players SET name=? WHERE id=?").run(name, id);
     },
+    // Proyección de solo lectura del último estado persistido. No liquida tiempo,
+    // no ejecuta acciones y no guarda; se mantiene separada hasta validar el tick económico.
+    proyectarEstado: (id) => {
+      const p = get(id);
+      if (!p) return null;
+      if (p.banned) fail("Tu cuenta está suspendida");
+      return view(p);
+    },
     estado: (id, name) => act(id, name, (p) => {
       const valid = new Set(DECOR.map((d) => d.id));
       p.extra.dc = (p.extra.dc || []).filter((did) => valid.has(did));
