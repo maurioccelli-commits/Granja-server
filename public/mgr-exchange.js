@@ -61,7 +61,7 @@
       <label id="exAmountLabel" for="exAmount" style="display:block;margin-top:14px;font-size:12px;color:#b8d2bd">Pagás en GRAM</label>
       <input id="exAmount" type="number" inputmode="decimal" min="0" step="any" placeholder="Cantidad">
       <div class="ex-row"><span>Recibirías</span><b id="exOutput">—</b></div>
-      <div class="ex-row"><span>Comisión estimada</span><b id="exFeeAmount">—</b></div>
+      <div class="ex-row"><span>Comisión estimada (%)</span><b id="exFeeAmount">—</b></div>
       <div class="ex-row"><span>Impacto estimado</span><b id="exImpact">—</b></div>
       <div class="ex-row"><span>Mínimo con 1 % de tolerancia</span><b id="exMinimum">—</b></div>
       <p class="ex-note">La estimación usa las reservas actuales y el modelo AMM del pool. Antes de habilitar swaps, conectaremos el simulador oficial de STON.fi y verificaremos los parámetros exactos de la ruta.</p>
@@ -97,7 +97,7 @@
     const seq = ++quoteSeq;
     clearTimeout(quoteTimer);
     $("exOutput").textContent = $("exFeeAmount").textContent = $("exImpact").textContent = $("exMinimum").textContent = $("exGas").textContent = "—";
-    if (!pool || !amount || !/^(?:0|[1-9]\\d*)(?:\\.\\d+)?$/.test(amount) || Number(amount) <= 0) {
+    if (!pool || !amount || !/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(amount) || Number(amount) <= 0) {
       $("exQuoteStatus").textContent = "Ingresá una cantidad válida para consultar la simulación oficial.";
       return;
     }
