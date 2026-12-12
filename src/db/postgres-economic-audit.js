@@ -17,8 +17,6 @@ const equal = (a, b, label) => {
 
 export async function auditPostgresEconomicState(client, schema) {
   const s = quote(schema);
-  const problems = [];
-
   const reserves = await client.query(
     "SELECT a.bucket,a.cap_nano::text,a.available_nano::text,a.spent_nano::text,COALESCE(SUM(l.amount_nano),0)::text AS journal " +
     "FROM " + s + '.mgr_reserve_accounts a LEFT JOIN ' + s + ".mgr_reserve_ledger l ON l.bucket=a.bucket " +
@@ -154,10 +152,14 @@ export async function auditPostgresEconomicState(client, schema) {
     if (row.status !== "paid" || !row.tx_hash || row.tx_hash !== row.withdrawal_tx) {
       throw new Error("Liquidación de comisión TON no concilia con retiro pagado: " + row.withdrawal_id);
     }
+    for (const field of ["estimated_budget_nano_ton", "actual_fee_nano_ton", "credit_returned_nano_ton"]) {
+      if (big(row[field], row.withdrawal_id + "." + field) < 0n) throw new Error("Importe de liquidación TON negativo: " + row.withdrawal_id);
+    }
   }
 
-  const adjustments = await client.query("SELECT id,status,tx_hash,verified_at,verification_json FROM " + s + ".mgr_ton_fee_adjustments");
+  const adjustments = await client.query("SELECT id,status,tx_hash,required_nano_ton,verified_at,verification_json FROM " + s + ".mgr_ton_fee_adjustments");
   for (const row of adjustments.rows) {
+    if (big(row.required_nano_ton, row.id + ".required") <= 0n) throw new Error("Ajuste TON no positivo: " + row.id);
     if (row.status === "paid") {
       if (!row.tx_hash || row.verified_at === null || !row.verification_json) throw new Error("Ajuste TON pagado sin evidencia completa: " + row.id);
     } else if (row.status === "awaiting_payment") {
