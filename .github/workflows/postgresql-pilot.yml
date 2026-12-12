@@ -41,7 +41,7 @@ jobs:
           --health-retries 12
     env:
       PG_TEST_URL: postgresql://mini_granja_ci:ci-only-password@localhost:5432/mini_granja_ci
-    DATABASE_URL: postgresql://mini_granja_ci:ci-only-password@localhost:5432/mini_granja_ci
+      DATABASE_URL: postgresql://mini_granja_ci:ci-only-password@localhost:5432/mini_granja_ci
     steps:
       - name: Checkout
         uses: actions/checkout@v4
