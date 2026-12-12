@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { calculateMGRExchangeQuote, getMGRExchangePool } from "./mgr-exchange.js";
+import { calculateMGRExchangeQuote, getMGRExchangePool, simulateMGRExchangeQuote } from "./mgr-exchange.js";
 
 const pool = { reserveMGR: 3_460_412, reserveGRAM: 5.90459, totalFeePercent: 0.2 };
 const buy = calculateMGRExchangeQuote({ direction: "buy", amount: 1, pool });
@@ -24,13 +24,23 @@ const responses = new Map([
   ["https://api.ston.fi/v1/pools/" + fakePoolAddress, { pool: {
     token0_address: mgrMaster, token1_address: gramMaster,
     reserve0: "3460412000000000", reserve1: "5904590000",
-    lp_fee: 20, protocol_fee: 0, lp_total_supply_usd: "8.75", volume_24h_usd: "4.24"
+    lp_fee: 20, protocol_fee: 0, router_address: gramMaster, lp_total_supply_usd: "8.75", volume_24h_usd: "4.24"
   }}],
   ["https://api.ston.fi/v1/assets/" + mgrMaster, { asset: { symbol: "MGR", decimals: 9, contract_address: mgrMaster }}],
-  ["https://api.ston.fi/v1/assets/" + gramMaster, { asset: { symbol: "GRAM", decimals: 9, contract_address: gramMaster }}],
+  ["https://api.ston.fi/v1/assets/" + gramMaster, { asset: { symbol: "GRAM", decimals: 9, contract_address: gramMaster }}],\n  ["https://api.ston.fi/v1/routers/" + gramMaster, { router: { major_version: 2, is_locked: false }}],
 ]);
 const fakeFetch = async url => {
-  const data = responses.get(String(url));
+  const value = String(url);
+  if (value.startsWith("https://api.ston.fi/v1/swap/simulate?")) return {
+    ok: true,
+    json: async () => ({
+      offer_units: "1000000000", ask_units: "1000000000", min_ask_units: "990000000",
+      recommended_min_ask_units: "985000000", fee_percent: "0.2", price_impact: "0.005",
+      slippage_tolerance: "0.01", gas_params: { gas_budget: "30000000" },
+      pool_address: fakePoolAddress, router_address: gramMaster
+    })
+  };
+  const data = responses.get(value);
   if (!data) return { ok: false, status: 404, json: async () => ({}) };
   return { ok: true, json: async () => data };
 };
@@ -44,3 +54,13 @@ assert.equal(live.reserveMGR, 3_460_412);
 assert.equal(live.reserveGRAM, 5.90459);
 assert.equal(live.totalFeePercent, 0.2);
 console.log("MGR Exchange: verificación de Master Mainnet y datos del pool OK.");
+
+const officialQuote = await simulateMGRExchangeQuote({ direction: "buy", amount: "1", fetchImpl: fakeFetch });
+assert.equal(officialQuote.outputAmount, "1");
+assert.equal(officialQuote.minOutputAmount, "0.985");
+assert.equal(officialQuote.feePercent, 0.2);
+assert.equal(officialQuote.priceImpactPercent, 0.5);
+assert.equal(officialQuote.gasBudgetGRAM, "0.03");
+assert.equal(officialQuote.routerVersion, 2);
+assert.throws(() => simulateMGRExchangeQuote({ direction: "buy", amount: "1e2", fetchImpl: fakeFetch }), /cantidad inválida/i);
+console.log("MGR Exchange: simulación oficial STON.fi y precisión decimal OK.");
