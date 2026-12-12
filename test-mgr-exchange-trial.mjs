@@ -69,7 +69,7 @@ try {
   };
   const tx = {
     network: "mainnet", broadcast: false, requiresWalletSignature: true,
-    messages: [{ address: ptonWallet, amount: "10000000", payload: "base64" }],
+    messages: [{ address: ptonWallet, amount: "15000000", payload: "base64" }],
     quote: {
       direction: "buy", routerAddress: router, poolAddress: verifiedPool.poolAddress,
       routerInfo: { address: router, ptonMasterAddress: ptonMaster, ptonWalletAddress: ptonWallet },
@@ -78,11 +78,17 @@ try {
       offerUnits: "10000000", recommendedMinAskUnits: "1000000",
     },
   };
-  assert.equal(validateMGRExchangeTrialTransaction(tx, verifiedPool), true);
+  assert.equal(validateMGRExchangeTrialTransaction(tx, verifiedPool), true,
+    "0.01 TON purchase is accepted when the outer message includes additional gas");
   assert.equal(MGR_EXCHANGE_TRIAL_MAX_NANOTON, 10_000_000n);
   assert.throws(() => validateMGRExchangeTrialTransaction({
-    ...tx, messages: [{ ...tx.messages[0], amount: "10000001" }],
-  }, verifiedPool), /0,01 TON/i);
+    ...tx, quote: { ...tx.quote, offerUnits: "10000001" },
+  }, verifiedPool), /0,01 TON.*sin incluir gas/i,
+  "purchase principal above 0.01 TON is rejected regardless of gas");
+  assert.throws(() => validateMGRExchangeTrialTransaction({
+    ...tx, messages: [{ ...tx.messages[0], amount: "9999999" }],
+  }, verifiedPool), /0,01 TON.*sin incluir gas/i,
+  "outer message must fund at least the purchase principal");
   assert.throws(() => validateMGRExchangeTrialTransaction({
     ...tx, messages: [{ ...tx.messages[0], address: otherWallet }],
   }, verifiedPool), /pool MGR\/TON verificado/i);
