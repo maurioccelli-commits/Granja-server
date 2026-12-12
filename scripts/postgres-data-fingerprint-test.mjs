@@ -31,7 +31,9 @@ try {
     ]);
   }
 
-  const sqliteRows = sqlite.prepare("SELECT * FROM fingerprint_fixture").setReadBigInts(true).all();
+  const sqliteStatement = sqlite.prepare("SELECT * FROM fingerprint_fixture");
+  sqliteStatement.setReadBigInts(true);
+  const sqliteRows = sqliteStatement.all();
   const pgRows = (await client.query("SELECT * FROM fingerprint_fixture")).rows;
   const sqliteFingerprint = fingerprintRows(sqliteRows, columns);
   const pgFingerprint = fingerprintRows(pgRows, columns);
