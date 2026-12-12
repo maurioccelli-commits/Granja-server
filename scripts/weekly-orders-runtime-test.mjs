@@ -64,6 +64,43 @@ try {
   assert.equal(new Set(extra.po.l.map((o) => o.eventKey)).size, extra.po.l.length);
   assert.notEqual(extra.po.l[2].eventKey, legacyOrderSnapshot[2].eventKey);
 
+  // Legacy records without a generation or player seed remain byte-for-byte unchanged
+  // while their stored animal composition is unchanged.
+  const legacyPlayerId = playerId + 1;
+  game.estado(legacyPlayerId, "Pedidos legacy");
+  let legacyRow = db.prepare("SELECT animals,extra FROM players WHERE id=?").get(legacyPlayerId);
+  let legacyAnimals = JSON.parse(legacyRow.animals);
+  legacyAnimals[0] = makeAnimal();
+  const legacyOrders = legacyOrderSnapshot.map((order) => {
+    const copy = { ...order };
+    delete copy.generation;
+    delete copy.eventKey;
+    return copy;
+  });
+  legacyOrders[0].dn = true;
+  const legacyExtra = JSON.parse(legacyRow.extra);
+  legacyExtra.po = { w: snapshot.po.w, ty: [0], l: legacyOrders };
+  delete legacyExtra.orderRandomSeed;
+  db.prepare("UPDATE players SET animals=?,extra=? WHERE id=?")
+    .run(JSON.stringify(legacyAnimals), JSON.stringify(legacyExtra), legacyPlayerId);
+  game.estado(legacyPlayerId, "Pedidos legacy");
+  let afterLegacyRead = JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(legacyPlayerId).extra);
+  assert.deepEqual(afterLegacyRead.po, legacyExtra.po, "Los pedidos antiguos no deben regenerarse si su composición no cambió");
+  assert.equal(afterLegacyRead.orderRandomSeed, undefined, "No se crea una semilla innecesaria para pedidos antiguos intactos");
+
+  // The first legitimate composition change upgrades that legacy set into generation 1.
+  legacyRow = db.prepare("SELECT animals,extra FROM players WHERE id=?").get(legacyPlayerId);
+  legacyAnimals = JSON.parse(legacyRow.animals);
+  legacyAnimals[0] = { n: 0, fu: 0, pt: now, st: 0, wa: 0, an: [] };
+  legacyAnimals[1] = makeAnimal();
+  db.prepare("UPDATE players SET animals=? WHERE id=?").run(JSON.stringify(legacyAnimals), legacyPlayerId);
+  game.estado(legacyPlayerId, "Pedidos legacy");
+  afterLegacyRead = JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(legacyPlayerId).extra);
+  assert.equal(afterLegacyRead.po.generation, 1);
+  assert.match(afterLegacyRead.orderRandomSeed, /^[0-9a-f]{64}$/i);
+  assert.deepEqual(afterLegacyRead.po.l[0], { ...legacyOrders[0], id: 0 });
+  assert(afterLegacyRead.po.l.slice(1).every((order) => order.generation === 1 && order.eventKey));
+
   // Repeating after the generation has been persisted does not reroll the pending orders.
   const changedSnapshot = structuredClone(extra.po);
   game.estado(playerId, "Pedidos runtime");
