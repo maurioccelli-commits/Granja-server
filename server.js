@@ -35,6 +35,7 @@ import { projectFarmerLevel } from "./src/game/farmer-level-projection.js";
 import { projectPeriods } from "./src/game/period-projection.js";
 import { projectOrdersView } from "./src/game/orders-projection.js";
 import { summarizeCompletedOrders } from "./src/game/orders-admin-summary.js";
+import { updateWeeklyOrders } from "./src/game/weekly-orders.js";
 import { projectPublicEvents } from "./src/game/events-projection.js";
 import { projectActiveEventRows } from "./src/game/events-active-projection.js";
 import { startEventMaintenance } from "./src/game/events-maintenance.js";
@@ -1103,22 +1104,25 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   // ---- Pedidos: 100 por semana y por jugador, piden productos de los animales que tiene ----
   const valorItems = (it) => it.reduce((a, x) => a + x.q * ANIMALS[x.i].value, 0);
   const pagoPedido = (o) => Math.round(valorItems(o.it) * mods().ani * RULES.orders.bonus);
-  const genPedido = (ty) => {
-    const k = 1 + Math.floor(rng() * Math.min(RULES.orders.maxItems, ty.length)), pool = [...ty], it = [];
-    for (let n = 0; n < k; n++) { const i = pool.splice(Math.floor(rng() * pool.length), 1)[0]; it.push({ i, q: Math.max(1, Math.round((RULES.orders.minV + rng() * (RULES.orders.maxV - RULES.orders.minV)) / ANIMALS[i].value)) }); }
-    return { it, dn: false };
-  };
   const pedidosSemana = (p) => {
     const w = weekOf(now()), ty = p.animals.map((a, i) => (a.n > 0 ? i : -1)).filter((i) => i >= 0);
-    let po = p.extra.po;
-    if (!po || po.w !== w) po = p.extra.po = { w, ty: [], l: [] };
-    if (po.ty.join() !== ty.join()) {   // cambió lo que cría: se rehacen los que faltan entregar
-      const hechos = po.l.filter((o) => o.dn), nuevos = [];
-      if (ty.length) for (let k = hechos.length; k < RULES.orders.count; k++) nuevos.push(genPedido(ty));
-      po.l = [...hechos, ...nuevos]; po.ty = ty;
-      po.l.forEach((o, i) => { o.id = i; });
-    }
-    return po;
+    const result = updateWeeklyOrders({
+      stored: p.extra.po,
+      week: w,
+      animalTypes: ty,
+      count: RULES.orders.count,
+      seed: p.extra.orderRandomSeed,
+      createSeed: () => crypto.randomBytes(32).toString("hex"),
+      generatorConfig: {
+        maxItems: RULES.orders.maxItems,
+        minValue: RULES.orders.minV,
+        maxValue: RULES.orders.maxV,
+        animalValues: ANIMALS.map((animal) => animal.value),
+      },
+    });
+    if (result.stateChanged) p.extra.po = result.state;
+    if (result.seed && result.seed !== p.extra.orderRandomSeed) p.extra.orderRandomSeed = result.seed;
+    return p.extra.po;
   };
   const pedidosView = (p) => {
     const ty = p.animals.map((a, i) => (a.n > 0 ? i : -1)).filter((i) => i >= 0);
