@@ -120,6 +120,7 @@
       try {
         const quote = await apiQuote(amount, direction);
         if (seq !== quoteSeq) return;
+        lastQuote = quote;
         const buy = direction === "buy";
         $("exOutput").textContent = fmt(quote.outputAmount, buy ? 6 : 9) + (buy ? " MGR" : " GRAM");
         $("exFeeAmount").textContent = fmt(quote.feePercent, 4) + " %";
