@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import { openDb } from "../server.js";
+import pg from "pg";
+import { ensureMgrReserveSchema } from "../mgr-reserve-accounting.js";
+import { rehearseMgrMigration } from "./mgr-migration-dryrun.mjs";
+import { postgresNoCaseIndexes, translateSqliteCreateTable, translateSqliteIndex } from "../src/db/sqlite-postgres-ddl.js";
+
+const { Client } = pg;
+const db = openDb(":memory:");
+const client = new Client({ connectionString: process.env.PG_TEST_URL || process.env.DATABASE_URL });
+const schema = "mini_granja_ddl_rehearsal";
+try {
+  ensureMgrReserveSchema(db, { legacyEcosystemSpent: 0n });
+  rehearseMgrMigration(db);
+  const tables = db.prepare("SELECT name,sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all();
+  const indexes = db.prepare("SELECT name,tbl_name,sql FROM sqlite_master WHERE type='index' AND sql IS NOT NULL ORDER BY name").all();
+  assert.equal(tables.length, 37);
+  assert.equal(indexes.length, 13);
+
+  await client.connect();
+  await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+  await client.query(`CREATE SCHEMA ${schema}`);
+  await client.query(`SET search_path TO ${schema}`);
+
+  for (const table of tables) {
+    const ddl = translateSqliteCreateTable({ table: table.name, sql: table.sql });
+    await client.query(ddl);
+  }
+  for (const index of indexes) {
+    await client.query(translateSqliteIndex({ table: index.tbl_name, sql: index.sql }));
+  }
+  for (const indexSql of postgresNoCaseIndexes()) await client.query(indexSql);
+
+  const pgTables = await client.query("SELECT table_name FROM information_schema.tables WHERE table_schema=$1 AND table_type='BASE TABLE' ORDER BY table_name", [schema]);
+  assert.equal(pgTables.rowCount, tables.length, "PostgreSQL debe crear todas las tablas inventariadas");
+  const sqliteColumns = tables.reduce((sum, table) => sum + db.prepare('PRAGMA table_info("' + table.name + '")').all().length, 0);
+  const pgColumns = await client.query("SELECT COUNT(*)::int AS n FROM information_schema.columns WHERE table_schema=$1", [schema]);
+  assert.equal(pgColumns.rows[0].n, sqliteColumns, "La traducción debe conservar todas las columnas");
+  const pgIndexes = await client.query("SELECT indexname FROM pg_indexes WHERE schemaname=$1", [schema]);
+  assert.equal(pgIndexes.rowCount, 50, "Deben conservarse índices explícitos, claves únicas y primarias");
+
+  // Validate exact important type mappings and case-insensitive cooperative uniqueness.
+  const mgr = await client.query("SELECT data_type FROM information_schema.columns WHERE table_schema=$1 AND table_name='mgr_ledger' AND column_name='mgr_delta_nano'", [schema]);
+  assert.equal(mgr.rows[0]?.data_type, "bigint");
+  const coops = await client.query("INSERT INTO coops(name,owner,created) VALUES('Huerta',1,1)");
+  await assert.rejects(client.query("INSERT INTO coops(name,owner,created) VALUES('HUERTA',2,2)"), /duplicate key|unique/i);
+
+  console.log(`POSTGRES_SCHEMA_TRANSLATION_OK tables=${pgTables.rowCount} columns=${sqliteColumns} indexes=${pgIndexes.rowCount}`);
+} finally {
+  await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`).catch(() => {});
+  await client.end().catch(() => {});
+  db.close();
+}
