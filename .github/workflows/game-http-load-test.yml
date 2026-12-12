@@ -36,6 +36,6 @@ jobs:
         with:
           node-version: "22"
       - name: Install project dependencies in runner only
-        run: npm install --no-package-lock
+        run: npm ci
       - name: Run staged synthetic HTTP load test
         run: node scripts/game-http-load-test.mjs
