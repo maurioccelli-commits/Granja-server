@@ -5,7 +5,7 @@ import { createValkeyCache } from "./src/cache/valkey-cache.js";
 
 let clock = 1000;
 const sqliteDb = new DatabaseSync(":memory:");
-const sqlite = createSqliteCache({ database: sqliteDb, namespace: "test", now: () => clock });
+const sqlite = createSqliteCache({ database: sqliteDb, namespace: "test", maxEntryBytes: 32, now: () => clock });
 
 assert.equal(sqlite.get("player:1"), null);
 sqlite.set("player:1", { online: true, count: 3 }, { ttlMs: 50 });
