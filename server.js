@@ -31,6 +31,7 @@ import { ensureMgrTonFeeSchema, createMgrTonFeeRequest, confirmMgrTonFeeDeposit,
 import { verifyMgrTonFeeDepositOnTestnet } from "./mgr-ton-fee-deposit-verifier.js";
 import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEligibleSeedProvenance, assertSeedProvenance } from "./seed-provenance.js";
 import { projectPlots } from "./src/game/plot-projection.js";
+import { projectFarmerLevel } from "./src/game/farmer-level-projection.js";
 import { projectPeriods } from "./src/game/period-projection.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -1171,20 +1172,14 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   const splitSeedLot=(lot,part,total)=>{ if(!lot||!Number.isFinite(part)||!Number.isFinite(total)||part<0||part>total||total<=0) fail("Lote de semillas inválido"); const ratio=part/total; const eligible=lot.eligible*ratio; const excluded=lot.excluded*ratio; return {part:{eligible,excluded},rest:{eligible:lot.eligible-eligible,excluded:lot.excluded-excluded}}; };
   const listingSeedLot=(listing)=>{ const raw=listing.item_provenance?JSON.parse(listing.item_provenance):null; const normalized=normalizeSeedProvenance([listing.qty_left],raw?[raw]:null,1)[0]; return {eligible:normalized.eligible,excluded:normalized.excluded}; };
   const crop = (c) => { if (!Number.isInteger(c) || c < 0 || c >= N) fail("Planta inválida"); return CROPS[c]; };
-  const nivelGranjero = (p) => {
-    if (!Number.isFinite(p.extra.gxp)) {
-      const legacyMax = Math.max(0, ...p.seeds.map((q,i)=>q>0?i:0), ...p.stakes.map((q,i)=>q>0?i:0), ...p.earned.map((q,i)=>q>0?i:0), ...p.plots.map(s=>s?s.c:0), ...((p.extra.fm?.sd||[]).map((q,i)=>q>0?i:0)));
-      const cosechasPrevias = Math.max(0, Number(p.extra.lc?.h || 0));
-      p.extra.gxp = cosechasPrevias * XP_POR_COSECHA;
-      p.extra.gmax = legacyMax;
-    }
-    const xp = Math.max(0, Math.floor(Number(p.extra.gxp) || 0));
-    const nivel = nivelPorXP(xp);
-    const unlockedCrop = Math.max(1, nivel, Math.floor(Number(p.extra.gmax) || 0));
-    return { nivel, xp, xpNivel: xpParaNivel(nivel), xpSiguiente: nivel >= NIVEL_MAXIMO_GRANJERO ? xpParaNivel(NIVEL_MAXIMO_GRANJERO) : xpParaNivel(nivel + 1), maximo: NIVEL_MAXIMO_GRANJERO, unlockedCrop };
-  };
+  const nivelGranjero = (p) => projectFarmerLevel(p, {
+    xpPerHarvest: XP_POR_COSECHA,
+    xpForLevel: xpParaNivel,
+    levelByXP: nivelPorXP,
+    maxLevel: NIVEL_MAXIMO_GRANJERO,
+  });
   const cropDesbloqueado = (p,c) => c <= nivelGranjero(p).unlockedCrop;
-  const sumarXP = (p,n) => { nivelGranjero(p); p.extra.gxp = Math.min(xpParaNivel(NIVEL_MAXIMO_GRANJERO), p.extra.gxp + n); };
+  const sumarXP = (p,n) => { const level = nivelGranjero(p); if (!Number.isFinite(p.extra.gxp)) { p.extra.gxp = level.xp; p.extra.gmax = level.legacyGmax ?? level.unlockedCrop; } p.extra.gxp = Math.min(xpParaNivel(NIVEL_MAXIMO_GRANJERO), p.extra.gxp + n); };
   return {
     iniciarSolicitud: () => { modsCacheKey = null; modsCacheValue = null; },
     // Prepara una solicitud autenticada sin ejecutar la actualización económica completa.
