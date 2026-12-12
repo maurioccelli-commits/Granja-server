@@ -3,7 +3,7 @@
   const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
   const fmt = (value, digits = 6) => Number.isFinite(Number(value)) ? new Intl.NumberFormat("es-AR", { maximumFractionDigits: digits }).format(Number(value)) : "—";
   const short = value => value ? String(value).slice(0, 8) + "…" + String(value).slice(-6) : "—";
-  let pool = null, direction = "buy", loading = false, error = "";
+  let pool = null, direction = "buy", loading = false, error = "", quoteTimer = null, quoteSeq = 0;
   const nav = document.querySelector(".tabs");
   if (!nav || document.getElementById("viewExchange")) return;
   const tab = document.createElement("button");
@@ -82,23 +82,42 @@
     if (!response.ok) throw new Error(data.error || "No se pudo consultar STON.fi.");
     return data;
   };
+  async function apiQuote(amount, dir) {
+    const tg = window.Telegram?.WebApp;
+    const headers = { "x-init-data": tg?.initData || "" };
+    if (!tg?.initData) headers["x-dev-user"] = "1";
+    const query = new URLSearchParams({ direction: dir, amount: String(amount) });
+    const response = await fetch("/api/exchange/mgr/quote?" + query.toString(), { method: "GET", headers, cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "STON.fi no pudo cotizar este intercambio.");
+    return data;
+  }
   function renderQuote() {
-    const amount = Number($("exAmount").value);
-    if (!pool || !Number.isFinite(amount) || amount <= 0) {
-      $("exOutput").textContent = $("exFeeAmount").textContent = $("exImpact").textContent = $("exMinimum").textContent = "—";
+    const amount = String($("exAmount").value || "").trim();
+    const seq = ++quoteSeq;
+    clearTimeout(quoteTimer);
+    $("exOutput").textContent = $("exFeeAmount").textContent = $("exImpact").textContent = $("exMinimum").textContent = $("exGas").textContent = "—";
+    if (!pool || !amount || !/^(?:0|[1-9]\\d*)(?:\\.\\d+)?$/.test(amount) || Number(amount) <= 0) {
+      $("exQuoteStatus").textContent = "Ingresá una cantidad válida para consultar la simulación oficial.";
       return;
     }
-    const buy = direction === "buy";
-    const reserveIn = buy ? pool.reserveGRAM : pool.reserveMGR;
-    const reserveOut = buy ? pool.reserveMGR : pool.reserveGRAM;
-    const afterFee = amount * (1 - pool.totalFeePercent / 100);
-    const output = reserveOut * afterFee / (reserveIn + afterFee);
-    const spot = reserveOut / reserveIn;
-    const impact = Math.max(0, (1 - (output / afterFee) / spot) * 100);
-    $("exOutput").textContent = fmt(output, buy ? 6 : 9) + (buy ? " MGR" : " GRAM");
-    $("exFeeAmount").textContent = fmt(amount - afterFee, buy ? 6 : 9) + " " + (buy ? "GRAM" : "MGR");
-    $("exImpact").textContent = fmt(impact, 3) + " %";
-    $("exMinimum").textContent = fmt(output * .99, buy ? 6 : 9) + (buy ? " MGR" : " GRAM");
+    $("exQuoteStatus").textContent = "Consultando simulación oficial de STON.fi…";
+    quoteTimer = setTimeout(async () => {
+      try {
+        const quote = await apiQuote(amount, direction);
+        if (seq !== quoteSeq) return;
+        const buy = direction === "buy";
+        $("exOutput").textContent = fmt(quote.outputAmount, buy ? 6 : 9) + (buy ? " MGR" : " GRAM");
+        $("exFeeAmount").textContent = fmt(quote.feePercent, 4) + " %";
+        $("exImpact").textContent = fmt(quote.priceImpactPercent, 3) + " %";
+        $("exMinimum").textContent = fmt(quote.minOutputAmount, buy ? 6 : 9) + (buy ? " MGR" : " GRAM");
+        $("exGas").textContent = quote.gasBudgetGRAM == null ? "No informado" : fmt(quote.gasBudgetGRAM, 4) + " GRAM";
+        $("exQuoteStatus").textContent = "Simulación STON.fi correcta · Router v" + quote.routerVersion + " · tolerancia 1 % · solo lectura.";
+      } catch (e) {
+        if (seq !== quoteSeq) return;
+        $("exQuoteStatus").textContent = "No se pudo cotizar: " + e.message;
+      }
+    }, 350);
   }
   function renderPool() {
     if (!pool) return;
@@ -109,7 +128,7 @@
     $("exTvl").textContent = pool.tvlUsd == null ? "No informado" : "USD " + fmt(pool.tvlUsd, 2);
     $("exVolume").textContent = pool.volume24hUsd == null ? "No informado" : "USD " + fmt(pool.volume24hUsd, 2);
     $("exUpdated").textContent = new Date(pool.updatedAt).toLocaleTimeString("es-AR");
-    $("exPoolStatus").textContent = "Pool verificado por API STON.fi · " + short(pool.poolAddress) + " · solo lectura.";
+    $("exPoolStatus").textContent = "Pool verificado por API STON.fi · " + short(pool.poolAddress) + " · Master MGR validado · Router v" + pool.routerVersion + " · solo lectura.";
     renderQuote();
   }
   async function refresh() {
