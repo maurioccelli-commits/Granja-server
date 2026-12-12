@@ -56,6 +56,7 @@
       <b>Wallet TON Mainnet</b>
       <button class="btn" id="exConnectWallet" style="width:100%;margin-top:10px">🔗 Conectar wallet</button>
       <div class="ex-status" id="exWalletStatus" role="status" style="margin-top:8px">Conectá tu wallet TON Mainnet para operar. La conexión por sí sola no mueve fondos.</div>
+      <div class="ex-status" id="exTrialStatus" role="status" style="display:none;margin-top:8px"></div>
     </div>
     <div class="ex-card">
       <b>Operar MGR</b>
@@ -89,6 +90,32 @@
   async function apiQuote(amount, dir) {
     if (typeof window.api !== "function") throw new Error("La autenticación de Mini Granja no está disponible.");
     return window.api("exchange/mgr/quote", { direction: dir, amount: String(amount) });
+  }
+  function renderTrialState(state) {
+    const box = $("exTrialStatus");
+    if (!box) return;
+    const status = state?.status;
+    if (!status) { box.style.display = "none"; box.textContent = ""; return; }
+    box.style.display = "block";
+    const signature = state.signatureStatus || "not_confirmed";
+    if (status === "issued") {
+      box.textContent = signature === "awaiting_wallet_signature"
+        ? "Compra piloto preparada. El permiso de un solo uso está consumido y la solicitud quedó pendiente de firma en Wallet. No hay confirmación de firma ni de liquidación on-chain."
+        : "Permiso de compra piloto consumido. No hay confirmación registrada de firma ni de liquidación on-chain. No se habilitará otro intento con esta autorización.";
+    } else if (status === "authorized") {
+      box.textContent = "Wallet verificada. La autorización de compra piloto está disponible, sujeta a los controles de seguridad.";
+    } else {
+      box.textContent = "Estado de la autorización de compra piloto: " + status + ".";
+    }
+  }
+  async function refreshTrialState() {
+    if (!pool?.trialEnabled || !connectedWallet?.account?.address) return;
+    try {
+      const current = await window.api("exchange/mgr/trial-status", { walletAddress: connectedWallet.account.address });
+      trialAuthorized = !!current?.authorized;
+      renderTrialState(current?.trialState);
+    } catch {}
+    updateSwapButton();
   }
   function updateSwapButton() {
     const trialOnly = !!(pool?.trialEnabled && !pool?.transactionsEnabled);
@@ -144,9 +171,7 @@
     $("exUpdated").textContent = new Date(pool.updatedAt).toLocaleTimeString("es-AR");
     $("exPoolStatus").textContent = "Pool verificado por API STON.fi · " + short(pool.poolAddress) + " · Master MGR validado · Router v" + pool.routerVersion + " · solo lectura.";
     if (pool.trialEnabled && connectedWallet?.account?.address) {
-      window.api("exchange/mgr/trial-status", { walletAddress: connectedWallet.account.address })
-        .then(status => { trialAuthorized = !!status?.authorized; updateSwapButton(); })
-        .catch(() => { trialAuthorized = false; updateSwapButton(); });
+      refreshTrialState().catch(() => {});
     }
     updateSwapButton();
     renderQuote();
@@ -217,10 +242,12 @@
                 walletStateInit: wallet.account.walletStateInit,
               });
               trialAuthorized = !!verified?.authorized;
+              await refreshTrialState();
               $("exWalletStatus").textContent = trialAuthorized
                 ? "Wallet Mainnet verificada para la única compra autorizada · " + short(wallet.account.address)
                 : "La wallet no quedó autorizada para la prueba.";
             } catch (e) {
+              await refreshTrialState();
               $("exWalletStatus").textContent = "No se pudo verificar TON Proof: " + e.message + " · Wallet conectada: " + short(wallet.account.address);
             }
           } else {
@@ -229,7 +256,8 @@
                 walletAddress: wallet.account.address,
               });
               trialAuthorized = !!current?.authorized;
-              if (!trialAuthorized) $("exWalletStatus").textContent = "Esta conexión no incluye TON Proof. Desconectá y volvé a conectar para verificar la wallet.";
+              renderTrialState(current?.trialState);
+              if (!trialAuthorized) $("exWalletStatus").textContent = "Esta conexión no incluye TON Proof. Desconectá y volvé a conectar para verificar la wallet."
             } catch {}
           }
         }
@@ -272,7 +300,7 @@
         direction, amount, walletAddress: connectedWallet.account.address,
       });
       const q = tx.quote;
-      if (tx.trial?.oneShot) trialAuthorized = false;
+      if (tx.trial?.oneShot) { trialAuthorized = false; await refreshTrialState(); }
       $("exOutput").textContent = fmt(q.outputAmount, buy ? 6 : 9) + (buy ? " MGR" : " TON");
       $("exMinimum").textContent = fmt(q.minOutputAmount, buy ? 6 : 9) + (buy ? " MGR" : " TON");
       const gas = tx.gasBreakdown;
