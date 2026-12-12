@@ -227,3 +227,37 @@ La presencia no puede vivir solo en memoria si hay varios servidores. Debe resid
 ### Límites de esta etapa
 
 Este modelo queda como diseño, no como cambio de comportamiento activo. No se cambió la economía, no se creó presencia operativa, no se añadió Redis/Valkey, no se conectó PostgreSQL al juego y no se desplegó ni fusionó nada. La rama de trabajo sigue aislada.
+
+
+## Auditoría del comportamiento actual: online/offline
+
+Revisión directa de `server.js` en la rama de trabajo:
+
+### Lo que ya sucede
+
+- No existe un ciclo que recorra todos los jugadores y ejecute `accrue()` cada minuto.
+- La actualización individual se dispara por solicitudes autenticadas.
+- La ruta `estado` está en `rutasRequierenEstadoActualizado` y llama a `game.estado(id,name)`.
+- Las acciones económicas pasan por `act()`, que ejecuta `granjeroTrabaja()`, `accrue()`, `roll()` y guarda al jugador dentro de una transacción.
+- Por lo tanto, un jugador desconectado no consume ciclos individuales de producción simplemente por estar desconectado. El progreso pendiente se calcula cuando vuelve a realizar una solicitud que requiere estado actualizado.
+- La actividad se registra mediante `last_seen`, con una limitación de escritura de una vez cada 10 segundos por jugador y proceso. Esto se usa para presencia/estadísticas; no es un motor de producción.
+
+### El coste que sí existe
+
+- Cada consulta a `estado` ejecuta la ruta transaccional completa y guarda el jugador, aunque el refresco sea repetido y no haya cambiado el resultado.
+- Las acciones económicas también liquidan progreso antes de aplicar la acción; esta protección debe conservarse para que no se puedan gastar saldos desactualizados.
+- `mercadoEstado()` realiza mantenimiento de vencimientos y devoluciones de publicaciones al abrir el mercado. Es trabajo global compartido mezclado con una lectura, no producción individual de un jugador offline.
+- Algunas vistas invocan funciones que pueden sincronizar eventos o preparar datos; antes de convertirlas en lecturas puras hay que eliminar esos efectos secundarios de forma controlada.
+
+### Decisión
+
+No añadir ahora un worker que despierte jugadores online ni un sistema de heartbeats que ejecute producción. El comportamiento existente ya es bajo demanda para el jugador offline. Un heartbeat adicional que solo renueve presencia podría incluso sumar tráfico sin aportar valor al cálculo económico.
+
+La mejora prioritaria es separar:
+1. **Lectura/proyección:** responder a refrescos sin escribir ni liquidar de nuevo el progreso.
+2. **Liquidación:** procesar el tiempo pendiente solo al entrar por primera vez tras una pausa relevante o antes de una acción que dependa de saldos/recursos, con bloqueo e idempotencia.
+3. **Mantenimiento global:** mover vencimientos del mercado y otras tareas compartidas a procesos independientes con reclamación y ledger exactamente una vez.
+
+### Restricción de seguridad
+
+No cambiar todavía `game.estado()` ni retirar `accrue()` de `act()`. La extracción de proyecciones de parcelas y staking es preparatoria; faltan equivalencia completa de vista, animales y granjero automático, reloj/azar deterministas y pruebas de concurrencia/rollback. No activar un nuevo modelo hasta demostrar que produce exactamente los mismos resultados económicos.
