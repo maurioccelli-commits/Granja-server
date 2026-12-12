@@ -2,6 +2,10 @@
 # No utiliza Railway, credenciales de producción, ni bases de datos persistentes.
 name: Isolated game HTTP load test
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   push:
