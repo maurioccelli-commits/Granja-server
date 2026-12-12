@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { Address } from "@ton/core";
 import { calculateMGRExchangeQuote, getMGRExchangePool, simulateMGRExchangeQuote, buildMGRExchangeTransaction } from "./mgr-exchange.js";
 
 const pool = { reserveMGR: 3_460_412, reserveGRAM: 5.90459, totalFeePercent: 0.2 };
@@ -65,3 +66,10 @@ assert.equal(officialQuote.gasBudgetGRAM, "0.03");
 assert.equal(officialQuote.routerVersion, 2);
 await assert.rejects(() => simulateMGRExchangeQuote({ direction: "buy", amount: "1e2", fetchImpl: fakeFetch }), /cantidad inválida/i);
 console.log("MGR Exchange: simulación oficial STON.fi y precisión decimal OK.");
+
+const wrongNetworkWallet = Address.parse("-1:" + "11".repeat(32)).toString();
+await assert.rejects(
+  () => buildMGRExchangeTransaction({ direction: "buy", amount: "1", walletAddress: wrongNetworkWallet }),
+  /TON Mainnet/i
+);
+console.log("MGR Exchange: rechazo de wallets fuera de Mainnet OK.");
