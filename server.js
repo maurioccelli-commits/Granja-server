@@ -35,6 +35,8 @@ import { projectFarmerLevel } from "./src/game/farmer-level-projection.js";
 import { projectPeriods } from "./src/game/period-projection.js";
 import { projectOrdersView } from "./src/game/orders-projection.js";
 import { projectPublicEvents } from "./src/game/events-projection.js";
+import { projectActiveEventRows } from "./src/game/events-active-projection.js";
+import { startEventMaintenance } from "./src/game/events-maintenance.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const railwayUsage = createRailwayUsage();
@@ -1058,7 +1060,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     // si el granjero trabaja "en el pasado" se usan los eventos que estaban activos en ese momento (ventana: fin - duración)
     let evs;
     if (reloj !== null) evs = db.prepare("SELECT type,params FROM events WHERE status IN ('active','ended') AND ends-dur<=? AND ends>=? ORDER BY id ASC").all(reloj, reloj);
-    else { evSync(); evs = db.prepare("SELECT type,params FROM events WHERE status='active' ORDER BY id ASC").all(); }
+    else evs = projectActiveEventRows(db.prepare("SELECT * FROM events WHERE status IN ('active','scheduled') ORDER BY id ASC").all(), now());
     // Los efectos se ACUMULAN (clima + eventos): se ordenan de menor a mayor beneficio y se combinan multiplicando.
     // Ej.: ventoso (x1,1) + crecimiento x2 = x2,2. Los descuentos y chances se combinan como 1-(1-a)(1-b); el descuento máximo es 90 %.
     const F = { rew: [], grow: [], ani: [], vid: [], dbl: [], wdisc: [], sdisc: [], rdisc: [] };
@@ -1188,6 +1190,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   const sumarXP = (p,n) => { const level = nivelGranjero(p); if (!Number.isFinite(p.extra.gxp)) { p.extra.gxp = level.xp; p.extra.gmax = level.legacyGmax ?? level.unlockedCrop; } p.extra.gxp = Math.min(xpParaNivel(NIVEL_MAXIMO_GRANJERO), p.extra.gxp + n); };
   return {
     iniciarSolicitud: () => { modsCacheKey = null; modsCacheValue = null; },
+    sincronizarEventos: () => { evSync(); },
     // Prepara una solicitud autenticada sin ejecutar la actualización económica completa.
     // Las acciones llaman a act() o administran su propia transacción; solo las lecturas
     // que necesitan producción actualizada deben llamar a estado().
@@ -4407,6 +4410,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 
   createServer(db, game).listen(CFG.port, async () => {
     console.log(`Granja escuchando en el puerto ${CFG.port}${CFG.dev ? " (MODO DEV)" : ""}`);
+    startEventMaintenance(game);
+    console.log("Mantenimiento independiente de eventos activado");
     if (CFG.botToken) { iniciarAvisos(game); console.log("Avisos por Telegram activados"); }
     if (CFG.botToken && CFG.codesChat) { iniciarCodigos(game); console.log("Publicación de códigos en el canal activada"); }
     if (CFG.botToken && CFG.publicUrl && CFG.webhookSecret) {
