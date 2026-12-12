@@ -338,3 +338,8 @@ Nueva comprobación de Railway production:
 - `Granja-server` sigue en el deployment de main existente; no tiene `DATABASE_URL` ni otra variable de conexión PostgreSQL. No se cambió su configuración ni su volumen SQLite.
 
 **Resultado:** la batería del proyecto y los ensayos automatizados de importación/esquema están aprobados. La prueba de esquema completo usa filas sintéticas y no contiene los datos reales de los jugadores. La importación real del snapshot de 3.958 filas en un PostgreSQL aislado, el portado async del runtime y el ensayo de concurrencia/rollback de la aplicación siguen siendo gates obligatorios. No se recomienda cambiar la base aún.
+
+
+### Preservación explícita del rowid de códigos
+
+El importador ahora conserva también el rowid oculto de SQLite que usa el panel de códigos para desempatar `created DESC, rowid DESC`. En PostgreSQL se materializa como `codes.sqlite_rowid` identity; el importador carga el valor original y restaura su secuencia. El portado del runtime debe cambiar esa consulta a `ORDER BY created DESC, sqlite_rowid DESC`. La prueba de esquema completo comprueba que el valor histórico sobrevive y que la secuencia continúa.
