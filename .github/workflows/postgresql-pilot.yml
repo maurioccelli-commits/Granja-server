@@ -65,3 +65,5 @@ jobs:
         run: node scripts/postgres-job-store-test.js
       - name: Run economic idempotency checks
         run: node scripts/postgres-idempotency-test.js
+
+# Re-ejecutar validación tras ajustar la prueba concurrente.
