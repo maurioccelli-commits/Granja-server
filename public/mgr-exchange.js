@@ -94,7 +94,7 @@
     const afterFee = amount * (1 - pool.totalFeePercent / 100);
     const output = reserveOut * afterFee / (reserveIn + afterFee);
     const spot = reserveOut / reserveIn;
-    const impact = Math.max(0, (1 - (output / amount) / spot) * 100);
+    const impact = Math.max(0, (1 - (output / afterFee) / spot) * 100);
     $("exOutput").textContent = fmt(output, buy ? 6 : 9) + (buy ? " MGR" : " GRAM");
     $("exFeeAmount").textContent = fmt(amount - afterFee, buy ? 6 : 9) + " " + (buy ? "GRAM" : "MGR");
     $("exImpact").textContent = fmt(impact, 3) + " %";
