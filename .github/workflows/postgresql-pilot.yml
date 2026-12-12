@@ -7,6 +7,8 @@ on:
     branches: [work/postgresql-scalability]
     paths:
       - "scripts/postgres-smoke-test.js"
+      - "scripts/postgres-schema-translation-test.mjs"
+      - "src/db/sqlite-postgres-ddl.js"
       - "scripts/postgres-data-fingerprint-test.mjs"
       - "src/db/data-fingerprint.js"
       - "scripts/postgres-job-store-test.js"
@@ -21,6 +23,8 @@ on:
       - "src/db/migrations/002-operation-idempotency.sql"
       - "src/db/migrations/001-background-jobs.sql"
       - "scripts/sqlite-schema-inventory.mjs"
+      - "scripts/postgres-schema-translation-test.mjs"
+      - "src/db/sqlite-postgres-ddl.js"
       - "scripts/game-state-characterization-test.mjs"
       - "scripts/plot-projection-test.mjs"
       - "scripts/staking-projection-test.mjs"
@@ -134,6 +138,8 @@ jobs:
         run: npm install --no-save --package-lock=false pg
       - name: Export exact legacy SQLite schema from an in-memory database
         run: node scripts/sqlite-schema-inventory.mjs
+      - name: Rehearse full SQLite schema translation in PostgreSQL
+        run: node scripts/postgres-schema-translation-test.mjs
       - name: Characterize repeated game-state reads with a fixed clock
         run: node scripts/game-state-characterization-test.mjs
       - name: Verify immutable crop plot projection
