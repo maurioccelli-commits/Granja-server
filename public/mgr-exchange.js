@@ -139,7 +139,11 @@
     $("exVolume").textContent = pool.volume24hUsd == null ? "No informado" : "USD " + fmt(pool.volume24hUsd, 2);
     $("exUpdated").textContent = new Date(pool.updatedAt).toLocaleTimeString("es-AR");
     $("exPoolStatus").textContent = "Pool verificado por API STON.fi · " + short(pool.poolAddress) + " · Master MGR validado · Router v" + pool.routerVersion + " · solo lectura.";
-    if (pool.trialEnabled && pool.trialAuthorized && connectedWallet?.account?.address) trialAuthorized = true;
+    if (pool.trialEnabled && connectedWallet?.account?.address) {
+      window.api("exchange/mgr/trial-status", { walletAddress: connectedWallet.account.address })
+        .then(status => { trialAuthorized = !!status?.authorized; updateSwapButton(); })
+        .catch(() => { trialAuthorized = false; updateSwapButton(); });
+    }
     updateSwapButton();
     renderQuote();
   }
