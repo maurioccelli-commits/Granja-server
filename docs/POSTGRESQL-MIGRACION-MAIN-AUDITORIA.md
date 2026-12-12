@@ -320,3 +320,21 @@ Los side effects externos (Telegram, TON, AdsGram/Monetag) deben ejecutarse fuer
 - La consulta de cooperativas por nombre debe aplicar `lower(name COLLATE "C") = lower($1 COLLATE "C")` para mantener el mismo comportamiento que el índice único.
 
 Esta lista cubre los 26 bloques transaccionales encontrados por búsqueda estática y las construcciones SQLite específicas enumeradas en la sección anterior. No sustituye pruebas de carrera bajo carga ni una revisión del call graph async/await.
+
+
+### Resultado final de CI y verificación de producción (2026-12-12)
+
+En el HEAD de ensayo `d75d9c79f874d1d81729839a6bc66354a782782b`:
+- Workflow `PostgreSQL migration rehearsal`, run `49040064063`: **completed / success**. Incluye PostgreSQL 18 efímero, plan read-only, importación pequeña y esquema completo 40 tablas / 21 índices.
+- Workflow general `Tests`, run `49040064071`: **completed / success**. La batería completa existente más el nuevo test de planificación pasó.
+- Workflow `MGR Exchange checks`, run `49040064061`: **completed / success**.
+- PR #240 está abierto como draft y no fusionado. La documentación de auditoría y concurrencia está en la misma rama.
+
+Nueva comprobación de Railway production:
+- `Postgres` sigue Online, deployment SUCCESS, 1/1 réplicas.
+- La base sigue vacía: cero tablas de usuario, cero bytes de tablas e índices; no se ha importado ninguna fila.
+- PITR desactivado y sin horarios de backup.
+- `Granja-server` y `Granja-MGR-Testnet` siguen Online, 1/1 réplicas, sin despliegues fallidos ni cambios staged.
+- `Granja-server` sigue en el deployment de main existente; no tiene `DATABASE_URL` ni otra variable de conexión PostgreSQL. No se cambió su configuración ni su volumen SQLite.
+
+**Resultado:** la batería del proyecto y los ensayos automatizados de importación/esquema están aprobados. La prueba de esquema completo usa filas sintéticas y no contiene los datos reales de los jugadores. La importación real del snapshot de 3.958 filas en un PostgreSQL aislado, el portado async del runtime y el ensayo de concurrencia/rollback de la aplicación siguen siendo gates obligatorios. No se recomienda cambiar la base aún.
