@@ -26,6 +26,37 @@ CREATE INDEX background_jobs_stale_idx ON background_jobs (locked_at,id) WHERE s
 try {
   await pool.query(schema);
   const jobs = createPostgresJobStore(database);
+
+  // The business write and its notification must commit or roll back together.
+  await pool.query("CREATE TABLE business_events (id TEXT PRIMARY KEY)");
+  await assert.rejects(
+    database.withTransaction(async client => {
+      await client.query("INSERT INTO business_events (id) VALUES ($1)", ["rollback-event"]);
+      await jobs.enqueueInTransaction(client, {
+        topic: "telegram.notice", dedupeKey: "rollback-notice", payload: { event: "rollback-event" },
+      });
+      throw new Error("simulated business failure");
+    }),
+    /simulated business failure/,
+  );
+  const rolledBack = await pool.query(
+    "SELECT (SELECT COUNT(*) FROM business_events WHERE id='rollback-event') AS events, (SELECT COUNT(*) FROM background_jobs WHERE dedupe_key='rollback-notice') AS jobs",
+  );
+  assert.equal(Number(rolledBack.rows[0].events), 0);
+  assert.equal(Number(rolledBack.rows[0].jobs), 0);
+
+  await database.withTransaction(async client => {
+    await client.query("INSERT INTO business_events (id) VALUES ($1)", ["committed-event"]);
+    await jobs.enqueueInTransaction(client, {
+      topic: "telegram.notice", dedupeKey: "committed-notice", payload: { event: "committed-event" },
+    });
+  });
+  const committed = await pool.query(
+    "SELECT (SELECT COUNT(*) FROM business_events WHERE id='committed-event') AS events, (SELECT COUNT(*) FROM background_jobs WHERE dedupe_key='committed-notice') AS jobs",
+  );
+  assert.equal(Number(committed.rows[0].events), 1);
+  assert.equal(Number(committed.rows[0].jobs), 1);
+
   const first = await jobs.enqueue({ topic: "telegram.notice", dedupeKey: "notice-1", payload: { player: "test", message: "hello" } });
   const duplicate = await jobs.enqueue({ topic: "telegram.notice", dedupeKey: "notice-1", payload: { player: "test", message: "hello" } });
   assert.equal(first.created, true);
