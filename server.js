@@ -3003,6 +3003,17 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
     try {
       const url = new URL(req.url, "http://x");
 
+      if (req.method === "GET" && url.pathname === "/tonconnect-manifest.json") {
+        const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim().toLowerCase();
+        if (!/^[a-z0-9.-]+(?::\\d{1,5})?$/.test(host)) return json(res, 400, { error: "Host inválido" });
+        const origin = "https://" + host;
+        return json(res, 200, {
+          url: origin,
+          name: "Mini Granja - MGR Exchange",
+          iconUrl: origin + "/mgr-icon.png",
+        });
+      }
+
       // Webhook de Telegram (pagos con Stars)
       if (req.method === "POST" && url.pathname === "/telegram/webhook") {
         if (!CFG.webhookSecret || req.headers["x-telegram-bot-api-secret-token"] !== CFG.webhookSecret) return json(res, 401, { error: "no" });
