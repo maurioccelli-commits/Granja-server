@@ -1,0 +1,9 @@
+{
+  "name": "Mini Granja",
+  "short_name": "Mini Granja",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#14301a",
+  "theme_color": "#14301a",
+  "icons": [{"src":"/mgr-icon.png","sizes":"180x180","type":"image/png"}]
+}
