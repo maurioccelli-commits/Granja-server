@@ -710,6 +710,7 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
   <div class="row" id="dockRow">
     <button class="act hot" id="adbtn" style="display:none"><span>🌱</span>1 semilla</button>
     <button class="act hot" id="adbtnW" style="display:none"><span>💧</span>1 agua</button>
+    <button class="act hot" id="adbtnR" style="display:none"><span>💊</span>1 remedio</button>
   </div>
 </div>
 
@@ -1993,8 +1994,9 @@ function renderFarm() {
   const mo = a.monetag;
   const videosDisponibles = !!(a.enabled && mo);
   const vb = (id, on, txt) => { const b = $(id); b.style.display = on ? "" : "none"; if (on) b.innerHTML = `<span>${txt.icon}</span>${txt.label}`; return on ? 1 : 0; };
-  const nv = vb("adbtn", videosDisponibles, { icon: "📺", label: "1 semilla" })
-    + vb("adbtnW", videosDisponibles, { icon: "📺", label: "1 agua" });
+  const nv = vb("adbtn", videosDisponibles, { icon: "🌱", label: "1 semilla" })
+    + vb("adbtnW", videosDisponibles, { icon: "💧", label: "1 agua" })
+    + vb("adbtnR", videosDisponibles, { icon: "💊", label: "1 remedio" });
   $("dockRow").style.gridTemplateColumns = `repeat(${Math.max(1, nv)},1fr)`;
   $("dock").style.display = nv ? "" : "none";
   const secas = sinAguaIdx(now);
@@ -2306,7 +2308,7 @@ const AYUDA = [
   ["🟫", "Parcelas, riego y cosecha", "Seguí el crecimiento, regá cuando haga falta, curá plantas enfermas y cosechá cuando estén listas.", "farm", "#plotsTitle"],
   ["🌦️", "Clima", "El clima cambia con el tiempo y puede modificar las condiciones de tu granja.", "farm", "#wxBar"],
   ["🎉", "Eventos y regalos", "Consultá los eventos temporales activos y reclamá sus regalos antes de que terminen.", "farm", "#evBar"],
-  ["📺", "Videos con premio", "Cuando estén disponibles, mirá videos voluntarios para recibir semillas o agua.", "farm", "#dockRow"],
+  ["📺", "Videos con premio", "Cuando estén disponibles, mirá videos voluntarios para recibir semillas, agua o remedios.", "farm", "#dockRow"],
   ["🧑‍🌾", "Granjero premium", "Alquilá el ayudante, elegí qué tareas realiza y administrá las semillas de su propio stock.", "farmer", "#fmPlans"],
   ["🔔", "Avisos de Telegram", "Activá o desactivá los mensajes del bot sobre cultivos listos y falta de agua. Primero iniciá el bot con /start.", "farm", "#bAvisos"],
   ["🌐 COMUNIDAD"],
@@ -3033,6 +3035,7 @@ $("activityMore").onclick = () => { if (activityCursor) loadActivity(false); };
 $("bPlot").onclick = $("bPlot2").onclick = () => call("parcela");
 $("adbtn").onclick = () => verAnuncio("semillas");
 $("adbtnW").onclick = () => verAnuncio("agua");
+$("adbtnR").onclick = () => verAnuncio("remedio");
 
 const amount = () => Math.floor(Number($("stAmt").value));
 document.querySelectorAll("#viewStake .chips button").forEach((b) => b.onclick = () => {
