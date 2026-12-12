@@ -99,3 +99,21 @@ Each area must have parity tests against the existing SQLite behavior before pro
 - Load-test report states the tested concurrency and workload honestly; no extrapolated guarantee.
 - Testnet and production are demonstrably isolated.
 - No production database or player data is changed during development.
+
+
+## Estado actualizado de preparación de migración — 2026-12-12
+
+Se completó una primera cadena de ensayo, aislada de Railway:
+
+1. Traducción ejecutable del esquema actual: PostgreSQL 16 creó 37 tablas, 257 columnas y 66 índices.
+2. Huellas de datos por tabla con BIGINT exacto, texto/JSON, números, NULL y binarios.
+3. Importador transaccional SQLite → PostgreSQL: orden por claves foráneas, lotes, comparación de huellas, secuencias identity y rollback total ante errores.
+4. Auditoría económica MGR en origen y destino: reservas, subpresupuestos, saldos por jugador, conversiones diarias, asignación total, retiros, créditos y comisiones TON.
+5. Preflight de copia SQLite en solo lectura, con integridad y claves foráneas.
+6. CLI de migración con copia de trabajo, confirmación explícita del destino y esquema PostgreSQL nuevo.
+
+La prueba completa usa PostgreSQL 16 efímero y datos sintéticos; verifica que un entero corrupto aborta la migración y no deja tablas parciales. La fuente SQLite no se modifica.
+
+**Lo que todavía no está terminado:** no se ha abierto una copia real de Testnet ni de Producción; no se ha provisionado PostgreSQL en Railway; no se ha conectado el runtime del juego al driver PostgreSQL; no se ha migrado tráfico ni datos reales. El servidor sigue dependiendo de operaciones SQLite sincrónicas en muchos dominios. La migración de datos ya tiene una herramienta de ensayo, pero el refactor asíncrono de la aplicación y la validación con una copia real son bloqueos previos al corte.
+
+La estrategia sigue siendo: backup congelado → preflight → copia de trabajo y migraciones SQLite → ensayo PostgreSQL Testnet → conciliación y restauración → migración final en ventana de corte → cambio de runtime solo después de todas las pruebas. La base SQLite y sus backups R2 deben conservarse hasta validar la vuelta atrás.
