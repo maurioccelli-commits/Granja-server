@@ -114,7 +114,7 @@ try {
   const rolledBack = await client.query("SELECT 1 FROM pg_namespace WHERE nspname=$1", [badSchema]);
   assert.equal(rolledBack.rowCount, 0, "Un fallo de conciliación debe revertir también el esquema y sus tablas");
 
-  console.log("POSTGRES_FULL_MIGRATION_REHEARSAL_OK tables=" + result.totalTables + " rows=" + result.totalRows + " sourceReadOnly=true identitySequences=verified rollback=verified");
+  console.log("POSTGRES_FULL_MIGRATION_REHEARSAL_OK tables=" + result.totalTables + " rows=" + result.totalRows + " sourceUnchanged=true identitySequences=verified rollback=verified");
 } finally {
   await client.query("DROP SCHEMA IF EXISTS " + schema + " CASCADE").catch(() => {});
   await client.end().catch(() => {});
