@@ -44,9 +44,11 @@ try {
 
   const second = await jobs.enqueue({ topic: "telegram.notice", dedupeKey: "notice-2", payload: { player: "test2" } });
   const claimSecond = await jobs.claim({ limit: 1, lockToken: "worker-C" });
+  assert.equal(claimSecond.length, 1);
   assert.equal(String(claimSecond[0].id), String(second.job.id));
   const retried = await jobs.retry({ id: claimSecond[0].id, lockToken: "worker-C", error: "temporary", delaySeconds: 1, maxAttempts: 3 });
   assert.equal(retried.status, "pending");
+  await pool.query("UPDATE background_jobs SET available_at = NOW() - INTERVAL '1 second' WHERE id = $1", [second.job.id]);
 
   const third = await jobs.enqueue({ topic: "telegram.notice", dedupeKey: "notice-3", payload: { player: "test3" } });
   await pool.query("UPDATE background_jobs SET available_at = NOW() - INTERVAL '1 second' WHERE id = $1", [third.job.id]);
