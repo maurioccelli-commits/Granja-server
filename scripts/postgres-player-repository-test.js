@@ -87,7 +87,11 @@ try {
   assert.equal(legacyRead.collects, null);
   assert.equal(legacyRead.extra, null);
 
-  console.log("POSTGRES_PLAYER_REPOSITORY_OK create=1 concurrentIncrements=40 rollback=verified existingStatePreserved=true legacyNullableJson=verified");
+  // Never silently round a PostgreSQL BIGINT beyond JavaScript's safe integer range.
+  await admin.query('UPDATE "' + schema + '".players SET stake_t = $1 WHERE id = $2', ["9007199254740992", legacyId]);
+  await assert.rejects(repository.read(legacyId), /excede el rango seguro/);
+
+  console.log("POSTGRES_PLAYER_REPOSITORY_OK create=1 concurrentIncrements=40 rollback=verified existingStatePreserved=true legacyNullableJson=verified bigintPrecision=fail-closed");
 } finally {
   await admin.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE').catch(() => {});
   await admin.end();
