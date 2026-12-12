@@ -221,7 +221,7 @@
                 ? "Wallet Mainnet verificada para la única compra autorizada · " + short(wallet.account.address)
                 : "La wallet no quedó autorizada para la prueba.";
             } catch (e) {
-              $("exWalletStatus").textContent = "No se pudo verificar TON Proof: " + e.message;
+              $("exWalletStatus").textContent = "No se pudo verificar TON Proof: " + e.message + " · Wallet conectada: " + short(wallet.account.address);
             }
           } else {
             try {
