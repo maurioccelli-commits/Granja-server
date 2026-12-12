@@ -80,12 +80,11 @@ try {
   assert.equal(hasMGRExchangeTrialAuthorization(db, playerId, wallet), false);
 
   const otherPlayerChallenge = issueMGRExchangeTrialChallenge(db, playerId + 1, now);
-  const otherPlayer = await verifyMGRExchangeTrialWallet({
+  await assert.rejects(() => verifyMGRExchangeTrialWallet({
     db, playerId: playerId + 1, address: wallet, chain: "-239",
     proof: { payload: otherPlayerChallenge.payload, timestamp: Math.floor(now / 1000), signature: "mock" },
     stateInit, expectedDomain: "granja.example", expectedWallet: wallet, now, verify,
-  });
-  assert.equal(otherPlayer.status, "proof_invalid", "the mock verifier must reject a different proof identity");
+  }), /UNIQUE constraint/i, "one wallet cannot authorize a second Telegram identity");
 } finally {
   db.close();
 }
