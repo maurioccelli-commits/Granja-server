@@ -52,6 +52,38 @@ function orderedTablesFor(db) {
   }
   return ordered;
 }
+export function inspectSqliteSnapshot(sqliteDb) {
+  if (!sqliteDb || typeof sqliteDb.prepare !== "function") throw new TypeError("Se requiere una conexión SQLite abierta.");
+  const integrity = sqliteDb.prepare("PRAGMA integrity_check").all();
+  if (integrity.length !== 1 || integrity[0].integrity_check !== "ok") {
+    throw new Error("La copia SQLite no supera integrity_check.");
+  }
+  const violations = sqliteDb.prepare("PRAGMA foreign_key_check").all();
+  if (violations.length) throw new Error("La copia SQLite contiene " + violations.length + " violaciones de claves foráneas.");
+  const tables = orderedTablesFor(sqliteDb);
+  const summaries = [];
+  let totalRows = 0;
+  for (const table of tables) {
+    const columns = columnsFor(sqliteDb, table.name);
+    const count = sqliteDb.prepare("SELECT COUNT(*) AS n FROM " + quoteIdentifier(table.name)).get().n;
+    const statement = sqliteDb.prepare("SELECT * FROM " + quoteIdentifier(table.name));
+    statement.setReadBigInts(true);
+    const fingerprint = createFingerprintAccumulator(columns);
+    for (const row of statement.iterate()) fingerprint.add(row);
+    const result = fingerprint.finish();
+    if (result.rows !== count) throw new Error("El conteo cambió durante la lectura de " + table.name);
+    summaries.push({
+      table: table.name,
+      rows: result.rows,
+      columns: columns.length,
+      sha256: result.sha256,
+    });
+    totalRows += result.rows;
+  }
+  const version = sqliteDb.prepare("PRAGMA user_version").get().user_version;
+  return { integrity: "ok", foreignKeyViolations: 0, userVersion: version, totalTables: summaries.length, totalRows, tables: summaries };
+}
+
 function insertValue(value, column) {
   if (value === null) return null;
   if (column.kind === "integer") {
