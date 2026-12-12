@@ -1,0 +1,49 @@
+name: PostgreSQL isolated pilot
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [work/postgresql-scalability]
+    paths:
+      - "scripts/postgres-smoke-test.js"
+      - ".github/workflows/postgresql-pilot.yml"
+  pull_request:
+    branches: [test/railway-consumo-testnet]
+    paths:
+      - "scripts/postgres-smoke-test.js"
+      - ".github/workflows/postgresql-pilot.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: mini_granja_ci
+          POSTGRES_USER: mini_granja_ci
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mini_granja_ci -d mini_granja_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PG_TEST_URL: postgresql://mini_granja_ci:ci-only-password@localhost:5432/mini_granja_ci
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install PostgreSQL test driver (CI only)
+        run: npm install --no-save --package-lock=false pg
+      - name: Run isolated PostgreSQL safety checks
+        run: node scripts/postgres-smoke-test.js
