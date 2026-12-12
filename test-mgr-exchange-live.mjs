@@ -1,21 +1,11 @@
 import assert from "node:assert/strict";
 import { getMGRExchangePool, simulateMGRExchangeQuote } from "./mgr-exchange.js";
 
-const poolAddress = "EQCH-F-kqpy59cDG_3fwc8VQOhHXWLTRSmbVqYYm70wqOM0S";
-const rawPoolResponse = await fetch("https://api.ston.fi/v1/pools/" + poolAddress);
-const rawPool = (await rawPoolResponse.json()).pool;
-const assetResponses = await Promise.all([rawPool.token0_address, rawPool.token1_address].map(async address => {
-  const response = await fetch("https://api.ston.fi/v1/assets/" + address);
-  const json = await response.json();
-  return json.asset || json;
-}));
-console.log("Live pool asset metadata:", assetResponses.map(asset => ({
-  symbol: asset.symbol, kind: asset.kind, contract_address: asset.contract_address, decimals: asset.decimals
-})));
 const pool = await getMGRExchangePool();
 assert.equal(pool.ok, true);
 assert.equal(pool.network, "mainnet");
 assert.equal(pool.pair, "MGR / GRAM");
+assert.equal(String(pool.gramAssetKind).toLowerCase(), "ton");
 assert.equal(pool.mgrMasterVerified, true);
 assert.ok(pool.reserveMGR > 0 && pool.reserveGRAM > 0);
 assert.ok(pool.routerInfo.address && pool.routerInfo.routerType);
