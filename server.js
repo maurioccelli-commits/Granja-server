@@ -37,6 +37,7 @@ import { projectOrdersView } from "./src/game/orders-projection.js";
 import { projectPublicEvents } from "./src/game/events-projection.js";
 import { projectActiveEventRows } from "./src/game/events-active-projection.js";
 import { startEventMaintenance } from "./src/game/events-maintenance.js";
+import { resolveFarmerSettlementCursor } from "./src/game/farmer-settlement-cursor.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const railwayUsage = createRailwayUsage();
@@ -961,17 +962,23 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     const fin = Math.min(nowReal(), f.until);
     if (!(fin > f.lt)) return;
     roll(p); // primero las misiones de hoy, así lo que el granjero hizo hoy cuenta
+    let hitStepLimit = true, lastProcessedAt = f.lt;
     try {
       reloj = f.lt;
       for (let n = 0; n < 20000; n++) {
         accrue(p);
         const T = fmProximo(p, f);
-        if (!(T <= fin)) break;
+        if (!(T <= fin)) { hitStepLimit = false; break; }
         reloj = Math.max(reloj, T); accrue(p);
-        if (!fmTrabajar(p, f)) break;
+        if (!fmTrabajar(p, f)) { hitStepLimit = false; break; }
+        lastProcessedAt = reloj;
       }
+      // Si se agotó el presupuesto de pasos, no adelantar el cursor por encima
+      // de hitos que todavía están pendientes. La próxima solicitud continuará
+      // desde el último instante realmente procesado.
+      const nextEventAt = hitStepLimit ? fmProximo(p, f) : Infinity;
+      f.lt = resolveFarmerSettlementCursor({ end: fin, lastProcessedAt, hitStepLimit, nextEventAt });
     } finally { reloj = null; }
-    f.lt = fin;
   };
   const fmAvisos = (p) => { // por qué se frenó algo (para mostrarlo en su pantalla)
     const f = p.extra.fm, out = [];
