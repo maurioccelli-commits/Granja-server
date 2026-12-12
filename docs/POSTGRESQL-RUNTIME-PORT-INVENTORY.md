@@ -86,3 +86,27 @@ Auditoría estática del `server.js` completo de `main` (4.423 líneas) y `packa
 ## Estado
 
 **NO LISTO PARA MIGRAR.** Esta rama solo contiene el inventario y plan de portado. No modifica `main`, no modifica Railway y no cambia la fuente de datos. El importador de ensayo del PR #241 es independiente y continúa sin fusionarse. No se debe conectar la aplicación a PostgreSQL hasta completar los gates anteriores.
+
+
+## Auditoría de reutilización del piloto PostgreSQL de Testnet (#231)
+
+Se inspeccionó el PR #231 (`work/postgresql-scalability` → `test/railway-consumo-testnet`). Contiene piezas útiles (pool PostgreSQL, codec, repositorio/servicio de jugador, migrador, outbox/worker, idempotencia y pruebas concurrentes), pero **no es una base directamente integrable en `main`**:
+
+- El PR apunta a la rama Testnet, no a `main`, y cambia 119 archivos, incluido `server.js`; no fusionarlo como bloque en producción.
+- Su documentación de inventario describe un esquema de 37 tablas/257 columnas después de backfills y módulos auxiliares propios. El snapshot real auditado para el `main` de producción contiene 40 tablas/3.958 filas. Se necesita reconciliar la diferencia tabla por tabla y columna por columna, no asumir que el DDL del piloto es el esquema productivo.
+- `src/db/postgres-player-repository.js` y `src/db/player-state-codec.js` de ese piloto no incluyen `players.mgr_balance_nano` en su lista/codificación de campos. La copia directa omitiría un campo económico presente en el esquema actual. Tampoco debe considerarse suficiente conservar solo `mgr_balance` REAL.
+- El piloto añade dominios y tablas de reservas/subpresupuestos MGR, comisiones TON, reembolsos/compensaciones y workers que deben contrastarse con los módulos realmente presentes en `main`; no se importarán tablas de una rama ajena ni se asumirán equivalentes.
+- El piloto usa una versión de esquema de prueba diferente y su CLI de migración requiere revisar sus precondiciones/etiquetas antes de cualquier uso. No se ejecutó su CLI contra el archivo SQLite real ni contra Railway.
+
+### Componentes que sí pueden servir como referencia
+
+- El patrón `Pool` + `withTransaction(client)` de `src/db/postgres.js` es válido como frontera de conexión si se revisan límites globales de conexiones y cierre limpio.
+- El codec de jugador es una referencia de compatibilidad, pero debe ampliarse para preservar `mgr_balance_nano` y cualquier columna productiva adicional, sin normalizar arrays históricos ni alterar procedencia de semillas.
+- El patrón de repositorios por agregado, outbox y leases es reutilizable conceptualmente, siempre que se adapte al esquema y a las rutas de `main`.
+- Las pruebas sintéticas de concurrencia sirven como prueba de componentes, no como evidencia de que las rutas completas del juego estén preparadas para varias instancias.
+
+### Evidencia y límites del piloto
+
+El documento de resultados del PR #231 informa pruebas en PostgreSQL 16 efímero (no Railway): integridad transaccional, idempotencia, cola durable y escenarios sintéticos de 100 a 2.000 solicitudes. El propio informe aclara que no demuestra escalabilidad de las rutas HTTP reales, del runtime del juego ni de servicios externos. La cola garantiza entrega al menos una vez, no exactamente una vez para efectos externos.
+
+**Decisión:** no fusionar PR #231 en `main`, no fusionar PR #241, y no conectar módulos de ninguno de los dos hasta adaptar esquema, codec, SQL y runtime a la base congelada de producción y ejecutar regresión completa.
