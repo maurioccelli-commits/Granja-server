@@ -20,7 +20,7 @@ permissions:
 jobs:
   postgres-smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     services:
       postgres:
         image: postgres:16
