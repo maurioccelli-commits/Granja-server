@@ -1,0 +1,25 @@
+name: Isolated scalability test
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/load-test.mjs"
+      - ".github/workflows/load-test.yml"
+      - "server.js"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  load-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run isolated local scalability test
+        run: node --no-warnings scripts/load-test.mjs
