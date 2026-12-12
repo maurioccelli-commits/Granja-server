@@ -107,3 +107,23 @@ Luego consulta y devuelve las publicaciones activas, reputación, ventas y compr
 ## Próximo cambio de código permitido
 
 Comenzar por pruebas de caracterización y extracción de cálculo puro, sin cambiar aún la semántica de `game.estado()`. No sustituir la actualización económica por una caché aproximada ni eliminar `BEGIN IMMEDIATE` antes de tener una alternativa transaccional probada.
+
+
+## Resultado de caracterización determinista
+
+Workflow PostgreSQL aislado: https://github.com/maurioccelli-commits/Granja-server/actions/runs/49001321113
+
+- Reloj fijo para eliminar variaciones temporales.
+- Dos llamadas consecutivas a `game.estado()` para un jugador sintético.
+- Las dos vistas resultaron idénticas.
+- La fila persistida quedó con exactamente los mismos valores.
+- Aun así, la segunda llamada produjo **1 escritura adicional** en SQLite (medida con `total_changes()`).
+- La prueba y el resto del piloto PostgreSQL terminaron en éxito.
+
+Esto confirma un coste real que puede eliminarse en un futuro camino de lectura pura: al refrescar la pantalla sin que haya transcurrido tiempo ni cambiado nada, se vuelve a guardar la fila completa. La prueba todavía no demuestra que se pueda omitir el procesamiento cuando sí transcurre tiempo.
+
+## Hallazgo adicional: carga heredada en la lectura
+
+`get(id)` puede corregir datos decorativos heredados y escribir `extra` al leer un jugador. Esa limpieza debe trasladarse a una migración explícita o a un paso de mantenimiento controlado antes de declarar que una ruta es estrictamente de solo lectura.
+
+`stepPlots(p)` avanza parcelas mutando `rem`, `lt`, enfermedad y estado seco. Es candidato a extraer como cálculo puro sobre una copia del jugador, pero debe preservar exactamente los límites temporales y no escribir en la base de datos. El staking, los animales y el granjero automático requieren tratamientos separados; no deben agruparse como si fueran una única proyección simple.
