@@ -33,6 +33,7 @@ import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEli
 import { projectPlots } from "./src/game/plot-projection.js";
 import { projectFarmerLevel } from "./src/game/farmer-level-projection.js";
 import { projectPeriods } from "./src/game/period-projection.js";
+import { projectOrdersView } from "./src/game/orders-projection.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const railwayUsage = createRailwayUsage();
@@ -1109,9 +1110,13 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     return po;
   };
   const pedidosView = (p) => {
-    const po = pedidosSemana(p);
-    return { count: RULES.orders.count, done: po.l.filter((o) => o.dn).length, endsIn: (weekOf(now()) * 7 - 3 + 7) * 24 * HOUR + TZ_OFFSET - now(), bonus: RULES.orders.bonus,
-      list: po.l.filter((o) => !o.dn).map((o) => ({ id: o.id, it: o.it, pay: pagoPedido(o), sell: Math.round(valorItems(o.it) * mods().ani) })) };
+    const ty = p.animals.map((a, i) => (a.n > 0 ? i : -1)).filter((i) => i >= 0);
+    return projectOrdersView(p, {
+      week: weekOf(now()), count: RULES.orders.count,
+      endsIn: (weekOf(now()) * 7 - 3 + 7) * 24 * HOUR + TZ_OFFSET - now(),
+      bonus: RULES.orders.bonus, animalTypes: ty, payOrder: pagoPedido,
+      sellValue: valorItems, animalMultiplier: mods().ani,
+    });
   };
   const calView = (p) => {
     const t = now(), mo = monthOf(t), cal = p.extra.cal && p.extra.cal.m === mo ? p.extra.cal : { m: mo, d: [] }, n = daysIn(t), hoy = domOf(t);
