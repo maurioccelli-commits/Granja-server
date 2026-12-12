@@ -214,7 +214,7 @@ export async function simulateMGRExchangeQuote({ direction, amount, fetchImpl = 
     feePercent,
     priceImpactPercent,
     slippageTolerance: Number(simulation.slippage_tolerance) * 100,
-    gasBudgetGRAM: simulation.gas_params?.gas_budget ? fromAtomicUnits(simulation.gas_params.gas_budget, 9) : null,
+    gasBudgetTON: simulation.gas_params?.gas_budget ? fromAtomicUnits(simulation.gas_params.gas_budget, 9) : null,
     poolAddress: simulation.pool_address,
     routerAddress: simulation.router_address,
     routerVersion: pool.routerVersion,
