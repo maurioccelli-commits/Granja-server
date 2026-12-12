@@ -73,7 +73,21 @@ try {
   assert.equal((await repository.read(id)).harv, 50);
   assert.equal((await repository.read(id)).last_seen, 1800000001000);
 
-  console.log("POSTGRES_PLAYER_REPOSITORY_OK create=1 concurrentIncrements=40 rollback=verified existingStatePreserved=true");
+  // Existing SQLite-era rows can have nullable JSON columns that createGame.get()
+  // interprets as empty defaults; PostgreSQL must preserve that compatibility.
+  const legacyId = id + 1;
+  const legacy = { ...initial(), animals: null, collects: null, extra: null };
+  await repository.withPlayer(legacyId, legacy, player => {
+    assert.equal(player.animals, null);
+    assert.equal(player.collects, null);
+    assert.equal(player.extra, null);
+  });
+  const legacyRead = await repository.read(legacyId);
+  assert.equal(legacyRead.animals, null);
+  assert.equal(legacyRead.collects, null);
+  assert.equal(legacyRead.extra, null);
+
+  console.log("POSTGRES_PLAYER_REPOSITORY_OK create=1 concurrentIncrements=40 rollback=verified existingStatePreserved=true legacyNullableJson=verified");
 } finally {
   await admin.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE').catch(() => {});
   await admin.end();
