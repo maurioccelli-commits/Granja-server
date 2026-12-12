@@ -18,7 +18,7 @@
     "test:prepare:mainnet": "node --no-warnings test-prepare-mgr-mainnet.mjs",
     "test:mainnet:reader": "node --no-warnings test-mgr-mainnet-master-reader.mjs",
     "test:mainnet:deploy-request": "node --no-warnings test-mgr-mainnet-deploy-request.mjs",
-    "test:exchange": "node --check server.js && node --check mgr-exchange.js && node --check public/mgr-exchange.js && node --no-warnings test-mgr-exchange.mjs"
+    "test:exchange": "node --check server.js && node --check mgr-exchange.js && node --check public/mgr-exchange.js && node --no-warnings test-mgr-exchange.mjs && node --no-warnings test-mgr-exchange-live.mjs"
   },
   "dependencies": {
     "@ton/core": "^0.63.1",
