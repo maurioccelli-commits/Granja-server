@@ -992,12 +992,14 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   };
   let cacheStk = { t: 0, rows: [] };
   const ensure = (id, name) => {
-    if (!get(id)) {
-      const sd = zeros(); sd[0] = RULES.startSeeds;
-      db.prepare("INSERT INTO players (id,name,harv,seed,stake,stake_t,plots,created,seeds,stakes,earned,extra) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
-        .run(id, name || "", 0, 0, 0, now(), JSON.stringify(Array(RULES.startPlots).fill(null)), now(),
-          JSON.stringify(sd), JSON.stringify(zeros()), JSON.stringify(zeros()), JSON.stringify({ wa: Array(RULES.startPlots).fill(now() + RULES.startWaterH * HOUR), seedProv: Array.from({ length: N }, (_, i) => ({ eligible: i === 0 ? RULES.startSeeds : 0, excluded: 0 })), stakeProv: Array.from({ length: N }, () => ({ eligible: 0, excluded: 0 })), earnedProv: Array.from({ length: N }, () => ({ eligible: 0, excluded: 0 })) }));
-    }
+    // Reutiliza el jugador ya leído: evita una segunda consulta y volver a
+    // interpretar todos sus campos JSON en cada solicitud autenticada.
+    const existing = get(id);
+    if (existing) return existing;
+    const sd = zeros(); sd[0] = RULES.startSeeds;
+    db.prepare("INSERT INTO players (id,name,harv,seed,stake,stake_t,plots,created,seeds,stakes,earned,extra) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run(id, name || "", 0, 0, 0, now(), JSON.stringify(Array(RULES.startPlots).fill(null)), now(),
+        JSON.stringify(sd), JSON.stringify(zeros()), JSON.stringify(zeros()), JSON.stringify({ wa: Array(RULES.startPlots).fill(now() + RULES.startWaterH * HOUR), seedProv: Array.from({ length: N }, (_, i) => ({ eligible: i === 0 ? RULES.startSeeds : 0, excluded: 0 })), stakeProv: Array.from({ length: N }, () => ({ eligible: 0, excluded: 0 })), earnedProv: Array.from({ length: N }, () => ({ eligible: 0, excluded: 0 })) }));
     return get(id);
   };
   // cada proveedor tiene sus propios contadores y límites
