@@ -71,7 +71,7 @@ try {
     player.last_seen = 1800000001000;
   });
   assert.equal((await repository.read(id)).harv, 50);
-  assert.equal((await repository.read(id)).last_seen, "1800000001000");
+  assert.equal((await repository.read(id)).last_seen, 1800000001000);
 
   console.log("POSTGRES_PLAYER_REPOSITORY_OK create=1 concurrentIncrements=40 rollback=verified existingStatePreserved=true");
 } finally {
