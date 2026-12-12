@@ -69,6 +69,7 @@ export async function getMGRExchangePool({ env = process.env, fetchImpl = fetch 
     throw new Error("La versión del Router STON.fi no está soportada por el SDK instalado.");
   }
   if (router.is_locked === true) throw new Error("El Router STON.fi está bloqueado.");
+  if (!router.router_type) throw new Error("STON.fi no informó el tipo de Router.");
   const symbol0 = String(asset0.symbol || asset0.display_name || "").toUpperCase();
   const symbol1 = String(asset1.symbol || asset1.display_name || "").toUpperCase();
   if (!([symbol0, symbol1].includes("MGR") && (isGram(symbol0) || isGram(symbol1)))) {
@@ -84,6 +85,9 @@ export async function getMGRExchangePool({ env = process.env, fetchImpl = fetch 
   try { verifiedMgrMaster = rawAddress(mgrAsset.contract_address || mgrAsset.address || mgrAddress); }
   catch { throw new Error("STON.fi devolvió una dirección MGR inválida."); }
   if (verifiedMgrMaster !== MGR_MASTER_RAW) throw new Error("El pool no contiene el contrato Master oficial de MGR Mainnet.");
+  if (rawAddress(mgrAsset.contract_address) !== rawAddress(mgrAddress)) throw new Error("La metadata MGR no coincide con el token del pool.");
+  const gramAddress = isGram(symbol0) ? pool.token0_address : pool.token1_address;
+  if (rawAddress(gramAsset.contract_address) !== rawAddress(gramAddress)) throw new Error("La metadata GRAM no coincide con el token del pool.");
   if (pool.deprecated === true || pool.is_locked === true || pool.router_is_locked === true) {
     throw new Error("El pool MGR/GRAM está bloqueado o marcado como obsoleto en STON.fi.");
   }
@@ -244,7 +248,7 @@ export async function buildMGRExchangeTransaction({ direction, amount, walletAdd
   const owner = Address.parse(String(walletAddress));
   if (owner.workChain !== 0) throw new Error("La wallet debe pertenecer a TON Mainnet.");
   const quote = await simulateMGRExchangeQuote({ direction, amount });
-  if (quote.routerInfo.address !== quote.routerAddress) throw new Error("El Router de la simulación no coincide con el Router verificado.");
+  if (rawAddress(quote.routerInfo.address) !== rawAddress(quote.routerAddress)) throw new Error("El Router de la simulación no coincide con el Router verificado.");
   const contracts = dexFactory(quote.routerInfo);
   const client = new Client({
     endpoint: env.TONCENTER_RPC_URL || "https://toncenter.com/api/v2/jsonRPC",
@@ -262,7 +266,8 @@ export async function buildMGRExchangeTransaction({ direction, amount, walletAdd
   });
   return {
     ok: true,
-    readOnly: true,
+    prepared: true,
+    broadcast: false,
     requiresWalletSignature: true,
     network: "mainnet",
     validUntil: Math.floor(Date.now() / 1000) + 300,
