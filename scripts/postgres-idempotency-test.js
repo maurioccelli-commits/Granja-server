@@ -46,18 +46,12 @@ try {
       assert.equal(updated.rowCount, 1);
       await client.query(
         "INSERT INTO economic_test_ledger (entry_key, player_id, amount) VALUES ('conversion-attempt-001','player-1',1000000)"
-      ).catch(async error => {
-        if (error.code !== "42P01") throw error;
-        await client.query("CREATE TABLE economic_test_ledger (entry_key TEXT PRIMARY KEY, player_id TEXT NOT NULL, amount BIGINT NOT NULL)");
-        await client.query("INSERT INTO economic_test_ledger VALUES ('conversion-attempt-001','player-1',1000000)");
-      });
+      );
       return { playerId: "player-1", converted: "1000000", balance: updated.rows[0].mgr_balance.toString() };
     },
   });
 
-  // The first operation is intentionally simple and atomic; create ledger table
-  // up front for all later checks.
-  await pool.query("CREATE TABLE IF NOT EXISTS economic_test_ledger (entry_key TEXT PRIMARY KEY, player_id TEXT NOT NULL, amount BIGINT NOT NULL)");
+  await pool.query("CREATE TABLE economic_test_ledger (entry_key TEXT PRIMARY KEY, player_id TEXT NOT NULL, amount BIGINT NOT NULL)");
   const [first, duplicate] = await Promise.all([convert(), convert()]);
   assert.equal(workCalls, 1, "Una clave concurrente debe ejecutar el efecto económico una sola vez");
   assert.equal(first.result.converted, "1000000");
