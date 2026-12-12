@@ -331,3 +331,12 @@ Es una primera separación pequeña y acotada, no convierte aún toda la pantall
 - `pedidosView()` llama a `pedidosSemana()`, que genera pedidos aleatorios y modifica `extra.po` si cambió la semana o el tipo de animales. La acción `act()` ya llama a `pedidosSemana(p)` antes de guardar, por lo que se puede convertir la vista en proyección de pedidos persistidos sin alterar el flujo económico normal; falta probar todos los caminos que llaman a `view()`.
 - `eventosPublicos()` y `mods()` llaman a `evSync()`, que actualiza estados globales de eventos. No quitar esa sincronización de la lógica económica hasta tener un mantenimiento global fiable y una proyección temporal de estado para la pantalla.
 - `get()` también limpia decoraciones antiguas y escribe `extra` durante la lectura. La limpieza puede pasar a una normalización controlada al guardar o a una migración, pero hay que verificar primero todos los usos de `get()`.
+
+
+## Lectura de jugadores antiguos: eliminar escritura incidental de decoraciones
+
+- `get(id)` ya no ejecuta un `UPDATE players` para limpiar decoraciones inválidas al cargar un jugador.
+- La limpieza sigue aplicándose a la copia cargada en memoria; el siguiente guardado económico normal (`put`) la persiste. No se conserva ni se muestra decoración inválida.
+- Se amplió `scripts/game-state-characterization-test.mjs`: prepara un jugador con decoración heredada inválida, mide `total_changes()` al ejecutar `prepararSolicitud()` y comprueba que la carga no escribe; luego verifica que un guardado económico persiste la limpieza.
+- El commit `83af3595d2bcd7b1e17c2c9913f13692bec07a0a` activó CI PostgreSQL aislado y HTTP sintético; resultado pendiente al documentar.
+- Esta modificación no cambia inventarios, cosechas, saldos, procedencia MGR ni recompensas.
