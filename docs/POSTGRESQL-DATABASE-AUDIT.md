@@ -67,3 +67,14 @@ El workflow aislado de PostgreSQL 16 probó 100, 250, 500, 1.000 y 2.000 escritu
 ## Próxima tarea
 
 Traducir el esquema verificado a migraciones PostgreSQL versionadas y construir la primera prueba de equivalencia de un dominio pequeño. Antes de tocar lógica de juego, validar restricciones, claves únicas, índices parciales, valores predeterminados y reglas de concurrencia. No conectar datos reales ni crear un servicio PostgreSQL facturable todavía.
+
+
+## Ensayo de esquema y huella de datos — 2026-12-12
+
+- El esquema completo se tradujo y ejecutó en PostgreSQL 16 efímero: 37 tablas, 257 columnas y 66 índices.
+- La diferencia entre 50 índices inventariados en SQLite y 66 índices PostgreSQL está explicada por índices de claves primarias que PostgreSQL crea donde SQLite usa la clave primaria como alias de `rowid`.
+- Se comprobó que la restricción de nombre de cooperativa conserva semántica sin distinción de mayúsculas.
+- Una prueba separada comparó huellas de SQLite y PostgreSQL para BIGINT exacto, decimales textuales, JSON textual, números reales, NULL y BLOB.
+- Ambas pruebas se ejecutan en GitHub Actions con SQLite en memoria y PostgreSQL efímero. No se usaron archivos ni credenciales de Railway.
+
+Esto elimina dos bloqueos estructurales iniciales: ya existe una traducción ejecutable de todo el esquema actual y una primera comprobación de igualdad de datos entre motores. No sustituye todavía la migración completa de datos reales, el inventario estático versionado ni las conciliaciones económicas por tabla.
