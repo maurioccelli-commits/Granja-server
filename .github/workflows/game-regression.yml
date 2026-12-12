@@ -30,6 +30,8 @@ jobs:
         run: npm ci
       - name: Run complete project regression suite
         run: npm test
+      - name: Verify indexed offline notifications and community activity counts
+        run: node test-offline-notification-index.mjs
       - name: Verify deterministic weekly orders in game runtime
         run: node scripts/weekly-orders-runtime-test.mjs
       - name: Verify read-only SQLite snapshot preflight
