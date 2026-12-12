@@ -28,3 +28,5 @@ jobs:
         run: npm test
       - name: Verify deterministic weekly orders in game runtime
         run: node scripts/weekly-orders-runtime-test.mjs
+      - name: Verify read-only SQLite snapshot preflight
+        run: node scripts/sqlite-snapshot-preflight-test.mjs
