@@ -3231,7 +3231,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (r === "mercado/comprar") return json(res,200,game.mercadoComprar(id,name,body));
         if (r === "mercado/cancelar") return json(res,200,game.mercadoCancelar(id,name,body));
         if (r === "mercado/calificar") return json(res,200,game.mercadoCalificar(id,body));
-        if (r === "exchange/mgr/pool" && req.method === "GET") {
+        if (r === "exchange/mgr/pool" && req.method === "POST") {
           const limit = allowMgrExchangeRequest(id);
           if (!limit.allowed) { res.setHeader("retry-after", String(limit.retryAfter)); return json(res, 429, { error: "Demasiadas consultas al Exchange. Esperá un momento.", retryAfter: limit.retryAfter }); }
           try {
@@ -3245,12 +3245,12 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             });
           }
         }
-        if (r === "exchange/mgr/quote" && req.method === "GET") {
+        if (r === "exchange/mgr/quote" && req.method === "POST") {
           const limit = allowMgrExchangeRequest(id);
           if (!limit.allowed) { res.setHeader("retry-after", String(limit.retryAfter)); return json(res, 429, { error: "Demasiadas cotizaciones. Esperá un momento.", retryAfter: limit.retryAfter }); }
           try {
-            const direction = url.searchParams.get("direction");
-            const amount = url.searchParams.get("amount");
+            const direction = body?.direction;
+            const amount = body?.amount;
             const quote = await simulateMGRExchangeQuote({ direction, amount });
             return json(res, 200, quote);
           } catch (error) {
