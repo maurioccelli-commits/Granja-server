@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import { executeClaimedJob } from "../src/jobs/worker-runner.js";
+
+function fakeStore({ complete = true, retryResult = { status: "pending" } } = {}) {
+  const calls = [];
+  return {
+    calls,
+    async complete(input) { calls.push({ method: "complete", input }); return complete; },
+    async retry(input) { calls.push({ method: "retry", input }); return retryResult; },
+  };
+}
+
+const job = { id: "job-1", topic: "telegram.notice", payload: { playerId: "test-player" } };
+
+{
+  const store = fakeStore();
+  let delivered = 0;
+  const result = await executeClaimedJob({
+    job, lockToken: "worker-1", store,
+    handlers: { "telegram.notice": async payload => { assert.equal(payload.playerId, "test-player"); delivered++; } },
+  });
+  assert.equal(delivered, 1);
+  assert.equal(result.status, "done");
+  assert.equal(store.calls.length, 1);
+  assert.equal(store.calls[0].method, "complete");
+}
+
+{
+  const store = fakeStore({ retryResult: { status: "pending", attempts: 1 } });
+  let logged = 0;
+  const result = await executeClaimedJob({
+    job, lockToken: "worker-2", store,
+    handlers: { "telegram.notice": async () => { throw new Error("Telegram temporalmente no disponible"); } },
+    retryDelaySeconds: 45,
+    maxAttempts: 5,
+    onError: () => { logged++; },
+  });
+  assert.equal(result.status, "retry");
+  assert.equal(logged, 1);
+  assert.equal(store.calls[0].method, "retry");
+  assert.equal(store.calls[0].input.delaySeconds, 45);
+  assert.match(store.calls[0].input.error, /Telegram temporalmente/);
+}
+
+{
+  const store = fakeStore({ retryResult: { status: "dead", attempts: 5 } });
+  const result = await executeClaimedJob({ job, lockToken: "worker-3", store, handlers: {} });
+  assert.equal(result.status, "dead");
+  assert.equal(store.calls[0].method, "retry");
+}
+
+{
+  const store = fakeStore({ complete: false });
+  const result = await executeClaimedJob({
+    job, lockToken: "old-worker", store,
+    handlers: { "telegram.notice": async () => {} },
+  });
+  assert.equal(result.status, "lease_lost");
+}
+
+{
+  const store = fakeStore({ retryResult: null });
+  const result = await executeClaimedJob({
+    job, lockToken: "old-worker", store,
+    handlers: { "telegram.notice": async () => { throw new Error("temporary"); } },
+  });
+  assert.equal(result.status, "lease_lost");
+}
+
+console.log("POSTGRESQL_WORKER_RUNNER_OK");
+console.log("Éxito, error recuperable, manejador ausente, límite de intentos y bloqueo perdido: OK");
