@@ -30,6 +30,7 @@ import { parseMgrUnits, formatMgrUnits } from "./mgr-amounts.js";
 import { ensureMgrTonFeeSchema, createMgrTonFeeRequest, confirmMgrTonFeeDeposit, getMgrTonFeeCredit, refundMgrTonFeeOnRejectedWithdrawal, settleMgrTonFeeForPaidWithdrawal, createMgrTonFeeAdjustment, getMgrTonFeeAdjustment, confirmMgrTonFeeAdjustmentDeposit } from "./mgr-ton-fees.js";
 import { verifyMgrTonFeeDepositOnTestnet } from "./mgr-ton-fee-deposit-verifier.js";
 import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEligibleSeedProvenance, assertSeedProvenance } from "./seed-provenance.js";
+import { projectPlots } from "./src/game/plot-projection.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const railwayUsage = createRailwayUsage();
@@ -708,22 +709,11 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   const dar = (p, r) => { if (r.harv) p.harv += r.harv; if (r.q) addSeeds(p, r.c, r.q, "eligible"); };
   // Riego: el cultivo guarda cuánto le falta (rem) y solo avanza mientras la parcela tiene agua (extra.wa[i] = hasta cuándo)
   const stepPlots = (p) => {
-    const t = now(), wa = p.extra.wa || (p.extra.wa = []);
-    p.plots.forEach((s, i) => {
-      if (!s) return;
-      if (s.rem === undefined) { // cultivo de antes del riego: queda regado hasta que termine
-        s.rem = Math.max(0, s.t - t); s.lt = t; delete s.t; wa[i] = Math.max(wa[i] || 0, t + s.rem); return;
-      }
-      if (s.dead) { s.lt = Math.max(s.lt, t); return; } // seca: no vuelve a crecer, hay que tirarla
-      if (s.en) { s.lt = Math.max(s.lt, t); } // enferma: no crece hasta que se la cure
-      else {
-        let wet = Math.max(0, Math.min(t, wa[i] || 0) - s.lt);
-        if (s.sk && s.rem - wet <= s.sk) { wet = Math.max(0, s.rem - s.sk); s.en = true; delete s.sk; } // llegó el momento de enfermarse
-        s.rem = Math.max(0, s.rem - wet); s.lt = Math.max(s.lt, t);
-      }
-      // si se queda sin agua más de dryH horas (marchita), se seca para siempre
-      if (s.rem > 0 && !s.en && Math.max(wa[i] || 0, s.sa || 0) + RULES.dryH * HOUR <= t) { s.dead = true; delete s.sk; }   // (las enfermas no crecen, así que no se secan)
-    });
+    // Mantiene las reglas originales, pero el cálculo temporal queda aislado
+    // y puede probarse como proyección sin modificar el jugador de entrada.
+    const projected = projectPlots(p, now(), RULES.dryH, HOUR);
+    p.plots = projected.plots;
+    p.extra = projected.extra;
   };
   const aguaHasta = (p, i) => (p.extra.wa && p.extra.wa[i]) || 0;
   // suma agua a una parcela (con tope); no cobra
