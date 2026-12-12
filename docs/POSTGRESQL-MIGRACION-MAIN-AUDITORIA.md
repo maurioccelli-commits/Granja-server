@@ -153,3 +153,12 @@ La copia supera las comprobaciones básicas de integridad SQLite, pero todavía 
 5. Ejecutar el ensayo completo sobre una instancia PostgreSQL aislada antes de cualquier corte.
 
 **Estado actualizado: copia íntegra a nivel SQLite; migración productiva aún no autorizada ni lista.** No se modificó el archivo recibido ni la base de Railway.
+
+### Estructuras de datos y detalles de importación
+
+- Los campos JSON de `players` son válidos. `plots` es un array con longitudes históricas 3, 9 y 14; no normalizarlo ni rellenarlo durante la importación. `seeds`, `stakes`, `earned` y `collects` son arrays de 25 elementos; `animals` es un array de 5; `extra` es un objeto.
+- También son JSON válidos los 53 `codes.rewards`, los 4 `events.params` y los 17 `market_requests.result`. Los campos `payload` de challenges son texto opaco (no JSON); copiarlos literalmente.
+- La tabla interna `sqlite_sequence` conserva secuencias de 8 tablas AUTOINCREMENT: admin_log 121, alerts 1, coops 1, events 4, farm_activity 2051, market_ledger 17, market_reviews 1 y monetag_events 266. El importador debe fijar el valor de cada secuencia al máximo entre el valor guardado y el ID importado.
+- `coops.name` tiene `COLLATE NOCASE UNIQUE`. PostgreSQL debe preservar esa unicidad sin depender de la collation por defecto del servidor (por ejemplo, índice único sobre `lower(name)` o una estrategia equivalente probada).
+- La ausencia de claves foráneas en SQLite obliga a validar manualmente todas las referencias entre `players`, actividad, mercado, cooperativas, pagos, recompensas, referidos y MGR. No inventar constraints hasta medir los huérfanos existentes.
+
