@@ -1,4 +1,8 @@
+import { Address } from "@ton/core";
+
 const DEFAULT_POOL_ADDRESS = "EQCH-F-kqpy59cDG_3fwc8VQOhHXWLTRSmbVqYYm70wqOM0S";
+const MGR_MASTER_RAW = "0:945da96a0027ed7c48e7e121711482937b37981c937aa3f8aac4942e294dcaf3";
+const rawAddress = value => Address.parse(String(value || "")).toRawString().toLowerCase();
 
 const friendlyAddress = value => /^(?:EQ|UQ)[A-Za-z0-9_-]{40,60}$/.test(String(value || "").trim());
 const assetData = response => response?.asset || response || {};
@@ -60,6 +64,12 @@ export async function getMGRExchangePool({ env = process.env, fetchImpl = fetch 
   if (!([symbol0, symbol1].includes("MGR") && (isGram(symbol0) || isGram(symbol1)))) {
     throw new Error("El pool configurado no corresponde al par MGR/GRAM. Par detectado: " + [symbol0, symbol1].join(" / "));
   }
+  const mgrAsset = symbol0 === "MGR" ? asset0 : asset1;
+  const mgrAddress = symbol0 === "MGR" ? pool.token0_address : pool.token1_address;
+  let verifiedMgrMaster;
+  try { verifiedMgrMaster = rawAddress(mgrAsset.contract_address || mgrAsset.address || mgrAddress); }
+  catch { throw new Error("STON.fi devolvió una dirección MGR inválida."); }
+  if (verifiedMgrMaster !== MGR_MASTER_RAW) throw new Error("El pool no contiene el contrato Master oficial de MGR Mainnet.");
   const decimals0 = Math.max(0, Math.min(18, Number(asset0.decimals) || 0));
   const decimals1 = Math.max(0, Math.min(18, Number(asset1.decimals) || 0));
   const reserve0 = units(pool.reserve0, decimals0), reserve1 = units(pool.reserve1, decimals1);
@@ -77,6 +87,7 @@ export async function getMGRExchangePool({ env = process.env, fetchImpl = fetch 
     source: "STON.fi",
     poolAddress,
     pair: "MGR / GRAM",
+    mgrMasterVerified: true,
     updatedAt: Date.now(),
     reserveMGR,
     reserveGRAM,
