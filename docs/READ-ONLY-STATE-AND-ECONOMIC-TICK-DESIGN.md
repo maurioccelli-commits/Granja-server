@@ -165,3 +165,65 @@ El helper todavía no está conectado a `view()` ni sustituye `accrue()`. Es int
 Workflow PostgreSQL aislado: https://github.com/maurioccelli-commits/Granja-server/actions/runs/49001830840 — éxito, incluida la prueba de procedencia proporcional, reloj anterior, inmutabilidad y fail-closed.
 
 Workflow HTTP aislado: https://github.com/maurioccelli-commits/Granja-server/actions/runs/49001816377 — éxito, 5.000 solicitudes mezcladas y recurrentes sin errores. En esta ejecución, jugadores recurrentes p95 349,8 ms; 1.000 en vuelo p95 3.738,9 ms; 2.000 en vuelo p95 2.987,8 ms. Son mediciones de un runner compartido y no una garantía de capacidad productiva.
+
+
+## Modelo online/offline: progreso bajo demanda
+
+### Objetivo
+
+Evitar que el servidor recorra y actualice continuamente las granjas de jugadores desconectados. No se crea un temporizador ni un worker por jugador. El progreso individual se calcula cuando una solicitud válida del jugador lo necesita, y se confirma una sola vez.
+
+### Presencia online
+
+- La presencia es temporal y renovable: una sesión autenticada de Mini App comunica actividad mediante las solicitudes normales o un heartbeat ligero.
+- El servidor considera online a un jugador solo durante un plazo corto desde su última actividad; si deja de llegar actividad, la presencia caduca automáticamente.
+- La presencia sirve para priorizar refrescos y medir concurrencia, no para conceder recompensas ni decidir cuánto progreso económico corresponde.
+- No se debe confiar en una señal del navegador para liquidar recompensas. El servidor conserva la autoridad y valida identidad/sesión.
+- Varias pestañas o dispositivos del mismo jugador no deben crear procesos económicos separados: la unidad de exclusión y liquidación es el jugador.
+
+### Jugadores desconectados
+
+- No se ejecutan ciclos individuales de producción, staking, animales ni granjero automático solo porque el reloj avance.
+- Se conserva el instante/cursor hasta el que el progreso económico fue confirmado.
+- Al regresar, una operación transaccional procesa el intervalo pendiente según las reglas y límites actuales del juego, y avanza el cursor en la misma transacción.
+- Si el jugador nunca vuelve, no hay trabajo económico individual que ejecutar para él.
+- Las tareas verdaderamente globales (códigos, avisos pendientes, mantenimiento y vencimientos de mercado) siguen su propio calendario o cola; no se deben simular como si fueran trabajo online de cada jugador.
+
+### Tres tipos de cálculo
+
+1. **Proyección de pantalla:** calcula valores que se muestran (por ejemplo, tiempo restante o recompensa estimada) sin escribir en la base. Puede ejecutarse al abrir/refrescar la pantalla y debe ser determinista para un instante dado.
+2. **Liquidación económica:** convierte el progreso pendiente en cambios reales de inventario, saldo, animales, experiencia y ledger. Se ejecuta al entrar o antes de una acción que dependa de esos valores, bajo bloqueo por jugador y dentro de una transacción idempotente.
+3. **Mantenimiento global:** procesa eventos compartidos o vencimientos que no pertenecen exclusivamente a una sesión. Se ejecuta mediante workers/scheduler con claves únicas y reintentos.
+
+### Presencia no equivale a liquidación continua
+
+No se recomienda actualizar la base de datos en cada heartbeat ni ejecutar un loop por cada usuario online. El heartbeat solo renueva presencia. La liquidación se activa por eventos significativos (entrada, acción económica o vencimiento de un intervalo de procesamiento) y se limita con un cursor idempotente. Las lecturas repetidas entre esos eventos pueden usar proyecciones puras sin persistir el resultado.
+
+### Reglas que requieren caracterización antes de activar el modelo
+
+- Parcelas: crecimiento, riego, sequía, enfermedades, límites máximos y cosecha.
+- Staking: tasas, capital, procedencia elegible/excluida y precisión; semillas regaladas o compradas nunca deben convertirse en elegibles por una proyección.
+- Animales: producción, alimento, agua, enfermedades, curaciones y muertes; preservar el orden exacto de eventos y límites.
+- Granjero automático: reconstruir los intervalos y el orden de acciones, gastos, cosechas, experiencia y rankings sin omisiones ni duplicados.
+- Cambio de día: rachas, misiones, pedidos y límites diarios deben liquidarse con el día correcto aunque el jugador vuelva varios días después.
+- Acciones económicas: antes de comprar, vender, cosechar, alimentar, cobrar staking, convertir o retirar, liquidar lo necesario y validar el saldo dentro de la misma transacción.
+- Mercado: vencimientos compartidos deben liquidarse una sola vez mediante mantenimiento global; abrir la pantalla no debe devolver recursos ni insertar ledger.
+
+### Presencia y varias instancias
+
+La presencia no puede vivir solo en memoria si hay varios servidores. Debe residir en un almacén compartido con vencimiento automático (por ejemplo, una clave con TTL en Redis/Valkey o una tabla PostgreSQL con expiración lógica). El diseño final debe evitar que un servidor crea que el jugador está offline mientras otro lo atiende. La base de datos sigue siendo la autoridad para bloquear y liquidar el progreso; la presencia nunca reemplaza ese bloqueo.
+
+### Plan de implantación seguro
+
+1. Medir y definir el tiempo de expiración de presencia usando actividad real de la Mini App; no asumir que una sesión abierta significa que el jugador está mirando.
+2. Introducir presencia como dato operativo separado, sin cambiar economía ni endpoints.
+3. Añadir cursor de último progreso liquidado y pruebas de reinicio/reintento/concurrencia.
+4. Caracterizar cada subsistema y comparar el resultado de liquidar al volver con el resultado actual, usando reloj fijo y jugadores sintéticos.
+5. Habilitar primero la proyección de pantalla sin escrituras.
+6. Activar liquidación bajo demanda por dominio, empezando por parcelas y staking; animales y granjero automático solo después de pruebas específicas.
+7. Separar mantenimiento global del mercado, avisos y códigos.
+8. Repetir pruebas de carga con muchos jugadores desconectados y una proporción variable de jugadores activos, midiendo solicitudes, escrituras, cola y latencia.
+
+### Límites de esta etapa
+
+Este modelo queda como diseño, no como cambio de comportamiento activo. No se cambió la economía, no se creó presencia operativa, no se añadió Redis/Valkey, no se conectó PostgreSQL al juego y no se desplegó ni fusionó nada. La rama de trabajo sigue aislada.
