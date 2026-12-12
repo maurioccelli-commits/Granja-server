@@ -31,6 +31,7 @@ on:
       - "scripts/events-database-maintenance-test.mjs"
       - "scripts/farmer-settlement-cursor-test.mjs"
       - "scripts/player-random-transaction-test.mjs"
+      - "scripts/player-random-postgres-transaction-test.mjs"
       - "src/game/player-random.js"
       - "src/game/farmer-settlement-cursor.js"
       - "src/game/plot-projection.js"
@@ -135,6 +136,8 @@ jobs:
         run: node scripts/farmer-settlement-cursor-test.mjs
       - name: Verify deterministic player random rollback and retry
         run: node scripts/player-random-transaction-test.mjs
+      - name: Verify player random rollback and concurrency in PostgreSQL
+        run: node scripts/player-random-postgres-transaction-test.mjs
       - name: Run isolated PostgreSQL safety checks
         run: node scripts/postgres-smoke-test.js
       - name: Run durable background-job checks
