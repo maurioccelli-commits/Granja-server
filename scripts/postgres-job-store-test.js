@@ -138,10 +138,10 @@ try {
   const recovered = await jobs.claim({ limit: 1, lockToken: "worker-I", staleAfterSeconds: 60, maxAttempts: 3 });
   assert.equal(String(recovered[0].id), String(fifth.job.id), "Un trabajo interrumpido con intentos disponibles debe recuperarse");
   assert.equal(recovered[0].attempts, 2);
-  assert.ok(BigInt(recovered[0].fencing_token) > BigInt(claimedFifth.fencing_token), "La generación debe aumentar al recuperar el trabajo");
-  assert.equal(await jobs.complete({ id: fifth.job.id, lockToken: "worker-H", fencingToken: claimedFifth.fencing_token }), false, "El trabajador antiguo no debe completar el trabajo recuperado");
-  assert.equal(await jobs.renew({ id: fifth.job.id, lockToken: "worker-H", fencingToken: claimedFifth.fencing_token }), false, "El trabajador antiguo no debe renovar su lease");
-  assert.equal(await jobs.retry({ id: fifth.job.id, lockToken: "worker-H", fencingToken: claimedFifth.fencing_token, error: "late retry" }), null, "El trabajador antiguo no debe reprogramar el trabajo");
+  assert.ok(BigInt(recovered[0].fencing_token) > BigInt(claimedFifth[0].fencing_token), "La generación debe aumentar al recuperar el trabajo");
+  assert.equal(await jobs.complete({ id: fifth.job.id, lockToken: "worker-H", fencingToken: claimedFifth[0].fencing_token }), false, "El trabajador antiguo no debe completar el trabajo recuperado");
+  assert.equal(await jobs.renew({ id: fifth.job.id, lockToken: "worker-H", fencingToken: claimedFifth[0].fencing_token }), false, "El trabajador antiguo no debe renovar su lease");
+  assert.equal(await jobs.retry({ id: fifth.job.id, lockToken: "worker-H", fencingToken: claimedFifth[0].fencing_token, error: "late retry" }), null, "El trabajador antiguo no debe reprogramar el trabajo");
   assert.equal(await jobs.complete({ id: fifth.job.id, lockToken: "worker-I", fencingToken: recovered[0].fencing_token }), true);
 
   console.log("POSTGRESQL_JOB_STORE_OK");
