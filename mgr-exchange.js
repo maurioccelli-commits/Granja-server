@@ -4,6 +4,7 @@ import { Client, dexFactory } from "@ston-fi/sdk";
 const DEFAULT_POOL_ADDRESS = "EQCH-F-kqpy59cDG_3fwc8VQOhHXWLTRSmbVqYYm70wqOM0S";
 let cachedPool = null, cachedPoolUntil = 0;
 const MGR_MASTER_RAW = "0:945da96a0027ed7c48e7e121711482937b37981c937aa3f8aac4942e294dcaf3";
+const TON_NATIVE_ADDRESS = "EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c";
 const rawAddress = value => Address.parse(String(value || "")).toRawString().toLowerCase();
 
 const friendlyAddress = value => /^(?:EQ|UQ)[A-Za-z0-9_-]{40,60}$/.test(String(value || "").trim());
@@ -78,8 +79,9 @@ export async function getMGRExchangePool({ env = process.env, fetchImpl = fetch 
   const mgrAsset = symbol0 === "MGR" ? asset0 : asset1;
   const mgrAddress = symbol0 === "MGR" ? pool.token0_address : pool.token1_address;
   const gramAsset = isGram(symbol0) ? asset0 : asset1;
-  if (String(mgrAsset.kind || "").toLowerCase() !== "jetton" || String(gramAsset.kind || "").toLowerCase() !== "jetton") {
-    throw new Error("El pool debe contener los Jetton MGR y GRAM verificados, no TON nativo ni activos desconocidos.");
+  if (String(mgrAsset.kind || "").toLowerCase() !== "jetton") throw new Error("El activo MGR no está identificado como Jetton.");
+  if (String(gramAsset.kind || "").toLowerCase() !== "ton" || rawAddress(gramAsset.contract_address) !== rawAddress(TON_NATIVE_ADDRESS)) {
+    throw new Error("El activo GRAM del pool no coincide con el TON nativo esperado por este mercado.");
   }
   let verifiedMgrMaster;
   try { verifiedMgrMaster = rawAddress(mgrAsset.contract_address || mgrAsset.address || mgrAddress); }
@@ -118,6 +120,7 @@ export async function getMGRExchangePool({ env = process.env, fetchImpl = fetch 
     tokenGRAMAddress: isGram(symbol0) ? pool.token0_address : pool.token1_address,
     decimalsMGR: symbol0 === "MGR" ? decimals0 : decimals1,
     decimalsGRAM: isGram(symbol0) ? decimals0 : decimals1,
+    gramAssetKind: gramAsset.kind,
     routerAddress: pool.router_address,
     routerVersion,
     routerMinorVersion,
@@ -249,25 +252,42 @@ export async function buildMGRExchangeTransaction({ direction, amount, walletAdd
   if (owner.workChain !== 0) throw new Error("La wallet debe pertenecer a TON Mainnet.");
   const quote = await simulateMGRExchangeQuote({ direction, amount });
   if (rawAddress(quote.routerInfo.address) !== rawAddress(quote.routerAddress)) throw new Error("El Router de la simulación no coincide con el Router verificado.");
+  if (String(quote.gramAssetKind).toLowerCase() !== "ton" || rawAddress(quote.tokenGRAMAddress) !== rawAddress(TON_NATIVE_ADDRESS)) {
+    throw new Error("El SDK no puede preparar la ruta: GRAM no coincide con el TON nativo verificado.");
+  }
   const contracts = dexFactory(quote.routerInfo);
   const client = new Client({
     endpoint: env.TONCENTER_RPC_URL || "https://toncenter.com/api/v2/jsonRPC",
     apiKey: env.TONCENTER_API_KEY || undefined,
   });
   const router = client.open(contracts.Router.create(quote.routerInfo.address));
-  const txParams = await router.getSwapJettonToJettonTxParams({
+  const proxyTon = contracts.pTON.create(quote.routerInfo.ptonMasterAddress);
+  const queryId = BigInt(Date.now());
+  const sharedTxParams = {
     userWalletAddress: owner,
-    offerJettonAddress: quote.offerAddress,
-    askJettonAddress: quote.askAddress,
     offerAmount: quote.offerUnits,
     minAskAmount: quote.recommendedMinAskUnits,
-    ...(quote.gasParams.gasBudget ? { gasAmount: quote.gasParams.gasBudget } : {}),
-    ...(quote.gasParams.forwardGas ? { forwardGasAmount: quote.gasParams.forwardGas } : {}),
-  });
+    queryId,
+  };
+  const txParams = direction === "buy"
+    ? await router.getSwapTonToJettonTxParams({
+        ...sharedTxParams,
+        proxyTon,
+        askJettonAddress: quote.askAddress,
+        ...(quote.gasParams.forwardGas ? { forwardGasAmount: quote.gasParams.forwardGas } : {}),
+      })
+    : await router.getSwapJettonToTonTxParams({
+        ...sharedTxParams,
+        proxyTon,
+        offerJettonAddress: quote.offerAddress,
+        ...(quote.gasParams.gasBudget ? { gasAmount: quote.gasParams.gasBudget } : {}),
+        ...(quote.gasParams.forwardGas ? { forwardGasAmount: quote.gasParams.forwardGas } : {}),
+      });
   return {
     ok: true,
     prepared: true,
     broadcast: false,
+    queryId: queryId.toString(),
     requiresWalletSignature: true,
     network: "mainnet",
     validUntil: Math.floor(Date.now() / 1000) + 300,
