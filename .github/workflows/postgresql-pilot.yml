@@ -8,6 +8,8 @@ on:
     paths:
       - "scripts/postgres-smoke-test.js"
       - "scripts/postgres-job-store-test.js"
+      - "scripts/postgres-worker-runner-test.js"
+      - "src/jobs/worker-runner.js"
       - "scripts/postgres-idempotency-test.js"
       - "scripts/postgres-concurrency-test.js"
       - "src/db/postgres.js"
@@ -74,6 +76,8 @@ jobs:
         run: node scripts/postgres-smoke-test.js
       - name: Run durable background-job checks
         run: node scripts/postgres-job-store-test.js
+      - name: Run isolated worker execution checks
+        run: node scripts/postgres-worker-runner-test.js
       - name: Run economic idempotency checks
         run: node scripts/postgres-idempotency-test.js
       - name: Run staged PostgreSQL concurrency checks (100 to 2000)
