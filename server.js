@@ -1175,8 +1175,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     prepararSolicitud: (id, name) => {
       const p = ensure(id, name);
       if (p.banned) fail("Tu cuenta está suspendida");
-      if (name && name !== p.name) p.name = name;
-      db.prepare("UPDATE players SET name=?,last_seen=? WHERE id=?").run(p.name, now(), id);
+      if (name && name !== p.name) db.prepare("UPDATE players SET name=? WHERE id=?").run(name, id);
     },
     estado: (id, name) => act(id, name, (p) => {
       const valid = new Set(DECOR.map((d) => d.id));
@@ -2544,6 +2543,11 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
   configureR2HealthStore(backupStorePath);
   let backupOperationRunning = false;
   const json = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
+  const rutasRequierenEstadoActualizado = new Set([
+    "estado", "anuncio/reclamar", "acelerar", "regar-stars",
+    "animal/regar-stars", "animal/comprar-stars", "adorno/comprar-stars",
+    "bienvenida/comprar-stars", "comprar-semillas",
+  ]);
   const readBody = (req) => new Promise((ok, no) => {
     let s = ""; req.on("data", (c) => { s += c; if (s.length > 1e5) { no(new Error("grande")); req.destroy(); } });
     req.on("end", () => { try { ok(s ? JSON.parse(s) : {}); } catch (e) { no(e); } });
@@ -2686,14 +2690,10 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         const r = url.pathname.slice(5);
         // Solo estas lecturas/prevalidaciones necesitan producción y estado de parcelas
         // recalculados. Las acciones ya hacen ese trabajo dentro de su propia operación.
-        const requiereEstadoActualizado = new Set([
-          "estado", "anuncio/reclamar", "acelerar", "regar-stars",
-          "animal/regar-stars", "animal/comprar-stars", "adorno/comprar-stars",
-          "bienvenida/comprar-stars", "comprar-semillas",
-        ]);
-        const playerState = requiereEstadoActualizado.has(r)
+        const playerState = rutasRequierenEstadoActualizado.has(r)
           ? game.estado(id, name)
           : (game.prepararSolicitud(id, name), null);
+        db.prepare("UPDATE players SET last_seen=? WHERE id=?").run(Date.now(), id);
         if (r === "estado") {
           const state = playerState;
           const now = Date.now();
