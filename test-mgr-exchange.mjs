@@ -27,7 +27,8 @@ const responses = new Map([
     lp_fee: 20, protocol_fee: 0, router_address: gramMaster, lp_total_supply_usd: "8.75", volume_24h_usd: "4.24"
   }}],
   ["https://api.ston.fi/v1/assets/" + mgrMaster, { asset: { symbol: "MGR", decimals: 9, contract_address: mgrMaster }}],
-  ["https://api.ston.fi/v1/assets/" + gramMaster, { asset: { symbol: "GRAM", decimals: 9, contract_address: gramMaster }}],\n  ["https://api.ston.fi/v1/routers/" + gramMaster, { router: { major_version: 2, is_locked: false }}],
+  ["https://api.ston.fi/v1/assets/" + gramMaster, { asset: { symbol: "GRAM", decimals: 9, contract_address: gramMaster }}],
+  ["https://api.ston.fi/v1/routers/" + gramMaster, { router: { major_version: 2, is_locked: false }}],
 ]);
 const fakeFetch = async url => {
   const value = String(url);
@@ -62,5 +63,5 @@ assert.equal(officialQuote.feePercent, 0.2);
 assert.equal(officialQuote.priceImpactPercent, 0.5);
 assert.equal(officialQuote.gasBudgetGRAM, "0.03");
 assert.equal(officialQuote.routerVersion, 2);
-assert.throws(() => simulateMGRExchangeQuote({ direction: "buy", amount: "1e2", fetchImpl: fakeFetch }), /cantidad inválida/i);
+await assert.rejects(() => simulateMGRExchangeQuote({ direction: "buy", amount: "1e2", fetchImpl: fakeFetch }), /cantidad inválida/i);
 console.log("MGR Exchange: simulación oficial STON.fi y precisión decimal OK.");
