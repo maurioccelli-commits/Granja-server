@@ -3,7 +3,7 @@
   const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
   const fmt = (value, digits = 6) => Number.isFinite(Number(value)) ? new Intl.NumberFormat("es-AR", { maximumFractionDigits: digits }).format(Number(value)) : "—";
   const short = value => value ? String(value).slice(0, 8) + "…" + String(value).slice(-6) : "—";
-  let pool = null, direction = "buy", loading = false, error = "", quoteTimer = null, quoteSeq = 0;
+  let pool = null, direction = "buy", loading = false, error = "", quoteTimer = null, quoteSeq = 0, exchangeTonConnectUI = null, exchangeWallet = null;
   const nav = document.querySelector(".tabs");
   if (!nav || document.getElementById("viewExchange")) return;
   const tab = document.createElement("button");
@@ -160,6 +160,35 @@
     const otherTab = event.target.closest(".tabs .tab");
     if (otherTab && otherTab !== tab && !view.hidden) view.hidden = true;
   }, true);
+  async function connectExchangeWallet() {
+    if (!window.TON_CONNECT_UI?.TonConnectUI) throw new Error("TON Connect no está disponible. Recargá la aplicación.");
+    if (!exchangeTonConnectUI) {
+      exchangeTonConnectUI = new TON_CONNECT_UI.TonConnectUI({
+        manifestUrl: location.origin + "/tonconnect-manifest.json",
+      });
+      exchangeTonConnectUI.uiOptions = { language: "es", theme: "DARK" };
+      exchangeTonConnectUI.setConnectionNetwork("-239");
+      exchangeTonConnectUI.onStatusChange(wallet => {
+        exchangeWallet = wallet?.account?.address && String(wallet.account.chain) === "-239" ? wallet : null;
+        if (exchangeWallet) {
+          $("exWalletStatus").textContent = "Wallet Mainnet conectada · " + short(exchangeWallet.account.address) + ". Todavía no se solicitan firmas ni se envían transacciones.";
+          $("exConnectWallet").textContent = "Cambiar wallet";
+        } else if (wallet?.account?.address) {
+          $("exWalletStatus").textContent = "La wallet conectada no está en TON Mainnet. Cambiá a la red principal.";
+        } else {
+          $("exWalletStatus").textContent = "Wallet no conectada. La conexión no autoriza ninguna operación.";
+          $("exConnectWallet").textContent = "🔗 Conectar wallet";
+        }
+      });
+    }
+    await exchangeTonConnectUI.openModal();
+  }
+  $("exConnectWallet").addEventListener("click", async () => {
+    $("exConnectWallet").disabled = true;
+    try { await connectExchangeWallet(); }
+    catch (e) { $("exWalletStatus").textContent = e.message; }
+    finally { $("exConnectWallet").disabled = false; }
+  });
   $("exBuy").addEventListener("click", () => setDirection("buy"));
   $("exSell").addEventListener("click", () => setDirection("sell"));
   $("exAmount").addEventListener("input", renderQuote);
