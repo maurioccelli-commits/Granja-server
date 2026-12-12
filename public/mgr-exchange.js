@@ -35,15 +35,15 @@
     <div class="ex-hero">
       <small>MINI GRANJA · MERCADO DESCENTRALIZADO</small>
       <strong>🪙 MGR Exchange</strong>
-      <div class="ex-note">Intercambio directo con el pool MGR/GRAM de STON.fi en TON Mainnet.</div>
+      <div class="ex-note">Intercambio directo con el pool MGR/TON de STON.fi en TON Mainnet.</div>
     </div>
     <div class="ex-card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <b>Pool MGR / GRAM</b><span id="exNetwork" style="font-size:11px;color:#a9cfae">TON Mainnet</span>
+        <b>Pool MGR / TON</b><span id="exNetwork" style="font-size:11px;color:#a9cfae">TON Mainnet</span>
       </div>
       <div class="ex-row"><span>Precio</span><b id="exPrice">Consultando…</b></div>
       <div class="ex-row"><span>Reservas MGR</span><b id="exReserveMgr">—</b></div>
-      <div class="ex-row"><span>Reservas GRAM</span><b id="exReserveGram">—</b></div>
+      <div class="ex-row"><span>Reservas TON</span><b id="exReserveGram">—</b></div>
       <div class="ex-row"><span>Comisión total estimada</span><b id="exFee">—</b></div>
       <div class="ex-row"><span>TVL</span><b id="exTvl">—</b></div>
       <div class="ex-row"><span>Volumen 24 h</span><b id="exVolume">—</b></div>
@@ -63,7 +63,7 @@
         <button type="button" id="exBuy" class="active">Comprar MGR</button>
         <button type="button" id="exSell">Vender MGR</button>
       </div>
-      <label id="exAmountLabel" for="exAmount" style="display:block;margin-top:14px;font-size:12px;color:#b8d2bd">Pagás en GRAM</label>
+      <label id="exAmountLabel" for="exAmount" style="display:block;margin-top:14px;font-size:12px;color:#b8d2bd">Pagás en TON</label>
       <input id="exAmount" type="number" inputmode="decimal" min="0" step="any" placeholder="Cantidad">
       <div class="ex-row"><span>Recibirías</span><b id="exOutput">—</b></div>
       <div class="ex-row"><span>Comisión estimada (%)</span><b id="exFeeAmount">—</b></div>
@@ -111,11 +111,11 @@
         if (seq !== quoteSeq) return;
         lastQuote = quote;
         const buy = direction === "buy";
-        $("exOutput").textContent = fmt(quote.outputAmount, buy ? 6 : 9) + (buy ? " MGR" : " GRAM");
+        $("exOutput").textContent = fmt(quote.outputAmount, buy ? 6 : 9) + (buy ? " MGR" : " TON");
         $("exFeeAmount").textContent = fmt(quote.feePercent, 4) + " %";
         $("exImpact").textContent = fmt(quote.priceImpactPercent, 3) + " %";
-        $("exMinimum").textContent = fmt(quote.minOutputAmount, buy ? 6 : 9) + (buy ? " MGR" : " GRAM");
-        $("exGas").textContent = quote.gasBudgetGRAM == null ? "No informado" : fmt(quote.gasBudgetTON, 4) + " TON";
+        $("exMinimum").textContent = fmt(quote.minOutputAmount, buy ? 6 : 9) + (buy ? " MGR" : " TON");
+        $("exGas").textContent = quote.gasBudgetTON == null ? "No informado" : fmt(quote.gasBudgetTON, 4) + " TON";
         $("exQuoteStatus").textContent = "Simulación STON.fi correcta · Router v" + quote.routerVersion + " · tolerancia 1 %.";
         updateSwapButton();
       } catch (e) {
@@ -128,9 +128,9 @@
   }
   function renderPool() {
     if (!pool) return;
-    $("exPrice").textContent = "1 GRAM ≈ " + fmt(pool.priceMGRPerGRAM, 4) + " MGR";
+    $("exPrice").textContent = "1 TON ≈ " + fmt(pool.priceMGRPerGRAM, 4) + " MGR";
     $("exReserveMgr").textContent = fmt(pool.reserveMGR, 3) + " MGR";
-    $("exReserveGram").textContent = fmt(pool.reserveGRAM, 6) + " GRAM";
+    $("exReserveGram").textContent = fmt(pool.reserveGRAM, 6) + " TON";
     $("exFee").textContent = fmt(pool.totalFeePercent, 3) + " %";
     $("exTvl").textContent = pool.tvlUsd == null ? "No informado" : "USD " + fmt(pool.tvlUsd, 2);
     $("exVolume").textContent = pool.volume24hUsd == null ? "No informado" : "USD " + fmt(pool.volume24hUsd, 2);
@@ -149,8 +149,8 @@
     direction = next;
     $("exBuy").classList.toggle("active", next === "buy");
     $("exSell").classList.toggle("active", next === "sell");
-    $("exAmountLabel").textContent = next === "buy" ? "Pagás en GRAM" : "Vendés MGR";
-    $("exAmount").placeholder = next === "buy" ? "Cantidad de GRAM" : "Cantidad de MGR";
+    $("exAmountLabel").textContent = next === "buy" ? "Pagás en TON" : "Vendés MGR";
+    $("exAmount").placeholder = next === "buy" ? "Cantidad de TON" : "Cantidad de MGR";
     renderQuote();
   }
   tab.addEventListener("click", event => {
@@ -214,11 +214,11 @@
         direction, amount, walletAddress: connectedWallet.account.address,
       });
       const q = tx.quote;
-      $("exOutput").textContent = fmt(q.outputAmount, buy ? 6 : 9) + (buy ? " MGR" : " GRAM");
-      $("exMinimum").textContent = fmt(q.minOutputAmount, buy ? 6 : 9) + (buy ? " MGR" : " GRAM");
+      $("exOutput").textContent = fmt(q.outputAmount, buy ? 6 : 9) + (buy ? " MGR" : " TON");
+      $("exMinimum").textContent = fmt(q.minOutputAmount, buy ? 6 : 9) + (buy ? " MGR" : " TON");
       const summary = buy
-        ? "Comprar " + q.outputAmount + " MGR\nPagás: " + q.inputAmount + " GRAM\nMínimo recibido: " + q.minOutputAmount + " MGR"
-        : "Vender " + q.inputAmount + " MGR\nRecibís: " + q.outputAmount + " GRAM\nMínimo recibido: " + q.minOutputAmount + " GRAM";
+        ? "Comprar " + q.outputAmount + " MGR\nPagás: " + q.inputAmount + " TON\nMínimo recibido: " + q.minOutputAmount + " MGR"
+        : "Vender " + q.inputAmount + " MGR\nRecibís: " + q.outputAmount + " TON\nMínimo recibido: " + q.minOutputAmount + " TON";
       if (!window.confirm(summary + "\n\nComisión: " + q.feePercent + "%\nImpacto: " + q.priceImpactPercent + "%\n\n¿Abrir tu wallet para revisar y firmar esta operación?")) return;
       const ui = await ensureTonConnect();
       if (!ui.connected || String(ui.account?.chain) !== "-239" || ui.account?.address !== connectedWallet.account.address) {
