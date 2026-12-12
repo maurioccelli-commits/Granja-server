@@ -1,4 +1,5 @@
-import { copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { copyFileSync, createReadStream, existsSync, mkdirSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { openDb } from "../server.js";
@@ -7,6 +8,12 @@ import { ensureMgrReserveSchema, auditMgrReserves } from "../mgr-reserve-account
 import { ensureMgrTonFeeSchema } from "../mgr-ton-fees.js";
 import { rehearseMgrMigration } from "./mgr-migration-dryrun.mjs";
 import { inspectSqliteSnapshot, migrateSqliteDatabase } from "../src/db/sqlite-postgres-migrator.js";
+
+async function sha256File(path) {
+  const hash = createHash("sha256");
+  for await (const chunk of createReadStream(path)) hash.update(chunk);
+  return hash.digest("hex");
+}
 
 function parseArgs(argv) {
   const args = {};
@@ -54,17 +61,26 @@ let sourceDb, workingDb, client;
 try {
   const args = parseArgs(process.argv.slice(2));
   if (!existsSync(args.source)) throw new Error("No existe el backup SQLite indicado.");
-  if (existsSync(args.source + "-wal") || existsSync(args.source + "-shm")) {
-    throw new Error("El backup tiene archivos WAL/SHM laterales. Usá una copia SQLite congelada y autocontenida.");
+  if (["-wal", "-shm", "-journal"].some((suffix) => existsSync(args.source + suffix))) {
+    throw new Error("El backup tiene archivos SQLite laterales (WAL/SHM/journal). Usá una copia congelada y autocontenida.");
   }
 
+  const sourceHashBefore = await sha256File(args.source);
   sourceDb = new DatabaseSync(args.source, { readOnly: true });
   const sourcePreflight = inspectSqliteSnapshot(sourceDb);
   sourceDb.close();
   sourceDb = null;
+  const sourceHashAfter = await sha256File(args.source);
+  if (sourceHashAfter !== sourceHashBefore) {
+    throw new Error("El archivo SQLite cambió durante la inspección; se cancela la migración.");
+  }
 
   mkdirSync(dirname(args.workingCopy), { recursive: true });
   copyFileSync(args.source, args.workingCopy);
+  const workingCopyHash = await sha256File(args.workingCopy);
+  if (workingCopyHash !== sourceHashAfter) {
+    throw new Error("La copia de trabajo no coincide byte a byte con el backup original.");
+  }
   workingDb = openDb(args.workingCopy);
   ensureMgrTonFeeSchema(workingDb);
 
@@ -106,6 +122,8 @@ try {
     sourceFile: args.source,
     workingCopy: args.workingCopy,
     sourcePreflight,
+    sourceSha256: sourceHashAfter,
+    workingCopySha256: workingCopyHash,
     upgradedPreflight,
     migration: result,
     applicationRuntimeSwitched: false,
