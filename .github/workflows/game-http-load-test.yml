@@ -1,0 +1,41 @@
+# Prueba de servidor real con usuarios sintéticos en el runner de GitHub.
+# No utiliza Railway, credenciales de producción, ni bases de datos persistentes.
+name: Isolated game HTTP load test
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [work/postgresql-scalability]
+    paths:
+      - "scripts/game-http-load-test.mjs"
+      - "server.js"
+      - ".github/workflows/game-http-load-test.yml"
+  pull_request:
+    branches: [test/railway-consumo-testnet]
+    paths:
+      - "scripts/game-http-load-test.mjs"
+      - "server.js"
+      - ".github/workflows/game-http-load-test.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  game-http-load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Install project dependencies in runner only
+        run: npm ci
+      - name: Run staged synthetic HTTP load test
+        run: node scripts/game-http-load-test.mjs

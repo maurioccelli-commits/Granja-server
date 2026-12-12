@@ -40,11 +40,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout test branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: mgr-testnet-integrated
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
       - name: Install dependencies
@@ -60,7 +60,7 @@ jobs:
       - name: Generate deploy-only Mainnet request artifact
         run: node scripts/prepare-mgr-mainnet.js > mgr-mainnet-deploy-request.json
       - name: Upload deploy-only Mainnet request
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mgr-mainnet-deploy-request
           path: mgr-mainnet-deploy-request.json
