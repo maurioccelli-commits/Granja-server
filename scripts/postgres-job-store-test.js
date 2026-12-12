@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import pg from "pg";
+import { createPostgresDatabase } from "../src/db/postgres.js";
+import { createPostgresJobStore } from "../src/jobs/postgres-job-store.js";
+
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) throw new Error("DATABASE_URL es obligatorio para esta prueba.");
+
+const database = createPostgresDatabase({ connectionString, max: 8, applicationName: "mini-granja-jobs-ci" });
+const pool = new pg.Pool({ connectionString, max: 2 });
+const schema = `
+CREATE TABLE background_jobs (
+ id BIGSERIAL PRIMARY KEY, topic TEXT NOT NULL, dedupe_key TEXT NOT NULL,
+ payload JSONB NOT NULL, status TEXT NOT NULL DEFAULT 'pending'
+ CHECK (status IN ('pending','processing','done','dead')),
+ attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+ available_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), locked_at TIMESTAMPTZ,
+ lock_token TEXT, last_error TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+ updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), completed_at TIMESTAMPTZ,
+ CONSTRAINT background_jobs_dedupe UNIQUE (topic, dedupe_key)
+);
+CREATE INDEX background_jobs_ready_idx ON background_jobs (available_at,id) WHERE status='pending';
+CREATE INDEX background_jobs_stale_idx ON background_jobs (locked_at,id) WHERE status='processing';
+`;
+
+try {
+  await pool.query(schema);
+  const jobs = createPostgresJobStore(database);
+  const first = await jobs.enqueue({ topic: "telegram.notice", dedupeKey: "notice-1", payload: { player: "test", message: "hello" } });
+  const duplicate = await jobs.enqueue({ topic: "telegram.notice", dedupeKey: "notice-1", payload: { player: "test", message: "hello" } });
+  assert.equal(first.created, true);
+  assert.equal(duplicate.created, false);
+  assert.equal(first.job.id, duplicate.job.id);
+
+  const [claimedA, claimedB] = await Promise.all([
+    jobs.claim({ limit: 1, lockToken: "worker-A" }),
+    jobs.claim({ limit: 1, lockToken: "worker-B" }),
+  ]);
+  assert.equal(claimedA.length + claimedB.length, 1, "Un trabajo no puede quedar reclamado por dos trabajadores");
+  const claimed = claimedA[0] || claimedB[0];
+  const token = claimedA.length ? "worker-A" : "worker-B";
+  assert.equal(await jobs.complete({ id: claimed.id, lockToken: "wrong-worker" }), false);
+  assert.equal(await jobs.complete({ id: claimed.id, lockToken: token }), true);
+
+  const second = await jobs.enqueue({ topic: "telegram.notice", dedupeKey: "notice-2", payload: { player: "test2" } });
+  const claimSecond = await jobs.claim({ limit: 1, lockToken: "worker-C" });
+  assert.equal(String(claimSecond[0].id), String(second.job.id));
+  const retried = await jobs.retry({ id: claimSecond[0].id, lockToken: "worker-C", error: "temporary", delaySeconds: 1, maxAttempts: 3 });
+  assert.equal(retried.status, "pending");
+
+  const third = await jobs.enqueue({ topic: "telegram.notice", dedupeKey: "notice-3", payload: { player: "test3" } });
+  await pool.query("UPDATE background_jobs SET available_at = NOW() - INTERVAL '1 second' WHERE id = $1", [third.job.id]);
+  const [batch1, batch2] = await Promise.all([
+    jobs.claim({ limit: 10, lockToken: "worker-D" }),
+    jobs.claim({ limit: 10, lockToken: "worker-E" }),
+  ]);
+  const ids = [...batch1, ...batch2].map(x => String(x.id));
+  assert.equal(new Set(ids).size, ids.length, "No se deben reclamar trabajos duplicados en paralelo");
+  console.log("POSTGRESQL_JOB_STORE_OK");
+  console.log("Deduplificación, reclamación concurrente, bloqueo por trabajador, finalización y reintento: OK");
+} finally {
+  await pool.query("DROP TABLE IF EXISTS background_jobs").catch(() => {});
+  await pool.end();
+  await database.close();
+}
