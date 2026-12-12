@@ -37,7 +37,7 @@ const reqs = []; let t = 1e12;
 const fetchImpl = async (u, o) => { reqs.push(o); const q = JSON.parse(o.body); assert.doesNotMatch(q.query, /mutation/);
   return { ok: true, json: async () => ({ data: q.query.includes("volumes") ? { project: { volumes: { edges: [{ node: { id: "v", volumeInstances: { edges: [{ node: { serviceId: id, environmentId: RAILWAY_TARGET.environmentId, sizeMB: 500 } }] } } }] } } } : { metrics: [] } }) }; };
 get = createRailwayUsage({ env: { RAILWAY_API_TOKEN: "SECRETO" }, fetchImpl, now: () => t });
-d = await get("zzz"); assert.equal(d.period, "1h"); assert.equal(d.available, true); assert.equal(d.services[0].volume.capacity, 0.5);
+d = await get("zzz"); assert.equal(d.period, "1h"); assert.equal(d.available, true); assert.equal(d.services[0].volume.capacity, null, "La capacidad del volumen no debe inferirse de una consulta no fiable"); assert.equal(d.services[0].volume.used, null);
 assert.ok(!JSON.stringify(d).includes("SECRETO"));
 const n1 = reqs.length; d = await get("1h"); assert.equal(d.cached, true); assert.equal(reqs.length, n1);
 t += 20e3; await get("1h", { force: true }); assert.ok(reqs.length > n1);
