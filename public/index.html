@@ -1447,7 +1447,14 @@ async function initTonConnect() {
   const challenge = await api("ton/proof-payload", {});
   if (!tonConnectUI) {
     tonConnectUI = new TON_CONNECT_UI.TonConnectUI({ manifestUrl: location.origin + "/tonconnect-manifest.json" });
-    tonConnectUI.uiOptions = { language: "es", theme: "DARK" };
+    tonConnectUI.uiOptions = {
+      language: "es",
+      theme: "DARK",
+      actionsConfiguration: {
+        twaReturnUrl: "https://t.me/minigranjabot",
+        returnStrategy: "back"
+      }
+    };
     tonConnectUI.setConnectionNetwork("-239");
     tonConnectUI.onStatusChange(async (wallet) => {
       if (!wallet?.account?.address) return;
