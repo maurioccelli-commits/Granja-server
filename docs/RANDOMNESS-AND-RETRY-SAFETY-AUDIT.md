@@ -74,3 +74,14 @@ La semilla de jugadores existentes debe inicializarse de forma durable antes de 
 Este enfoque garantiza que un rollback de una transacción repita los mismos sorteos, pero **no reemplaza** la clave idempotente de cada solicitud: si una operación ya confirmó y el cliente repite la petición porque perdió la respuesta, se necesita una clave de solicitud para impedir que la acción completa se ejecute dos veces.
 
 Antes de adoptarlo hay que probar la inicialización concurrente de semillas, rollback real, dos instancias, y equivalencia de resultados. No se integró todavía.
+
+
+## Prototipo aislado añadido a la rama
+
+Se añadieron `src/game/player-random.js` y `scripts/player-random-transaction-test.mjs`.
+
+El módulo deriva cada valor de una semilla individual, un contador decimal y un dominio (por ejemplo, enfermedad animal o doble cosecha). El contador siguiente se devuelve al llamador; la aplicación debe guardarlo en la misma transacción que los cambios económicos. El módulo no crea semillas, no accede a la base de datos y todavía no está importado por `server.js`.
+
+La prueba simula una transacción que consume dos valores y falla: el estado persistido permanece igual y el reintento reproduce exactamente ambos valores. También comprueba avance del contador al confirmar, separación de secuencias entre jugadores, separación por dominio y validación de entradas.
+
+El workflow aislado de GitHub Actions ejecutará esta prueba. Hasta que la prueba y la revisión de integración estén completas, esto es solo un prototipo matemático; no demuestra todavía concurrencia real ni persistencia transaccional PostgreSQL.
