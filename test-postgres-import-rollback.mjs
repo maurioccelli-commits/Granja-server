@@ -29,12 +29,19 @@ try {
   );
   assert.equal(beforeTables.rows[0].n, 0, "el destino debe empezar vacío");
 
+  const remoteEnv = { ...process.env, DATABASE_URL: "postgres://user:pass@db.example.invalid:5432/not_production" };
   assert.throws(() => execFileSync(process.execPath, [
-    "scripts/sqlite-to-postgres-rehearsal.mjs",
-    "--source", source,
-    "--apply",
-    "--confirm-empty-target",
-  ], { encoding: "utf8", env: process.env }), /Command failed/);
+    "scripts/sqlite-to-postgres-rehearsal.mjs", "--source", source, "--apply", "--confirm-empty-target",
+  ], { encoding: "utf8", env: remoteEnv }), /Por seguridad, --apply solo admite PostgreSQL local/);
+
+  let importError;
+  try {
+    execFileSync(process.execPath, [
+      "scripts/sqlite-to-postgres-rehearsal.mjs", "--source", source, "--apply", "--confirm-empty-target",
+    ], { encoding: "utf8", env: process.env });
+  } catch (error) { importError = error; }
+  assert.ok(importError, "la importación debe fallar al encontrar texto NUL");
+  assert.match(String(importError.stderr), /IMPORT_ABORTED:.*(0x00|zero byte)/i, "el error debe ocurrir dentro de la escritura PostgreSQL, no durante el preflight");
 
   const afterTables = await client.query(
     "SELECT COUNT(*)::int AS n FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'"
