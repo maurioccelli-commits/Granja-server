@@ -14,9 +14,9 @@ const sqlite = new DatabaseSync(source);
 sqlite.exec(`
   CREATE TABLE a_ok (id INTEGER PRIMARY KEY, value TEXT NOT NULL);
   INSERT INTO a_ok VALUES (1, 'safe');
-  CREATE TABLE b_bad (id INTEGER PRIMARY KEY, value TEXT NOT NULL);
+  CREATE TABLE coops (id INTEGER PRIMARY KEY, name TEXT NOT NULL, owner INTEGER NOT NULL, created INTEGER NOT NULL);
+  INSERT INTO coops VALUES (1, 'Aether', 1, 1), (2, 'aETHER', 2, 2);
 `);
-sqlite.prepare("INSERT INTO b_bad VALUES (?, ?)").run(1, "invalid\u0000text");
 sqlite.close();
 
 const sha = () => createHash("sha256").update(readFileSync(source)).digest("hex");
@@ -29,12 +29,19 @@ try {
   );
   assert.equal(beforeTables.rows[0].n, 0, "el destino debe empezar vacío");
 
+  const remoteEnv = { ...process.env, DATABASE_URL: "postgres://user:pass@db.example.invalid:5432/not_production" };
   assert.throws(() => execFileSync(process.execPath, [
-    "scripts/sqlite-to-postgres-rehearsal.mjs",
-    "--source", source,
-    "--apply",
-    "--confirm-empty-target",
-  ], { encoding: "utf8", env: process.env }), /Command failed/);
+    "scripts/sqlite-to-postgres-rehearsal.mjs", "--source", source, "--apply", "--confirm-empty-target",
+  ], { encoding: "utf8", env: remoteEnv }), /Por seguridad, --apply solo admite PostgreSQL local/);
+
+  let importError;
+  try {
+    execFileSync(process.execPath, [
+      "scripts/sqlite-to-postgres-rehearsal.mjs", "--source", source, "--apply", "--confirm-empty-target",
+    ], { encoding: "utf8", env: process.env });
+  } catch (error) { importError = error; }
+  assert.ok(importError, "la importación debe fallar al crear el índice case-insensitive tras insertar las filas");
+  assert.match(String(importError.stderr), /IMPORT_ABORTED: could not create unique index "coops_name_lower_unique"/i, "el error debe ocurrir al crear el índice coops después de insertar las filas");
 
   const afterTables = await client.query(
     "SELECT COUNT(*)::int AS n FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'"

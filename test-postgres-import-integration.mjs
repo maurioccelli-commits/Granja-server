@@ -15,8 +15,8 @@ db.exec(`
  INSERT INTO players VALUES(9007199254740991,1.25,'{"preserve":true}');
  CREATE TABLE coops(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL COLLATE NOCASE UNIQUE);
  INSERT INTO coops(name) VALUES('Aether');
- CREATE TABLE ad_log(player_id INTEGER NOT NULL,ts INTEGER NOT NULL,prov TEXT);
- INSERT INTO ad_log VALUES(1,10,NULL),(1,11,'network');
+ CREATE TABLE ad_log(player_id INTEGER NOT NULL,ts INTEGER NOT NULL,prov TEXT,payload BLOB);
+ INSERT INTO ad_log VALUES(1,10,NULL,X'00FF01'),(1,11,'network',NULL);
  CREATE INDEX ad_log_player ON ad_log(player_id,ts);
 `);
 db.close();
