@@ -122,7 +122,7 @@ try {
  const count=await client.query("SELECT COUNT(*)::int AS n FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'");
  assert.equal(count.rows[0].n,40);
  const codeRow=await client.query("SELECT code,sqlite_rowid FROM codes ORDER BY created DESC,sqlite_rowid DESC");
- assert.equal(codeRow.rows[0].sqlite_rowid,1,"se conserva el rowid histórico de la tabla codes");
+ assert.equal(String(codeRow.rows[0].sqlite_rowid),"1","se conserva el rowid histórico de la tabla codes");
  const unicode=await client.query("INSERT INTO coops(name,owner,created) VALUES('école',1,1) RETURNING id");
  assert.equal(Number(unicode.rows[0].id),9,"SQLite NOCASE no pliega caracteres acentuados");
  const next=await client.query("INSERT INTO coops(name,owner,created) VALUES('Next',1,1) RETURNING id");
