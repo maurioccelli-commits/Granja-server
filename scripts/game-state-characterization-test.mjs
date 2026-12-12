@@ -13,7 +13,12 @@ try {
   const playerId = 990000001;
   const firstView = game.estado(playerId, "Jugador de caracterización");
   const before = db.prepare("SELECT * FROM players WHERE id=?").get(playerId);
-  const writesBeforePreparation = Number(db.prepare("SELECT total_changes() AS n").get().n);
+  const writesBeforeProjection = Number(db.prepare("SELECT total_changes() AS n").get().n);
+  const projectedView = game.proyectarEstado(playerId);
+  const writesAfterProjection = Number(db.prepare("SELECT total_changes() AS n").get().n);
+  assert.deepEqual(projectedView, firstView, "La proyección debe representar el último estado liquidado sin alterar la vista");
+  assert.equal(writesAfterProjection, writesBeforeProjection, "La proyección de pantalla no debe escribir en SQLite");
+  const writesBeforePreparation = writesAfterProjection;
   game.prepararSolicitud(playerId, "Jugador de caracterización");
   const writesAfterPreparation = Number(db.prepare("SELECT total_changes() AS n").get().n);
   assert.equal(writesAfterPreparation, writesBeforePreparation, "Preparar una solicitud existente y normalizada no debe escribir en SQLite");
