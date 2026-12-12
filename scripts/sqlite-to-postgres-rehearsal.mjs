@@ -44,7 +44,7 @@ function pgTableDDL(t) {
 }
 const ddl=meta.map(pgTableDDL);
 const indexDDL=indexes.map(i=>i.sql);
-if(meta.some(t=>t.name==="coops")) indexDDL.push("CREATE UNIQUE INDEX coops_name_lower_unique ON coops(lower(name))");
+if(meta.some(t=>t.name==="coops")) indexDDL.push("CREATE UNIQUE INDEX coops_name_lower_unique ON coops(lower(name COLLATE "C"))");
 
 function rowsFor(t) {
  const order=t.pk.length?t.pk:t.columns.map(c=>c.name);
