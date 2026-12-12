@@ -69,7 +69,9 @@
       <div class="ex-row"><span>Comisión estimada (%)</span><b id="exFeeAmount">—</b></div>
       <div class="ex-row"><span>Impacto estimado</span><b id="exImpact">—</b></div>
       <div class="ex-row"><span>Mínimo recibido recomendado</span><b id="exMinimum">—</b></div>
-      <div class="ex-row"><span>Gas estimado</span><b id="exGas">—</b></div>
+      <div class="ex-row"><span>Consumo de gas estimado</span><b id="exGasConsumption">—</b></div>
+      <div class="ex-row"><span>TON reenviado (forward gas)</span><b id="exForwardGas">—</b></div>
+      <div class="ex-row"><span>Presupuesto de gas</span><b id="exGasBudget">—</b></div>
       <div class="ex-status" id="exQuoteStatus" role="status">Ingresá una cantidad para consultar la simulación oficial.</div>
       <p class="ex-note">La cotización proviene del simulador oficial de STON.fi con tolerancia del 1 %. Necesitás TON nativo para el gas de red. La wallet solo firma cuando confirmás.</p>
       <button class="ex-disabled" id="exSwap" disabled>🔒 Conectá tu wallet y cotizá</button>
@@ -102,7 +104,7 @@
     const amount = String($("exAmount").value || "").trim();
     const seq = ++quoteSeq;
     clearTimeout(quoteTimer);
-    $("exOutput").textContent = $("exFeeAmount").textContent = $("exImpact").textContent = $("exMinimum").textContent = $("exGas").textContent = "—";
+    $("exOutput").textContent = $("exFeeAmount").textContent = $("exImpact").textContent = $("exMinimum").textContent = $("exGasConsumption").textContent = $("exForwardGas").textContent = $("exGasBudget").textContent = "—";
     if (!pool || !amount || !/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(amount) || Number(amount) <= 0) {
       $("exQuoteStatus").textContent = "Ingresá una cantidad válida para consultar la simulación oficial.";
       return;
@@ -118,7 +120,9 @@
         $("exFeeAmount").textContent = fmt(quote.feePercent, 4) + " %";
         $("exImpact").textContent = fmt(quote.priceImpactPercent, 3) + " %";
         $("exMinimum").textContent = fmt(quote.minOutputAmount, buy ? 6 : 9) + (buy ? " MGR" : " TON");
-        $("exGas").textContent = quote.gasBudgetTON == null ? "No informado" : fmt(quote.gasBudgetTON, 4) + " TON";
+        $("exGasConsumption").textContent = quote.estimatedGasConsumptionTON == null ? "No informado" : fmt(quote.estimatedGasConsumptionTON, 4) + " TON";
+        $("exForwardGas").textContent = quote.forwardGasTON == null ? "No informado · compra bloqueada" : fmt(quote.forwardGasTON, 4) + " TON";
+        $("exGasBudget").textContent = quote.gasBudgetTON == null ? "No informado" : fmt(quote.gasBudgetTON, 4) + " TON";
         $("exQuoteStatus").textContent = "Simulación STON.fi correcta · Router v" + quote.routerVersion + " · tolerancia 1 %.";
         updateSwapButton();
       } catch (e) {
@@ -271,10 +275,11 @@
       if (tx.trial?.oneShot) trialAuthorized = false;
       $("exOutput").textContent = fmt(q.outputAmount, buy ? 6 : 9) + (buy ? " MGR" : " TON");
       $("exMinimum").textContent = fmt(q.minOutputAmount, buy ? 6 : 9) + (buy ? " MGR" : " TON");
+      const gas = tx.gasBreakdown;
       const summary = buy
-        ? "Comprar " + q.outputAmount + " MGR\nPagás: " + q.inputAmount + " TON\nMínimo recibido: " + q.minOutputAmount + " MGR"
+        ? "Comprar " + q.outputAmount + " MGR\nImporte de compra: " + q.inputAmount + " TON\nGas adicional: " + (gas?.additionalTON ?? "No informado") + " TON\nTotal solicitado a Wallet: " + (gas?.totalRequestedTON ?? "No informado") + " TON\nMínimo recibido: " + q.minOutputAmount + " MGR"
         : "Vender " + q.inputAmount + " MGR\nRecibís: " + q.outputAmount + " TON\nMínimo recibido: " + q.minOutputAmount + " TON";
-      if (!window.confirm(summary + "\n\nComisión: " + q.feePercent + "%\nImpacto: " + q.priceImpactPercent + "%\n\n¿Abrir tu wallet para revisar y firmar esta operación?")) return;
+      if (!window.confirm(summary + "\n\nComisión del pool: " + q.feePercent + "%\nImpacto: " + q.priceImpactPercent + "%\n\n¿Abrir tu wallet para revisar y firmar esta operación?")) return;
       const ui = await ensureTonConnect();
       if (!ui.connected || String(ui.account?.chain) !== "-239" || ui.account?.address !== connectedWallet.account.address) {
         throw new Error("La wallet cambió o se desconectó. Volvé a conectarla.");

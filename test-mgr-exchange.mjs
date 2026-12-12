@@ -39,7 +39,7 @@ const fakeFetch = async url => {
     json: async () => ({
       offer_units: "1000000000", ask_units: "1000000000", min_ask_units: "990000000",
       recommended_min_ask_units: "985000000", fee_percent: "0.2", price_impact: "0.005",
-      slippage_tolerance: "0.01", gas_params: { gas_budget: "30000000" },
+      slippage_tolerance: "0.01", gas_params: { gas_budget: "30000000", estimated_gas_consumption: "12000000", forward_gas: "50000000" },
       pool_address: fakePoolAddress, router_address: gramMaster, offer_address: gramMaster, ask_address: mgrMaster, router: { address: gramMaster, major_version: 2, minor_version: 2, pton_master_address: gramMaster, pton_version: "v2", pton_wallet_address: gramMaster, router_type: "ConstantProduct" }
     })
   };
@@ -64,6 +64,9 @@ assert.equal(officialQuote.minOutputAmount, "0.985");
 assert.equal(officialQuote.feePercent, 0.2);
 assert.equal(officialQuote.priceImpactPercent, 0.5);
 assert.equal(officialQuote.gasBudgetTON, "0.03");
+assert.equal(officialQuote.estimatedGasConsumptionTON, "0.012");
+assert.equal(officialQuote.forwardGasTON, "0.05");
+assert.equal(officialQuote.gasParams.forwardGas, "50000000");
 assert.equal(officialQuote.routerVersion, 2);
 await assert.rejects(() => simulateMGRExchangeQuote({ direction: "buy", amount: "1e2", fetchImpl: fakeFetch }), /cantidad inválida/i);
 console.log("MGR Exchange: simulación oficial STON.fi y precisión decimal OK.");
