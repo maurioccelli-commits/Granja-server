@@ -13,6 +13,22 @@ function assertClient(client) {
 function assertPlayerId(id) {
   if (!Number.isSafeInteger(id) || id <= 0) throw new TypeError("El ID del jugador debe ser un entero positivo seguro.");
 }
+const INTEGER_COLUMNS = Object.freeze(["id", "stake_t", "created", "collect_t", "banned", "nt_at", "last_seen"]);
+
+function normalizePlayerRow(row) {
+  const player = { ...row };
+  for (const column of INTEGER_COLUMNS) {
+    const value = player[column];
+    const parsed = typeof value === "bigint" ? Number(value) :
+      typeof value === "string" && /^-?\\d+$/.test(value) ? Number(value) : value;
+    if (!Number.isSafeInteger(parsed)) {
+      throw new RangeError("El campo entero " + column + " excede el rango seguro del runtime.");
+    }
+    player[column] = parsed;
+  }
+  return player;
+}
+
 function validatePlayerState(state) {
   if (!state || typeof state !== "object" || Array.isArray(state)) throw new TypeError("Estado inicial del jugador inválido.");
   const row = {};
@@ -62,8 +78,10 @@ export function createPostgresPlayerRepository(database) {
 
         const selected = await client.query("SELECT * FROM players WHERE id = $1 FOR UPDATE", [id]);
         if (selected.rowCount !== 1) throw new Error("No se pudo bloquear el registro del jugador " + id);
-        const player = { ...selected.rows[0] };
+        const player = normalizePlayerRow(selected.rows[0]);
         const result = await work(player, client);
+        if (player.id !== id) throw new Error("La lógica de juego no puede cambiar el ID del jugador.");
+        validatePlayerState(player);
 
         const assignments = PLAYER_COLUMNS.map((column, i) => column + " = $" + (i + 2)).join(", ");
         const values = PLAYER_COLUMNS.map(column => player[column]);
@@ -79,7 +97,7 @@ export function createPostgresPlayerRepository(database) {
     async read(id) {
       assertPlayerId(id);
       const result = await database.query("SELECT * FROM players WHERE id = $1", [id]);
-      return result.rows[0] || null;
+      return result.rows[0] ? normalizePlayerRow(result.rows[0]) : null;
     },
   });
 }
