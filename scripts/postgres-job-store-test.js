@@ -69,6 +69,17 @@ try {
   assert.equal(first.created, true);
   assert.equal(duplicate.created, false);
   assert.equal(first.job.id, duplicate.job.id);
+  await assert.rejects(
+    jobs.enqueue({ topic: "telegram.notice", dedupeKey: "notice-1", payload: { player: "different", message: "changed" } }),
+    /contenido diferente/,
+    "La misma clave no debe ocultar un trabajo con contenido distinto",
+  );
+
+  const concurrentDuplicates = await Promise.all(Array.from({ length: 25 }, () =>
+    jobs.enqueue({ topic: "telegram.notice", dedupeKey: "same-concurrent-key", payload: { event: "same" } })
+  ));
+  assert.equal(concurrentDuplicates.filter(item => item.created).length, 1);
+  assert.equal(new Set(concurrentDuplicates.map(item => String(item.job.id))).size, 1);
 
   const [claimedA, claimedB] = await Promise.all([
     jobs.claim({ limit: 1, lockToken: "worker-A" }),
@@ -106,6 +117,17 @@ try {
   assert.equal(afterCrash.some(job => String(job.id) === String(fourth.job.id)), false);
   const dead = await pool.query("SELECT status FROM background_jobs WHERE id = $1", [fourth.job.id]);
   assert.equal(dead.rows[0].status, "dead", "Un trabajo interrumpido repetidamente debe pasar a revisión y no reintentarse para siempre");
+
+  const fifth = await jobs.enqueue({ topic: "telegram.notice", dedupeKey: "notice-5", payload: { player: "recovered" } });
+  const claimedFifth = await jobs.claim({ limit: 1, lockToken: "worker-H", maxAttempts: 3 });
+  assert.equal(String(claimedFifth[0].id), String(fifth.job.id));
+  await pool.query("UPDATE background_jobs SET attempts = 1, locked_at = NOW() - INTERVAL '10 minutes' WHERE id = $1", [fifth.job.id]);
+  const recovered = await jobs.claim({ limit: 1, lockToken: "worker-I", staleAfterSeconds: 60, maxAttempts: 3 });
+  assert.equal(String(recovered[0].id), String(fifth.job.id), "Un trabajo interrumpido con intentos disponibles debe recuperarse");
+  assert.equal(recovered[0].attempts, 2);
+  assert.equal(await jobs.complete({ id: fifth.job.id, lockToken: "worker-H" }), false, "El trabajador antiguo no debe completar el trabajo recuperado");
+  assert.equal(await jobs.complete({ id: fifth.job.id, lockToken: "worker-I" }), true);
+
   console.log("POSTGRESQL_JOB_STORE_OK");
   console.log("Deduplificación, concurrencia, renovación de bloqueo, reintento y límite de trabajos interrumpidos: OK");
 } finally {
