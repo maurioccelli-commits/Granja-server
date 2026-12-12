@@ -261,3 +261,28 @@ La mejora prioritaria es separar:
 ### Restricción de seguridad
 
 No cambiar todavía `game.estado()` ni retirar `accrue()` de `act()`. La extracción de proyecciones de parcelas y staking es preparatoria; faltan equivalencia completa de vista, animales y granjero automático, reloj/azar deterministas y pruebas de concurrencia/rollback. No activar un nuevo modelo hasta demostrar que produce exactamente los mismos resultados económicos.
+
+
+## Auditoría de efectos secundarios dentro de la construcción de la vista
+
+La inspección de `view(p)` y sus funciones auxiliares detectó que no basta con quitar el `put(p)` de `act()`. La construcción de la respuesta todavía llama funciones con responsabilidades de inicialización o mantenimiento:
+
+| Función invocada desde la vista | Efecto detectado | Tratamiento propuesto |
+|---|---|---|
+| `nivelGranjero(p)` | Si faltan campos heredados de XP, inicializa `extra.gxp` y `extra.gmax`. | Calcular valores por defecto en memoria para mostrar; normalizar registros antiguos en una tarea/migración controlada. |
+| `pedidosView(p)` → `pedidosSemana(p)` | Puede regenerar pedidos al cambiar semana o animales; usa azar y modifica `extra.po`. | Generar y persistir pedidos en la liquidación de cambio de semana o evento de cambio de animales, nunca por una lectura. La proyección solo muestra los pedidos guardados. |
+| `periodView(p)` → `periodo(p,pk)` | Inicializa/reemplaza el período actual en `extra.pm2`. | Si no existe el período actual, mostrar contadores vacíos calculados en memoria; crear el período persistido al registrar una acción o liquidar el cambio de período. |
+| `eventosPublicos()` → `evSync()` | Actualiza estados globales scheduled/active/ended durante la lectura de la vista. | Mover sincronización a mantenimiento global idempotente; la vista consulta los estados ya persistidos y puede proyectar tiempos restantes sin escribir. |
+
+Funciones revisadas que construyen datos de vista, como `dailyView`, `calView`, `climaView` y `extraView`, calculan principalmente valores derivados. Aun así, sus dependencias deben permanecer sin mutaciones cuando se pruebe la ruta completa de solo lectura.
+
+### Orden seguro para convertir la vista en lectura pura
+
+1. Crear pruebas con un jugador sintético y reloj fijo que tomen una instantánea de todas las filas relevantes antes de llamar a la vista.
+2. Probar por separado cada dependencia de inicialización: nivel heredado, pedidos, períodos y sincronización de eventos.
+3. Implementar funciones de proyección que devuelvan defaults sin guardarlos; preservar la generación aleatoria de pedidos en un paso económico controlado y persistente.
+4. Ejecutar la vista repetidamente y comprobar que no cambia ninguna fila, contador de cambios ni ledger, y que su respuesta coincide con la vista de referencia para el mismo instante.
+5. Ejecutar en paralelo varias lecturas del mismo jugador y comprobar que tampoco generan escrituras ni duplican pedidos.
+6. Solo entonces separar el endpoint HTTP `estado` de `game.estado()`. Las acciones económicas siguen liquidando progreso dentro de sus transacciones.
+
+No se deben generar pedidos aleatorios nuevos dentro de una proyección de pantalla: dos refrescos podrían mostrar resultados distintos y el jugador podría perder consistencia. Tampoco se deben inicializar períodos persistidos desde una lectura. La vista puede representar un período vacío sin escribirlo.
