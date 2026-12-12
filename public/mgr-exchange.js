@@ -71,7 +71,7 @@
       <div class="ex-row"><span>Mínimo recibido recomendado</span><b id="exMinimum">—</b></div>
       <div class="ex-row"><span>Gas estimado</span><b id="exGas">—</b></div>
       <div class="ex-status" id="exQuoteStatus" role="status">Ingresá una cantidad para consultar la simulación oficial.</div>
-      <p class="ex-note">La cotización proviene del simulador oficial de STON.fi con tolerancia de slippage del 1 %. La conexión de wallet no implica autorizar ni enviar una operación.</p>
+      <p class="ex-note">La cotización proviene del simulador oficial de STON.fi con tolerancia del 1 %. Necesitás TON nativo para el gas de red. La wallet solo firma cuando confirmás.</p>
       <button class="ex-disabled" id="exSwap" disabled>🔒 Conectá tu wallet y cotizá</button>
     </div>
     <p class="ex-note" style="margin:12px 3px">La integración final usará el SDK oficial de STON.fi y una única sesión TON Connect compartida con la aplicación. Ninguna operación se firmará ni enviará en esta etapa.</p>
@@ -126,7 +126,7 @@
         $("exFeeAmount").textContent = fmt(quote.feePercent, 4) + " %";
         $("exImpact").textContent = fmt(quote.priceImpactPercent, 3) + " %";
         $("exMinimum").textContent = fmt(quote.minOutputAmount, buy ? 6 : 9) + (buy ? " MGR" : " GRAM");
-        $("exGas").textContent = quote.gasBudgetGRAM == null ? "No informado" : fmt(quote.gasBudgetGRAM, 4) + " GRAM";
+        $("exGas").textContent = quote.gasBudgetGRAM == null ? "No informado" : fmt(quote.gasBudgetTON, 4) + " TON";
         $("exQuoteStatus").textContent = "Simulación STON.fi correcta · Router v" + quote.routerVersion + " · tolerancia 1 %.";
         updateSwapButton();
       } catch (e) {
