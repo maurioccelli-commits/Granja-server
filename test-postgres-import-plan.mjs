@@ -37,6 +37,29 @@ try {
  assert.equal(plan.perTable.find(t=>t.table==="codes").primaryKey[0],"code");
  assert.equal(plan.sqliteSequences[0].table,"coops");
  assert.equal(plan.sqliteSequences[0].sequence,"1");
+
+ const noSequence=path.join(dir,"no-sequence.sqlite");
+ const noSeqDb=new DatabaseSync(noSequence);
+ noSeqDb.exec("CREATE TABLE plain (id INTEGER PRIMARY KEY, value TEXT); INSERT INTO plain VALUES(1,'ok');");
+ noSeqDb.close();
+ const noSeqPlan=JSON.parse(execFileSync(process.execPath,[
+  "scripts/sqlite-to-postgres-rehearsal.mjs","--source",noSequence,"--plan"
+ ],{encoding:"utf8"}));
+ assert.equal(noSeqPlan.tables,1);
+ assert.deepEqual(noSeqPlan.sqliteSequences,[],"un SQLite sin AUTOINCREMENT no debe requerir sqlite_sequence");
+
+ const nulSource=path.join(dir,"nul.sqlite");
+ const nulDb=new DatabaseSync(nulSource);
+ nulDb.exec("CREATE TABLE text_values (id INTEGER PRIMARY KEY, value TEXT);");
+ nulDb.prepare("INSERT INTO text_values VALUES(1,?)").run("before\\u0000after");
+ nulDb.close();
+ let nulError;
+ try {
+  execFileSync(process.execPath,["scripts/sqlite-to-postgres-rehearsal.mjs","--source",nulSource,"--plan"],{encoding:"utf8"});
+ } catch(error) { nulError=error; }
+ assert.ok(nulError,"un valor TEXT con NUL debe ser rechazado antes de la importación");
+ assert.match(String(nulError.stderr),/Texto con byte NUL no representable sin pérdida en PostgreSQL/);
+
  console.log("PostgreSQL import plan tests passed.");
 } finally {
  rmSync(dir,{recursive:true,force:true});
