@@ -193,3 +193,26 @@ Alcance: se validaron las relaciones plausibles identificadas por nombre y estru
 **Aprobación para comenzar una prueba controlada: CONDICIONADA; todavía no hay autorización para ejecutar una migración.** La integridad y las relaciones revisadas de la copia son favorables, pero falta construir y probar un migrador PostgreSQL real con destino aislado, y ejecutar importación/reconciliación completa de las 40 tablas. No se ha creado ni aprovisionado una base PostgreSQL, no se ha cambiado Railway y no se ha desplegado nada.
 
 La siguiente puerta de aprobación será un ensayo reproducible sobre una instancia PostgreSQL desechable/aislada, usando una copia de SQLite y verificando: conteos por tabla, IDs y secuencias, tipos y precisión, JSON y texto opaco, unicidad case-insensitive, relaciones, saldos y ledger, idempotencia de reejecución, transacciones y rollback. Solo si todos los controles pasan se emitirá el OK para una prueba controlada de migración con datos copiados de producción. Ese OK no autorizará por sí solo un corte ni una migración en vivo.
+
+
+### Recuento estático ampliado del runtime `main`
+
+Se volvió a escanear el `server.js` completo de `main` (4.423 líneas; 333.313 caracteres) y se contrastó con `package.json`. Recuento léxico de llamadas:
+- `.prepare(`: 320.
+- `.exec(`: 121.
+- `DatabaseSync` desde `node:sqlite`: presente.
+- Dependencia `pg`: ausente.
+
+Apariciones de construcciones SQLite que requieren revisión individual (recuento de texto, no equivalencia a sentencias ejecutadas):
+- `INSERT OR IGNORE`: 4.
+- `INSERT OR REPLACE`: 2.
+- `rowid`: 1.
+- `PRAGMA`: 11.
+- `COLLATE NOCASE`: 1.
+- `AUTOINCREMENT`: 15.
+- `BEGIN IMMEDIATE`: 26.
+- `IS ?`: 1.
+
+El inicializador contiene 36 `CREATE TABLE` y 21 `CREATE INDEX` explícitos. El script `npm test` invoca 46 comandos Node (incluye una comprobación frontend repetida). El CI del commit de documentación `c3cabfcacc05189b5e2a19384992a12dc8020a37`, run `49037625161`, terminó `completed / success`.
+
+Estos recuentos confirman que la migración del runtime no es un cambio de driver: exige portar y probar el acceso SQL, las transacciones explícitas y las 320/121 llamadas de base de datos, además de las migraciones implícitas al iniciar. El CI actual no valida esa conversión porque el código de runtime no fue modificado en esta rama.
