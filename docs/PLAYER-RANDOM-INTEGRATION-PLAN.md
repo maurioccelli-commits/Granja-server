@@ -78,3 +78,23 @@ El índice permite varios sorteos dentro del mismo evento sin colisiones. Repeti
 5. Si no existe una clave estable en un dominio, no migrarlo todavía. No volver al contador global como solución provisional.
 
 **Estado:** hallazgo de diseño documentado; no se modificó `server.js`, no se conectó el RNG y no se cambió ningún dato del juego.
+## Inventario de identidades estables: resultado de la inspección del motor
+
+La inspección de `server.js` confirma que las claves de evento propuestas no existen todavía de forma uniforme:
+
+- **Animales:** cada animal individual es actualmente un objeto dentro de `a.an`, con campos temporales/de estado (`en`, `sk`, `dx`, `g`), pero sin identificador propio. `sumarAnimal()` agrega `{ g: now() }`; `normAni()` completa o recorta el arreglo. Si se usa la posición del arreglo como identidad, la muerte/eliminación de un animal puede desplazar las posiciones restantes.
+- **Cultivos:** cada parcela es una posición fija de `p.plots`; el objeto de cultivo contiene `c`, `rem`, `tot`, `lt`, `sa`, `x` y a veces `sk`, pero no ID de siembra. La posición de parcela por sí sola no distingue dos cultivos sucesivos en la misma parcela.
+- **Pedidos:** cada pedido guardado ya recibe `id` como posición dentro de la semana, y el conjunto conserva los pedidos completados cuando cambia la composición animal. Es la identidad más cercana a estar lista, pero todavía hay que fijar la versión de generación y evitar que un pedido regenerado reutilice accidentalmente el mismo sorteo.
+- **Eventos administrativos:** la tabla `events` sí tiene ID persistente, pero esos IDs identifican eventos globales y no sustituyen la identidad de una acción individual de jugador.
+
+### Consecuencia y decisión
+
+No usar índices de arreglos ni marcas de tiempo como sustitutos de identidad. Para integrar el azar por evento hará falta una migración aditiva y compatible:
+
+1. Añadir ID estable a cada animal individual y a cada nueva siembra. Generarlo una sola vez al crear la entidad y conservarlo durante su vida; nunca regenerarlo en una lectura, proyección o retry.
+2. Para entidades antiguas sin ID, asignar IDs de migración de forma determinista y persistirlos una sola vez dentro de una actualización controlada. Probar antes que la normalización no cambia el número, orden ni estado económico de animales/cultivos.
+3. En pedidos, usar una clave compuesta estable (jugador, semana, posición, versión de generación) y persistir la versión con el pedido o con el conjunto semanal.
+4. Añadir pruebas de reinicio, liquidación offline, muerte de animales, reordenamiento/eliminación y reintento para demostrar que una entidad conserva su identidad.
+5. Solo después implementar el generador HMAC por evento y migrar un dominio pequeño. No alterar aún `sembrada`, `sorteoAnimal`, `dobleAni`, `genPedido` ni el RNG global.
+
+**Resultado:** pedidos parecen el primer dominio viable para un piloto acotado; animales y cultivos necesitan identidad persistente antes. No se modificó lógica económica ni datos del juego.
