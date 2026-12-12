@@ -1,4 +1,5 @@
 import { Address } from "@ton/core";
+import { Client, dexFactory } from "@ston-fi/sdk";
 
 const DEFAULT_POOL_ADDRESS = "EQCH-F-kqpy59cDG_3fwc8VQOhHXWLTRSmbVqYYm70wqOM0S";
 let cachedPool = null, cachedPoolUntil = 0;
@@ -63,7 +64,10 @@ export async function getMGRExchangePool({ env = process.env, fetchImpl = fetch 
   const asset0 = assetData(asset0Response), asset1 = assetData(asset1Response);
   const router = routerResponse?.router || routerResponse;
   const routerVersion = Number(router.major_version);
-  if (![1, 2].includes(routerVersion)) throw new Error("No se pudo identificar la versión del Router STON.fi.");
+  const routerMinorVersion = Number(router.minor_version);
+  if (!((routerVersion === 1 && routerMinorVersion === 0) || (routerVersion === 2 && [1, 2].includes(routerMinorVersion)))) {
+    throw new Error("La versión del Router STON.fi no está soportada por el SDK instalado.");
+  }
   if (router.is_locked === true) throw new Error("El Router STON.fi está bloqueado.");
   const symbol0 = String(asset0.symbol || asset0.display_name || "").toUpperCase();
   const symbol1 = String(asset1.symbol || asset1.display_name || "").toUpperCase();
@@ -108,6 +112,16 @@ export async function getMGRExchangePool({ env = process.env, fetchImpl = fetch 
     decimalsGRAM: isGram(symbol0) ? decimals0 : decimals1,
     routerAddress: pool.router_address,
     routerVersion,
+    routerMinorVersion,
+    routerInfo: {
+      address: router.address || pool.router_address,
+      majorVersion: routerVersion,
+      minorVersion: routerMinorVersion,
+      ptonMasterAddress: router.pton_master_address,
+      ptonVersion: router.pton_version,
+      ptonWalletAddress: router.pton_wallet_address,
+      routerType: router.router_type,
+    },
     updatedAt: Date.now(),
     reserveMGR,
     reserveGRAM,
@@ -158,7 +172,7 @@ export async function simulateMGRExchangeQuote({ direction, amount, fetchImpl = 
     units,
     slippage_tolerance: "0.01",
     pool_address: pool.poolAddress,
-    dex_version: String(pool.routerVersion),
+    dex_v2: pool.routerVersion === 2 ? "true" : "false",
   });
   const response = await fetchImpl("https://api.ston.fi/v1/swap/simulate?" + query.toString(), {
     method: "POST",
@@ -167,7 +181,7 @@ export async function simulateMGRExchangeQuote({ direction, amount, fetchImpl = 
   });
   if (!response.ok) throw new Error("STON.fi no pudo simular el intercambio (HTTP " + response.status + ").");
   const simulation = await response.json();
-  if (!simulation?.ask_units || !simulation?.min_ask_units) throw new Error("STON.fi devolvió una simulación incompleta.");
+  if (!simulation?.ask_units || !simulation?.min_ask_units || !simulation?.router) throw new Error("STON.fi devolvió una simulación incompleta.");
   try {
     if (rawAddress(simulation.pool_address) !== rawAddress(pool.poolAddress)) throw new Error();
     if (rawAddress(simulation.router_address) !== rawAddress(pool.routerAddress)) throw new Error();
@@ -196,6 +210,63 @@ export async function simulateMGRExchangeQuote({ direction, amount, fetchImpl = 
     poolAddress: simulation.pool_address,
     routerAddress: simulation.router_address,
     routerVersion: pool.routerVersion,
+    routerMinorVersion: pool.routerMinorVersion,
+    routerInfo: {
+      address: simulation.router.address,
+      majorVersion: Number(simulation.router.major_version),
+      minorVersion: Number(simulation.router.minor_version),
+      ptonMasterAddress: simulation.router.pton_master_address,
+      ptonVersion: simulation.router.pton_version,
+      ptonWalletAddress: simulation.router.pton_wallet_address,
+      routerType: simulation.router.router_type,
+    },
+    offerAddress,
+    askAddress,
+    offerUnits: simulation.offer_units || units,
+    askUnits: simulation.ask_units,
+    minAskUnits: simulation.min_ask_units,
+    recommendedMinAskUnits: simulation.recommended_min_ask_units || simulation.min_ask_units,
+    gasParams: {
+      gasBudget: simulation.gas_params?.gas_budget || null,
+      forwardGas: simulation.gas_params?.forward_gas || null,
+    },
     updatedAt: Date.now(),
+  };
+}
+
+
+export async function buildMGRExchangeTransaction({ direction, amount, walletAddress, env = process.env } = {}) {
+  if (!walletAddress) throw new Error("Conectá una wallet TON Mainnet para preparar el intercambio.");
+  const owner = Address.parse(String(walletAddress));
+  if (owner.workChain !== 0) throw new Error("La wallet debe pertenecer a TON Mainnet.");
+  const quote = await simulateMGRExchangeQuote({ direction, amount });
+  if (quote.routerInfo.address !== quote.routerAddress) throw new Error("El Router de la simulación no coincide con el Router verificado.");
+  const contracts = dexFactory(quote.routerInfo);
+  const client = new Client({
+    endpoint: env.TONCENTER_RPC_URL || "https://toncenter.com/api/v2/jsonRPC",
+    apiKey: env.TONCENTER_API_KEY || undefined,
+  });
+  const router = client.open(contracts.Router.create(quote.routerInfo.address));
+  const txParams = await router.getSwapJettonToJettonTxParams({
+    userWalletAddress: owner,
+    offerJettonAddress: quote.offerAddress,
+    askJettonAddress: quote.askAddress,
+    offerAmount: quote.offerUnits,
+    minAskAmount: quote.recommendedMinAskUnits,
+    ...(quote.gasParams.gasBudget ? { gasAmount: quote.gasParams.gasBudget } : {}),
+    ...(quote.gasParams.forwardGas ? { forwardGasAmount: quote.gasParams.forwardGas } : {}),
+  });
+  return {
+    ok: true,
+    readOnly: true,
+    requiresWalletSignature: true,
+    network: "mainnet",
+    validUntil: Math.floor(Date.now() / 1000) + 300,
+    messages: [{
+      address: txParams.to.toString(),
+      amount: txParams.value.toString(),
+      payload: txParams.body?.toBoc().toString("base64"),
+    }],
+    quote,
   };
 }
