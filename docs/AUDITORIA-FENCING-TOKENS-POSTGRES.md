@@ -40,3 +40,17 @@ Por eso no se debe afirmar que la cola garantiza ejecución exactamente una vez 
 ## Conclusión
 
 La cola existente es una base reutilizable y ya prueba exclusión mutua de reclamaciones. La mejora pendiente no es reemplazarla por otro sistema de leases, sino agregar fencing monotónico y probar la recuperación con un propietario obsoleto. Esta auditoría es de código y diseño; no modifica el runtime ni declara pruebas nuevas de fencing como aprobadas.
+
+
+## Implementación preparada en la rama (12-12-2026)
+
+Se añadió el cambio de código aislado, pendiente de validación CI:
+
+- Nueva migración incremental `002-background-jobs-fencing.sql`: añade `fencing_token BIGINT NOT NULL DEFAULT 0` y una restricción no negativa. Es repetible y no reemplaza ni modifica la migración 001.
+- Cada reclamación nueva incrementa el contador de forma atómica y devuelve la generación al trabajador.
+- `renew`, `complete` y `retry` exigen el par `lock_token + fencing_token`; un propietario anterior no puede modificar la fila tras la recuperación.
+- El ejecutor de trabajos valida el token de generación y lo transmite a la finalización/reintento.
+- Las pruebas PostgreSQL verifican migración desde un esquema previo, repetición segura de la migración, dos reclamaciones concurrentes, aumento de generación y rechazo de renovar/finalizar/reintentar desde el trabajador antiguo.
+- La simulación de notificaciones también aplica la migración nueva para probar el runner con el esquema actualizado.
+
+**Estado:** cambios comprometidos en `work/postgresql-scalability`; las ejecuciones de GitHub Actions asociadas aún están pendientes/en curso. No se declara aprobada la prueba PostgreSQL hasta que el workflow `PostgreSQL isolated pilot` termine correctamente. No se desplegó ni conectó el módulo a `server.js`.
