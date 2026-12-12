@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import pg from "pg";
+import { readFile } from "node:fs/promises";
 import { createPostgresDatabase } from "../src/db/postgres.js";
 import { createPostgresJobStore } from "../src/jobs/postgres-job-store.js";
 import { executeClaimedJob } from "../src/jobs/worker-runner.js";
@@ -28,6 +29,8 @@ CREATE TABLE auto_code_cycles (cycle_key TEXT PRIMARY KEY, code TEXT NOT NULL UN
 
 try {
   await pool.query(schema);
+  const migration = await readFile(new URL("../src/db/migrations/002-background-jobs-fencing.sql", import.meta.url), "utf8");
+  await pool.query(migration);
   const store = createPostgresJobStore(database);
 
   // Successful simulated Telegram delivery is completed and not reclaimed.
