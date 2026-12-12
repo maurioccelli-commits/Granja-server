@@ -60,15 +60,19 @@ try {
   });
   assert.equal(replay.status, "challenge_invalid_or_expired");
 
+  const ptonMaster = Address.parse("0:" + "34".repeat(32)).toString({ bounceable: true, urlSafe: true });
+  const ptonWallet = Address.parse("0:" + "56".repeat(32)).toString({ bounceable: true, urlSafe: true });
   const verifiedPool = {
     routerAddress: router,
     poolAddress: Address.parse("0:" + "12".repeat(32)).toString({ bounceable: true, urlSafe: true }),
+    routerInfo: { ptonMasterAddress: ptonMaster, ptonWalletAddress: ptonWallet },
   };
   const tx = {
     network: "mainnet", broadcast: false, requiresWalletSignature: true,
-    messages: [{ address: router, amount: "10000000", payload: "base64" }],
+    messages: [{ address: ptonWallet, amount: "10000000", payload: "base64" }],
     quote: {
       direction: "buy", routerAddress: router, poolAddress: verifiedPool.poolAddress,
+      routerInfo: { address: router, ptonMasterAddress: ptonMaster, ptonWalletAddress: ptonWallet },
       offerAddress: Address.parse("0:" + "00".repeat(32)).toString({ bounceable: true, urlSafe: true }),
       askAddress: Address.parse("0:945da96a0027ed7c48e7e121711482937b37981c937aa3f8aac4942e294dcaf3").toString({ bounceable: true, urlSafe: true }),
       offerUnits: "10000000", recommendedMinAskUnits: "1000000",
@@ -81,6 +85,12 @@ try {
   }, verifiedPool), /0,01 TON/i);
   assert.throws(() => validateMGRExchangeTrialTransaction({
     ...tx, messages: [{ ...tx.messages[0], address: otherWallet }],
+  }, verifiedPool), /pool MGR\/TON verificado/i);
+  assert.throws(() => validateMGRExchangeTrialTransaction({
+    ...tx, quote: { ...tx.quote, routerInfo: { ...tx.quote.routerInfo, ptonMasterAddress: otherWallet } },
+  }, verifiedPool), /pool MGR\/TON verificado/i);
+  assert.throws(() => validateMGRExchangeTrialTransaction({
+    ...tx, quote: { ...tx.quote, routerInfo: { ...tx.quote.routerInfo, ptonWalletAddress: otherWallet } },
   }, verifiedPool), /pool MGR\/TON verificado/i);
   assert.throws(() => validateMGRExchangeTrialTransaction({
     ...tx, messages: [{ ...tx.messages[0], amount: "not-a-number" }],
