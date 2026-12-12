@@ -3,7 +3,7 @@
   const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
   const fmt = (value, digits = 6) => Number.isFinite(Number(value)) ? new Intl.NumberFormat("es-AR", { maximumFractionDigits: digits }).format(Number(value)) : "—";
   const short = value => value ? String(value).slice(0, 8) + "…" + String(value).slice(-6) : "—";
-  let pool = null, direction = "buy", loading = false, error = "", quoteTimer = null, quoteSeq = 0, exchangeTonConnectUI = null, exchangeWallet = null;
+  let pool = null, direction = "buy", loading = false, error = "", quoteTimer = null, quoteSeq = 0;
   const nav = document.querySelector(".tabs");
   if (!nav || document.getElementById("viewExchange")) return;
   const tab = document.createElement("button");
@@ -53,11 +53,6 @@
       <button class="btn ghost" id="exRefresh" style="width:100%;margin-top:10px">↻ Actualizar pool</button>
     </div>
     <div class="ex-card">
-      <b>Wallet TON</b>
-      <button class="btn" id="exConnectWallet" style="width:100%;margin-top:10px">🔗 Conectar wallet</button>
-      <div class="ex-status" id="exWalletStatus" role="status" style="margin-top:8px">Wallet no conectada. La conexión no autoriza ninguna operación.</div>
-    </div>
-    <div class="ex-card">
       <b>Operar MGR</b>
       <div class="ex-toggle">
         <button type="button" id="exBuy" class="active">Comprar MGR</button>
@@ -74,7 +69,7 @@
       <p class="ex-note">La cotización proviene del simulador oficial de STON.fi con tolerancia de slippage del 1 %. La conexión de wallet no implica autorizar ni enviar una operación.</p>
       <button class="ex-disabled" id="exSwap" disabled>🔒 Swaps en integración · no se envían transacciones</button>
     </div>
-    <p class="ex-note" style="margin:12px 3px">La wallet siempre conserva el control de los fondos. La integración final usará TON Connect y el SDK oficial de STON.fi; esta pantalla no custodia fondos ni firma operaciones.</p>
+    <p class="ex-note" style="margin:12px 3px">La integración final usará el SDK oficial de STON.fi y una única sesión TON Connect compartida con la aplicación. Ninguna operación se firmará ni enviará en esta etapa.</p>
   `;
   const mgrView = document.getElementById("viewMgr");
   if (mgrView?.parentNode) mgrView.parentNode.insertBefore(view, mgrView.nextSibling);
@@ -167,35 +162,6 @@
     const otherTab = event.target.closest(".tabs .tab");
     if (otherTab && otherTab !== tab && !view.hidden) view.hidden = true;
   }, true);
-  async function connectExchangeWallet() {
-    if (!window.TON_CONNECT_UI?.TonConnectUI) throw new Error("TON Connect no está disponible. Recargá la aplicación.");
-    if (!exchangeTonConnectUI) {
-      exchangeTonConnectUI = new TON_CONNECT_UI.TonConnectUI({
-        manifestUrl: location.origin + "/tonconnect-manifest.json",
-      });
-      exchangeTonConnectUI.uiOptions = { language: "es", theme: "DARK" };
-      exchangeTonConnectUI.setConnectionNetwork("-239");
-      exchangeTonConnectUI.onStatusChange(wallet => {
-        exchangeWallet = wallet?.account?.address && String(wallet.account.chain) === "-239" ? wallet : null;
-        if (exchangeWallet) {
-          $("exWalletStatus").textContent = "Wallet Mainnet conectada · " + short(exchangeWallet.account.address) + ". Todavía no se solicitan firmas ni se envían transacciones.";
-          $("exConnectWallet").textContent = "Cambiar wallet";
-        } else if (wallet?.account?.address) {
-          $("exWalletStatus").textContent = "La wallet conectada no está en TON Mainnet. Cambiá a la red principal.";
-        } else {
-          $("exWalletStatus").textContent = "Wallet no conectada. La conexión no autoriza ninguna operación.";
-          $("exConnectWallet").textContent = "🔗 Conectar wallet";
-        }
-      });
-    }
-    await exchangeTonConnectUI.openModal();
-  }
-  $("exConnectWallet").addEventListener("click", async () => {
-    $("exConnectWallet").disabled = true;
-    try { await connectExchangeWallet(); }
-    catch (e) { $("exWalletStatus").textContent = e.message; }
-    finally { $("exConnectWallet").disabled = false; }
-  });
   $("exBuy").addEventListener("click", () => setDirection("buy"));
   $("exSell").addEventListener("click", () => setDirection("sell"));
   $("exAmount").addEventListener("input", renderQuote);
