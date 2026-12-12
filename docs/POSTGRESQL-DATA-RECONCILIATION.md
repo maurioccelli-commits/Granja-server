@@ -1,0 +1,40 @@
+# Reconciliación exacta de datos SQLite → PostgreSQL
+
+Fecha: 2026-12-12
+Rama: `work/postgresql-scalability`
+
+## Objetivo
+
+Antes de aceptar una migración, comparar cada tabla entre la copia SQLite de origen y PostgreSQL de destino con cantidad de filas y una huella SHA-256 determinista. El orden físico de las filas no debe cambiar el resultado. Una sola diferencia en un valor debe producir una huella distinta.
+
+## Implementación inicial
+
+- `src/db/data-fingerprint.js` normaliza valores según el tipo de columna y calcula SHA-256 de las filas ordenadas canónicamente.
+- `scripts/postgres-data-fingerprint-test.mjs` crea tablas temporales/efímeras en SQLite en memoria y PostgreSQL de CI, inserta los mismos datos y compara las huellas.
+
+La prueba incluye:
+- BIGINT por encima del rango seguro de JavaScript y cerca del límite de 64 bits.
+- Números de punto flotante.
+- Decimales almacenados como texto exacto.
+- JSON serializado como texto sin reescritura.
+- NULL.
+- Datos binarios.
+- Orden de filas diferente.
+- Detección de una sola diferencia.
+- Rechazo de enteros ambiguos o que podrían redondearse.
+
+## Reglas de normalización
+
+- Los enteros se comparan como cadenas decimales exactas, nunca como `Number` si exceden el rango seguro.
+- Los valores de texto (incluido JSON y TON decimal) se comparan byte a byte como texto Unicode.
+- Los números reales se comparan con la representación numérica que entregan ambos controladores.
+- Los binarios se comparan como Base64.
+- NULL se mantiene separado de cero y de texto vacío.
+
+## Límites actuales
+
+Este es el primer bloque de reconciliación y todavía usa tablas de prueba pequeñas. No es aún un importador de la base completa ni un reporte por cada una de las 37 tablas. El siguiente paso será añadir lectura consistente de tablas reales desde una copia SQLite de solo lectura y comparar sus descriptores con el esquema PostgreSQL versionado. Los datos económicos y los libros MGR/TON tendrán además conciliaciones específicas por dominio.
+
+## Seguridad
+
+La prueba usa SQLite en memoria y PostgreSQL efímero de GitHub Actions. No abre archivos Railway, no necesita credenciales de producción, no altera SQLite persistente y no despliega nada.
