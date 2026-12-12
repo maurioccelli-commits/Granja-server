@@ -59,6 +59,11 @@ Se revisaron el arranque y esquema de la base en `server.js`, el acceso al estad
 - Se documentó la decisión de migrar a repositorios asíncronos por dominio; no se intentará simular la API sincrónica SQLite sobre PostgreSQL.
 - El workflow PostgreSQL aislado pasó: conexión, BIGINT exacto, commit/rollback, cola durable, idempotencia económica y pruebas de concurrencia.
 
+
+## Prueba de concurrencia PostgreSQL — 2026-12-12
+
+El workflow aislado de PostgreSQL 16 probó 100, 250, 500, 1.000 y 2.000 escrituras simultáneas en dos patrones: todas sobre una misma fila (un jugador muy disputado) y repartidas en filas independientes (jugadores distintos). Con 2.000 operaciones, la fila compartida terminó con p95 428,8 ms y las filas distribuidas con p95 164,8 ms. Las 2.000 escrituras se conservaron en ambos casos. Es una prueba SQL sintética con pool de 16 conexiones; no representa todavía el juego completo ni el rendimiento de Railway, pero valida que el diseño de PostgreSQL puede aislar la contención por fila en lugar de serializar globalmente todos los jugadores.
+
 ## Próxima tarea
 
 Traducir el esquema verificado a migraciones PostgreSQL versionadas y construir la primera prueba de equivalencia de un dominio pequeño. Antes de tocar lógica de juego, validar restricciones, claves únicas, índices parciales, valores predeterminados y reglas de concurrencia. No conectar datos reales ni crear un servicio PostgreSQL facturable todavía.
