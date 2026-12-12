@@ -132,7 +132,8 @@
       } catch (e) {
         if (seq !== quoteSeq) return;
         lastQuote = null;
-        $("exQuoteStatus").textContent = "No se pudo cotizar: " + e.message;\n        updateSwapButton();
+        $("exQuoteStatus").textContent = "No se pudo cotizar: " + e.message;
+        updateSwapButton();
       }
     }, 350);
   }
@@ -252,5 +253,5 @@
   $("exSell").addEventListener("click", () => setDirection("sell"));
   $("exAmount").addEventListener("input", renderQuote);
   $("exRefresh").addEventListener("click", refresh);
-  $("exSwap").addEventListener("click", () => {});
+
 })();
