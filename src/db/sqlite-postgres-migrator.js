@@ -18,7 +18,7 @@ function columnsFor(db, table) {
   return rows.map((column) => {
     const type = String(column.type || "").toUpperCase();
     let kind;
-    if (/\bINT\b/.test(type)) kind = "integer";
+    if (/\b(?:INT|INTEGER|BIGINT|SMALLINT)\b/.test(type)) kind = "integer";
     else if (/\bREAL\b|\bFLOAT\b|\bDOUBLE\b/.test(type)) kind = "number";
     else if (/\bBLOB\b/.test(type)) kind = "binary";
     else if (/\bTEXT\b|\bCHAR\b|\bCLOB\b/.test(type)) kind = "text";
