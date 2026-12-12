@@ -44,7 +44,7 @@ try {
   const [first, duplicate] = await Promise.all([convert(), convert()]);
   assert.equal(workCalls, 1, "Una clave concurrente debe ejecutar el efecto económico una sola vez");
   assert.equal(first.result.converted, "1000000");
-  assert.equal(duplicate.replayed, true);
+  assert.equal([first, duplicate].filter(x => x.replayed).length, 1, "Exactamente una solicitud concurrente debe reutilizar el resultado guardado");
   assert.deepEqual(duplicate.result, first.result);
   const afterConvert = await pool.query("SELECT seed_balance::text, mgr_balance::text FROM economic_test_accounts WHERE player_id='player-1'");
   assert.deepEqual(afterConvert.rows[0], { seed_balance: "999000000", mgr_balance: "1000000" });
