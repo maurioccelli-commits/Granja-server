@@ -131,15 +131,16 @@ export async function auditPostgresEconomicState(client, schema) {
   }
 
   const feeRequests = await client.query(
-    "SELECT r.withdrawal_id,r.status,r.player_id::text AS player_id,COUNT(d.tx_hash)::int AS deposits," +
-    "MIN(d.player_id)::text AS deposit_player " +
+    "SELECT r.withdrawal_id,r.status,r.player_id::text AS player_id,r.estimated_total_nano_ton," +
+    "COUNT(d.tx_hash)::int AS deposits,MIN(d.player_id)::text AS deposit_player," +
+    "MIN(d.amount_nano_ton) AS deposit_amount " +
     "FROM " + s + ".mgr_ton_fee_requests r LEFT JOIN " + s + ".mgr_ton_fee_deposits d ON d.withdrawal_id=r.withdrawal_id " +
-    "GROUP BY r.withdrawal_id,r.status,r.player_id",
+    "GROUP BY r.withdrawal_id,r.status,r.player_id,r.estimated_total_nano_ton",
   );
   for (const row of feeRequests.rows) {
     const deposits = Number(row.deposits);
     if (row.status === "paid") {
-      if (deposits !== 1 || row.deposit_player !== row.player_id) throw new Error("Comisión TON pagada sin depósito único del jugador: " + row.withdrawal_id);
+      if (deposits !== 1 || row.deposit_player !== row.player_id || big(row.deposit_amount, row.withdrawal_id + ".deposit") !== big(row.estimated_total_nano_ton, row.withdrawal_id + ".estimate")) throw new Error("Comisión TON pagada sin depósito único exacto del jugador: " + row.withdrawal_id);
     } else if (["awaiting_payment", "cancelled"].includes(row.status)) {
       if (deposits !== 0) throw new Error("Solicitud de comisión TON no pagada tiene depósito: " + row.withdrawal_id);
     } else throw new Error("Estado de comisión TON desconocido: " + row.withdrawal_id);
