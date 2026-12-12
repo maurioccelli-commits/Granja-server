@@ -64,7 +64,7 @@ function cell(v,type) {
 }
 function digest(rows,columns) {
  const h=crypto.createHash("sha256");
- for(const r of rows){h.update(JSON.stringify(columns.map(c=>cell(r[c.name],c.type)));h.update("\n");}
+ for(const r of rows){h.update(JSON.stringify(columns.map(c=>cell(r[c.name],c.type))));h.update("\n");}
  return h.digest("hex");
 }
 const sourceDigests=new Map(meta.map(t=>[t.name,digest(rowsFor(t),t.columns)]));
