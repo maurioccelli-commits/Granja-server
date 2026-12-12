@@ -111,3 +111,26 @@ Se inspeccionó el PR #231 (`work/postgresql-scalability` → `test/railway-cons
 El documento de resultados del PR #231 informa pruebas en PostgreSQL 16 efímero (no Railway): integridad transaccional, idempotencia, cola durable y escenarios sintéticos de 100 a 2.000 solicitudes. El propio informe aclara que no demuestra escalabilidad de las rutas HTTP reales, del runtime del juego ni de servicios externos. La cola garantiza entrega al menos una vez, no exactamente una vez para efectos externos.
 
 **Decisión:** no fusionar PR #231 en `main`, no fusionar PR #241, y no conectar módulos de ninguno de los dos hasta adaptar esquema, codec, SQL y runtime a la base congelada de producción y ejecutar regresión completa.
+
+
+## Revalidación del snapshot SQLite auditado
+
+Snapshot local disponible: `mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite`.
+
+- SHA-256: `878c087fd7b60e521a9c17c82af879810d016eb832487acd0edb0ad0ba263919`.
+- Reejecutado con el mismo runtime Node `node:sqlite` que usa el importador: `integrity_check=ok`, `quick_check=ok`.
+- 40 tablas, 255 columnas, 21 índices explícitos y 3.958 filas.
+- 0 vistas, 0 triggers, 0 tablas virtuales, 0 relaciones FOREIGN KEY declaradas.
+- 0 columnas con valores TEXT que contengan byte NUL.
+- Tipos declarados: 148 INTEGER, 95 TEXT, 12 REAL; 0 tipos no contemplados por el traductor de este snapshot.
+- 31 columnas PK INTEGER; 15 tablas AUTOINCREMENT.
+- Se mantienen los ocho high-water marks de `sqlite_sequence`; importador ahora también tolera fuentes sin `sqlite_sequence`.
+- Las 255 columnas se recorrieron para preflight NUL con `typeof(...)=text` e `instr(CAST(... AS BLOB), X'00')`.
+
+El CI del PR #242 ahora cubre adicionalmente BLOB → BYTEA, rechazo explícito de texto NUL, fuente sin `sqlite_sequence`, protección por defecto contra destinos remotos y rollback tras insertar filas cuando falla el índice case-insensitive de cooperativas. Esto sigue siendo CI sintético: el snapshot real no se ha importado en PostgreSQL.
+
+## Estado actualizado de infraestructura
+
+La base Railway `Postgres` está Online (PostgreSQL 18.7, standalone, 1 réplica). Lectura de estado: 0 tablas de usuario, 0 bytes en tablas e índices; el espacio reportado corresponde a catálogos/sistema y WAL. No tiene backups programados y PITR está desactivado. Los servicios `Granja-server` (main) y `Granja-MGR-Testnet` continúan Online, cada uno con 1 réplica.
+
+No se ha creado un segundo PostgreSQL aislado para importar este snapshot porque implicaría otro recurso/posible coste; tampoco se utilizó la base de producción como entorno de prueba. El ensayo de importación real sigue bloqueado hasta disponer de un PostgreSQL desechable/aislado y una copia de producción reciente. Antes de migrar se debe configurar y demostrar backup/restore, sin asumir que PITR está disponible sin coste.
