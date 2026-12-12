@@ -125,19 +125,33 @@ export function consumeMGRExchangeTrialAllowance(db, playerId, address, now = Da
   }
 }
 
-export function validateMGRExchangeTrialTransaction(tx, expectedRouter) {
+export function validateMGRExchangeTrialTransaction(tx, verifiedPool) {
   if (!tx || tx.network !== "mainnet" || tx.broadcast !== false ||
-      tx.requiresWalletSignature !== true || !Array.isArray(tx.messages) || tx.messages.length !== 1) {
+      tx.requiresWalletSignature !== true || !Array.isArray(tx.messages) || tx.messages.length !== 1 ||
+      tx.quote?.direction !== "buy") {
     throw new Error("La transacción no cumple las condiciones de seguridad de la prueba.");
   }
-  const message = tx.messages[0];
-  if (rawAddress(message.address) !== rawAddress(expectedRouter)) {
-    throw new Error("El destino de la transacción no coincide con el Router STON.fi verificado.");
+  const message = tx.messages[0], quote = tx.quote;
+  const mgrMaster = "0:945da96a0027ed7c48e7e121711482937b37981c937aa3f8aac4942e294dcaf3";
+  const tonNative = "0:".concat("0".repeat(64));
+  if (rawAddress(message.address) !== rawAddress(verifiedPool?.routerAddress) ||
+      rawAddress(quote.routerAddress) !== rawAddress(verifiedPool?.routerAddress) ||
+      rawAddress(quote.poolAddress) !== rawAddress(verifiedPool?.poolAddress) ||
+      rawAddress(quote.askAddress) !== rawAddress(mgrMaster) ||
+      rawAddress(quote.offerAddress) !== rawAddress(tonNative)) {
+    throw new Error("La ruta, los activos o el destino no coinciden con el pool MGR/TON verificado.");
   }
-  let value;
-  try { value = BigInt(String(message.amount)); } catch { throw new Error("El importe final de TON no es válido."); }
-  if (value <= 0n || value > MGR_EXCHANGE_TRIAL_MAX_NANOTON) {
-    throw new Error("La operación supera el límite total de 0,01 TON, incluido el gas.");
+  if (!message.payload || typeof message.payload !== "string") {
+    throw new Error("La transacción no contiene el payload STON.fi esperado.");
+  }
+  let offerUnits, minAskUnits, value;
+  try {
+    offerUnits = BigInt(String(quote.offerUnits));
+    minAskUnits = BigInt(String(quote.recommendedMinAskUnits));
+    value = BigInt(String(message.amount));
+  } catch { throw new Error("Los importes finales de la transacción no son válidos."); }
+  if (offerUnits <= 0n || minAskUnits <= 0n || value <= 0n || value > MGR_EXCHANGE_TRIAL_MAX_NANOTON) {
+    throw new Error("La operación supera el límite total de 0,01 TON, incluido el gas, o contiene importes inválidos.");
   }
   return true;
 }
