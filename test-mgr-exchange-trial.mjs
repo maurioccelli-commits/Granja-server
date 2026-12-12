@@ -60,21 +60,31 @@ try {
   });
   assert.equal(replay.status, "challenge_invalid_or_expired");
 
+  const verifiedPool = {
+    routerAddress: router,
+    poolAddress: Address.parse("0:" + "12".repeat(32)).toString({ bounceable: true, urlSafe: true }),
+  };
   const tx = {
     network: "mainnet", broadcast: false, requiresWalletSignature: true,
     messages: [{ address: router, amount: "10000000", payload: "base64" }],
+    quote: {
+      direction: "buy", routerAddress: router, poolAddress: verifiedPool.poolAddress,
+      offerAddress: Address.parse("0:" + "00".repeat(32)).toString({ bounceable: true, urlSafe: true }),
+      askAddress: Address.parse("0:945da96a0027ed7c48e7e121711482937b37981c937aa3f8aac4942e294dcaf3").toString({ bounceable: true, urlSafe: true }),
+      offerUnits: "10000000", recommendedMinAskUnits: "1000000",
+    },
   };
-  assert.equal(validateMGRExchangeTrialTransaction(tx, router), true);
+  assert.equal(validateMGRExchangeTrialTransaction(tx, verifiedPool), true);
   assert.equal(MGR_EXCHANGE_TRIAL_MAX_NANOTON, 10_000_000n);
   assert.throws(() => validateMGRExchangeTrialTransaction({
     ...tx, messages: [{ ...tx.messages[0], amount: "10000001" }],
-  }, router), /0,01 TON/i);
+  }, verifiedPool), /0,01 TON/i);
   assert.throws(() => validateMGRExchangeTrialTransaction({
     ...tx, messages: [{ ...tx.messages[0], address: otherWallet }],
-  }, router), /Router STON.fi/i);
+  }, verifiedPool), /pool MGR\/TON verificado/i);
   assert.throws(() => validateMGRExchangeTrialTransaction({
     ...tx, messages: [{ ...tx.messages[0], amount: "not-a-number" }],
-  }, router), /importe final/i);
+  }, verifiedPool), /importes finales/i);
   assert.equal(consumeMGRExchangeTrialAllowance(db, playerId, wallet, now + 1), true);
   assert.equal(consumeMGRExchangeTrialAllowance(db, playerId, wallet, now + 2), false);
   assert.equal(hasMGRExchangeTrialAuthorization(db, playerId, wallet), false);
