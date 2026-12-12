@@ -98,3 +98,20 @@ No usar índices de arreglos ni marcas de tiempo como sustitutos de identidad. P
 5. Solo después implementar el generador HMAC por evento y migrar un dominio pequeño. No alterar aún `sembrada`, `sorteoAnimal`, `dobleAni`, `genPedido` ni el RNG global.
 
 **Resultado:** pedidos parecen el primer dominio viable para un piloto acotado; animales y cultivos necesitan identidad persistente antes. No se modificó lógica económica ni datos del juego.
+## Prototipo seguro: azar determinista por acontecimiento
+
+Se añadió `src/game/player-event-random.js` y su prueba `scripts/player-event-random-test.mjs`.
+
+- Calcula un resultado a partir de semilla del jugador, dominio, clave estable del acontecimiento e índice de sorteo.
+- Repetir el mismo acontecimiento reproduce el mismo resultado, incluso tras reiniciar o reintentar.
+- Un sorteo adicional de otro acontecimiento no desplaza este resultado.
+- La codificación de los campos evita ambigüedades entre claves concatenadas.
+- Valida semilla, dominio, clave e índice.
+
+**Todavía no está conectado a `server.js` y no crea ni guarda semillas.** La semilla debe generarse con aleatoriedad criptográfica, guardarse de forma privada y asociarse al jugador en una transacción compatible con el motor actual y la futura migración PostgreSQL.
+
+### Aplicación futura a pedidos
+
+Una clave candidata es `orders:<semana>:<posición>:<versión-de-generación>`. La versión debe incrementarse únicamente cuando se regeneran los pedidos pendientes por un cambio real en los animales disponibles; no debe cambiar al consultar, reintentar ni reiniciar. Cada valor aleatorio interno de `genPedido` utilizaría un índice fijo (0, 1, 2...) dentro de esa clave.
+
+Antes de conectar `genPedido`, faltan pruebas de caracterización de la regeneración semanal, pedidos completados, cambios de composición, liquidación offline y reinicio. El prototipo actual solo prueba el generador aislado; no certifica todavía equivalencia económica del juego.
