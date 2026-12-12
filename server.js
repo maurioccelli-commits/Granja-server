@@ -1175,6 +1175,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   const cropDesbloqueado = (p,c) => c <= nivelGranjero(p).unlockedCrop;
   const sumarXP = (p,n) => { nivelGranjero(p); p.extra.gxp = Math.min(xpParaNivel(NIVEL_MAXIMO_GRANJERO), p.extra.gxp + n); };
   return {
+    iniciarSolicitud: () => { modsCacheKey = null; modsCacheValue = null; },
     // Prepara una solicitud autenticada sin ejecutar la actualización económica completa.
     // Las acciones llaman a act() o administran su propia transacción; solo las lecturas
     // que necesitan producción actualizada deben llamar a estado().
@@ -2587,6 +2588,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
 
   return http.createServer(async (req, res) => {
     try {
+      game.iniciarSolicitud?.();
       const url = new URL(req.url, "http://x");
 
       // Webhook de Telegram (pagos con Stars)
