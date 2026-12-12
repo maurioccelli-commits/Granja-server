@@ -38,7 +38,7 @@ const fakeFetch = async url => {
       offer_units: "1000000000", ask_units: "1000000000", min_ask_units: "990000000",
       recommended_min_ask_units: "985000000", fee_percent: "0.2", price_impact: "0.005",
       slippage_tolerance: "0.01", gas_params: { gas_budget: "30000000" },
-      pool_address: fakePoolAddress, router_address: gramMaster
+      pool_address: fakePoolAddress, router_address: gramMaster, offer_address: gramMaster, ask_address: mgrMaster
     })
   };
   const data = responses.get(value);
