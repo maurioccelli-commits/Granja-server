@@ -8,13 +8,13 @@ import { DatabaseSync } from "node:sqlite";
 const dir=mkdtempSync(path.join(os.tmpdir(),"granja-pg-plan-"));
 const source=path.join(dir,"fixture.sqlite");
 const db=new DatabaseSync(source);
-db.exec(\`
+db.exec(`
  CREATE TABLE players(id INTEGER PRIMARY KEY, amount REAL NOT NULL, payload TEXT);
  INSERT INTO players VALUES(9007199254740991,1.25,'{"preserve":true}');
  CREATE TABLE coops(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL COLLATE NOCASE UNIQUE);
  INSERT INTO coops(name) VALUES('Aether');
  CREATE INDEX players_amount ON players(amount);
-\`);
+`);
 db.close();
 try {
  const output=execFileSync(process.execPath,[
