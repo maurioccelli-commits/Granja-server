@@ -22,7 +22,7 @@ Reducir escrituras y transacciones innecesarias en cada solicitud autenticada, s
 ## Pruebas
 - Workflow de carga aislada: `48995866950` ejecutó la versión del commit `7b1b222`; su salida terminó con `GAME_HTTP_LOAD_OK`, 5.000 solicitudes, máximo 500 en vuelo y cero errores. p95 final 1.527,6 ms. Esta prueba no medía específicamente las cinco rutas cuya repetición se eliminó.
 - Workflow `48996057110` ejecutó el commit `e64f004`; la salida registrada terminó con `GAME_HTTP_LOAD_OK`, 5.000 solicitudes, máximo 500 en vuelo, cero errores, p95 1.493,7 ms y event loop p95 1.366,3 ms.
-- Workflow iniciado para el commit `7d384da`: pendiente de resultado al redactar este documento.
+- Workflow del commit `7d384da` (`48996129850`): completado correctamente; `GAME_HTTP_LOAD_OK`, cero errores, p95 final 1.442,2 ms y event loop p95 1.304,4 ms. Etapas: 100=289 ms; 250=436,8 ms; 500=778,7 ms; 1.000=831,6 ms; 2.000=953,5 ms; 3.000=1.064 ms; 5.000=1.442,2 ms.
 - Los resultados varían entre ejecuciones del runner. No se afirma todavía una mejora cuantificada ni capacidad real para 5.000 jugadores concurrentes.
 
 ## Límites y siguiente validación
