@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { openDb } from "../server.js";
 import { ensureMgrReserveSchema } from "../mgr-reserve-accounting.js";
+import { rehearseMgrMigration } from "./mgr-migration-dryrun.mjs";
 
 // Build the application's latest legacy SQLite schema entirely in memory.
 // This never opens Railway files or user data.
 const db = openDb(":memory:");
 try {
   ensureMgrReserveSchema(db, { legacyEcosystemSpent: 0n });
+  const nanoMigration = rehearseMgrMigration(db);
   const tables = db.prepare(`
     SELECT name, sql FROM sqlite_master
     WHERE type='table' AND name NOT LIKE 'sqlite_%'
@@ -44,13 +46,14 @@ try {
     "monthly", "coops", "coop_members", "coop_help_log", "alerts", "redemptions",
     "code_attempts", "mgr_reserve_accounts", "mgr_reserve_ledger", "mgr_ecosystem_budgets",
     "mgr_ecosystem_budget_ledger", "mgr_ton_fee_requests", "mgr_ton_fee_deposits",
-    "mgr_ton_fee_credit_ledger", "mgr_ton_fee_settlements", "mgr_ton_fee_adjustments",
+    "mgr_ton_fee_credit_ledger", "mgr_ton_fee_settlements", "mgr_ton_fee_adjustments", "mgr_meta_nano",
   ];
   for (const table of expected) assert.ok(names.has(table), `Falta tabla esperada: ${table}`);
   assert.equal(inventory.length, expected.length, "Apareció una tabla no inventariada o inesperada");
 
   const report = {
-    source: "openDb(':memory:') + ensureMgrReserveSchema(0n)",
+    source: "openDb(:memory:) + ensureMgrReserveSchema(0n) + rehearseMgrMigration()",
+    nanoMigration,
     persistentDataRead: false,
     tables: inventory,
   };
