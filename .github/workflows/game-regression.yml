@@ -26,3 +26,5 @@ jobs:
         run: npm install --no-package-lock
       - name: Run complete project regression suite
         run: npm test
+      - name: Verify deterministic weekly orders in game runtime
+        run: node scripts/weekly-orders-runtime-test.mjs
