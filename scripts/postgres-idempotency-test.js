@@ -41,7 +41,6 @@ try {
     },
   });
 
-  await pool.query("CREATE TABLE economic_test_ledger (entry_key TEXT PRIMARY KEY, player_id TEXT NOT NULL, amount BIGINT NOT NULL)");
   const [first, duplicate] = await Promise.all([convert(), convert()]);
   assert.equal(workCalls, 1, "Una clave concurrente debe ejecutar el efecto económico una sola vez");
   assert.equal(first.result.converted, "1000000");
