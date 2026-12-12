@@ -81,23 +81,12 @@
   else document.body.insertBefore(view, nav);
   const $ = id => document.getElementById(id);
   const api = async () => {
-    const tg = window.Telegram?.WebApp;
-    const headers = { "x-init-data": tg?.initData || "" };
-    if (!tg?.initData) headers["x-dev-user"] = "1";
-    const response = await fetch("/api/exchange/mgr/pool", { method: "GET", headers, cache: "no-store" });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "No se pudo consultar STON.fi.");
-    return data;
+    if (typeof window.api !== "function") throw new Error("La autenticación de Mini Granja no está disponible.");
+    return window.api("exchange/mgr/pool", {});
   };
   async function apiQuote(amount, dir) {
-    const tg = window.Telegram?.WebApp;
-    const headers = { "x-init-data": tg?.initData || "" };
-    if (!tg?.initData) headers["x-dev-user"] = "1";
-    const query = new URLSearchParams({ direction: dir, amount: String(amount) });
-    const response = await fetch("/api/exchange/mgr/quote?" + query.toString(), { method: "GET", headers, cache: "no-store" });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "STON.fi no pudo cotizar este intercambio.");
-    return data;
+    if (typeof window.api !== "function") throw new Error("La autenticación de Mini Granja no está disponible.");
+    return window.api("exchange/mgr/quote", { direction: dir, amount: String(amount) });
   }
   function updateSwapButton() {
     const enabled = !!(pool && lastQuote && connectedWallet?.account?.address && String(connectedWallet.account.chain) === "-239" && !sendingSwap);
@@ -220,16 +209,10 @@
     const buy = direction === "buy";
     sendingSwap = true; updateSwapButton();
     try {
-      const tg = window.Telegram?.WebApp;
-      const headers = { "content-type": "application/json", "x-init-data": tg?.initData || "" };
-      if (!tg?.initData) headers["x-dev-user"] = "1";
-      const response = await fetch("/api/exchange/mgr/transaction", {
-        method: "POST", headers,
-        body: JSON.stringify({ direction, amount, walletAddress: connectedWallet.account.address }),
-        cache: "no-store",
+      if (typeof window.api !== "function") throw new Error("La autenticación de Mini Granja no está disponible.");
+      const tx = await window.api("exchange/mgr/transaction", {
+        direction, amount, walletAddress: connectedWallet.account.address,
       });
-      const tx = await response.json();
-      if (!response.ok) throw new Error(tx.error || "No se pudo preparar el intercambio.");
       const q = tx.quote;
       $("exOutput").textContent = fmt(q.outputAmount, buy ? 6 : 9) + (buy ? " MGR" : " GRAM");
       $("exMinimum").textContent = fmt(q.minOutputAmount, buy ? 6 : 9) + (buy ? " MGR" : " GRAM");
