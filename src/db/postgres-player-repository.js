@@ -78,7 +78,7 @@ export function createPostgresPlayerRepository(database) {
         assertClient(client);
         await client.query(
           `INSERT INTO players (id, ${PLAYER_COLUMNS.join(", ")})
-           VALUES (${PLAYER_COLUMNS.map((_, i) => "$" + (i + 2)).join(", ")})
+           VALUES (${PLAYER_COLUMNS.map((_, i) => "$" + (i + 1)).join(", ")})
            ON CONFLICT (id) DO NOTHING`,
           [id, ...PLAYER_COLUMNS.map(column => initial[column])],
         );
