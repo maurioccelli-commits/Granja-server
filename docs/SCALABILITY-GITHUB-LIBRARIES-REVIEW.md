@@ -131,3 +131,51 @@ Decisión: empezar con `pg` y consultas parametrizadas. Evaluar Kysely después 
 Esta revisión es de investigación y planificación. No se instaló ninguna librería, no se modificó `package.json`, no se creó PostgreSQL, no se ejecutaron migraciones y no se desplegó nada.
 
 Producción, Testnet, SQLite y los respaldos R2 permanecen sin cambios.
+
+
+## Revisión adicional: migración y perfilado independiente
+
+Se amplió la búsqueda a herramientas gratuitas de GitHub que puedan verificar el traslado de datos y localizar cuellos de botella sin añadir servicios pagos.
+
+### DBDiff — auditor independiente de esquema y datos
+
+Repositorio: https://github.com/DBDiff/DBDiff
+
+La herramienta declara soporte para SQLite y PostgreSQL, comparación de esquema y datos, y generación de migraciones ascendentes/descendentes. Es candidata para una segunda opinión sobre diferencias entre una copia SQLite y una base PostgreSQL de ensayo.
+
+**Uso permitido:** solo lectura/comparación sobre copias aisladas, exportando el informe para revisión. No se ejecutará automáticamente ningún SQL generado ni se permitirá que una herramienta de diff decida borrar o transformar saldos.
+
+### pgloader — posible cargador auxiliar, no autoridad contable
+
+Repositorio: https://github.com/dimitri/pgloader
+
+Es un cargador conocido para importar SQLite hacia PostgreSQL y usa COPY para acelerar la carga. Su documentación indica que puede separar filas rechazadas y continuar con las válidas.
+
+**Decisión:** no usarlo como migrador definitivo de Mini Granja. Que una herramienta continúe después de rechazar filas es útil en una importación general, pero inaceptable como criterio de éxito para inventarios, pagos, mercado o libros MGR. Se puede probar en una copia descartable y comparar el resultado, nunca aceptar una carga con filas rechazadas ni omisiones.
+
+### 0x — perfilado CPU y flamegraphs
+
+Repositorio: https://github.com/davidmarkclements/0x
+
+Candidato para identificar funciones que consumen CPU durante escenarios sintéticos de carga. Se usará únicamente en el runner/entorno de pruebas y se comparará el perfil antes/después de cada optimización. No se agrega al runtime de Producción.
+
+### Clinic.js — descartado por mantenimiento
+
+Repositorio: https://github.com/clinicjs/node-clinic
+
+Aunque ofrece diagnósticos de CPU, memoria y latencia asíncrona, su propio repositorio advierte que ya no se mantiene activamente y que puede dejar de funcionar o producir resultados inexactos por su dependencia de detalles internos de Node.js. No se adopta como herramienta principal.
+
+### Autocannon y pruebas propias
+
+Se mantiene el benchmark HTTP propio porque conoce las rutas reales, firma de desarrollo, mezcla de acciones y jugadores recurrentes. Autocannon sigue disponible como comprobación independiente de HTTP/1.1, pero no reemplaza las pruebas económicas ni la prueba de carga específica del juego.
+
+## Regla para adoptar dependencias
+
+No añadir paquetes al servidor solo porque sean gratuitos. Cada herramienta nueva debe:
+1. ejecutarse en CI o en una copia aislada;
+2. tener licencia y mantenimiento revisados;
+3. no introducir servicios ni costos recurrentes;
+4. demostrar que mejora una medición concreta;
+5. no tocar credenciales, datos reales ni la base de Producción.
+
+La primera selección práctica es usar DBDiff como auditor secundario de esquema/datos, 0x para perfilado y mantener el benchmark actual. pgloader queda como herramienta experimental de comparación, no como camino de migración.
