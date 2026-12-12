@@ -70,14 +70,22 @@ export async function getMGRExchangePool({ env = process.env, fetchImpl = fetch 
   try { verifiedMgrMaster = rawAddress(mgrAsset.contract_address || mgrAsset.address || mgrAddress); }
   catch { throw new Error("STON.fi devolvió una dirección MGR inválida."); }
   if (verifiedMgrMaster !== MGR_MASTER_RAW) throw new Error("El pool no contiene el contrato Master oficial de MGR Mainnet.");
+  if (pool.deprecated === true || pool.is_locked === true || pool.router_is_locked === true) {
+    throw new Error("El pool MGR/GRAM está bloqueado o marcado como obsoleto en STON.fi.");
+  }
   const decimals0 = Math.max(0, Math.min(18, Number(asset0.decimals) || 0));
   const decimals1 = Math.max(0, Math.min(18, Number(asset1.decimals) || 0));
   const reserve0 = units(pool.reserve0, decimals0), reserve1 = units(pool.reserve1, decimals1);
+  if (!(reserve0 > 0) || !(reserve1 > 0)) throw new Error("El pool MGR/GRAM no tiene reservas suficientes.");
   const reserveMGR = symbol0 === "MGR" ? reserve0 : reserve1;
   const reserveGRAM = isGram(symbol0) ? reserve0 : reserve1;
   const lpFee = Number(pool.lp_fee), protocolFee = Number(pool.protocol_fee);
-  const lpFeePercent = Number.isFinite(lpFee) ? lpFee / 100 : 0;
-  const protocolFeePercent = Number.isFinite(protocolFee) ? protocolFee / 100 : 0;
+  if (!Number.isFinite(lpFee) || !Number.isFinite(protocolFee) || lpFee < 0 || protocolFee < 0) {
+    throw new Error("STON.fi no informó comisiones válidas para el pool.");
+  }
+  // STON.fi expresa lp_fee y protocol_fee en unidades sobre 10.000; /100 los convierte a porcentaje.
+  const lpFeePercent = lpFee / 100;
+  const protocolFeePercent = protocolFee / 100;
   const totalFeePercent = lpFeePercent + protocolFeePercent;
   return {
     ok: true,
@@ -88,6 +96,10 @@ export async function getMGRExchangePool({ env = process.env, fetchImpl = fetch 
     poolAddress,
     pair: "MGR / GRAM",
     mgrMasterVerified: true,
+    tokenMGRAddress: mgrAddress,
+    tokenGRAMAddress: isGram(symbol0) ? pool.token0_address : pool.token1_address,
+    decimalsMGR: symbol0 === "MGR" ? decimals0 : decimals1,
+    decimalsGRAM: isGram(symbol0) ? decimals0 : decimals1,
     updatedAt: Date.now(),
     reserveMGR,
     reserveGRAM,
