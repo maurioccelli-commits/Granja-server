@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import pg from "pg";
+import { readFile } from "node:fs/promises";
 import { createPostgresDatabase } from "../src/db/postgres.js";
 import { createPostgresJobStore } from "../src/jobs/postgres-job-store.js";
 
@@ -15,7 +16,7 @@ CREATE TABLE background_jobs (
  CHECK (status IN ('pending','processing','done','dead')),
  attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
  available_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), locked_at TIMESTAMPTZ,
- lock_token TEXT, fencing_token BIGINT NOT NULL DEFAULT 0, last_error TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+ lock_token TEXT, last_error TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), completed_at TIMESTAMPTZ,
  CONSTRAINT background_jobs_dedupe UNIQUE (topic, dedupe_key)
 );
@@ -25,6 +26,12 @@ CREATE INDEX background_jobs_stale_idx ON background_jobs (locked_at,id) WHERE s
 
 try {
   await pool.query(schema);
+  await pool.query("INSERT INTO background_jobs(topic,dedupe_key,payload,status) VALUES('migration.fixture','legacy-row','{}'::jsonb,'done')");
+  const migration = await readFile(new URL("../src/db/migrations/002-background-jobs-fencing.sql", import.meta.url), "utf8");
+  await pool.query(migration);
+  await pool.query(migration); // La migración es segura ante una repetición accidental.
+  const legacy = await pool.query("SELECT fencing_token::text FROM background_jobs WHERE dedupe_key='legacy-row'");
+  assert.equal(legacy.rows[0].fencing_token, "0", "Los trabajos preexistentes conservan su estado y reciben generación inicial cero.");
   const jobs = createPostgresJobStore(database);
 
   // The business write and its notification must commit or roll back together.
