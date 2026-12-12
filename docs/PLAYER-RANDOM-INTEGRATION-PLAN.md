@@ -108,16 +108,16 @@ Se añadió `src/game/player-event-random.js` y su prueba `scripts/player-event-
 - La codificación de los campos evita ambigüedades entre claves concatenadas.
 - Valida semilla, dominio, clave e índice.
 
-**Todavía no está conectado a `server.js` y no crea ni guarda semillas.** La semilla debe generarse con aleatoriedad criptográfica, guardarse de forma privada y asociarse al jugador en una transacción compatible con el motor actual y la futura migración PostgreSQL.
+**Actualización posterior:** el dominio de pedidos ya está conectado al runtime. La semilla de 32 bytes se crea con `crypto.randomBytes`, se guarda en `p.extra.orderRandomSeed` y se persiste en la misma transacción SQLite que guarda la nueva generación de pedidos. No se reutiliza el RNG compartido para generar pedidos.
 
 ### Aplicación futura a pedidos
 
 Una clave candidata es `orders:<semana>:<posición>:<versión-de-generación>`. La versión debe incrementarse únicamente cuando se regeneran los pedidos pendientes por un cambio real en los animales disponibles; no debe cambiar al consultar, reintentar ni reiniciar. Cada valor aleatorio interno de `genPedido` utilizaría un índice fijo (0, 1, 2...) dentro de esa clave.
 
-Antes de conectar `genPedido`, faltan pruebas de caracterización de la regeneración semanal, pedidos completados, cambios de composición, liquidación offline y reinicio. El prototipo actual solo prueba el generador aislado; no certifica todavía equivalencia económica del juego.
+La integración actual conserva el formato de pedido (`it`, `dn`, `id`) y añade metadatos internos (`generation`, `eventKey`) que no se exponen en la vista. Hay pruebas puras y una prueba de runtime que cubren reinicio, retry, semana nueva, cambio de composición y conservación de pedidos completados. La equivalencia económica de otros dominios aleatorios sigue pendiente.
 ## Piloto de identidad y generación determinista de pedidos
 
-Se añadieron tres piezas aisladas, todavía no conectadas al runtime:
+Se añadieron tres piezas para identidad y generación, y ya están conectadas al runtime de pedidos:
 
 - `src/game/order-generation-state.js`: modela semana, versión de generación y conservación de pedidos completados.
 - `src/game/deterministic-order-generator.js`: reproduce el orden de sorteos de `genPedido` (cantidad de productos, selección y cantidades) usando la clave estable del evento.
@@ -125,6 +125,17 @@ Se añadieron tres piezas aisladas, todavía no conectadas al runtime:
 
 La identidad propuesta es `orders:v1:week:<semana>:generation:<versión>:slot:<posición>`. Si se modifica la composición animal, los pedidos pendientes se sustituyen y la versión avanza; los completados se conservan. Una semana nueva comienza con una versión nueva. Una lectura/reintento con la misma semana y composición no avanza la versión.
 
-**Límite de seguridad:** la versión todavía no se escribe en `p.extra.po`, ni el generador reemplaza `genPedido(ty)`. El código de producción sigue usando el RNG compartido. Las funciones nuevas son un modelo puro y un generador aislado; aún no prueban equivalencia de recompensas ni el comportamiento completo de liquidación offline. La integración requerirá guardar la versión y la semilla en la misma actualización atómica del jugador, además de una migración compatible para pedidos existentes.
+**Estado actual:** `p.extra.po.generation` guarda la versión y cada pedido generado guarda `generation` + `eventKey`; `p.extra.orderRandomSeed` guarda la semilla privada del jugador. `pedidosSemana()` usa `updateWeeklyOrders()` y `generateDeterministicOrder()` en el runtime. La versión, semilla y pedidos se guardan juntos mediante `put(p)` dentro de la transacción SQLite de la acción. Los pedidos antiguos no se recalculan si semana y composición siguen iguales; solo se convierten a la nueva identidad cuando una regeneración legítima ocurre. La prueba `scripts/weekly-orders-runtime-test.mjs` ejercita el motor real con SQLite en memoria.
 
-La CI aislada incorpora las pruebas nuevas. Esto valida el modelo en Node, no el juego completo ni la base PostgreSQL real.
+La CI aislada incorpora pruebas de modelo, generador, resumen administrativo de solo lectura y runtime real. El CI PostgreSQL también comprueba el resto de la infraestructura de persistencia. Todavía no se ha conectado el runtime del juego a PostgreSQL ni se han migrado datos reales.
+
+
+### Corrección adicional: panel administrativo de pedidos
+
+Se detectó que `adminJugador()` llamaba a `pedidosSemana()` para contar pedidos completados. Esa llamada podía generar pedidos y consumir azar durante una simple consulta administrativa, sin persistir el resultado. Se sustituyó por `summarizeCompletedOrders()`, una lectura pura que cuenta los pedidos ya guardados de la semana actual. La prueba `scripts/orders-admin-summary-test.mjs` confirma que no muta los datos ni genera pedidos.
+
+### Validación integral y errores encontrados
+
+Se añadió `.github/workflows/game-regression.yml` para ejecutar `npm test` completo en un runner efímero. Esa primera ejecución detectó pruebas antiguas que seguían esperando la implementación anterior del nivel del granjero y un export `MGR` que ya no existe. Se actualizaron ambas pruebas para verificar la implementación actual y los valores seguros vigentes, en vez de exigir APIs obsoletas.
+
+La validación más reciente debe consultarse en GitHub Actions antes de declarar la regresión completa aprobada.
