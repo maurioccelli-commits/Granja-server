@@ -33,11 +33,11 @@ try {
   assert.ok(ping.rows[0].db, "PostgreSQL debe identificar la base de prueba");
 
   await pool.query(`
-    CREATE TEMP TABLE smoke_accounts (
+    CREATE TABLE smoke_accounts (
       id integer PRIMARY KEY,
       balance_nano bigint NOT NULL CHECK (balance_nano >= 0)
     );
-    CREATE TEMP TABLE smoke_ledger (
+    CREATE TABLE smoke_ledger (
       reference text PRIMARY KEY,
       delta_nano bigint NOT NULL
     );
