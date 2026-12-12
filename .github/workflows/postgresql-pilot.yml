@@ -22,8 +22,10 @@ on:
       - "scripts/game-state-characterization-test.mjs"
       - "scripts/plot-projection-test.mjs"
       - "scripts/staking-projection-test.mjs"
+      - "scripts/period-projection-test.mjs"
       - "src/game/plot-projection.js"
       - "src/game/staking-projection.js"
+      - "src/game/period-projection.js"
       - "server.js"
       - "mgr-reserve-accounting.js"
       - "mgr-ton-fees.js"
@@ -85,6 +87,8 @@ jobs:
         run: node scripts/plot-projection-test.mjs
       - name: Verify pending staking reward projection
         run: node scripts/staking-projection-test.mjs
+      - name: Verify immutable periodic mission projection
+        run: node scripts/period-projection-test.mjs
       - name: Run isolated PostgreSQL safety checks
         run: node scripts/postgres-smoke-test.js
       - name: Run durable background-job checks
