@@ -223,6 +223,13 @@ export async function migrateSqliteDatabase({
     throw new RangeError("Tamaño de lote o página inválido.");
   }
 
+  const integrity = sqliteDb.prepare("PRAGMA integrity_check").all();
+  if (integrity.length !== 1 || integrity[0].integrity_check !== "ok") {
+    throw new Error("La copia SQLite de origen no supera integrity_check.");
+  }
+  const foreignKeyViolations = sqliteDb.prepare("PRAGMA foreign_key_check").all();
+  if (foreignKeyViolations.length) throw new Error("La copia SQLite de origen contiene violaciones de claves foráneas.");
+
   const exists = await pgClient.query("SELECT 1 FROM pg_namespace WHERE nspname=$1", [schema]);
   if (exists.rowCount) throw new Error("El esquema destino ya existe; no se sobrescribe: " + schema);
 
