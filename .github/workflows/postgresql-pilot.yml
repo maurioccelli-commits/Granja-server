@@ -28,6 +28,7 @@ on:
       - "scripts/events-projection-test.mjs"
       - "scripts/events-active-projection-test.mjs"
       - "scripts/events-maintenance-test.mjs"
+      - "scripts/events-database-maintenance-test.mjs"
       - "src/game/plot-projection.js"
       - "src/game/staking-projection.js"
       - "src/game/period-projection.js"
@@ -109,6 +110,8 @@ jobs:
         run: node scripts/events-active-projection-test.mjs
       - name: Verify independent event maintenance scheduler
         run: node scripts/events-maintenance-test.mjs
+      - name: Verify event transitions against in-memory SQLite
+        run: node scripts/events-database-maintenance-test.mjs
       - name: Run isolated PostgreSQL safety checks
         run: node scripts/postgres-smoke-test.js
       - name: Run durable background-job checks
