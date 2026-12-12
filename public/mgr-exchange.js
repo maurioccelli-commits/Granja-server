@@ -3,7 +3,7 @@
   const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
   const fmt = (value, digits = 6) => Number.isFinite(Number(value)) ? new Intl.NumberFormat("es-AR", { maximumFractionDigits: digits }).format(Number(value)) : "—";
   const short = value => value ? String(value).slice(0, 8) + "…" + String(value).slice(-6) : "—";
-  let pool = null, direction = "buy", loading = false, error = "", quoteTimer = null, quoteSeq = 0;
+  let pool = null, direction = "buy", loading = false, error = "", quoteTimer = null, quoteSeq = 0, lastQuote = null, tonConnectUI = null, connectedWallet = null, sendingSwap = false;
   const nav = document.querySelector(".tabs");
   if (!nav || document.getElementById("viewExchange")) return;
   const tab = document.createElement("button");
@@ -53,6 +53,11 @@
       <button class="btn ghost" id="exRefresh" style="width:100%;margin-top:10px">↻ Actualizar pool</button>
     </div>
     <div class="ex-card">
+      <b>Wallet TON Mainnet</b>
+      <button class="btn" id="exConnectWallet" style="width:100%;margin-top:10px">🔗 Conectar wallet</button>
+      <div class="ex-status" id="exWalletStatus" role="status" style="margin-top:8px">Conectá tu wallet TON Mainnet para operar. La conexión por sí sola no mueve fondos.</div>
+    </div>
+    <div class="ex-card">
       <b>Operar MGR</b>
       <div class="ex-toggle">
         <button type="button" id="exBuy" class="active">Comprar MGR</button>
@@ -67,7 +72,7 @@
       <div class="ex-row"><span>Gas estimado</span><b id="exGas">—</b></div>
       <div class="ex-status" id="exQuoteStatus" role="status">Ingresá una cantidad para consultar la simulación oficial.</div>
       <p class="ex-note">La cotización proviene del simulador oficial de STON.fi con tolerancia de slippage del 1 %. La conexión de wallet no implica autorizar ni enviar una operación.</p>
-      <button class="ex-disabled" id="exSwap" disabled>🔒 Swaps en integración · no se envían transacciones</button>
+      <button class="ex-disabled" id="exSwap" disabled>🔒 Conectá tu wallet y cotizá</button>
     </div>
     <p class="ex-note" style="margin:12px 3px">La integración final usará el SDK oficial de STON.fi y una única sesión TON Connect compartida con la aplicación. Ninguna operación se firmará ni enviará en esta etapa.</p>
   `;
@@ -114,10 +119,10 @@
         $("exImpact").textContent = fmt(quote.priceImpactPercent, 3) + " %";
         $("exMinimum").textContent = fmt(quote.minOutputAmount, buy ? 6 : 9) + (buy ? " MGR" : " GRAM");
         $("exGas").textContent = quote.gasBudgetGRAM == null ? "No informado" : fmt(quote.gasBudgetGRAM, 4) + " GRAM";
-        $("exQuoteStatus").textContent = "Simulación STON.fi correcta · Router v" + quote.routerVersion + " · tolerancia 1 % · solo lectura.";
+        $("exQuoteStatus").textContent = "Simulación STON.fi correcta · Router v" + quote.routerVersion + " · tolerancia 1 %.";\n        updateSwapButton();
       } catch (e) {
         if (seq !== quoteSeq) return;
-        $("exQuoteStatus").textContent = "No se pudo cotizar: " + e.message;
+        lastQuote = null;\n        $("exQuoteStatus").textContent = "No se pudo cotizar: " + e.message;\n        updateSwapButton();
       }
     }, 350);
   }
@@ -162,6 +167,77 @@
     const otherTab = event.target.closest(".tabs .tab");
     if (otherTab && otherTab !== tab && !view.hidden) view.hidden = true;
   }, true);
+  async function ensureTonConnect() {
+    if (!window.TON_CONNECT_UI?.TonConnectUI) throw new Error("No se pudo cargar TON Connect. Actualizá la aplicación e intentá otra vez.");
+    if (!tonConnectUI) {
+      tonConnectUI = new window.TON_CONNECT_UI.TonConnectUI({
+        manifestUrl: location.origin + "/tonconnect-manifest.json",
+      });
+      tonConnectUI.setConnectionNetwork("-239");
+      tonConnectUI.onStatusChange(wallet => {
+        connectedWallet = wallet?.account?.address && String(wallet.account.chain) === "-239" ? wallet : null;
+        if (connectedWallet) {
+          $("exWalletStatus").textContent = "Wallet Mainnet conectada · " + short(connectedWallet.account.address) + ". Cada intercambio requerirá tu aprobación.";
+          $("exConnectWallet").textContent = "Desconectar wallet";
+        } else if (wallet?.account?.address) {
+          $("exWalletStatus").textContent = "La wallet está conectada a otra red. Cambiá a TON Mainnet y volvé a conectar.";
+          $("exConnectWallet").textContent = "Conectar wallet Mainnet";
+        } else {
+          $("exWalletStatus").textContent = "Wallet desconectada. No se realizó ninguna operación.";
+          $("exConnectWallet").textContent = "🔗 Conectar wallet";
+        }
+        updateSwapButton();
+      });
+    }
+    return tonConnectUI;
+  }
+  $("exConnectWallet").addEventListener("click", async () => {
+    $("exConnectWallet").disabled = true;
+    try {
+      const ui = await ensureTonConnect();
+      if (ui.connected) await ui.disconnect();
+      else await ui.openModal();
+    } catch (e) {
+      $("exWalletStatus").textContent = e.message;
+    } finally {
+      $("exConnectWallet").disabled = false;
+    }
+  });
+  $("exSwap").addEventListener("click", async () => {
+    if (!connectedWallet?.account?.address || String(connectedWallet.account.chain) !== "-239" || !lastQuote || sendingSwap) return;
+    const amount = String($("exAmount").value || "").trim();
+    const buy = direction === "buy";
+    sendingSwap = true; updateSwapButton();
+    try {
+      const tg = window.Telegram?.WebApp;
+      const headers = { "content-type": "application/json", "x-init-data": tg?.initData || "" };
+      if (!tg?.initData) headers["x-dev-user"] = "1";
+      const response = await fetch("/api/exchange/mgr/transaction", {
+        method: "POST", headers,
+        body: JSON.stringify({ direction, amount, walletAddress: connectedWallet.account.address }),
+        cache: "no-store",
+      });
+      const tx = await response.json();
+      if (!response.ok) throw new Error(tx.error || "No se pudo preparar el intercambio.");
+      const q = tx.quote;
+      $("exOutput").textContent = fmt(q.outputAmount, buy ? 6 : 9) + (buy ? " MGR" : " GRAM");
+      $("exMinimum").textContent = fmt(q.minOutputAmount, buy ? 6 : 9) + (buy ? " MGR" : " GRAM");
+      const summary = buy
+        ? "Comprar " + q.outputAmount + " MGR\nPagás: " + q.inputAmount + " GRAM\nMínimo recibido: " + q.minOutputAmount + " MGR"
+        : "Vender " + q.inputAmount + " MGR\nRecibís: " + q.outputAmount + " GRAM\nMínimo recibido: " + q.minOutputAmount + " GRAM";
+      if (!window.confirm(summary + "\n\nComisión: " + q.feePercent + "%\nImpacto: " + q.priceImpactPercent + "%\n\n¿Abrir tu wallet para revisar y firmar esta operación?")) return;
+      const ui = await ensureTonConnect();
+      if (!ui.connected || String(ui.account?.chain) !== "-239" || ui.account?.address !== connectedWallet.account.address) {
+        throw new Error("La wallet cambió o se desconectó. Volvé a conectarla.");
+      }
+      await ui.sendTransaction({ validUntil: tx.validUntil, network: "-239", messages: tx.messages });
+      $("exQuoteStatus").textContent = "La wallet devolvió la solicitud de transacción. Verificá su estado en el historial de tu wallet; todavía no confirmamos el resultado on-chain.";
+    } catch (e) {
+      $("exQuoteStatus").textContent = "No se envió el intercambio: " + e.message;
+    } finally {
+      sendingSwap = false; updateSwapButton();
+    }
+  });
   $("exBuy").addEventListener("click", () => setDirection("buy"));
   $("exSell").addEventListener("click", () => setDirection("sell"));
   $("exAmount").addEventListener("input", renderQuote);
