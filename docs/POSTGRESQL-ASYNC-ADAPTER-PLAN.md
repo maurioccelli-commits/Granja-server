@@ -14,7 +14,7 @@ La migración será gradual hacia operaciones asíncronas explícitas y reposito
 
 El inventario ejecuta el arranque de la aplicación en una base SQLite :memory: y añade las migraciones de reservas, comisiones TON y nano-MGR sobre esa base vacía. No abre archivos de Railway ni datos de jugadores.
 
-La fotografía legacy previa al backfill nano-MGR contiene 36 tablas, 251 columnas y 49 índices (incluye índices automáticos de claves primarias/únicas). El backfill versionado añade cuatro columnas nano y mgr_meta_nano; el inventario posterior debe confirmar 37 tablas y el total exacto de columnas. La salida completa de CI contiene tipos, nulabilidad, valores predeterminados, claves primarias, índices y claves foráneas.
+La fotografía legacy previa al backfill nano-MGR contiene 36 tablas y 251 columnas. El backfill versionado añade cuatro columnas nano y mgr_meta_nano. CI confirmó el esquema final: 37 tablas, 257 columnas y 50 índices (incluye índices automáticos de claves primarias/únicas). La salida completa contiene tipos, nulabilidad, valores predeterminados, claves primarias, índices y claves foráneas.
 
 ## Reglas de traducción de tipos
 
