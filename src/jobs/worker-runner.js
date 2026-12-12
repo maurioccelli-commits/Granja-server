@@ -23,6 +23,9 @@ export async function executeClaimedJob({
   if (!handlers || typeof handlers !== "object" || Array.isArray(handlers)) {
     throw new TypeError("Se requiere un mapa de manejadores.");
   }
+  if (typeof job.fencing_token !== "string" || !/^(0|[1-9]\d*)$/.test(job.fencing_token)) {
+    throw new TypeError("El trabajo no contiene un fencing token válido.");
+  }
   if (!store || typeof store.complete !== "function" || typeof store.retry !== "function") {
     throw new TypeError("Se requiere un almacén de trabajos compatible.");
   }
@@ -35,11 +38,7 @@ export async function executeClaimedJob({
 
     await handler(job.payload, job);
 
-    const fencingToken = job.fencing_token;
-    if (typeof fencingToken !== "string" || !/^(0|[1-9]\\d*)$/.test(fencingToken)) {
-      throw new TypeError("El trabajo no contiene un fencing token válido.");
-    }
-    const completed = await store.complete({ id: job.id, lockToken, fencingToken });
+    const completed = await store.complete({ id: job.id, lockToken, fencingToken: job.fencing_token });
     return completed
       ? { status: "done", id: job.id }
       : { status: "lease_lost", id: job.id };
