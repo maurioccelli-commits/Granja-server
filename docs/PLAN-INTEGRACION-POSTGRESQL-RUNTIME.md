@@ -16,7 +16,7 @@ En `server.js` de la rama auditada:
 - `openDb()` crea el esquema SQLite, ejecuta migraciones de datos al iniciar y devuelve la conexión síncrona.
 - `createGame(db)` usa el contrato síncrono de SQLite directamente: lecturas `.prepare(...).get()/all()`, escrituras `.run()` y bloques `db.exec("BEGIN IMMEDIATE"/"COMMIT"/"ROLLBACK")`.
 - Recuento estático del archivo: 268 llamadas `db.prepare(...)`, 114 llamadas `db.exec(...)`, 29 referencias literales a `BEGIN IMMEDIATE` y 108 llamadas a métodos `game.*` en el servidor. Son recuentos de texto, no una clasificación semántica ni una prueba de ejecución.
-- El callback HTTP ya es `async`, pero no espera los métodos `game.*`; el motor del juego y sus operaciones de base de datos siguen siendo síncronos.
+- El callback HTTP ya es `async`, pero el archivo contiene 97 métodos `game.*` distintos y ninguna llamada `await game.*`; el motor del juego y sus operaciones de base de datos siguen siendo síncronos. La conversión debe propagarse por todas las rutas, webhooks, tareas y administradores que los invocan.
 - `get()`, `ensure()`, `put()` y `act()` forman un núcleo acoplado: cargan/deserializan jugador, garantizan su existencia, persisten inventario/progreso y ejecutan una acción económica dentro de una transacción.
 - `prepararSolicitud()` puede crear jugadores o actualizar su nombre; no es una lectura pura.
 - `estado()` llama a `act()` y liquida progreso. `proyectarEstado()` es una proyección separada, pero no sustituye todas las rutas ni todas las lecturas con efectos.
