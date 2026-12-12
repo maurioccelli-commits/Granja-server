@@ -172,8 +172,13 @@
     if (!tonConnectUI) {
       tonConnectUI = new window.TON_CONNECT_UI.TonConnectUI({
         manifestUrl: location.origin + "/tonconnect-manifest.json",
+        restoreConnection: true,
+        actionsConfiguration: { returnStrategy: "back" },
       });
       tonConnectUI.setConnectionNetwork("-239");
+      tonConnectUI.uiOptions = {
+        uiPreferences: { withSecondaryButton: true },
+      };
       tonConnectUI.onStatusChange(wallet => {
         connectedWallet = wallet?.account?.address && String(wallet.account.chain) === "-239" ? wallet : null;
         if (connectedWallet) {
@@ -189,6 +194,7 @@
         updateSwapButton();
       });
     }
+    if (tonConnectUI.connectionRestored) await tonConnectUI.connectionRestored;
     return tonConnectUI;
   }
   $("exConnectWallet").addEventListener("click", async () => {
