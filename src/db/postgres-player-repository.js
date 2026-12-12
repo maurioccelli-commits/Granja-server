@@ -20,7 +20,7 @@ function normalizePlayerRow(row) {
   for (const column of INTEGER_COLUMNS) {
     const value = player[column];
     const parsed = typeof value === "bigint" ? Number(value) :
-      typeof value === "string" && /^-?\\d+$/.test(value) ? Number(value) : value;
+      typeof value === "string" && /^-?\d+$/.test(value) ? Number(value) : value;
     if (!Number.isSafeInteger(parsed)) {
       throw new RangeError("El campo entero " + column + " excede el rango seguro del runtime.");
     }
