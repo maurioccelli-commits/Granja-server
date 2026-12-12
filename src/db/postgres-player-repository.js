@@ -3,7 +3,8 @@ const PLAYER_COLUMNS = Object.freeze([
   "stake_earned", "seeds", "stakes", "earned", "collect_t", "animals",
   "collects", "extra", "banned", "nt_at", "last_seen", "mgr_balance",
 ]);
-const REQUIRED_JSON_COLUMNS = Object.freeze(["plots", "seeds", "stakes", "earned", "animals", "collects", "extra"]);
+const REQUIRED_JSON_COLUMNS = Object.freeze(["plots", "seeds", "stakes", "earned"]);
+const OPTIONAL_JSON_COLUMNS = Object.freeze(["animals", "collects", "extra"]);
 
 function assertClient(client) {
   if (!client || typeof client.query !== "function") {
@@ -39,6 +40,12 @@ function validatePlayerState(state) {
   for (const column of REQUIRED_JSON_COLUMNS) {
     if (typeof row[column] !== "string") throw new TypeError(column + " debe conservarse como JSON serializado de texto.");
     JSON.parse(row[column]);
+  }
+  // Legacy SQLite rows may legitimately keep these nullable columns as NULL;
+  // createGame.get() already interprets them as empty/default state.
+  for (const column of OPTIONAL_JSON_COLUMNS) {
+    if (row[column] !== null && typeof row[column] !== "string") throw new TypeError(column + " debe ser JSON serializado o null.");
+    if (row[column] !== null) JSON.parse(row[column]);
   }
   for (const column of ["harv", "seed", "stake", "stake_earned", "mgr_balance"]) {
     if (typeof row[column] !== "number" || !Number.isFinite(row[column])) throw new TypeError(column + " debe ser un número finito.");
