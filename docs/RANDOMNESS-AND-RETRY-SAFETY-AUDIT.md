@@ -56,3 +56,21 @@ El granjero automático llama a `accrue()`, `sembrada()`, `sorteoAnimal()`, `dob
 ## Estado
 
 Auditoría completada. No se cambió todavía el comportamiento aleatorio del juego: primero hay que definir y probar la identidad durable de las operaciones. Este documento no autoriza despliegues, migraciones ni cambios en Testnet o Producción.
+
+
+## Alternativa técnica a evaluar: contador aleatorio por jugador
+
+La inspección de `act()` confirma que las acciones del jugador se ejecutan dentro de una transacción que carga y guarda el registro del jugador. Esto permite evaluar un diseño más simple que crear una tabla para cada sorteo:
+
+- Guardar en el registro del jugador un contador de azar y una semilla aleatoria privada.
+- Cada sorteo deriva su valor de la semilla del jugador y del contador actual, y luego incrementa el contador dentro de la misma transacción económica.
+- Si la transacción hace rollback, también retroceden el contador y los efectos; al reintentar, se repite la misma secuencia.
+- Si confirma, el contador avanza junto con el estado económico.
+- Los jugadores tienen secuencias independientes; el orden de actividad de otros jugadores no altera sus resultados.
+- Todas las instancias deben leer la misma semilla persistida. No sirve una semilla aleatoria guardada solo en memoria ni una secuencia global del proceso.
+
+La semilla de jugadores existentes debe inicializarse de forma durable antes de usarla, y no dentro de una transacción que luego pueda revertirse. La migración PostgreSQL deberá preservar semilla y contador exactamente. Los códigos automáticos globales seguirán un mecanismo separado con identidad única por ciclo.
+
+Este enfoque garantiza que un rollback de una transacción repita los mismos sorteos, pero **no reemplaza** la clave idempotente de cada solicitud: si una operación ya confirmó y el cliente repite la petición porque perdió la respuesta, se necesita una clave de solicitud para impedir que la acción completa se ejecute dos veces.
+
+Antes de adoptarlo hay que probar la inicialización concurrente de semillas, rollback real, dos instancias, y equivalencia de resultados. No se integró todavía.
