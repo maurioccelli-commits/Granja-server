@@ -2674,12 +2674,13 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         const user = auth(req);
         if (!user) return json(res, 401, { error: "No autorizado" });
         const { id, name } = user;
-        // Registrar actividad para el contador de granjeros conectados, igual que en Producción.
-        game.estado(id, name);
+        // Calcular/actualizar el estado una sola vez por solicitud autenticada.
+        // Antes /api/estado repetía esta operación inmediatamente después del middleware.
+        const playerState = game.estado(id, name);
         db.prepare("UPDATE players SET last_seen=? WHERE id=?").run(Date.now(), id);
         const r = url.pathname.slice(5);
         if (r === "estado") {
-          const state = game.estado(id, name);
+          const state = playerState;
           const now = Date.now();
           const total = Number(db.prepare("SELECT COUNT(*) AS n FROM players").get().n || 0);
           const active = Number(db.prepare("SELECT COUNT(*) AS n FROM players WHERE last_seen>?").get(now - 5 * 60e3).n || 0);
@@ -2687,7 +2688,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         }
         if (req.method !== "POST") return json(res, 405, { error: "Método no permitido" });
         const body = await readBody(req);
-        if (r === "mercado/estado") { game.estado(id,name); return json(res,200,game.mercadoEstado(id)); }
+        if (r === "mercado/estado") return json(res,200,game.mercadoEstado(id));
         if (r === "mercado/publicar") return json(res,200,game.mercadoPublicar(id,name,body));
         if (r === "mercado/comprar") return json(res,200,game.mercadoComprar(id,name,body));
         if (r === "mercado/cancelar") return json(res,200,game.mercadoCancelar(id,name,body));
