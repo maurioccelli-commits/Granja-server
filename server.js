@@ -576,9 +576,9 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     const decorOwnedClean = decorOwnedBefore.filter((id) => DECOR.some((d) => d.id === id));
     const decorPlacedClean = decorPlacedBefore.filter((item) => item && DECOR.some((d) => d.id === item.id));
     if (decorOwnedClean.length !== decorOwnedBefore.length || decorPlacedClean.length !== decorPlacedBefore.length) {
+      // Sanitiza la copia cargada; la persistencia queda para el próximo guardado económico (put).
       x.dc = decorOwnedClean;
       x.dp = decorPlacedClean;
-      db.prepare("UPDATE players SET extra=? WHERE id=?").run(JSON.stringify(x), id);
     }
     if (!Array.isArray(x.seedProv) && Array.isArray(x.mgrLocked)) x.seedProv = fromLocks(p.seeds, x.mgrLocked);
     if (!Array.isArray(x.stakeProv) && Array.isArray(x.mgrStakeLocked)) x.stakeProv = fromLocks(p.stakes, x.mgrStakeLocked);
