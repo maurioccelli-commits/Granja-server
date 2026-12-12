@@ -1,7 +1,6 @@
 import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import pg from "pg";
 import { openDb } from "../server.js";
 import { getAllocatedMgrNano } from "../mgr-accounting.js";
 import { ensureMgrReserveSchema, auditMgrReserves } from "../mgr-reserve-accounting.js";
@@ -72,7 +71,8 @@ try {
       upgradedPreflight.totalTables + ", columnas=" + columns + ". No se migra.");
   }
 
-  const { Client } = pg;
+  const pg = await import("pg");
+  const { Client } = pg.default || pg;
   client = new Client({ connectionString: process.env.DATABASE_URL });
   await client.connect();
   const result = await migrateSqliteDatabase({
