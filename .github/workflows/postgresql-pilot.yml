@@ -51,6 +51,8 @@ on:
       - "server.js"
       - "scripts/game-state-characterization-test.mjs"
       - "scripts/farmer-settlement-cursor-test.mjs"
+      - "scripts/player-random-transaction-test.mjs"
+      - "src/game/player-random.js"
       - "src/game/farmer-settlement-cursor.js"
       - "scripts/plot-projection-test.mjs"
       - "scripts/staking-projection-test.mjs"
@@ -131,6 +133,8 @@ jobs:
         run: node scripts/events-database-maintenance-test.mjs
       - name: Verify farmer cursor never skips work after the step limit
         run: node scripts/farmer-settlement-cursor-test.mjs
+      - name: Verify deterministic player random rollback and retry
+        run: node scripts/player-random-transaction-test.mjs
       - name: Run isolated PostgreSQL safety checks
         run: node scripts/postgres-smoke-test.js
       - name: Run durable background-job checks
