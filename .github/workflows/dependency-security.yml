@@ -35,8 +35,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: npm
-      - name: Install locked dependencies
-        run: npm ci
+      - name: Generate temporary dependency lock for audit
+        run: npm install --package-lock-only --ignore-scripts --no-audit
       - name: Audit dependency vulnerabilities
         run: npm audit --audit-level=high
