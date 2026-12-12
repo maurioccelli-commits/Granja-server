@@ -31,7 +31,24 @@ try {
   assert.equal(before.size, after.size);
   assert.equal(before.mtimeMs, after.mtimeMs, "La inspección no debe escribir ni alterar el archivo fuente");
   assert.throws(() => readonly.exec("CREATE TABLE should_not_exist(id INTEGER)"), /readonly|read-only/i);
-  console.log("SQLITE_READONLY_PREFLIGHT_OK tables=" + report.totalTables + " rows=" + report.totalRows + " sourceFileUnchanged=true");
+  const unsupported = new DatabaseSync(":memory:");
+  try {
+    unsupported.exec("CREATE TABLE base(id INTEGER PRIMARY KEY)");
+    unsupported.exec("CREATE VIEW unsupported_view AS SELECT * FROM base");
+    assert.throws(() => inspectSqliteSnapshot(unsupported), /vistas o triggers/);
+    unsupported.exec("DROP VIEW unsupported_view");
+    unsupported.exec("CREATE TRIGGER unsupported_trigger AFTER INSERT ON base BEGIN SELECT 1; END");
+    assert.throws(() => inspectSqliteSnapshot(unsupported), /vistas o triggers/);
+    unsupported.exec("DROP TRIGGER unsupported_trigger");
+    unsupported.exec("CREATE TABLE generated_column(id INTEGER, doubled INTEGER GENERATED ALWAYS AS (id * 2) VIRTUAL)");
+    assert.throws(() => inspectSqliteSnapshot(unsupported), /columnas generadas u ocultas/);
+    unsupported.exec("DROP TABLE generated_column");
+    unsupported.exec("CREATE TABLE strict_table(id INTEGER) STRICT");
+    assert.throws(() => inspectSqliteSnapshot(unsupported), /STRICT/);
+  } finally {
+    unsupported.close();
+  }
+  console.log("SQLITE_READONLY_PREFLIGHT_OK tables=" + report.totalTables + " rows=" + report.totalRows + " sourceFileUnchanged=true unsupportedObjectsFailClosed=true");
 } finally {
   readonly?.close();
   source.close();
