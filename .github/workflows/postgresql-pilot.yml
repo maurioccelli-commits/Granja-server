@@ -46,6 +46,19 @@ on:
   pull_request:
     branches: [test/railway-consumo-testnet]
     paths:
+      - "server.js"
+      - "scripts/game-state-characterization-test.mjs"
+      - "scripts/farmer-settlement-cursor-test.mjs"
+      - "src/game/farmer-settlement-cursor.js"
+      - "scripts/plot-projection-test.mjs"
+      - "scripts/staking-projection-test.mjs"
+      - "scripts/period-projection-test.mjs"
+      - "scripts/farmer-level-projection-test.mjs"
+      - "scripts/orders-projection-test.mjs"
+      - "scripts/events-projection-test.mjs"
+      - "scripts/events-active-projection-test.mjs"
+      - "scripts/events-maintenance-test.mjs"
+      - "scripts/events-database-maintenance-test.mjs"
       - "scripts/postgres-smoke-test.js"
       - "scripts/postgres-job-store-test.js"
       - "scripts/postgres-worker-runner-test.js"
