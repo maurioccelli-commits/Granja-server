@@ -40,3 +40,7 @@ jobs:
         run: node --no-warnings test-postgres-import-integration.mjs
         env:
           DATABASE_URL: postgres://granja_test:granja_test@localhost:5432/granja_test
+      - name: Rehearse complete 40-table schema
+        run: node --no-warnings test-postgres-full-schema-integration.mjs
+        env:
+          DATABASE_URL: postgres://granja_test:granja_test@localhost:5432/granja_test
