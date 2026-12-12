@@ -350,10 +350,13 @@ Es una primera separación pequeña y acotada, no convierte aún toda la pantall
 - Prueba `scripts/orders-projection-test.mjs`: semana actual, cambio de animales, semana nueva e inmutabilidad.
 - Workflow `49006135769` SUCCESS. Incluye esta prueba y los controles anteriores de PostgreSQL, workers, outbox, idempotencia y concurrencia.
 
-### Estado actualizado de lecturas pendientes
+### Eventos globales: lectura pura y mantenimiento independiente
 
-- `eventosPublicos()` todavía sincroniza estados globales mediante `evSync()`; su conversión a lectura pura requiere proyectar los estados por hora y trasladar la persistencia a mantenimiento global idempotente.
-- `mods()` también invoca `evSync()` en el camino de tiempo actual, especialmente relevante para la liquidación económica. No se retiró esa sincronización ni se alteró el orden de las transacciones.
-- `get()` conserva la limpieza heredada en memoria y la persiste en el siguiente guardado normal.
+- `eventosPublicos()` ahora consulta eventos activos, pausados y programados y utiliza `src/game/events-projection.js` para representar el estado que corresponde a la hora actual, sin ejecutar UPDATE.
+- `mods()` ya no sincroniza eventos al calcular efectos durante una solicitud normal. Usa `src/game/events-active-projection.js` para incluir eventos programados cuyo inicio ya llegó y excluir los vencidos, sin escribir la tabla. El camino histórico del granjero conserva su consulta histórica original.
+- La persistencia de transiciones se concentra en `game.sincronizarEventos()`, ejecutada por `src/game/events-maintenance.js` al arrancar y luego cada 15 segundos. Los filtros por estado y hora hacen que repetir el mantenimiento no vuelva a modificar eventos ya procesados.
+- Las acciones administrativas y el reclamo de regalos conservan la sincronización inmediata para validar estados en el momento de la operación.
+- Pruebas nuevas: `scripts/events-projection-test.mjs`, `scripts/events-active-projection-test.mjs`, `scripts/events-maintenance-test.mjs` y `scripts/events-database-maintenance-test.mjs`.
+- El workflow 49010798326 pasó con éxito las proyecciones públicas, los efectos activos y el programador independiente. El workflow 49010893011 incorpora además la prueba integrada de transiciones en SQLite en memoria; su resultado debe confirmarse antes de dar este bloque por cerrado.
 
-Este avance reduce escrituras causadas por la vista de pedidos, pero todavía no convierte `game.estado()` en una lectura sin liquidación económica. El siguiente cambio debe aislar la vista pública de eventos sin cambiar los efectos temporales que usa la economía.
+`get()` continúa limpiando datos heredados solo en memoria y los persiste en el siguiente guardado normal. Este cambio no convierte todavía `game.estado()` en una lectura sin liquidación económica: la producción, animales, staking y progreso del jugador siguen actualizándose por el flujo transaccional existente.
