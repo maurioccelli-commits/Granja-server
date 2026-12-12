@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { monitorEventLoopDelay } from "node:perf_hooks";
 import { CFG, createServer, openDb, createGame } from "../server.js";
 
 const secret = "isolated-scalability-test-secret-2026";
@@ -23,13 +24,17 @@ try {
   });
   const address = server.address();
   const base = `http://127.0.0.1:${address.port}`;
-  const stages = [25, 50, 100, 250, 500, 1000];
+  const stages = [100, 250, 500, 1000, 2000, 3000, 5000];
   const report = [];
   let nextUserId = 900000000;
 
   for (const count of stages) {
     const latencies = [];
     const errors = [];
+    const eventLoop = monitorEventLoopDelay({ resolution: 10 });
+    eventLoop.enable();
+    const cpuStart = process.cpuUsage();
+    const memoryStart = process.memoryUsage();
     const started = performance.now();
 
     await Promise.all(Array.from({ length: count }, async (_, index) => {
@@ -67,7 +72,7 @@ try {
       errors: errors.length,
       sampleErrors: errors.slice(0, 3),
     });
-    console.log(`GAME_HTTP_STAGE ${count} users; errors=${errors.length}; p95=${percentile(latencies, 0.95)}ms`);
+    console.log(`GAME_HTTP_STAGE ${count} users; errors=${errors.length}; p95=${percentile(latencies, 0.95)}ms; eventLoopP95=${Number((eventLoop.percentile(95) / 1e6).toFixed(1))}ms`);
     assert.equal(errors.length, 0, `Fallaron solicitudes HTTP con ${count} usuarios: ${JSON.stringify(errors.slice(0, 3))}`);
   }
 
