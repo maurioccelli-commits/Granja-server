@@ -35,3 +35,13 @@ No Railway database was created. No Railway service, deployment, volume, environ
 ## Next gate
 
 Build the smallest application-side PostgreSQL adapter and test it independently. Then inventory and port one low-risk feature end-to-end, with the existing SQLite test suite still passing. Do not start with player balances, withdrawals, MGR reserves, or other financial paths.
+
+
+## Second stage: isolated adapter validation
+
+- Workflow run: https://github.com/maurioccelli-commits/Granja-server/actions/runs/48940895695
+- Result: completed successfully.
+- The new `src/db/postgres.js` boundary was exercised against a disposable PostgreSQL 16 service in GitHub Actions.
+- Confirmed: health check, exact integer-string validation including signed 64-bit overflow rejection, exact BIGINT round-trip, transaction commit/rollback, unique-reference rejection, and 100 concurrent increments without lost updates.
+- The PostgreSQL driver remains installed only in the CI runner; it is not in the application's dependencies.
+- The adapter is not imported by `server.js`; no game route uses PostgreSQL yet.
