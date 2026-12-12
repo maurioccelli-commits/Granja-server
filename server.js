@@ -16,7 +16,7 @@ import { verifyWithdrawalBeforeMarkPaid, finalizeVerifiedWithdrawal } from "./mg
 import { issueTonProofChallenge, verifyAndConsumeTonWalletProof } from "./mgr-wallet-proof.js";
 import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEligibleSeedProvenance, assertSeedProvenance } from "./seed-provenance.js";
 import { parseMgrUnits, formatMgrUnits } from "./mgr-amounts.js";
-import { getMGRExchangePool } from "./mgr-exchange.js";
+import { getMGRExchangePool, simulateMGRExchangeQuote } from "./mgr-exchange.js";
 import { executeProductionMgrNanoMigration } from "./mgr-live-migration.js";
 import { requireMgrNanoSchema, getPlayerMgrNano, adjustPlayerMgrNano, getAllocatedMgrNano, adjustAllocatedMgrNano, addDailyConvertedMgrNano, appendMgrLedgerNano, insertMgrWithdrawalNano, getWithdrawalMgrNano, calculateMgrConversionNano } from "./mgr-accounting.js";
 import { createRailwayUsage } from "./railway-usage.js";
@@ -3217,6 +3217,19 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             return json(res, 502, {
               ok: false, readOnly: true, transactionsEnabled: false,
               error: String(error?.message || "No se pudo consultar el pool MGR/GRAM en STON.fi").slice(0, 200),
+            });
+          }
+        }
+        if (r === "exchange/mgr/quote" && req.method === "GET") {
+          try {
+            const direction = url.searchParams.get("direction");
+            const amount = url.searchParams.get("amount");
+            const quote = await simulateMGRExchangeQuote({ direction, amount });
+            return json(res, 200, quote);
+          } catch (error) {
+            return json(res, 422, {
+              ok: false, readOnly: true, transactionsEnabled: false,
+              error: String(error?.message || "No se pudo cotizar el intercambio").slice(0, 200),
             });
           }
         }
