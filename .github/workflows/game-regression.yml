@@ -1,6 +1,10 @@
 # Regresión completa del servidor en un runner efímero; nunca usa Railway ni datos reales.
 name: Full isolated game regression
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   push:
