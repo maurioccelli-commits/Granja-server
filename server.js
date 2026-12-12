@@ -3006,7 +3006,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
 
       if (req.method === "GET" && url.pathname === "/tonconnect-manifest.json") {
         const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim().toLowerCase();
-        if (!/^[a-z0-9.-]+(?::\\d{1,5})?$/.test(host)) return json(res, 400, { error: "Host inválido" });
+        if (!/^[a-z0-9.-]+(?::\d{1,5})?$/.test(host)) return json(res, 400, { error: "Host inválido" });
         const origin = "https://" + host;
         return json(res, 200, {
           url: origin,
@@ -3200,8 +3200,8 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           try {
             if (CFG.publicUrl) return new URL(CFG.publicUrl).hostname.toLowerCase();
             const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim().toLowerCase();
-            if (!/^[a-z0-9.-]+(?::\\d{1,5})?$/.test(host)) return "";
-            return host.replace(/:\\d+$/, "");
+            if (!/^[a-z0-9.-]+(?::\d{1,5})?$/.test(host)) return "";
+            return host.replace(/:\d+$/, "");
           } catch { return ""; }
         };
         if (r === "exchange/mgr/proof-payload") {
