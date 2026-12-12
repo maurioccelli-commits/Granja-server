@@ -2693,9 +2693,8 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (r === "mercado/comprar") return json(res,200,game.mercadoComprar(id,name,body));
         if (r === "mercado/cancelar") return json(res,200,game.mercadoCancelar(id,name,body));
         if (r === "mercado/calificar") return json(res,200,game.mercadoCalificar(id,body));
-        if (r === "ton/status") { game.estado(id, name); return json(res, 200, await mgrSummaryWithOnchain(db, id, getOnchainBalance)); }
+        if (r === "ton/status") return json(res, 200, await mgrSummaryWithOnchain(db, id, getOnchainBalance));
         if (r === "ton/proof/payload") {
-          game.estado(id, name);
           const payload = crypto.randomBytes(32).toString("hex");
           db.prepare("INSERT INTO mgr_wallet_challenges(player_id,payload,expires) VALUES(?,?,?) ON CONFLICT(player_id) DO UPDATE SET payload=excluded.payload,expires=excluded.expires").run(id, payload, Date.now() + 10 * 60 * 1000);
           return json(res, 200, { payload });
@@ -2853,7 +2852,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (r === "mision/periodica") return json(res, 200, game.cobrarPeriodica(id, name, body));
         if (r === "racha/cobrar") return json(res, 200, game.cobrarRacha(id, name));
         if (r === "ranking/premio") return json(res, 200, game.cobrarPremioSemana(id, name));
-        if (r === "ranking") { game.estado(id, name); return json(res, 200, game.ranking(id)); }
+        if (r === "ranking") return json(res, 200, game.ranking(id));
         if (r === "anuncio/inicio") { // chequea límites y entrega un "ticket" para este video
           const prov = body.prov === "monetag" ? "monetag" : "adsgram";
           const seguro = adsProviderStatus();
@@ -2887,7 +2886,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             e.status = 403; throw e;
           }
           // La recompensa solo puede acreditarla el callback autenticado del proveedor.
-          return json(res, 200, game.estado(id, name));
+          return json(res, 200, playerState);
         }
         if (r === "acelerar") {
           if (!Number.isInteger(body.plot) || !game.puedeAcelerar(id, body.plot)) { const e = new Error("Ese cultivo no está creciendo"); e.status = 400; throw e; }
@@ -2958,7 +2957,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (r === "coop/crear") return json(res, 200, game.coopCrear(id, name, body));
         if (r === "coop/unirse") return json(res, 200, game.coopUnirse(id, name, body));
         if (r === "coop/salir") return json(res, 200, game.coopSalir(id, name));
-        if (r === "coop/lista") { game.estado(id, name); return json(res, 200, { lista: game.coopLista() }); }
+        if (r === "coop/lista") return json(res, 200, { lista: game.coopLista() });
         if (r === "coop/visita") return json(res, 200, game.coopVisita(id, name, body));
         if (r === "coop/ayuda") return json(res, 200, game.coopAyuda(id, name, body));
         if (r === "coop/reclamar") return json(res, 200, game.coopReclamar(id, name));
