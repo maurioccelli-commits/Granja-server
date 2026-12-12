@@ -58,10 +58,13 @@ function validatePlayerState(state) {
 }
 
 /**
- * Async persistence boundary for one player aggregate.
+ * Async row-persistence boundary for one player record.
  * All reads and writes run on the same PostgreSQL transaction and the row is
- * locked before business logic executes. This module is intentionally not
- * wired into the legacy synchronous createGame runtime yet.
+ * locked before the callback executes. JSON columns remain serialized strings,
+ * matching the SQLite row shape; this is NOT yet the parsed game-player object
+ * returned by createGame.get(). Do not pass these rows directly to game rules.
+ * This module is intentionally not wired into the legacy synchronous
+ * createGame runtime yet.
  */
 export function createPostgresPlayerRepository(database) {
   if (!database || typeof database.withTransaction !== "function") {
