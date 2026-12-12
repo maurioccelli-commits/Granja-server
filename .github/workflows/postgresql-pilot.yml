@@ -7,6 +7,8 @@ on:
     branches: [work/postgresql-scalability]
     paths:
       - "scripts/postgres-smoke-test.js"
+      - "scripts/postgres-data-fingerprint-test.mjs"
+      - "src/db/data-fingerprint.js"
       - "scripts/postgres-job-store-test.js"
       - "scripts/postgres-worker-runner-test.js"
       - "scripts/postgres-notification-outbox-test.js"
@@ -83,6 +85,8 @@ on:
       - "scripts/events-maintenance-test.mjs"
       - "scripts/events-database-maintenance-test.mjs"
       - "scripts/postgres-smoke-test.js"
+      - "scripts/postgres-data-fingerprint-test.mjs"
+      - "src/db/data-fingerprint.js"
       - "scripts/postgres-job-store-test.js"
       - "scripts/postgres-worker-runner-test.js"
       - "scripts/postgres-notification-outbox-test.js"
@@ -170,6 +174,8 @@ jobs:
         run: node scripts/player-random-postgres-transaction-test.mjs
       - name: Run isolated PostgreSQL safety checks
         run: node scripts/postgres-smoke-test.js
+      - name: Verify exact SQLite to PostgreSQL data fingerprints
+        run: node scripts/postgres-data-fingerprint-test.mjs
       - name: Run durable background-job checks
         run: node scripts/postgres-job-store-test.js
       - name: Run isolated worker execution checks
