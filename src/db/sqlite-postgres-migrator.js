@@ -1,5 +1,7 @@
 import { createFingerprintAccumulator } from "./data-fingerprint.js";
 import { postgresNoCaseIndexes, translateSqliteCreateTable, translateSqliteIndex } from "./sqlite-postgres-ddl.js";
+import { auditMgrReserves } from "../../mgr-reserve-accounting.js";
+import { auditPostgresEconomicState } from "./postgres-economic-audit.js";
 
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/i;
 const DEFAULT_BATCH_SIZE = 250;
@@ -227,6 +229,8 @@ export async function migrateSqliteDatabase({
   const tables = orderedTablesFor(sqliteDb);
   if (!tables.length) throw new Error("La base SQLite de origen no contiene tablas de aplicación.");
   const tableColumns = new Map(tables.map((table) => [table.name, columnsFor(sqliteDb, table.name)]));
+  const sourceReserveAudit = auditMgrReserves(sqliteDb);
+  if (!sourceReserveAudit.ok) throw new Error("Las reservas MGR del origen no concilian: " + sourceReserveAudit.problems.join("; "));
   const summaries = [];
   let totalRows = 0;
 
@@ -260,8 +264,9 @@ export async function migrateSqliteDatabase({
     }
 
     await pgClient.query("SET CONSTRAINTS ALL IMMEDIATE");
+    const economicAudit = await auditPostgresEconomicState(pgClient, schema);
     await pgClient.query("COMMIT");
-    return { schema, tables: summaries, totalTables: summaries.length, totalRows };
+    return { schema, tables: summaries, totalTables: summaries.length, totalRows, economicAudit };
   } catch (error) {
     await pgClient.query("ROLLBACK").catch(() => {});
     throw error;
