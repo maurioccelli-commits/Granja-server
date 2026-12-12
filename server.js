@@ -17,6 +17,7 @@ import { issueTonProofChallenge, verifyAndConsumeTonWalletProof } from "./mgr-wa
 import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEligibleSeedProvenance, assertSeedProvenance } from "./seed-provenance.js";
 import { parseMgrUnits, formatMgrUnits } from "./mgr-amounts.js";
 import { getMGRExchangePool, simulateMGRExchangeQuote, buildMGRExchangeTransaction } from "./mgr-exchange.js";
+import { issueMGRExchangeTrialChallenge, verifyMGRExchangeTrialWallet, hasMGRExchangeTrialAuthorization, consumeMGRExchangeTrialAllowance, validateMGRExchangeTrialTransaction } from "./mgr-exchange-trial.js";
 import { executeProductionMgrNanoMigration } from "./mgr-live-migration.js";
 import { requireMgrNanoSchema, getPlayerMgrNano, adjustPlayerMgrNano, getAllocatedMgrNano, adjustAllocatedMgrNano, addDailyConvertedMgrNano, appendMgrLedgerNano, insertMgrWithdrawalNano, getWithdrawalMgrNano, calculateMgrConversionNano } from "./mgr-accounting.js";
 import { createRailwayUsage } from "./railway-usage.js";
@@ -3193,17 +3194,52 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (r.startsWith("exchange/mgr/") && String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase() !== "application/json") {
           return json(res, 415, { error: "El Exchange requiere Content-Type application/json" });
         }
+        const exchangeTrialEnabled = process.env.MGR_EXCHANGE_TRIAL_ENABLED === "1" &&
+          typeof process.env.MGR_EXCHANGE_TRIAL_WALLET === "string" && process.env.MGR_EXCHANGE_TRIAL_WALLET.trim().length > 0;
+        const exchangeExpectedDomain = () => {
+          try {
+            if (CFG.publicUrl) return new URL(CFG.publicUrl).hostname.toLowerCase();
+            const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim().toLowerCase();
+            if (!/^[a-z0-9.-]+(?::\\d{1,5})?$/.test(host)) return "";
+            return host.replace(/:\\d+$/, "");
+          } catch { return ""; }
+        };
+        if (r === "exchange/mgr/proof-payload") {
+          if (!exchangeTrialEnabled) return json(res, 423, { error: "La prueba controlada del Exchange no está habilitada." });
+          try {
+            const challenge = issueMGRExchangeTrialChallenge(db, Number(id));
+            return json(res, 200, { ok: true, payload: challenge.payload, expires: challenge.expires });
+          } catch (error) {
+            return json(res, 400, { error: String(error?.message || "No se pudo generar el desafío TON Proof").slice(0, 180) });
+          }
+        }
+        if (r === "exchange/mgr/verify-wallet") {
+          if (!exchangeTrialEnabled) return json(res, 423, { error: "La prueba controlada del Exchange no está habilitada." });
+          const result = await verifyMGRExchangeTrialWallet({
+            db, playerId: Number(id), address: body?.address, chain: body?.network ?? body?.chain,
+            publicKey: body?.public_key ?? body?.publicKey, proof: body?.proof,
+            stateInit: body?.walletStateInit ?? body?.stateInit ?? body?.proof?.state_init,
+            expectedDomain: exchangeExpectedDomain(), expectedWallet: process.env.MGR_EXCHANGE_TRIAL_WALLET,
+          });
+          if (!result.ok) return json(res, 403, { ok: false, error: "No se pudo autorizar esta wallet para la prueba.", reason: result.status });
+          return json(res, 200, { ok: true, authorized: true, address: result.address, network: result.network });
+        }
         if (r === "exchange/mgr/pool") {
           const limit = allowMgrExchangeRequest(id);
           if (!limit.allowed) { res.setHeader("retry-after", String(limit.retryAfter)); return json(res, 429, { error: "Demasiadas consultas al Exchange. Esperá un momento.", retryAfter: limit.retryAfter }); }
           try {
             const pool = await getMGRExchangePool();
-            return json(res, 200, { ...pool, transactionsEnabled: process.env.MGR_EXCHANGE_SWAPS_ENABLED === "1" });
+            return json(res, 200, {
+              ...pool,
+              transactionsEnabled: process.env.MGR_EXCHANGE_SWAPS_ENABLED === "1",
+              trialEnabled: exchangeTrialEnabled,
+              trialAuthorized: exchangeTrialEnabled && hasMGRExchangeTrialAuthorization(db, Number(id), process.env.MGR_EXCHANGE_TRIAL_WALLET),
+            });
           } catch (error) {
             console.warn("[MGR Exchange pool read-only]", error?.message || error);
             return json(res, 502, {
-              ok: false, readOnly: true, transactionsEnabled: false,
-              error: String(error?.message || "No se pudo consultar el pool MGR/GRAM en STON.fi").slice(0, 200),
+              ok: false, readOnly: true, transactionsEnabled: false, trialEnabled: exchangeTrialEnabled,
+              error: String(error?.message || "No se pudo consultar el pool MGR/TON en STON.fi").slice(0, 200),
             });
           }
         }
@@ -3221,15 +3257,30 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           }
         }
         if (r === "exchange/mgr/transaction") {
-          if (process.env.MGR_EXCHANGE_SWAPS_ENABLED !== "1") return json(res, 423, { error: "Los swaps reales están deshabilitados durante la validación del Exchange." });
+          const globalSwapsEnabled = process.env.MGR_EXCHANGE_SWAPS_ENABLED === "1";
+          if (!globalSwapsEnabled && !exchangeTrialEnabled) return json(res, 423, { error: "Los swaps reales están deshabilitados durante la validación del Exchange." });
           const limit = allowMgrExchangeRequest(id);
           if (!limit.allowed) { res.setHeader("retry-after", String(limit.retryAfter)); return json(res, 429, { error: "Demasiadas solicitudes. Esperá un momento.", retryAfter: limit.retryAfter }); }
           try {
+            if (!globalSwapsEnabled) {
+              if (body?.direction !== "buy") return json(res, 403, { error: "La prueba permite únicamente comprar MGR con TON; las ventas están bloqueadas." });
+              if (!hasMGRExchangeTrialAuthorization(db, Number(id), body?.walletAddress)) {
+                return json(res, 403, { error: "Conectá y verificá con TON Proof la wallet autorizada para esta prueba." });
+              }
+            }
             const tx = await buildMGRExchangeTransaction({
               direction: body?.direction,
               amount: body?.amount,
               walletAddress: body?.walletAddress,
             });
+            if (!globalSwapsEnabled) {
+              const pool = await getMGRExchangePool();
+              validateMGRExchangeTrialTransaction(tx, pool.routerAddress);
+              if (!consumeMGRExchangeTrialAllowance(db, Number(id), body?.walletAddress)) {
+                return json(res, 409, { error: "La única compra de prueba ya fue utilizada o está en curso." });
+              }
+              tx.trial = { oneShot: true, maxTotalNanoton: "10000000", consumedAt: Date.now() };
+            }
             return json(res, 200, tx);
           } catch (error) {
             return json(res, 422, {
