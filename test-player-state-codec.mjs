@@ -6,14 +6,14 @@ const N = 3;
 const emptyAnimals = () => [{ n: 0 }, { n: 0 }];
 const zeros = () => Array(N).fill(0);
 const codec = createPlayerStateCodec({
-  cropCount: N, emptyAnimals, zeros, decorIds: ["tree", "pond"], normalizeSeedProvenance,
+  cropCount: N, emptyAnimals, zeros, decorIds: ["girasoles", "rosas"], normalizeSeedProvenance,
 });
 const row = {
   id: 42, name: "legacy", harv: 12, seed: 0, stake: 0, stake_t: 100,
   plots: "[null,null]", created: 50, stake_earned: 0,
   seeds: "[10,0,2]", stakes: "[4,0,0]", earned: "[1,0,0]",
   collect_t: 900, animals: null, collects: null,
-  extra: JSON.stringify({ mgrLocked: [3,0,0], mgrStakeLocked: [1,0,0], dc: ["tree","obsolete"], dp: [{id:"pond"},{id:"obsolete"}] }),
+  extra: JSON.stringify({ mgrLocked: [3,0,0], mgrStakeLocked: [1,0,0], dc: ["girasoles","obsolete"], dp: [{id:"rosas"},{id:"obsolete"}] }),
   banned: 0, nt_at: 0, last_seen: 0, mgr_balance: 0,
 };
 const player = codec.decode(row);
@@ -28,8 +28,8 @@ assert.deepEqual(player.extra.stakeProv, [
 assert.deepEqual(player.extra.earnedProv, [
   {eligible:0,excluded:1}, {eligible:0,excluded:0}, {eligible:0,excluded:0},
 ], "untracked historical earnings remain excluded");
-assert.deepEqual(player.extra.dc, ["tree"]);
-assert.deepEqual(player.extra.dp, [{id:"pond"}]);
+assert.deepEqual(player.extra.dc, ["girasoles"]);
+assert.deepEqual(player.extra.dp, [{id:"rosas"}]);
 assert.equal("mgrLocked" in player.extra, false);
 const encoded = codec.encode(player, 1234);
 assert.equal(encoded.id, 42);
