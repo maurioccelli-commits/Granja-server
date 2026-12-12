@@ -142,8 +142,6 @@ jobs:
         run: node scripts/player-random-transaction-test.mjs
       - name: Verify deterministic event-scoped player random
         run: node scripts/player-event-random-test.mjs
-      - name: Verify deterministic event-scoped player random
-        run: node scripts/player-event-random-test.mjs
       - name: Verify player random rollback and concurrency in PostgreSQL
         run: node scripts/player-random-postgres-transaction-test.mjs
       - name: Run isolated PostgreSQL safety checks
