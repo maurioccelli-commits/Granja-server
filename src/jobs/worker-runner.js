@@ -35,7 +35,11 @@ export async function executeClaimedJob({
 
     await handler(job.payload, job);
 
-    const completed = await store.complete({ id: job.id, lockToken });
+    const fencingToken = job.fencing_token;
+    if (typeof fencingToken !== "string" || !/^(0|[1-9]\\d*)$/.test(fencingToken)) {
+      throw new TypeError("El trabajo no contiene un fencing token válido.");
+    }
+    const completed = await store.complete({ id: job.id, lockToken, fencingToken });
     return completed
       ? { status: "done", id: job.id }
       : { status: "lease_lost", id: job.id };
@@ -49,6 +53,7 @@ export async function executeClaimedJob({
     const retry = await store.retry({
       id: job.id,
       lockToken,
+      fencingToken: job.fencing_token,
       error: error instanceof Error ? error.message : String(error),
       delaySeconds: retryDelaySeconds,
       maxAttempts,
