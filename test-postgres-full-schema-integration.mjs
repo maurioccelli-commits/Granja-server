@@ -87,6 +87,7 @@ function sample(table,col) {
   return table+"-"+name;
  }
  if(!Number(col.notnull))return null;
+ if(name==="rating")return 3;
  if(type.includes("INT"))return 7;
  if(type.includes("REAL")||type.includes("FLOA")||type.includes("DOUB"))return 1.25;
  if(jsonArrays.has(name))return name==="extra"||name==="params"||name==="result"?"{}":"[]";
@@ -94,7 +95,6 @@ function sample(table,col) {
  if(name==="name"&&table==="players")return "Fixture Farmer";
  if(name==="status"&&table==="mgr_exchange_trial_authorizations")return "authorized";
  if(name==="status")return "active";
- if(name==="rating")return 3;
  if(name==="network")return "testnet";
  if(name==="signature_status")return "not_confirmed";
  return "fixture-"+table+"-"+name;
