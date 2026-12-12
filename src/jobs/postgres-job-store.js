@@ -24,26 +24,39 @@ export function createPostgresJobStore(database) {
     throw new TypeError("Se requiere el adaptador PostgreSQL.");
   }
 
+  async function enqueueUsing(queryable, { topic, dedupeKey, payload, availableAt = new Date() }) {
+    requiredText(topic, "topic", 80);
+    if (!TOPIC_PATTERN.test(topic)) throw new TypeError("topic tiene un formato inválido.");
+    requiredText(dedupeKey, "dedupeKey", 240);
+    if (payload === undefined) throw new TypeError("payload es obligatorio.");
+    const result = await queryable.query(
+      `INSERT INTO background_jobs (topic, dedupe_key, payload, available_at)
+       VALUES ($1, $2, $3::jsonb, $4)
+       ON CONFLICT (topic, dedupe_key) DO NOTHING
+       RETURNING id, topic, dedupe_key, status, attempts, available_at`,
+      [topic, dedupeKey, JSON.stringify(payload), availableAt],
+    );
+    if (result.rows[0]) return { created: true, job: result.rows[0] };
+    const existing = await queryable.query(
+      `SELECT id, topic, dedupe_key, status, attempts, available_at
+       FROM background_jobs WHERE topic = $1 AND dedupe_key = $2`,
+      [topic, dedupeKey],
+    );
+    return { created: false, job: existing.rows[0] };
+  }
+
   return Object.freeze({
-    async enqueue({ topic, dedupeKey, payload, availableAt = new Date() }) {
-      requiredText(topic, "topic", 80);
-      if (!TOPIC_PATTERN.test(topic)) throw new TypeError("topic tiene un formato inválido.");
-      requiredText(dedupeKey, "dedupeKey", 240);
-      if (payload === undefined) throw new TypeError("payload es obligatorio.");
-      const result = await database.query(
-        `INSERT INTO background_jobs (topic, dedupe_key, payload, available_at)
-         VALUES ($1, $2, $3::jsonb, $4)
-         ON CONFLICT (topic, dedupe_key) DO NOTHING
-         RETURNING id, topic, dedupe_key, status, attempts, available_at`,
-        [topic, dedupeKey, JSON.stringify(payload), availableAt],
-      );
-      if (result.rows[0]) return { created: true, job: result.rows[0] };
-      const existing = await database.query(
-        `SELECT id, topic, dedupe_key, status, attempts, available_at
-         FROM background_jobs WHERE topic = $1 AND dedupe_key = $2`,
-        [topic, dedupeKey],
-      );
-      return { created: false, job: existing.rows[0] };
+    async enqueue(input) {
+      return enqueueUsing(database, input);
+    },
+
+    // Use this with the exact PostgreSQL client that writes the business change.
+    // The caller owns BEGIN/COMMIT/ROLLBACK; this method never opens another connection.
+    async enqueueInTransaction(client, input) {
+      if (!client || typeof client.query !== "function") {
+        throw new TypeError("Se requiere el cliente de la transacción PostgreSQL.");
+      }
+      return enqueueUsing(client, input);
     },
 
     async claim({ limit = 10, lockToken, staleAfterSeconds = 300, maxAttempts = 8 } = {}) {
