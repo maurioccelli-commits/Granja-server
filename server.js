@@ -31,6 +31,7 @@ import { ensureMgrTonFeeSchema, createMgrTonFeeRequest, confirmMgrTonFeeDeposit,
 import { verifyMgrTonFeeDepositOnTestnet } from "./mgr-ton-fee-deposit-verifier.js";
 import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEligibleSeedProvenance, assertSeedProvenance } from "./seed-provenance.js";
 import { projectPlots } from "./src/game/plot-projection.js";
+import { projectPeriods } from "./src/game/period-projection.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const railwayUsage = createRailwayUsage();
@@ -690,8 +691,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     if (!pm[pk] || pm[pk].k !== key) pm[pk] = { k: key, c: {}, cl: [] };
     return pm[pk];
   };
-  const periodView = (p) => Object.fromEntries(Object.keys(PERIODIC).map((pk) => { const o = periodo(p, pk);
-    return [pk, { name: PERIODIC[pk].name, endsIn: periodEnd(pk, now()) - now(), list: Object.entries(PERIODIC[pk].defs).map(([k, tiers]) => ({ k, text: PERIODIC_TEXT[k], prog: o.c[k] || 0, tiers: tiers.map((x, i) => ({ g: x.g, r: x.r, claimed: o.cl.includes(k + i) })) })) }]; }));
+  const periodView = (p) => projectPeriods(p.extra, PERIODIC, PERIODIC_TEXT, periodKey, periodEnd, now());
   const weekAdd = (p, pts) => {
     if (pts > 0) db.prepare("INSERT INTO monthly(month,player_id,score) VALUES(?,?,?) ON CONFLICT(month,player_id) DO UPDATE SET score=score+excluded.score").run(monthOf(nowReal()), p.id, pts);
     if (pts > 0) db.prepare("INSERT INTO weekly(week,player_id,score) VALUES(?,?,?) ON CONFLICT(week,player_id) DO UPDATE SET score=score+excluded.score").run(weekOf(nowReal()), p.id, pts); // siempre la semana real: el trabajo del granjero no cambia semanas ya cerradas
