@@ -2854,7 +2854,7 @@ function render() {
 // El tiempo entre videos corre desde que el video terminó y se dio la recompensa (lo cuenta el servidor); acá solo se muestra
 const adCool = () => { const a = S.ads; if (!a || !a.cooldown) return 0; return Math.max(0, Math.ceil(a.cooldown - (Date.now() + offset - S.now) / 1000)); };
 function tickAds() {
-  ["adbtn", "adbtnW", "shVidS", "shVidW"].forEach((id) => {
+  ["adbtn", "adbtnW", "adbtnR", "shVidS", "shVidW"].forEach((id) => {
     const b = $(id); if (!b || b.style.display === "none") return;
     const c = adCool(), sm = b.querySelector("small");
     if (sm) { if (sm.dataset.o === undefined || (c <= 0 && !sm.dataset.cd)) sm.dataset.o = sm.textContent; if (c > 0) { sm.dataset.cd = 1; sm.textContent = `⏳ ${c} s`; } else if (sm.dataset.cd) { delete sm.dataset.cd; sm.textContent = sm.dataset.o; } }
