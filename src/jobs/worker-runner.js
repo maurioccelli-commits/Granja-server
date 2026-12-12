@@ -24,7 +24,7 @@ export async function executeClaimedJob({
   if (!handlers || typeof handlers !== "object" || Array.isArray(handlers)) {
     throw new TypeError("Se requiere un mapa de manejadores.");
   }
-  if (typeof job.fencing_token !== "string" || !/^(0|[1-9]\\d*)$/.test(job.fencing_token)) {
+  if (typeof job.fencing_token !== "string" || !/^(0|[1-9]\d*)$/.test(job.fencing_token)) {
     throw new TypeError("El trabajo no contiene un fencing token válido.");
   }
   if (!Number.isInteger(heartbeatIntervalMs) || heartbeatIntervalMs < 1 || heartbeatIntervalMs > 3_600_000) {
