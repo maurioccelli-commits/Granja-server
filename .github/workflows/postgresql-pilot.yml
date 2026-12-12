@@ -27,6 +27,7 @@ on:
       - "scripts/orders-projection-test.mjs"
       - "scripts/orders-admin-summary-test.mjs"
       - "scripts/weekly-orders-integration-test.mjs"
+      - "scripts/weekly-orders-runtime-test.mjs"
       - "src/game/weekly-orders.js"
       - "src/game/orders-admin-summary.js"
       - "scripts/events-projection-test.mjs"
@@ -74,6 +75,7 @@ on:
       - "scripts/orders-projection-test.mjs"
       - "scripts/orders-admin-summary-test.mjs"
       - "scripts/weekly-orders-integration-test.mjs"
+      - "scripts/weekly-orders-runtime-test.mjs"
       - "src/game/weekly-orders.js"
       - "src/game/orders-admin-summary.js"
       - "scripts/events-projection-test.mjs"
@@ -144,6 +146,8 @@ jobs:
         run: node scripts/orders-admin-summary-test.mjs
       - name: Verify integrated deterministic weekly orders
         run: node scripts/weekly-orders-integration-test.mjs
+      - name: Verify deterministic weekly orders in game runtime
+        run: node scripts/weekly-orders-runtime-test.mjs
       - name: Verify read-only public event projection
         run: node scripts/events-projection-test.mjs
       - name: Verify active event effects without writes
