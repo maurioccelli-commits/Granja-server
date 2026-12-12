@@ -11,6 +11,7 @@ on:
   push:
     branches:
       - feature/mgr-exchange-readonly
+      - feature/mgr-exchange-testnet
 
 jobs:
   exchange:
