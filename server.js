@@ -3198,10 +3198,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           typeof process.env.MGR_EXCHANGE_TRIAL_WALLET === "string" && process.env.MGR_EXCHANGE_TRIAL_WALLET.trim().length > 0;
         const exchangeExpectedDomain = () => {
           try {
-            if (CFG.publicUrl) return new URL(CFG.publicUrl).hostname.toLowerCase();
-            const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim().toLowerCase();
-            if (!/^[a-z0-9.-]+(?::\d{1,5})?$/.test(host)) return "";
-            return host.replace(/:\d+$/, "");
+            return new URL(CFG.publicUrl || "https://granja-server-production.up.railway.app").hostname.toLowerCase();
           } catch { return ""; }
         };
         if (r === "exchange/mgr/proof-payload") {
