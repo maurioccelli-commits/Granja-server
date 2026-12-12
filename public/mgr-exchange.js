@@ -217,8 +217,10 @@
             }
           } else {
             try {
-              const current = await window.api("exchange/mgr/pool", {});
-              trialAuthorized = !!current?.trialAuthorized;
+              const current = await window.api("exchange/mgr/trial-status", {
+                walletAddress: wallet.account.address,
+              });
+              trialAuthorized = !!current?.authorized;
               if (!trialAuthorized) $("exWalletStatus").textContent = "Esta conexión no incluye TON Proof. Desconectá y volvé a conectar para verificar la wallet.";
             } catch {}
           }
