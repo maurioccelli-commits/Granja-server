@@ -16,6 +16,7 @@ import { verifyWithdrawalBeforeMarkPaid, finalizeVerifiedWithdrawal } from "./mg
 import { issueTonProofChallenge, verifyAndConsumeTonWalletProof } from "./mgr-wallet-proof.js";
 import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEligibleSeedProvenance, assertSeedProvenance } from "./seed-provenance.js";
 import { parseMgrUnits, formatMgrUnits } from "./mgr-amounts.js";
+import { getMGRExchangePool } from "./mgr-exchange.js";
 import { executeProductionMgrNanoMigration } from "./mgr-live-migration.js";
 import { requireMgrNanoSchema, getPlayerMgrNano, adjustPlayerMgrNano, getAllocatedMgrNano, adjustAllocatedMgrNano, addDailyConvertedMgrNano, appendMgrLedgerNano, insertMgrWithdrawalNano, getWithdrawalMgrNano, calculateMgrConversionNano } from "./mgr-accounting.js";
 import { createRailwayUsage } from "./railway-usage.js";
@@ -3207,6 +3208,18 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (r === "mercado/comprar") return json(res,200,game.mercadoComprar(id,name,body));
         if (r === "mercado/cancelar") return json(res,200,game.mercadoCancelar(id,name,body));
         if (r === "mercado/calificar") return json(res,200,game.mercadoCalificar(id,body));
+        if (r === "exchange/mgr/pool" && req.method === "GET") {
+          try {
+            const pool = await getMGRExchangePool();
+            return json(res, 200, pool);
+          } catch (error) {
+            console.warn("[MGR Exchange pool read-only]", error?.message || error);
+            return json(res, 502, {
+              ok: false, readOnly: true, transactionsEnabled: false,
+              error: String(error?.message || "No se pudo consultar el pool MGR/GRAM en STON.fi").slice(0, 200),
+            });
+          }
+        }
         if (r === "ton/status") { game.estado(id, name); return json(res, 200, mgrSummary(db, id)); }
         if (r.startsWith("ton/") && r !== "ton/status" && (!MGR.activo || !CFG.mgrTransactionsEnabled)) {
           throw badReq("MGR está configurado en Mainnet, pero las operaciones permanecen bloqueadas durante las pruebas.");
