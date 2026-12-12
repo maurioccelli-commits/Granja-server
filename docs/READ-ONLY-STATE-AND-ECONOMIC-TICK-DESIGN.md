@@ -286,3 +286,20 @@ Funciones revisadas que construyen datos de vista, como `dailyView`, `calView`, 
 6. Solo entonces separar el endpoint HTTP `estado` de `game.estado()`. Las acciones económicas siguen liquidando progreso dentro de sus transacciones.
 
 No se deben generar pedidos aleatorios nuevos dentro de una proyección de pantalla: dos refrescos podrían mostrar resultados distintos y el jugador podría perder consistencia. Tampoco se deben inicializar períodos persistidos desde una lectura. La vista puede representar un período vacío sin escribirlo.
+
+
+## Qué significa realmente "calcular al volver" en cada sistema
+
+La auditoría de `accrue()` y `granjeroTrabaja()` muestra que no todos los sistemas pueden liquidarse con una resta simple de tiempo:
+
+- **Staking:** la recompensa depende del capital, la tasa y el intervalo desde `stake_t`. La proyección pura ya existe, pero debe liquidarse exactamente una vez y conservar procedencia eligible/excluded.
+- **Parcelas:** el tiempo restante depende de los tramos en los que hubo agua, enfermedad y sequía. La proyección pura ya existe y conserva el objeto original; falta integrarla en una vista equivalente.
+- **Animales:** la producción depende de comida y agua simultáneas, el máximo de alimento acumulable, enfermedad, curación, muerte y períodos de producción doble. Cada animal puede tener un umbral aleatorio de enfermedad (`sk`) que debe conservarse. No se debe volver a sortear ese umbral al refrescar o al reintentar una liquidación.
+- **Granjero automático:** `granjeroTrabaja()` reconstruye intervalos históricos, limita el trabajo al vencimiento del plan y puede ejecutar hasta 20.000 pasos. Cada paso puede consumir semillas, agua, remedios o cosecha, producir recursos, curar animales, sumar experiencia y afectar rankings/misiones. No se puede reemplazar por "horas offline × producción media".
+- **Cambio de día/período:** rachas, misiones, pedidos y premios dependen del calendario del juego. Una vuelta tras varios días debe aplicar cada transición requerida sin conceder dos veces premios ni saltarse límites.
+
+### Conclusión de esta auditoría
+
+El modelo bajo demanda es viable y ya coincide con la forma general en que el servidor procesa a jugadores ausentes: el trabajo se recupera cuando llega una solicitud. La optimización no consiste en inventar una simulación offline nueva, sino en conservar esa liquidación correcta y dejar de repetirla en refrescos que solo necesitan mostrar información.
+
+El orden recomendado sigue siendo: lectura pura de pantalla; luego liquidación idempotente por jugador; después mantenimiento global. El granjero automático y los animales permanecen como dominios de mayor riesgo y no se simplifican hasta tener pruebas de equivalencia con reloj y azar controlados.
