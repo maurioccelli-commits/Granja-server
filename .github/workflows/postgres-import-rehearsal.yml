@@ -4,7 +4,7 @@ on:
   pull_request:
     paths:
       - "scripts/sqlite-to-postgres-rehearsal.mjs"
-      - "test-postgres-import-*.mjs"
+      - "test-postgres-*.mjs"
       - "package.json"
       - ".github/workflows/postgres-import-rehearsal.yml"
 
