@@ -15,7 +15,15 @@ on:
       - "src/db/postgres-idempotency-store.js"
       - "src/db/migrations/002-operation-idempotency.sql"
       - "src/db/migrations/001-background-jobs.sql"
+      - "scripts/sqlite-schema-inventory.mjs"
+      - "server.js"
+      - "mgr-reserve-accounting.js"
+      - "mgr-ton-fees.js"
       - ".github/workflows/postgresql-pilot.yml"
+      - "scripts/sqlite-schema-inventory.mjs"
+      - "server.js"
+      - "mgr-reserve-accounting.js"
+      - "mgr-ton-fees.js"
   pull_request:
     branches: [test/railway-consumo-testnet]
     paths:
@@ -60,6 +68,8 @@ jobs:
           node-version: "22"
       - name: Install PostgreSQL test driver (CI only)
         run: npm install --no-save --package-lock=false pg
+      - name: Export exact legacy SQLite schema from an in-memory database
+        run: node scripts/sqlite-schema-inventory.mjs
       - name: Run isolated PostgreSQL safety checks
         run: node scripts/postgres-smoke-test.js
       - name: Run durable background-job checks
