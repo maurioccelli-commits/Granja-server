@@ -22,7 +22,7 @@ try {
     sqliteIndexCount += db.prepare('PRAGMA index_list("' + table.name + '")').all().length;
     const primary = tableInfo.filter((column) => column.pk > 0);
     if (primary.length === 1 && String(primary[0].type).toUpperCase() === "INTEGER" &&
-        new RegExp("\\\\b" + primary[0].name + "\\\\s+INTEGER\\\\s+PRIMARY\\\\s+KEY\\\\b", "i").test(table.sql)) {
+        new RegExp("\\b" + primary[0].name + "\\s+INTEGER\\s+PRIMARY\\s+KEY\\b", "i").test(table.sql)) {
       rowidPrimaryKeyTables++;
     }
   }
