@@ -291,3 +291,32 @@ El importador no es todavía una migración del juego. El runtime `main` sigue u
 - Deben probarse idempotencia, aislamiento de concurrencia, jobs/timers y operaciones multiinstancia antes de aumentar réplicas.
 
 **Estado y decisión:** el importador y el esquema completo superaron ensayos con datos sintéticos en PostgreSQL 18.7. Aún no se ha ejecutado el importador con las 3.958 filas reales del snapshot en PostgreSQL, no se ha obtenido un snapshot vivo actual del volumen de producción, no se ha portado el runtime, y no se han activado backups/PITR en el PostgreSQL Railway. Por tanto, esto es un avance técnico sustancial, pero **NO es todavía un OK para cambiar la base de datos**. No modificar producción ni fusionar el PR hasta superar los siguientes gates: importación de snapshot real en destino aislado; reconciliación de cada fila y secuencia; pruebas completas del runtime portado; ensayo de rollback/repetición; backup verificable y procedimiento de cutover/rollback con ventana y criterios de abortar.
+
+
+### Auditoría de concurrencia: reemplazo de BEGIN IMMEDIATE
+
+Se revisaron los 26 bloques `BEGIN IMMEDIATE` del runtime main. SQLite serializa escritores a nivel de base; PostgreSQL permitirá concurrencia real, por lo que cambiar solo la sintaxis de BEGIN dejaría carreras. La migración de runtime debe implementar, como mínimo:
+
+| Área | Riesgo actual al pasar a PostgreSQL | Control requerido |
+|---|---|---|
+| Acción de granja (`act`) | Dos acciones simultáneas del mismo jugador pueden leer el mismo saldo/parcelas y sobrescribirse | Transacción por acción + `SELECT players ... FOR UPDATE` del jugador antes de calcular/acreditar |
+| Stars/pagos (`payments.charge_id`) | El patrón SELECT y luego INSERT puede acreditar dos veces bajo concurrencia | INSERT idempotente con UNIQUE + `ON CONFLICT DO NOTHING RETURNING`; acreditar solo si se insertó |
+| Mercado publicar/comprar/cancelar | Dos compradores pueden reservar el mismo stock; cancelación y expiración pueden competir | Bloquear listing con `FOR UPDATE`, validar y actualizar stock dentro de la misma transacción; bloquear players por ID en orden determinista |
+| Mercado requestId | Reintentos simultáneos pueden ejecutar dos veces antes de guardar el resultado | Reclamar requestId con INSERT único antes del efecto y guardar respuesta en la misma transacción |
+| Cooperativas / ayuda | Acciones simultáneas sobre dos jugadores pueden pisar estado o provocar deadlocks | Bloquear ambos players ordenados por ID; bloquear la membresía/cooperativa pertinente |
+| Avisos y expiración | Dos instancias podrían procesar el mismo jugador/listing | `FOR UPDATE SKIP LOCKED`, leases o claim atómico con estado/worker |
+| Rate limits | Dos requests pueden leer el mismo contador y superar el límite | UPSERT atómico por (player_id,bucket) y update condicionado |
+| Retiros MGR | Dos solicitudes pueden descontar simultáneamente un mismo saldo; rechazo y pago pueden competir | Bloqueo del player/withdrawal, transición condicional de estado y ledger en la misma transacción |
+
+Los side effects externos (Telegram, TON, AdsGram/Monetag) deben ejecutarse fuera de una transacción que pueda reintentarse. Para procesos que necesitan una llamada externa y luego confirmar el resultado, usar estados intermedios idempotentes/outbox, no mantener locks de DB durante la red.
+
+#### Diferencias de SQL localizadas que requieren portado
+
+- `pagoUnico`, `acreditarPago`, y demás rutas de pago usan SELECT previo + INSERT; el índice UNIQUE por sí solo no evita la doble acreditación sin un insert atómico.
+- `lastInsertRowid` aparece seis veces; reemplazar por `RETURNING id` y mantener BIGINT como string/BigInt hasta la frontera segura.
+- La consulta de códigos usa `ORDER BY created DESC, rowid DESC`; conservar el rowid histórico en una columna explícita o aceptar y documentar un nuevo desempate.
+- `alerts.player_id IS ?` usa semántica de igualdad compatible con NULL; en PostgreSQL se debe usar `IS NOT DISTINCT FROM`.
+- Las dos operaciones `INSERT OR REPLACE` deben convertirse a UPSERT con actualización explícita de columnas; no equivalen a un REPLACE genérico.
+- La consulta de cooperativas por nombre debe aplicar `lower(name COLLATE "C") = lower($1 COLLATE "C")` para mantener el mismo comportamiento que el índice único.
+
+Esta lista cubre los 26 bloques transaccionales encontrados por búsqueda estática y las construcciones SQLite específicas enumeradas en la sección anterior. No sustituye pruebas de carrera bajo carga ni una revisión del call graph async/await.
