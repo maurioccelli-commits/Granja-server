@@ -99,7 +99,14 @@
     if (!response.ok) throw new Error(data.error || "STON.fi no pudo cotizar este intercambio.");
     return data;
   }
+  function updateSwapButton() {
+    const enabled = !!(pool && lastQuote && connectedWallet?.account?.address && String(connectedWallet.account.chain) === "-239" && !sendingSwap);
+    $("exSwap").disabled = !enabled;
+    $("exSwap").textContent = sendingSwap ? "Preparando intercambio…" : enabled ? (direction === "buy" ? "Comprar MGR en STON.fi" : "Vender MGR en STON.fi") : "🔒 Conectá tu wallet y cotizá";
+  }
   function renderQuote() {
+    lastQuote = null;
+    updateSwapButton();
     const amount = String($("exAmount").value || "").trim();
     const seq = ++quoteSeq;
     clearTimeout(quoteTimer);
@@ -119,10 +126,12 @@
         $("exImpact").textContent = fmt(quote.priceImpactPercent, 3) + " %";
         $("exMinimum").textContent = fmt(quote.minOutputAmount, buy ? 6 : 9) + (buy ? " MGR" : " GRAM");
         $("exGas").textContent = quote.gasBudgetGRAM == null ? "No informado" : fmt(quote.gasBudgetGRAM, 4) + " GRAM";
-        $("exQuoteStatus").textContent = "Simulación STON.fi correcta · Router v" + quote.routerVersion + " · tolerancia 1 %.";\n        updateSwapButton();
+        $("exQuoteStatus").textContent = "Simulación STON.fi correcta · Router v" + quote.routerVersion + " · tolerancia 1 %.";
+        updateSwapButton();
       } catch (e) {
         if (seq !== quoteSeq) return;
-        lastQuote = null;\n        $("exQuoteStatus").textContent = "No se pudo cotizar: " + e.message;\n        updateSwapButton();
+        lastQuote = null;
+        $("exQuoteStatus").textContent = "No se pudo cotizar: " + e.message;\n        updateSwapButton();
       }
     }, 350);
   }
