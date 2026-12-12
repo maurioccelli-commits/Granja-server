@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import pg from "pg";
+import { readFile } from "node:fs/promises";
 import { createPostgresDatabase } from "../src/db/postgres.js";
 import { createPostgresIdempotencyStore } from "../src/db/postgres-idempotency-store.js";
 
@@ -10,22 +11,11 @@ const database = createPostgresDatabase({ connectionString, max: 8, applicationN
 const pool = new pg.Pool({ connectionString, max: 2 });
 
 try {
+  const migration = await readFile(new URL("../src/db/migrations/002-operation-idempotency.sql", import.meta.url), "utf8");
+  await pool.query(migration);
   await pool.query(`
-    CREATE TABLE operation_idempotency (
-      id BIGSERIAL PRIMARY KEY,
-      scope TEXT NOT NULL,
-      idempotency_key TEXT NOT NULL,
-      request_fingerprint TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'started' CHECK (status IN ('started','completed')),
-      response JSONB,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      completed_at TIMESTAMPTZ,
-      CONSTRAINT operation_idempotency_scope_key UNIQUE (scope,idempotency_key),
-      CONSTRAINT operation_idempotency_completion_check
-        CHECK ((status='started' AND response IS NULL AND completed_at IS NULL)
-            OR (status='completed' AND response IS NOT NULL AND completed_at IS NOT NULL))
-    );
     CREATE TABLE economic_test_accounts (player_id TEXT PRIMARY KEY, seed_balance BIGINT NOT NULL, mgr_balance BIGINT NOT NULL);
+    CREATE TABLE economic_test_ledger (entry_key TEXT PRIMARY KEY, player_id TEXT NOT NULL, amount BIGINT NOT NULL);
     INSERT INTO economic_test_accounts VALUES ('player-1', 1000000000, 0);
   `);
 
