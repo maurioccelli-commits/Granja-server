@@ -18,6 +18,12 @@ try {
     table.name,
     db.prepare('PRAGMA foreign_key_list("' + table.name + '")').all().map((fk) => fk.table),
   ]));
+  const knownTables = new Set(pendingTables.keys());
+  for (const [name, dependencies] of pendingTables) {
+    for (const dependency of dependencies) {
+      if (!knownTables.has(dependency)) throw new Error("La tabla " + name + " referencia una tabla ausente: " + dependency);
+    }
+  }
   const orderedTables = [];
   while (pendingTables.size) {
     let progressed = false;
