@@ -146,8 +146,65 @@ try {
     assert.equal(errors.length, 0, `Fallaron solicitudes de ${scenario.name}: ${JSON.stringify(errors.slice(0, 3))}`);
   }
 
+  // Aumentar la presión del generador: 1.000 y 2.000 solicitudes en vuelo.
+  // No equivale a conexiones persistentes de jugadores, pero permite observar el límite del servidor.
+  const concurrencyStress = [];
+  for (const concurrency of [1000, 2000]) {
+    const count = 5000;
+    const latencies = [];
+    const errors = [];
+    const eventLoop = monitorEventLoopDelay({ resolution: 10 });
+    eventLoop.enable();
+    const started = performance.now();
+    let cursor = 0;
+    async function worker() {
+      while (true) {
+        const index = cursor++;
+        if (index >= count) return;
+        const userId = nextUserId++;
+        const kind = index % 10;
+        const path = kind < 7 ? "/api/estado" : kind < 9 ? "/api/mercado/estado" : "/api/tutorial/fin";
+        const requestStarted = performance.now();
+        try {
+          const response = await fetch(base + path, {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-dev-access-secret": secret,
+              "x-dev-user": String(userId),
+            },
+            body: "{}",
+          });
+          const body = await response.text();
+          latencies.push(performance.now() - requestStarted);
+          if (!response.ok) errors.push({ status: response.status, path, body: body.slice(0, 180) });
+        } catch (error) {
+          errors.push({ status: "network", path, body: String(error).slice(0, 180) });
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: concurrency }, () => worker()));
+    const elapsed = performance.now() - started;
+    const result = {
+      requests: count,
+      maxInFlightRequests: concurrency,
+      batchMs: Number(elapsed.toFixed(1)),
+      requestsPerSecond: Number((count / (elapsed / 1000)).toFixed(1)),
+      p50Ms: percentile(latencies, 0.50),
+      p95Ms: percentile(latencies, 0.95),
+      p99Ms: percentile(latencies, 0.99),
+      eventLoopP95Ms: Number((eventLoop.percentile(95) / 1e6).toFixed(1)),
+      errors: errors.length,
+      sampleErrors: errors.slice(0, 3),
+    };
+    eventLoop.disable();
+    concurrencyStress.push(result);
+    console.log(`GAME_HTTP_CONCURRENCY inFlight=${concurrency}; requests=${count}; errors=${errors.length}; p95=${result.p95Ms}ms; eventLoopP95=${result.eventLoopP95Ms}ms`);
+    assert.equal(errors.length, 0, `Fallaron solicitudes con concurrencia ${concurrency}: ${JSON.stringify(errors.slice(0, 3))}`);
+  }
+
   const players = db.prepare("SELECT COUNT(*) AS n FROM players").get().n;
-  const expectedPlayers = stages.reduce((sum, n) => sum + n, 0) + isolatedRoutes.reduce((sum, x) => sum + x.requests, 0);
+  const expectedPlayers = stages.reduce((sum, n) => sum + n, 0) + isolatedRoutes.reduce((sum, x) => sum + x.requests, 0) + concurrencyStress.reduce((sum, x) => sum + x.requests, 0);
   assert.equal(players, expectedPlayers, "No se crearon todos los jugadores sintéticos");
   const recentlySeen = db.prepare("SELECT COUNT(*) AS n FROM players WHERE last_seen>?").get(Date.now() - 60_000).n;
   assert.equal(recentlySeen, expectedPlayers, "No se actualizó last_seen en todas las rutas");
@@ -157,6 +214,7 @@ try {
     loadModel: "Hasta 500 solicitudes en vuelo; mezcla escalonada y pruebas aisladas de 5.000 solicitudes por ruta",
     stages: report,
     isolatedRoutes,
+    concurrencyStress,
     syntheticPlayersCreated: players,
     recentlySeenPlayers: recentlySeen,
   }, null, 2));
