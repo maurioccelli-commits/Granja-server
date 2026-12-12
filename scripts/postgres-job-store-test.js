@@ -40,6 +40,8 @@ try {
   const claimed = claimedA[0] || claimedB[0];
   const token = claimedA.length ? "worker-A" : "worker-B";
   assert.equal(await jobs.complete({ id: claimed.id, lockToken: "wrong-worker" }), false);
+  assert.equal(await jobs.renew({ id: claimed.id, lockToken: "wrong-worker" }), false);
+  assert.equal(await jobs.renew({ id: claimed.id, lockToken: token }), true);
   assert.equal(await jobs.complete({ id: claimed.id, lockToken: token }), true);
 
   const second = await jobs.enqueue({ topic: "telegram.notice", dedupeKey: "notice-2", payload: { player: "test2" } });
@@ -58,8 +60,16 @@ try {
   ]);
   const ids = [...batch1, ...batch2].map(x => String(x.id));
   assert.equal(new Set(ids).size, ids.length, "No se deben reclamar trabajos duplicados en paralelo");
+  const fourth = await jobs.enqueue({ topic: "telegram.notice", dedupeKey: "notice-4", payload: { player: "test4" } });
+  const claimedFourth = await jobs.claim({ limit: 1, lockToken: "worker-F", maxAttempts: 2 });
+  assert.equal(String(claimedFourth[0].id), String(fourth.job.id));
+  await pool.query("UPDATE background_jobs SET attempts = 2, locked_at = NOW() - INTERVAL '10 minutes' WHERE id = $1", [fourth.job.id]);
+  const afterCrash = await jobs.claim({ limit: 10, lockToken: "worker-G", staleAfterSeconds: 60, maxAttempts: 2 });
+  assert.equal(afterCrash.some(job => String(job.id) === String(fourth.job.id)), false);
+  const dead = await pool.query("SELECT status FROM background_jobs WHERE id = $1", [fourth.job.id]);
+  assert.equal(dead.rows[0].status, "dead", "Un trabajo interrumpido repetidamente debe pasar a revisión y no reintentarse para siempre");
   console.log("POSTGRESQL_JOB_STORE_OK");
-  console.log("Deduplificación, reclamación concurrente, bloqueo por trabajador, finalización y reintento: OK");
+  console.log("Deduplificación, concurrencia, renovación de bloqueo, reintento y límite de trabajos interrumpidos: OK");
 } finally {
   await pool.query("DROP TABLE IF EXISTS background_jobs").catch(() => {});
   await pool.end();
