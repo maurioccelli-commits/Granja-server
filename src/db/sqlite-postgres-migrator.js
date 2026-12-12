@@ -273,7 +273,7 @@ export async function migrateSqliteDatabase({
     await pgClient.query("SET CONSTRAINTS ALL IMMEDIATE");
     const economicAudit = await auditPostgresEconomicState(pgClient, schema);
     await pgClient.query("COMMIT");
-    return { schema, tables: summaries, totalTables: summaries.length, totalRows, economicAudit };
+    return { schema, tables: summaries, totalTables: summaries.length, totalRows, sourceReserveAudit, economicAudit };
   } catch (error) {
     await pgClient.query("ROLLBACK").catch(() => {});
     throw error;
