@@ -51,6 +51,14 @@ Se revisaron el arranque y esquema de la base en `server.js`, el acceso al estad
 - Pruebas de concurrencia y recuperación satisfactorias con PostgreSQL.
 - Ningún cambio, costo ni migración en Producción durante la etapa de pruebas.
 
+## Actualización de auditoría — 2026-12-12
+
+- Se cuantificó el acoplamiento directo de `server.js`: 269 llamadas `db.prepare`, 150 `.get`, 54 `.all`, 104 `.run` y 112 `db.exec`. No son todos accesos únicos; algunos conteos se solapan por cadenas y bloques.
+- Se añadió `scripts/sqlite-schema-inventory.mjs`, que crea la base en memoria, inicializa reservas, ejecuta el backfill nano-MGR sobre datos vacíos y exporta la estructura final sin abrir archivos ni datos de Railway.
+- CI confirmó 37 tablas, 257 columnas y 50 índices en el esquema nano-MGR final. La estructura legacy anterior al backfill tiene 36 tablas y 251 columnas.
+- Se documentó la decisión de migrar a repositorios asíncronos por dominio; no se intentará simular la API sincrónica SQLite sobre PostgreSQL.
+- El workflow PostgreSQL aislado pasó: conexión, BIGINT exacto, commit/rollback, cola durable, idempotencia económica y pruebas de concurrencia.
+
 ## Próxima tarea
 
-Completar el inventario del esquema y definir las pruebas de equivalencia por dominio. No empezar todavía la migración de datos ni conectar un servicio PostgreSQL facturable.
+Traducir el esquema verificado a migraciones PostgreSQL versionadas y construir la primera prueba de equivalencia de un dominio pequeño. Antes de tocar lógica de juego, validar restricciones, claves únicas, índices parciales, valores predeterminados y reglas de concurrencia. No conectar datos reales ni crear un servicio PostgreSQL facturable todavía.
