@@ -1,6 +1,10 @@
 # CI aislado: usa PostgreSQL efímero en GitHub Actions; nunca Railway ni datos de jugadores.
 name: PostgreSQL isolated pilot
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   push:
