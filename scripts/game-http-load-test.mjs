@@ -3,6 +3,10 @@ import { CFG, createServer, openDb, createGame } from "../server.js";
 
 const secret = "isolated-scalability-test-secret-2026";
 const previous = { dev: CFG.dev, devAccessSecret: CFG.devAccessSecret, dbPath: CFG.dbPath };
+CFG.dev = true;
+CFG.devAccessSecret = secret;
+CFG.dbPath = ":memory:";
+
 const db = openDb(":memory:");
 const game = createGame(db);
 const server = createServer(db, game, async () => ({ ok: true }));
@@ -13,9 +17,6 @@ function percentile(values, p) {
 }
 
 try {
-  CFG.dev = true;
-  CFG.devAccessSecret = secret;
-  CFG.dbPath = ":memory:";
   await new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(0, "127.0.0.1", resolve);
