@@ -43,7 +43,7 @@ if (quick.length !== 1 || quick[0].quick_check !== "ok") throw new Error("SQLite
 const unsupported=db.prepare("SELECT type,name FROM sqlite_master WHERE type IN ('view','trigger') ORDER BY type,name").all();
 if (unsupported.length) throw new Error("El importador no preserva vistas/triggers; se aborta: "+JSON.stringify(unsupported));
 const tables=db.prepare("SELECT name,sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all();
-if (tables.some(t=>/CREATE\\s+VIRTUAL\\s+TABLE/i.test(t.sql||""))) throw new Error("El importador no admite tablas virtuales SQLite.");
+if (tables.some(t=>/CREATE\s+VIRTUAL\s+TABLE/i.test(t.sql||""))) throw new Error("El importador no admite tablas virtuales SQLite.");
 const indexes=db.prepare("SELECT name,tbl_name,sql FROM sqlite_master WHERE type='index' AND sql IS NOT NULL ORDER BY tbl_name,name").all();
 const hasSequenceTable=db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sqlite_sequence'").get();
 const sequences=hasSequenceTable?db.prepare("SELECT name,seq FROM sqlite_sequence ORDER BY name").all():[];
