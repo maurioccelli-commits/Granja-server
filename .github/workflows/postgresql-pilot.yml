@@ -18,7 +18,11 @@ on:
     branches: [test/railway-consumo-testnet]
     paths:
       - "scripts/postgres-smoke-test.js"
+      - "scripts/postgres-job-store-test.js"
+      - "scripts/postgres-idempotency-test.js"
       - "src/db/postgres.js"
+      - "src/db/postgres-idempotency-store.js"
+      - "src/db/migrations/002-operation-idempotency.sql"
       - ".github/workflows/postgresql-pilot.yml"
 
 permissions:
