@@ -84,18 +84,28 @@ export function createPlayerStateCodec({ cropCount, emptyAnimals, zeros, decorId
     if (!player || typeof player !== "object" || !player.extra) {
       throw new TypeError("Estado de jugador inválido para persistir.");
     }
+    // Full PostgreSQL row shape. Fields not written by legacy put() are preserved
+    // from the decoded row instead of being reset during a repository save.
     return {
       name: player.name,
       harv: player.harv,
+      seed: player.seed,
+      stake: player.stake,
       stake_t: player.stake_t,
       plots: JSON.stringify(player.plots),
+      created: player.created,
+      stake_earned: player.stake_earned,
       seeds: JSON.stringify(player.seeds),
       stakes: JSON.stringify(player.stakes),
       earned: JSON.stringify(player.earned),
-      collects: JSON.stringify(player.collects),
+      collect_t: player.collect_t,
       animals: JSON.stringify(player.animals),
+      collects: JSON.stringify(player.collects),
       extra: JSON.stringify(player.extra || {}),
+      banned: player.banned,
       nt_at: nextNotificationAt,
+      last_seen: player.last_seen,
+      mgr_balance: player.mgr_balance,
       id: player.id,
     };
   }
