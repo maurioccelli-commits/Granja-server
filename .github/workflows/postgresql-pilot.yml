@@ -147,9 +147,9 @@ jobs:
       DATABASE_URL: postgresql://mini_granja_ci:ci-only-password@localhost:5432/mini_granja_ci
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
       - name: Install PostgreSQL test driver (CI only)
