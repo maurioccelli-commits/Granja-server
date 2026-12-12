@@ -260,7 +260,7 @@ try {
   }
 
   const players = db.prepare("SELECT COUNT(*) AS n FROM players").get().n;
-  const expectedPlayers = stages.reduce((sum, n) => sum + n, 0) + isolatedRoutes.reduce((sum, x) => sum + x.requests, 0) + concurrencyStress.reduce((sum, x) => sum + x.requests, 0);
+  const expectedPlayers = stages.reduce((sum, n) => sum + n, 0) + isolatedRoutes.reduce((sum, x) => sum + x.requests, 0) + returningPlayerCount + concurrencyStress.reduce((sum, x) => sum + x.requests, 0);
   assert.equal(players, expectedPlayers, "No se crearon todos los jugadores sintéticos");
   const recentlySeen = db.prepare("SELECT COUNT(*) AS n FROM players WHERE last_seen>?").get(Date.now() - 60_000).n;
   assert.equal(recentlySeen, expectedPlayers, "No se actualizó last_seen en todas las rutas");
