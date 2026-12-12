@@ -45,7 +45,7 @@ assert.notEqual(committed.result, retry.result[0], "A later draw must use the ne
 
 // Player B's activity cannot influence player A's sequence.
 const bDraw = drawPlayerRandom(initialB, "animal:sick-threshold");
-const aNext = drawPlayerRandom({ seed: seedA, counter: "3" }, "animal:sick-threshold");
+const aNext = drawPlayerRandom({ seed: seedA, counter: "2" }, "animal:sick-threshold");
 assert.equal(aNext.value, committed.result, "Interleaved player activity must not alter player A's result");
 assert.notEqual(bDraw.value, retry.result[0], "Distinct player seeds should produce independent streams");
 
