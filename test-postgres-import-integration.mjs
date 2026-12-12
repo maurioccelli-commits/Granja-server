@@ -10,7 +10,7 @@ assert.ok(process.env.DATABASE_URL,"DATABASE_URL requerido para ensayo PostgreSQ
 const dir=mkdtempSync(path.join(os.tmpdir(),"granja-pg-integration-"));
 const source=path.join(dir,"fixture.sqlite");
 const db=new DatabaseSync(source);
-db.exec(\`
+db.exec(`
  CREATE TABLE players(id INTEGER PRIMARY KEY, amount REAL NOT NULL, payload TEXT);
  INSERT INTO players VALUES(9007199254740991,1.25,'{"preserve":true}');
  CREATE TABLE coops(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL COLLATE NOCASE UNIQUE);
@@ -18,7 +18,7 @@ db.exec(\`
  CREATE TABLE ad_log(player_id INTEGER NOT NULL,ts INTEGER NOT NULL,prov TEXT);
  INSERT INTO ad_log VALUES(1,10,NULL),(1,11,'network');
  CREATE INDEX ad_log_player ON ad_log(player_id,ts);
-\`);
+`);
 db.close();
 
 const client=new pg.Client({connectionString:process.env.DATABASE_URL});
