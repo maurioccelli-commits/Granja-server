@@ -84,3 +84,15 @@ No alcanza con copiar el objeto del jugador y comparar su JSON: las escrituras d
 ## Estado
 
 Auditoría estática completada. No se modificó `accrue`, `granjeroTrabaja`, el RNG, las rutas HTTP ni los datos. El endpoint `proyectarEstado` continúa sin conectarse a la pantalla normal. La siguiente implementación debe empezar por pruebas de caracterización y por corregir el avance del cursor cuando se alcanza el límite de 20.000 pasos.
+
+## Corrección aislada del límite de pasos
+
+Commit: `72406fd69c1348a53b35367848142a93ee4ddf7e`  
+Prueba: `scripts/farmer-settlement-cursor-test.mjs`  
+Módulo: `src/game/farmer-settlement-cursor.js`
+
+Se corrigió el cursor del granjero: si el bucle consume sus 20.000 pasos y todavía existe un próximo hito dentro del intervalo, `f.lt` queda en el último instante realmente procesado. Si no hay trabajo pendiente o el bucle termina antes del límite, se conserva el avance hasta el final del intervalo.
+
+La prueba cubre el caso del hito 20.001, un hito pendiente exactamente al final, ausencia de trabajo pendiente, salida normal antes del límite y rechazo de marcas de tiempo inválidas.
+
+**Límite de validación:** la prueba unitaria del cursor no demuestra por sí sola que todos los efectos económicos de una simulación real sean equivalentes. La integración está siendo validada en CI aislado; todavía no se habilitó un flujo nuevo en endpoints ni se modificó la lógica de animales.
