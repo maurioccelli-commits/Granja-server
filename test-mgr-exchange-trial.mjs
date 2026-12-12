@@ -85,7 +85,7 @@ try {
     proof: { payload: otherPlayerChallenge.payload, timestamp: Math.floor(now / 1000), signature: "mock" },
     stateInit, expectedDomain: "granja.example", expectedWallet: wallet, now, verify,
   });
-  assert.equal(otherPlayer.status, "proof_invalid", "a wallet cannot authorize a second Telegram identity");
+  assert.equal(otherPlayer.status, "proof_invalid", "the mock verifier must reject a different proof identity");
 } finally {
   db.close();
 }
