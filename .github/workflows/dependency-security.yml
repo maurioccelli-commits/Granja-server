@@ -40,6 +40,7 @@ jobs:
       - name: Install dependencies from lock or generate the first lock
         run: |
           if [ -f package-lock.json ]; then
+            npm install --package-lock-only --ignore-scripts --no-audit
             npm ci
           else
             npm install --package-lock-only --ignore-scripts --no-audit
@@ -51,7 +52,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
+          git add package.json package-lock.json
           if ! git diff --cached --quiet; then
             git commit -m "chore: lock npm dependencies"
             git push origin "HEAD:${{ github.head_ref || github.ref_name }}"
