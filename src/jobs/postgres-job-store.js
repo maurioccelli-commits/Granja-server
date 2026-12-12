@@ -1,0 +1,112 @@
+const TOPIC_PATTERN = /^[a-z][a-z0-9._-]{0,79}$/;
+
+function requiredText(value, label, max = 200) {
+  if (typeof value !== "string" || !value.trim() || value.length > max) {
+    throw new TypeError(`${label} debe ser un texto válido.`);
+  }
+  return value;
+}
+
+function positiveInteger(value, label, max = 1000) {
+  if (!Number.isInteger(value) || value < 1 || value > max) {
+    throw new RangeError(`${label} debe estar entre 1 y ${max}.`);
+  }
+  return value;
+}
+
+/**
+ * Durable PostgreSQL outbox primitives. Not wired into the game server.
+ * Pass the isolated PostgreSQL database adapter created in src/db/postgres.js.
+ */
+export function createPostgresJobStore(database) {
+  if (!database || typeof database.query !== "function" ||
+      typeof database.withTransaction !== "function") {
+    throw new TypeError("Se requiere el adaptador PostgreSQL.");
+  }
+
+  return Object.freeze({
+    async enqueue({ topic, dedupeKey, payload, availableAt = new Date() }) {
+      requiredText(topic, "topic", 80);
+      if (!TOPIC_PATTERN.test(topic)) throw new TypeError("topic tiene un formato inválido.");
+      requiredText(dedupeKey, "dedupeKey", 240);
+      if (payload === undefined) throw new TypeError("payload es obligatorio.");
+      const result = await database.query(
+        `INSERT INTO background_jobs (topic, dedupe_key, payload, available_at)
+         VALUES ($1, $2, $3::jsonb, $4)
+         ON CONFLICT (topic, dedupe_key) DO NOTHING
+         RETURNING id, topic, dedupe_key, status, attempts, available_at`,
+        [topic, dedupeKey, JSON.stringify(payload), availableAt],
+      );
+      if (result.rows[0]) return { created: true, job: result.rows[0] };
+      const existing = await database.query(
+        `SELECT id, topic, dedupe_key, status, attempts, available_at
+         FROM background_jobs WHERE topic = $1 AND dedupe_key = $2`,
+        [topic, dedupeKey],
+      );
+      return { created: false, job: existing.rows[0] };
+    },
+
+    async claim({ limit = 10, lockToken, staleAfterSeconds = 300 } = {}) {
+      positiveInteger(limit, "limit", 100);
+      requiredText(lockToken, "lockToken", 200);
+      positiveInteger(staleAfterSeconds, "staleAfterSeconds", 86400);
+      return database.withTransaction(async client => {
+        await client.query(
+          `UPDATE background_jobs
+           SET status = 'pending', lock_token = NULL, locked_at = NULL,
+               available_at = NOW(), updated_at = NOW()
+           WHERE status = 'processing'
+             AND locked_at < NOW() - ($1 * INTERVAL '1 second')`,
+          [staleAfterSeconds],
+        );
+        const result = await client.query(
+          `WITH picked AS (
+             SELECT id FROM background_jobs
+             WHERE status = 'pending' AND available_at <= NOW()
+             ORDER BY available_at, id
+             FOR UPDATE SKIP LOCKED
+             LIMIT $1
+           )
+           UPDATE background_jobs AS jobs
+           SET status = 'processing', attempts = jobs.attempts + 1,
+               locked_at = NOW(), lock_token = $2, updated_at = NOW()
+           FROM picked
+           WHERE jobs.id = picked.id
+           RETURNING jobs.id, jobs.topic, jobs.dedupe_key, jobs.payload,
+                     jobs.attempts, jobs.lock_token`,
+          [limit, lockToken],
+        );
+        return result.rows;
+      });
+    },
+
+    async complete({ id, lockToken }) {
+      const result = await database.query(
+        `UPDATE background_jobs
+         SET status = 'done', completed_at = NOW(), updated_at = NOW(),
+             locked_at = NULL, lock_token = NULL, last_error = NULL
+         WHERE id = $1 AND status = 'processing' AND lock_token = $2
+         RETURNING id`,
+        [id, requiredText(lockToken, "lockToken", 200)],
+      );
+      return result.rowCount === 1;
+    },
+
+    async retry({ id, lockToken, error, delaySeconds = 30, maxAttempts = 8 }) {
+      positiveInteger(delaySeconds, "delaySeconds", 86400);
+      positiveInteger(maxAttempts, "maxAttempts", 100);
+      const result = await database.query(
+        `UPDATE background_jobs
+         SET status = CASE WHEN attempts >= $4 THEN 'dead' ELSE 'pending' END,
+             available_at = NOW() + ($3 * INTERVAL '1 second'),
+             locked_at = NULL, lock_token = NULL,
+             last_error = LEFT($5, 1000), updated_at = NOW()
+         WHERE id = $1 AND status = 'processing' AND lock_token = $2
+         RETURNING id, status, attempts, available_at`,
+        [id, requiredText(lockToken, "lockToken", 200), delaySeconds,
+         maxAttempts, String(error ?? "Error desconocido")],
+      );
+      return result.rows[0] ?? null;
+    },
+  });
+}
