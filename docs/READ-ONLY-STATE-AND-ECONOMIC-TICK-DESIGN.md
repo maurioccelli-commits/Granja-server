@@ -303,3 +303,16 @@ La auditoría de `accrue()` y `granjeroTrabaja()` muestra que no todos los siste
 El modelo bajo demanda es viable y ya coincide con la forma general en que el servidor procesa a jugadores ausentes: el trabajo se recupera cuando llega una solicitud. La optimización no consiste en inventar una simulación offline nueva, sino en conservar esa liquidación correcta y dejar de repetirla en refrescos que solo necesitan mostrar información.
 
 El orden recomendado sigue siendo: lectura pura de pantalla; luego liquidación idempotente por jugador; después mantenimiento global. El granjero automático y los animales permanecen como dominios de mayor riesgo y no se simplifican hasta tener pruebas de equivalencia con reloj y azar controlados.
+
+
+## Primera proyección de pantalla integrada: misiones periódicas
+
+- Se añadió `src/game/period-projection.js`, una función pura que construye el bloque de misiones periódicas sin crear ni reemplazar `extra.pm2`.
+- Si el período guardado corresponde al actual, muestra sus contadores y premios reclamados. Si falta o pertenece a un período anterior, presenta valores vacíos en memoria, sin modificar el registro.
+- `periodView(p)` ahora utiliza esa proyección. Las funciones que registran progreso o cobran premios siguen usando `periodo(p, pk)` dentro de sus operaciones de juego; no se modificó la liquidación económica.
+- Prueba `scripts/period-projection-test.mjs`: cubre período actual, período anterior, ausencia de datos, determinismo e inmutabilidad.
+- El workflow CI aislado incluye esta prueba. Ejecución asociada al commit `7ac50f54eb88fb878fe7c6f5f32d186a54341e8c`, run `49005443239`: estaba en curso al documentar este cambio; resultado todavía no confirmado.
+
+### Alcance
+
+Es una primera separación pequeña y acotada, no convierte aún toda la pantalla en lectura pura. `get()`, `nivelGranjero()`, `pedidosView()`, `eventosPublicos()` y `mods()` conservan efectos secundarios o dependencias que requieren tratamiento individual. No se cambió el comportamiento económico ni se desplegó.
