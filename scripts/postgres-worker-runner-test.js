@@ -10,7 +10,7 @@ function fakeStore({ complete = true, retryResult = { status: "pending" } } = {}
   };
 }
 
-const job = { id: "job-1", topic: "telegram.notice", payload: { playerId: "test-player" } };
+const job = { id: "job-1", topic: "telegram.notice", payload: { playerId: "test-player" }, fencing_token: "1" };
 
 {
   const store = fakeStore();
@@ -23,6 +23,7 @@ const job = { id: "job-1", topic: "telegram.notice", payload: { playerId: "test-
   assert.equal(result.status, "done");
   assert.equal(store.calls.length, 1);
   assert.equal(store.calls[0].method, "complete");
+  assert.equal(store.calls[0].input.fencingToken, "1");
 }
 
 {
@@ -39,6 +40,7 @@ const job = { id: "job-1", topic: "telegram.notice", payload: { playerId: "test-
   assert.equal(logged, 1);
   assert.equal(store.calls[0].method, "retry");
   assert.equal(store.calls[0].input.delaySeconds, 45);
+  assert.equal(store.calls[0].input.fencingToken, "1");
   assert.match(store.calls[0].input.error, /Telegram temporalmente/);
 }
 
