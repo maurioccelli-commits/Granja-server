@@ -15,6 +15,8 @@
     "@ton/core": "^0.63.1",
     "@ton/crypto": "^3.3.0",
     "@ton/ton": "^16.0.0",
-    "tweetnacl": "^1.0.3"
+    "tweetnacl": "^1.0.3",
+    "@ston-fi/api": "^0.35.0",
+    "@ston-fi/sdk": "^2.8.0"
   }
 }
