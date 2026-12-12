@@ -145,7 +145,7 @@ export async function auditPostgresEconomicState(client, schema) {
   }
 
   const settlements = await client.query(
-    "SELECT s.withdrawal_id,s.tx_hash,w.status,w.tx_hash AS withdrawal_tx FROM " + s +
+    "SELECT s.withdrawal_id,s.tx_hash,w.status,w.tx_hash AS withdrawal_tx,s.estimated_budget_nano_ton,s.actual_fee_nano_ton,s.credit_returned_nano_ton FROM " + s +
     ".mgr_ton_fee_settlements s LEFT JOIN " + s + ".mgr_withdrawals w ON w.id=s.withdrawal_id",
   );
   for (const row of settlements.rows) {
