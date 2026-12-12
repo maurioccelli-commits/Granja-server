@@ -275,10 +275,11 @@
       if (tx.trial?.oneShot) trialAuthorized = false;
       $("exOutput").textContent = fmt(q.outputAmount, buy ? 6 : 9) + (buy ? " MGR" : " TON");
       $("exMinimum").textContent = fmt(q.minOutputAmount, buy ? 6 : 9) + (buy ? " MGR" : " TON");
+      const gas = tx.gasBreakdown;
       const summary = buy
-        ? "Comprar " + q.outputAmount + " MGR\nPagás: " + q.inputAmount + " TON\nMínimo recibido: " + q.minOutputAmount + " MGR"
+        ? "Comprar " + q.outputAmount + " MGR\nImporte de compra: " + q.inputAmount + " TON\nGas adicional: " + (gas?.additionalTON ?? "No informado") + " TON\nTotal solicitado a Wallet: " + (gas?.totalRequestedTON ?? "No informado") + " TON\nMínimo recibido: " + q.minOutputAmount + " MGR"
         : "Vender " + q.inputAmount + " MGR\nRecibís: " + q.outputAmount + " TON\nMínimo recibido: " + q.minOutputAmount + " TON";
-      if (!window.confirm(summary + "\n\nComisión: " + q.feePercent + "%\nImpacto: " + q.priceImpactPercent + "%\n\n¿Abrir tu wallet para revisar y firmar esta operación?")) return;
+      if (!window.confirm(summary + "\n\nComisión del pool: " + q.feePercent + "%\nImpacto: " + q.priceImpactPercent + "%\n\n¿Abrir tu wallet para revisar y firmar esta operación?")) return;
       const ui = await ensureTonConnect();
       if (!ui.connected || String(ui.account?.chain) !== "-239" || ui.account?.address !== connectedWallet.account.address) {
         throw new Error("La wallet cambió o se desconectó. Volvé a conectarla.");
