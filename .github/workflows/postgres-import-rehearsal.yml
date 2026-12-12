@@ -46,3 +46,9 @@ jobs:
         run: node --no-warnings test-postgres-full-schema-integration.mjs
         env:
           DATABASE_URL: postgres://granja_test:granja_test@localhost:5432/granja_full
+      - name: Create isolated rollback test database
+        run: PGPASSWORD=granja_test createdb -h localhost -U granja_test granja_rollback
+      - name: Verify full rollback after partial import failure
+        run: node --no-warnings test-postgres-import-rollback.mjs
+        env:
+          DATABASE_URL: postgres://granja_test:granja_test@localhost:5432/granja_rollback
