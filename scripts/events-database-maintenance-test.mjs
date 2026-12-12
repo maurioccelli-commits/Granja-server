@@ -8,11 +8,11 @@ const game = createGame(db, () => clock);
 try {
   const H = 3600000, id = 990000099;
   db.prepare("INSERT INTO events(type,title,descr,params,status,dur,ends,rem,created,updated,starts) VALUES(?,?,?,?,?,?,?,?,?,?,?)")
-    .run("crecimiento", "Evento de prueba", "", '{"mult":2}', "scheduled", H, 0, H, clock-H, clock-H, clock-H);
+    .run("crecimiento", "Evento de prueba", "", '{"mult":2}', "scheduled", H, 0, H, clock-H/2, clock-H/2, clock-H/2);
   game.sincronizarEventos();
   let row = db.prepare("SELECT status,ends FROM events WHERE id=?").get(db.prepare("SELECT MAX(id) id FROM events").get().id);
   assert.equal(row.status, "active");
-  assert.equal(row.ends, clock + H - H);
+  assert.equal(row.ends, clock + H/2);
   const changes = db.prepare("SELECT total_changes() n").get().n;
   game.sincronizarEventos();
   assert.equal(db.prepare("SELECT total_changes() n").get().n, changes, "Repetir mantenimiento no debe volver a escribir eventos ya procesados");
