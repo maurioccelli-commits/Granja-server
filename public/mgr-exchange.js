@@ -129,9 +129,18 @@
   async function refresh() {
     if (loading) return;
     loading = true; $("exRefresh").disabled = true; $("exPoolStatus").textContent = "Actualizando datos del pool…";
-    try { pool = await api(); error = ""; renderPool(); }
-    catch (e) { error = e.message; $("exPoolStatus").textContent = "No se pudo verificar el pool: " + error; }
-    finally { loading = false; $("exRefresh").disabled = false; }
+    try {
+      const result = await api();
+      if (!result || result.ok !== true || !Number.isFinite(Number(result.priceMGRPerGRAM)) || !Number.isFinite(Number(result.reserveMGR)) || !Number.isFinite(Number(result.reserveGRAM))) {
+        throw new Error(result?.error || "La respuesta del pool llegó incompleta desde el servidor.");
+      }
+      pool = result; error = ""; renderPool();
+    } catch (e) {
+      error = e.message;
+      $("exPrice").textContent = "No disponible";
+      $("exReserveMgr").textContent = $("exReserveGram").textContent = "—";
+      $("exPoolStatus").textContent = "No se pudo verificar el pool: " + error;
+    } finally { loading = false; $("exRefresh").disabled = false; }
   }
   function setDirection(next) {
     direction = next;
