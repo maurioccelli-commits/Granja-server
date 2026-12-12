@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { MGR, CFG } from "./server.js";
+import { CFG } from "./server.js";
 import { summarizeSeries, usageLevel, buildServiceReport, createRailwayUsage, RAILWAY_TARGET, RAILWAY_COST_NOTICE } from "./railway-usage.js";
-assert.equal(MGR.activo, false); assert.equal(CFG.mgrTransactionsEnabled, false);
+assert.equal(CFG.mgrWithdrawalsEnabled, false, "Los retiros MGR deben permanecer deshabilitados por defecto");
+assert.equal(CFG.tonNetwork, "testnet", "El servicio de prueba debe conservar la red Testnet");
 
 // null nunca es cero
 assert.deepEqual(summarizeSeries([]), { current: null, avg: null, max: null, points: 0, lastTs: null });
