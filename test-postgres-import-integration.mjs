@@ -24,7 +24,6 @@ db.close();
 const client=new pg.Client({connectionString:process.env.DATABASE_URL});
 try {
  await client.connect();
- await client.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
  const output=execFileSync(process.execPath,[
   "scripts/sqlite-to-postgres-rehearsal.mjs","--source",source,"--apply","--confirm-empty-target"
  ],{encoding:"utf8",env:process.env});
