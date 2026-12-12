@@ -46,7 +46,7 @@ Tiene su propia transacción SQLite y combina la comprobación de idempotencia e
 - `proyectarEstado` evita esa liquidación, pero `view` todavía consulta otras tablas y proyecciones.
 - Por lo tanto, no se debe migrar una ruta GET por su nombre HTTP sin auditar todos sus efectos y dependencias.
 
-## Criterios para el primer vertical slice ejecutable
+## Servicio asíncrono de unidad de trabajo (preparación, aún no runtime)\n\nSe añadió `src/db/postgres-player-service.js`. Encapsula repositorio + codec: bloquea y carga la fila en PostgreSQL, entrega el objeto de jugador decodificado al callback asíncrono, recalcula explícitamente la próxima notificación y vuelve a persistir la fila completa antes del commit. El cálculo de notificación se exige como dependencia para no conservar por accidente un `nt_at` obsoleto (el `put()` SQLite actual recalcula ese valor). El callback recibe el cliente transaccional y debe usarlo para toda consulta secundaria. No se importa desde `server.js` ni se expone en rutas; es una frontera de integración comprobable, no un runtime PG activo.\n\n## Criterios para el primer vertical slice ejecutable
 
 El primer corte no debe ser un cambio de driver detrás de `DatabaseSync`. Debe ser una operación explícitamente asíncrona con:
 - un solo origen de verdad para el jugador y todas las tablas relacionadas;
