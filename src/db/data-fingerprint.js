@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 function integerText(value, label) {
   if (typeof value === "bigint") return value.toString(10);
   if (typeof value === "number" && Number.isSafeInteger(value)) return BigInt(value).toString(10);
-  if (typeof value === "string" && /^-?(0|[1-9]\\d*)$/.test(value)) return BigInt(value).toString(10);
+  if (typeof value === "string" && /^-?(0|[1-9]\d*)$/.test(value)) return BigInt(value).toString(10);
   throw new TypeError(`El campo entero ${label} no se puede normalizar sin pérdida.`);
 }
 
@@ -48,6 +48,6 @@ export function fingerprintRows(rows, columns) {
     }));
   }).sort();
   const hash = createHash("sha256");
-  for (const row of canonicalRows) hash.update(String(Buffer.byteLength(row))).update(":").update(row).update("\\n");
+  for (const row of canonicalRows) hash.update(String(Buffer.byteLength(row))).update(":").update(row).update("\n");
   return { rows: canonicalRows.length, sha256: hash.digest("hex") };
 }
