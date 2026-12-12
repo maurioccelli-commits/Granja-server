@@ -3227,7 +3227,20 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             stateInit: body?.walletStateInit ?? body?.stateInit ?? body?.proof?.state_init,
             expectedDomain: exchangeExpectedDomain(), expectedWallet: process.env.MGR_EXCHANGE_TRIAL_WALLET,
           });
-          if (!result.ok) return json(res, 403, { ok: false, error: "No se pudo autorizar esta wallet para la prueba.", reason: result.status });
+          if (!result.ok) {
+            const reasons = {
+              wrong_network: "La wallet no está en TON Mainnet.",
+              missing_proof: "La conexión no entregó TON Proof o faltan datos de la wallet.",
+              domain_not_configured: "El dominio público del servidor no está configurado para TON Proof.",
+              invalid_wallet_address: "La dirección conectada o la dirección autorizada no es válida.",
+              wallet_not_authorized: "La dirección conectada no coincide con la wallet autorizada para esta prueba.",
+              challenge_invalid_or_expired: "El desafío TON Proof venció o no corresponde a esta conexión. Desconectá y volvé a conectar.",
+              challenge_already_used: "El desafío TON Proof ya fue utilizado. Desconectá y volvé a conectar.",
+              proof_invalid: "La firma TON Proof no pudo verificarse para el dominio de Mini Granja.",
+              trial_already_authorized_or_used: "La autorización de prueba ya fue emitida o utilizada para esta cuenta.",
+            };
+            return json(res, 403, { ok: false, error: reasons[result.status] || "No se pudo autorizar esta wallet para la prueba.", reason: result.status });
+          }
           return json(res, 200, { ok: true, authorized: true, address: result.address, network: result.network });
         }
         if (r === "exchange/mgr/pool") {
