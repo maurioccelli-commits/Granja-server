@@ -14,9 +14,9 @@ const sqlite = new DatabaseSync(source);
 sqlite.exec(`
   CREATE TABLE a_ok (id INTEGER PRIMARY KEY, value TEXT NOT NULL);
   INSERT INTO a_ok VALUES (1, 'safe');
-  CREATE TABLE b_bad (id INTEGER PRIMARY KEY, value TEXT NOT NULL);
+  CREATE TABLE coops (id INTEGER PRIMARY KEY, name TEXT NOT NULL, owner INTEGER NOT NULL, created INTEGER NOT NULL);
+  INSERT INTO coops VALUES (1, 'Aether', 1, 1), (2, 'aETHER', 2, 2);
 `);
-sqlite.exec("INSERT INTO b_bad VALUES (1, 'duplicate'), (2, 'duplicate'); CREATE UNIQUE INDEX b_bad_value_unique ON b_bad(value);");
 sqlite.close();
 
 const sha = () => createHash("sha256").update(readFileSync(source)).digest("hex");
@@ -40,8 +40,8 @@ try {
       "scripts/sqlite-to-postgres-rehearsal.mjs", "--source", source, "--apply", "--confirm-empty-target",
     ], { encoding: "utf8", env: process.env });
   } catch (error) { importError = error; }
-  assert.ok(importError, "la importación debe fallar al crear el índice único tras insertar las filas");
-  assert.match(String(importError.stderr), /IMPORT_ABORTED:.*duplicate key value violates unique constraint/i, "el error debe ocurrir al crear el índice después de insertar las filas");
+  assert.ok(importError, "la importación debe fallar al crear el índice case-insensitive tras insertar las filas");
+  assert.match(String(importError.stderr), /IMPORT_ABORTED:.*duplicate key value violates unique constraint/i, "el error debe ocurrir al crear el índice coops después de insertar las filas");
 
   const afterTables = await client.query(
     "SELECT COUNT(*)::int AS n FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'"
