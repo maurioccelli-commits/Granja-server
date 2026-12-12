@@ -1,0 +1,28 @@
+# Regresión completa del servidor en un runner efímero; nunca usa Railway ni datos reales.
+name: Full isolated game regression
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [work/postgresql-scalability]
+  pull_request:
+    branches: [test/railway-consumo-testnet]
+
+permissions:
+  contents: read
+
+jobs:
+  full-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install project dependencies in runner only
+        run: npm install --no-package-lock
+      - name: Run complete project regression suite
+        run: npm test
