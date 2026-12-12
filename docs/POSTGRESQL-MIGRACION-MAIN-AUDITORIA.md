@@ -228,3 +228,25 @@ Se inspeccionaron las clases de almacenamiento SQLite (`typeof`) de todas las co
 - Se relevaron los ocho valores de `sqlite_sequence` indicados en la sección anterior; deben restaurarse al mayor valor entre secuencia original e ID máximo importado.
 
 Estas comprobaciones describen la copia recibida, no garantizan que el snapshot final de producción tenga exactamente los mismos valores.
+
+
+### Addenda de infraestructura PostgreSQL (2026-12-12, verificación posterior)
+
+La autorización del usuario permitió aprovisionar PostgreSQL para el entorno `production` de Mini Granja en Railway. El servicio creado quedó desplegado y verificado:
+
+- Servicio `Postgres`, PostgreSQL 18 (server_version_num 180007), topología standalone, región IAD.
+- Deployment `9cd8ae0f-ef29-49bd-a855-6f19bbd7e16b`: `SUCCESS`; servicio `Online`, 1/1 réplicas activas.
+- Volumen persistente de 500 MB en `/var/lib/postgresql/data`; uso observado aproximado 83,6 MB.
+- La auditoría confirma que la base está vacía: 0 tablas de usuario, 0 bytes de tablas e índices de usuario; los ~7,9 MB corresponden a estructura del sistema y WAL.
+- Una conexión breve de auditoría, sin consultas bloqueadas, deadlocks, transacciones idle-in-transaction ni errores de checksum.
+- PITR está desactivado y no hay horarios de backup configurados. No se ha activado PITR ni PgBouncer.
+- No se creó proxy TCP público ni se expusieron credenciales.
+
+La aplicación `Granja-server` continúa en su deployment existente `6c1374e9-71ba-4811-8a81-a2a4a6f7b20b`, `SUCCESS`, 1/1 réplicas online. Su configuración no tiene cambios staged y no se añadieron variables PostgreSQL a la aplicación. Los nombres de variables inspeccionados no incluyen `DATABASE_URL`. No se conectó la aplicación a esta base, no se modificó SQLite y no se ejecutó importación.
+
+La auditoría de la instancia vacía encontró:
+- Advertencia: `pg_stat_statements` no está instalado; por ahora no hay estadísticas de tiempos por sentencia. Es una mejora de observabilidad para una fase posterior, no un impedimento para importar.
+- `work_mem=4MB` y `random_page_cost=4` son valores por defecto. No se cambiaron parámetros del servidor ni se realizaron ajustes fuera del ámbito de soporte de Railway.
+- 100 conexiones máximas configuradas; 1 conexión observada durante la auditoría.
+
+**Estado actualizado:** PostgreSQL de producción está creado y online, pero permanece vacío y desconectado de la aplicación. La auditoría de la copia SQLite sigue siendo favorable en sus controles ejecutados; todavía falta construir el importador, probarlo en un destino aislado y reconciliar el snapshot definitivo. No hay autorización para corte ni migración live.
