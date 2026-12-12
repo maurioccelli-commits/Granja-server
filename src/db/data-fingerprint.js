@@ -12,9 +12,8 @@ function normalize(value, kind, name) {
   switch (kind) {
     case "integer": return { type: "integer", value: integerText(value, name) };
     case "number": {
-      const number = Number(value);
-      if (!Number.isFinite(number)) throw new TypeError(`El campo numérico ${name} no es finito.`);
-      return { type: "number", value: Object.is(number, -0) ? "-0" : number.toString() };
+      if (typeof value !== "number" || !Number.isFinite(value)) throw new TypeError(`El campo numérico ${name} no es un número finito.`);
+      return { type: "number", value: Object.is(value, -0) ? "-0" : value.toString() };
     }
     case "text":
       if (typeof value !== "string") throw new TypeError(`El campo de texto ${name} no es texto.`);
@@ -43,7 +42,10 @@ export function fingerprintRows(rows, columns) {
   }
   const canonicalRows = rows.map((row) => {
     if (!row || typeof row !== "object") throw new TypeError("Fila inválida.");
-    return JSON.stringify(columns.map(({ name, kind }) => [name, normalize(row[name], kind, name)]));
+    return JSON.stringify(columns.map(({ name, kind }) => {
+      if (!Object.prototype.hasOwnProperty.call(row, name)) throw new TypeError(`Falta la columna ${name} en una fila.`);
+      return [name, normalize(row[name], kind, name)];
+    }));
   }).sort();
   const hash = createHash("sha256");
   for (const row of canonicalRows) hash.update(String(Buffer.byteLength(row))).update(":").update(row).update("\\n");
