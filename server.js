@@ -3194,9 +3194,13 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (r.startsWith("exchange/mgr/") && String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase() !== "application/json") {
           return json(res, 415, { error: "El Exchange requiere Content-Type application/json" });
         }
-        // Dedicated one-wallet trial gate; the global swaps flag remains independent.
-        const exchangeTrialEnabled = process.env.MGR_EXCHANGE_TRIAL_ENABLED === "1" &&
-          typeof process.env.MGR_EXCHANGE_TRIAL_WALLET === "string" && process.env.MGR_EXCHANGE_TRIAL_WALLET.trim().length > 0;
+        // Exchange production is intentionally read-only: no wallet connection, TON Proof,
+        // transaction preparation, or swap execution is available from this surface.
+        if (["exchange/mgr/proof-payload", "exchange/mgr/verify-wallet", "exchange/mgr/transaction"].includes(r)) {
+          return json(res, 423, { ok: false, readOnly: true, transactionsEnabled: false,
+            error: "El Exchange está en modo consulta: conexión de wallets e intercambios deshabilitados." });
+        }
+        const exchangeTrialEnabled = false;
         const exchangeExpectedDomain = () => {
           try {
             return new URL(CFG.publicUrl || "https://granja-server-production.up.railway.app").hostname.toLowerCase();
@@ -3250,9 +3254,9 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             const pool = await getMGRExchangePool();
             return json(res, 200, {
               ...pool,
-              transactionsEnabled: process.env.MGR_EXCHANGE_SWAPS_ENABLED === "1",
-              trialEnabled: exchangeTrialEnabled,
-              trialAuthorized: exchangeTrialEnabled && hasMGRExchangeTrialAuthorization(db, Number(id), process.env.MGR_EXCHANGE_TRIAL_WALLET),
+              transactionsEnabled: false,
+              trialEnabled: false,
+              trialAuthorized: false,
             });
           } catch (error) {
             console.warn("[MGR Exchange pool read-only]", error?.message || error);
@@ -3267,7 +3271,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           if (!limit.allowed) { res.setHeader("retry-after", String(limit.retryAfter)); return json(res, 429, { error: "Demasiadas cotizaciones. Esperá un momento.", retryAfter: limit.retryAfter }); }
           try {
             const quote = await simulateMGRExchangeQuote({ direction: body?.direction, amount: body?.amount });
-            return json(res, 200, { ...quote, transactionsEnabled: process.env.MGR_EXCHANGE_SWAPS_ENABLED === "1" });
+            return json(res, 200, { ...quote, readOnly: true, transactionsEnabled: false });
           } catch (error) {
             return json(res, 422, {
               ok: false, readOnly: true, transactionsEnabled: false,

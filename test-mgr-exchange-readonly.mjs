@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const server = fs.readFileSync(new URL("./server.js", import.meta.url), "utf8");
+const frontend = fs.readFileSync(new URL("./public/mgr-exchange.js", import.meta.url), "utf8");
+const guard = server.indexOf('["exchange/mgr/proof-payload", "exchange/mgr/verify-wallet", "exchange/mgr/transaction"].includes(r)');
+assert.ok(guard >= 0, "server rejects proof and transaction endpoints");
+assert.ok(server.indexOf('if (r === "exchange/mgr/pool")') > guard, "read-only guard precedes pool and quote routes");
+assert.ok(server.includes("transactionsEnabled: false"));
+assert.ok(server.includes("trialEnabled: false"));
+for (const forbidden of ["TON_CONNECT_UI","TonConnectUI","openModal","sendTransaction","exConnectWallet","proof-payload","verify-wallet","exchange/mgr/transaction"]) assert.equal(frontend.includes(forbidden), false, forbidden);
+for (const required of ["exchange/mgr/pool","exchange/mgr/quote","exAmount","exReserveMgr","exGasConsumption"]) assert.equal(frontend.includes(required), true, required);
+console.log("MGR Exchange: pool y calculadora activos; conexión de wallets y swaps bloqueados.");
