@@ -9,8 +9,16 @@ on:
   workflow_dispatch:
   push:
     branches: [work/postgresql-scalability]
+    paths:
+      - "src/db/player-state-codec.js"
+      - "test-player-state-codec.mjs"
+      - ".github/workflows/game-regression.yml"
   pull_request:
     branches: [test/railway-consumo-testnet]
+    paths:
+      - "src/db/player-state-codec.js"
+      - "test-player-state-codec.mjs"
+      - ".github/workflows/game-regression.yml"
 
 permissions:
   contents: read
@@ -42,3 +50,5 @@ jobs:
         run: node scripts/migration-cli-guard-test.mjs
       - name: Verify isolated SQLite and Valkey cache adapters
         run: node --no-warnings test-cache-adapters.mjs
+      - name: Verify PostgreSQL player state compatibility codec
+        run: node --no-warnings test-player-state-codec.mjs
