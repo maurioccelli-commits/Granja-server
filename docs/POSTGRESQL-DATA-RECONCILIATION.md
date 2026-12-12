@@ -87,3 +87,31 @@ node scripts/sqlite-snapshot-preflight.mjs --source /ruta/a/copia-congelada.sqli
 ```
 
 No usar el archivo activo del volumen Railway ni una base que esté recibiendo escrituras. El archivo debe ser una copia consistente y completa. La prueba automatizada crea una copia SQLite de ensayo, la abre en modo solo lectura y confirma que el archivo no cambia y que las escrituras son rechazadas.
+
+
+## CLI controlado para una copia real
+
+Se añadió `scripts/migrate-sqlite-snapshot-to-postgres.mjs`. No se ejecutó contra Railway. Para evitar errores de destino, exige:
+- `--apply` explícito.
+- `--target-label testnet` o `production`.
+- `--confirm-target` con exactamente la misma etiqueta.
+- Un backup SQLite congelado sin archivos laterales WAL/SHM.
+- Una ruta de copia de trabajo nueva (nunca sobrescribe el backup).
+- Un esquema PostgreSQL nuevo, nunca existente.
+- `DATABASE_URL` configurado para el PostgreSQL destino.
+
+Ejemplo para un ensayo en Testnet, una vez que exista una copia congelada y un PostgreSQL de ensayo:
+
+```bash
+DATABASE_URL="$POSTGRES_TESTNET_URL" node scripts/migrate-sqlite-snapshot-to-postgres.mjs \
+  --source /ruta/backup-testnet.sqlite \
+  --working-copy /ruta/testnet-migracion.sqlite \
+  --schema mini_granja_testnet_import \
+  --target-label testnet \
+  --confirm-target testnet \
+  --apply
+```
+
+El comando primero inspecciona el original en solo lectura, copia el archivo, aplica las migraciones SQLite pendientes únicamente sobre la copia de trabajo, comprueba que el esquema final sea 37 tablas/257 columnas, valida reservas y libros MGR, y recién entonces crea el esquema nuevo en PostgreSQL. Al finalizar informa que el runtime de la aplicación no fue cambiado.
+
+La etiqueta `production` existe para una futura operación de corte controlada; no significa que el CLI se haya ejecutado ni que la migración de Producción esté autorizada como despliegue inmediato. La promoción del runtime y el cambio de tráfico siguen siendo pasos separados.
