@@ -62,3 +62,94 @@ La configuración actual de `main` mantiene `mgrTransactionsEnabled: false`; la 
 `openDb()` no es una apertura neutral: además de crear tablas/índices y agregar columnas históricas con `ALTER TABLE`, ejecuta transformaciones de datos. Convierte jugadores antiguos que todavía tienen `seeds IS NULL` a los arreglos JSON actuales y, si falta `mgr_meta.staking_semillas`, recalcula cosecha y reinicia arreglos de staking para todos los jugadores antes de escribir esa marca. Por eso el snapshot de origen debe tomarse con el servidor en un estado controlado y el migrador PostgreSQL debe reflejar el esquema efectivo después de estas transformaciones, sin volver a aplicarlas ni perder el valor anterior.
 
 La apertura también agrega columnas por intentos `ALTER TABLE ... ADD COLUMN` que capturan cualquier error como “ya existe”. En PostgreSQL, estas migraciones deben ser explícitas, versionadas y transaccionales; no replicar el patrón de ignorar cualquier error, porque podría ocultar un fallo real de permisos o de sintaxis.
+
+
+## Inspección de la copia SQLite aportada (2026-12-12)
+
+Archivo inspeccionado en modo solo lectura. SHA-256: `878c087fd7b60e521a9c17c82af879810d016eb832487acd0edb0ad0ba263919`. Tamaño: 794,624 bytes. SQLite 3.46.1.
+
+### Integridad y estructura
+
+- `PRAGMA integrity_check`: `ok`.
+- `PRAGMA quick_check`: `ok`.
+- `PRAGMA foreign_key_check`: 0 filas; **la base no declara constraints FOREIGN KEY**, por lo que esto no sustituye la reconciliación manual de referencias.
+- 40 tablas, 21 índices explícitos, 0 triggers y 0 vistas.
+- 3,958 filas en total.
+- 7 columnas JSON inspeccionadas en `players`: cero valores JSON inválidos.
+- Sin valores no finitos en los campos numéricos principales inspeccionados.
+
+### Conteos por tabla
+
+| Tabla | Filas |
+|---|---:|
+| ad_log | 685 |
+| admin_log | 121 |
+| alerts | 1 |
+| codes | 53 |
+| community_channels | 3 |
+| community_claims | 11 |
+| community_sponsors | 0 |
+| coop_help_log | 0 |
+| coop_members | 2 |
+| coops | 1 |
+| events | 4 |
+| farm_activity | 2051 |
+| market_abuse_events | 0 |
+| market_admin_decisions | 0 |
+| market_ledger | 17 |
+| market_listings | 6 |
+| market_player_notes | 0 |
+| market_rate_limits | 27 |
+| market_requests | 17 |
+| market_restriction_log | 0 |
+| market_restrictions | 0 |
+| market_reviews | 1 |
+| market_risk_events | 0 |
+| mgr_exchange_ton_proof_challenges | 1 |
+| mgr_exchange_trial_authorizations | 1 |
+| mgr_ledger | 0 |
+| mgr_meta | 3 |
+| mgr_meta_nano | 1 |
+| mgr_ton_proof_challenges | 0 |
+| mgr_wallets | 0 |
+| mgr_withdrawals | 0 |
+| monetag_events | 266 |
+| monetag_rewards | 254 |
+| monetag_tickets | 256 |
+| monthly | 11 |
+| payments | 1 |
+| players | 13 |
+| redemptions | 129 |
+| referrals | 7 |
+| weekly | 15 |
+
+### Discrepancia de jugadores
+
+La tabla `players` contiene **13 registros**, no 12. Doce fueron creados antes del 9 de diciembre de 2026; el registro número 13 fue creado el **12 de diciembre de 2026 a las 20:20:35 UTC**. Los 13 están sin ban; 11 tienen `last_seen` distinto de cero y 2 lo tienen en cero. No se exponen identificadores ni nombres en este informe.
+
+No es correcto borrar o excluir el registro más reciente automáticamente. Antes de fijar el total definitivo, hay que confirmar si ese registro adicional corresponde a una cuenta de prueba/administración o a un jugador real. Para la migración se conservarán los 13 hasta que exista una decisión documentada.
+
+### Discrepancia MGR
+
+En esta copia:
+- `players.mgr_balance`: 0 saldos distintos de cero.
+- `players.mgr_balance_nano`: 0 saldos distintos de cero.
+- `mgr_ledger`: 0 filas.
+- `mgr_wallets`: 0 filas.
+- `mgr_withdrawals`: 0 filas.
+- `mgr_meta.allocated_total`: 0.
+- `mgr_meta_nano.allocated_total`: `"0"`.
+- Hay una autorización de prueba Exchange con estado `issued` y una challenge de prueba; no son un saldo ni un asiento MGR.
+
+Por tanto, esta copia **no contiene el saldo MGR personal que el usuario indicó que existe**. Puede tratarse de un saldo de Testnet/otra base o de una copia tomada antes de acreditarlo; no debe inferirse ni reconstruirse. Antes de migrar hay que confirmar que el backup corresponde al servicio/entorno de producción correcto y comparar el estado MGR desde la fuente de verdad correspondiente.
+
+### Consecuencia para la migración
+
+La copia supera las comprobaciones básicas de integridad SQLite, pero todavía no certifica migrabilidad sin pérdida:
+1. Resolver la diferencia 12 visuales vs 13 filas, sin borrar datos.
+2. Resolver el origen del saldo MGR que no aparece en esta copia.
+3. Mapear las 40 tablas reales (incluidas cuatro tablas MGR adicionales a las 36 declaradas directamente en el inicializador principal).
+4. Crear y probar importador PostgreSQL con preservación exacta de IDs, tipos, JSON, fechas, importes, estados e historiales; reconciliar referencias manualmente porque no hay FOREIGN KEY declaradas.
+5. Ejecutar el ensayo completo sobre una instancia PostgreSQL aislada antes de cualquier corte.
+
+**Estado actualizado: copia íntegra a nivel SQLite; migración productiva aún no autorizada ni lista.** No se modificó el archivo recibido ni la base de Railway.
