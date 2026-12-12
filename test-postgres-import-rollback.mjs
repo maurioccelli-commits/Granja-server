@@ -41,7 +41,7 @@ try {
     ], { encoding: "utf8", env: process.env });
   } catch (error) { importError = error; }
   assert.ok(importError, "la importación debe fallar al crear el índice case-insensitive tras insertar las filas");
-  assert.match(String(importError.stderr), /IMPORT_ABORTED:.*duplicate key value violates unique constraint/i, "el error debe ocurrir al crear el índice coops después de insertar las filas");
+  assert.match(String(importError.stderr), /IMPORT_ABORTED: could not create unique index "coops_name_lower_unique"/i, "el error debe ocurrir al crear el índice coops después de insertar las filas");
 
   const afterTables = await client.query(
     "SELECT COUNT(*)::int AS n FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'"
