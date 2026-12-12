@@ -40,7 +40,7 @@ try {
     await Promise.all(Array.from({ length: count }, async (_, index) => {
       const userId = nextUserId++;
       const kind = index % 10;
-      const path = kind < 7 ? "/api/estado" : kind < 9 ? "/api/tutorial/fin" : "/api/parcela";
+      const path = kind < 7 ? "/api/estado" : kind < 9 ? "/api/mercado/estado" : "/api/tutorial/fin";
       const requestStarted = performance.now();
       try {
         const response = await fetch(base + path, {
