@@ -28,6 +28,12 @@ export function drawEventRandom({ seed, domain, eventKey, index = 0 }) {
   if (typeof eventKey !== "string" || !eventKey.trim() || eventKey.length > 512) {
     throw new TypeError("La clave del evento debe ser un texto de 1 a 512 caracteres.");
   }
+  if (typeof index === "number" && !Number.isSafeInteger(index)) {
+    throw new TypeError("El índice numérico debe ser un entero seguro.");
+  }
+  if (typeof index !== "number" && typeof index !== "string" && typeof index !== "bigint") {
+    throw new TypeError("El índice del sorteo debe ser un entero no negativo.");
+  }
   let drawIndex;
   try {
     drawIndex = BigInt(index);
