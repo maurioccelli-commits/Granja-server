@@ -34,6 +34,7 @@ import { projectPlots } from "./src/game/plot-projection.js";
 import { projectFarmerLevel } from "./src/game/farmer-level-projection.js";
 import { projectPeriods } from "./src/game/period-projection.js";
 import { projectOrdersView } from "./src/game/orders-projection.js";
+import { projectPublicEvents } from "./src/game/events-projection.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const railwayUsage = createRailwayUsage();
@@ -1039,7 +1040,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   const evRow = (e) => { const params = JSON.parse(e.params || "{}"); return { id: e.id, type: e.type, title: e.title, desc: e.descr, params, fx: evFx(e.type, params), status: e.status, durH: e.dur / HOUR,
     endsIn: e.status === "active" ? Math.max(0, e.ends - now()) : null, remaining: e.status === "paused" || e.status === "draft" || e.status === "scheduled" ? e.rem : null,
     startsIn: e.status === "scheduled" ? Math.max(0, e.starts - now()) : null, startsAt: e.status === "scheduled" ? e.starts : null, created: e.created }; };
-  const eventosPublicos = () => { evSync(); return db.prepare("SELECT * FROM events WHERE status IN ('active','paused') ORDER BY id DESC LIMIT 5").all().map(evRow); };
+  const eventosPublicos = () => projectPublicEvents(db.prepare("SELECT * FROM events WHERE status IN ('active','paused','scheduled') ORDER BY id DESC").all(), now(), evFx);
   // Efectos de los eventos activos (el más nuevo de cada tipo manda). Mientras el granjero "trabaja en el pasado" no hay efectos.
   const climaEn = (t) => {
     let h = (Math.floor((t - TZ_OFFSET) / (6 * HOUR)) * 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 13;
