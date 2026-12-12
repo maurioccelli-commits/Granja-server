@@ -14,6 +14,22 @@ try {
   rehearseMgrMigration(db);
   const tables = db.prepare("SELECT name,sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all();
   const indexes = db.prepare("SELECT name,tbl_name,sql FROM sqlite_master WHERE type='index' AND sql IS NOT NULL ORDER BY name").all();
+  const pendingTables = new Map(tables.map((table) => [
+    table.name,
+    db.prepare('PRAGMA foreign_key_list("' + table.name + '")').all().map((fk) => fk.table),
+  ]));
+  const orderedTables = [];
+  while (pendingTables.size) {
+    let progressed = false;
+    for (const [name, dependencies] of pendingTables) {
+      if (dependencies.every((dependency) => !pendingTables.has(dependency))) {
+        orderedTables.push(tables.find((table) => table.name === name));
+        pendingTables.delete(name);
+        progressed = true;
+      }
+    }
+    if (!progressed) throw new Error("El esquema SQLite tiene un ciclo de claves foráneas; se requiere una traducción diferida explícita.");
+  }
   assert.equal(tables.length, 37);
   assert.ok(indexes.length >= 13, "Deben aparecer los índices explícitos de los módulos");
   let sqliteIndexCount = 0, rowidPrimaryKeyTables = 0;
@@ -32,7 +48,7 @@ try {
   await client.query(`CREATE SCHEMA ${schema}`);
   await client.query(`SET search_path TO ${schema}`);
 
-  for (const table of tables) {
+  for (const table of orderedTables) {
     const ddl = translateSqliteCreateTable({ table: table.name, sql: table.sql });
     await client.query(ddl);
   }
