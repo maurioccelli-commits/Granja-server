@@ -2980,6 +2980,18 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
   const readBody = (req, maxBytes) => readJsonBody(req, maxBytes);
   const tickets = new Map(); // id jugador -> { tipo, plot, ts } del video que está viendo
   const marketRateLimiter = createMarketRateLimiter(db);
+  const mgrExchangeRateLimit = new Map();
+  const allowMgrExchangeRequest = playerId => {
+    const now = Date.now();
+    let entry = mgrExchangeRateLimit.get(playerId);
+    if (!entry || now - entry.startedAt >= 60000) entry = { startedAt: now, count: 0 };
+    entry.count += 1;
+    mgrExchangeRateLimit.set(playerId, entry);
+    if (mgrExchangeRateLimit.size > 5000) {
+      for (const [key, value] of mgrExchangeRateLimit) if (now - value.startedAt >= 60000) mgrExchangeRateLimit.delete(key);
+    }
+    return { allowed: entry.count <= 24, retryAfter: Math.max(1, Math.ceil((60000 - (now - entry.startedAt)) / 1000)) };
+  };
   const auth = (req) => {
     const u = validarTelegram(req.headers["x-init-data"], CFG.botToken);
     if (u) return { id: u.id, name: u.first_name || "" };
@@ -3209,6 +3221,8 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (r === "mercado/cancelar") return json(res,200,game.mercadoCancelar(id,name,body));
         if (r === "mercado/calificar") return json(res,200,game.mercadoCalificar(id,body));
         if (r === "exchange/mgr/pool" && req.method === "GET") {
+          const limit = allowMgrExchangeRequest(id);
+          if (!limit.allowed) { res.setHeader("retry-after", String(limit.retryAfter)); return json(res, 429, { error: "Demasiadas consultas al Exchange. Esperá un momento.", retryAfter: limit.retryAfter }); }
           try {
             const pool = await getMGRExchangePool();
             return json(res, 200, pool);
@@ -3221,6 +3235,8 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           }
         }
         if (r === "exchange/mgr/quote" && req.method === "GET") {
+          const limit = allowMgrExchangeRequest(id);
+          if (!limit.allowed) { res.setHeader("retry-after", String(limit.retryAfter)); return json(res, 429, { error: "Demasiadas cotizaciones. Esperá un momento.", retryAfter: limit.retryAfter }); }
           try {
             const direction = url.searchParams.get("direction");
             const amount = url.searchParams.get("amount");
