@@ -20,6 +20,8 @@ on:
       - "src/db/migrations/001-background-jobs.sql"
       - "scripts/sqlite-schema-inventory.mjs"
       - "scripts/game-state-characterization-test.mjs"
+      - "scripts/plot-projection-test.mjs"
+      - "src/game/plot-projection.js"
       - "server.js"
       - "mgr-reserve-accounting.js"
       - "mgr-ton-fees.js"
@@ -77,6 +79,8 @@ jobs:
         run: node scripts/sqlite-schema-inventory.mjs
       - name: Characterize repeated game-state reads with a fixed clock
         run: node scripts/game-state-characterization-test.mjs
+      - name: Verify immutable crop plot projection
+        run: node scripts/plot-projection-test.mjs
       - name: Run isolated PostgreSQL safety checks
         run: node scripts/postgres-smoke-test.js
       - name: Run durable background-job checks
