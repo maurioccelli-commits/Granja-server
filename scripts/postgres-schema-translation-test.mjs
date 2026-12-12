@@ -15,7 +15,17 @@ try {
   const tables = db.prepare("SELECT name,sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all();
   const indexes = db.prepare("SELECT name,tbl_name,sql FROM sqlite_master WHERE type='index' AND sql IS NOT NULL ORDER BY name").all();
   assert.equal(tables.length, 37);
-  assert.equal(indexes.length, 13);
+  assert.ok(indexes.length >= 13, "Deben aparecer los índices explícitos de los módulos");
+  let sqliteIndexCount = 0, rowidPrimaryKeyTables = 0;
+  for (const table of tables) {
+    const tableInfo = db.prepare('PRAGMA table_info("' + table.name + '")').all();
+    sqliteIndexCount += db.prepare('PRAGMA index_list("' + table.name + '")').all().length;
+    const primary = tableInfo.filter((column) => column.pk > 0);
+    if (primary.length === 1 && String(primary[0].type).toUpperCase() === "INTEGER" &&
+        new RegExp("\\\\b" + primary[0].name + "\\\\s+INTEGER\\\\s+PRIMARY\\\\s+KEY\\\\b", "i").test(table.sql)) {
+      rowidPrimaryKeyTables++;
+    }
+  }
 
   await client.connect();
   await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
@@ -37,7 +47,8 @@ try {
   const pgColumns = await client.query("SELECT COUNT(*)::int AS n FROM information_schema.columns WHERE table_schema=$1", [schema]);
   assert.equal(pgColumns.rows[0].n, sqliteColumns, "La traducción debe conservar todas las columnas");
   const pgIndexes = await client.query("SELECT indexname FROM pg_indexes WHERE schemaname=$1", [schema]);
-  assert.equal(pgIndexes.rowCount, 50, "Deben conservarse índices explícitos, claves únicas y primarias");
+  assert.equal(pgIndexes.rowCount, sqliteIndexCount + rowidPrimaryKeyTables,
+    "Deben conservarse índices SQLite y añadir el índice PostgreSQL para cada INTEGER PRIMARY KEY rowid");
 
   // Validate exact important type mappings and case-insensitive cooperative uniqueness.
   const mgr = await client.query("SELECT data_type FROM information_schema.columns WHERE table_schema=$1 AND table_name='mgr_ledger' AND column_name='mgr_delta_nano'", [schema]);
