@@ -57,6 +57,13 @@ try {
   assert.equal(Number(committed.rows[0].events), 1);
   assert.equal(Number(committed.rows[0].jobs), 1);
 
+  // Complete the committed outbox item so the following single-item
+  // concurrency assertion tests one available job, not two independent jobs.
+  const committedClaim = await jobs.claim({ limit: 1, lockToken: "outbox-setup-worker" });
+  assert.equal(committedClaim.length, 1);
+  assert.equal(committedClaim[0].dedupe_key, "committed-notice");
+  assert.equal(await jobs.complete({ id: committedClaim[0].id, lockToken: "outbox-setup-worker" }), true);
+
   const first = await jobs.enqueue({ topic: "telegram.notice", dedupeKey: "notice-1", payload: { player: "test", message: "hello" } });
   const duplicate = await jobs.enqueue({ topic: "telegram.notice", dedupeKey: "notice-1", payload: { player: "test", message: "hello" } });
   assert.equal(first.created, true);
