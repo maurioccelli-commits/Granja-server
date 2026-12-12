@@ -55,7 +55,9 @@ try {
     repeatedViewEquivalent: true,
     persistedValuesEquivalent: true,
     preparationDatabaseWrites: writesAfterPreparation - writesBeforePreparation,
-    additionalDatabaseWrites: writesAfter - writesBefore,\n    legacyReadWrites: legacyWritesAfter - legacyWritesBefore,\n    legacyCleanupPersistedOnEconomicSave: true,
+    additionalDatabaseWrites: writesAfter - writesBefore,
+    legacyReadWrites: legacyWritesAfter - legacyWritesBefore,
+    legacyCleanupPersistedOnEconomicSave: true,
     finding: "La segunda apertura de estado conserva los valores, pero vuelve a ejecutar escrituras en SQLite.",
   }));
 } finally {
