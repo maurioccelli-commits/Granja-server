@@ -111,6 +111,28 @@ try {
   assert.equal(hasMGRExchangeTrialAuthorization(db, playerId, wallet), false);
   assert.equal(getMGRExchangeTrialState(db, playerId).signatureStatus, "awaiting_wallet_signature");
 
+  const retryChallenge = issueMGRExchangeTrialChallenge(db, playerId, now + 3);
+  const retryAuthorization = await verifyMGRExchangeTrialWallet({
+    db, playerId, address: wallet, chain: "-239",
+    proof: { payload: retryChallenge.payload, timestamp: Math.floor((now + 3) / 1000), signature: "mock" },
+    stateInit, expectedDomain: "granja.example", expectedWallet: wallet, now: now + 3, verify,
+  });
+  assert.equal(retryAuthorization.ok, true, "the same wallet may recover exactly one prepared-but-unconfirmed attempt");
+  assert.equal(hasMGRExchangeTrialAuthorization(db, playerId, wallet), true);
+  assert.equal(consumeMGRExchangeTrialAllowance(db, playerId, wallet, now + 4), true,
+    "the recovered authorization may prepare one final transaction");
+  assert.equal(consumeMGRExchangeTrialAllowance(db, playerId, wallet, now + 5), false,
+    "the second prepared transaction exhausts the two-attempt cap");
+
+  const exhaustedChallenge = issueMGRExchangeTrialChallenge(db, playerId, now + 6);
+  const exhausted = await verifyMGRExchangeTrialWallet({
+    db, playerId, address: wallet, chain: "-239",
+    proof: { payload: exhaustedChallenge.payload, timestamp: Math.floor((now + 6) / 1000), signature: "mock" },
+    stateInit, expectedDomain: "granja.example", expectedWallet: wallet, now: now + 6, verify,
+  });
+  assert.equal(exhausted.status, "trial_already_authorized_or_used",
+    "a third attempt is blocked even with another valid proof");
+
   const otherPlayerChallenge = issueMGRExchangeTrialChallenge(db, playerId + 1, now);
   await assert.rejects(() => verifyMGRExchangeTrialWallet({
     db, playerId: playerId + 1, address: wallet, chain: "-239",
