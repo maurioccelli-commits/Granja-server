@@ -82,6 +82,30 @@ try {
   assert.equal(retry.replayed, false, "Una operación revertida debe poder reintentarse con la misma clave");
   assert.equal(rolledBackCalls, 2);
 
+  let withdrawalEffects = 0;
+  const withdraw = () => store.run({
+    scope: "mgr.withdraw",
+    key: "withdraw-attempt-concurrent",
+    fingerprint: "player-1:125000",
+    work: async client => {
+      withdrawalEffects++;
+      const result = await client.query(
+        `UPDATE economic_test_accounts
+         SET mgr_balance = mgr_balance - 125000
+         WHERE player_id = 'player-1' AND mgr_balance >= 125000
+         RETURNING mgr_balance::text`,
+      );
+      assert.equal(result.rowCount, 1);
+      return { withdrawalId: "withdrawal-concurrent-1", reserved: "125000", balance: result.rows[0].mgr_balance };
+    },
+  });
+  const [withdrawalA, withdrawalB] = await Promise.all([withdraw(), withdraw()]);
+  assert.equal(withdrawalEffects, 1, "Dos solicitudes concurrentes de un mismo retiro deben producir una sola reserva");
+  assert.equal(withdrawalA.result.withdrawalId, withdrawalB.result.withdrawalId);
+  assert.equal([withdrawalA, withdrawalB].filter(x => x.replayed).length, 1);
+  const afterWithdraw = await pool.query("SELECT mgr_balance::text FROM economic_test_accounts WHERE player_id='player-1'");
+  assert.equal(afterWithdraw.rows[0].mgr_balance, "625000");
+
   console.log("POSTGRESQL_IDEMPOTENCY_OK");
   console.log("Doble solicitud concurrente, replay, clave reutilizada con datos distintos y rollback: OK");
 } finally {
