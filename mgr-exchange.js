@@ -37,8 +37,8 @@ export function calculateMGRExchangeQuote({ direction, amount, pool }) {
     feePercent,
     impactPercent,
     minOutput: output * 0.99,
-    outputSymbol: buy ? "MGR" : "GRAM",
-    inputSymbol: buy ? "GRAM" : "MGR",
+    outputSymbol: buy ? "MGR" : "TON",
+    inputSymbol: buy ? "TON" : "MGR",
   };
 }
 
@@ -74,7 +74,7 @@ export async function getMGRExchangePool({ env = process.env, fetchImpl = fetch 
   const symbol0 = String(asset0.symbol || asset0.display_name || "").toUpperCase();
   const symbol1 = String(asset1.symbol || asset1.display_name || "").toUpperCase();
   if (!([symbol0, symbol1].includes("MGR") && (isGram(symbol0) || isGram(symbol1)))) {
-    throw new Error("El pool configurado no corresponde al par MGR/GRAM. Par detectado: " + [symbol0, symbol1].join(" / "));
+    throw new Error("El pool configurado no corresponde al par MGR/TON. Par detectado: " + [symbol0, symbol1].join(" / "));
   }
   const mgrAsset = symbol0 === "MGR" ? asset0 : asset1;
   const mgrAddress = symbol0 === "MGR" ? pool.token0_address : pool.token1_address;
@@ -91,12 +91,12 @@ export async function getMGRExchangePool({ env = process.env, fetchImpl = fetch 
   const gramAddress = isGram(symbol0) ? pool.token0_address : pool.token1_address;
   if (rawAddress(gramAsset.contract_address) !== rawAddress(gramAddress)) throw new Error("La metadata GRAM no coincide con el token del pool.");
   if (pool.deprecated === true || pool.is_locked === true || pool.router_is_locked === true) {
-    throw new Error("El pool MGR/GRAM está bloqueado o marcado como obsoleto en STON.fi.");
+    throw new Error("El pool MGR/TON está bloqueado o marcado como obsoleto en STON.fi.");
   }
   const decimals0 = Math.max(0, Math.min(18, Number(asset0.decimals) || 0));
   const decimals1 = Math.max(0, Math.min(18, Number(asset1.decimals) || 0));
   const reserve0 = units(pool.reserve0, decimals0), reserve1 = units(pool.reserve1, decimals1);
-  if (!(reserve0 > 0) || !(reserve1 > 0)) throw new Error("El pool MGR/GRAM no tiene reservas suficientes.");
+  if (!(reserve0 > 0) || !(reserve1 > 0)) throw new Error("El pool MGR/TON no tiene reservas suficientes.");
   const reserveMGR = symbol0 === "MGR" ? reserve0 : reserve1;
   const reserveGRAM = isGram(symbol0) ? reserve0 : reserve1;
   const lpFee = Number(pool.lp_fee), protocolFee = Number(pool.protocol_fee);
@@ -114,7 +114,7 @@ export async function getMGRExchangePool({ env = process.env, fetchImpl = fetch 
     network: "mainnet",
     source: "STON.fi",
     poolAddress,
-    pair: "MGR / GRAM",
+    pair: "MGR / TON",
     mgrMasterVerified: true,
     tokenMGRAddress: mgrAddress,
     tokenGRAMAddress: isGram(symbol0) ? pool.token0_address : pool.token1_address,
@@ -222,6 +222,11 @@ export async function simulateMGRExchangeQuote({ direction, amount, fetchImpl = 
     routerAddress: simulation.router_address,
     routerVersion: pool.routerVersion,
     routerMinorVersion: pool.routerMinorVersion,
+    tokenMGRAddress: pool.tokenMGRAddress,
+    tokenGRAMAddress: pool.tokenGRAMAddress,
+    gramAssetKind: pool.gramAssetKind,
+    decimalsMGR: pool.decimalsMGR,
+    decimalsGRAM: pool.decimalsGRAM,
     routerInfo: {
       address: simulation.router.address,
       majorVersion: Number(simulation.router.major_version),
@@ -246,17 +251,18 @@ export async function simulateMGRExchangeQuote({ direction, amount, fetchImpl = 
 }
 
 
-export async function buildMGRExchangeTransaction({ direction, amount, walletAddress, env = process.env } = {}) {
+export async function buildMGRExchangeTransaction({ direction, amount, walletAddress, env = process.env, fetchImpl = fetch, clientFactory = options => new Client(options) } = {}) {
+  if (!["buy", "sell"].includes(direction)) throw new Error("Dirección de intercambio inválida.");
   if (!walletAddress) throw new Error("Conectá una wallet TON Mainnet para preparar el intercambio.");
   const owner = Address.parse(String(walletAddress));
   if (owner.workChain !== 0) throw new Error("La wallet debe pertenecer a TON Mainnet.");
-  const quote = await simulateMGRExchangeQuote({ direction, amount });
+  const quote = await simulateMGRExchangeQuote({ direction, amount, fetchImpl });
   if (rawAddress(quote.routerInfo.address) !== rawAddress(quote.routerAddress)) throw new Error("El Router de la simulación no coincide con el Router verificado.");
   if (String(quote.gramAssetKind).toLowerCase() !== "ton" || rawAddress(quote.tokenGRAMAddress) !== rawAddress(TON_NATIVE_ADDRESS)) {
     throw new Error("El SDK no puede preparar la ruta: GRAM no coincide con el TON nativo verificado.");
   }
   const contracts = dexFactory(quote.routerInfo);
-  const client = new Client({
+  const client = clientFactory({
     endpoint: env.TONCENTER_RPC_URL || "https://toncenter.com/api/v2/jsonRPC",
     apiKey: env.TONCENTER_API_KEY || undefined,
   });
