@@ -16,7 +16,11 @@ assert.equal(nivelPorXP(110), 3);
 assert.equal(nivelPorXP(xpParaNivel(100)), 100);
 
 const server = readFileSync("server.js", "utf8");
-assert.match(server, /p\.extra\.gxp = cosechasPrevias \* XP_POR_COSECHA/);
+const projection = readFileSync("src/game/farmer-level-projection.js", "utf8");
+assert.match(server, /if \(!Number\.isFinite\(p\.extra\.gxp\)\) \{ p\.extra\.gxp = level\.xp; p\.extra\.gmax = level\.legacyGmax \?\? level\.unlockedCrop; \}/,
+  "La primera acción que suma XP debe inicializar el nivel heredado desde la proyección sin mutar lecturas");
+assert.match(projection, /Number\(extra\.lc\?\.h \|\| 0\)\) \* xpPerHarvest/,
+  "La proyección debe reconstruir la XP heredada desde el contador histórico de cosechas");
 assert.equal((server.match(/sumarXP\(p, XP_POR_COSECHA\)/g) || []).length, 2,
   "La cosecha manual y la del Granjero Premium deben sumar XP");
 assert.equal((server.match(/sumarXP\(p, 10\)/g) || []).length, 2,

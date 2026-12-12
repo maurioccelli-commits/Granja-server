@@ -1,0 +1,218 @@
+# CI aislado: usa PostgreSQL efímero en GitHub Actions; nunca Railway ni datos de jugadores.
+name: PostgreSQL isolated pilot
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [work/postgresql-scalability]
+    paths:
+      - "scripts/postgres-smoke-test.js"
+      - "scripts/postgres-schema-translation-test.mjs"
+      - "src/db/sqlite-postgres-ddl.js"
+      - "scripts/postgres-data-fingerprint-test.mjs"
+      - "scripts/postgres-full-migration-rehearsal-test.mjs"
+      - "scripts/sqlite-snapshot-preflight.mjs"
+      - "scripts/sqlite-snapshot-preflight-test.mjs"
+      - "scripts/migrate-sqlite-snapshot-to-postgres.mjs"
+      - "scripts/migration-cli-guard-test.mjs"
+      - "src/db/sqlite-postgres-migrator.js"
+      - "src/db/postgres-economic-audit.js"
+      - "src/db/data-fingerprint.js"
+      - "scripts/postgres-job-store-test.js"
+      - "scripts/postgres-worker-runner-test.js"
+      - "scripts/postgres-notification-outbox-test.js"
+      - "src/jobs/worker-runner.js"
+      - "scripts/postgres-idempotency-test.js"
+      - "scripts/postgres-concurrency-test.js"
+      - "src/db/postgres.js"
+      - "src/jobs/postgres-job-store.js"
+      - "src/db/postgres-idempotency-store.js"
+      - "src/db/migrations/002-operation-idempotency.sql"
+      - "src/db/migrations/001-background-jobs.sql"
+      - "scripts/sqlite-schema-inventory.mjs"
+      - "scripts/postgres-schema-translation-test.mjs"
+      - "src/db/sqlite-postgres-ddl.js"
+      - "scripts/game-state-characterization-test.mjs"
+      - "scripts/plot-projection-test.mjs"
+      - "scripts/staking-projection-test.mjs"
+      - "scripts/period-projection-test.mjs"
+      - "scripts/farmer-level-projection-test.mjs"
+      - "scripts/orders-projection-test.mjs"
+      - "scripts/orders-admin-summary-test.mjs"
+      - "scripts/weekly-orders-integration-test.mjs"
+      - "scripts/weekly-orders-runtime-test.mjs"
+      - "src/game/weekly-orders.js"
+      - "src/game/orders-admin-summary.js"
+      - "scripts/events-projection-test.mjs"
+      - "scripts/events-active-projection-test.mjs"
+      - "scripts/events-maintenance-test.mjs"
+      - "scripts/events-database-maintenance-test.mjs"
+      - "scripts/farmer-settlement-cursor-test.mjs"
+      - "scripts/player-random-transaction-test.mjs"
+      - "scripts/player-event-random-test.mjs"
+      - "scripts/order-generation-state-test.mjs"
+      - "scripts/deterministic-order-generator-test.mjs"
+      - "src/game/player-event-random.js"
+      - "src/game/order-generation-state.js"
+      - "src/game/deterministic-order-generator.js"
+      - "scripts/player-random-postgres-transaction-test.mjs"
+      - "src/game/player-random.js"
+      - "src/game/farmer-settlement-cursor.js"
+      - "src/game/plot-projection.js"
+      - "src/game/staking-projection.js"
+      - "src/game/period-projection.js"
+      - "src/game/farmer-level-projection.js"
+      - "src/game/orders-projection.js"
+      - "src/game/events-projection.js"
+      - "src/game/events-active-projection.js"
+      - "src/game/events-maintenance.js"
+      - "server.js"
+      - "mgr-reserve-accounting.js"
+      - "mgr-ton-fees.js"
+      - ".github/workflows/postgresql-pilot.yml"
+  pull_request:
+    branches: [test/railway-consumo-testnet]
+    paths:
+      - "server.js"
+      - "scripts/game-state-characterization-test.mjs"
+      - "scripts/farmer-settlement-cursor-test.mjs"
+      - "scripts/player-random-transaction-test.mjs"
+      - "scripts/player-event-random-test.mjs"
+      - "src/game/player-event-random.js"
+      - "src/game/player-random.js"
+      - "src/game/farmer-settlement-cursor.js"
+      - "scripts/plot-projection-test.mjs"
+      - "scripts/staking-projection-test.mjs"
+      - "scripts/period-projection-test.mjs"
+      - "scripts/farmer-level-projection-test.mjs"
+      - "scripts/orders-projection-test.mjs"
+      - "scripts/orders-admin-summary-test.mjs"
+      - "scripts/weekly-orders-integration-test.mjs"
+      - "scripts/weekly-orders-runtime-test.mjs"
+      - "src/game/weekly-orders.js"
+      - "src/game/orders-admin-summary.js"
+      - "scripts/events-projection-test.mjs"
+      - "scripts/events-active-projection-test.mjs"
+      - "scripts/events-maintenance-test.mjs"
+      - "scripts/events-database-maintenance-test.mjs"
+      - "scripts/postgres-smoke-test.js"
+      - "scripts/postgres-data-fingerprint-test.mjs"
+      - "scripts/postgres-full-migration-rehearsal-test.mjs"
+      - "scripts/sqlite-snapshot-preflight.mjs"
+      - "scripts/sqlite-snapshot-preflight-test.mjs"
+      - "scripts/migrate-sqlite-snapshot-to-postgres.mjs"
+      - "scripts/migration-cli-guard-test.mjs"
+      - "src/db/sqlite-postgres-migrator.js"
+      - "src/db/postgres-economic-audit.js"
+      - "src/db/data-fingerprint.js"
+      - "scripts/postgres-job-store-test.js"
+      - "scripts/postgres-worker-runner-test.js"
+      - "scripts/postgres-notification-outbox-test.js"
+      - "scripts/postgres-idempotency-test.js"
+      - "src/db/postgres.js"
+      - "src/jobs/worker-runner.js"
+      - "src/jobs/postgres-job-store.js"
+      - "src/db/postgres-idempotency-store.js"
+      - "src/db/migrations/002-operation-idempotency.sql"
+      - "src/db/migrations/001-background-jobs.sql"
+      - ".github/workflows/postgresql-pilot.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: mini_granja_ci
+          POSTGRES_USER: mini_granja_ci
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mini_granja_ci -d mini_granja_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PG_TEST_URL: postgresql://mini_granja_ci:ci-only-password@localhost:5432/mini_granja_ci
+      DATABASE_URL: postgresql://mini_granja_ci:ci-only-password@localhost:5432/mini_granja_ci
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Install PostgreSQL test driver (CI only)
+        run: npm ci
+      - name: Export exact legacy SQLite schema from an in-memory database
+        run: node scripts/sqlite-schema-inventory.mjs
+      - name: Rehearse full SQLite schema translation in PostgreSQL
+        run: node scripts/postgres-schema-translation-test.mjs
+      - name: Characterize repeated game-state reads with a fixed clock
+        run: node scripts/game-state-characterization-test.mjs
+      - name: Verify immutable crop plot projection
+        run: node scripts/plot-projection-test.mjs
+      - name: Verify pending staking reward projection
+        run: node scripts/staking-projection-test.mjs
+      - name: Verify immutable periodic mission projection
+        run: node scripts/period-projection-test.mjs
+      - name: Verify pure farmer level projection
+        run: node scripts/farmer-level-projection-test.mjs
+      - name: Verify immutable weekly orders projection
+        run: node scripts/orders-projection-test.mjs
+      - name: Verify admin order summary is read-only
+        run: node scripts/orders-admin-summary-test.mjs
+      - name: Verify integrated deterministic weekly orders
+        run: node scripts/weekly-orders-integration-test.mjs
+      - name: Verify deterministic weekly orders in game runtime
+        run: node scripts/weekly-orders-runtime-test.mjs
+      - name: Verify read-only public event projection
+        run: node scripts/events-projection-test.mjs
+      - name: Verify active event effects without writes
+        run: node scripts/events-active-projection-test.mjs
+      - name: Verify independent event maintenance scheduler
+        run: node scripts/events-maintenance-test.mjs
+      - name: Verify event transitions against in-memory SQLite
+        run: node scripts/events-database-maintenance-test.mjs
+      - name: Verify farmer cursor never skips work after the step limit
+        run: node scripts/farmer-settlement-cursor-test.mjs
+      - name: Verify deterministic player random rollback and retry
+        run: node scripts/player-random-transaction-test.mjs
+      - name: Verify deterministic event-scoped player random
+        run: node scripts/player-event-random-test.mjs
+      - name: Verify weekly order generation identity transitions
+        run: node scripts/order-generation-state-test.mjs
+      - name: Verify deterministic order generation and retry stability
+        run: node scripts/deterministic-order-generator-test.mjs
+      - name: Verify player random rollback and concurrency in PostgreSQL
+        run: node scripts/player-random-postgres-transaction-test.mjs
+      - name: Run isolated PostgreSQL safety checks
+        run: node scripts/postgres-smoke-test.js
+      - name: Verify exact SQLite to PostgreSQL data fingerprints
+        run: node scripts/postgres-data-fingerprint-test.mjs
+      - name: Verify read-only SQLite snapshot preflight
+        run: node scripts/sqlite-snapshot-preflight-test.mjs
+      - name: Verify guarded migration CLI
+        run: node scripts/migration-cli-guard-test.mjs
+      - name: Rehearse full SQLite to PostgreSQL data migration
+        run: node scripts/postgres-full-migration-rehearsal-test.mjs
+      - name: Run durable background-job checks
+        run: node scripts/postgres-job-store-test.js
+      - name: Run isolated worker execution checks
+        run: node scripts/postgres-worker-runner-test.js
+      - name: Run simulated Telegram notification outbox checks
+        run: node scripts/postgres-notification-outbox-test.js
+      - name: Run economic idempotency checks
+        run: node scripts/postgres-idempotency-test.js
+      - name: Run staged PostgreSQL concurrency checks (100 to 2000)
+        run: node scripts/postgres-concurrency-test.js

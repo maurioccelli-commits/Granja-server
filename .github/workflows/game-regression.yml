@@ -1,0 +1,44 @@
+# Regresión completa del servidor en un runner efímero; nunca usa Railway ni datos reales.
+name: Full isolated game regression
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [work/postgresql-scalability]
+  pull_request:
+    branches: [test/railway-consumo-testnet]
+
+permissions:
+  contents: read
+
+jobs:
+  full-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Install project dependencies in runner only
+        run: npm ci
+      - name: Run complete project regression suite
+        run: npm test
+      - name: Verify Telegram code publication retries
+        run: node --no-warnings test-telegram-code-publication-retry.mjs
+      - name: Verify indexed offline notifications and community activity counts
+        run: node test-offline-notification-index.mjs
+      - name: Verify deterministic weekly orders in game runtime
+        run: node scripts/weekly-orders-runtime-test.mjs
+      - name: Verify read-only SQLite snapshot preflight
+        run: node scripts/sqlite-snapshot-preflight-test.mjs
+      - name: Verify guarded migration CLI
+        run: node scripts/migration-cli-guard-test.mjs
+      - name: Verify isolated SQLite and Valkey cache adapters
+        run: node --no-warnings test-cache-adapters.mjs

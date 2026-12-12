@@ -1,0 +1,66 @@
+name: Dependency security audit
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 8 * * 1"
+  push:
+    branches: [work/postgresql-scalability]
+    paths:
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/dependency-security.yml"
+  pull_request:
+    branches: [test/railway-consumo-testnet]
+    paths:
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/dependency-security.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  npm-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Install dependencies from lock or generate the first lock
+        run: |
+          if [ -f package-lock.json ]; then
+            npm install --package-lock-only --ignore-scripts --no-audit
+            npm ci
+          else
+            npm install --package-lock-only --ignore-scripts --no-audit
+          fi
+      - name: Audit dependency vulnerabilities
+        run: npm audit --audit-level=high
+      - name: Commit first dependency lockfile
+        if: github.event_name == 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: lock npm dependencies"
+            git push origin "HEAD:${{ github.head_ref || github.ref_name }}"
+          fi
+      - name: Upload generated npm lock for review
+        uses: actions/upload-artifact@v7
+        with:
+          name: generated-package-lock
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 1

@@ -12,9 +12,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
       - name: Install dependencies
@@ -39,14 +39,14 @@ jobs:
           node scripts/prepare-mgr-testnet.js > build/mgr-testnet-deploy-request.full.json
           node --input-type=module -e "import fs from 'node:fs'; const p=JSON.parse(fs.readFileSync('build/mgr-testnet-deploy-request.full.json','utf8')); fs.writeFileSync('build/mgr-testnet-deploy-request.json', JSON.stringify({network:p.network,treasury:p.treasury,masterAddress:p.masterAddress,totalSupply:p.totalSupply,decimals:p.decimals,mintable:p.mintable,metadataUri:p.metadataUri,transaction:p.transactions.deploy},null,2));"
       - name: Upload unsigned deployment request
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mgr-testnet-deploy-request-${{ github.sha }}
           path: build/mgr-testnet-deploy-request.json
           if-no-files-found: error
           retention-days: 1
       - name: Upload compiled MGR Jetton artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mgr-jetton-build-${{ github.sha }}
           path: |
@@ -61,7 +61,7 @@ jobs:
       - name: Generate unsigned deploy-only Mainnet request
         run: node scripts/prepare-mgr-mainnet.js > build/mgr-mainnet-deploy-request.json
       - name: Upload unsigned Mainnet deploy-only request
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mgr-mainnet-deploy-request-${{ github.sha }}
           path: build/mgr-mainnet-deploy-request.json
