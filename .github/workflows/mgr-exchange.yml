@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "mgr-exchange.js"
+      - "mgr-exchange-trial.js"
+      - "test-mgr-exchange-trial.mjs"
       - "test-mgr-exchange.mjs"
       - "test-mgr-exchange-live.mjs"
       - "server.js"
@@ -25,6 +27,8 @@ jobs:
       - run: npm install --ignore-scripts --no-audit --no-fund
       - run: node --check server.js
       - run: node --check mgr-exchange.js
+      - run: node --check mgr-exchange-trial.js
       - run: node --check public/mgr-exchange.js
       - run: node --no-warnings test-mgr-exchange.mjs
+      - run: node --no-warnings test-mgr-exchange-trial.mjs
       - run: node --no-warnings test-mgr-exchange-live.mjs
