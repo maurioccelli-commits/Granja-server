@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { calculateMGRExchangeQuote, getMGRExchangePool, simulateMGRExchangeQuote } from "./mgr-exchange.js";
+import { calculateMGRExchangeQuote, getMGRExchangePool, simulateMGRExchangeQuote, buildMGRExchangeTransaction } from "./mgr-exchange.js";
 
 const pool = { reserveMGR: 3_460_412, reserveGRAM: 5.90459, totalFeePercent: 0.2 };
 const buy = calculateMGRExchangeQuote({ direction: "buy", amount: 1, pool });
@@ -28,7 +28,7 @@ const responses = new Map([
   }}],
   ["https://api.ston.fi/v1/assets/" + mgrMaster, { asset: { symbol: "MGR", decimals: 9, contract_address: mgrMaster }}],
   ["https://api.ston.fi/v1/assets/" + gramMaster, { asset: { symbol: "GRAM", decimals: 9, contract_address: gramMaster }}],
-  ["https://api.ston.fi/v1/routers/" + gramMaster, { router: { major_version: 2, is_locked: false }}],
+  ["https://api.ston.fi/v1/routers/" + gramMaster, { router: { major_version: 2, minor_version: 2, pton_master_address: gramMaster, pton_version: "v2", pton_wallet_address: gramMaster, router_type: "ConstantProduct", is_locked: false }}],
 ]);
 const fakeFetch = async url => {
   const value = String(url);
@@ -38,7 +38,7 @@ const fakeFetch = async url => {
       offer_units: "1000000000", ask_units: "1000000000", min_ask_units: "990000000",
       recommended_min_ask_units: "985000000", fee_percent: "0.2", price_impact: "0.005",
       slippage_tolerance: "0.01", gas_params: { gas_budget: "30000000" },
-      pool_address: fakePoolAddress, router_address: gramMaster, offer_address: gramMaster, ask_address: mgrMaster
+      pool_address: fakePoolAddress, router_address: gramMaster, offer_address: gramMaster, ask_address: mgrMaster, router: { address: gramMaster, major_version: 2, minor_version: 2, pton_master_address: gramMaster, pton_version: "v2", pton_wallet_address: gramMaster, router_type: "ConstantProduct" }
     })
   };
   const data = responses.get(value);
