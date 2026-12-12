@@ -46,23 +46,26 @@ export function createPostgresJobStore(database) {
       return { created: false, job: existing.rows[0] };
     },
 
-    async claim({ limit = 10, lockToken, staleAfterSeconds = 300 } = {}) {
+    async claim({ limit = 10, lockToken, staleAfterSeconds = 300, maxAttempts = 8 } = {}) {
       positiveInteger(limit, "limit", 100);
       requiredText(lockToken, "lockToken", 200);
       positiveInteger(staleAfterSeconds, "staleAfterSeconds", 86400);
+      positiveInteger(maxAttempts, "maxAttempts", 100);
       return database.withTransaction(async client => {
         await client.query(
           `UPDATE background_jobs
-           SET status = 'pending', lock_token = NULL, locked_at = NULL,
-               available_at = NOW(), updated_at = NOW()
+           SET status = CASE WHEN attempts >= $2 THEN 'dead' ELSE 'pending' END,
+               lock_token = NULL, locked_at = NULL,
+               available_at = NOW(), updated_at = NOW(),
+               last_error = CASE WHEN attempts >= $2 THEN 'Se agotaron los intentos tras una interrupción.' ELSE last_error END
            WHERE status = 'processing'
              AND locked_at < NOW() - ($1 * INTERVAL '1 second')`,
-          [staleAfterSeconds],
+          [staleAfterSeconds, maxAttempts],
         );
         const result = await client.query(
           `WITH picked AS (
              SELECT id FROM background_jobs
-             WHERE status = 'pending' AND available_at <= NOW()
+             WHERE status = 'pending' AND attempts < $2 AND available_at <= NOW()
              ORDER BY available_at, id
              FOR UPDATE SKIP LOCKED
              LIMIT $1
@@ -74,10 +77,22 @@ export function createPostgresJobStore(database) {
            WHERE jobs.id = picked.id
            RETURNING jobs.id, jobs.topic, jobs.dedupe_key, jobs.payload,
                      jobs.attempts, jobs.lock_token`,
-          [limit, lockToken],
+          [limit, maxAttempts, lockToken],
         );
         return result.rows;
       });
+    },
+
+    async renew({ id, lockToken, extendSeconds = 300 }) {
+      positiveInteger(extendSeconds, "extendSeconds", 86400);
+      const result = await database.query(
+        `UPDATE background_jobs
+         SET locked_at = NOW(), updated_at = NOW()
+         WHERE id = $1 AND status = 'processing' AND lock_token = $2
+         RETURNING id`,
+        [id, requiredText(lockToken, "lockToken", 200)],
+      );
+      return result.rowCount === 1;
     },
 
     async complete({ id, lockToken }) {
