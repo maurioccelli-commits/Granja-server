@@ -47,7 +47,7 @@ jobs:
       - name: Audit dependency vulnerabilities
         run: npm audit --audit-level=high
       - name: Commit first dependency lockfile
-        if: github.event_name != 'schedule'
+        if: github.event_name == 'push'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
