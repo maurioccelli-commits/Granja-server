@@ -74,7 +74,7 @@
       <p class="ex-note">La cotización proviene del simulador oficial de STON.fi con tolerancia del 1 %. Necesitás TON nativo para el gas de red. La wallet solo firma cuando confirmás.</p>
       <button class="ex-disabled" id="exSwap" disabled>🔒 Conectá tu wallet y cotizá</button>
     </div>
-    <p class="ex-note" style="margin:12px 3px">La integración final usará el SDK oficial de STON.fi y una única sesión TON Connect compartida con la aplicación. Ninguna operación se firmará ni enviará en esta etapa.</p>
+    <p class="ex-note" style="margin:12px 3px">La compra de prueba requiere TON Proof y tu firma manual en la wallet. El servidor no firma ni envía fondos por su cuenta.</p>
   `;
   const mgrView = document.getElementById("viewMgr");
   if (mgrView?.parentNode) mgrView.parentNode.insertBefore(view, mgrView.nextSibling);
@@ -139,6 +139,8 @@
     $("exVolume").textContent = pool.volume24hUsd == null ? "No informado" : "USD " + fmt(pool.volume24hUsd, 2);
     $("exUpdated").textContent = new Date(pool.updatedAt).toLocaleTimeString("es-AR");
     $("exPoolStatus").textContent = "Pool verificado por API STON.fi · " + short(pool.poolAddress) + " · Master MGR validado · Router v" + pool.routerVersion + " · solo lectura.";
+    if (pool.trialEnabled && pool.trialAuthorized && connectedWallet?.account?.address) trialAuthorized = true;
+    updateSwapButton();
     renderQuote();
   }
   async function refresh() {
@@ -231,6 +233,7 @@
     $("exConnectWallet").disabled = true;
     try {
       const ui = await ensureTonConnect();
+      if (!pool) await refresh();
       if (ui.connected) {
         await ui.disconnect();
         trialAuthorized = false;
@@ -259,8 +262,9 @@
         direction, amount, walletAddress: connectedWallet.account.address,
       });
       const q = tx.quote;
-      $("exOutput").textContent = fmt(q.outputAmount, buy ? 6 : 9) + (buy ? " MGR" : " GRAM");
-      $("exMinimum").textContent = fmt(q.minOutputAmount, buy ? 6 : 9) + (buy ? " MGR" : " GRAM");
+      if (tx.trial?.oneShot) trialAuthorized = false;
+      $("exOutput").textContent = fmt(q.outputAmount, buy ? 6 : 9) + (buy ? " MGR" : " TON");
+      $("exMinimum").textContent = fmt(q.minOutputAmount, buy ? 6 : 9) + (buy ? " MGR" : " TON");
       const summary = buy
         ? "Comprar " + q.outputAmount + " MGR\nPagás: " + q.inputAmount + " TON\nMínimo recibido: " + q.minOutputAmount + " MGR"
         : "Vender " + q.inputAmount + " MGR\nRecibís: " + q.outputAmount + " TON\nMínimo recibido: " + q.minOutputAmount + " TON";
