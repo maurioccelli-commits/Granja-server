@@ -72,7 +72,7 @@ export function createPostgresJobStore(database) {
            )
            UPDATE background_jobs AS jobs
            SET status = 'processing', attempts = jobs.attempts + 1,
-               locked_at = NOW(), lock_token = $2, updated_at = NOW()
+               locked_at = NOW(), lock_token = $3, updated_at = NOW()
            FROM picked
            WHERE jobs.id = picked.id
            RETURNING jobs.id, jobs.topic, jobs.dedupe_key, jobs.payload,
