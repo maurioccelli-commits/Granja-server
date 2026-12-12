@@ -49,8 +49,23 @@ Los importes de comisiones TON se almacenan actualmente como texto decimal y deb
 
 ## Pendientes antes de crear el esquema PostgreSQL
 
-1. Traducir la fotografía final de 37 tablas/257 columnas/50 índices a migraciones PostgreSQL versionadas.
+1. La primera traducción ejecutable de las 37 tablas/257 columnas ya se ensayó en PostgreSQL 16 efímero; falta convertirla en migraciones PostgreSQL versionadas, revisables y estables.
 2. Revisar claves foráneas existentes o ausentes y decidir cuáles pueden añadirse sin romper datos históricos.
 3. Normalizar las unidades de tiempo antes de cambiar enteros a tipos temporales.
 4. Mantener las columnas nano como enteros exactos de 64 bits y los valores nano-TON textuales hasta una conversión validada.
 5. Añadir pruebas automáticas que comparen el esquema PostgreSQL con esta fotografía.
+
+
+## Ensayo de traducción PostgreSQL — 2026-12-12
+
+Se añadió `src/db/sqlite-postgres-ddl.js` y la prueba `scripts/postgres-schema-translation-test.mjs`. En CI se crea el esquema SQLite completo en memoria, se aplica el backfill nano-MGR, se traducen las tablas e índices y se ejecuta el DDL contra PostgreSQL 16 efímero.
+
+Resultado de CI: `POSTGRES_SCHEMA_TRANSLATION_OK tables=37 columns=257 indexes=66`.
+
+- Las 37 tablas y 257 columnas se crean en PostgreSQL.
+- Los índices quedan en 66: 50 índices visibles en el inventario SQLite más los índices de clave primaria que PostgreSQL necesita crear para columnas que en SQLite son aliases de `rowid`.
+- Las claves foráneas se ordenan por dependencias para crear primero las tablas referenciadas.
+- La restricción `coops.name COLLATE NOCASE UNIQUE` se traduce a un índice único sobre `lower(name)`; la prueba verifica que `Huerta` y `HUERTA` no pueden coexistir.
+- Las columnas nano-MGR se verifican como `BIGINT`.
+
+Esto prueba que el DDL traducido puede ejecutarse en PostgreSQL y conserva la estructura observada. Todavía no es la migración de datos ni el archivo de migraciones versionadas para producción.
