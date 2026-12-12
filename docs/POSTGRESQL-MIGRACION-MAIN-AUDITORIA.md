@@ -56,3 +56,9 @@ La configuración actual de `main` mantiene `mgrTransactionsEnabled: false`; la 
 ## Estado
 
 **No listo para migrar en vivo todavía.** El primer bloqueo es la ausencia de integración PostgreSQL en `main`; el segundo es la falta de una copia verificable de la base de producción para ensayar el mapeo real. Esta rama sirve como línea de preparación basada en `main`; no cambia el servicio de producción.
+
+## Migraciones implícitas al abrir SQLite
+
+`openDb()` no es una apertura neutral: además de crear tablas/índices y agregar columnas históricas con `ALTER TABLE`, ejecuta transformaciones de datos. Convierte jugadores antiguos que todavía tienen `seeds IS NULL` a los arreglos JSON actuales y, si falta `mgr_meta.staking_semillas`, recalcula cosecha y reinicia arreglos de staking para todos los jugadores antes de escribir esa marca. Por eso el snapshot de origen debe tomarse con el servidor en un estado controlado y el migrador PostgreSQL debe reflejar el esquema efectivo después de estas transformaciones, sin volver a aplicarlas ni perder el valor anterior.
+
+La apertura también agrega columnas por intentos `ALTER TABLE ... ADD COLUMN` que capturan cualquier error como “ya existe”. En PostgreSQL, estas migraciones deben ser explícitas, versionadas y transaccionales; no replicar el patrón de ignorar cualquier error, porque podría ocultar un fallo real de permisos o de sintaxis.
