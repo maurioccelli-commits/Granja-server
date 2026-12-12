@@ -1,0 +1,109 @@
+# Separación segura entre consultas y actualización económica
+
+Fecha: 2026-12-12  
+Rama: `work/postgresql-scalability`
+
+## Objetivo
+
+Reducir el trabajo que hace el servidor al abrir o refrescar pantallas, sin alterar el resultado económico del juego. Esta auditoría es de diseño y no conecta PostgreSQL ni modifica servicios activos.
+
+## Estado actual verificado en `server.js`
+
+### 1. Preparación de solicitudes
+
+`game.prepararSolicitud(id, name)`:
+- Lee o crea el jugador mediante `ensure()`.
+- Comprueba si está suspendido.
+- Actualiza el nombre si cambió.
+- No ejecuta `granjeroTrabaja()`, `accrue()`, `roll()` ni `put()`.
+
+El middleware usa esta preparación para las rutas que no están en `rutasRequierenEstadoActualizado`. Es una separación útil ya existente.
+
+### 2. Pantalla principal: `GET/POST /api/estado`
+
+La ruta sigue llamando a `game.estado(id,name)`, que delega en `act()`. La transacción `act()`:
+1. Abre `BEGIN IMMEDIATE`.
+2. Carga/crea el jugador.
+3. Ejecuta `granjeroTrabaja(p)`.
+4. Ejecuta `accrue(p)`.
+5. Ejecuta `roll(p)`.
+6. Limpia estado del granjero automático.
+7. Ejecuta la acción recibida.
+8. Actualiza progreso de pedidos.
+9. Guarda el jugador completo mediante `put(p)`.
+10. Confirma la transacción y construye la vista.
+
+Por eso una consulta de pantalla no es actualmente una lectura: puede producir cambios económicos y guardar el registro entero.
+
+### 3. Qué hace la actualización económica
+
+- `accrue(p)` calcula recompensas acumuladas del staking y modifica el saldo pendiente `earned`; avanza `stake_t`.
+- `accrue(p)` también actualiza parcelas mediante `stepPlots(p)`.
+- La misma función procesa producción animal, alimento/agua, enfermedades, curaciones pendientes y muertes.
+- `granjeroTrabaja(p)` simula intervalos históricos del granjero automático; puede cosechar, sembrar, curar, regar, alimentar, gastar recursos, sumar experiencia y actualizar clasificaciones.
+- `roll(p)` prepara rachas y misiones del nuevo día.
+- `put(p)` valida procedencias de semillas y guarda múltiples campos JSON del jugador.
+
+No es seguro omitir estas operaciones ni retrasarlas sin definir una representación de progreso pendiente y reglas precisas de cálculo.
+
+### 4. Otra lectura que escribe: `POST /api/mercado/estado`
+
+`game.mercadoEstado(id)` abre una transacción y:
+- busca publicaciones vencidas,
+- devuelve recursos al vendedor,
+- marca publicaciones como expiradas,
+- inserta movimientos en el libro del mercado.
+
+Luego consulta y devuelve las publicaciones activas, reputación, ventas y compras. La consulta de mercado tiene, por tanto, una tarea de mantenimiento mezclada con la lectura.
+
+## Diseño recomendado: tres responsabilidades
+
+### A. Lectura de pantalla
+- Leer datos persistidos y construir la respuesta sin modificar saldos, inventario, historial ni estado económico.
+- Las proyecciones visuales (por ejemplo, tiempo restante de una planta) deben calcularse sin guardar.
+- No utilizar caché de saldos ni de inventario hasta que la invalidación sea explícita y esté probada.
+
+### B. Actualización económica del jugador
+- Ejecutar una sola vez por jugador y por intervalo de progreso que se esté procesando.
+- Aplicar los cambios en una única transacción.
+- Guardar un cursor temporal/progreso procesado que permita reintentar sin duplicar cosechas, recompensas, gastos ni muertes.
+- Las acciones económicas (cosechar, sembrar, vender, comprar, alimentar, cobrar staking, conversiones/retiros) deben forzar la actualización necesaria antes de validar saldo y aplicar el cambio, dentro de la misma transacción.
+- Si dos solicitudes del mismo jugador llegan a la vez, solo una puede reclamar y procesar el intervalo; la segunda debe leer el estado ya actualizado o esperar/reintentar.
+
+### C. Mantenimiento general
+- Vencimiento de publicaciones de mercado, generación de códigos, avisos, limpieza y tareas globales deben pasar a tareas programadas/cola con claves idempotentes.
+- La lectura del mercado solo consulta publicaciones vigentes. El proceso de mantenimiento devuelve recursos y registra la expiración una sola vez.
+- No confiar solo en un temporizador en memoria: debe existir una clave única/estado persistente para sobrevivir reinicios y varias instancias.
+
+## Secuencia segura de implementación
+
+1. **Caracterizar el comportamiento actual.** Crear pruebas de referencia con reloj controlado y copias de datos sintéticos para comparar antes/después: staking, parcelas, animales, granjero automático, cambio de día, misiones, pedidos y clasificaciones.
+2. **Extraer cálculo puro.** Separar funciones que calculan la vista/proyección de las que escriben. No cambiar reglas ni orden económico.
+3. **Probar una lectura sin escritura.** La respuesta de lectura debe coincidir con la vista actual para el mismo instante, pero sin cambiar la base de datos. Comprobar hash/filas antes y después.
+4. **Extraer el avance económico transaccional.** Procesar progreso con un cursor idempotente y bloqueo por jugador. Primero CI con SQLite temporal y luego PostgreSQL efímero.
+5. **Cambiar el endpoint principal solo después de superar equivalencia, reintentos, rollback y concurrencia.**
+6. **Separar expiraciones del mercado.** Probar dos trabajadores concurrentes, reinicio entre reclamación y confirmación, devolución única y ledger exacto.
+7. **Repetir carga HTTP** con jugadores preexistentes, no solo altas nuevas; comparar latencia, errores, escrituras y exactitud económica.
+
+## Pruebas obligatorias antes de integrar
+
+- Abrir/actualizar la pantalla repetidamente no altera saldos ni crea movimientos duplicados.
+- El tiempo transcurrido produce exactamente la misma cosecha, staking y producción animal que el comportamiento actual.
+- El granjero automático reproduce el mismo orden de acciones y gastos, incluso cruzando medianoche.
+- Dos peticiones concurrentes del mismo jugador no duplican recompensas ni consumos.
+- Una interrupción o rollback no deja un cursor adelantado sin sus cambios económicos.
+- Los rankings y misiones reflejan los mismos cambios y períodos.
+- Mercado: la expiración devuelve exactamente una vez todos los recursos y produce exactamente un asiento de ledger.
+- Las operaciones MGR/TON permanecen fuera de este cambio hasta que su propio flujo transaccional e idempotente esté validado.
+
+## Límites
+
+- No se conectó PostgreSQL al juego.
+- No se migraron datos.
+- No se modificó Testnet ni Producción.
+- No se fusionó el PR ni se desplegó.
+- Las métricas HTTP actuales son pruebas sintéticas en CI, no una certificación de miles de jugadores simultáneos.
+
+## Próximo cambio de código permitido
+
+Comenzar por pruebas de caracterización y extracción de cálculo puro, sin cambiar aún la semántica de `game.estado()`. No sustituir la actualización económica por una caché aproximada ni eliminar `BEGIN IMMEDIATE` antes de tener una alternativa transaccional probada.
