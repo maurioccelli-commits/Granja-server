@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import pg from "pg";
 import { createPostgresDatabase } from "../src/db/postgres.js";
 import { createPostgresPlayerRepository } from "../src/db/postgres-player-repository.js";
+import { createPlayerStateCodec } from "../src/db/player-state-codec.js";
+import { normalizeSeedProvenance } from "../seed-provenance.js";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error("DATABASE_URL es obligatorio para esta prueba.");
@@ -20,6 +22,14 @@ const scopedDatabase = {
   }),
 };
 const repository = createPostgresPlayerRepository(scopedDatabase);
+const cropCount = 25;
+const playerCodec = createPlayerStateCodec({
+  cropCount,
+  emptyAnimals: () => Array.from({ length: 5 }, () => ({ n: 0, fu: 0, pt: 0, st: 0 })),
+  zeros: () => Array(cropCount).fill(0),
+  decorIds: ["girasoles", "margaritas", "helechos", "magnolias", "orquideas", "lavandas", "petunias", "buganvillas", "begonias", "gardenias", "iris", "rosas", "tulipanes", "peonias", "hortensias", "hibiscos", "camelias", "jazmines", "geranios", "zinnias", "dalias", "crisantemos", "claveles", "lirios", "gladiolos", "bocasdragon", "dedaleras", "delfinios", "lupinos", "equinaceas", "rudbeckias", "coreopsis", "verbenas", "salvias", "romero", "menta", "hostas", "gramineas", "bambu", "boj"],
+  normalizeSeedProvenance,
+});
 const json = value => JSON.stringify(value);
 const initial = () => ({
   name: "Jugador de prueba", harv: 0, seed: 0, stake: 0, stake_t: 1800000000000,
@@ -87,11 +97,25 @@ try {
   assert.equal(legacyRead.collects, null);
   assert.equal(legacyRead.extra, null);
 
+  // Exercise the compatibility codec against a real PostgreSQL row and persist
+  // its normalized state through the same locked repository transaction.
+  await repository.withPlayer(legacyId, initial(), player => {
+    const state = playerCodec.decode(player);
+    assert.equal(state.animals.length, 5);
+    assert.deepEqual(state.collects, Array(cropCount).fill(0));
+    assert.equal(state.extra.seedProv.length, cropCount);
+    Object.assign(player, playerCodec.encode(state, state.nt_at));
+  });
+  const normalizedLegacy = await repository.read(legacyId);
+  assert.equal(JSON.parse(normalizedLegacy.animals).length, 5);
+  assert.deepEqual(JSON.parse(normalizedLegacy.collects), Array(cropCount).fill(0));
+  assert.equal(JSON.parse(normalizedLegacy.extra).seedProv.length, cropCount);
+
   // Never silently round a PostgreSQL BIGINT beyond JavaScript's safe integer range.
   await admin.query('UPDATE "' + schema + '".players SET stake_t = $1 WHERE id = $2', ["9007199254740992", legacyId]);
   await assert.rejects(repository.read(legacyId), /excede el rango seguro/);
 
-  console.log("POSTGRES_PLAYER_REPOSITORY_OK create=1 concurrentIncrements=40 rollback=verified existingStatePreserved=true legacyNullableJson=verified bigintPrecision=fail-closed");
+  console.log("POSTGRES_PLAYER_REPOSITORY_OK create=1 concurrentIncrements=40 rollback=verified existingStatePreserved=true legacyNullableJson=verified codecPostgresRoundtrip=verified bigintPrecision=fail-closed");
 } finally {
   await admin.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE').catch(() => {});
   await admin.end();
