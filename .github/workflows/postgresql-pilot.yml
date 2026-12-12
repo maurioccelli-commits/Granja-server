@@ -9,6 +9,7 @@ on:
       - "scripts/postgres-smoke-test.js"
       - "scripts/postgres-job-store-test.js"
       - "scripts/postgres-worker-runner-test.js"
+      - "scripts/postgres-notification-outbox-test.js"
       - "src/jobs/worker-runner.js"
       - "scripts/postgres-idempotency-test.js"
       - "scripts/postgres-concurrency-test.js"
@@ -22,19 +23,20 @@ on:
       - "mgr-reserve-accounting.js"
       - "mgr-ton-fees.js"
       - ".github/workflows/postgresql-pilot.yml"
-      - "scripts/sqlite-schema-inventory.mjs"
-      - "server.js"
-      - "mgr-reserve-accounting.js"
-      - "mgr-ton-fees.js"
   pull_request:
     branches: [test/railway-consumo-testnet]
     paths:
       - "scripts/postgres-smoke-test.js"
       - "scripts/postgres-job-store-test.js"
+      - "scripts/postgres-worker-runner-test.js"
+      - "scripts/postgres-notification-outbox-test.js"
       - "scripts/postgres-idempotency-test.js"
       - "src/db/postgres.js"
+      - "src/jobs/worker-runner.js"
+      - "src/jobs/postgres-job-store.js"
       - "src/db/postgres-idempotency-store.js"
       - "src/db/migrations/002-operation-idempotency.sql"
+      - "src/db/migrations/001-background-jobs.sql"
       - ".github/workflows/postgresql-pilot.yml"
 
 permissions:
@@ -78,9 +80,9 @@ jobs:
         run: node scripts/postgres-job-store-test.js
       - name: Run isolated worker execution checks
         run: node scripts/postgres-worker-runner-test.js
+      - name: Run simulated Telegram notification outbox checks
+        run: node scripts/postgres-notification-outbox-test.js
       - name: Run economic idempotency checks
         run: node scripts/postgres-idempotency-test.js
       - name: Run staged PostgreSQL concurrency checks (100 to 2000)
         run: node scripts/postgres-concurrency-test.js
-
-# Re-ejecutar validación tras ajustar la prueba concurrente.
