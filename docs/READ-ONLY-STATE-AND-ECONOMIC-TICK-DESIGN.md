@@ -316,3 +316,18 @@ El orden recomendado sigue siendo: lectura pura de pantalla; luego liquidación 
 ### Alcance
 
 Es una primera separación pequeña y acotada, no convierte aún toda la pantalla en lectura pura. `get()`, `nivelGranjero()`, `pedidosView()`, `eventosPublicos()` y `mods()` conservan efectos secundarios o dependencias que requieren tratamiento individual. No se cambió el comportamiento económico ni se desplegó.
+
+
+## Proyección pura del nivel del granjero integrada
+
+- Se añadió `src/game/farmer-level-projection.js`: calcula XP, nivel y cultivo desbloqueado para jugadores actuales y registros antiguos sin escribir ni modificar `extra`.
+- `nivelGranjero(p)` ahora usa esa proyección y deja de inicializar `extra.gxp`/`extra.gmax` solo por consultar la pantalla.
+- La inicialización heredada se conserva en `sumarXP()`, es decir, cuando ocurre una acción que realmente otorga experiencia. La proyección devuelve los valores heredados calculados para que la acción pueda inicializarlos con el mismo punto de partida antes de sumar XP.
+- Prueba `scripts/farmer-level-projection-test.mjs`: jugador antiguo, desbloqueo por inventario heredado, jugador moderno, determinismo e inmutabilidad.
+- Workflow `49005653081` SUCCESS, commit `80b5f736a4c87c43480e12e4ef8e075d3447ce17`. Se verificaron las proyecciones de parcelas, staking, misiones periódicas y nivel del granjero, junto con los controles PostgreSQL/worker/outbox/idempotencia y concurrencia 100–2000.
+
+### Pendientes de lectura pura
+
+- `pedidosView()` llama a `pedidosSemana()`, que genera pedidos aleatorios y modifica `extra.po` si cambió la semana o el tipo de animales. La acción `act()` ya llama a `pedidosSemana(p)` antes de guardar, por lo que se puede convertir la vista en proyección de pedidos persistidos sin alterar el flujo económico normal; falta probar todos los caminos que llaman a `view()`.
+- `eventosPublicos()` y `mods()` llaman a `evSync()`, que actualiza estados globales de eventos. No quitar esa sincronización de la lógica económica hasta tener un mantenimiento global fiable y una proyección temporal de estado para la pantalla.
+- `get()` también limpia decoraciones antiguas y escribe `extra` durante la lectura. La limpieza puede pasar a una normalización controlada al guardar o a una migración, pero hay que verificar primero todos los usos de `get()`.
