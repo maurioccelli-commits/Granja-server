@@ -1003,11 +1003,12 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   // cada proveedor tiene sus propios contadores y límites
   const adState = (id, prov = "adsgram") => {
     const mon = prov === "monetag", f = mon ? "prov='monetag'" : "(prov IS NULL OR prov!='monetag')";
-    const d = db.prepare(`SELECT COUNT(*) n, MAX(ts) last FROM ad_log WHERE player_id=? AND ts>? AND ${f}`).get(id, now() - 24 * HOUR);
-    const h = db.prepare(`SELECT COUNT(*) n FROM ad_log WHERE player_id=? AND ts>? AND ${f}`).get(id, now() - HOUR);
+    const t = now();
+    const d = db.prepare(`SELECT COUNT(*) n, MAX(ts) last, SUM(CASE WHEN ts>? THEN 1 ELSE 0 END) h FROM ad_log WHERE player_id=? AND ts>? AND ${f}`)
+      .get(t - HOUR, id, t - 24 * HOUR);
     const leftDay = Math.max(0, (mon ? CFG.monetagDailyLimit : CFG.adDailyLimit) - d.n);
-    const leftHour = Math.max(0, (mon ? CFG.monetagHourlyLimit : CFG.adHourlyLimit) - h.n);
-    const cool = d.last ? Math.max(0, Math.ceil((d.last + CFG.adCooldownSec * 1000 - now()) / 1000)) : 0;
+    const leftHour = Math.max(0, (mon ? CFG.monetagHourlyLimit : CFG.adHourlyLimit) - Number(d.h || 0));
+    const cool = d.last ? Math.max(0, Math.ceil((d.last + CFG.adCooldownSec * 1000 - t) / 1000)) : 0;
     return { leftDay, leftHour, left: Math.min(leftDay, leftHour), cool };
   };
   const adCheck = (id, prov) => {
