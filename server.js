@@ -554,6 +554,7 @@ export function validarTelegram(initData, botToken, maxAgeSec = 86400) {
 // ---- Lógica de juego ----
 export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
   let reloj = null; // mientras el granjero "trabaja en el pasado" el juego usa la hora de cada tarea
+  let modsCacheKey = null, modsCacheValue = null;
   const now = () => (reloj ?? nowReal());
   const lastAd = new Map(); // id jugador -> { crop, qty, ts } del último video con semillas
   const fail = (msg) => { const e = new Error(msg); e.status = 400; throw e; };
@@ -1038,6 +1039,8 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     const forecast = Array.from({ length: 9 }, (_, i) => { const at = (bloque + i) * 6 * HOUR + TZ_OFFSET, wx = RULES.weather ? climaEn(at + 1) : WEATHER[0]; return { at, icon: wx.icon, k: wx.k, name: wx.name, desc: wx.desc }; });
     return { k: w.k, icon: w.icon, name: w.name, desc: w.desc, until: fin, next: RULES.weather ? climaEn(fin + 1).icon : w.icon, forecast }; };
   const mods = () => {
+    const cacheKey = reloj === null ? "current" : "historical:" + reloj;
+    if (cacheKey === modsCacheKey) return modsCacheValue;
     const m = { rew: 1, grow: 1, dbl: 0, wdisc: 0, sdisc: 0, rdisc: 0, ani: 1, vid: 1 };
     // si el granjero trabaja "en el pasado" se usan los eventos que estaban activos en ese momento (ventana: fin - duración)
     let evs;
@@ -1057,6 +1060,8 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     for (const k of ["rew", "grow", "ani", "vid"]) m[k] = asc(F[k]).reduce((x, f) => x * f, 1);
     for (const k of ["dbl", "wdisc", "sdisc", "rdisc"]) m[k] = 1 - asc(F[k]).reduce((x, f) => x * (1 - f), 1);
     for (const k of ["wdisc", "sdisc", "rdisc"]) m[k] = Math.min(0.9, m[k]);
+    modsCacheKey = cacheKey;
+    modsCacheValue = m;
     return m;
   };
   const pago = (s) => Math.round(CROPS[s.c].reward * (s.x ? 2 : 1) * mods().rew);
@@ -1127,6 +1132,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     };
   };
   const act = (id, name, fn, admin = false) => {
+    modsCacheKey = null; modsCacheValue = null;
     db.exec("BEGIN IMMEDIATE");
     try {
       const p = ensure(id, name);
@@ -1173,6 +1179,7 @@ export function createGame(db, nowReal = () => Date.now(), rng = Math.random) {
     // Las acciones llaman a act() o administran su propia transacción; solo las lecturas
     // que necesitan producción actualizada deben llamar a estado().
     prepararSolicitud: (id, name) => {
+      modsCacheKey = null; modsCacheValue = null;
       const p = ensure(id, name);
       if (p.banned) fail("Tu cuenta está suspendida");
       if (name && name !== p.name) db.prepare("UPDATE players SET name=? WHERE id=?").run(name, id);
