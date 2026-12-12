@@ -7,8 +7,11 @@ on:
     paths:
       - "scripts/postgres-smoke-test.js"
       - "scripts/postgres-job-store-test.js"
+      - "scripts/postgres-idempotency-test.js"
       - "src/db/postgres.js"
       - "src/jobs/postgres-job-store.js"
+      - "src/db/postgres-idempotency-store.js"
+      - "src/db/migrations/002-operation-idempotency.sql"
       - "src/db/migrations/001-background-jobs.sql"
       - ".github/workflows/postgresql-pilot.yml"
   pull_request:
@@ -55,3 +58,5 @@ jobs:
         run: node scripts/postgres-smoke-test.js
       - name: Run durable background-job checks
         run: node scripts/postgres-job-store-test.js
+      - name: Run economic idempotency checks
+        run: node scripts/postgres-idempotency-test.js
