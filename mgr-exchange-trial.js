@@ -134,7 +134,11 @@ export function validateMGRExchangeTrialTransaction(tx, verifiedPool) {
   const message = tx.messages[0], quote = tx.quote;
   const mgrMaster = "0:945da96a0027ed7c48e7e121711482937b37981c937aa3f8aac4942e294dcaf3";
   const tonNative = "0:".concat("0".repeat(64));
-  if (rawAddress(message.address) !== rawAddress(verifiedPool?.routerAddress) ||
+  // For TON -> Jetton swaps, STON.fi SDK sends the outer message to pTON.
+  // pTON then forwards the embedded swap to the Router. Validate both hops:
+  // outer destination = the Router's configured pTON master; embedded route = verified Router.
+  if (rawAddress(message.address) !== rawAddress(quote.routerInfo?.ptonMasterAddress) ||
+      rawAddress(quote.routerInfo?.address) !== rawAddress(verifiedPool?.routerAddress) ||
       rawAddress(quote.routerAddress) !== rawAddress(verifiedPool?.routerAddress) ||
       rawAddress(quote.poolAddress) !== rawAddress(verifiedPool?.poolAddress) ||
       rawAddress(quote.askAddress) !== rawAddress(mgrMaster) ||
