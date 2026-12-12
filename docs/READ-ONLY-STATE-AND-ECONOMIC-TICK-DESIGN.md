@@ -127,3 +127,25 @@ Esto confirma un coste real que puede eliminarse en un futuro camino de lectura 
 `get(id)` puede corregir datos decorativos heredados y escribir `extra` al leer un jugador. Esa limpieza debe trasladarse a una migración explícita o a un paso de mantenimiento controlado antes de declarar que una ruta es estrictamente de solo lectura.
 
 `stepPlots(p)` avanza parcelas mutando `rem`, `lt`, enfermedad y estado seco. Es candidato a extraer como cálculo puro sobre una copia del jugador, pero debe preservar exactamente los límites temporales y no escribir en la base de datos. El staking, los animales y el granjero automático requieren tratamientos separados; no deben agruparse como si fueran una única proyección simple.
+
+
+## Primer cálculo extraído sin efectos secundarios
+
+Se creó `src/game/plot-projection.js` con `projectPlots(player, at, dryHours, hourMs)`:
+- recibe un jugador y un instante explícitos;
+- devuelve nuevas listas de parcelas y riego;
+- no consulta el reloj global ni SQLite;
+- no modifica el objeto original;
+- conserva las reglas existentes para cultivos heredados, crecimiento con agua, enfermedad, sequía y plantas ya secas.
+
+`stepPlots(p)` ahora delega en esa función y aplica el resultado al jugador dentro del procesamiento económico existente. No se cambió el orden de `act()`, ni se eliminó ninguna transacción o guardado.
+
+Pruebas:
+- Workflow PostgreSQL aislado: https://github.com/maurioccelli-commits/Granja-server/actions/runs/49001651786 — caracterización de lectura, proyección inmutable y todas las pruebas PostgreSQL en éxito.
+- Workflow HTTP aislado: https://github.com/maurioccelli-commits/Granja-server/actions/runs/49001651729 — carga HTTP completa en éxito, sin errores.
+- La prueba de proyección cubre cultivo heredado, riego parcial, enfermedad, sequía, planta enferma, planta seca y ausencia de parcela.
+- La medición HTTP de esta ejecución fue más lenta (jugadores recurrentes p95 538 ms; 1.000 en vuelo p95 5.629 ms; 2.000 en vuelo p95 4.679,7 ms). Es variabilidad del runner y no una mejora de rendimiento; esta extracción busca hacer posible la lectura pura futura, no se presenta como optimización ya medida.
+
+## Siguiente extracción
+
+El siguiente candidato debe ser la proyección de staking, que hoy actualiza `earned` y `stake_t` dentro de `accrue()`. Antes de extraerla, hay que diseñar cómo calcular la recompensa pendiente para mostrarla sin persistirla y cómo liquidarla exactamente una vez cuando una acción económica la necesite. Después vendrá la producción animal y, por separado, el granjero automático, que puede gastar recursos y afectar rankings.
