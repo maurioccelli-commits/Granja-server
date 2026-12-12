@@ -34,6 +34,8 @@ async function api(base, path, body, headers = {}) {
 try {
   const base = await listen();
   game.estado(731, "Monetag test");
+  // Start from Adsgram as the last provider so the alternation chooses Monetag first.
+  db.prepare("UPDATE players SET extra=? WHERE id=?").run(JSON.stringify({ adProviderLast: "adsgram" }), 731);
 
   let blocked = await api(base, "/api/anuncio/inicio", { prov: "monetag", tipo: "semillas" });
   assert.equal(blocked.status, 400, "Monetag must require its server-side secret");
@@ -69,6 +71,8 @@ try {
   assert.equal(metrics.players[0].player_id, 731);
 
   fakeNow += 31_000;
+  // Keep this second ticket on Monetag too; the previous reward updates the rotation state.
+  db.prepare("UPDATE players SET extra=? WHERE id=?").run(JSON.stringify({ adProviderLast: "adsgram" }), 731);
   const next = await api(base, "/api/anuncio/inicio", { prov: "monetag", tipo: "semillas" });
   assert.equal(next.status, 200);
   const nonValuedYmid = next.json.ymid;
