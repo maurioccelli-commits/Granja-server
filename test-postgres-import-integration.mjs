@@ -41,12 +41,12 @@ try {
  const ad=await client.query("SELECT prov FROM ad_log ORDER BY ts");
  assert.deepEqual(ad.rows.map(r=>r.prov),[null,"network"]);
 
+ const next=await client.query("INSERT INTO coops(name) VALUES('Second') RETURNING id");
+ assert.equal(Number(next.rows[0].id),2,"la secuencia debe continuar después del ID importado");
  await assert.rejects(
   client.query("INSERT INTO coops(name) VALUES('aEtHeR')"),
   error=>error.code==="23505"
  );
- const next=await client.query("INSERT INTO coops(name) VALUES('Second') RETURNING id");
- assert.equal(Number(next.rows[0].id),2,"la secuencia debe continuar después del ID importado");
 
  assert.throws(()=>execFileSync(process.execPath,[
   "scripts/sqlite-to-postgres-rehearsal.mjs","--source",source,"--apply","--confirm-empty-target"
