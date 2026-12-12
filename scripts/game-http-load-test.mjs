@@ -146,6 +146,62 @@ try {
     assert.equal(errors.length, 0, `Fallaron solicitudes de ${scenario.name}: ${JSON.stringify(errors.slice(0, 3))}`);
   }
 
+  // Modelo de jugadores recurrentes: 500 cuentas ya existentes reciben 5.000
+  // solicitudes. Evita confundir altas nuevas con la carga normal de jugadores activos.
+  const returningPlayerCount = 500;
+  const returningRequests = 5000;
+  const returningBaseId = 990000000;
+  for (let i = 0; i < returningPlayerCount; i++) game.estado(returningBaseId + i, "Jugador recurrente");
+  const returningLatencies = [];
+  const returningErrors = [];
+  const returningLoop = monitorEventLoopDelay({ resolution: 10 });
+  returningLoop.enable();
+  const returningStarted = performance.now();
+  let returningCursor = 0;
+  async function returningWorker() {
+    while (true) {
+      const index = returningCursor++;
+      if (index >= returningRequests) return;
+      const userId = returningBaseId + (index % returningPlayerCount);
+      const path = index % 10 < 7 ? "/api/estado" : "/api/mercado/estado";
+      const requestStarted = performance.now();
+      try {
+        const response = await fetch(base + path, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-dev-access-secret": secret,
+            "x-dev-user": String(userId),
+          },
+          body: "{}",
+        });
+        const body = await response.text();
+        returningLatencies.push(performance.now() - requestStarted);
+        if (!response.ok) returningErrors.push({ status: response.status, path, body: body.slice(0, 180) });
+      } catch (error) {
+        returningErrors.push({ status: "network", path, body: String(error).slice(0, 180) });
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: maxConcurrency }, () => returningWorker()));
+  const returningElapsed = performance.now() - returningStarted;
+  const returningPlayers = {
+    existingPlayers: returningPlayerCount,
+    requests: returningRequests,
+    maxInFlightRequests: maxConcurrency,
+    batchMs: Number(returningElapsed.toFixed(1)),
+    requestsPerSecond: Number((returningRequests / (returningElapsed / 1000)).toFixed(1)),
+    p50Ms: percentile(returningLatencies, 0.50),
+    p95Ms: percentile(returningLatencies, 0.95),
+    p99Ms: percentile(returningLatencies, 0.99),
+    eventLoopP95Ms: Number((returningLoop.percentile(95) / 1e6).toFixed(1)),
+    errors: returningErrors.length,
+    sampleErrors: returningErrors.slice(0, 3),
+  };
+  returningLoop.disable();
+  console.log(`GAME_HTTP_RETURNING players=${returningPlayerCount}; requests=${returningRequests}; errors=${returningErrors.length}; p95=${returningPlayers.p95Ms}ms; eventLoopP95=${returningPlayers.eventLoopP95Ms}ms`);
+  assert.equal(returningErrors.length, 0, `Fallaron solicitudes de jugadores recurrentes: ${JSON.stringify(returningErrors.slice(0, 3))}`);
+
   // Aumentar la presión del generador: 1.000 y 2.000 solicitudes en vuelo.
   // No equivale a conexiones persistentes de jugadores, pero permite observar el límite del servidor.
   const concurrencyStress = [];
@@ -214,6 +270,7 @@ try {
     loadModel: "Hasta 500 solicitudes en vuelo; mezcla escalonada y pruebas aisladas de 5.000 solicitudes por ruta",
     stages: report,
     isolatedRoutes,
+    returningPlayers,
     concurrencyStress,
     syntheticPlayersCreated: players,
     recentlySeenPlayers: recentlySeen,
