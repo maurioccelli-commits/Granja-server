@@ -105,6 +105,40 @@ try {
   const afterWithdraw = await pool.query("SELECT mgr_balance::text FROM economic_test_accounts WHERE player_id='player-1'");
   assert.equal(afterWithdraw.rows[0].mgr_balance, "625000");
 
+
+  // Different keys must still compete safely for the same available balance.
+  const spend = key => store.run({
+    scope: "mgr.withdraw",
+    key,
+    fingerprint: "player-1:400000",
+    work: async client => {
+      const result = await client.query(
+        `UPDATE economic_test_accounts
+         SET mgr_balance = mgr_balance - 400000
+         WHERE player_id = 'player-1' AND mgr_balance >= 400000
+         RETURNING mgr_balance::text`,
+      );
+      if (result.rowCount !== 1) {
+        const error = new Error("INSUFFICIENT_BALANCE");
+        error.code = "INSUFFICIENT_BALANCE";
+        throw error;
+      }
+      return { reserved: "400000", balance: result.rows[0].mgr_balance };
+    },
+  });
+  const competing = await Promise.allSettled([
+    spend("withdraw-distinct-attempt-A"),
+    spend("withdraw-distinct-attempt-B"),
+  ]);
+  assert.equal(competing.filter(x => x.status === "fulfilled").length, 1,
+    "Dos intentos distintos no pueden gastar dos veces un saldo insuficiente para ambos");
+  assert.equal(competing.filter(x => x.status === "rejected").length, 1);
+  const afterCompetition = await pool.query(
+    "SELECT mgr_balance::text FROM economic_test_accounts WHERE player_id='player-1'",
+  );
+  assert.equal(afterCompetition.rows[0].mgr_balance, "225000",
+    "Solo debe reservarse una de las dos solicitudes con claves distintas");
+
   console.log("POSTGRESQL_IDEMPOTENCY_OK");
   console.log("Doble solicitud concurrente, replay, clave reutilizada con datos distintos y rollback: OK");
 } finally {
