@@ -120,3 +120,13 @@ La etiqueta `production` existe para una futura operación de corte controlada; 
 ### Controles de objetos SQLite no compatibles
 
 El preflight y el importador ahora rechazan explícitamente vistas, triggers, tablas virtuales, tablas STRICT y columnas generadas/ocultas. Esos objetos no se copian silenciosamente ni se pierden: la migración se detiene para que se diseñe una traducción equivalente. Las pruebas aisladas cubren cada rechazo.
+
+
+### Identidad obligatoria del servidor PostgreSQL destino
+
+El CLI también exige que la URL de conexión coincida con un host permitido para el entorno declarado y que PostgreSQL confirme el nombre exacto de la base conectada. Deben configurarse, por separado:
+
+- Testnet: `MIGRATION_TESTNET_HOST` y `MIGRATION_TESTNET_DATABASE`.
+- Producción: `MIGRATION_PRODUCTION_HOST` y `MIGRATION_PRODUCTION_DATABASE`.
+
+Si falta cualquiera de esos valores, si el host de la URL no coincide o si `current_database()` devuelve otro nombre, la migración se detiene antes de copiar datos al destino. Las pruebas de CLI cubren la falta de identidad y el rechazo de un host incorrecto. No se guardan ni se imprimen contraseñas o URLs completas.
