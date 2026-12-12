@@ -3194,6 +3194,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (r.startsWith("exchange/mgr/") && String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase() !== "application/json") {
           return json(res, 415, { error: "El Exchange requiere Content-Type application/json" });
         }
+        // Dedicated one-wallet trial gate; the global swaps flag remains independent.
         const exchangeTrialEnabled = process.env.MGR_EXCHANGE_TRIAL_ENABLED === "1" &&
           typeof process.env.MGR_EXCHANGE_TRIAL_WALLET === "string" && process.env.MGR_EXCHANGE_TRIAL_WALLET.trim().length > 0;
         const exchangeExpectedDomain = () => {
