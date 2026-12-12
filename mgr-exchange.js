@@ -76,6 +76,10 @@ export async function getMGRExchangePool({ env = process.env, fetchImpl = fetch 
   }
   const mgrAsset = symbol0 === "MGR" ? asset0 : asset1;
   const mgrAddress = symbol0 === "MGR" ? pool.token0_address : pool.token1_address;
+  const gramAsset = isGram(symbol0) ? asset0 : asset1;
+  if (String(mgrAsset.kind || "").toLowerCase() !== "jetton" || String(gramAsset.kind || "").toLowerCase() !== "jetton") {
+    throw new Error("El pool debe contener los Jetton MGR y GRAM verificados, no TON nativo ni activos desconocidos.");
+  }
   let verifiedMgrMaster;
   try { verifiedMgrMaster = rawAddress(mgrAsset.contract_address || mgrAsset.address || mgrAddress); }
   catch { throw new Error("STON.fi devolvió una dirección MGR inválida."); }
