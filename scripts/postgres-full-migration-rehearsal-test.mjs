@@ -102,7 +102,19 @@ try {
     "No debe sobrescribirse un esquema de destino existente",
   );
 
-  console.log("POSTGRES_FULL_MIGRATION_REHEARSAL_OK tables=" + result.totalTables + " rows=" + result.totalRows + " sourceReadOnly=true identitySequences=verified");
+  // A malformed legacy integer must abort the entire import and remove the uncommitted schema.
+  sqlite.prepare("INSERT INTO mgr_ledger(player_id,kind,reference,created,mgr_delta_nano) VALUES(?,?,?,?,?)")
+    .run(playerId, "legacy-corruption-test", "migration-invalid-integer", now + 2, "not-an-integer");
+  const badSchema = "mini_granja_bad_migration_rehearsal";
+  await assert.rejects(
+    migrateSqliteDatabase({ sqliteDb: sqlite, pgClient: client, schema: badSchema }),
+    /no se puede normalizar sin pérdida/,
+    "Un valor INTEGER corrupto no debe convertirse ni redondearse",
+  );
+  const rolledBack = await client.query("SELECT 1 FROM pg_namespace WHERE nspname=$1", [badSchema]);
+  assert.equal(rolledBack.rowCount, 0, "Un fallo de conciliación debe revertir también el esquema y sus tablas");
+
+  console.log("POSTGRES_FULL_MIGRATION_REHEARSAL_OK tables=" + result.totalTables + " rows=" + result.totalRows + " sourceReadOnly=true identitySequences=verified rollback=verified");
 } finally {
   await client.query("DROP SCHEMA IF EXISTS " + schema + " CASCADE").catch(() => {});
   await client.end().catch(() => {});
