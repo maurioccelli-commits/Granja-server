@@ -168,6 +168,19 @@ export async function simulateMGRExchangeQuote({ direction, amount, fetchImpl = 
   if (!response.ok) throw new Error("STON.fi no pudo simular el intercambio (HTTP " + response.status + ").");
   const simulation = await response.json();
   if (!simulation?.ask_units || !simulation?.min_ask_units) throw new Error("STON.fi devolvió una simulación incompleta.");
+  try {
+    if (rawAddress(simulation.pool_address) !== rawAddress(pool.poolAddress)) throw new Error();
+    if (rawAddress(simulation.router_address) !== rawAddress(pool.routerAddress)) throw new Error();
+    if (rawAddress(simulation.offer_address) !== rawAddress(offerAddress)) throw new Error();
+    if (rawAddress(simulation.ask_address) !== rawAddress(askAddress)) throw new Error();
+  } catch {
+    throw new Error("La simulación de STON.fi no coincide con el pool o los tokens solicitados.");
+  }
+  const feePercent = Number(simulation.fee_percent);
+  const priceImpactPercent = Number(simulation.price_impact) * 100;
+  if (!Number.isFinite(feePercent) || !Number.isFinite(priceImpactPercent)) {
+    throw new Error("STON.fi devolvió una comisión o impacto de precio inválidos.");
+  }
   return {
     ok: true,
     readOnly: true,
@@ -176,8 +189,8 @@ export async function simulateMGRExchangeQuote({ direction, amount, fetchImpl = 
     inputAmount: fromAtomicUnits(simulation.offer_units || units, offerDecimals),
     outputAmount: fromAtomicUnits(simulation.ask_units, askDecimals),
     minOutputAmount: fromAtomicUnits(simulation.recommended_min_ask_units || simulation.min_ask_units, askDecimals),
-    feePercent: Number(simulation.fee_percent),
-    priceImpactPercent: Number(simulation.price_impact) * 100,
+    feePercent,
+    priceImpactPercent,
     slippageTolerance: Number(simulation.slippage_tolerance) * 100,
     gasBudgetGRAM: simulation.gas_params?.gas_budget ? fromAtomicUnits(simulation.gas_params.gas_budget, 9) : null,
     poolAddress: simulation.pool_address,
