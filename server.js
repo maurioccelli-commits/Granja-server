@@ -2552,6 +2552,19 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
     let s = ""; req.on("data", (c) => { s += c; if (s.length > 1e5) { no(new Error("grande")); req.destroy(); } });
     req.on("end", () => { try { ok(s ? JSON.parse(s) : {}); } catch (e) { no(e); } });
   });
+  // Los contadores comunitarios son orientativos: evitamos recorrer toda la tabla
+  // de jugadores en cada apertura de granja. Se actualizan como máximo cada 5 segundos.
+  let communityStatsCache = { updatedAt: 0, active: 0, total: 0 };
+  const communityStats = (at) => {
+    if (at - communityStatsCache.updatedAt >= 5000) {
+      communityStatsCache = {
+        updatedAt: at,
+        total: Number(db.prepare("SELECT COUNT(*) AS n FROM players").get().n || 0),
+        active: Number(db.prepare("SELECT COUNT(*) AS n FROM players WHERE last_seen>?").get(at - 5 * 60e3).n || 0),
+      };
+    }
+    return communityStatsCache;
+  };
   // Los tickets de anuncios se guardan en SQLite: sobreviven reinicios y no se pisan entre solicitudes.
   const auth = (req) => {
     const u = validarTelegram(req.headers["x-init-data"], CFG.botToken);
@@ -2697,9 +2710,8 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         if (r === "estado") {
           const state = playerState;
           const now = Date.now();
-          const total = Number(db.prepare("SELECT COUNT(*) AS n FROM players").get().n || 0);
-          const active = Number(db.prepare("SELECT COUNT(*) AS n FROM players WHERE last_seen>?").get(now - 5 * 60e3).n || 0);
-          return json(res, 200, { ...state, community: { active, total, updatedAt: now } });
+          const community = communityStats(now);
+          return json(res, 200, { ...state, community: { active: community.active, total: community.total, updatedAt: community.updatedAt } });
         }
         if (req.method !== "POST") return json(res, 405, { error: "Método no permitido" });
         const body = await readBody(req);
