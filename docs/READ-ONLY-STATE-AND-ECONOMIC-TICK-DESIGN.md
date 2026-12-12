@@ -340,3 +340,20 @@ Es una primera separación pequeña y acotada, no convierte aún toda la pantall
 - Se amplió `scripts/game-state-characterization-test.mjs`: prepara un jugador con decoración heredada inválida, mide `total_changes()` al ejecutar `prepararSolicitud()` y comprueba que la carga no escribe; luego verifica que un guardado económico persiste la limpieza.
 - El commit `83af3595d2bcd7b1e17c2c9913f13692bec07a0a` activó CI PostgreSQL aislado y HTTP sintético; resultado pendiente al documentar.
 - Esta modificación no cambia inventarios, cosechas, saldos, procedencia MGR ni recompensas.
+
+
+## Proyección pura de pedidos semanales integrada
+
+- Se añadió `src/game/orders-projection.js` para construir el bloque visible de pedidos sin crear ni modificar `extra.po`.
+- Cuando coinciden semana y tipos de animales, muestra los pedidos persistidos. Si cambió la semana, presenta la lista vacía hasta que la actualización normal del jugador genere el nuevo ciclo. Si cambió la composición de animales, conserva solo los pedidos completados para no mostrar pedidos activos que ya no correspondan.
+- `pedidosView(p)` utiliza ahora esa proyección; la generación/renovación de pedidos sigue en el flujo de actualización del jugador, no se trasladó a la pantalla.
+- Prueba `scripts/orders-projection-test.mjs`: semana actual, cambio de animales, semana nueva e inmutabilidad.
+- Workflow `49006135769` SUCCESS. Incluye esta prueba y los controles anteriores de PostgreSQL, workers, outbox, idempotencia y concurrencia.
+
+### Estado actualizado de lecturas pendientes
+
+- `eventosPublicos()` todavía sincroniza estados globales mediante `evSync()`; su conversión a lectura pura requiere proyectar los estados por hora y trasladar la persistencia a mantenimiento global idempotente.
+- `mods()` también invoca `evSync()` en el camino de tiempo actual, especialmente relevante para la liquidación económica. No se retiró esa sincronización ni se alteró el orden de las transacciones.
+- `get()` conserva la limpieza heredada en memoria y la persiste en el siguiente guardado normal.
+
+Este avance reduce escrituras causadas por la vista de pedidos, pero todavía no convierte `game.estado()` en una lectura sin liquidación económica. El siguiente cambio debe aislar la vista pública de eventos sin cambiar los efectos temporales que usa la economía.
