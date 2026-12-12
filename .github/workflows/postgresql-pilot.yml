@@ -30,6 +30,8 @@ on:
       - "scripts/postgres-idempotency-test.js"
       - "scripts/postgres-concurrency-test.js"
       - "src/db/postgres.js"
+      - "src/db/postgres-player-repository.js"
+      - "scripts/postgres-player-repository-test.js"
       - "src/jobs/postgres-job-store.js"
       - "src/db/migrations/002-background-jobs-fencing.sql"
       - "src/db/postgres-idempotency-store.js"
@@ -116,6 +118,8 @@ on:
       - "scripts/postgres-notification-outbox-test.js"
       - "scripts/postgres-idempotency-test.js"
       - "src/db/postgres.js"
+      - "src/db/postgres-player-repository.js"
+      - "scripts/postgres-player-repository-test.js"
       - "src/jobs/worker-runner.js"
       - "src/jobs/postgres-job-store.js"
       - "src/db/migrations/002-background-jobs-fencing.sql"
@@ -201,6 +205,8 @@ jobs:
         run: node scripts/player-random-postgres-transaction-test.mjs
       - name: Run isolated PostgreSQL safety checks
         run: node scripts/postgres-smoke-test.js
+      - name: Verify transactional PostgreSQL player repository
+        run: node scripts/postgres-player-repository-test.js
       - name: Verify exact SQLite to PostgreSQL data fingerprints
         run: node scripts/postgres-data-fingerprint-test.mjs
       - name: Verify read-only SQLite snapshot preflight
