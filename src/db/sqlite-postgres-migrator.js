@@ -14,7 +14,21 @@ function quoteIdentifier(value) {
 function qualified(schema, table) {
   return quoteIdentifier(schema) + "." + quoteIdentifier(table);
 }
+function assertNoUnsupportedSqliteObjects(db) {
+  const unsupported = db.prepare("SELECT type,name FROM sqlite_master WHERE type IN ('view','trigger') ORDER BY type,name").all();
+  if (unsupported.length) {
+    throw new Error("La copia SQLite contiene vistas o triggers que requieren migración explícita: " +
+      unsupported.map((item) => item.type + ":" + item.name).join(", "));
+  }
+  const virtualTables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND upper(sql) LIKE 'CREATE VIRTUAL TABLE%'").all();
+  if (virtualTables.length) throw new Error("La copia SQLite contiene tablas virtuales no soportadas: " + virtualTables.map((item) => item.name).join(", "));
+  const strictTables = db.prepare("PRAGMA table_list").all().filter((item) => item.schema === "main" && item.type === "table" && !String(item.name).startsWith("sqlite_") && Number(item.strict) === 1);
+  if (strictTables.length) throw new Error("La copia SQLite contiene tablas STRICT no soportadas: " + strictTables.map((item) => item.name).join(", "));
+}
 function columnsFor(db, table) {
+  const extended = db.prepare("PRAGMA table_xinfo(" + quoteIdentifier(table) + ")").all();
+  const hidden = extended.filter((column) => Number(column.hidden || 0) !== 0);
+  if (hidden.length) throw new Error("La tabla " + table + " contiene columnas generadas u ocultas no soportadas.");
   const rows = db.prepare("PRAGMA table_info(" + quoteIdentifier(table) + ")").all();
   if (!rows.length) throw new Error("La tabla " + table + " no tiene columnas.");
   return rows.map((column) => {
@@ -56,6 +70,7 @@ function orderedTablesFor(db) {
 }
 export function inspectSqliteSnapshot(sqliteDb) {
   if (!sqliteDb || typeof sqliteDb.prepare !== "function") throw new TypeError("Se requiere una conexión SQLite abierta.");
+  assertNoUnsupportedSqliteObjects(sqliteDb);
   const integrity = sqliteDb.prepare("PRAGMA integrity_check").all();
   if (integrity.length !== 1 || integrity[0].integrity_check !== "ok") {
     throw new Error("La copia SQLite no supera integrity_check.");
@@ -229,6 +244,7 @@ export async function migrateSqliteDatabase({
   }
   const foreignKeyViolations = sqliteDb.prepare("PRAGMA foreign_key_check").all();
   if (foreignKeyViolations.length) throw new Error("La copia SQLite de origen contiene violaciones de claves foráneas.");
+  assertNoUnsupportedSqliteObjects(sqliteDb);
 
   const exists = await pgClient.query("SELECT 1 FROM pg_namespace WHERE nspname=$1", [schema]);
   if (exists.rowCount) throw new Error("El esquema destino ya existe; no se sobrescribe: " + schema);
