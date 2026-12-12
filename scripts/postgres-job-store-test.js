@@ -69,6 +69,12 @@ try {
   assert.equal(first.created, true);
   assert.equal(duplicate.created, false);
   assert.equal(first.job.id, duplicate.job.id);
+  // Remove the first independent pending job so the next assertion isolates
+  // exactly one available job for the two competing workers.
+  const firstClaim = await jobs.claim({ limit: 1, lockToken: "first-job-worker" });
+  assert.equal(firstClaim.length, 1);
+  assert.equal(String(firstClaim[0].id), String(first.job.id));
+  assert.equal(await jobs.complete({ id: first.job.id, lockToken: "first-job-worker" }), true);
   await assert.rejects(
     jobs.enqueue({ topic: "telegram.notice", dedupeKey: "notice-1", payload: { player: "different", message: "changed" } }),
     /contenido diferente/,
