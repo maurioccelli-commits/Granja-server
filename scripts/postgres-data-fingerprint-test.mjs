@@ -49,6 +49,8 @@ try {
   // Integer values outside JS safe range must never be silently rounded.
   assert.throws(() => fingerprintRows([{ id: 1.5 }], [{ name: "id", kind: "integer" }]), /sin pérdida/);
   assert.throws(() => fingerprintRows([{ id: "01" }], [{ name: "id", kind: "integer" }]), /sin pérdida/);
+  assert.throws(() => fingerprintRows([{ amount: "1.25" }], [{ name: "amount", kind: "number" }]), /número finito/);
+  assert.throws(() => fingerprintRows([{ id: 1 }], [{ name: "missing", kind: "text" }]), /Falta la columna/);
 
   console.log("POSTGRES_DATA_FINGERPRINT_OK exact BIGINT, text/JSON, floats, NULL, binary, order-independent and mismatch detection");
 } finally {
