@@ -38,3 +38,17 @@ Este es el primer bloque de reconciliación y todavía usa tablas de prueba pequ
 ## Seguridad
 
 La prueba usa SQLite en memoria y PostgreSQL efímero de GitHub Actions. No abre archivos Railway, no necesita credenciales de producción, no altera SQLite persistente y no despliega nada.
+
+
+## Resultado CI — 2026-12-12
+
+El workflow `PostgreSQL isolated pilot` ejecutó correctamente:
+
+- `POSTGRES_SCHEMA_TRANSLATION_OK tables=37 columns=257 indexes=66`
+- `POSTGRES_DATA_FINGERPRINT_OK exact BIGINT, text/JSON, floats, NULL, binary, order-independent and mismatch detection`
+
+La huella comparó SQLite en memoria y PostgreSQL 16 efímero, con enteros mayores que el rango seguro de JavaScript. El test también confirmó que cambiar un solo valor cambia la huella y que reordenar filas no la cambia.
+
+Se corrigieron dos fallos detectados durante la construcción de estas pruebas: la lectura de BigInt de SQLite debe configurarse en la sentencia antes de ejecutar `.all()`, y la normalización decimal no debe usar una expresión regular que acepte una cadena numérica redondeada o ambigua.
+
+**Alcance:** se validó una tabla de ensayo con datos sintéticos, no se copiaron todavía las 37 tablas de una copia real. El paso siguiente es el importador transaccional completo, con huella por tabla, conciliación de dominios económicos y sincronización de secuencias.
