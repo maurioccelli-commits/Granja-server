@@ -92,6 +92,42 @@ try {
     requestId: req(), itemType: "seed", itemId: 0, qty: 1, payType: "seed", payId: 0, unitPrice: 1,
   }), /mismo recurso/, "no se puede ofrecer y cobrar el mismo recurso");
 
+  // Agua y remedios se intercambian como recursos unitarios; cada agua equivale a 12 horas.
+  function setConsumables(playerId, patch) {
+    const row = db.prepare("SELECT extra FROM players WHERE id=?").get(playerId);
+    const extra = row.extra ? JSON.parse(row.extra) : {};
+    Object.assign(extra, patch);
+    db.prepare("UPDATE players SET extra=? WHERE id=?").run(JSON.stringify(extra), playerId);
+  }
+  const consumables = (playerId) => JSON.parse(db.prepare("SELECT extra FROM players WHERE id=?").get(playerId).extra || "{}");
+  setConsumables(501, { ag: 5, rm: 4 });
+  setConsumables(502, { ag: 2, rm: 10 });
+  const waterOffer = game.mercadoPublicar(501, "Vendedor", {
+    requestId: req(), itemType: "water", itemId: 0, qty: 2, payType: "remedy", payId: 0, unitPrice: 3,
+  });
+  assert.equal(consumables(501).ag, 3, "publicar agua reserva unidades de 12 horas");
+  const waterBuy = game.mercadoComprar(502, "Comprador", { requestId: req(), listingId: waterOffer.listingId, qty: 1 });
+  assert.equal(waterBuy.total, 3);
+  assert.equal(consumables(502).ag, 3, "comprar una unidad entrega 12 horas de agua");
+  assert.equal(consumables(502).rm, 7, "el pago en remedios se descuenta del comprador");
+  assert.equal(consumables(501).rm, 7, "el vendedor recibe los remedios");
+  game.mercadoCancelar(501, "Vendedor", { requestId: req(), listingId: waterOffer.listingId });
+  assert.equal(consumables(501).ag, 4, "cancelar devuelve el agua restante reservada");
+  const remedyOffer = game.mercadoPublicar(501, "Vendedor", {
+    requestId: req(), itemType: "remedy", itemId: 0, qty: 2, payType: "water", payId: 0, unitPrice: 1,
+  });
+  assert.equal(consumables(501).rm, 5, "publicar remedios reserva el inventario");
+  const remedyBuy = game.mercadoComprar(502, "Comprador", { requestId: req(), listingId: remedyOffer.listingId, qty: 1 });
+  assert.equal(remedyBuy.total, 1);
+  assert.equal(consumables(502).rm, 8, "comprar remedios acredita una unidad");
+  assert.equal(consumables(502).ag, 2, "el pago consume una unidad de agua de 12 horas");
+  assert.equal(consumables(501).ag, 5, "el vendedor recibe una unidad de agua de 12 horas");
+  game.mercadoCancelar(501, "Vendedor", { requestId: req(), listingId: remedyOffer.listingId });
+  assert.equal(consumables(501).rm, 6, "cancelar devuelve los remedios no vendidos");
+  assert.throws(() => game.mercadoPublicar(502, "Comprador", {
+    requestId: req(), itemType: "water", itemId: 0, qty: 1, payType: "water", payId: 0, unitPrice: 1,
+  }), /mismo recurso/, "no se puede ofrecer y cobrar el mismo recurso");
+
   // Las rutas HTTP quedan protegidas por la autenticación del Mini App y el panel de auditoría por secreto admin.
   const oldDev = CFG.dev, oldSecret = CFG.mgrAdminSecret;
   CFG.dev = true; CFG.mgrAdminSecret = "market-test-secret";
