@@ -1,7 +1,8 @@
 # Inventario de portado del runtime SQLite → PostgreSQL
 
 Fecha: 2026-12-12  
-Base congelada: `main` en `1c9295622bde750152be7d79a0498c6fbefd4c7d`  
+Base congelada: `main` en `d4b79ee4405a1256814a8ce82c7d7d131f30e736`  
+Archivo `server.js` auditado: blob `1c9295622bde750152be7d79a0498c6fbefd4c7d`  
 Rama de trabajo: `work/postgresql-runtime-port-v1`
 
 ## Alcance y seguridad
