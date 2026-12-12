@@ -107,6 +107,7 @@ for(const {name} of db.prepare("SELECT name FROM sqlite_master WHERE type='table
  db.prepare(sql).run(...values);
  tableNames.push(name);
 }
+db.prepare("INSERT INTO coops(id,name,owner,created) VALUES(8,'École',7,7)").run();
 db.close();
 
 const client=new pg.Client({connectionString:process.env.DATABASE_URL});
@@ -116,12 +117,14 @@ try {
  const result=JSON.parse(out);
  assert.equal(result.result,"IMPORT_OK");
  assert.equal(result.tables,40);
- assert.equal(result.rows,40);
+ assert.equal(result.rows,41);
  assert.equal(result.reconciled.length,40);
  const count=await client.query("SELECT COUNT(*)::int AS n FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'");
  assert.equal(count.rows[0].n,40);
+ const unicode=await client.query("INSERT INTO coops(name,owner,created) VALUES('école',1,1) RETURNING id");
+ assert.equal(Number(unicode.rows[0].id),9,"SQLite NOCASE no pliega caracteres acentuados");
  const next=await client.query("INSERT INTO coops(name,owner,created) VALUES('Next',1,1) RETURNING id");
- assert.equal(Number(next.rows[0].id),8);
+ assert.equal(Number(next.rows[0].id),10);
  await assert.rejects(client.query("INSERT INTO coops(name,owner,created) VALUES('aETHER',1,1)"),e=>e.code==="23505");
  console.log("PostgreSQL full 40-table schema rehearsal passed.");
 } finally {
