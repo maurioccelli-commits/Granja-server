@@ -21,7 +21,7 @@ export function calculateMGRExchangeQuote({ direction, amount, pool }) {
   const afterFee = input * (1 - feePercent / 100);
   const output = reserveOut * afterFee / (reserveIn + afterFee);
   const spot = reserveOut / reserveIn;
-  const effective = output / input;
+  const effective = output / afterFee;
   const impactPercent = Math.max(0, (1 - effective / spot) * 100);
   return {
     input,
