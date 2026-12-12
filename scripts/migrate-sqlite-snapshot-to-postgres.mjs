@@ -5,6 +5,7 @@ import pg from "pg";
 import { openDb } from "../server.js";
 import { getAllocatedMgrNano } from "../mgr-accounting.js";
 import { ensureMgrReserveSchema, auditMgrReserves } from "../mgr-reserve-accounting.js";
+import { ensureMgrTonFeeSchema } from "../mgr-ton-fees.js";
 import { rehearseMgrMigration } from "./mgr-migration-dryrun.mjs";
 import { inspectSqliteSnapshot, migrateSqliteDatabase } from "../src/db/sqlite-postgres-migrator.js";
 
@@ -52,10 +53,13 @@ try {
   mkdirSync(dirname(args.workingCopy), { recursive: true });
   copyFileSync(args.source, args.workingCopy);
   workingDb = openDb(args.workingCopy);
+  ensureMgrTonFeeSchema(workingDb);
 
   const version = Number(workingDb.prepare("PRAGMA user_version").get().user_version);
   if (version === 0) rehearseMgrMigration(workingDb);
   else if (version !== 1) throw new Error("Versión SQLite MGR no compatible: " + version);
+  const upgradedVersion = Number(workingDb.prepare("PRAGMA user_version").get().user_version);
+  if (upgradedVersion !== 1) throw new Error("El backfill nano-MGR no dejó la versión 1 esperada.");
 
   ensureMgrReserveSchema(workingDb, { legacyEcosystemSpent: getAllocatedMgrNano(workingDb) });
   const sourceReserveAudit = auditMgrReserves(workingDb);
