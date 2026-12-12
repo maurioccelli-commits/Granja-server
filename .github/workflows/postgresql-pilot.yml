@@ -6,6 +6,7 @@ on:
     branches: [work/postgresql-scalability]
     paths:
       - "scripts/postgres-smoke-test.js"
+      - "src/db/postgres.js"
       - ".github/workflows/postgresql-pilot.yml"
   pull_request:
     branches: [test/railway-consumo-testnet]
