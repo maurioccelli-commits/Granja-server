@@ -130,3 +130,8 @@ El CLI también exige que la URL de conexión coincida con un host permitido par
 - Producción: `MIGRATION_PRODUCTION_HOST` y `MIGRATION_PRODUCTION_DATABASE`.
 
 Si falta cualquiera de esos valores, si el host de la URL no coincide o si `current_database()` devuelve otro nombre, la migración se detiene antes de copiar datos al destino. Las pruebas de CLI cubren la falta de identidad y el rechazo de un host incorrecto. No se guardan ni se imprimen contraseñas o URLs completas.
+
+
+### Protección contra cambios del backup durante la copia
+
+Antes de importar, el CLI calcula SHA-256 del archivo congelado, lo inspecciona en solo lectura, vuelve a calcular la huella y cancela si el archivo cambió. Después copia el backup a una ruta nueva y exige que la copia de trabajo tenga exactamente la misma huella de bytes. También rechaza archivos laterales WAL, SHM o journal. Así se evita continuar con una fuente que cambió durante la preparación o con una copia incompleta.
