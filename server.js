@@ -3206,6 +3206,8 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         };
         if (r === "exchange/mgr/proof-payload") {
           if (!exchangeTrialEnabled) return json(res, 423, { error: "La prueba controlada del Exchange no está habilitada." });
+          const limit = allowMgrExchangeRequest(id);
+          if (!limit.allowed) return json(res, 429, { error: "Demasiadas solicitudes de verificación. Esperá un momento." });
           try {
             const challenge = issueMGRExchangeTrialChallenge(db, Number(id));
             return json(res, 200, { ok: true, payload: challenge.payload, expires: challenge.expires });
@@ -3213,8 +3215,14 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
             return json(res, 400, { error: String(error?.message || "No se pudo generar el desafío TON Proof").slice(0, 180) });
           }
         }
+        if (r === "exchange/mgr/trial-status") {
+          const authorized = exchangeTrialEnabled && hasMGRExchangeTrialAuthorization(db, Number(id), body?.walletAddress);
+          return json(res, 200, { ok: true, trialEnabled: exchangeTrialEnabled, authorized });
+        }
         if (r === "exchange/mgr/verify-wallet") {
           if (!exchangeTrialEnabled) return json(res, 423, { error: "La prueba controlada del Exchange no está habilitada." });
+          const limit = allowMgrExchangeRequest(id);
+          if (!limit.allowed) return json(res, 429, { error: "Demasiadas solicitudes de verificación. Esperá un momento." });
           const result = await verifyMGRExchangeTrialWallet({
             db, playerId: Number(id), address: body?.address, chain: body?.network ?? body?.chain,
             publicKey: body?.public_key ?? body?.publicKey, proof: body?.proof,
