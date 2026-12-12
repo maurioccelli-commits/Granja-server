@@ -17,7 +17,7 @@ import { issueTonProofChallenge, verifyAndConsumeTonWalletProof } from "./mgr-wa
 import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEligibleSeedProvenance, assertSeedProvenance } from "./seed-provenance.js";
 import { parseMgrUnits, formatMgrUnits } from "./mgr-amounts.js";
 import { getMGRExchangePool, simulateMGRExchangeQuote, buildMGRExchangeTransaction } from "./mgr-exchange.js";
-import { issueMGRExchangeTrialChallenge, verifyMGRExchangeTrialWallet, hasMGRExchangeTrialAuthorization, consumeMGRExchangeTrialAllowance, validateMGRExchangeTrialTransaction } from "./mgr-exchange-trial.js";
+import { issueMGRExchangeTrialChallenge, verifyMGRExchangeTrialWallet, hasMGRExchangeTrialAuthorization, getMGRExchangeTrialState, consumeMGRExchangeTrialAllowance, validateMGRExchangeTrialTransaction } from "./mgr-exchange-trial.js";
 import { executeProductionMgrNanoMigration } from "./mgr-live-migration.js";
 import { requireMgrNanoSchema, getPlayerMgrNano, adjustPlayerMgrNano, getAllocatedMgrNano, adjustAllocatedMgrNano, addDailyConvertedMgrNano, appendMgrLedgerNano, insertMgrWithdrawalNano, getWithdrawalMgrNano, calculateMgrConversionNano } from "./mgr-accounting.js";
 import { createRailwayUsage } from "./railway-usage.js";
@@ -3215,7 +3215,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         }
         if (r === "exchange/mgr/trial-status") {
           const authorized = exchangeTrialEnabled && hasMGRExchangeTrialAuthorization(db, Number(id), body?.walletAddress);
-          return json(res, 200, { ok: true, trialEnabled: exchangeTrialEnabled, authorized });
+          return json(res, 200, { ok: true, trialEnabled: exchangeTrialEnabled, authorized, trialState: getMGRExchangeTrialState(db, Number(id)) });
         }
         if (r === "exchange/mgr/verify-wallet") {
           if (!exchangeTrialEnabled) return json(res, 423, { error: "La prueba controlada del Exchange no está habilitada." });
@@ -3237,7 +3237,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
               challenge_invalid_or_expired: "El desafío TON Proof venció o no corresponde a esta conexión. Desconectá y volvé a conectar.",
               challenge_already_used: "El desafío TON Proof ya fue utilizado. Desconectá y volvé a conectar.",
               proof_invalid: "La firma TON Proof no pudo verificarse para el dominio de Mini Granja.",
-              trial_already_authorized_or_used: "La autorización de prueba ya fue emitida o utilizada para esta cuenta.",
+              trial_already_authorized_or_used: "La compra piloto ya fue preparada y el permiso de un solo uso quedó consumido. No significa que la wallet haya firmado ni que exista una compra liquidada.",
             };
             return json(res, 403, { ok: false, error: reasons[result.status] || "No se pudo autorizar esta wallet para la prueba.", reason: result.status });
           }
