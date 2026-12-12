@@ -40,3 +40,5 @@ jobs:
         run: node scripts/sqlite-snapshot-preflight-test.mjs
       - name: Verify guarded migration CLI
         run: node scripts/migration-cli-guard-test.mjs
+      - name: Verify isolated SQLite and Valkey cache adapters
+        run: node --no-warnings test-cache-adapters.mjs
