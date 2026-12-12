@@ -2582,6 +2582,21 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
   // Los contadores comunitarios son orientativos: evitamos recorrer toda la tabla
   // de jugadores en cada apertura de granja. Se actualizan como máximo cada 5 segundos.
   let communityStatsCache = { updatedAt: 0, active: 0, total: 0 };
+  // La presencia es orientativa: persistimos last_seen como máximo cada 10 s por jugador
+  // y proceso, evitando convertir cada petición HTTP en una escritura SQLite adicional.
+  // El pequeño retraso no afecta el umbral comunitario de actividad de 5 minutos.
+  const lastSeenWriteCache = new Map();
+  const marcarActividad = (id, at = Date.now()) => {
+    const previous = lastSeenWriteCache.get(id) || 0;
+    if (at - previous < 10_000) return;
+    db.prepare("UPDATE players SET last_seen=? WHERE id=?").run(at, id);
+    lastSeenWriteCache.delete(id);
+    lastSeenWriteCache.set(id, at);
+    if (lastSeenWriteCache.size > 20_000) {
+      const oldest = lastSeenWriteCache.keys().next().value;
+      lastSeenWriteCache.delete(oldest);
+    }
+  };
   const communityStats = (at) => {
     if (at - communityStatsCache.updatedAt >= 5000) {
       communityStatsCache = {
@@ -2734,7 +2749,7 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
         const playerState = rutasRequierenEstadoActualizado.has(r)
           ? game.estado(id, name)
           : (game.prepararSolicitud(id, name), null);
-        db.prepare("UPDATE players SET last_seen=? WHERE id=?").run(Date.now(), id);
+        marcarActividad(id);
         if (r === "estado") {
           const state = playerState;
           const now = Date.now();
