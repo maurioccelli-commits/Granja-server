@@ -30,6 +30,10 @@ export function ensureMGRExchangeTrialStore(db) {
   if (!authorizationColumns.some(column => column.name === "signature_status")) {
     db.exec("ALTER TABLE mgr_exchange_trial_authorizations ADD COLUMN signature_status TEXT NOT NULL DEFAULT 'not_confirmed'");
   }
+  if (!authorizationColumns.some(column => column.name === "issue_count")) {
+    db.exec("ALTER TABLE mgr_exchange_trial_authorizations ADD COLUMN issue_count INTEGER NOT NULL DEFAULT 0");
+    db.exec("UPDATE mgr_exchange_trial_authorizations SET issue_count=1 WHERE status='issued'");
+  }
 }
 
 export function issueMGRExchangeTrialChallenge(db, playerId, now = Date.now()) {
@@ -84,15 +88,18 @@ export async function verifyMGRExchangeTrialWallet({
       db.exec("ROLLBACK");
       return { ok: false, status: "challenge_already_used" };
     }
-    const existing = db.prepare("SELECT wallet_address,status FROM mgr_exchange_trial_authorizations WHERE player_id=?").get(Number(playerId));
-    if (existing && (existing.wallet_address !== addressRaw || existing.status !== "authorized")) {
+    const existing = db.prepare("SELECT wallet_address,status,issue_count FROM mgr_exchange_trial_authorizations WHERE player_id=?").get(Number(playerId));
+    if (existing && (existing.wallet_address !== addressRaw ||
+        (existing.status === "issued" && Number(existing.issue_count || 0) >= 2) ||
+        !["authorized", "issued"].includes(existing.status))) {
       db.exec("ROLLBACK");
       return { ok: false, status: "trial_already_authorized_or_used" };
     }
-    db.prepare(`INSERT INTO mgr_exchange_trial_authorizations(player_id,wallet_address,status,verified_at)
-      VALUES(?,?,'authorized',?)
+    db.prepare(`INSERT INTO mgr_exchange_trial_authorizations(player_id,wallet_address,status,verified_at,issue_count)
+      VALUES(?,?,'authorized',?,0)
       ON CONFLICT(player_id) DO UPDATE SET wallet_address=excluded.wallet_address,
-      status='authorized',verified_at=excluded.verified_at,issued_at=NULL`)
+      status='authorized',verified_at=excluded.verified_at,issued_at=NULL,
+      signature_status='not_confirmed'`)
       .run(Number(playerId), addressRaw, now);
     db.exec("COMMIT");
     return { ok: true, status: "verified", address: addressRaw, network: "mainnet" };
@@ -128,8 +135,9 @@ export function consumeMGRExchangeTrialAllowance(db, playerId, address, now = Da
   db.exec("BEGIN IMMEDIATE");
   try {
     const changed = db.prepare(`UPDATE mgr_exchange_trial_authorizations
-      SET status='issued',issued_at=?,signature_status='awaiting_wallet_signature'
-      WHERE player_id=? AND wallet_address=? AND status='authorized'`)
+      SET status='issued',issued_at=?,signature_status='awaiting_wallet_signature',
+      issue_count=issue_count+1
+      WHERE player_id=? AND wallet_address=? AND status='authorized' AND issue_count<2`)
       .run(now, Number(playerId), raw).changes;
     db.exec(changed === 1 ? "COMMIT" : "ROLLBACK");
     return changed === 1;
