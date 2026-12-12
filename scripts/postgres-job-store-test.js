@@ -15,7 +15,7 @@ CREATE TABLE background_jobs (
  CHECK (status IN ('pending','processing','done','dead')),
  attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
  available_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), locked_at TIMESTAMPTZ,
- lock_token TEXT, last_error TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+ lock_token TEXT, fencing_token BIGINT NOT NULL DEFAULT 0, last_error TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), completed_at TIMESTAMPTZ,
  CONSTRAINT background_jobs_dedupe UNIQUE (topic, dedupe_key)
 );
@@ -62,7 +62,7 @@ try {
   const committedClaim = await jobs.claim({ limit: 1, lockToken: "outbox-setup-worker" });
   assert.equal(committedClaim.length, 1);
   assert.equal(committedClaim[0].dedupe_key, "committed-notice");
-  assert.equal(await jobs.complete({ id: committedClaim[0].id, lockToken: "outbox-setup-worker" }), true);
+  assert.equal(await jobs.complete({ id: committedClaim[0].id, lockToken: "outbox-setup-worker", fencingToken: committedClaim[0].fencing_token }), true);
 
   const first = await jobs.enqueue({ topic: "telegram.notice", dedupeKey: "notice-1", payload: { player: "test", message: "hello" } });
   const duplicate = await jobs.enqueue({ topic: "telegram.notice", dedupeKey: "notice-1", payload: { player: "test", message: "hello" } });
@@ -74,7 +74,7 @@ try {
   const firstClaim = await jobs.claim({ limit: 1, lockToken: "first-job-worker" });
   assert.equal(firstClaim.length, 1);
   assert.equal(String(firstClaim[0].id), String(first.job.id));
-  assert.equal(await jobs.complete({ id: first.job.id, lockToken: "first-job-worker" }), true);
+  assert.equal(await jobs.complete({ id: first.job.id, lockToken: "first-job-worker", fencingToken: firstClaim[0].fencing_token }), true);
   await assert.rejects(
     jobs.enqueue({ topic: "telegram.notice", dedupeKey: "notice-1", payload: { player: "different", message: "changed" } }),
     /contenido diferente/,
@@ -94,16 +94,16 @@ try {
   assert.equal(claimedA.length + claimedB.length, 1, "Un trabajo no puede quedar reclamado por dos trabajadores");
   const claimed = claimedA[0] || claimedB[0];
   const token = claimedA.length ? "worker-A" : "worker-B";
-  assert.equal(await jobs.complete({ id: claimed.id, lockToken: "wrong-worker" }), false);
-  assert.equal(await jobs.renew({ id: claimed.id, lockToken: "wrong-worker" }), false);
-  assert.equal(await jobs.renew({ id: claimed.id, lockToken: token }), true);
-  assert.equal(await jobs.complete({ id: claimed.id, lockToken: token }), true);
+  assert.equal(await jobs.complete({ id: claimed.id, lockToken: "wrong-worker", fencingToken: claimed.fencing_token }), false);
+  assert.equal(await jobs.renew({ id: claimed.id, lockToken: "wrong-worker", fencingToken: claimed.fencing_token }), false);
+  assert.equal(await jobs.renew({ id: claimed.id, lockToken: token, fencingToken: claimed.fencing_token }), true);
+  assert.equal(await jobs.complete({ id: claimed.id, lockToken: token, fencingToken: claimed.fencing_token }), true);
 
   const second = await jobs.enqueue({ topic: "telegram.notice", dedupeKey: "notice-2", payload: { player: "test2" } });
   const claimSecond = await jobs.claim({ limit: 1, lockToken: "worker-C" });
   assert.equal(claimSecond.length, 1);
   assert.equal(String(claimSecond[0].id), String(second.job.id));
-  const retried = await jobs.retry({ id: claimSecond[0].id, lockToken: "worker-C", error: "temporary", delaySeconds: 1, maxAttempts: 3 });
+  const retried = await jobs.retry({ id: claimSecond[0].id, lockToken: "worker-C", fencingToken: claimSecond[0].fencing_token, error: "temporary", delaySeconds: 1, maxAttempts: 3 });
   assert.equal(retried.status, "pending");
   await pool.query("UPDATE background_jobs SET available_at = NOW() - INTERVAL '1 second' WHERE id = $1", [second.job.id]);
 
@@ -131,8 +131,11 @@ try {
   const recovered = await jobs.claim({ limit: 1, lockToken: "worker-I", staleAfterSeconds: 60, maxAttempts: 3 });
   assert.equal(String(recovered[0].id), String(fifth.job.id), "Un trabajo interrumpido con intentos disponibles debe recuperarse");
   assert.equal(recovered[0].attempts, 2);
-  assert.equal(await jobs.complete({ id: fifth.job.id, lockToken: "worker-H" }), false, "El trabajador antiguo no debe completar el trabajo recuperado");
-  assert.equal(await jobs.complete({ id: fifth.job.id, lockToken: "worker-I" }), true);
+  assert.ok(BigInt(recovered[0].fencing_token) > BigInt(claimedFifth.fencing_token), "La generación debe aumentar al recuperar el trabajo");
+  assert.equal(await jobs.complete({ id: fifth.job.id, lockToken: "worker-H", fencingToken: claimedFifth.fencing_token }), false, "El trabajador antiguo no debe completar el trabajo recuperado");
+  assert.equal(await jobs.renew({ id: fifth.job.id, lockToken: "worker-H", fencingToken: claimedFifth.fencing_token }), false, "El trabajador antiguo no debe renovar su lease");
+  assert.equal(await jobs.retry({ id: fifth.job.id, lockToken: "worker-H", fencingToken: claimedFifth.fencing_token, error: "late retry" }), null, "El trabajador antiguo no debe reprogramar el trabajo");
+  assert.equal(await jobs.complete({ id: fifth.job.id, lockToken: "worker-I", fencingToken: recovered[0].fencing_token }), true);
 
   console.log("POSTGRESQL_JOB_STORE_OK");
   console.log("Deduplificación, concurrencia, renovación de bloqueo, reintento y límite de trabajos interrumpidos: OK");
