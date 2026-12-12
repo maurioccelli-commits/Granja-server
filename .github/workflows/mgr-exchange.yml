@@ -5,6 +5,7 @@ on:
     paths:
       - "mgr-exchange.js"
       - "test-mgr-exchange.mjs"
+      - "test-mgr-exchange-live.mjs"
       - "server.js"
       - "public/mgr-exchange.js"
       - "package.json"
