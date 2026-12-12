@@ -162,3 +162,34 @@ La copia supera las comprobaciones básicas de integridad SQLite, pero todavía 
 - `coops.name` tiene `COLLATE NOCASE UNIQUE`. PostgreSQL debe preservar esa unicidad sin depender de la collation por defecto del servidor (por ejemplo, índice único sobre `lower(name)` o una estrategia equivalente probada).
 - La ausencia de claves foráneas en SQLite obliga a validar manualmente todas las referencias entre `players`, actividad, mercado, cooperativas, pagos, recompensas, referidos y MGR. No inventar constraints hasta medir los huérfanos existentes.
 
+
+
+## Addenda de auditoría y aclaraciones (2026-12-12)
+
+Este addendum prevalece sobre las dudas expresadas en las secciones anteriores.
+
+### Aclaraciones confirmadas por el usuario
+
+- El MGR mencionado está en la **billetera externa** del usuario y corresponde a una prueba de compra. No se esperaba encontrarlo en las tablas de saldo del juego. Los ceros observados en los campos y tablas MGR de esta copia no constituyen una discrepancia con esa prueba externa.
+- El registro número 13 corresponde, según el usuario, a **AdsGram**, probablemente a una cuenta técnica de auditoría/verificación de anuncios. Se conserva íntegramente; no se borra ni se excluye. La atribución a AdsGram es información aportada por el usuario y no una clasificación demostrada por una marca técnica inequívoca en la fila. La migración debe conservar todas las filas y sus relaciones independientemente de su clasificación.
+
+### Reconciliación referencial adicional sobre la copia SQLite
+
+Se ejecutaron comprobaciones mediante LEFT JOIN, sin modificar el archivo, contra `players` para las columnas de jugador detectadas en actividad, administración, comunidad, cooperativas, mercado, MGR, Monetag, pagos, redenciones, referidos y rankings. Resultado: **cero referencias huérfanas** en las columnas examinadas.
+
+También se comprobaron las relaciones entre `market_ledger.listing_id`, `market_reviews.listing_id` y `market_risk_events.listing_id` con `market_listings.id`; `coop_members.coop_id` con `coops.id`; `redemptions.code` con `codes.code`; y `community_claims.event_id` con `events.id`. Resultado: **cero referencias huérfanas** en esas relaciones examinadas.
+
+Alcance: se validaron las relaciones plausibles identificadas por nombre y estructura de columnas en la copia recibida. SQLite no declara FOREIGN KEY, por lo que esto no equivale a constraints referenciales formales ni sustituye la repetición de la reconciliación sobre el snapshot definitivo de producción.
+
+### CI y estado del trabajo
+
+- GitHub Actions para HEAD `07387434c10010832f39b8f6a5c88534f6bfdd0e`, run `49036980633`: `completed`, conclusión `success`.
+- PR draft #232 permanece abierto y separado de `main`.
+- No se ha integrado un runtime PostgreSQL en `main`; el PR de auditoría es documental. El éxito del CI valida las pruebas existentes en esa rama, no una migración PostgreSQL.
+- La copia SQLite aportada sigue siendo la única fuente de datos inspeccionada; no se ha obtenido un snapshot vivo verificable directamente del volumen de producción.
+
+### Estado de autorización
+
+**Aprobación para comenzar una prueba controlada: CONDICIONADA; todavía no hay autorización para ejecutar una migración.** La integridad y las relaciones revisadas de la copia son favorables, pero falta construir y probar un migrador PostgreSQL real con destino aislado, y ejecutar importación/reconciliación completa de las 40 tablas. No se ha creado ni aprovisionado una base PostgreSQL, no se ha cambiado Railway y no se ha desplegado nada.
+
+La siguiente puerta de aprobación será un ensayo reproducible sobre una instancia PostgreSQL desechable/aislada, usando una copia de SQLite y verificando: conteos por tabla, IDs y secuencias, tipos y precisión, JSON y texto opaco, unicidad case-insensitive, relaciones, saldos y ledger, idempotencia de reejecución, transacciones y rollback. Solo si todos los controles pasan se emitirá el OK para una prueba controlada de migración con datos copiados de producción. Ese OK no autorizará por sí solo un corte ni una migración en vivo.
