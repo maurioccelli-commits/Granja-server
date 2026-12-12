@@ -48,7 +48,7 @@
       <div class="ex-row"><span>TVL</span><b id="exTvl">—</b></div>
       <div class="ex-row"><span>Volumen 24 h</span><b id="exVolume">—</b></div>
       <div class="ex-row"><span>Actualización</span><b id="exUpdated">—</b></div>
-      <p class="ex-note">Datos del pool consultados directamente a la API de STON.fi. Las cotizaciones se calculan con el simulador oficial y se restringen a este pool.</p>
+      <p class="ex-note">Datos del pool consultados directamente a STON.fi. La API identifica GRAM como TON nativo; las cotizaciones usan ese activo y el gas también se paga en TON.</p>
       <div class="ex-status" id="exPoolStatus" role="status">Conectando con STON.fi…</div>
       <button class="btn ghost" id="exRefresh" style="width:100%;margin-top:10px">↻ Actualizar pool</button>
     </div>
