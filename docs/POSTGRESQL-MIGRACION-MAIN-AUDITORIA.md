@@ -216,3 +216,15 @@ Apariciones de construcciones SQLite que requieren revisión individual (recuent
 El inicializador contiene 36 `CREATE TABLE` y 21 `CREATE INDEX` explícitos. El script `npm test` invoca 46 comandos Node (incluye una comprobación frontend repetida). El CI del commit de documentación `c3cabfcacc05189b5e2a19384992a12dc8020a37`, run `49037625161`, terminó `completed / success`.
 
 Estos recuentos confirman que la migración del runtime no es un cambio de driver: exige portar y probar el acceso SQL, las transacciones explícitas y las 320/121 llamadas de base de datos, además de las migraciones implícitas al iniciar. El CI actual no valida esa conversión porque el código de runtime no fue modificado en esta rama.
+
+
+### Auditoría de tipos dinámicos, claves y unicidad en la copia
+
+Se inspeccionaron las clases de almacenamiento SQLite (`typeof`) de todas las columnas de las 40 tablas:
+- **Cero anomalías de clase de almacenamiento** frente a la afinidad declarada en las columnas tipadas (en las filas existentes).
+- El mayor entero absoluto observado fue `1797373801338`, dentro del rango entero de 64 bits; los IDs y timestamps deben importarse como BIGINT/entero de 64 bits, sin convertirlos a Number en JavaScript si el valor pudiera perder precisión.
+- **Cero claves primarias nulas o duplicadas** en las tablas con clave primaria declarada.
+- **Cero colisiones** en `lower(coops.name)` en la copia; aun así, el destino debe imponer y probar unicidad case-insensitive.
+- Se relevaron los ocho valores de `sqlite_sequence` indicados en la sección anterior; deben restaurarse al mayor valor entre secuencia original e ID máximo importado.
+
+Estas comprobaciones describen la copia recibida, no garantizan que el snapshot final de producción tenga exactamente los mismos valores.
