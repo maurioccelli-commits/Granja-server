@@ -115,3 +115,8 @@ DATABASE_URL="$POSTGRES_TESTNET_URL" node scripts/migrate-sqlite-snapshot-to-pos
 El comando primero inspecciona el original en solo lectura, copia el archivo, aplica las migraciones SQLite pendientes únicamente sobre la copia de trabajo, comprueba que el esquema final sea 37 tablas/257 columnas, valida reservas y libros MGR, y recién entonces crea el esquema nuevo en PostgreSQL. Al finalizar informa que el runtime de la aplicación no fue cambiado.
 
 La etiqueta `production` existe para una futura operación de corte controlada; no significa que el CLI se haya ejecutado ni que la migración de Producción esté autorizada como despliegue inmediato. La promoción del runtime y el cambio de tráfico siguen siendo pasos separados.
+
+
+### Controles de objetos SQLite no compatibles
+
+El preflight y el importador ahora rechazan explícitamente vistas, triggers, tablas virtuales, tablas STRICT y columnas generadas/ocultas. Esos objetos no se copian silenciosamente ni se pierden: la migración se detiene para que se diseñe una traducción equivalente. Las pruebas aisladas cubren cada rechazo.
