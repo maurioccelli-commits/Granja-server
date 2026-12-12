@@ -28,7 +28,7 @@ const responses = new Map([
     lp_fee: 20, protocol_fee: 0, router_address: gramMaster, lp_total_supply_usd: "8.75", volume_24h_usd: "4.24"
   }}],
   ["https://api.ston.fi/v1/assets/" + mgrMaster, { asset: { symbol: "MGR", decimals: 9, kind: "Jetton", contract_address: mgrMaster }}],
-  ["https://api.ston.fi/v1/assets/" + gramMaster, { asset: { symbol: "GRAM", decimals: 9, kind: "Jetton", contract_address: gramMaster }}],
+  ["https://api.ston.fi/v1/assets/" + gramMaster, { asset: { symbol: "GRAM", decimals: 9, kind: "Ton", contract_address: gramMaster }}],
   ["https://api.ston.fi/v1/routers/" + gramMaster, { router: { major_version: 2, minor_version: 2, pton_master_address: gramMaster, pton_version: "v2", pton_wallet_address: gramMaster, router_type: "ConstantProduct", is_locked: false }}],
 ]);
 const fakeFetch = async url => {
