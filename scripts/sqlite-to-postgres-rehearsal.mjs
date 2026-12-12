@@ -16,15 +16,37 @@ if (!sourcePath || apply===plan) throw new Error("Usa --source <snapshot.sqlite>
 if (opt("--schema") && opt("--schema")!=="public") throw new Error("Solo se admite el esquema public.");
 if (!fs.existsSync(sourcePath)) throw new Error("No existe el snapshot SQLite.");
 if (apply && (!flag("--confirm-empty-target") || !process.env.DATABASE_URL)) throw new Error("Apply requiere --confirm-empty-target y DATABASE_URL.");
+if (apply) {
+ const target = new URL(process.env.DATABASE_URL);
+ const localHosts = new Set(["localhost", "127.0.0.1", "::1"]);
+ if (!localHosts.has(target.hostname) && !flag("--allow-remote-rehearsal")) {
+  throw new Error("Por seguridad, --apply solo admite PostgreSQL local. Para un destino remoto de ensayo aislado se requiere --allow-remote-rehearsal.");
+ }
+ if (flag("--allow-remote-rehearsal")) {
+  const label = opt("--target-label");
+  if (label !== "isolated-rehearsal") throw new Error("--allow-remote-rehearsal requiere --target-label isolated-rehearsal.");
+  if (/railway|production|prod|live|main/i.test(target.hostname + "/" + target.pathname)) {
+   throw new Error("Destino remoto rechazado: no se permite Railway ni un nombre de base que parezca productivo.");
+  }
+ }
+}
 
 const sourceReal=fs.realpathSync(sourcePath);
 const sourceSha256=crypto.createHash("sha256").update(fs.readFileSync(sourceReal)).digest("hex");
 const db=new DatabaseSync(sourceReal,{readOnly:true});
 db.exec("PRAGMA query_only=ON");
 const qi=s=>'"'+String(s).replaceAll('"','""')+'"';
+const integrity=db.prepare("PRAGMA integrity_check").all();
+if (integrity.length !== 1 || integrity[0].integrity_check !== "ok") throw new Error("SQLite integrity_check no está limpio: "+JSON.stringify(integrity.slice(0,10)));
+const quick=db.prepare("PRAGMA quick_check").all();
+if (quick.length !== 1 || quick[0].quick_check !== "ok") throw new Error("SQLite quick_check no está limpio: "+JSON.stringify(quick.slice(0,10)));
+const unsupported=db.prepare("SELECT type,name FROM sqlite_master WHERE type IN ('view','trigger') ORDER BY type,name").all();
+if (unsupported.length) throw new Error("El importador no preserva vistas/triggers; se aborta: "+JSON.stringify(unsupported));
 const tables=db.prepare("SELECT name,sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all();
+if (tables.some(t=>/CREATE\\s+VIRTUAL\\s+TABLE/i.test(t.sql||""))) throw new Error("El importador no admite tablas virtuales SQLite.");
 const indexes=db.prepare("SELECT name,tbl_name,sql FROM sqlite_master WHERE type='index' AND sql IS NOT NULL ORDER BY tbl_name,name").all();
-const sequences=db.prepare("SELECT name,seq FROM sqlite_sequence ORDER BY name").all();
+const hasSequenceTable=db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sqlite_sequence'").get();
+const sequences=hasSequenceTable?db.prepare("SELECT name,seq FROM sqlite_sequence ORDER BY name").all():[];
 if (!tables.length) throw new Error("Snapshot sin tablas de usuario.");
 
 const meta=tables.map(t=>{
@@ -62,7 +84,7 @@ function cell(v,type) {
  if(t.includes("REAL")||t.includes("FLOA")||t.includes("DOUB")){
   const n=Number(v); if(!Number.isFinite(n))throw new Error("REAL no finito"); return ["real",Object.is(n,-0)?"0":String(n)];
  }
- if(Buffer.isBuffer(v))return ["bytes",v.toString("base64")];
+ if(v instanceof Uint8Array)return ["bytes",Buffer.from(v).toString("base64")];
  return ["text",String(v)];
 }
 function digest(rows,columns) {
