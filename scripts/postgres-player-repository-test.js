@@ -10,7 +10,10 @@ const schema = "player_repo_" + process.pid;
 const admin = new pg.Pool({ connectionString, max: 2 });
 const database = createPostgresDatabase({ connectionString, max: 8, applicationName: "mini-granja-player-repository-ci" });
 const scopedDatabase = {
-  query: (sql, values) => database.query(sql, values),
+  query: (sql, values) => database.withTransaction(async client => {
+    await client.query('SET LOCAL search_path TO "' + schema + '"');
+    return client.query(sql, values);
+  }),
   withTransaction: work => database.withTransaction(async client => {
     await client.query("SET LOCAL search_path TO " + '"' + schema + '"');
     return work(client);
