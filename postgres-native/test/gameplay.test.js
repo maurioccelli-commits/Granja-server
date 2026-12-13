@@ -11,7 +11,7 @@ test("all 25 crop definitions retain source prices, durations and staking rates"
 test("plant consumes one seed and water gates growth; harvest awards base yield",()=>{
  const p=farm();addSeedLot(p,0,1,"eligible");plantCrop(p,0,0,0,{rng:()=>0.99});
  stepFarmPlots(p,3*HOUR);assert.equal(p.plots[0].rem,6*HOUR);
- waterPlot(p,0,12,3*HOUR);stepFarmPlots(p,9*HOUR);
+ waterPlot(p,0,12,3*HOUR,{rng:()=>0.99});stepFarmPlots(p,9*HOUR);
  assert.equal(p.plots[0].rem,0);const result=harvestCrop(p,0);assert.equal(result.gain,120);assert.equal(p.harv,120);
 });
 test("planting preserves legacy growth multiplier, metadata and sickness RNG draw order",()=>{
