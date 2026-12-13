@@ -93,3 +93,36 @@ Offline simulation must use a transaction-consistent state/time model.
 This audit does not claim the runtime port, differential suite, restore rehearsal, shadow mode,
 or production cutover is complete. Importer and transaction-primitive tests alone do not pass
 these gates.
+
+## Player action transaction closure — verified against current main
+
+A focused source trace of `get()`, `ensure()`, `put()`, `act()`, `weekAdd()`,
+`refCheck()`, `pedidosSemana()`, and `view()` adds these concrete requirements:
+
+- `ensure()` currently performs SELECT-then-INSERT inside SQLite's
+  `BEGIN IMMEDIATE`. PostgreSQL must use an idempotent INSERT/UPSERT and then lock
+  the player row; the row lock must precede loading the mutable snapshot.
+- `get()` hydrates JSON fields (`plots`, `seeds`, `stakes`, `earned`,
+  `collects`, `animals`, `extra`) and normalizes legacy MGR provenance in memory.
+  Malformed JSON must fail closed; missing legacy provenance must follow the same
+  fail-closed normalization rules, not silently become eligible.
+- `put()` validates seed, stake, earned, and farm-manager seed provenance before
+  persisting the authoritative player snapshot. PostgreSQL save must retain all
+  these assertions and update the same authoritative fields, including `nt_at`.
+- `weekAdd()` writes both `monthly` and `weekly` score rows with additive UPSERTs.
+  Those writes are part of the action's transaction and must not be deferred or
+  independently retried.
+- `refCheck()` may update `referrals.done` when harvest qualification is reached.
+  The qualification transition must be atomic with the player action.
+- `pedidosSemana()` may rebuild weekly orders and stores them in `player.extra.po`;
+  this state must be included in the same player snapshot save.
+- `view()` performs additional reads (ad limits, referral aggregates, rankings and
+  weekly prize eligibility). In SQLite, `act()` commits before calling `view()`.
+  The current PostgreSQL helper builds the view inside its transaction. This is a
+  deliberate semantic difference: decide whether to preserve post-commit read timing
+  or accept a transaction-consistent response, then test it explicitly. Do not
+  accidentally persist response-only mutations made by view helpers.
+
+The isolated PostgreSQL player-action helper and its real-PostgreSQL concurrency,
+offline-progress, ban, ordering and rollback tests pass. They are not called by
+production `server.js`; this is not evidence of a live runtime port.
