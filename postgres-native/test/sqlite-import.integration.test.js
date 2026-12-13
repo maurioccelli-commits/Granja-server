@@ -8,6 +8,8 @@ import {randomUUID} from "node:crypto";
 import pg from "pg";
 import {importLegacySqlite} from "../scripts/sqlite-import.js";
 import {createPlayerApplicationService} from "../application/player-service.js";
+import {createLegacyPublicStateRenderer} from "../application/public-state-renderer.js";
+import {createLegacyPublicStateConfig} from "../application/legacy-public-state-config.js";
 
 const {Pool}=pg;
 const quote=s=>'"'+s.replaceAll('"','""')+'"';
@@ -97,6 +99,17 @@ test("imports a validated legacy snapshot transactionally into an isolated empty
   assert.deepEqual(ads.rows.map(x=>[x.status,x.provider]),[["pending","monetag"],["rewarded","monetag"]]);
   const log=await pool.query("SELECT COUNT(*)::int AS n FROM ad_log WHERE event_key LIKE 'legacy-import:%'");
   assert.equal(log.rows[0].n,2);
+  const publicService=createPlayerApplicationService({
+   pool,actions:{},renderState:createLegacyPublicStateRenderer(createLegacyPublicStateConfig({})),
+  });
+  const publicView=await publicService.readState("1",{now:1_800_000_000_000});
+  assert.equal(publicView.harv,100);
+  assert.equal(publicView.animals[0].an[0].id,1);
+  assert.equal(publicView.referidos.invitados,1);
+  assert.equal(publicView.achievements.length,17);
+  assert.equal(publicView.ads.enabledAny,false);
+  assert.equal(publicView.events.length,0);
+  assert.equal(publicView.plots.length,1);
   const coop=await pool.query("SELECT COUNT(*)::int AS n FROM coops");
   const market=await pool.query("SELECT COUNT(*)::int AS n FROM market_listings");
   const payments=await pool.query("SELECT COUNT(*)::int AS n FROM payment_events");
