@@ -61,6 +61,9 @@ try {
       player_id BIGINT NOT NULL,bucket TEXT NOT NULL,window_start BIGINT NOT NULL,
       request_count INTEGER NOT NULL,PRIMARY KEY(player_id,bucket)
     );
+    CREATE TABLE "${schema}".alerts(
+      ts BIGINT NOT NULL,player_id BIGINT,kind TEXT NOT NULL,detail TEXT NOT NULL
+    );
     CREATE TABLE "${schema}".player_action_requests(
       player_id BIGINT NOT NULL,request_id UUID NOT NULL,route TEXT NOT NULL,
       payload_sha256 CHAR(64) NOT NULL,status TEXT NOT NULL CHECK(status IN ('processing','completed')),
@@ -143,6 +146,8 @@ try {
     "SELECT request_count FROM market_rate_limits WHERE player_id=6 AND bucket='code_failures'",
   );
   assert.equal(Number(throttle.rows[0].request_count), 5);
+  const abuseAlerts = await pool.query("SELECT COUNT(*)::int AS n FROM alerts WHERE player_id=6 AND kind='códigos'");
+  assert.equal(abuseAlerts.rows[0].n, 1, "fifth failure creates one durable alert");
 
   console.log("PostgreSQL promo-code action, idempotency, atomic reward rollback and durable failed-attempt throttle: OK");
 } finally {
