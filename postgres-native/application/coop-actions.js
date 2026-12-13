@@ -6,7 +6,7 @@ import {weekOf} from "../domains/missions.js";
 
 const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status});};
 const num=value=>Number.isFinite(Number(value))?Number(value):0;
-const nameKey=value=>value.normalize("NFKC").toLocaleLowerCase("es");
+const nameKey=value=>value.replace(/[A-Z]/g,char=>char.toLowerCase());
 
 export function createCoopActionHandlers({recordLedger=async()=>{},rules=COOP_RULES,prepareOtherPlayer=async()=>{},themes=[],decor=[],rng=Math.random,doubleChance=0.05}={}){
  return Object.freeze({
