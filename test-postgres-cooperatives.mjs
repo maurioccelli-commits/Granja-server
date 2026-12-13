@@ -33,6 +33,7 @@ try {
   const members = await pool.query("SELECT player_id FROM coop_members WHERE coop_id=$1 ORDER BY player_id",[coop.id]);
   assert.equal(members.rowCount,4);
 
+  const winner = Number(race.find((x)=>x.status==="fulfilled").value.playerId);
   const ownerLeaves = await leaveCooperative(pool,{playerId:1});
   assert.equal(ownerLeaves.newOwner,2,"empate de joined se desempata por player_id");
   assert.equal(ownerLeaves.deleted,false);
@@ -40,8 +41,8 @@ try {
   const second = await leaveCooperative(pool,{playerId:2});
   assert.equal(second.newOwner,3);
   const third = await leaveCooperative(pool,{playerId:3});
-  assert.equal(third.newOwner,4);
-  const last = await leaveCooperative(pool,{playerId:4});
+  assert.equal(third.newOwner,winner);
+  const last = await leaveCooperative(pool,{playerId:winner});
   assert.equal(last.deleted,true,"al salir el último miembro se elimina la cooperativa");
   const final = await pool.query("SELECT COUNT(*)::int AS n FROM coops WHERE id=$1",[coop.id]);
   assert.equal(final.rows[0].n,0);
