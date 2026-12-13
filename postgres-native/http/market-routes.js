@@ -1,5 +1,6 @@
 import {randomUUID} from "node:crypto";
 import {extractTelegramInitData,validateTelegramInitData} from "../auth/telegram.js";
+import {checkMarketRateLimit} from "../application/market-rate-limit.js";
 
 const ROUTES=new Map([
  ["/api/mercado/estado","estado"],
@@ -22,7 +23,7 @@ async function readJson(req){
 }
 const isUuid=value=>typeof value==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 
-export function createMarketHttpHandler({pool,service,botToken,now=()=>Date.now(),readBody=readJson}={}){
+export function createMarketHttpHandler({pool,service,botToken,now=()=>Date.now(),readBody=readJson,rateLimit=checkMarketRateLimit}={}){
  if(!pool||typeof pool.query!=="function")throw new TypeError("Se requiere pool PostgreSQL");
  for(const key of ["mercadoPublicar","mercadoComprar","mercadoCancelar","mercadoCalificar","mercadoEstado"])
   if(typeof service?.[key]!=="function")throw new TypeError("Falta el servicio de mercado: "+key);
@@ -44,6 +45,7 @@ export function createMarketHttpHandler({pool,service,botToken,now=()=>Date.now(
    const payload=await readBody(req),header=req.headers?.["x-request-id"];
    const requestId=isUuid(header)?header:randomUUID();
    const nowValue=now();
+   await rateLimit(pool,String(player.id),"mercado/"+route,nowValue);
    const name=[user.first_name,user.last_name].filter(v=>typeof v==="string"&&v.trim()).join(" ").trim()||String(user.username||"").trim();
    let result;
    if(route==="estado"){
