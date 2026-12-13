@@ -14,6 +14,7 @@ import { appendGameLedger } from "./ledger.js";
 import { createCodeActionHandlers,reserveCodeAttempt,clearCodeFailures } from "./code-actions.js";
 import { createMarketApplicationService } from "./market-service.js";
 import { createLegacyLifecycleHooks } from "./legacy-lifecycle.js";
+import { createFarmerOfflineProcessor } from "./farmer-service.js";
 
 export function createFarmApplicationService(options={}){
   const {pool,actionRunner,modifiers,rng=Math.random,waterPrice,isCropUnlocked,renderState}=options;
@@ -58,9 +59,14 @@ export function createFarmApplicationService(options={}){
   }];
   // The full legacy lifecycle is opt-in and fail-closed until every PostgreSQL
   // implementation is supplied. Never silently claim parity from the partial default.
-  const legacyHooks=options.legacyLifecycle
-    ? createLegacyLifecycleHooks(options.legacyLifecycle)
-    : null;
+  const legacyLifecycle=options.legacyLifecycle ? {...options.legacyLifecycle} : null;
+  if(legacyLifecycle && !legacyLifecycle.farmerWork && options.farmerOffline){
+    const processFarmer=typeof options.farmerOffline==="function"
+      ? options.farmerOffline
+      : createFarmerOfflineProcessor(options.farmerOffline);
+    legacyLifecycle.farmerWork=(ctx,state)=>processFarmer(ctx,state);
+  }
+  const legacyHooks=legacyLifecycle ? createLegacyLifecycleHooks(legacyLifecycle) : null;
   const beforeAction=legacyHooks?.beforeAction??options.beforeAction??defaultBeforeAction;
   const afterAction=legacyHooks?.afterAction??options.afterAction??[];
   const service=createPlayerApplicationService({
