@@ -30,6 +30,7 @@ export function createFarmApplicationService(options={}){
   const actions={
     ...createFarmActionHandlers({modifiers,rng,track,awardXp,addWeeklyScore,recordLedger,waterPrice,isCropUnlocked}),
     ...createStakingActionHandlers({track,recordLedger}),
+    ...createAnimalActionHandlers({modifiers,rng,track,recordLedger,addWeeklyScore,waterPrice}),
   };
   // This default preparation covers staking, crop growth, animal production and daily missions.
   // Supply beforeAction to replace it with the complete ordered legacy lifecycle
