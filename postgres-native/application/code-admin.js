@@ -50,7 +50,7 @@ export function createCodeAdminHandlers(){
    const normalized=String(code||"").trim().toUpperCase();
    if(!CODE.test(normalized))fail("Código inválido");
    if(!["activo","desactivado","publicar"].includes(accion))fail("Acción inválida");
-   const found=await ctx.client.query("SELECT code,starts_at FROM game_codes WHERE code=$1 FOR UPDATE",[normalized]);
+   const found=await ctx.client.query("SELECT code,starts_at,posted,status FROM game_codes WHERE code=$1 FOR UPDATE",[normalized]);
    if(!found.rowCount)fail("Código no encontrado");
    if(accion==="publicar"){
     await ctx.client.query("UPDATE game_codes SET posted=FALSE WHERE code=$1",[normalized]);
@@ -59,7 +59,14 @@ export function createCodeAdminHandlers(){
      ["code.publish:"+normalized+":"+(ctx.requestId||randomUUID()),JSON.stringify({code:normalized}),Math.max(ctx.now,Number(found.rows[0].starts_at)||0)],
     );
    }
-   else await ctx.client.query("UPDATE game_codes SET status=$2 WHERE code=$1",[normalized,accion==="activo"?"active":"off"]);
+   else{
+    await ctx.client.query("UPDATE game_codes SET status=$2 WHERE code=$1",[normalized,accion==="activo"?"active":"off"]);
+    if(accion==="activo"&&!found.rows[0].posted)
+     await ctx.client.query(
+      "INSERT INTO outbox(event_key,topic,payload,status,available_at,created_at) VALUES($1,'telegram.code.publish',$2::jsonb,'pending',$3,$3) ON CONFLICT(event_key) DO NOTHING",
+      ["code.publish:"+normalized+":"+(ctx.requestId||randomUUID()),JSON.stringify({code:normalized}),Math.max(ctx.now,Number(found.rows[0].starts_at)||0)],
+     );
+   }
    await ctx.client.query("INSERT INTO admin_audit(occurred_at,actor,action,detail) VALUES($1,$2,$3,$4::jsonb)",[ctx.now,String(ctx.actor||"admin"),"código "+accion,JSON.stringify({code:normalized})]);
    return true;
   },
