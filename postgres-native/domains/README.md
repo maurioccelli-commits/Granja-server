@@ -1,0 +1,27 @@
+# PostgreSQL domain modules
+
+Each module owns one cohesive game domain. Modules contain deterministic rules and state transitions; they do not open database connections, read HTTP requests, verify Telegram payloads, or call external services.
+
+## Current modules
+
+| Module | Responsibility | Main operations |
+|---|---|---|
+| `crops.js` | Crop catalogue and validation | crop definitions, unlock validation |
+| `seeds.js` | Seed inventory and provenance | add/take lots, eligible/excluded accounting |
+| `farm.js` | Plot lifecycle | plant, grow, water, harvest |
+| `staking.js` | Seed staking | accrual and provenance split |
+| `animals.js` | Animal lifecycle and production | normalize, feed quota, add, heal, accrue, disease/death |
+
+## Rules for future modules
+
+1. Keep one module per cohesive domain, not one giant file and not one file for every tiny helper.
+2. A domain module must not import the HTTP server, Telegram SDK, SQLite, or environment-specific service clients.
+3. Inject time, randomness, and external policy/configuration as arguments so behavior can be tested deterministically.
+4. Database writes belong in application services/repositories and must use the caller's PostgreSQL transaction.
+5. Cross-domain actions are orchestrated by an application service inside one transaction; for example, a harvest may update farm state, inventory, achievements, rankings, and ledger together.
+6. Keep `gameplay.js` as a temporary compatibility barrel while imports are migrated. New code should import the narrow domain module directly.
+7. Do not change legacy behavior based on intuition. Port source rules and add parity tests before replacing a domain.
+
+## Planned modules
+
+`missions.js`, `orders.js`, `farmer.js`, `weather.js`, `marketplace.js`, `coops.js`, `referrals.js`, `payments.js`, `ads.js`, `mgr.js`, `admin.js`, plus API route and worker modules.
