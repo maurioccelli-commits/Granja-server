@@ -1,7 +1,7 @@
 -- Durable request identity for PostgreSQL player mutations.
 -- Apply as a versioned migration before enabling the idempotent action runner.
 CREATE TABLE IF NOT EXISTS player_action_requests (
-  player_id BIGINT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  player_id BIGINT NOT NULL,
   request_id UUID NOT NULL,
   route TEXT NOT NULL,
   payload_sha256 CHAR(64) NOT NULL,
