@@ -41,7 +41,7 @@ try {
   assert.equal(seen[0].payload.network, "-3");
   assert.equal(seen[0].payload.proof.state_init, "state-init");
   assert.equal(seen[0].domain, "mini-granja.example");
-  assert.equal((await pool.query("SELECT COUNT(*) n FROM mgr_ton_proof_challenges")).rows[0].n, 0);
+  assert.equal(Number((await pool.query("SELECT COUNT(*) n FROM mgr_ton_proof_challenges")).rows[0].n), 0);
 
   // Simultaneous valid proofs can consume a challenge exactly once.
   const concurrentTicket = await issuePgTonProofChallenge(pool, 1, 3000);
