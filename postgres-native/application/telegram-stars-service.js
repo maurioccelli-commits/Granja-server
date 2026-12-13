@@ -16,8 +16,8 @@ function validateEnvelope({ playerId, invoicePayload, totalAmount, currency = "X
 
 // Telegram successful_payment is already a real charge: even a stale or unknown invoice
 // must be durably recorded as rejected, never silently discarded or credited.
-export function createTelegramStarsPaymentService({ pool, validateInvoice, applyPurchase, now = () => Date.now() }) {
-  if (!pool || typeof validateInvoice !== "function" || typeof applyPurchase !== "function") {
+export function createTelegramStarsPaymentService({ pool, quoteInvoice: quoteProductInvoice, validateInvoice, applyPurchase, now = () => Date.now() }) {
+  if (!pool || typeof quoteProductInvoice !== "function" || typeof validateInvoice !== "function" || typeof applyPurchase !== "function") {
     throw new TypeError("Telegram Stars requiere pool, validateInvoice y applyPurchase");
   }
   async function validatePreCheckout({ playerId, invoicePayload, totalAmount, currency = "XTR" }) {
@@ -33,6 +33,20 @@ export function createTelegramStarsPaymentService({ pool, validateInvoice, apply
         : { ok: false, error: String(verdict?.error || "La compra ya no está disponible").slice(0, 180) };
     });
   }
+  async function quoteInvoice({playerId,invoicePayload,currency="XTR"}){
+    if(!isValidPlayerId(playerId))throw paymentError("Jugador inválido");
+    if(currency!=="XTR")throw paymentError("La moneda del pago no es Telegram Stars");
+    const invoice=parseTelegramStarsPayload(invoicePayload);
+    if(!invoice)throw paymentError("Factura Stars desconocida o inválida");
+    return withTransaction(pool,async client=>{
+      const locked=await client.query("SELECT id,banned,state FROM players WHERE id=$1 FOR UPDATE",[String(playerId)]);
+      const player=locked.rows[0];
+      if(!player)return {ok:false,error:"Jugador no encontrado"};
+      if(player.banned)return {ok:false,error:"Cuenta suspendida"};
+      return quoteProductInvoice({client,player,invoice,now:now()});
+    });
+  }
+
   async function confirmPayment({ playerId, payment }) {
     if (!isTelegramStarsPayment(payment)) throw paymentError("Confirmación de pago Stars incompleta");
     const invoice = validateEnvelope({ playerId, invoicePayload: payment.invoice_payload, totalAmount: payment.total_amount, currency: payment.currency }, { allowUnknown: true });
@@ -109,5 +123,5 @@ export function createTelegramStarsPaymentService({ pool, validateInvoice, apply
       return { ok: true, duplicate: false, status, ...(rejection ? { rejection } : { result: applied.result ?? null }) };
     });
   }
-  return Object.freeze({ validatePreCheckout, confirmPayment });
+  return Object.freeze({ quoteInvoice, validatePreCheckout, confirmPayment });
 }
