@@ -25,9 +25,12 @@ test("Stars catalog matches the legacy pricing formulas", () => {
   assert.equal(price("grj:15"), 200);
   assert.equal(price("grj:5"), null);
   assert.equal(price("ria:12:4"), 1);
+  assert.equal(price("ria:24:4"), 2);
+  assert.equal(price("ria:24:99"), null);
   assert.equal(price("rmd:5"), 4);
   assert.equal(price("rmd:6"), 5);
-  assert.equal(price("adn:girasoles"), 25);
+  const decorIds = ["girasoles","margaritas","helechos","magnolias","orquideas","lavandas","petunias","buganvillas","begonias","gardenias","iris","rosas","tulipanes","peonias","hortensias","hibiscos","camelias","jazmines","geranios","zinnias","dalias","crisantemos","claveles","lirios","gladiolos","bocasdragon","dedaleras","delfinios","lupinos","equinaceas","rudbeckias","coreopsis","verbenas","salvias","romero","menta","hostas","gramineas","bambu","boj"];
+  for (const id of decorIds) assert.equal(price("adn:" + id), 25, id);
   assert.equal(price("adn:no-existe"), null);
 });
 
