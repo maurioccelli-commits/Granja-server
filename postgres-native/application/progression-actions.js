@@ -47,23 +47,23 @@ export function createProgressionActionHandlers({rng=Math.random,recordLedger=as
    await writeEntries(recordLedger,ctx,entries);return result;
   },
   "mision/bonus":async(ctx,state)=>{
-   const entries=[];const result=claimDailyMissionBonus(state,{award:(player,reward)=>{const granted=grantReward(player,reward,ctx.now);entries.push(...granted.entries);return granted.summary;}});
+   const entries=[];const result=claimDailyMissionBonus(state,{award:(player,reward)=>{const granted=grantProgressionReward(player,reward,ctx.now);entries.push(...granted.entries);return granted.summary;}});
    await writeEntries(recordLedger,ctx,entries);return result;
   },
   "mision/periodica":async(ctx,state,{p:period,k,t:tierIndex}={})=>{
-   const entries=[];const result=claimPeriodicMissionReward(state,period,k,tierIndex,ctx.now,{award:(player,reward)=>{const granted=grantReward(player,reward,ctx.now);entries.push(...granted.entries);return granted.summary;}});
+   const entries=[];const result=claimPeriodicMissionReward(state,period,k,tierIndex,ctx.now,{award:(player,reward)=>{const granted=grantProgressionReward(player,reward,ctx.now);entries.push(...granted.entries);return granted.summary;}});
    await writeEntries(recordLedger,ctx,entries);return result;
   },
   "racha/cobrar":async(ctx,state)=>{
-   const entries=[];const result=claimMonthlyCalendarReward(state,ctx.now,{award:(player,reward)=>{const granted=grantReward(player,reward,ctx.now);entries.push(...granted.entries);return granted.summary;}});
+   const entries=[];const result=claimMonthlyCalendarReward(state,ctx.now,{award:(player,reward)=>{const granted=grantProgressionReward(player,reward,ctx.now);entries.push(...granted.entries);return granted.summary;}});
    await writeEntries(recordLedger,ctx,entries);return result;
   },
   "racha/hito":async(ctx,state,{d}={})=>{
-   const entries=[];const result=claimStreakMilestone(state,d,{award:(player,reward)=>{const granted=grantReward(player,reward,ctx.now);entries.push(...granted.entries);return granted.summary;}});
+   const entries=[];const result=claimStreakMilestone(state,d,{award:(player,reward)=>{const granted=grantProgressionReward(player,reward,ctx.now);entries.push(...granted.entries);return granted.summary;}});
    await writeEntries(recordLedger,ctx,entries);return result;
   },
   "tutorial/fin":async(ctx,state,{skip=false}={})=>{
-   const entries=[];const result=claimTutorial(state,{skip,award:(player,reward)=>{const granted=grantReward(player,reward,ctx.now);entries.push(...granted.entries);return granted.summary;}});
+   const entries=[];const result=claimTutorial(state,{skip,award:(player,reward)=>{const granted=grantProgressionReward(player,reward,ctx.now);entries.push(...granted.entries);return granted.summary;}});
    await writeEntries(recordLedger,ctx,entries);return result;
   },
   "logro/reclamar":async(ctx,state,{logro}={})=>{
@@ -72,7 +72,7 @@ export function createProgressionActionHandlers({rng=Math.random,recordLedger=as
     ctx.client.query("SELECT 1 FROM coop_members WHERE player_id=$1",[String(ctx.playerId)]),
    ]);
    const context={codeCount:Number(codes.rows[0]?.n)||0,hasCoop:coop.rowCount>0};
-   const entries=[];const result=claimAchievement(state,logro,{context,award:(player,reward)=>{const granted=grantReward(player,reward,ctx.now);entries.push(...granted.entries);return granted.summary;}});
+   const entries=[];const result=claimAchievement(state,logro,{context,award:(player,reward)=>{const granted=grantProgressionReward(player,reward,ctx.now);entries.push(...granted.entries);return granted.summary;}});
    await writeEntries(recordLedger,ctx,entries);return result;
   },
   "ranking/premio":async(ctx,state)=>{
