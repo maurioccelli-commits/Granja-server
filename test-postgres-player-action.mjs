@@ -29,7 +29,12 @@ const adapters = {
       [player.coins, player.offline_ticks, JSON.stringify(player.extra), player.id],
     );
   },
-  async buildView(player, { result }) {
+  async buildView(player, { pool, result }) {
+    // SQLite act() commits before view(); verify the persisted snapshot is visible
+    // from a fresh pooled query and that view construction is post-commit.
+    const persisted = await pool.query("SELECT coins,offline_ticks FROM players WHERE id=$1", [player.id]);
+    assert.equal(Number(persisted.rows[0].coins), player.coins);
+    assert.equal(Number(persisted.rows[0].offline_ticks), player.offline_ticks);
     return { coins: player.coins, offlineTicks: player.offline_ticks, result, weeklyReady: player.weekly_ready };
   },
 };
@@ -69,12 +74,18 @@ try {
   row = await pool.query("SELECT coins,offline_ticks FROM players WHERE id=1");
   assert.deepEqual([Number(row.rows[0].coins), Number(row.rows[0].offline_ticks)], [21, 21]);
 
+  // A post-commit view error must not roll back an already committed action.
+  const viewFailure = { ...adapters, buildView: async () => { throw new Error("forced view failure"); } };
+  await assert.rejects(act(1, 2, 2500, viewFailure), /forced view failure/);
+  row = await pool.query("SELECT coins,offline_ticks FROM players WHERE id=1");
+  assert.deepEqual([Number(row.rows[0].coins), Number(row.rows[0].offline_ticks)], [23, 22]);
+
   await pool.query("UPDATE players SET banned=true WHERE id=1");
   await assert.rejects(act(1), /cuenta está suspendida/);
   const adminResult = await runPgPlayerAction(pool, {
     playerId: 1, name: "Admin", now: 3000, admin: true,
   }, async (player) => { player.coins += 1; return "admin"; }, adapters);
-  assert.equal(adminResult.coins, 22);
+  assert.equal(adminResult.coins, 24);
 
   console.log("PostgreSQL player action ordering, serialization, offline processing, ban gate and rollback tests: OK");
 } finally {
