@@ -52,14 +52,15 @@ test("Stars purchases reject stale state, invalid amount and locked crop without
   assert.equal(noCapacity.ok,false);
   const locked=await handlers.validateInvoice({player,invoice:invoice("sem:5:10"),totalAmount:catalog.cropPackStars[5],now});
   assert.equal(locked.ok,false);
-  const noPlot=await handlers.validateInvoice({player,invoice:invoice("rie:12:todas"),totalAmount:1,now});
+  const dryState=stateFixture(now);dryState.plots=[null,null,null];
+  const noPlot=await handlers.validateInvoice({player:playerFor(dryState),invoice:invoice("rie:12:todas"),totalAmount:1,now});
   assert.equal(noPlot.ok,false);
 });
 
 test("Stars corral watering validates every individual animal timer",async()=>{
  const now=1_800_000_000_000,catalog=createTelegramStarsCatalog(),handlers=createTelegramStarsPurchaseHandlers({catalog,preparePlayer:async()=>{}}),state=stateFixture(now);
  state.animals[4].n=2;
- state.animals[4].an=[{id:1,fu:now,wa:now},{id:2,fu:now,wa:now+18*HOUR}];
+ state.animals[4].an=[{id:1,fu:now,wa:now},{id:2,fu:now,wa:now+6*HOUR}];
  state.animals[4].wa=now;
  const invoiceData=invoice("ria:12:4");
  const accepted=await handlers.validateInvoice({player:playerFor(state),invoice:invoiceData,totalAmount:1,now});
