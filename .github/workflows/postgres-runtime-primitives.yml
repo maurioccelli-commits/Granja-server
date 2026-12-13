@@ -23,6 +23,7 @@ on:
       - "server.js"
       - "migrations/postgresql/004-job-leases.sql"
       - "test-postgres-job-leases.mjs"
+      - "test-postgres-scheduled-loop-adapters.mjs"
       - ".github/workflows/postgres-runtime-primitives.yml"
   push:
     branches:
@@ -101,5 +102,7 @@ jobs:
         run: node --no-warnings test-postgres-player-action.mjs
       - name: Run PostgreSQL scheduled job lease and fencing tests
         run: node --no-warnings test-postgres-job-leases.mjs
+      - name: Test Telegram scheduled loop lease adapters
+        run: node --no-warnings test-postgres-scheduled-loop-adapters.mjs
       - name: Syntax-check server runtime
         run: node --check server.js
