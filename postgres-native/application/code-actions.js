@@ -4,6 +4,7 @@ import { FARM_RULES } from "../domains/farm.js";
 
 const fail=(message)=>{throw Object.assign(new Error(message),{status:400});};
 const number=(v)=>Number.isFinite(Number(v))?Number(v):0;
+const DAY=24*60*60*1000;
 const CODE_PATTERN=/^[A-Z0-9_-]{3,24}$/;
 
 function normalizeRewards(raw){
