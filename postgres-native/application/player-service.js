@@ -55,17 +55,31 @@ export function createPlayerApplicationService({
   }
 
   async function readState(playerId, { now = Date.now() } = {}) {
-    const result = await pool.query(
-      "SELECT id,telegram_user_id,name,banned,state,version,created_at,updated_at FROM players WHERE id=$1",
-      [String(playerId)],
-    );
-    if (!result.rowCount) throw fail("Jugador no encontrado", 404);
-    const player = result.rows[0];
-    if (player.banned) throw fail("Cuenta suspendida", 403);
-    if(!renderState)throw fail("La proyección pública del estado todavía no está configurada",503);
-    // renderState is a projection only: it receives a detached copy and no DB client.
-    const projection = await renderState(clone(player.state), { player: { ...player }, playerId: String(playerId), now });
-    return assertLegacyPublicView(projection);
+    const client=await pool.connect();
+    let begun=false;
+    try{
+      // Every public field is read from one stable, read-only snapshot.
+      await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+      begun=true;
+      const result = await client.query(
+        "SELECT id,telegram_user_id,name,banned,state,version,created_at,updated_at FROM players WHERE id=$1",
+        [String(playerId)],
+      );
+      if (!result.rowCount) throw fail("Jugador no encontrado", 404);
+      const player = result.rows[0];
+      if (player.banned) throw fail("Cuenta suspendida", 403);
+      if(!renderState)throw fail("La proyección pública del estado todavía no está configurada",503);
+      // The renderer receives a detached aggregate and a read-only transaction client.
+      const projection = await renderState(clone(player.state), {
+        client,player:{...player},playerId:String(playerId),now,
+      });
+      const view=assertLegacyPublicView(projection);
+      await client.query("COMMIT");begun=false;
+      return view;
+    }catch(error){
+      if(begun)await client.query("ROLLBACK").catch(()=>{});
+      throw error;
+    }finally{client.release();}
   }
 
   return Object.freeze({ mutate, readState, routes: Object.freeze([...registry.keys()]) });
