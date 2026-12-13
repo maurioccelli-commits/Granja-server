@@ -1,0 +1,48 @@
+name: PostgreSQL MGR accounting
+
+on:
+  pull_request:
+    paths:
+      - "lib/postgres-mgr-withdrawals.js"
+      - "lib/postgres-transaction.js"
+      - "migrations/postgresql/006-mgr-withdrawal-hash-uniqueness.sql"
+      - "test-postgres-mgr-withdrawals.mjs"
+      - ".github/workflows/postgres-mgr-accounting.yml"
+  push:
+    branches:
+      - "work/postgresql-mgr-withdrawals-v1"
+    paths:
+      - "lib/postgres-mgr-withdrawals.js"
+      - "lib/postgres-transaction.js"
+      - "migrations/postgresql/006-mgr-withdrawal-hash-uniqueness.sql"
+      - "test-postgres-mgr-withdrawals.mjs"
+      - ".github/workflows/postgres-mgr-accounting.yml"
+
+jobs:
+  mgr-withdrawals:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18.7
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: granja_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d granja_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/granja_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install PostgreSQL client dependency
+        run: npm install --no-save pg@8
+      - name: Run PostgreSQL MGR withdrawal accounting tests
+        run: node --no-warnings test-postgres-mgr-withdrawals.mjs
