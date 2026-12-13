@@ -23,6 +23,7 @@ The generic game adapter maps these legacy paths to application handlers:
 | `anuncio/inicio`, `anuncio/reclamar` | Same-named ad actions |
 | `mision/cobrar`, `mision/bonus`, `mision/periodica`, `racha/cobrar`, `racha/hito`, `tutorial/fin`, `logro/reclamar`, `ranking/premio`, `ranking/premio-mes`, `pedido/entregar` | Same-named progression/order actions |
 | `referido/vincular`, `referido/cobrar-cosecha`, `referido/cobrar` | Same-named referral actions |
+| `coop/crear`, `coop/unirse`, `coop/salir`, `coop/lista`, `coop/visita`, `coop/ayuda`, `coop/reclamar` | Cooperative application handlers; visit/help lock both player rows in ascending BIGINT order and persist both states in one transaction. The secondary player receives the legacy pre-action lifecycle only; visit preserves its custom response shape. |
 | `animal/comprar`, `animal/nivel`, `animal/nombre`, `animal/alimentar`, `animal/regar`, `animal/recoger`, `animal/vender`, `curar`, `remedio/comprar` | Animal actions |
 
 The animal-specific adapter additionally maps `animal/alimentar-individual`, `animal/regar-individual`, `animal/alimentar-todos`, `animal/regar-todos` and `animal/cuidado`. Individual/bulk routes are new additions requested for the PostgreSQL branch, not legacy routes.
@@ -44,7 +45,7 @@ The animal-specific adapter additionally maps `animal/alimentar-individual`, `an
 | Market | `mercado/estado`, `mercado/publicar`, `mercado/comprar`, `mercado/cancelar`, `mercado/calificar` |
 | Ads and acceleration | `acelerar`, plus provider-specific ticket/postback routes |
 | Water and Stars invoices | `agua/comprar`, `agua/comprar-stars`, `regar-stars`, `animal/regar-stars`, `remedio/comprar-stars`, `adorno/comprar-stars`, `bienvenida/comprar-stars`, `animal/comprar-stars` |
-| Cooperatives | `coop/crear`, `coop/unirse`, `coop/salir`, `coop/lista`, `coop/visita`, `coop/ayuda`, `coop/reclamar` |
+| Cooperatives | No remaining legacy membership/help route; the full seven-route set is wired. Cooperative public view is exposed as a service projection; full player-state composition remains pending. |
 | Decorations and themes | `adorno/colocar`, `adorno/retirar`, `tema/comprar`, `tema/usar` |
 | Ranking and reads | `ranking`, plus the state projections for orders, periods, calendar and monthly/weekly prizes |
 | TON and MGR | `ton/status`, `ton/proof-payload`, `ton/wallet`, `ton/convertir`, `ton/intercambiar`, `ton/retirar`, `exchange/mgr/proof-payload`, `exchange/mgr/trial-status`, `exchange/mgr/verify-wallet`, `exchange/mgr/pool`, `exchange/mgr/quote`, `exchange/mgr/transaction` |
