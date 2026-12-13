@@ -4,15 +4,31 @@ import { createStakingActionHandlers } from "./staking-actions.js";
 import { stepFarmPlots } from "../domains/farm.js";
 import { accrueStaking } from "../domains/staking.js";
 import { accrueAllAnimals } from "../domains/animals.js";
+import { addFarmerXp } from "../domains/farmer.js";
+import { trackMissionProgress,rollDailyMissions,weekOf,monthOf } from "../domains/missions.js";
 import { HOUR } from "../domains/crops.js";
 
 export function createFarmApplicationService(options={}){
-  const {pool,actionRunner,modifiers,rng=Math.random,track,awardXp,addWeeklyScore,waterPrice,isCropUnlocked,renderState}=options;
+  const {pool,actionRunner,modifiers,rng=Math.random,waterPrice,isCropUnlocked,renderState}=options;
+  const track=options.track??((ctx,state,kind,amount=1)=>trackMissionProgress(state,kind,amount,ctx.now));
+  const awardXp=options.awardXp??((_ctx,state,amount)=>addFarmerXp(state,amount));
+  const addWeeklyScore=options.addWeeklyScore??(async(ctx,_state,points)=>{
+    if(!(points>0))return;
+    const week=weekOf(ctx.now),month=monthOf(ctx.now),playerId=String(ctx.playerId);
+    await ctx.client.query(
+      "INSERT INTO weekly_scores(week_key,player_id,score) VALUES($1,$2,$3) ON CONFLICT(week_key,player_id) DO UPDATE SET score=weekly_scores.score+EXCLUDED.score",
+      [week,playerId,points],
+    );
+    await ctx.client.query(
+      "INSERT INTO monthly_scores(month_key,player_id,score) VALUES($1,$2,$3) ON CONFLICT(month_key,player_id) DO UPDATE SET score=monthly_scores.score+EXCLUDED.score",
+      [month,playerId,points],
+    );
+  });
   const actions={
     ...createFarmActionHandlers({modifiers,rng,track,awardXp,addWeeklyScore,waterPrice,isCropUnlocked}),
     ...createStakingActionHandlers({track}),
   };
-  // This default preparation covers staking, crop growth and animal production.
+  // This default preparation covers staking, crop growth, animal production and daily missions.
   // Supply beforeAction to replace it with the complete ordered legacy lifecycle
   // (farmer automation -> accrue -> daily roll -> farmer warning cleanup).
   const defaultBeforeAction=[async(ctx,state)=>{
@@ -23,6 +39,11 @@ export function createFarmApplicationService(options={}){
       accrueAllAnimals(state,ctx.now,{sickThreshold});
     }
     state.extra??={};
+    rollDailyMissions(state,ctx.now,{
+      hasAnimals:Array.isArray(state.animals)&&state.animals.some(animal=>animal.n>0),
+      hasStakes:Array.isArray(state.stakes)&&state.stakes.some(q=>q>0),
+      adsAvailable:!!options.adsAvailable,
+    });
   }];
   const beforeAction=options.beforeAction??defaultBeforeAction;
   const afterAction=options.afterAction??[];
