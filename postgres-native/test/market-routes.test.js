@@ -36,7 +36,7 @@ test("market status uses authenticated Telegram identity and returns marketplace
  const {handler,calls}=setup(),req=request("/api/mercado/estado"),res=response();
  assert.equal(await handler(req,res,url(req.url)),true);assert.equal(res.status,200);
  assert.deepEqual(JSON.parse(res.body),{activo:true,listings:[]});
- assert.deepEqual(calls.find(x=>Array.isArray(x)&&x[0]==="estado"),["estado","77",now]);
+ assert.deepEqual(calls.find(x=>Array.isArray(x)&&x[0]==="estado"),["estado","77",now]);\n assert.equal(calls.find(x=>Array.isArray(x)&&x[0]==="mutate")[1].route,"mercado/estado");
 });
 test("market publish passes trusted player ID, signed name, payload and request UUID",async()=>{
  const {handler,calls}=setup(),req=request("/api/mercado/publicar",{itemType:"harv",qty:5,payType:"water",unitPrice:2},{"x-request-id":"00000000-0000-4000-8000-000000000001"}),res=response();
