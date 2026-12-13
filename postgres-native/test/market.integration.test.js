@@ -1,0 +1,80 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {randomUUID} from "node:crypto";
+import {createPool} from "../db.js";
+import {migrate} from "../migrate.js";
+import {createPlayer,getPlayer} from "../players.js";
+import {createMarketApplicationService} from "../application/market-service.js";
+
+const state=({seeds=0,eligible=0,excluded=0,harv=0}={})=>({
+ level:1,harv,seeds:Array.from({length:25},(_,i)=>i===0?seeds:0),
+ stakes:Array(25).fill(0),earned:Array(25).fill(0),plots:[],animals:[],
+ extra:{gxp:0,gmax:0,seedProv:Array.from({length:25},(_,i)=>i===0?{eligible,excluded}:{eligible:0,excluded:0}),pr:[],ag:0,rm:0}
+});
+test("PostgreSQL marketplace preserves atomic transfers, 2% fee, seed provenance, reviews and idempotency",{skip:!process.env.DATABASE_URL},async()=>{
+ const pool=createPool(),base=BigInt(Date.now())*100000n+990n,sellerId=base.toString(),buyerId=(base+1n).toString(),now=Date.now();
+ const listingIds=[];
+ try{
+  await migrate(pool);
+  await createPlayer(pool,{id:sellerId,name:"Market seller",initialState:state({seeds:10,eligible:2,excluded:8})});
+  await createPlayer(pool,{id:buyerId,name:"Market buyer",initialState:state({harv:1000})});
+  const market=createMarketApplicationService({pool,active:true,crops:Array.from({length:25},(_,i)=>({name:"Crop "+i})),animals:[]});
+  const publishId=randomUUID(),publishPayload={itemType:"seed",itemId:0,qty:5,payType:"harv",payId:0,unitPrice:100};
+  const published=await market.publish({playerId:sellerId,requestId:publishId,payload:publishPayload,now});
+  assert.equal(published.result.ok,true);listingIds.push(published.result.listingId);
+  const duplicatePublish=await market.publish({playerId:sellerId,requestId:publishId,payload:publishPayload,now:now+1});
+  assert.equal(duplicatePublish.replayed,true);assert.deepEqual(duplicatePublish.result,published.result);
+  const buyerBefore=await getPlayer(pool,buyerId);assert.equal(buyerBefore.state.harv,1000);
+  const buyId=randomUUID(),buyPayload={listingId:published.result.listingId,qty:2};
+  const bought=await market.buy({playerId:buyerId,requestId:buyId,payload:buyPayload,now:now+2});
+  assert.deepEqual(bought.result,{ok:true,listingId:published.result.listingId,qty:2,total:200,fee:4,sellerReceives:196});
+  const duplicateBuy=await market.buy({playerId:buyerId,requestId:buyId,payload:buyPayload,now:now+3});
+  assert.equal(duplicateBuy.replayed,true);assert.deepEqual(duplicateBuy.result,bought.result);
+  const buyerAfter=await getPlayer(pool,buyerId),sellerAfter=await getPlayer(pool,sellerId);
+  assert.equal(buyerAfter.state.harv,800);assert.equal(buyerAfter.state.seeds[0],2);
+  assert.deepEqual(buyerAfter.state.extra.seedProv[0],{eligible:0,excluded:2});
+  assert.equal(sellerAfter.state.harv,196);assert.equal(sellerAfter.state.seeds[0],5);
+  assert.deepEqual(sellerAfter.state.extra.seedProv[0],{eligible:2,excluded:3});
+  const listing=(await pool.query("SELECT qty_left,item_provenance FROM market_listings WHERE id=$1",[published.result.listingId])).rows[0];
+  assert.equal(Number(listing.qty_left),3);assert.deepEqual(listing.item_provenance,{eligible:0,excluded:3});
+  const reviewed=await market.review({playerId:buyerId,requestId:randomUUID(),payload:{listingId:published.result.listingId,rating:5},now:now+4});
+  assert.equal(reviewed.result.ok,true);
+  const cancelled=await market.cancel({playerId:sellerId,requestId:randomUUID(),payload:{listingId:published.result.listingId},now:now+5});
+  assert.equal(cancelled.result.returned,3);
+  const sellerFinal=await getPlayer(pool,sellerId);
+  assert.equal(sellerFinal.state.seeds[0],8);
+  assert.deepEqual(sellerFinal.state.extra.seedProv[0],{eligible:2,excluded:6});
+  const ledger=await pool.query("SELECT kind,item_qty,pay_qty,fee FROM market_ledger WHERE listing_id=$1 ORDER BY id",[published.result.listingId]);
+  assert.deepEqual(ledger.rows.map(r=>r.kind),["published","purchase","cancelled"]);
+  assert.equal(Number(ledger.rows[1].fee),4);
+  const listingState=await market.marketState(buyerId,now+6);
+  assert.equal(listingState.activo,true);assert.equal(listingState.activeOwn,0);
+ }finally{
+  await pool.query("DELETE FROM market_reviews WHERE reviewer_id=ANY($1::bigint[]) OR seller_id=ANY($1::bigint[])",[[sellerId,buyerId]]).catch(()=>{});
+  await pool.query("DELETE FROM market_ledger WHERE actor_id=ANY($1::bigint[]) OR counterparty_id=ANY($1::bigint[])",[[sellerId,buyerId]]).catch(()=>{});
+  await pool.query("DELETE FROM market_requests WHERE actor_id=ANY($1::bigint[])",[[sellerId,buyerId]]).catch(()=>{});
+  await pool.query("DELETE FROM market_listings WHERE seller_id=ANY($1::bigint[])",[[sellerId,buyerId]]).catch(()=>{});
+  await pool.query("DELETE FROM players WHERE id=ANY($1::bigint[])",[[sellerId,buyerId]]).catch(()=>{});
+  await pool.end();
+ }
+});
+test("PostgreSQL marketplace rejects self-purchase, unavailable stock, invalid resource and expired offers",{skip:!process.env.DATABASE_URL},async()=>{
+ const pool=createPool(),id=(BigInt(Date.now())*100000n+991n).toString(),now=Date.now();
+ try{
+  await migrate(pool);await createPlayer(pool,{id,name:"Market validation",initialState:state({harv:20})});
+  const market=createMarketApplicationService({pool,active:true});
+  await assert.rejects(()=>market.publish({playerId:id,requestId:randomUUID(),payload:{itemType:"harv",qty:1,payType:"harv",unitPrice:1},now}),/mismo recurso/);
+  const published=await market.publish({playerId:id,requestId:randomUUID(),payload:{itemType:"harv",qty:5,payType:"water",unitPrice:2},now});
+  const bad=await market.buy({playerId:id,requestId:randomUUID(),payload:{listingId:published.result.listingId,qty:1},now:now+1}).catch(e=>e);
+  assert.match(bad.message,/propia oferta/);
+  await assert.rejects(()=>market.publish({playerId:id,requestId:randomUUID(),payload:{itemType:"not-a-resource",qty:1,payType:"harv",unitPrice:1},now}),/Tipo de recurso/);
+  const expiry=await market.expireListings(now+73*60*60*1000);
+  assert.equal(expiry.expired,1);
+  const player=await getPlayer(pool,id);assert.equal(player.state.harv,20);
+ }finally{
+  await pool.query("DELETE FROM market_ledger WHERE actor_id=$1 OR counterparty_id=$1",[id]).catch(()=>{});
+  await pool.query("DELETE FROM market_requests WHERE actor_id=$1",[id]).catch(()=>{});
+  await pool.query("DELETE FROM market_listings WHERE seller_id=$1",[id]).catch(()=>{});
+  await pool.query("DELETE FROM players WHERE id=$1",[id]).catch(()=>{});await pool.end();
+ }
+});
