@@ -14,6 +14,7 @@ const ROUTES=new Map([
  ["/api/logro/reclamar","logro/reclamar"],["/api/ranking/premio","ranking/premio"],
  ["/api/ranking/premio-mes","ranking/premio-mes"],["/api/pedido/entregar","pedido/entregar"],
  ["/api/coop/crear","coop/crear"],["/api/coop/unirse","coop/unirse"],["/api/coop/salir","coop/salir"],["/api/coop/reclamar","coop/reclamar"],
+ ["/api/coop/visita","coop/visita"],["/api/coop/ayuda","coop/ayuda"],
  ["/api/referido/vincular","referido/vincular"],["/api/referido/cobrar-cosecha","referido/cobrar-cosecha"],
  ["/api/referido/cobrar","referido/cobrar"],
  ["/api/animal/comprar","comprarAnimal"],["/api/animal/nivel","nivelAnimal"],
@@ -56,7 +57,7 @@ export function createGameActionHttpHandler({pool,service,botToken,now=()=>Date.
    const requestId=isUuid(header)?header:randomUUID();
    const displayName=[user.first_name,user.last_name].filter(v=>typeof v==="string"&&v.trim()).join(" ").trim()||String(user.username||"").trim();
    const result=await service.mutate({playerId:String(player.id),requestId,route,payload,now:now(),displayName,trustedStartParam:user.startParam||""});
-   const refreshed=await service.readState(String(player.id),{now:now()});
+   if(route==="coop/visita"){json(res,200,result?.result??null);return true;}\n   const refreshed=await service.readState(String(player.id),{now:now()});
    if(result?.result!==undefined)refreshed.actionResult=result.result;
    json(res,200,refreshed);return true;
   }catch(error){
