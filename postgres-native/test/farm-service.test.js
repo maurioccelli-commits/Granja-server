@@ -92,4 +92,6 @@ test("farm service exposes individual animal care actions and a card-ready read 
  assert.equal(group.hungry,1);assert.equal(group.thirsty,1);
  assert.deepEqual(group.animals.map(x=>x.id),[31,32]);
  assert.equal(group.animals[0].name,"Mora");
+ const dashboard=service.animalCareDashboard(state,NOW);
+ assert.equal(dashboard.total,2);assert.equal(dashboard.hungry,1);assert.equal(dashboard.thirsty,1);
 });
