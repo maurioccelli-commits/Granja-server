@@ -50,7 +50,7 @@ test("individual and bulk actions map to distinct application actions",async()=>
  ];
  for(const [index,[path,route,payload]] of cases.entries()){
   const body=Buffer.from(JSON.stringify(payload)),req=Readable.from([body]);
-  req.method="POST";req.url=path;req.headers={...headers,"content-length":String(body.length),"x-request-id":"00000000-0000-4000-8000-000000000001"};
+  req.method="POST";req.url=path;const requestId=`00000000-0000-4000-8000-${String(index+1).padStart(12,"0")}`;req.headers={...headers,"content-length":String(body.length),"x-request-id":requestId};
   const res=response();await handler(req,res,url(path));
   assert.equal(res.status,200);const call=calls.at(-1);
   assert.equal(call.route,route);assert.deepEqual(call.payload,payload);assert.equal(call.playerId,"123456789");assert.equal(call.requestId,requestId);
