@@ -9,11 +9,14 @@ on:
       - "lib/postgres-outbox.js"
       - "migrations/postgresql/001-outbox-events.sql"
       - "test-postgres-outbox-leases.mjs"
+      - "lib/postgres-cooperatives.js"
+      - "test-postgres-cooperatives.mjs"
       - ".github/workflows/postgres-runtime-primitives.yml"
   push:
     branches:
       - "work/postgresql-runtime-primitives-v1"
       - "work/postgresql-outbox-leases-v1"
+      - "work/postgresql-cooperatives-v1"
     paths:
       - "lib/postgres-transaction.js"
       - "test-postgres-transaction-primitives.mjs"
@@ -21,6 +24,8 @@ on:
       - "lib/postgres-outbox.js"
       - "migrations/postgresql/001-outbox-events.sql"
       - "test-postgres-outbox-leases.mjs"
+      - "lib/postgres-cooperatives.js"
+      - "test-postgres-cooperatives.mjs"
       - ".github/workflows/postgres-runtime-primitives.yml"
 
 jobs:
@@ -55,3 +60,5 @@ jobs:
         run: node --no-warnings test-postgres-runtime-integration.mjs
       - name: Run outbox dedupe, lease fencing and retry tests
         run: node --no-warnings test-postgres-outbox-leases.mjs
+      - name: Run cooperative membership and owner succession tests
+        run: node --no-warnings test-postgres-cooperatives.mjs
