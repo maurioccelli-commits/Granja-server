@@ -38,13 +38,23 @@ export function createTelegramStarsPaymentService({ pool, quoteInvoice: quotePro
     if(currency!=="XTR")throw paymentError("La moneda del pago no es Telegram Stars");
     const invoice=parseTelegramStarsPayload(invoicePayload);
     if(!invoice)throw paymentError("Factura Stars desconocida o inválida");
-    return withTransaction(pool,async client=>{
+    const client=await pool.connect();
+    let begun=false;
+    try{
+      await client.query("BEGIN ISOLATION LEVEL READ COMMITTED");begun=true;
       const locked=await client.query("SELECT id,banned,state FROM players WHERE id=$1 FOR UPDATE",[String(playerId)]);
       const player=locked.rows[0];
-      if(!player)return {ok:false,error:"Jugador no encontrado"};
-      if(player.banned)return {ok:false,error:"Cuenta suspendida"};
-      return quoteProductInvoice({client,player,invoice,now:now()});
-    });
+      if(!player){await client.query("ROLLBACK");begun=false;return {ok:false,error:"Jugador no encontrado"};}
+      if(player.banned){await client.query("ROLLBACK");begun=false;return {ok:false,error:"Cuenta suspendida"};}
+      const quote=await quoteProductInvoice({client,player,invoice,now:now()});
+      // The quote runs the same lifecycle on a detached state, but neither player state nor
+      // lifecycle side effects (scores, alerts, activity) may persist before payment.
+      await client.query("ROLLBACK");begun=false;
+      return quote;
+    }catch(error){
+      if(begun){try{await client.query("ROLLBACK");}catch{}}
+      throw error;
+    }finally{client.release();}
   }
 
   async function confirmPayment({ playerId, payment }) {
