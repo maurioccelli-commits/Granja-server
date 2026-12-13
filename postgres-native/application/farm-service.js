@@ -83,11 +83,14 @@ export function createFarmApplicationService(options={}){
   };
   const adsCallbacks=createAdsProviderCallbacks({pool,mutate,config:options.adsConfig||{}});
   const market=createMarketApplicationService({
-    pool,active:options.marketActive===true,crops:options.crops||[],animals:options.animals||[],
+    pool,active:options.marketActive===true,crops:options.crops||[],animals:options.animals||[],authorizeAdmin:options.authorizeAdmin,
     preparePlayer:async(ctx,state,player)=>{for(const hook of beforeAction)await hook({...ctx,player},state,{});},
   });
   return Object.freeze({...service,mutate,...adsCallbacks,
     mercadoPublicar:market.publish,mercadoComprar:market.buy,mercadoCancelar:market.cancel,
     mercadoCalificar:market.review,mercadoEstado:market.marketState,expireMarketListings:market.expireListings,
+    adminMercado:market.adminSnapshot,adminRestringirMercado:market.setRestriction,
+    adminLevantarRestriccionMercado:market.clearRestriction,adminRevisarRiesgoMercado:market.reviewRisk,
+    adminNotaMercado:market.addPlayerNote,adminDecisionMercado:market.recordDecision,
   });
 }
