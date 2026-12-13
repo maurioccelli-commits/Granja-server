@@ -90,7 +90,7 @@ export function performFarmerWork(player,farmer,now,deps){
   const current=player.plots[index];
   if(current&&current.rem>0&&(player.extra.wa?.[index]||0)<=now&&farmer.on.re&&(player.extra.ag||0)>=1){
    const units=current.rem>12*3_600_000&&(player.extra.ag||0)>=2?2:1;
-   player.extra.ag-=units;waterPlot(player,index,12*units,now);farmer.cnt.re++;didWork=true;
+   player.extra.ag-=units;waterPlot(player,index,12*units,now,doublePlot);farmer.cnt.re++;didWork=true;
   }
  });
  player.animals.forEach((animal,index)=>{
