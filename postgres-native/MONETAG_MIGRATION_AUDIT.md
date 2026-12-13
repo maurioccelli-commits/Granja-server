@@ -38,11 +38,13 @@ No extra Monetag tables or migration version are needed. Existing migrations 002
 
 The target callback table uses `NUMERIC(18,8)` for estimated price; all 266 source values are NULL, so this snapshot has no price-rounding discrepancy.
 
-## Remaining work before operational migration
+## Implementation status and remaining work
 
-- Port the complete Monetag create-ticket, callback and client polling lifecycle into the new application service and HTTP layer.
+- `application/ads-actions.js` contains ticket creation, provider alternation, quota/cooldown checks and the client reward polling action.
+- `application/ads-callbacks.js` contains Adsgram callback validation and the Monetag postback, event idempotency and reward flow.
+- `http/ads-callback-routes.js` now adapts the legacy `/ads/reward` and `/ads/monetag` provider paths. It is tested but not mounted in the PostgreSQL server.
 - Keep callback event insert, duplicate guard, reward application and ticket status transition atomic in one transaction.
-- Add integration tests for duplicate impressions, duplicate valued callbacks, non-valued callbacks, missing tickets, late callbacks, reward failure rollback and callbacks with no ticket.
+- Finish PostgreSQL integration tests for duplicate impressions, duplicate valued callbacks, non-valued callbacks, missing tickets, late callbacks, reward failure rollback and callbacks with no ticket; then mount the route adapter only when the whole game API is ready.
 - Import and reconcile all 256 tickets, 254 reward guards, 266 callback telemetry events and 685 ad-log rows in an isolated PostgreSQL rehearsal.
 - Reconcile per-player provider counts and last-ad cooldown at the same supplied timestamp used by public-state rendering.
 - Never replay a callback during import; insert its already-applied reward guard and player state as data only.
