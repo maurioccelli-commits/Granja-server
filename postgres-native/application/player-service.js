@@ -19,11 +19,13 @@ export function createPlayerApplicationService({
   renderState = null,
   actionRunner = runPlayerAction,
   resolveLockIds = async () => [],
+  skipAfterAction = () => false,
 }) {
   if (!pool || typeof pool.query !== "function") throw new TypeError("Se requiere un pool PostgreSQL");
   if (!actions || typeof actions !== "object" || Array.isArray(actions)) throw new TypeError("Se requiere un registro de acciones");
   if (!Array.isArray(beforeAction) || !Array.isArray(afterAction)) throw new TypeError("Los hooks deben ser arreglos");
-  if(typeof resolveLockIds!=="function")throw new TypeError("resolveLockIds debe ser una función");\n  if(typeof skipAfterAction!=="function")throw new TypeError("skipAfterAction debe ser una función");
+  if(typeof resolveLockIds!=="function")throw new TypeError("resolveLockIds debe ser una función");
+  if(typeof skipAfterAction!=="function")throw new TypeError("skipAfterAction debe ser una función");
   if(renderState!==null&&typeof renderState!=="function")throw new TypeError("renderState debe ser una función de proyección");
 
   const registry = new Map(Object.entries(actions));
