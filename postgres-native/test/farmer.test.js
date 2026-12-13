@@ -122,3 +122,15 @@ test("farmer uses two water units to give an individual animal 24 hours",()=>{
  performFarmerWork(p,f,now,{takeFarmerSeed:()=>true,plantCrop:()=>null,payCrop:()=>0});
  assert.equal(p.extra.ag,0);assert.equal(p.animals[0].an[0].wa,now+24*H);
 });
+
+test("farmer distributes one water unit to each thirsty animal before extending anyone",()=>{
+ const p=player(),now=1_800_000_000_000;
+ p.extra.ag=2;p.animals=[{n:2,pt:now,an:[
+  {id:1,g:now,fu:now+24*H,wa:now,sk:null},
+  {id:2,g:now,fu:now+24*H,wa:now,sk:null}
+ ]}];
+ const f=createFarmerState(now,1);f.on={pl:0,co:0,re:1,al:0,cu:0};
+ performFarmerWork(p,f,now,{takeFarmerSeed:()=>true,plantCrop:()=>null,payCrop:()=>0});
+ assert.equal(p.extra.ag,0);
+ assert.deepEqual(p.animals[0].an.map(record=>record.wa),[now+12*H,now+12*H]);
+});
