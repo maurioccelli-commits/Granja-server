@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { createFarmApplicationService } from "../application/farm-service.js";
 import { HOUR } from "../domains/crops.js";
 
+const NOW=Date.UTC(2026,11,13,4,0,0);
 function fullState(){
- return {level:1,harv:1000,seeds:Array(25).fill(0),seedLots:Array.from({length:25},()=>({eligible:0,excluded:0})),stakes:Array(25).fill(0),stakeLots:Array.from({length:25},()=>({eligible:0,excluded:0})),earned:Array(25).fill(0),earnedLots:Array.from({length:25},()=>({eligible:0,excluded:0})),collects:Array(25).fill(0),stake_t:0,plots:[null],animals:[{n:1,fu:2*HOUR,wa:2*HOUR,pt:0,st:0,an:[{g:0,sk:10*HOUR}]}],extra:{gxp:0,wa:[0]}};
+ return {level:1,harv:1000,seeds:Array(25).fill(0),seedLots:Array.from({length:25},()=>({eligible:0,excluded:0})),stakes:Array(25).fill(0),stakeLots:Array.from({length:25},()=>({eligible:0,excluded:0})),earned:Array(25).fill(0),earnedLots:Array.from({length:25},()=>({eligible:0,excluded:0})),collects:Array(25).fill(0),stake_t:NOW-HOUR,plots:[null],animals:[{n:1,fu:NOW+HOUR,wa:NOW+HOUR,pt:NOW-HOUR,st:0,an:[{g:NOW-HOUR,sk:10*HOUR}]}],extra:{gxp:0,wa:[0]}};
 }
 const pool={query:async()=>({rowCount:0,rows:[]})};
 
@@ -15,7 +16,7 @@ test("farm service wires farm and staking actions through one player transaction
   executions++;const result=await options.execute({query:async()=>({rows:[]})},structuredClone(state),{id:"123"});
   return {...result,executions};
  }});
- const out=await service.mutate({playerId:"123",requestId:"00000000-0000-4000-8000-000000000001",route:"stake",payload:{crop:0,qty:1},now:3_600_000});
+ const out=await service.mutate({playerId:"123",requestId:"00000000-0000-4000-8000-000000000001",route:"stake",payload:{crop:0,qty:1},now:NOW});
  assert.equal(executions,1);assert.equal(out.state.earned[0],0.001);assert.equal(out.state.seeds[0],0);assert.equal(out.state.stakes[0],3);assert.equal(out.state.animals[0].st,0.5);
 });
 
@@ -36,7 +37,7 @@ test("farm harvest updates missions, farmer XP and weekly/monthly scores in the 
   const client={query:async(sql,params)=>{writes.push({sql,params});return {rows:[]};}};
   return options.execute(client,structuredClone(state),{id:"123"});
  }});
- const out=await service.mutate({playerId:"123",requestId:"00000000-0000-4000-8000-000000000003",route:"cosechar",payload:{plot:0},now:4*HOUR});
+ const out=await service.mutate({playerId:"123",requestId:"00000000-0000-4000-8000-000000000003",route:"cosechar",payload:{plot:0},now:NOW});
  assert.equal(out.result.gain,120);assert.equal(out.state.extra.lc.h,1);assert.equal(out.state.extra.gxp,10);
  assert.equal(out.state.extra.q[0].k,"cosechar");assert.equal(out.state.extra.q[0].prog,1);
  assert.equal(writes.length,2);assert.match(writes[0].sql,/weekly_scores/);assert.match(writes[1].sql,/monthly_scores/);
