@@ -1,0 +1,54 @@
+name: PostgreSQL MGR conversions
+
+on:
+  push:
+    branches:
+      - "work/postgresql-mgr-conversions-v1"
+    paths:
+      - "lib/postgres-mgr-conversions.js"
+      - "lib/postgres-mgr-nano-migration.js"
+      - "test-postgres-mgr-nano-migration.mjs"
+      - "lib/postgres-player-action.js"
+      - "lib/postgres-transaction.js"
+      - "seed-provenance.js"
+      - "test-postgres-mgr-conversions.mjs"
+      - ".github/workflows/postgres-mgr-conversions.yml"
+  pull_request:
+    paths:
+      - "lib/postgres-mgr-conversions.js"
+      - "lib/postgres-player-action.js"
+      - "lib/postgres-transaction.js"
+      - "seed-provenance.js"
+      - "test-postgres-mgr-conversions.mjs"
+      - ".github/workflows/postgres-mgr-conversions.yml"
+
+jobs:
+  mgr-conversions:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18.7
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: granja_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d granja_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/granja_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install PostgreSQL client dependency
+        run: npm install --no-save pg@8
+      - name: Run PostgreSQL MGR conversion and exchange tests
+        run: node --no-warnings test-postgres-mgr-conversions.mjs
+      - name: Run PostgreSQL nano-MGR migration and reconciliation tests
+        run: node --no-warnings test-postgres-mgr-nano-migration.mjs
