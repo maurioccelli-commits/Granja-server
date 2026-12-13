@@ -30,7 +30,7 @@ test("offline runner stops cleanly when no task is due",()=>{
  assert.equal(result.steps,0);assert.equal(p.extra.fm.lt,100);
 });
 test("warnings only report shortages relevant to enabled actions",()=>{
- const p=player();p.extra.fm={until:100,lt:0,sd:[0],on:{pl:1,re:0,al:0}};
+ const p=player();p.extra.fm={until:100,lt:0,sd:[1],on:{pl:1,re:0,al:0}};
  assert.deepEqual(farmerWarnings(p,50),[]);
  p.extra.fm.on.pl=1;p.extra.fm.sd[0]=0;
  assert.ok(farmerWarnings(p,50).some(x=>x.includes("Sin semillas")));
