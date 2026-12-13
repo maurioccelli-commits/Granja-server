@@ -8,18 +8,23 @@ on:
       - "test-postgres-runtime-integration.mjs"
       - "lib/postgres-cooperatives.js"
       - "test-postgres-cooperatives.mjs"
+      - "lib/postgres-coop-rewards.js"
+      - "test-postgres-coop-rewards.mjs"
       - ".github/workflows/postgres-runtime-primitives.yml"
   push:
     branches:
       - "work/postgresql-runtime-primitives-v1"
       - "work/postgresql-cooperatives-v1"
       - "work/postgresql-outbox-leases-v1"
+      - "work/postgresql-coop-rewards-v1"
     paths:
       - "lib/postgres-transaction.js"
       - "test-postgres-transaction-primitives.mjs"
       - "test-postgres-runtime-integration.mjs"
       - "lib/postgres-cooperatives.js"
       - "test-postgres-cooperatives.mjs"
+      - "lib/postgres-coop-rewards.js"
+      - "test-postgres-coop-rewards.mjs"
       - ".github/workflows/postgres-runtime-primitives.yml"
 
 jobs:
@@ -54,3 +59,5 @@ jobs:
         run: node --no-warnings test-postgres-runtime-integration.mjs
       - name: Run cooperative membership and owner succession tests
         run: node --no-warnings test-postgres-cooperatives.mjs
+      - name: Run cooperative weekly reward atomicity tests
+        run: node --no-warnings test-postgres-coop-rewards.mjs
