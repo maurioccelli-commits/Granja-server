@@ -36,7 +36,8 @@ test("generic adapter exposes only implemented game action routes",()=>{
  assert.ok(GAME_ACTION_HTTP_ROUTES.includes("/api/mision/cobrar"));
  assert.ok(GAME_ACTION_HTTP_ROUTES.includes("/api/animal/regar"));
  assert.ok(!GAME_ACTION_HTTP_ROUTES.includes("/api/estado"));
- assert.ok(!GAME_ACTION_HTTP_ROUTES.includes("/api/coop/crear"));
+ assert.ok(GAME_ACTION_HTTP_ROUTES.includes("/api/coop/crear"));
+ assert.ok(!GAME_ACTION_HTTP_ROUTES.includes("/api/coop/visita"));
  assert.ok(!GAME_ACTION_HTTP_ROUTES.includes("/api/comprar-semillas"));
 });
 test("authenticated game action maps the legacy path, signed Telegram identity and request id",async()=>{
@@ -64,6 +65,6 @@ test("client player IDs are ignored; invalid Telegram auth and request bodies fa
  const badRes=response();await handler({...bad,async *[Symbol.asyncIterator](){yield Buffer.from("{");}},badRes,url(bad.url));assert.equal(badRes.status,400);
 });
 test("unsupported routes are left to the next router without claiming success",async()=>{
- const {handler}=setup(),res=response(),req={method:"POST",url:"/api/coop/crear",headers:{}};
+ const {handler}=setup(),res=response(),req={method:"POST",url:"/api/coop/visita",headers:{}};
  assert.equal(await handler(req,res,url(req.url)),false);
 });
