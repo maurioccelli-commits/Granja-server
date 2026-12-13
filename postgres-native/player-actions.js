@@ -5,7 +5,7 @@ const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 const PG_BIGINT_MAX = 9223372036854775807n;
 export function isValidPlayerId(value) {
   if (typeof value === "number") return Number.isSafeInteger(value) && value > 0;
-  if (typeof value !== "string" || !/^[1-9]\\d{0,18}$/.test(value)) return false;
+  if (typeof value !== "string" || !/^[1-9]\d{0,18}$/.test(value)) return false;
   try { const parsed = BigInt(value); return parsed > 0n && parsed <= PG_BIGINT_MAX; } catch { return false; }
 }
 
