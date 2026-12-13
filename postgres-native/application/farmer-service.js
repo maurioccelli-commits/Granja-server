@@ -23,19 +23,15 @@ function requireCompleteWorkDependencies(dependencies) {
     name => typeof dependencies[name] !== "function",
   );
   if (missing.length) {
-    throw new TypeError(
-      `farmer callbacks legacy incompletos: ${missing.join(", ")}`,
-    );
+    throw new TypeError(`farmer callbacks legacy incompletos: ${missing.join(", ")}`);
   }
   return dependencies;
 }
 
 /**
- * Creates the offline-farmer step used by the legacy lifecycle.
- *
- * All time-sensitive accrual and game-specific side effects are injected.
- * This prevents the worker from silently using incomplete crop/weather/economy
- * rules. The processor is intended to run inside the caller's player transaction.
+ * Replays the legacy offline-farmer timeline inside the caller's player transaction.
+ * The daily roll runs at the real request time, before the historical replay,
+ * matching legacy granjeroTrabaja(); accrual and task effects use the replay clock.
  */
 export function createFarmerOfflineProcessor({
   accrueAt,
@@ -51,16 +47,15 @@ export function createFarmerOfflineProcessor({
   return function processFarmerOffline(context, player) {
     let clock = Number.isFinite(player.extra?.fm?.lt) ? player.extra.fm.lt : context.now;
     const accrue = current => accrueAt(context, player, current);
-    const roll = () => rollAt(context, player, clock);
+    // Legacy calls roll(p) before setting reloj=f.lt; it must see context.now.
+    const roll = () => rollAt(context, player, context.now);
     const work = (state, farmer, at) => performFarmerWork(
       state,
       farmer,
       at,
-      requireCompleteWorkDependencies(
-        workDependencies(context, state, farmer, at),
-      ),
+      requireCompleteWorkDependencies(workDependencies(context, state, farmer, at)),
     );
-    const result = runFarmerOffline(player, context.now, {
+    return runFarmerOffline(player, context.now, {
       roll,
       setClock: value => { clock = value === null ? context.now : value; },
       accrue: () => accrue(clock),
@@ -68,6 +63,5 @@ export function createFarmerOfflineProcessor({
       work,
       ...(maxSteps === undefined ? {} : { maxSteps }),
     });
-    return result;
   };
 }
