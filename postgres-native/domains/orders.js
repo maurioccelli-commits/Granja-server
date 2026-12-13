@@ -46,8 +46,13 @@ export function deliverAnimalOrder(player,orderId,now,{random=Math.random,defini
  order.dn=true;player.harv+=reward;
  return {reward,order};
 }
-export function buildOrdersView(player,now,{random=Math.random,definitions=ANIMALS,rules=ORDER_RULES,animalMultiplier=1}={}){
- const orders=ensureWeeklyOrders(player,now,{random,definitions,rules});
+export function buildOrdersView(player,now,{random=Math.random,definitions=ANIMALS,rules=ORDER_RULES,animalMultiplier=1,ensure=true}={}){
+ const week=weekOf(now),types=player.animals.map((animal,index)=>animal.n>0?index:-1).filter(index=>index>=0);
+ const stored=player.extra?.po;
+ const orders=ensure
+  ?ensureWeeklyOrders(player,now,{random,definitions,rules})
+  :stored&&stored.w===week&&Array.isArray(stored.ty)&&stored.ty.join()===types.join()&&Array.isArray(stored.l)
+   ?stored:{w:week,ty:types,l:[]};
  return {
   count:rules.count,done:orders.l.filter(order=>order.dn).length,
   endsIn:(weekOf(now)*7-3+7)*24*HOUR+TZ_OFFSET-now,bonus:rules.bonus,
