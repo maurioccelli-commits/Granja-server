@@ -9,9 +9,12 @@ const xpForLevel=level=>{const n=Math.max(0,Math.min(99,Math.floor(level)-1));re
 const levelForXp=xp=>{let level=1;while(level<100&&xp>=xpForLevel(level+1))level++;return level;};
 function unlockedCrop(state){
  const ex=state.extra||{};
- const legacyMax=Math.max(0,...(state.seeds||[]).map((q,i)=>q>0?i:0),...(state.stakes||[]).map((q,i)=>q>0?i:0),...(state.earned||[]).map((q,i)=>q>0?i:0),...(state.plots||[]).map(p=>p?p.c:0),...((ex.fm?.sd||[]).map((q,i)=>q>0?i:0)));
- const xp=Number.isFinite(ex.gxp)?Math.max(0,Math.floor(ex.gxp)):Math.max(0,Number(ex.lc?.h||0))*10;
- return Math.max(1,levelForXp(xp),Number.isFinite(ex.gmax)?Math.floor(ex.gmax):legacyMax,legacyMax);
+ let xp,gmax;
+ if(!Number.isFinite(ex.gxp)){
+  const legacyMax=Math.max(0,...(state.seeds||[]).map((q,i)=>q>0?i:0),...(state.stakes||[]).map((q,i)=>q>0?i:0),...(state.earned||[]).map((q,i)=>q>0?i:0),...(state.plots||[]).map(p=>p?p.c:0),...((ex.fm?.sd||[]).map((q,i)=>q>0?i:0)));
+  xp=Math.max(0,Number(ex.lc?.h||0))*10;gmax=legacyMax;
+ }else{xp=Math.max(0,Math.floor(ex.gxp));gmax=Number.isFinite(ex.gmax)?Math.floor(ex.gmax):0;}
+ return Math.max(1,levelForXp(xp),gmax);
 }
 
 export function createFarmActionHandlers({
