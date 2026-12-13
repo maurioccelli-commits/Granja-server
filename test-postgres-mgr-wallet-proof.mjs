@@ -37,6 +37,7 @@ try {
   });
   assert.equal(result.ok, true);
   assert.equal(result.status, "verified");
+  assert.equal(result.playerId, 1);
   assert.equal(result.network, "testnet");
   assert.equal(seen[0].payload.network, "-3");
   assert.equal(seen[0].payload.proof.state_init, "state-init");
