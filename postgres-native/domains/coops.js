@@ -42,8 +42,14 @@ export function claimCoopReward(player,{coopView,week,award=()=>"",rules=COOP_RU
  player.extra.cw=week;
  return {premio:award(player,rules.reward)};
 }
+function validCoopPlayerId(value){
+ if(typeof value==="number")return Number.isSafeInteger(value)&&value>0?String(value):null;
+ if(typeof value!=="string"||!/^\d{1,19}$/.test(value))return null;
+ try{const id=BigInt(value);return id>0n&&id<=9223372036854775807n?id.toString():null;}catch{return null;}
+}
 export function applyCoopHelp(helper,owner,{helperId,ownerId,action,plot,helperCoop,ownerCoop,usedToday=0,now,rules=COOP_RULES,waterUntil=(index)=>owner.extra?.wa?.[index]||0,waterPlot=defaultWaterPlot,doublePlot=()=>{}}={}){
- if(!Number.isSafeInteger(ownerId)||ownerId<=0||ownerId===helperId)fail("Granja inválida");
+ const helperKey=validCoopPlayerId(helperId),ownerKey=validCoopPlayerId(ownerId);
+ if(!helperKey||!ownerKey||ownerKey===helperKey)fail("Granja inválida");
  if(!["regar","curar"].includes(action))fail("Ayuda no válida");
  if(!Number.isInteger(plot)||plot<0||plot>=rules.maxPlots)fail("Parcela inválida");
  if(!owner)fail("No se encontró esa granja");
