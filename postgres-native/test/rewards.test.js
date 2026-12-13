@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {claimDailyMission,claimDailyMissionBonus,claimMonthlyCalendarReward,claimPeriodicMissionReward} from "../domains/rewards.js";
-import {dayOf,monthOf,dayOfMonth,PERIODIC} from "../domains/missions.js";
+import {dayOf,monthOf,dayOfMonth,periodKey,PERIODIC} from "../domains/missions.js";
 const now=Date.UTC(2026,11,13,12);
 const player=()=>({extra:{q:[{k:"cosechar",goal:5,prog:5,cl:false},{k:"sembrar",goal:6,prog:6,cl:false}],pm2:{}}});
 test("daily quest claims validate progress, mark once and award XP",()=>{
@@ -21,7 +21,7 @@ test("calendar reward is once per Argentina local date",()=>{
  assert.throws(()=>claimMonthlyCalendarReward(p,now),/Ya cobraste/);
 });
 test("periodic reward validates tier progress and prevents duplicate claims",()=>{
- const p=player(),tier=PERIODIC.w.defs.cosechar[0];p.extra.pm2.w={k:1,c:{cosechar:tier.g},cl:[]};
+ const p=player(),tier=PERIODIC.w.defs.cosechar[0];p.extra.pm2.w={k:periodKey("w",now),c:{cosechar:tier.g},cl:[]};
  const result=claimPeriodicMissionReward(p,"w","cosechar",0,now,{award:(_p,r)=>r.q});
  assert.equal(result.premio,tier.r.q);assert.ok(p.extra.pm2.w.cl.includes("cosechar0"));
  assert.throws(()=>claimPeriodicMissionReward(p,"w","cosechar",0,now),/Ya cobraste/);
