@@ -242,6 +242,8 @@ export function createMarketApplicationService({pool,active=false,preparePlayer=
   });
  }
  async function marketState(playerId,now=Date.now()){
+  // Legacy mercado/estado also expires offers and refunds their remaining stock before building the view.
+  await expireListings(now);
   const [rows,own,purchases]=await Promise.all([
    pool.query(`SELECT l.*,p.name seller_name,
     COALESCE((SELECT ROUND(AVG(r.rating),1) FROM market_reviews r WHERE r.seller_id=l.seller_id),0) seller_rating,
