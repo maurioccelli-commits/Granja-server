@@ -13,6 +13,7 @@ const ROUTES=new Map([
  ["/api/racha/hito","racha/hito"],["/api/tutorial/fin","tutorial/fin"],
  ["/api/logro/reclamar","logro/reclamar"],["/api/ranking/premio","ranking/premio"],
  ["/api/ranking/premio-mes","ranking/premio-mes"],["/api/pedido/entregar","pedido/entregar"],
+ ["/api/coop/crear","coop/crear"],["/api/coop/unirse","coop/unirse"],["/api/coop/salir","coop/salir"],["/api/coop/reclamar","coop/reclamar"],
  ["/api/referido/vincular","referido/vincular"],["/api/referido/cobrar-cosecha","referido/cobrar-cosecha"],
  ["/api/referido/cobrar","referido/cobrar"],
  ["/api/animal/comprar","comprarAnimal"],["/api/animal/nivel","nivelAnimal"],
