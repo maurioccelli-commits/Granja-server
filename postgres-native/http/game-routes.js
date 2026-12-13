@@ -57,7 +57,8 @@ export function createGameActionHttpHandler({pool,service,botToken,now=()=>Date.
    const requestId=isUuid(header)?header:randomUUID();
    const displayName=[user.first_name,user.last_name].filter(v=>typeof v==="string"&&v.trim()).join(" ").trim()||String(user.username||"").trim();
    const result=await service.mutate({playerId:String(player.id),requestId,route,payload,now:now(),displayName,trustedStartParam:user.startParam||""});
-   if(route==="coop/visita"){json(res,200,result?.result??null);return true;}\n   const refreshed=await service.readState(String(player.id),{now:now()});
+   if(route==="coop/visita"){json(res,200,result?.result??null);return true;}
+   const refreshed=await service.readState(String(player.id),{now:now()});
    if(result?.result!==undefined)refreshed.actionResult=result.result;
    json(res,200,refreshed);return true;
   }catch(error){
