@@ -26,6 +26,9 @@ on:
       - "test-postgres-market-rate-limit.mjs"
       - "lib/postgres-scoped-rate-limit.js"
       - "test-postgres-scoped-rate-limit.mjs"
+      - "lib/postgres-ad-rewards.js"
+      - "migrations/postgresql/005-ad-session-tickets.sql"
+      - "test-postgres-ad-rewards.mjs"
       - ".github/workflows/postgres-runtime-primitives.yml"
   push:
     branches:
@@ -40,6 +43,7 @@ on:
       - "work/postgresql-job-leases-v1"
       - "work/postgresql-market-rate-limits-v1"
       - "work/postgresql-scoped-rate-limits-v1"
+      - "work/postgresql-ad-rewards-v1"
     paths:
       - "lib/postgres-transaction.js"
       - "test-postgres-transaction-primitives.mjs"
@@ -110,3 +114,5 @@ jobs:
         run: node --no-warnings test-postgres-market-rate-limit.mjs
       - name: Run PostgreSQL scoped per-player rate limit tests
         run: node --no-warnings test-postgres-scoped-rate-limit.mjs
+      - name: Run PostgreSQL AdsGram ticket and reward atomicity tests
+        run: node --no-warnings test-postgres-ad-rewards.mjs
