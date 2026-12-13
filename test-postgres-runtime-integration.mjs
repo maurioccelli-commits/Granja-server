@@ -7,7 +7,7 @@ const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error("DATABASE_URL es obligatorio para la prueba PostgreSQL real");
 
 const admin = new pg.Pool({ connectionString, max: 4 });
-const schema = `pg_rehearsal_${randomUUID().replaceAll("-", "")}`;
+const schema = `granja_rehearsal_${randomUUID().replaceAll("-", "")}`;
 const pool = new pg.Pool({
   connectionString,
   max: 4,
