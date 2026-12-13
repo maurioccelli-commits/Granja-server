@@ -46,7 +46,18 @@ test("dry plot removal only clears dead plots and their water",async()=>{
  assert.deepEqual(out.plots,[1]);assert.equal(p.plots[1],null);assert.equal(p.extra.wa[1],0);
 });
 
-test("farm actions reject locked crops and insufficient harvest",async()=>{
+test("watering charges legacy tariff with one combined discount and base double chance",async()=>{
+ const p=state();p.plots[0]={c:0,rem:6*HOUR,tot:6*HOUR,lt:0,sa:0,x:false};p.extra.wa=[0];let draws=0;
+ const actions=createFarmActionHandlers({rng:()=>{draws++;return 0.99;},modifiers:()=>({wdisc:0.5,dbl:0})});
+ const out=await actions.regar(context(1000),p,{plot:0,hours:12});
+ assert.equal(p.harv,10000-8);assert.equal(draws,1);assert.deepEqual(out.plots,[0]);
+});
+test("crop unlock derives from legacy lifetime harvest XP rather than defaulting to all crops",async()=>{
+ const p=state();p.extra.gxp=0;p.level=25;
+ const actions=createFarmActionHandlers();
+ await assert.rejects(()=>actions.comprarSemilla(context(),p,{crop:2,qty:1}),/Desbloqueás/);
+});
+\ntest("farm actions reject locked crops and insufficient harvest",async()=>{
  const p=state();const actions=createFarmActionHandlers({isCropUnlocked:()=>false});
  await assert.rejects(()=>actions.comprarSemilla(context(),p,{crop:0,qty:1}),/Desbloqueás/);
  p.harv=0;const basic=createFarmActionHandlers();
