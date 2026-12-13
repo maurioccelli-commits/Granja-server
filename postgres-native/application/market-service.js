@@ -56,6 +56,7 @@ async function assertNotRestricted(client,id,now,subject="Tu cuenta"){
 }
 async function claimRequest(client,{requestId,playerId,action,payload,now}){
  if(!validRequestId(requestId))fail("Solicitud inválida. Volvé a intentar");
+ await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",[requestId]);
  const hash=canonicalPayloadHash(payload??{});
  const prev=await client.query("SELECT actor_id,action,payload_hash,result FROM market_requests WHERE request_id=$1 FOR UPDATE",[requestId]);
  if(prev.rowCount){
@@ -197,9 +198,10 @@ export function createMarketApplicationService({pool,active=false,preparePlayer=
  }
  async function expireListings(now=Date.now(),limit=500){
   return withTransaction(pool,async client=>{
-   const rows=await client.query("SELECT * FROM market_listings WHERE status='active' AND expires_at<=$1 ORDER BY seller_id,id LIMIT $2 FOR UPDATE SKIP LOCKED",[now,limit]);
-   const ids=[...new Set(rows.rows.map(r=>String(r.seller_id)))];
+   const candidates=await client.query("SELECT id,seller_id FROM market_listings WHERE status='active' AND expires_at<=$1 ORDER BY seller_id,id LIMIT $2",[now,limit]);
+   const ids=[...new Set(candidates.rows.map(r=>String(r.seller_id)))];
    const players=await lockPlayers(client,ids);
+   const rows=await client.query("SELECT * FROM market_listings WHERE id=ANY($1::uuid[]) AND status='active' AND expires_at<=$2 ORDER BY seller_id,id FOR UPDATE SKIP LOCKED",[candidates.rows.map(r=>r.id),now]);
    for(const listing of rows.rows){
     const seller=players.get(String(listing.seller_id));
     if(seller){marketGive(seller.state,listing.item_type,listing.item_id,Number(listing.qty_left),listing.item_type==="seed"?listingLot(listing):null);await saveState(client,listing.seller_id,seller.state,now);}
