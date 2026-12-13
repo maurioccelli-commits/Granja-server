@@ -3,9 +3,10 @@
 Este directorio es un backend nuevo, paralelo al servidor SQLite de `main`. No se importa `server.js`, no se abre SQLite y no se modifica la base real.
 
 ## Principios
+
 - PostgreSQL es la única fuente de verdad del backend nuevo.
 - El proceso HTTP es stateless: el estado durable vive en PostgreSQL.
-- `pg.Pool` con límites explícitos y timeouts; pool pequeño por réplica y capacidad total calculada contra max_connections.
+- `pg.Pool` tiene límites explícitos y timeouts; el pool por réplica debe presupuestarse contra `max_connections`.
 - Una acción económica del jugador se ejecuta dentro de una transacción con bloqueo de la fila de ese jugador (`SELECT ... FOR UPDATE`).
 - Cada mutación acepta un UUID de idempotencia y guarda su resultado en la misma transacción.
 - Efectos externos (Telegram, Stars, AdsGram, TON) se despachan mediante outbox, nunca dentro de una transacción reintentable.
@@ -13,13 +14,22 @@ Este directorio es un backend nuevo, paralelo al servidor SQLite de `main`. No s
 - No se activa escalado horizontal hasta que los endpoints sean stateless y los jobs estén coordinados.
 - No se conectará ni importará la base de producción SQLite durante el desarrollo.
 
-## Fases
-1. Infraestructura PostgreSQL, health/readiness, migraciones y pruebas de concurrencia.
-2. Modelo de jugador, progreso offline y motor económico con reloj/RNG inyectables.
-3. Migración de mecánicas de granja, staking, cultivos, animales y recompensas.
-4. Cooperativas, mercado, rankings, códigos, eventos, AdsGram/Monetag y pagos.
-5. TON/MGR con procedencia de semillas y bloqueos de red; inicialmente bloqueado.
-6. Compatibilidad HTTP con Mini App y Telegram, pruebas de contrato y comparación golden contra SQLite.
-7. Ensayo de importación con snapshot aislado; sin cutover automático.
+## Estado comprobado
 
-El servicio Railway se crea sin despliegue hasta que el backend tenga un conjunto funcional de rutas y pruebas. La instancia PostgreSQL existente se mantiene vacía y aislada durante esta fase.
+- Infraestructura PostgreSQL, migraciones versionadas, health/readiness y pruebas de integración con PostgreSQL efímero están creadas.
+- Reglas aisladas en módulos: cultivos, semillas/procedencia, parcelas, staking, animales, pedidos, misiones, granjero offline, clima/eventos, logros, cooperativas, referidos, recompensas y rankings.
+- Verificación HMAC de Telegram WebApp initData implementada como módulo independiente.
+- La última ejecución de CI comprobada ejecutó **76 pruebas: 76 aprobadas, 0 fallidas**, con PostgreSQL 16.
+- `gameplay.js` es un barrel temporal de compatibilidad; el código nuevo debe importar módulos específicos.
+- **Todavía no hay rutas de juego conectadas ni servicios de aplicación que unan todos estos módulos con transacciones PostgreSQL.** El servidor expone health/readiness y no está listo para recibir jugadores.
+
+## Fases restantes
+
+1. Completar la comparación de reglas con el SQLite original usando fixtures, incluyendo redondeos y orden de sorteos aleatorios.
+2. Construir servicios de aplicación por acción, con transacciones, bloqueos, ledger, idempotencia y outbox.
+3. Completar mercado, códigos, AdsGram/Monetag, pagos Stars, administración y MGR.
+4. Implementar todas las rutas HTTP y middleware de autenticación Telegram, manteniendo intacto el contrato de la Mini App.
+5. Añadir pruebas de rollback, replay, concurrencia, locks entre jugadores, contratos frontend y carga/soak.
+6. Hacer un ensayo de importación aislado y reconciliar todos los saldos antes de pedir autorización para cualquier migración real.
+
+El servicio Railway nuevo se mantiene sin despliegue hasta que haya un backend funcional con rutas, servicios y pruebas completas. La instancia PostgreSQL permanece aislada. No se ha importado ningún jugador ni se ha hecho cutover.
