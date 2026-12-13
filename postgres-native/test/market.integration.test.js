@@ -84,7 +84,8 @@ test("marketplace risk monitor flags eight repeated trades within ten minutes wi
  let listingId;
  try{
   await migrate(pool);
-  await createPlayer(pool,{id:sellerId,name:"Risk seller",initialState:state()});
+  const sellerState=state();sellerState.extra.ag=10;
+  await createPlayer(pool,{id:sellerId,name:"Risk seller",initialState:sellerState});
   await createPlayer(pool,{id:buyerId,name:"Risk buyer",initialState:state({harv:100})});
   const market=createMarketApplicationService({pool,active:true});
   const published=await market.publish({playerId:sellerId,requestId:randomUUID(),payload:{itemType:"water",qty:10,payType:"harv",unitPrice:1},now});
