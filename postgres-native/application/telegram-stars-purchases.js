@@ -24,8 +24,9 @@ function canWaterPlot(state, plotIndex, hours, now) {
 function addWater(state,units) {
   state.extra.ag=finite(state.extra.ag)+units;
 }
-function doubleAnimals(group,until,rng,doubleChance) {
+function doubleAnimals(group,untilForAnimal,rng,doubleChance) {
   for (const animal of group.an || []) {
+    const until=typeof untilForAnimal==="function"?untilForAnimal(animal):untilForAnimal;
     if (!animal.en && rng() < doubleChance) animal.dx=Math.max(finite(animal.dx),until);
   }
 }
@@ -45,7 +46,7 @@ function applyWateringAnimal(state,animalIndex,hours,now,{rng,doubleChance}) {
     record.wa=Math.min(Math.max(now,finite(record.wa))+hours*HOUR,now+FARM_RULES.maxWaterH*HOUR);
   }
   syncGroupCareTimers(group);
-  doubleAnimals(group,Math.min(...group.an.map(record=>record.wa)),rng,doubleChance);
+  doubleAnimals(group,record=>record.wa,rng,doubleChance);
   return {watered:true,until:group.wa};
 }
 
