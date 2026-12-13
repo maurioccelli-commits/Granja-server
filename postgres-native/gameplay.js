@@ -6,3 +6,5 @@ export { accrueStaking } from "./domains/staking.js";
 export { ANIMALS,createAnimalCatalog,ANIMAL_RULES,MAX_FEED_H,animalMultiplier,normalizeAnimal,countSickAnimals,healAnimals,animalFeedQuota,addAnimal,accrueAnimalProduction,accrueAllAnimals } from "./domains/animals.js";
 
 export { QUEST_DEFS,QUEST_REWARD,QUEST_BONUS,STREAK,calTier,calPremio,PERIODIC,dayOf,weekOf,monthOf,dayOfMonth,daysInMonth,periodKey,periodEnd,monthEnd,ensurePeriod,rollDailyMissions,trackMissionProgress,buildPeriodView } from "./domains/missions.js";
+
+export { ORDER_RULES,orderItemValue,orderPayout,generateOrder,ensureWeeklyOrders,deliverAnimalOrder,buildOrdersView } from "./domains/orders.js";
