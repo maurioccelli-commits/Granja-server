@@ -11,6 +11,25 @@ export function createLegacyLifecycleAdapters({
 }={}){
  if(typeof rng!=="function")throw new TypeError("legacy lifecycle rng debe ser una función");
  return Object.freeze({
+  initializePlayer(_context,player){
+   if(!player||typeof player!=="object"||Array.isArray(player))throw new TypeError("Estado de jugador inválido");
+   for(const key of ["plots","seeds","stakes","earned","animals"]){
+    if(!Array.isArray(player[key]))throw new TypeError(`Estado de jugador incompleto: ${key}`);
+   }
+   if(!player.extra||typeof player.extra!=="object"||Array.isArray(player.extra))player.extra={};
+   if(!Number.isFinite(Number(player.harv)))throw new TypeError("Saldo de cosecha inválido");
+  },
+  enforceAccountPolicy(context){
+   if(context.player?.banned)throw Object.assign(new Error("Cuenta suspendida"),{status:403});
+  },
+  async syncDisplayName(context){
+   const name=String(context.displayName||"").trim().slice(0,120);
+   if(!name)return;
+   await context.client.query(
+    "UPDATE players SET name=$2 WHERE id=$1 AND name IS DISTINCT FROM $2",
+    [String(context.playerId),name],
+   );
+  },
   cleanFarmerWarnings(_context,player){
    const farmer=player.extra?.fm;
    if(!farmer?.mg)return;
