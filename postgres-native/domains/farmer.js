@@ -55,8 +55,9 @@ export function nextFarmerTask(player,farmer,now,{
   if(plot.dead)return;
   if(plot.rem<=0){if(farmer.on.co)next=Math.min(next,now);return;}
   if(plot.en){if(farmer.on.cu!==0&&(player.extra.rm||0)>=1)next=Math.min(next,now);return;}
-  const water=waterUntil(index),dry=Math.max(0,water-(plot.lt||now)),need=plot.sk?plot.rem-plot.sk:plot.rem;
-  if(dry>=need){if(plot.sk?farmer.on.cu!==0&&(player.extra.rm||0)>=1:farmer.on.co)next=Math.min(next,(plot.lt||now)+need);}
+  const plotStarted=Number.isFinite(plot.lt)?plot.lt:now;
+  const water=waterUntil(index),dry=Math.max(0,water-plotStarted),need=plot.sk?plot.rem-plot.sk:plot.rem;
+  if(dry>=need){if(plot.sk?farmer.on.cu!==0&&(player.extra.rm||0)>=1:farmer.on.co)next=Math.min(next,plotStarted+need);}
   else if(farmer.on.re&&(player.extra.ag||0)>=1)next=Math.min(next,Math.max(now,water));
  });
  player.animals.forEach((animal,index)=>{
