@@ -6,6 +6,7 @@ import {
   isCurrentJobLease,
   releaseJobLease,
   renewJobLease,
+  withPgJobLease,
 } from "./lib/postgres-job-leases.js";
 
 const connectionString = process.env.DATABASE_URL;
@@ -67,7 +68,42 @@ try {
     b.release();
   }
 
-  console.log("PostgreSQL job lease exclusivity, renewal, expiry and fencing tests: OK");
+  // The renewable wrapper prevents a second instance from running the same scheduled job.
+  let markStarted;
+  let finishWork;
+  const started = new Promise((resolve) => { markStarted = resolve; });
+  const hold = new Promise((resolve) => { finishWork = resolve; });
+  const firstRun = withPgJobLease(poolA, {
+    jobKey: "telegram-notices", ownerId: "instance-a", leaseMs: 3000,
+  }, async ({ assertCurrent }) => {
+    markStarted();
+    await assertCurrent();
+    await hold;
+    await assertCurrent();
+    return "sent";
+  });
+  await started;
+  const skipped = await withPgJobLease(poolB, {
+    jobKey: "telegram-notices", ownerId: "instance-b", leaseMs: 3000,
+  }, async () => "must-not-run");
+  assert.equal(skipped.acquired, false);
+  finishWork();
+  const firstDone = await firstRun;
+  assert.equal(firstDone.acquired, true);
+  assert.equal(firstDone.result, "sent");
+
+  // A long-running job renews its lease and remains the only owner beyond one lease period.
+  const longRun = await withPgJobLease(poolA, {
+    jobKey: "long-maintenance", ownerId: "instance-a", leaseMs: 1200,
+  }, async ({ assertCurrent }) => {
+    await delay(1600);
+    await assertCurrent();
+    return "completed";
+  });
+  assert.equal(longRun.acquired, true);
+  assert.equal(longRun.result, "completed");
+
+  console.log("PostgreSQL job lease exclusivity, renewal, expiry, fencing and renewable runner tests: OK");
 } finally {
   await poolA.end();
   await poolB.end();
