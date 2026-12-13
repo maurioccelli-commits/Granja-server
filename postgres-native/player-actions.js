@@ -32,7 +32,7 @@ export async function runPlayerAction(pool, {
   const hash = canonicalPayloadHash(payload ?? {});
   const result = await withTransaction(pool, async client => {
     // Multi-player actions acquire every player row in ascending BIGINT order to avoid lock cycles.
-    const player = await client.query("SELECT id,banned,state,version FROM players WHERE id=ANY($1::bigint[]) ORDER BY id FOR UPDATE", [ids]);
+    const player = await client.query("SELECT id,banned,state,version,name,created_at,updated_at FROM players WHERE id=ANY($1::bigint[]) ORDER BY id FOR UPDATE", [ids]);
     const primary=player.rows.find(row=>String(row.id)===String(playerId));
     if (!primary) throw Object.assign(new Error("Jugador no encontrado"), { status: 404 });
     if (primary.banned) throw Object.assign(new Error("Cuenta suspendida"), { status: 403 });
