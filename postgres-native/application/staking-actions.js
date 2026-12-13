@@ -4,7 +4,12 @@ import { takeSeedLot,addSeedLot } from "../domains/seeds.js";
 
 const fail=(message)=>{throw Object.assign(new Error(message),{status:400});};
 const finite=v=>Number.isFinite(Number(v))?Number(v):0;
-const unlocked=(state,c)=>c<=Math.max(1,Number(state.extra?.gmax)||0,Number(state.extra?.gxp)>=0?levelForXp(state.extra.gxp):1,legacyMax(state));
+function unlocked(state,c){
+ const ex=state.extra||{};let xp,gmax;
+ if(!Number.isFinite(ex.gxp)){xp=Math.max(0,Number(ex.lc?.h||0))*10;gmax=legacyMax(state);}
+ else{xp=Math.max(0,Math.floor(ex.gxp));gmax=Number.isFinite(ex.gmax)?Math.floor(ex.gmax):0;}
+ return c<=Math.max(1,levelForXp(xp),gmax);
+}
 function legacyMax(state){
  return Math.max(0,...(state.seeds||[]).map((v,i)=>v>0?i:0),...(state.stakes||[]).map((v,i)=>v>0?i:0),...(state.earned||[]).map((v,i)=>v>0?i:0),...(state.plots||[]).map(p=>p?p.c:0),...((state.extra?.fm?.sd||[]).map((v,i)=>v>0?i:0)));
 }
