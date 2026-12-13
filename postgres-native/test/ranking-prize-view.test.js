@@ -22,6 +22,7 @@ test("ranking prize projection selects oldest unclaimed podium with legacy tie-b
  ],[
   {period:month-1,player_id:"2",score:1000},
   {period:month-1,player_id:"9",score:900},
+  {period:month-1,player_id:"10",score:950},
  ]);
  const result=await buildRankingPrizeViews(client,{id:"10",extra:{pw:week-4,pm:month-2}},now);
  assert.deepEqual(result.prize,{week:week-2,rank:1,harv:5000});
