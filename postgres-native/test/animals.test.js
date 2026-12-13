@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {ANIMALS,addAnimal,animalFeedQuota,accrueAnimalProduction,countSickAnimals,healAnimals} from "../domains/animals.js";
 const hour=3_600_000;
 test("animal purchase adds an individual record and initializes water",()=>{
- const a={n:0,fu:0,pt:0,st:0};addAnimal(a,100,()=>null);
+ const a={n:0,fu:0,pt:0,st:0};addAnimal(a,100);
  assert.equal(a.n,1);assert.equal(a.wa,100+12*hour);assert.equal(a.an.length,1);
 });
 test("feed quota includes individual chicken levels",()=>{
@@ -12,7 +12,7 @@ test("feed quota includes individual chicken levels",()=>{
 });
 test("animal production stops at the earlier feed or water expiry",()=>{
  const a={n:1,fu:12*hour,wa:24*hour,pt:0,st:0,an:[{g:0,sk:null}]};
- accrueAnimalProduction(a,ANIMALS[0],12*hour,{sickThreshold:()=>null,doubleUntil:()=>null});
+ accrueAnimalProduction(a,ANIMALS[0],12*hour,{sickThreshold:()=>null});
  assert.equal(a.st,6);
 });
 test("animal becomes sick after twelve hours without feed or water and can be cured",()=>{
