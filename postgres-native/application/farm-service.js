@@ -2,6 +2,8 @@ import { createPlayerApplicationService } from "./player-service.js";
 import { createFarmActionHandlers } from "./farm-actions.js";
 import { createStakingActionHandlers } from "./staking-actions.js";
 import { createAnimalActionHandlers } from "./animal-actions.js";
+import { createAdsActionHandlers } from "./ads-actions.js";
+import { createAdsProviderCallbacks } from "./ads-callbacks.js";
 import { stepFarmPlots } from "../domains/farm.js";
 import { accrueStaking } from "../domains/staking.js";
 import { accrueAllAnimals } from "../domains/animals.js";
@@ -33,6 +35,7 @@ export function createFarmApplicationService(options={}){
     ...createStakingActionHandlers({track,recordLedger}),
     ...createAnimalActionHandlers({modifiers,rng,track,recordLedger,addWeeklyScore,waterPrice}),
     ...createCodeActionHandlers({recordLedger}),
+    ...createAdsActionHandlers({config:options.adsConfig||{},modifiers,rng,track,recordLedger}),
   };
   // This default preparation covers staking, crop growth, animal production and daily missions.
   // Supply beforeAction to replace it with the complete ordered legacy lifecycle
@@ -77,5 +80,6 @@ export function createFarmApplicationService(options={}){
       throw error;
     }
   };
-  return Object.freeze({...service,mutate});
+  const adsCallbacks=createAdsProviderCallbacks({pool,mutate,config:options.adsConfig||{}});
+  return Object.freeze({...service,mutate,...adsCallbacks});
 }
