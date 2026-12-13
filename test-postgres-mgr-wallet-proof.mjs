@@ -80,6 +80,10 @@ try {
   });
   assert.equal(wrongNetwork.status, "wrong_network");
 
+  await assert.rejects(verifyAndConsumePgTonWalletProof({
+    ...base, expectedNetwork: "42", proof: { payload: replacement.payload }, verify,
+  }), /Red TON esperada inválida/);
+
   const invalid = await verifyAndConsumePgTonWalletProof({
     ...base, playerId: 2, now: 6000, proof: { payload: replacement.payload }, verify: async () => false,
   });
