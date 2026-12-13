@@ -2,7 +2,7 @@ import {randomUUID} from "node:crypto";
 import {extractTelegramInitData,validateTelegramInitData} from "../auth/telegram.js";
 
 const ROUTES=new Map([
- ["/api/sembrar","sembrar"],["/api/cosechar","cosechar"],["/api/tirar","tirar"],
+ ["/api/estado","estado"],["/api/sembrar","sembrar"],["/api/cosechar","cosechar"],["/api/tirar","tirar"],
  ["/api/parcela","parcela"],["/api/regar","regar"],
  ["/api/comprar-semilla","comprarSemilla"],
  ["/api/stake","stake"],["/api/unstake","unstake"],["/api/cobrar","cobrar"],
