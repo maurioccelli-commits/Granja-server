@@ -9,7 +9,7 @@ export { QUEST_DEFS,QUEST_REWARD,QUEST_BONUS,STREAK,calTier,calPremio,PERIODIC,d
 
 export { ORDER_RULES,orderItemValue,orderPayout,generateOrder,ensureWeeklyOrders,deliverAnimalOrder,buildOrdersView } from "./domains/orders.js";
 
-export { FARMER_MAX_STEPS,FARMER_XP_PER_HARVEST,FARMER_MAX_LEVEL,farmerXpForLevel,farmerLevelForXp,addFarmerXp,farmerLevel,createFarmerState,farmerIsActive,farmerSelectedSeed,nextFarmerTask,performFarmerWork,runFarmerOffline,farmerWarnings } from "./domains/farmer.js";
+export { FARMER_MAX_STEPS,FARMER_XP_PER_HARVEST,FARMER_MAX_LEVEL,farmerXpForLevel,farmerLevelForXp,addFarmerXp,farmerLevel,createFarmerState,farmerIsActive,farmerSelectedSeed,trackFarmerProgress,nextFarmerTask,performFarmerWork,runFarmerOffline,farmerWarnings,farmerView } from "./domains/farmer.js";
 
 export { HOUR as WEATHER_HOUR,TZ_OFFSET as WEATHER_TZ_OFFSET,WEATHER,EVENT_TYPES,weatherAt,weatherView,syncEventStatuses,eventDescription,eventView,combineModifiers } from "./domains/weather.js";
 
