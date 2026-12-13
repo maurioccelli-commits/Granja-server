@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { rehearseMgrMigration } from "./scripts/mgr-migration-dryrun.mjs";
+import { PRODUCTION_MGR_EXPECTED_PLAYERS } from "./mgr-live-migration.js";
+
+assert.equal(PRODUCTION_MGR_EXPECTED_PLAYERS, 13, "producción debe incluir 12 jugadores reales y la cuenta técnica AdsGram");
 
 function fixture({ mismatch = false } = {}) {
   const db = new DatabaseSync(":memory:");
