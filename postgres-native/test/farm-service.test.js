@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createFarmApplicationService } from "../application/farm-service.js";
 import { HOUR } from "../domains/crops.js";
+import { createInitialPlayerState } from "../application/player-state.js";
 
 const NOW=Date.UTC(2026,11,13,4,0,0);
 function fullState(){
@@ -115,4 +116,43 @@ test("farm service loads active PostgreSQL event modifiers for normal crop actio
  const harvested=await service.mutate({playerId:"123",requestId:"00000000-0000-4000-8000-000000000111",route:"cosechar",payload:{plot:0},now:NOW});
  assert.equal(harvested.result.gain,240);
  assert.ok(calls.some(x=>x.sql.includes("FROM game_events")));
+});
+
+test("Telegram Stars payment service is exposed only when the full legacy lifecycle is configured",()=>{
+ const partial=createFarmApplicationService({pool});
+ assert.equal(partial.telegramStars,null);
+ const complete=createFarmApplicationService({pool,legacyLifecycle:{farmerWork:async()=>{}}});
+ assert.equal(typeof complete.telegramStars.validatePreCheckout,"function");
+ assert.equal(typeof complete.telegramStars.confirmPayment,"function");
+ assert.equal(complete.telegramStarsCatalog.expectedAmount({type:"welcome",params:{}}),50);
+});
+
+test("Telegram Stars pre-checkout and successful payment run the same player lifecycle transaction",async()=>{
+ const now=NOW,initial=createInitialPlayerState(now),queries=[];
+ const player={id:"123",name:"Test Farmer",banned:false,state:initial};
+ const client={
+  query:async(sql,params=[])=>{
+   queries.push({sql,params});
+   if(sql.includes("SELECT id,banned,state FROM players"))return {rows:[player],rowCount:1};
+   if(sql.includes("FROM game_events"))return {rows:[],rowCount:0};
+   if(sql.includes("SELECT player_id,payment_type,amount,currency,status,payload FROM payment_events"))return {rows:[],rowCount:0};
+   return {rows:[],rowCount:1};
+  },
+  release:()=>{},
+ };
+ const paymentPool={connect:async()=>client,query:client.query.bind(client)};
+ const service=createFarmApplicationService({
+  pool:paymentPool,now:()=>now,legacyLifecycle:{farmerWork:async()=>{}},
+ });
+ const pre=await service.telegramStars.validatePreCheckout({playerId:"123",invoicePayload:"wel",totalAmount:50,currency:"XTR"});
+ assert.deepEqual(pre,{ok:true});
+ const paid=await service.telegramStars.confirmPayment({
+  playerId:"123",
+  payment:{currency:"XTR",total_amount:50,invoice_payload:"wel",telegram_payment_charge_id:"charge-123"},
+ });
+ assert.equal(paid.status,"completed");
+ assert.ok(queries.some(x=>x.sql.includes("INSERT INTO payment_events")));
+ assert.ok(queries.some(x=>x.sql.includes("INSERT INTO farm_activity")));
+ assert.ok(queries.some(x=>x.sql.includes("UPDATE players SET state")));
+ assert.ok(queries.filter(x=>x.sql.includes("UPDATE players SET name")).length>=2);
 });
