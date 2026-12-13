@@ -24,7 +24,7 @@ Scope: read-only source inspection plus legacy `server.js` behavior review on `m
 4. A `non_valued` callback changes a pending ticket to `non_valued` and does not grant a reward.
 5. Reward idempotency is guarded by `monetag_rewards.ymid`. If already present, the callback is treated as duplicate and no reward is granted again.
 6. On a new valid reward callback, the legacy flow applies the ticket's stored reward, inserts the reward guard row and marks the ticket `rewarded`.
-7. The legacy callback path checks that the ticket exists but does not reject a callback merely because `expires_at` is in the past. Therefore the two pending tickets must remain `pending` during a faithful migration; do not silently convert them to expired or discard them.
+7. The legacy callback records the event, then refuses to reward when `expires_at < now` or the ticket is `non_valued`. It does not need to rewrite the pending ticket's status for that refusal. Therefore preserve the two source rows exactly as `pending`; the new callback may mark one `expired` when a late callback arrives, but import itself must not rewrite or reward it.
 8. `adState` calculates rolling one-hour and 24-hour counts by provider from `ad_log`. It treats null provider as Adsgram for Adsgram counts. The cross-provider cooldown uses the latest row from either provider.
 
 ## Mapping to the existing PostgreSQL ad schema
