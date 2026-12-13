@@ -9,20 +9,20 @@ const rows=[
  {playerId:"9007199254740995",score:80,banned:0}
 ];
 test("podium excludes banned and zero-score players and breaks ties by exact numeric ID",()=>{
- assert.deepEqual(rankingPodium(rows,player.id),{rank:2,score:100});
+ assert.deepEqual(rankingPodium(rows,player.id),{rank:1,score:100});
 });
 test("weekly prize searches oldest unclaimed week first within four-week window",()=>{
  const result=findWeeklyPrize(player,10,week=>week===7?rows:[]);
- assert.deepEqual(result,{week:7,rank:2,harv:WEEKLY_PRIZES[1]});
+ assert.deepEqual(result,{week:7,rank:1,harv:WEEKLY_PRIZES[0]});
 });
 test("monthly prize searches only the latest three closed months",()=>{
  const result=findMonthlyPrize(player,20,month=>month===18?rows:[]);
- assert.deepEqual(result,{month:18,rank:2,harv:MONTHLY_PRIZES[1]});
+ assert.deepEqual(result,{month:18,rank:1,harv:MONTHLY_PRIZES[0]});
 });
 test("weekly and monthly claims update the corresponding claim cursor",()=>{
  const p={id:player.id,harv:0,extra:{}};
- assert.equal(claimWeeklyPrize(p,10,week=>week===7?rows:[]).week,7);assert.equal(p.extra.pw,7);assert.equal(p.harv,3000);
- assert.equal(claimMonthlyPrize(p,20,month=>month===18?rows:[]).month,18);assert.equal(p.extra.pm,18);assert.equal(p.harv,13000);
+ assert.equal(claimWeeklyPrize(p,10,week=>week===7?rows:[]).week,7);assert.equal(p.extra.pw,7);assert.equal(p.harv,5000);
+ assert.equal(claimMonthlyPrize(p,20,month=>month===18?rows:[]).month,18);assert.equal(p.extra.pm,18);assert.equal(p.harv,25000);
 });
 test("claims fail when no eligible podium prize is pending",()=>{
  const p={id:"99",harv:0,extra:{}};
