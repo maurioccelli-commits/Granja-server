@@ -1,4 +1,4 @@
-import { ANIMALS,addAnimal,normalizeAnimal,animalMultiplier,animalIndividualFeedQuota,findAnimalRecord,syncGroupCareTimers,countSickAnimals,healAnimals } from "../domains/animals.js";
+import { ANIMALS,addAnimal,normalizeAnimal,animalMultiplier,animalIndividualFeedQuota,findAnimalRecord,syncGroupCareTimers,animalCareSummary,countSickAnimals,healAnimals } from "../domains/animals.js";
 import { HOUR } from "../domains/crops.js";
 
 const fail=(message)=>{throw Object.assign(new Error(message),{status:400});};
@@ -31,6 +31,28 @@ function waterShare(group,record,total){
  const base=Math.floor(total/records.length),remainder=total%records.length;
  return base+(index<remainder?1:0);
 }
+
+export function buildAnimalCareView(state,now=Date.now()){
+ return (state.animals||[]).map((group,animal)=>{
+  const definition=ANIMALS[animal];if(!definition)return null;
+  const care=animalCareSummary(group,now);
+  return {
+   animal,species:definition.name,product:definition.product,icon:definition.icon,count:group.n,
+   hungry:care.hungry,thirsty:care.thirsty,sick:care.sick,products:Math.floor(finite(group.st)),
+   animals:care.animals.map((status,index)=>{
+    const record=group.an[index];
+    return {
+     id:status.id,index,name:record.nm||`${definition.name} ${index+1}`,level:record.lv||0,
+     hungry:status.hungry,thirsty:status.thirsty,sick:status.sick,
+     feedUntil:status.feedUntil,waterUntil:status.waterUntil,
+     doubleUntil:record.dx&&record.dx>now?record.dx:0,
+     sickUntil:record.en?record.en+72*HOUR:0,
+    };
+   }),
+  };
+ }).filter(Boolean);
+}
+
 export function createAnimalActionHandlers({
  rng=Math.random,modifiers=()=>({}),track=async()=>{},recordLedger=async()=>{},
  addWeeklyScore=async()=>{},waterPrice=(hours)=>hours===24?25:15,
