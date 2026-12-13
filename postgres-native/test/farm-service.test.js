@@ -107,7 +107,7 @@ test("farm service loads active PostgreSQL event modifiers for normal crop actio
   const result=await options.execute(client,structuredClone(working),{id:"123"});working=result.state;return result;
  }});
  const seeded=await service.mutate({playerId:"123",requestId:"00000000-0000-4000-8000-000000000110",route:"sembrar",payload:{plot:0,crop:0},now:NOW});
- assert.equal(seeded.state.plots[0].rem,6*HOUR);
+ assert.equal(seeded.state.plots[0].rem,4*HOUR);
  working.plots[0].rem=0;
  const harvested=await service.mutate({playerId:"123",requestId:"00000000-0000-4000-8000-000000000111",route:"cosechar",payload:{plot:0},now:NOW});
  assert.equal(harvested.result.gain,240);
