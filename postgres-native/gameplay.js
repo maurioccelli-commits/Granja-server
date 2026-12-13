@@ -3,4 +3,4 @@ export { HOUR,CROPS,validateCrop } from "./domains/crops.js";
 export { createSeedInventory,normalizeSeedLots,addSeedLot,takeSeedLot } from "./domains/seeds.js";
 export { FARM_RULES,plantCrop,stepFarmPlots,waterPlot,harvestCrop } from "./domains/farm.js";
 export { accrueStaking } from "./domains/staking.js";
-export { ANIMALS,ANIMAL_RULES,MAX_FEED_H,animalMultiplier,normalizeAnimal,countSickAnimals,healAnimals,animalFeedQuota,addAnimal,accrueAnimalProduction,accrueAllAnimals } from "./domains/animals.js";
+export { ANIMALS,createAnimalCatalog,ANIMAL_RULES,MAX_FEED_H,animalMultiplier,normalizeAnimal,countSickAnimals,healAnimals,animalFeedQuota,addAnimal,accrueAnimalProduction,accrueAllAnimals } from "./domains/animals.js";
