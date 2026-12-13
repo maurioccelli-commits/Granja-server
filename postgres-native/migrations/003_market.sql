@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS market_abuse_events (
 CREATE INDEX IF NOT EXISTS market_abuse_time_idx ON market_abuse_events(occurred_at DESC);
 CREATE TABLE IF NOT EXISTS market_risk_events (
  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, kind TEXT NOT NULL,
- buyer_id BIGINT NOT NULL REFERENCES players(id), seller_id BIGINT NOT NULL REFERENCES players(id),
+ buyer_id BIGINT NOT NULL REFERENCES players(id), seller_id BIGINT REFERENCES players(id),
  listing_id UUID NOT NULL REFERENCES market_listings(id), observed_count INTEGER NOT NULL CHECK(observed_count >= 0),
  window_start BIGINT NOT NULL, occurred_at BIGINT NOT NULL,
  status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','reviewed','dismissed','actioned')),
