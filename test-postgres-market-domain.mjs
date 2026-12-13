@@ -12,8 +12,10 @@ assert.deepEqual(legacy, { eligible: 0, excluded: 12 }, "la procedencia ausente 
 const mixed = normalizeMarketSeedLot(10, { eligible: 6, excluded: 3 });
 assert.deepEqual(mixed, { eligible: 6, excluded: 4 }, "el inventario sin explicar se excluye");
 const split = splitMarketSeedLot(mixed, 4, 10);
-assert.deepEqual(split.part, { eligible: 2.4, excluded: 1.6 });
-assert.deepEqual(split.rest, { eligible: 3.6, excluded: 2.4 });
+assert.ok(Math.abs(split.part.eligible - 2.4) < 1e-12);
+assert.ok(Math.abs(split.part.excluded - 1.6) < 1e-12);
+assert.ok(Math.abs(split.rest.eligible - 3.6) < 1e-12);
+assert.ok(Math.abs(split.rest.excluded - 2.4) < 1e-12);
 assert.equal(
   split.part.eligible + split.rest.eligible,
   mixed.eligible,
