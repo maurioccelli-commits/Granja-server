@@ -1,6 +1,7 @@
 // Premium farmer: deterministic offline task planner and executor.
 // Time, persistence and economy side effects are injected by the application service.
 import {ANIMALS,animalFeedQuota,normalizeAnimal,countSickAnimals} from "./animals.js";
+import {dayOf} from "./missions.js";
 export const FARMER_MAX_STEPS=20_000;
 export const FARMER_XP_PER_HARVEST=10;
 export const FARMER_MAX_LEVEL=100;
@@ -31,6 +32,11 @@ export function farmerSelectedSeed(farmer){
  return (farmer.sd[farmer.crop]||0)>=1?farmer.crop:farmer.sd.findIndex(q=>q>=1);
 }
 const feedQuota=(group,definition)=>animalFeedQuota(group,definition);
+const LIFETIME_COUNTERS={cosechar:"h",sembrar:"s",alimentar:"a",recoger:"c",video:"v"};
+export function trackFarmerProgress(player,kind,now,{track=()=>{}}={}){
+ if(dayOf(now)===player.extra.d){track(player,kind);return;}
+ const key=LIFETIME_COUNTERS[kind];if(key){const lifetime=player.extra.lc||(player.extra.lc={});lifetime[key]=(lifetime[key]||0)+1;}
+}
 export function nextFarmerTask(player,farmer,now,{
  waterUntil=(index)=>player.extra?.wa?.[index]||0,
  feedQuotaFor=feedQuota,
@@ -63,8 +69,8 @@ export function nextFarmerTask(player,farmer,now,{
 export function performFarmerWork(player,farmer,now,deps){
  const {
   takeFarmerSeed,plantCrop,payCrop,track=()=>{},weekAdd=()=>{},addExperience=(p,amount)=>{p.extra.gxp=(Number(p.extra.gxp)||0)+amount;},sickThreshold=()=>null,
-  waterPlot=defaultWaterPlot,doubleAnimal=()=>{},feedQuotaFor=feedQuota,
-  onCureAnimal=()=>{},onCurePlot=()=>{}
+  waterPlot=defaultWaterPlot,doubleAnimal=()=>{},doublePlot=()=>{},feedQuotaFor=feedQuota,
+  onCureAnimal=()=>{},onCurePlot=()=>{},trackAction=track
  }=deps;
  let didWork=false;
  player.plots.forEach((plot,index)=>{
@@ -74,12 +80,12 @@ export function performFarmerWork(player,farmer,now,deps){
   }
   if(player.plots[index]&&player.plots[index].rem<=0&&farmer.on.co){
    const ready=player.plots[index],gain=payCrop(ready,now);
-   player.harv+=gain;player.plots[index]=null;weekAdd(player,gain);track(player,"cosechar");addExperience(player,FARMER_XP_PER_HARVEST);farmer.cnt.co++;didWork=true;
+   player.harv+=gain;player.plots[index]=null;weekAdd(player,gain);trackFarmerProgress(player,"cosechar",now,{track:trackAction});addExperience(player,FARMER_XP_PER_HARVEST);farmer.cnt.co++;didWork=true;
   }
   const crop=!player.plots[index]&&farmer.on.pl?farmerSelectedSeed(farmer):-1;
   if(crop>=0){
    if(!takeFarmerSeed(farmer,crop,1))throw new Error("Procedencia del stock del granjero inválida");
-   player.plots[index]=plantCrop(crop,now);track(player,"sembrar");farmer.cnt.si++;didWork=true;
+   player.plots[index]=plantCrop(crop,now);trackFarmerProgress(player,"sembrar",now,{track:trackAction});farmer.cnt.si++;didWork=true;
   }
   const current=player.plots[index];
   if(current&&current.rem>0&&(player.extra.wa?.[index]||0)<=now&&farmer.on.re&&(player.extra.ag||0)>=1){
@@ -102,13 +108,15 @@ export function performFarmerWork(player,farmer,now,deps){
  if(farmer.on.al)player.animals.forEach((animal,index)=>{
   if(!(animal.n>0&&(animal.fu||0)<=now))return;
   const quota=feedQuotaFor(animal,ANIMALS[index]),hours=player.harv>=quota*2?24:player.harv>=quota?12:0;
-  if(hours){player.harv-=quota*hours/12;animal.fu=now+hours*3_600_000;doubleAnimal(animal,animal.fu);track(player,"alimentar");farmer.cnt.al++;didWork=true;}
+  if(hours){player.harv-=quota*hours/12;animal.fu=now+hours*3_600_000;doubleAnimal(animal,animal.fu);trackFarmerProgress(player,"alimentar",now,{track:trackAction});farmer.cnt.al++;didWork=true;}
  });
  return didWork;
 }
-function defaultWaterPlot(player,index,hours,now){
+function defaultWaterPlot(player,index,hours,now,doublePlot=()=>{}){
  const water=player.extra.wa||(player.extra.wa=[]);
  water[index]=Math.min(Math.max(now,water[index]||0)+hours*3_600_000,now+24*3_600_000);
+ const lifetime=player.extra.lc||(player.extra.lc={});lifetime.r=(lifetime.r||0)+1;
+ const plot=player.plots[index];if(plot&&plot.rem>0&&!plot.x)doublePlot(player,index,plot,now);
 }
 export function runFarmerOffline(player,nowReal,{
  roll=()=>{},setClock=()=>{},accrue=()=>{},nextTask=nextFarmerTask,work=()=>false,
@@ -134,6 +142,10 @@ export function runFarmerOffline(player,nowReal,{
  }finally{setClock(null);}
  farmer.lt=end;
  return {steps,worked,from:clock,to:end,limitReached:steps>=maxSteps};
+}
+export function farmerView(player,nowReal,{trialDays=2,plans={7:100,15:200,30:350},feedQuotaFor=feedQuota}={}){
+ const farmer=player.extra?.fm||createFarmerState(0,player.seeds?.length||0);
+ return {active:farmerIsActive(player,nowReal),until:farmer.until,trialAvailable:!farmer.tr,trialDays,plans,crop:farmer.crop,sd:farmer.sd,on:{...farmer.on,cu:farmer.on.cu!==0?1:0},cnt:farmer.cnt,avisos:farmerWarnings(player,nowReal,{feedQuotaFor})};
 }
 export function farmerWarnings(player,nowReal,{feedQuotaFor=feedQuota}={}){
  const farmer=player.extra?.fm,out=[];
