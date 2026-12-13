@@ -19,6 +19,9 @@ import { createLegacyFarmerWorkDependencies } from "./legacy-farmer-rules.js";
 import { createLegacyAccrualAdapter } from "./legacy-accrual.js";
 import { createLegacyLifecycleAdapters } from "./legacy-lifecycle-adapters.js";
 import { loadLegacyModifierTimeline } from "./legacy-modifiers.js";
+import { createTelegramStarsCatalog } from "./telegram-stars-catalog.js";
+import { createTelegramStarsPurchaseHandlers } from "./telegram-stars-purchases.js";
+import { createTelegramStarsPaymentService } from "./telegram-stars-service.js";
 
 export function createFarmApplicationService(options={}){
   const {pool,actionRunner,modifiers,rng=Math.random,waterPrice,isCropUnlocked,renderState}=options;
@@ -140,6 +143,26 @@ export function createFarmApplicationService(options={}){
   const legacyHooks=legacyLifecycle ? createLegacyLifecycleHooks(legacyLifecycle) : null;
   const beforeAction=legacyHooks?[prepareModifiers,...legacyHooks.beforeAction]:options.beforeAction?[prepareModifiers,...options.beforeAction]:defaultBeforeAction;
   const afterAction=legacyHooks?.afterAction??options.afterAction??[];
+  let telegramStars=null,telegramStarsCatalog=null;
+  if(legacyHooks){
+    telegramStarsCatalog=createTelegramStarsCatalog(options.starsConfig||{});
+    const prepareStarsPlayer=async({client,player,state,now})=>{
+      const context={client,player,playerId:String(player.id),requestId:randomUUID(),now,route:"telegram_stars",displayName:String(player.name||"")};
+      for(const hook of beforeAction)await hook(context,state,{});
+    };
+    const finalizeStarsPlayer=async({client,player,state,now,invoice,payment,result})=>{
+      const context={client,player,playerId:String(player.id),requestId:randomUUID(),now,route:"telegram_stars",displayName:String(player.name||"")};
+      for(const hook of afterAction)await hook(context,state,{invoice,payment},result);
+    };
+    const purchases=createTelegramStarsPurchaseHandlers({
+      catalog:telegramStarsCatalog,preparePlayer:prepareStarsPlayer,finalizePlayer:finalizeStarsPlayer,
+      rng,doubleChance:options.doubleChance??0.05,
+    });
+    telegramStars=createTelegramStarsPaymentService({
+      pool,validateInvoice:purchases.validateInvoice,applyPurchase:purchases.applyPurchase,
+      now:options.now||(()=>Date.now()),
+    });
+  }
   const service=createPlayerApplicationService({
     pool,actions,beforeAction,afterAction,actionRunner,renderState,
   });
@@ -169,7 +192,7 @@ export function createFarmApplicationService(options={}){
     pool,active:options.marketActive===true,crops:options.crops||[],animals:options.animals||[],authorizeAdmin:options.authorizeAdmin,
     preparePlayer:async(ctx,state,player)=>{for(const hook of beforeAction)await hook({...ctx,player},state,{});},
   });
-  return Object.freeze({...service,mutate,...adsCallbacks,animalCareView:(state,now=Date.now())=>buildAnimalCareView(state,now),animalCareDashboard:(state,now=Date.now())=>buildAnimalCareDashboard(state,now),
+  return Object.freeze({...service,mutate,...adsCallbacks,telegramStars,telegramStarsCatalog,animalCareView:(state,now=Date.now())=>buildAnimalCareView(state,now),animalCareDashboard:(state,now=Date.now())=>buildAnimalCareDashboard(state,now),
     mercadoPublicar:market.publish,mercadoComprar:market.buy,mercadoCancelar:market.cancel,
     mercadoCalificar:market.review,mercadoEstado:market.marketState,expireMarketListings:market.expireListings,
     adminMercado:market.adminSnapshot,adminRestringirMercado:market.setRestriction,
