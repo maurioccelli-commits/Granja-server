@@ -36,8 +36,8 @@ The branch is intentionally kept separate from production. A normal merge of the
 ## Remaining release blockers
 
 - Complete the public `view(p)` contract, including DB-backed ads, referrals, events, weather, coops, admin and marketplace fields.
-- Implement and mount the complete authenticated HTTP route surface; currently the new server only exposes health/readiness and returns 404 for gameplay routes. Generic action, cooperative, animal, Stars invoice and Stars webhook adapters are isolated and unmounted.
-- Cooperative membership, list, visit, help and weekly reward workflows are now wired; visit/help lock both players in ascending BIGINT order, run the legacy pre-action lifecycle for the second player and commit both states/help log/ledger atomically. Marketplace application methods exist, but the complete HTTP routes and golden-fixture parity still need validation.
+- Implement and mount the complete authenticated HTTP route surface; currently the new server only exposes health/readiness and returns 404 for gameplay routes. Generic action, cooperative, animal, Stars invoice/webhook and marketplace adapters are isolated and unmounted. The marketplace adapter now covers all five legacy endpoints with Telegram auth and bounded request bodies; the state endpoint invokes the player lifecycle before reading listings.
+- Cooperative membership, list, visit, help and weekly reward workflows are now wired; visit/help lock both players in ascending BIGINT order, run the legacy pre-action lifecycle for the second player and commit both states/help log/ledger atomically. Marketplace application methods and all five isolated HTTP routes exist; legacy response parity, rate-limit parity and full player lifecycle behavior still need validation.
 - Port event/admin/community/theme/decorative/TON/MGR read-only and action surfaces with feature gates.
 - Build golden fixtures from legacy `view(p)` and each action; compare outputs and side effects field-by-field.
 - Run PostgreSQL integration, concurrency, replay, backup/restore and migration dry-run suites against a disposable database before considering a production migration.
