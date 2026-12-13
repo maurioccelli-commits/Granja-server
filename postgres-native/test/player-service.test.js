@@ -94,3 +94,16 @@ test("readState rejects a renderer that returns internal JSONB instead of the le
  const service=createPlayerApplicationService({pool,actions:{},renderState:state=>state});
  await assert.rejects(()=>service.readState("123"),{status:503});
 });
+
+test("cooperative manual lifecycle actions skip normal post-action hooks while other actions retain them",async()=>{
+ const pool=fakePool();let after=0;
+ const service=createPlayerApplicationService({
+  pool,actions:{touch:async()=>({ok:true}),"coop/visita":async()=>({ok:true})},
+  afterAction:[()=>{after++;}],skipAfterAction:route=>route==="coop/visita",
+  actionRunner:async(_pool,options)=>{const state={};const result=await options.execute({query:async()=>({rows:[]})},state,{id:"123"});return {...result,state};},
+ });
+ await service.mutate({playerId:"123",route:"coop/visita"});
+ assert.equal(after,0);
+ await service.mutate({playerId:"123",route:"touch"});
+ assert.equal(after,1);
+});
