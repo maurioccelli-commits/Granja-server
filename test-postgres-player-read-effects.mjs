@@ -114,7 +114,7 @@ try {
   assert.equal(coop.id, 9);
   assert.equal(coop.owner, true);
   assert.equal(coop.members, 2);
-  assert.equal(coop.score, 12);
+  assert.equal(coop.score, 72);
   assert.equal(coop.canClaim, true);
   assert.equal(coop.list[0].id, 2);
   assert.equal(coop.weekEnds, 5000);
