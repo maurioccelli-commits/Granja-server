@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {prepareLegacyImportPlan} from "../scripts/sqlite-import-plan.js";
+import {prepareLegacyImportPlan} from "../scripts/sqlite-import.js";
 
 const zero=()=>Array(25).fill(0);
 function player(id=1){return {
