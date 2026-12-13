@@ -46,3 +46,35 @@ test("animal limits, invalid feed windows and insufficient resources fail closed
  await assert.rejects(()=>actions.alimentar(ctx,p,{animal:0,hours:6}),/Cantidad de horas/);
  await assert.rejects(()=>actions.regarAnimal(ctx,p,{animal:1,hours:12}),/Todavía no tenés/);
 });
+
+test("curing plots and animals spends one remedy per sick unit and restores production",async()=>{
+ const p=player();p.extra.rm=2;p.plots=[{c:0,rem:4*HOUR,en:true,sa:0}];p.animals[0].n=1;p.animals[0].an=[{en:ctx.now-1,g:0}];
+ const actions=createAnimalActionHandlers({rng:()=>0.5});
+ const out=await actions.curar(ctx,p,{todas:true});
+ assert.deepEqual(out.plots,[0]);assert.deepEqual(out.animals,[0]);assert.equal(out.remedies,2);
+ assert.equal(p.extra.rm,0);assert.equal(p.plots[0].en,undefined);assert.equal(p.plots[0].sa,ctx.now);
+ assert.equal(p.animals[0].an[0].en,undefined);assert.equal(p.animals[0].an[0].g,ctx.now);assert.ok(p.animals[0].an[0].sk>=HOUR);
+});
+test("remedy purchases and paid healing apply one combined event discount",async()=>{
+ const p=player();p.animals[0].n=1;p.animals[0].an=[{en:ctx.now-1}];
+ const actions=createAnimalActionHandlers({modifiers:()=>({rdisc:0.5})});
+ const purchase=await actions.comprarRemedio(ctx,p,{qty:3});
+ assert.equal(purchase.cost,30);assert.equal(p.extra.rm,3);
+ const cure=await actions.curar(ctx,p,{animal:0,via:"harv"});
+ assert.equal(cure.remedies,1);assert.equal(p.harv,4970);
+});
+test("animal levels and names validate individual records",async()=>{
+ const p=player();p.animals[0].n=1;p.animals[0].an=[{}];
+ const actions=createAnimalActionHandlers();
+ const level=await actions.nivelAnimal(ctx,p,{animal:0,k:0});
+ assert.equal(level.cost,75);assert.equal(level.level,1);assert.equal(p.harv,4925);
+ const named=await actions.nombreAnimal(ctx,p,{animal:0,k:0,nombre:"  <Sol&Luna>  "});
+ assert.equal(named.name,"SolLuna");assert.equal(p.animals[0].an[0].nm,"SolLuna");
+ await assert.rejects(()=>actions.nivelAnimal(ctx,p,{animal:0,k:0}),/Necesitás/);
+});
+test("healing rejects missing illness and non-levelable animals",async()=>{
+ const p=player();const actions=createAnimalActionHandlers();
+ await assert.rejects(()=>actions.curar(ctx,p,{plot:0}),/Esa parcela no está enferma/);
+ p.animals[4].n=1;p.animals[4].an=[{}];
+ await assert.rejects(()=>actions.nivelAnimal(ctx,p,{animal:4,k:0}),/no tiene niveles/);
+});
