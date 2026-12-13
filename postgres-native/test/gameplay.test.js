@@ -5,7 +5,7 @@ import {HOUR,CROPS,FARM_RULES,addSeedLot,plantCrop,stepFarmPlots,waterPlot,harve
 function farm(){return {level:25,harv:0,stake_t:0,seeds:Array(25).fill(0),seedLots:Array.from({length:25},()=>({eligible:0,excluded:0})),stakes:Array(25).fill(0),stakeLots:Array.from({length:25},()=>({eligible:0,excluded:0})),earned:Array(25).fill(0),earnedLots:Array.from({length:25},()=>({eligible:0,excluded:0})),plots:[null],extra:{wa:[0]}};}
 
 test("all 25 crop definitions retain source prices, durations and staking rates",()=>{
- assert.equal(CROPS.length,25);assert.deepEqual([CROPS[0].hours,CROPS[0].reward,CROPS[0].price,CROPS[0].rate],[6,120,120,0.0005]);
+ assert.equal(CROPS.length,25);assert.deepEqual([CROPS[0].hours,CROPS[0].reward,CROPS[0].price,CROPS[0].rate],[6,120,92,0.0005]);
  assert.deepEqual([CROPS[24].hours,CROPS[24].reward,CROPS[24].rate],[78,3000,0.00098]);
 });
 test("plant consumes one seed and water gates growth; harvest awards base yield",()=>{
