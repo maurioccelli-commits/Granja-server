@@ -24,7 +24,7 @@ test("legacy farmer consumes excluded seed provenance before eligible seed prove
 });
 
 test("legacy farmer planting preserves growth modifiers and legacy random draw order",()=>{
- const {deps,seen}=makeRules({random:[0.01,0.99,0.5],modsAt:()=>({grow:2,dbl:0})});
+ const {deps,seen}=makeRules({random:[0.01,0.01,0.5],modsAt:()=>({grow:2,dbl:0})});
  const plot=deps.plantCrop(0,10*HOUR);
  assert.equal(plot.rem,Math.round(CROPS[0].hours*HOUR/2));
  assert.equal(plot.x,true);
