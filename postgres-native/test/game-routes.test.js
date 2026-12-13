@@ -60,6 +60,11 @@ test("GET /api/estado fails closed until the complete legacy lifecycle is config
  await handler(req,res,url(req.url));assert.equal(res.status,503);
  assert.equal(calls.some(x=>x.route==="estado"),false);
 });
+test("game mutations also fail closed until the complete legacy lifecycle is configured",async()=>{
+ const {handler,calls}=setup({ready:false}),req=request("/api/sembrar",{plot:0,crop:0}),res=response();
+ await handler(req,res,url(req.url));assert.equal(res.status,503);
+ assert.equal(calls.some(x=>x.route),false);
+});
 test("authenticated game action maps the legacy path, signed Telegram identity and request id",async()=>{
  const {handler,calls}=setup(),req=request("/api/referido/vincular",{from:"999"},{ "x-request-id":"00000000-0000-4000-8000-000000000001"});
  const res=response();assert.equal(await handler(req,res,url(req.url)),true);
