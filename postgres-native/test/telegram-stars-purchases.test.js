@@ -35,7 +35,7 @@ test("legacy Stars product handler validates and grants every product family wit
   await apply("agu:24",2);assert.equal(state.extra.ag,15);
   await apply("rmd:6",5);assert.equal(state.extra.rm,9);
   await apply("grj:7",100);assert.equal(state.extra.fm.until,now+7*24*HOUR);assert.equal(state.extra.fm.tr,true);
-  await apply("ria:12:4",1);assert.equal(state.animals[4].wa,now+12*HOUR);
+  await apply("ria:12:4",1);assert.equal(state.animals[4].wa,now+12*HOUR);assert.ok(state.animals[4].an.every(record=>record.wa===now+12*HOUR));
   await apply("rie:12:0",1);assert.equal(state.extra.wa[0],now+12*HOUR);
   await apply("sem:0:20",100);assert.equal(state.seeds[0],20);assert.deepEqual(state.seedLots[0],{eligible:0,excluded:20});
   await apply("semillas10",50);assert.equal(state.seeds[0],30);
@@ -54,4 +54,17 @@ test("Stars purchases reject stale state, invalid amount and locked crop without
   assert.equal(locked.ok,false);
   const noPlot=await handlers.validateInvoice({player,invoice:invoice("rie:12:todas"),totalAmount:1,now});
   assert.equal(noPlot.ok,false);
+});
+
+test("Stars corral watering validates every individual animal timer",async()=>{
+ const now=1_800_000_000_000,catalog=createTelegramStarsCatalog(),handlers=createTelegramStarsPurchaseHandlers({catalog,preparePlayer:async()=>{}}),state=stateFixture(now);
+ state.animals[4].n=2;
+ state.animals[4].an=[{id:1,fu:now,wa:now},{id:2,fu:now,wa:now+18*HOUR}];
+ state.animals[4].wa=now;
+ const invoiceData=invoice("ria:12:4");
+ const accepted=await handlers.validateInvoice({player:playerFor(state),invoice:invoiceData,totalAmount:1,now});
+ assert.equal(accepted.ok,true);
+ state.animals[4].an[1].wa=now+20*HOUR;
+ const rejected=await handlers.validateInvoice({player:playerFor(state),invoice:invoiceData,totalAmount:1,now});
+ assert.equal(rejected.ok,false);
 });
