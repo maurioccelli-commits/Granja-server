@@ -49,6 +49,7 @@ export function createFarmApplicationService(options={}){
   const recordLedger=options.recordLedger??((ctx,entries)=>appendGameLedger(ctx.client,ctx.playerId,ctx.requestId,ctx.route,entries,ctx.now));
   let prepareOtherPlayer=async()=>{};
   const actions={
+    "estado":async()=>({ok:true}),
     "mercado/estado":async()=>({ok:true}),
     ...createFarmActionHandlers({modifiers:(ctx,state)=>ctx.modifiers??modifiers?.(ctx,state)??{},rng,track,awardXp,addWeeklyScore,recordLedger,waterPrice,isCropUnlocked}),
     ...createStakingActionHandlers({track,recordLedger}),
