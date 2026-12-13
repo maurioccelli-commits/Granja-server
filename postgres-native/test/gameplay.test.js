@@ -14,6 +14,13 @@ test("plant consumes one seed and water gates growth; harvest awards base yield"
  waterPlot(p,0,12,3*HOUR);stepFarmPlots(p,9*HOUR);
  assert.equal(p.plots[0].rem,0);const result=harvestCrop(p,0);assert.equal(result.gain,120);assert.equal(p.harv,120);
 });
+test("planting preserves legacy growth multiplier, metadata and sickness RNG draw order",()=>{
+ const p=farm(),draws=[0.99,0.01,0.5];let calls=0;
+ addSeedLot(p,0,1,"eligible");
+ plantCrop(p,0,0,100,{rng:()=>{calls++;return draws.shift();},growthMultiplier:2});
+ assert.equal(calls,3);
+ assert.deepEqual(p.plots[0],{c:0,rem:3*HOUR,tot:3*HOUR,lt:100,sa:100,x:false,sk:Math.round(3*HOUR*0.5)});
+});
 test("dry crop dies after six hours without water and cannot be harvested",()=>{
  const p=farm();addSeedLot(p,0,1);plantCrop(p,0,0,0,{rng:()=>0.99});
  stepFarmPlots(p,6*HOUR);assert.equal(p.plots[0].dead,true);
