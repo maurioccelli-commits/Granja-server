@@ -42,7 +42,7 @@ export function claimCoopReward(player,{coopView,week,award=()=>"",rules=COOP_RU
  player.extra.cw=week;
  return {premio:award(player,rules.reward)};
 }
-export function applyCoopHelp(helper,owner,{helperId,ownerId,action,plot,helperCoop,ownerCoop,usedToday=0,now,rules=COOP_RULES,waterUntil=(index)=>owner.extra?.wa?.[index]||0,waterPlot=defaultWaterPlot}={}){
+export function applyCoopHelp(helper,owner,{helperId,ownerId,action,plot,helperCoop,ownerCoop,usedToday=0,now,rules=COOP_RULES,waterUntil=(index)=>owner.extra?.wa?.[index]||0,waterPlot=defaultWaterPlot,doublePlot=()=>{}}={}){
  if(!Number.isSafeInteger(ownerId)||ownerId<=0||ownerId===helperId)fail("Granja inválida");
  if(!["regar","curar"].includes(action))fail("Ayuda no válida");
  if(!Number.isInteger(plot)||plot<0||plot>=rules.maxPlots)fail("Parcela inválida");
@@ -57,7 +57,7 @@ export function applyCoopHelp(helper,owner,{helperId,ownerId,action,plot,helperC
   if(waterUntil(plot)>now)fail("Esa planta todavía tiene agua");
   const waters=Math.floor(helper.extra.ag||0);
   if(waters<1)fail("No tenés agua disponible. Conseguí agua en tu propia granja.");
-  helper.extra.ag=waters-1;waterPlot(owner,plot,rules.helpWaterHours,now);
+  helper.extra.ag=waters-1;waterPlot(owner,plot,rules.helpWaterHours,now,doublePlot);
  }else{
   if(!crop.en)fail("Esa planta no está enferma");
   const remedies=Math.floor(helper.extra.rm||0);
@@ -66,10 +66,11 @@ export function applyCoopHelp(helper,owner,{helperId,ownerId,action,plot,helperC
  }
  return {ok:true,action,plot,owner:(owner.name||"Granjero").slice(0,24),helpRemaining:Math.max(0,rules.helpDailyLimit-usedToday-1),helpDailyLimit:rules.helpDailyLimit};
 }
-function defaultWaterPlot(owner,index,hours,now){
+function defaultWaterPlot(owner,index,hours,now,doublePlot=()=>{}){
  const water=owner.extra.wa||(owner.extra.wa=[]);
  water[index]=Math.min(Math.max(now,water[index]||0)+hours*HOUR,now+24*HOUR);
  const lifetime=owner.extra.lc||(owner.extra.lc={});lifetime.r=(lifetime.r||0)+1;
+ const crop=owner.plots[index];if(crop&&crop.rem>0&&!crop.x)doublePlot(owner,index,crop,now);
 }
 export function cooperativeVisitView(owner,helper,{ownerId,coopName,usedToday=0,now,theme=null,decor=[]}={}){
  return {ownerId,name:(owner.name||"Granjero").slice(0,24),coop:coopName,
