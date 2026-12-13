@@ -53,7 +53,7 @@ test("watering charges legacy tariff with one combined discount and base double 
  assert.equal(p.harv,10000-8);assert.equal(draws,1);assert.deepEqual(out.plots,[0]);
 });
 test("crop unlock derives from legacy lifetime harvest XP rather than defaulting to all crops",async()=>{
- const p=state();p.extra.gxp=0;p.level=25;
+ const p=state();p.extra.gxp=0;p.extra.gmax=0;p.seeds[5]=1;p.level=25;
  const actions=createFarmActionHandlers();
  await assert.rejects(()=>actions.comprarSemilla(context(),p,{crop:2,qty:1}),/Desbloqueás/);
 });
