@@ -106,7 +106,7 @@ test("farm service loads active PostgreSQL event modifiers for normal crop actio
   {id:"8",type:"crecimiento",params:{mult:1.5},status:"active",dur:6*HOUR,ends:NOW+3*HOUR},
  ];
  let working=structuredClone(state);
- const service=createFarmApplicationService({pool,actionRunner:async(_pool,options)=>{
+ const service=createFarmApplicationService({pool,rng:()=>0.99,actionRunner:async(_pool,options)=>{
   const client={query:async(sql,params)=>{calls.push({sql,params});return sql.includes("FROM game_events")?{rows:events,rowCount:2}:{rows:[],rowCount:1};}};
   const result=await options.execute(client,structuredClone(working),{id:"123"});working=result.state;return result;
  }});
