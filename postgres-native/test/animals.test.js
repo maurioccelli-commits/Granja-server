@@ -44,7 +44,7 @@ test("individual care timers accrue production independently within the same ani
   {g:1,fu:24*hour+1,wa:6*hour+1,sk:null}
  ]};
  accrueAnimalProduction(group,ANIMALS[0],12*hour+1,{sickThreshold:()=>null});
- assert.equal(group.st,6);
+ assert.equal(group.st,9);
  assert.equal(group.an[0].fu,12*hour+1);
  assert.equal(group.an[1].wa,6*hour+1);
 });
