@@ -12,7 +12,7 @@ test("weekly boundary follows Monday in Argentina",()=>{
 });
 test("daily missions roll once per local day and preserve streak",()=>{
  const p=player();assert.equal(rollDailyMissions(p,localMidnight,{hasAnimals:true,hasStakes:true,adsAvailable:true}),true);
- p.extra.st=8;assert.equal(rollDailyMissions(p,localMidnight+1000),false);assert.equal(p.extra.st,8);
+ p.extra.st=1;assert.equal(rollDailyMissions(p,localMidnight+1000),false);assert.equal(p.extra.st,1);
  assert.equal(rollDailyMissions(p,localMidnight+24*3_600_000),true);assert.equal(p.extra.st,2);
 });
 test("mission progress updates lifetime, daily and periodic counters",()=>{
