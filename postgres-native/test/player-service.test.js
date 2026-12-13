@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createPlayerApplicationService } from "../application/player-service.js";
+import {LEGACY_PUBLIC_VIEW_KEYS} from "../application/public-state-contract.js";
+
+const ARRAY_KEYS=new Set(["crops","plots","water","seeds","seedsF","stakes","earned","collects","animals","stock","animalDefs","niveles","achievements","milestones","events"]);
+const OBJECT_KEYS=new Set(["rules","level","ads","accel","referidos","weather","decor","welcome","themes","farmer","daily","mods","pedidos","periodicas","racha","tutorial"]);
+function publicView(overrides={}){\n const view={};for(const key of LEGACY_PUBLIC_VIEW_KEYS)view[key]=ARRAY_KEYS.has(key)?[]:OBJECT_KEYS.has(key)?{}:["coop","prizeM","prize","lastAd","badge"].includes(key)?null:key==="avisos"?true:0;\n return {...view,...overrides};\n}
 
 function fakePool(row = { id: "123", telegram_user_id: "123", name: "Tester", banned: false, state: { harv: 10 }, version: 0 }) {
   const calls = [];
@@ -17,9 +22,9 @@ test("readState is a pure projection and never runs mutation lifecycle hooks", a
     pool, actions: { harvest: async () => null },
     beforeAction: [() => { before++; }],
     afterAction: [() => { after++; }],
-    renderState: state => ({ balance: state.harv }),
+    renderState: state => publicView({ balance: state.harv }),
   });
-  assert.deepEqual(await service.readState("123"), { balance: 10 });
+  assert.deepEqual(await service.readState("123"), publicView({ balance: 10 }));
   assert.equal(before, 0);
   assert.equal(after, 0);
   assert.equal(pool.calls.length, 1);
@@ -57,7 +62,7 @@ test("renderState cannot mutate the stored state object", async () => {
   const pool = fakePool();
   const service = createPlayerApplicationService({
     pool, actions: {},
-    renderState: state => { state.harv = 999; return state; },
+    renderState: state => { state.harv = 999; return publicView({ harv: state.harv }); },
   });
   const view = await service.readState("123");
   assert.equal(view.harv, 999);
@@ -77,5 +82,11 @@ test("generated idempotency key is available to transactional handlers",async()=
 test("readState fails closed instead of exposing raw JSONB without a public projection",async()=>{
  const pool=fakePool({id:"123",telegram_user_id:"123",name:"Tester",banned:false,state:{harv:10,extra:{privateFlag:true}},version:1});
  const service=createPlayerApplicationService({pool,actions:{}});
+ await assert.rejects(()=>service.readState("123"),{status:503});
+});
+
+test("readState rejects a renderer that returns internal JSONB instead of the legacy public view",async()=>{
+ const pool=fakePool();
+ const service=createPlayerApplicationService({pool,actions:{},renderState:state=>state});
  await assert.rejects(()=>service.readState("123"),{status:503});
 });
