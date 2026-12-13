@@ -66,7 +66,7 @@ await savePgPlayer(client, player, {
 });
 assert.match(captured.sql, /UPDATE players/);
 assert.equal(captured.params[0], "Jugador");
-assert.equal(captured.params[11], "42");
+assert.equal(captured.params[11], 42);
 assert.deepEqual(JSON.parse(captured.params[9]).seedProv, player.extra.seedProv);
 assert.deepEqual(JSON.parse(captured.params[8])[0], player.animals[0]);
 
