@@ -192,3 +192,47 @@ No generic player-action idempotency ledger is currently wired into the
 production client or server. The isolated PostgreSQL action helper therefore
 must not be presented as safe for all production game routes until this
 end-to-end request identity and replay contract exists.
+## Consolidated migration acceptance gate (single go/no-go)
+
+This is the controlling acceptance matrix for the migration. Individual helper
+PRs and green unit tests are component evidence only; they are not a migration
+approval. The cutover remains NO-GO until every gate below has evidence from
+one coherent candidate commit and a production-like isolated rehearsal.
+
+### Gate A — complete runtime coverage
+- Every route that reads or mutates player state is mapped to its PostgreSQL implementation; no route silently falls back to SQLite.
+- Every admin, market, MGR, AdsGram/Monetag, Stars, referral, event, co-op, ranking, community, notification, cleanup and scheduled-task path is mapped.
+- SQL semantics are ported and reviewed: conflict handling, null equality, ordering, collation, generated IDs, sequence state, JSON, BIGINT conversion, transaction boundaries and error mapping.
+- The synchronous SQLite server runtime is not switched to async PG by a driver substitution. Application integration must explicitly await and propagate all database operations.
+- Startup migrations and initialization cannot mutate/import production data implicitly. Schema migrations are versioned, explicit and repeatable.
+
+### Gate B — correctness and duplicate delivery
+- Durable idempotency exists for every externally retryable mutation, with stable request identity across retries and payload/player/action conflict detection.
+- Provider identities remain authoritative for Stars, TON, AdsGram/Monetag and remote effects; outbox delivery is at-least-once with idempotent consumers and reconciliation.
+- Concurrency tests cover player actions, shared listings, co-op, daily/weekly/monthly claims, inventory, MGR balances/withdrawals, rate limits and code redemption.
+- Tests simulate interruption before commit, after commit but before response, duplicate HTTP delivery, provider timeout, worker lease expiry/restart and multi-instance overlap.
+- No unsupported exactly-once claim is made for external systems.
+
+### Gate C — data equivalence and recoverability
+- A fresh verified SQLite production backup is frozen and checksummed before rehearsal; rehearsal never writes to the live SQLite file.
+- Import completes into an empty isolated PostgreSQL target; source/destination row counts, constraints, sequence values and canonical per-table content hashes are compared.
+- Every player snapshot is semantically compared, including JSON arrays, provenance, fractional inventory, offline timestamps, MGR nano-units, rankings, ledgers, payments and pending operations.
+- Source remains unchanged; second import is rejected; induced mid-import failure rolls back completely.
+- Restore is tested from PostgreSQL backup into a separate target and application reads are verified.
+- A tested rollback restores SQLite as source of truth without losing accepted writes. Any dual-write or write-freeze/reconciliation mechanics must be proven.
+
+### Gate D — scale, latency and operations
+- Load tests exercise expected peak concurrency and at least a 2x safety margin, including hot-player and hot-listing contention.
+- Query plans/indexes are checked against production-shaped data; pool sizing, statement/lock timeouts, retry bounds and backpressure are measured.
+- Background jobs use durable leases/fencing/deduplication and are tested with multiple instances; no in-memory timer may duplicate economy mutations.
+- Metrics/alerts cover pool saturation, slow queries, deadlocks, queue age, failed outbox deliveries, backup health, storage growth and API latency/errors.
+- Backup retention and restore RTO/RPO are documented and verified. No assumption of free PITR or free storage.
+
+### Gate E — release and cutover discipline
+- Candidate commit passes the complete existing SQLite regression suite and complete PostgreSQL suite, plus static SQL/runtime scans.
+- Full end-to-end rehearsal uses an isolated copy of current production data and production-like environment variables, with external money movement disabled or sandboxed.
+- Runbook records freeze, final backup, import, reconciliation, health checks, rollback triggers and rollback execution.
+- SQLite production remains authoritative until explicit user authorization. No PR merge, Railway connection switch, deployment or production import is implied by green tests.
+
+### Reporting rule
+Report one consolidated status against Gates A–E. Component PR success is not migration readiness. Maintain one unresolved-risk register and update it in batches. A newly found issue reopens its parent gate and triggers the relevant regression suite before status changes.
