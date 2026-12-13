@@ -73,3 +73,11 @@ test("farmer warns when enabled animal watering has no water stock",()=>{
  p.animals=[{n:1,an:[{id:1,fu:100,wa:0}]}];p.extra.ag=0;
  assert.ok(farmerWarnings(p,50).some(message=>message.includes("animales")));
 });
+
+test("planner preserves a legitimate zero plot timestamp when scheduling crop sickness or harvest",()=>{
+ const p=player(),f=createFarmerState(0,1);
+ f.on={pl:0,co:1,re:0,al:0,cu:0};
+ p.plots[0]={c:0,rem:6*H,lt:0,sk:0};
+ p.extra.wa=[6*H];
+ assert.equal(nextFarmerTask(p,f,5*H),6*H);
+});
