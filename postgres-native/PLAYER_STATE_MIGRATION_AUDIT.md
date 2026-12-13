@@ -44,4 +44,4 @@ The new aggregate currently uses `seedLots`, `stakeLots`, and `earnedLots`, whil
 
 ## Migration gate
 
-The current PostgreSQL `players.state` is a new aggregate contract, not a direct copy of the SQLite row. A dedicated, tested legacy-to-new serializer is still required. It must pass round-trip tests for all 13 player rows, preserve exact plot/animal timers and provenance, and produce the complete public state only through the separate read-only renderer. The player importer is not ready until these tests pass.
+The current PostgreSQL `players.state` is a new aggregate contract, not a direct copy of the SQLite row. `application/legacy-player-state.js` now provides a pure conversion helper and synthetic tests for null defaults, animal timers, provenance, and BIGINT safety. The guarded importer uses it and passed an isolated PostgreSQL integration fixture. Still outstanding: run the no-write plan against the actual backup, compare all 13 converted player states with source-derived expectations, complete the public-state renderer, and pass full game-parity fixtures. The production migration is not authorized or ready.
