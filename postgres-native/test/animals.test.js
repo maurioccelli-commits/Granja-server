@@ -72,3 +72,17 @@ test("normalization repairs duplicate legacy animal IDs without changing the fir
  assert.deepEqual(group.an.map(record=>record.id),[7,8]);
  assert.equal(group.nextAnimalId,8);
 });
+
+test("legacy missing animal grace timestamp is measured from epoch zero, not last accrual",()=>{
+ const group={n:1,fu:0,wa:0,pt:100*hour,st:0,an:[{}]};
+ accrueAnimalProduction(group,ANIMALS[0],110*hour,{sickThreshold:()=>null});
+ assert.equal(countSickAnimals(group),1);
+});
+
+test("curing an animal restarts its individual neglect grace period",()=>{
+ const group={n:1,fu:0,wa:0,pt:100*hour,st:0,an:[{g:105*hour,sk:null}]};
+ accrueAnimalProduction(group,ANIMALS[0],116*hour,{sickThreshold:()=>null});
+ assert.equal(countSickAnimals(group),0);
+ accrueAnimalProduction(group,ANIMALS[0],118*hour,{sickThreshold:()=>null});
+ assert.equal(countSickAnimals(group),1);
+});
