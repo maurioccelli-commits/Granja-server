@@ -12,6 +12,7 @@ test("public events are read-only, bounded, newest first and expose gift claim s
  const result=await buildPublicEventView(client,{extra:{eg:[9]}},now);
  assert.equal(calls.length,1);
  assert.match(calls[0].sql,/ORDER BY id DESC LIMIT 5/);
+ assert.deepEqual(calls[0].params,[now]);
  assert.equal(result[0].gift.claimed,true);
  assert.equal(result[0].gift.qty,5);
  assert.equal(result[1].gift,null);
