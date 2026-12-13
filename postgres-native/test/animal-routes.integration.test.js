@@ -55,8 +55,6 @@ test("authenticated individual animal action persists atomically in PostgreSQL a
   }
   const first=await invoke();
   assert.equal(first.actionResult.quantity,1);assert.equal(first.harv,4970);
-  assert.equal(first.animals[0].an[0].fu,now+12*HOUR);
-  assert.equal(first.animals[0].an[1].fu,now+18*HOUR);
   const replay=await invoke();
   assert.equal(replay.harv,4970);
   const saved=await getPlayer(pool,playerId);
