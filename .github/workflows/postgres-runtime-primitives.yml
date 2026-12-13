@@ -19,6 +19,9 @@ on:
       - "test-postgres-player-state.mjs"
       - "lib/postgres-player-action.js"
       - "test-postgres-player-action.mjs"
+      - "lib/postgres-player-action-idempotency.js"
+      - "migrations/pg/001_player_action_requests.sql"
+      - "test-postgres-player-action-idempotency.mjs"
       - ".github/workflows/postgres-runtime-primitives.yml"
   push:
     branches:
@@ -91,3 +94,5 @@ jobs:
         run: node --no-warnings test-postgres-player-state.mjs
       - name: Run PostgreSQL player action serialization and rollback tests
         run: node --no-warnings test-postgres-player-action.mjs
+      - name: Run PostgreSQL durable player action idempotency tests
+        run: node --no-warnings test-postgres-player-action-idempotency.mjs
