@@ -142,3 +142,53 @@ protected by request/action idempotency at the relevant endpoint; this helper
 does not invent a generic action ID or claim exactly-once delivery. The test suite
 now explicitly proves that a forced post-commit view failure leaves the mutation
 committed, while a persistence failure before commit rolls it back.
+
+## Client request identity and player-action retry audit
+
+A source trace of `public/index.html` and the authenticated `/api/*` dispatcher found:
+
+- The shared `api(path, body)` helper sends `x-init-data` and JSON but no
+  `Idempotency-Key`, request ID, or stable action ID.
+- The shared `call()` helper prevents overlapping UI calls with a process-local
+  `busy` flag, but this is not a durable guarantee: it does not cover browser
+  reloads, multiple tabs/devices, client timeouts, reverse-proxy retries, or a
+  response lost after the server committed.
+- The marketplace is the exception: `marketAction()` generates a fresh
+  `crypto.randomUUID()` per invocation and includes it as `requestId`. This
+  protects duplicate delivery of that same request ID, but a second user click
+  creates a new ID and is a new operation.
+- Telegram Stars uses `telegram_payment_charge_id` as its durable payment
+  identity; Monetag uses `ymid`; community claims have a unique player/kind/
+  item/day key and event ID. These are domain-specific idempotency boundaries.
+- Ordinary state-changing game routes (plant, harvest, buy seeds with harvest
+  currency, water, animal actions, missions, streaks, achievements, event
+  rewards, co-op actions and others) do not carry a generic request identity
+  from the client. Some rules naturally prevent repeating a completed action,
+  but that is not equivalent to replaying the original result and does not
+  protect every action from a lost-response retry.
+
+### Required safe design before enabling PG action routes
+
+1. Add a client-generated action key for each mutating intent and preserve that
+   key when retrying the same intent; do not mint a new key for transport retry.
+2. Add a durable `player_action_requests` ledger with a unique request key,
+   player ID, canonical route/action name, payload fingerprint, status/result,
+   and created/expiry metadata. A reused key with a different player, route,
+   or payload must be rejected as a conflict.
+3. Claim the key, mutate the player snapshot, update score/referral rows and
+   persist the replayable result in one PostgreSQL transaction. A crash before
+   commit must leave no claim or mutation; a crash after commit must replay the
+   stored result without repeating rewards.
+4. Build the response view only after commit, preserving the existing SQLite
+   boundary. Store the domain result separately from response-only view data.
+5. Keep external effects (Telegram, TON, Ads providers) behind their own
+   provider transaction IDs/outbox workflows; never assume a database key
+   makes a remote side effect exactly-once.
+6. Test same-key/same-payload concurrent requests, same-key/different-payload
+   conflict, same-key/different-player conflict, rollback, response loss after
+   commit, expiry/cleanup, and distinct-key legitimate repeated actions.
+
+No generic player-action idempotency ledger is currently wired into the
+production client or server. The isolated PostgreSQL action helper therefore
+must not be presented as safe for all production game routes until this
+end-to-end request identity and replay contract exists.
