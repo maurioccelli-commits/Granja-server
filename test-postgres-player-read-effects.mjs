@@ -70,12 +70,13 @@ try {
   const referral = await getPgReferralView(pool, {
     playerId: 1, enabled: true, appLink: "https://example.test/app", meta: 5,
     max: 10, porAmigo: 2, hitos: [{ n: 1, r: 10 }], invitado: null,
-    progress: 0, claimed: [],
+    progress: 0, claimed: [], created: 1900, now: 2000, newWindowHours: 1,
   });
   assert.equal(referral.invitados, 1);
   assert.equal(referral.calificados, 1);
   assert.equal(referral.pendientes, 1);
   assert.equal(referral.link, "https://example.test/app?startapp=r_1");
+  assert.equal(referral.puede, true);
 
   const now = 2_000_000_000;
   await pool.query(
