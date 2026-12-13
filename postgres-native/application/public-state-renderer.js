@@ -6,7 +6,7 @@ import {
  QUEST_DEFS,QUEST_REWARD,QUEST_BONUS,calPremio,buildPeriodView,
 } from "../domains/missions.js";
 import {weatherView,syncEventStatuses,eventView,combineModifiers} from "../domains/weather.js";
-import {achievementsView,achievementBadge,ACHIEVEMENTS,TUTORIAL_REWARD,STREAK_MILESTONES} from "../domains/achievements.js";
+import {achievementsView,achievementBadge,TUTORIAL_REWARD,STREAK_MILESTONES} from "../domains/achievements.js";
 import {REFERRAL_RULES} from "../domains/referrals.js";
 import {COOP_RULES} from "../domains/coops.js";
 import {buildReferralSummary} from "./referral-actions.js";
@@ -50,7 +50,7 @@ function legacyPlots(state,now,rules){
   if(!plot)return null;
   const waterUntil=number(water[index]);
   return {
-   c:plot.c,rem:plot.rem,tot:plot.tot,x:!!plot.x,en:plot.en,sk:plot.sk,
+   c:plot.c,rem:plot.rem,tot:plot.tot||0,x:!!plot.x,en:!!plot.en,sk:plot.sk||0,
    dead:!!plot.dead,
    die:plot.rem>0&&!plot.dead?Math.max(waterUntil,number(plot.sa))+number(rules.dryH)*HOUR:0,
   };
@@ -63,7 +63,7 @@ function dailyView(extra,now){
  }));
  return {
   quests,reward:QUEST_REWARD,bonus:QUEST_BONUS,bonusClaimed:!!extra.bc,
-  bonusReady:quests.length>0&&!extra.bc&&quests.every(quest=>quest.prog>=quest.goal),
+  bonusReady:quests.length>0&&!extra.bc&&quests.every(quest=>quest.claimed),
   endsIn:(dayOf(now)+1)*24*HOUR+TZ_OFFSET-now,
  };
 }
@@ -148,12 +148,12 @@ export function createLegacyPublicStateRenderer(config={}){
   return {
    harv:floor(state.harv),now,weekEnds:(weekOf(now)*7-3+7)*24*HOUR+TZ_OFFSET,
    rules,crops,
-   plots:legacyPlots(state,now,rules),water:array(extra.wa),
+   plots:legacyPlots(state,now,rules),water:array(state.plots).map((_,index)=>number(array(extra.wa)[index])),
    seeds:array(state.seeds).map(floor),seedsF:array(state.seeds).map(r4),
    stakes:array(state.stakes),earned:array(state.earned).map(r4),
    stakeT:number(state.stake_t),collects:array(state.collects),
    animals:legacyAnimals(state,now,rules,animals),
-   stock:array(extra.pr).length?array(extra.pr):[0,0,0,0,0],
+   stock:array(state.animals).map((_,index)=>floor(array(extra.pr)[index]||0)),
    remedios:number(extra.rm),aguas:number(extra.ag),
    referidos:referral,animalDefs,niveles,lvPct:Number(lvPct),maxFeedH:Number(maxFeedH),
    stakeCd:Number(stakeCooldownH)*HOUR,lastAd:null,
