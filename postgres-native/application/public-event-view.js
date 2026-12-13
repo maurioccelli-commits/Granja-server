@@ -17,8 +17,9 @@ export async function buildPublicEventView(client,player,now){
    status:projectedStatus,dur:Number(row.dur),ends:projectedEnds,
    rem:Number(row.rem),starts:Number(row.starts),created:Number(row.created)
   },now);
-  return {...view,gift:row.type==="regalo"&&projectedStatus==="active"
+  const gift=row.type==="regalo"&&projectedStatus==="active"
    ?{crop:Number(params.crop)||0,qty:Number(params.qty)||0,harv:Number(params.harv)||0,claimed:claimed.has(String(row.id))}
-   :null};
+   :null;
+  return {id:view.id,type:view.type,title:view.title,desc:view.desc,fx:view.fx,status:view.status,endsIn:view.endsIn,remaining:view.remaining,gift};
  });
 }
