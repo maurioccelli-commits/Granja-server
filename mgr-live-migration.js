@@ -15,7 +15,8 @@ function assertExpectedPlayersAndZeroBalances(db, expectedPlayers) {
 }
 
 export async function executeProductionMgrNanoMigration(db, dbPath, backupStorePath, env = process.env, options = {}) {
-  const expectedPlayers = Number.isSafeInteger(options.expectedPlayers) ? options.expectedPlayers : 12;
+  // Production snapshot: 12 human players plus the AdsGram technical account.
+  const expectedPlayers = Number.isSafeInteger(options.expectedPlayers) ? options.expectedPlayers : 13;
   if (Number(db.prepare("PRAGMA user_version").get().user_version) !== 0) {
     throw new Error("La base activa no está en esquema v0; se rechaza repetir la migración.");
   }
