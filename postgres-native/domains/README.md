@@ -24,4 +24,4 @@ Each module owns one cohesive game domain. Modules contain deterministic rules a
 
 ## Planned modules
 
-`missions.js`, `orders.js`, `farmer.js`, `weather.js`, `marketplace.js`, `coops.js`, `referrals.js`, `payments.js`, `ads.js`, `mgr.js`, `admin.js`, plus API route and worker modules.
+`missions.js`, `orders.js`, `weather.js`, `marketplace.js`, `coops.js`, `referrals.js`, `payments.js`, `ads.js`, `mgr.js`, `admin.js`, plus API route and worker modules.
