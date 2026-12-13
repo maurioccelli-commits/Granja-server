@@ -75,7 +75,7 @@ test("normalization repairs duplicate legacy animal IDs without changing the fir
 
 test("legacy missing animal grace timestamp is measured from epoch zero, not last accrual",()=>{
  const group={n:1,fu:0,wa:0,pt:100*hour,st:0,an:[{}]};
- accrueAnimalProduction(group,ANIMALS[0],110*hour,{sickThreshold:()=>null});
+ accrueAnimalProduction(group,ANIMALS[0],50*hour,{sickThreshold:()=>null});
  assert.equal(countSickAnimals(group),1);
 });
 
