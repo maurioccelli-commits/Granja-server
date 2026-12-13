@@ -26,9 +26,13 @@ test("Telegram Stars confirmation is atomic, player-bound and idempotent", { ski
     const payment = { currency: "XTR", total_amount: 50, invoice_payload: "wel", telegram_payment_charge_id: "stars-test-" + id };
     assert.deepEqual(await service.validatePreCheckout({ playerId: id, invoicePayload: "wel", totalAmount: 50 }), { ok: true });
     assert.equal((await service.validatePreCheckout({ playerId: id, invoicePayload: "wel", totalAmount: 49 })).ok, false);
-    const first = await service.confirmPayment({ playerId: id, payment });
+    const [first, concurrentReplay] = await Promise.all([
+      service.confirmPayment({ playerId: id, payment }),
+      service.confirmPayment({ playerId: id, payment }),
+    ]);
     const replay = await service.confirmPayment({ playerId: id, payment });
     assert.equal(first.duplicate, false);
+    assert.equal(concurrentReplay.duplicate, true);
     assert.equal(replay.duplicate, true);
     assert.equal(grants, 1);
     assert.equal((await getPlayer(pool, id)).state.harvest, 25);
