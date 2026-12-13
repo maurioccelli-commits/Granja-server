@@ -118,7 +118,8 @@ export function performFarmerWork(player,farmer,now,deps){
   normalizeAnimal(animal,now);
   for(const record of animal.an||[]){
    if((Number(record.wa)||0)<=now&&(player.extra.ag||0)>=1){
-    player.extra.ag-=1;record.wa=now+12*3_600_000;doubleAnimal({n:1,an:[record]},record.wa);farmer.cnt.re++;didWork=true;
+    const units=player.extra.ag>=2?2:1;
+    player.extra.ag-=units;record.wa=now+12*units*3_600_000;doubleAnimal({n:1,an:[record]},record.wa);farmer.cnt.re++;didWork=true;
    }
   }
   syncGroupCareTimers(animal);
