@@ -87,7 +87,7 @@ export function createAnimalActionHandlers({
    state.harv-=cost;const chance=Math.max(0.05,finite(mods(ctx,state).dbl));
    for(const item of plans){item.record.fu=item.until;doubleOne(item.record,item.until,{rng,doubleChance:chance});}
    syncGroupCareTimers(group);
-   await track(ctx,state,"alimentar",plans.length);
+   await track(ctx,state,"alimentar");
    await recordLedger(ctx,[{resource:"harvest",delta:-cost,metadata:{animal,hours,animalIds:plans.map(x=>x.record.id)}},{resource:"feed:"+animal,delta:plans.length*hours/12}]);
    return {ok:true,animal:definition.name,hours,cost,animals:plans.map(x=>x.record.id),quantity:plans.length};
   },
@@ -109,7 +109,7 @@ export function createAnimalActionHandlers({
    state.harv-=cost;const chance=Math.max(0.05,finite(mods(ctx,state).dbl));
    for(const item of plans){item.record.fu=item.until;doubleOne(item.record,item.until,{rng,doubleChance:chance});}
    for(const group of new Set(plans.map(x=>x.group)))syncGroupCareTimers(group);
-   await track(ctx,state,"alimentar",plans.length);
+   await track(ctx,state,"alimentar");
    await recordLedger(ctx,[{resource:"harvest",delta:-cost,metadata:{hours,animalIds:plans.map(x=>({animal:x.animal,id:x.record.id}))}}]);
    return {ok:true,hours,cost,quantity:plans.length,animals:plans.map(x=>({animal:x.animal,id:x.record.id}))};
   },
