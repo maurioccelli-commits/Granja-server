@@ -65,3 +65,10 @@ test("new animals receive distinct stable IDs without shortening existing animal
  addAnimal(group,3);
  assert.deepEqual(group.an.map(record=>record.id),[4,5,6]);
 });
+
+test("normalization repairs duplicate legacy animal IDs without changing the first stable ID",()=>{
+ const group={n:2,fu:10*hour,wa:20*hour,an:[{id:7,g:1},{id:7,g:1}]};
+ normalizeAnimal(group,1);
+ assert.deepEqual(group.an.map(record=>record.id),[7,8]);
+ assert.equal(group.nextAnimalId,8);
+});
