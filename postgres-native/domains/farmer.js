@@ -159,7 +159,10 @@ export function farmerWarnings(player,nowReal,{feedQuotaFor=feedQuota}={}){
  const farmer=player.extra?.fm,out=[];
  if(!farmer||!farmerIsActive(player,nowReal))return out;
  if(farmer.on.pl&&farmerSelectedSeed(farmer)<0)out.push("Sin semillas: dejale más en su stock");
- if(farmer.on.re&&(player.extra.ag||0)<1&&player.plots.some((plot,index)=>plot&&plot.rem>0&&!plot.dead&&!plot.en&&(player.extra.wa?.[index]||0)<=nowReal))out.push("Sin aguas: no puede regar las parcelas secas");
+ if(farmer.on.re&&(player.extra.ag||0)<1&&(
+  player.plots.some((plot,index)=>plot&&plot.rem>0&&!plot.dead&&!plot.en&&(player.extra.wa?.[index]||0)<=nowReal)||
+  player.animals.some(animal=>(animal.an||[]).some(record=>(Number(record.wa)||0)<=nowReal))
+ ))out.push("Sin aguas: no puede regar las parcelas o los animales que lo necesitan");
  if(farmer.on.al&&player.animals.some((animal,index)=>animal.n>0&&((animal.an||[]).some(record=>(Number(record.fu)||0)<=nowReal&&player.harv<animalIndividualFeedQuota(record,ANIMALS[index])))))out.push("Sin 🌾 para dar de comer a los animales");
  return out;
 }
