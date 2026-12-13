@@ -17,6 +17,7 @@ on:
       - "work/postgresql-runtime-primitives-v1"
       - "work/postgresql-outbox-leases-v1"
       - "work/postgresql-cooperatives-v1"
+      - "work/ci-validate-coops-v1"
     paths:
       - "lib/postgres-transaction.js"
       - "test-postgres-transaction-primitives.mjs"
