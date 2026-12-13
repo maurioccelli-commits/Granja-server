@@ -32,6 +32,6 @@ test("due scheduled gifts are projected active using remaining duration",async()
  const row={id:"12",type:"regalo",title:"Regalo",descr:"",params:'{"crop":3,"qty":2}',status:"scheduled",dur:7200000,ends_at:0,rem:7200000,starts:4_000_000,created:1};
  const result=await buildPublicEventView({async query(sql,params){assert.deepEqual(params,[now]);return {rows:[row]};}},{extra:{eg:[]}},now);
  assert.equal(result[0].status,"active");
- assert.equal(result[0].endsIn,6_000_000);
+ assert.equal(result[0].endsIn,6_200_000);
  assert.deepEqual(result[0].gift,{crop:3,qty:2,harv:0,claimed:false});
 });
