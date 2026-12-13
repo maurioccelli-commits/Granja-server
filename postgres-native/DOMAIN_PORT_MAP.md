@@ -19,7 +19,7 @@ The PostgreSQL backend is a parallel implementation. The production SQLite serve
 | Co-ops/help | coops, coop_members, coop_help_log | Extracted to `coops.js`; multi-player transaction service and durable help-log writes remain |
 | Weekly/monthly ranking | weekly, monthly, prize claims | Extracted to `rankings.js`; PostgreSQL ranking queries and score-write service remain |
 | Telegram authentication | validarTelegram | HMAC initData verifier extracted to `auth/telegram.js`; HTTP middleware and route integration remain |
-| Codes/redemptions | codes, redemptions | Schema exists; service and route handlers pending |
+| Codes/redemptions | codes, redemptions | PostgreSQL redemption handler is wired into the farm application service. Code row is locked `FOR UPDATE`; per-code max uses, one redemption/player, rolling 24h cap (10/player), start/end/status checks, reward caps, seed eligibility, plot/water grants and `game_ledger` are in the player transaction. Durable failed-attempt limiter (5 failures/10 min), legacy security alerts and PostgreSQL integration tests are present. Admin create/pause/activate/publish queue and HTTP routes remain pending |
 | Ads | ad_log/provider events | Schema exists; provider callbacks, durable rate limits and idempotent rewards pending |
 | Market | listings, ledger, requests, reviews, risk/restriction tables | Schema exists; market domain/service and routes pending |
 | Stars/payments | Telegram payment handlers | Schema exists; payment verification, outbox and route integration pending |
@@ -48,7 +48,7 @@ The PostgreSQL backend is a parallel implementation. The production SQLite serve
 - [ ] All player API routes and Telegram webhook/payment flows implemented.
 - [x] Generic player application boundary separates transactional mutations from read-only state projections; lifecycle hook wiring and gameplay handlers remain pending.
 - [x] Farm and staking action handlers are composed through the PostgreSQL player transaction runner; complete legacy lifecycle hooks and the remaining domain services are still pending.
-- [x] Player action idempotency, concurrent replay, rollback and transactional `game_ledger` writer are tested against ephemeral PostgreSQL 16.\n- [ ] Durable rate limits, outbox consumers and lease/fencing tested.
+- [x] Player action idempotency, concurrent replay, rollback and transactional `game_ledger` writer are tested against ephemeral PostgreSQL 16.\n- [x] Promotional-code failed-attempt limit is persisted in PostgreSQL and atomically reserves concurrent attempts; 24h redemption cap and per-code usage are transactional.\n- [ ] Other durable rate limits, outbox consumers and lease/fencing tested.
 - [ ] PostgreSQL integration tests cover rollback, replay, concurrency and multi-player locking.
 - [ ] Frontend contract tests pass unchanged.
 - [ ] Load/soak tests and backup/restore drill pass.
