@@ -170,3 +170,9 @@ test("individual watering consumes its own water unit",async()=>{
  assert.equal(out.scope,"individual");assert.equal(out.quantity,1);assert.equal(p.extra.ag,0);
  assert.equal(p.animals[0].an[0].wa,ctx.now);assert.equal(p.animals[0].an[1].wa,ctx.now+12*HOUR);
 });
+
+test("individual watering enforces the configured maximum water duration",async()=>{
+ const p=player();p.animals[0].n=1;p.animals[0].an=[{id:1,fu:ctx.now,wa:ctx.now+12*HOUR}];
+ const actions=createAnimalActionHandlers();
+ await assert.rejects(()=>actions.regarAnimalIndividual(ctx,p,{animal:0,animalId:1,hours:24,via:"harv"}),/máximo es 24 h/);
+});
