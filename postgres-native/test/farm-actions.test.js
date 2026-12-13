@@ -64,3 +64,10 @@ test("farm actions reject locked crops and insufficient harvest",async()=>{
  p.harv=0;const basic=createFarmActionHandlers();
  await assert.rejects(()=>basic.parcela(context(),p),/Necesitás/);
 });
+
+test("planting ledger records which seed provenance was consumed",async()=>{
+ const p=state();p.seeds[0]=2;p.seedLots[0]={eligible:1,excluded:1};let entries;
+ const actions=createFarmActionHandlers({rng:()=>0.99,recordLedger:async(_ctx,value)=>{entries=value;}});
+ await actions.sembrar(context(),p,{plot:0,crop:0});
+ assert.deepEqual(entries[0].metadata.provenance,{eligible:0,excluded:1});
+});
