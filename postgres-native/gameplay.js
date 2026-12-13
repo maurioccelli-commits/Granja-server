@@ -14,3 +14,5 @@ export { FARMER_MAX_STEPS,FARMER_XP_PER_HARVEST,FARMER_MAX_LEVEL,farmerXpForLeve
 export { HOUR as WEATHER_HOUR,TZ_OFFSET as WEATHER_TZ_OFFSET,WEATHER,EVENT_TYPES,weatherAt,weatherView,syncEventStatuses,eventDescription,eventView,combineModifiers } from "./domains/weather.js";
 
 export { TUTORIAL_REWARD,STREAK_MILESTONES,ACHIEVEMENTS,achievementProgress,achievementsView,achievementBadge,claimAchievement,claimTutorial,claimStreakMilestone } from "./domains/achievements.js";
+
+export { COOP_RULES,normalizeCoopName,canJoinCoop,ownerAfterMemberLeaves,cooperativeScore,cooperativeList,cooperativeView,claimCoopReward,applyCoopHelp,cooperativeVisitView } from "./domains/coops.js";
