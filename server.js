@@ -3191,6 +3191,14 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           return json(res, 415, { error: "El mercado requiere Content-Type application/json" });
         }
         const body = await readBody(req, r.startsWith("mercado/") ? 16 * 1024 : 100 * 1024);
+        // El mercado ya persiste requestId junto a la mutación dentro de BEGIN IMMEDIATE.
+        // Preferimos el ID estable del cliente para que un reintento HTTP recupere el resultado.
+        if (r.startsWith("mercado/") && body && typeof body === "object" && !Array.isArray(body)) {
+          const actionId = String(req.headers["x-action-id"] || "");
+          if (/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(actionId)) {
+            body.requestId = actionId;
+          }
+        }
         if (r.startsWith("exchange/mgr/") && String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase() !== "application/json") {
           return json(res, 415, { error: "El Exchange requiere Content-Type application/json" });
         }

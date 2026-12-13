@@ -1298,12 +1298,51 @@ function dur(hours) {
   return `${num(hours / 24, 1)} días`;
 }
 
+// Conserva el identificador de una mutación mientras su resultado sea incierto.
+const pendingActionIds = new Map();
+function actionRequestKey(path, body) {
+  return path + ":" + JSON.stringify(body ?? null);
+}
+function actionRequestId(path, body) {
+  const key = actionRequestKey(path, body);
+  let id = pendingActionIds.get(key);
+  if (!id) {
+    try { id = sessionStorage.getItem("granja:pending:" + key); } catch {}
+  }
+  if (!id) id = crypto.randomUUID();
+  pendingActionIds.set(key, id);
+  try { sessionStorage.setItem("granja:pending:" + key, id); } catch {}
+  return { key, id };
+}
+function finishActionRequest(key) {
+  pendingActionIds.delete(key);
+  try { sessionStorage.removeItem("granja:pending:" + key); } catch {}
+}
 async function api(path, body) {
+  const isRead = body === undefined && (path === "estado" || path === "community/estado" || path.startsWith("mi-granja"));
   const headers = { "content-type": "application/json", "x-init-data": tgw?.initData || "" };
   // Solo funciona si el servidor está en DEV_MODE=1 (pruebas en PC sin Telegram)
   if (!tgw?.initData) headers["x-dev-user"] = "1";
-  const r = await fetch("/api/" + path, { method: body === undefined && (path === "estado" || path === "community/estado" || path.startsWith("mi-granja")) ? "GET" : "POST", headers, body: body === undefined ? undefined : JSON.stringify(body) });
-  const j = await r.json();
+  const pending = isRead ? null : actionRequestId(path, body);
+  if (pending) headers["x-action-id"] = pending.id;
+  let r;
+  try {
+    r = await fetch("/api/" + path, {
+      method: isRead ? "GET" : "POST",
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch (error) {
+    // La respuesta puede haberse perdido después del COMMIT: conservar el ID.
+    throw error;
+  }
+  let j;
+  try { j = await r.json(); }
+  catch (error) {
+    if (pending && r.status < 500) finishActionRequest(pending.key);
+    throw error;
+  }
+  if (pending && r.status < 500) finishActionRequest(pending.key);
   if (!r.ok) throw new Error(j.error || "Error");
   return j;
 }
@@ -2929,7 +2968,9 @@ function renderMarket() {
   $("mkPurchases").querySelectorAll("[data-review]").forEach(b=>b.onclick=()=>{const x=purchases[Number(b.dataset.review)];const rating=Number($("mkRate_"+b.dataset.review).value);marketAction("mercado/calificar",{listingId:x.listing_id,rating},"Gracias por calificar al vendedor.");});
 }
 async function marketAction(path,body,success) {
-  try { const result=await api(path,{...body,requestId:crypto.randomUUID()});await refrescar();await loadMarket();toast(success+(result.fee? ` Comisión: ${num(result.fee)} unidades.`:"")); }
+  // api() asigna y conserva el mismo x-action-id ante reintentos inciertos.
+  // El servidor lo usa como requestId dentro de la transacción del mercado.
+  try { const result=await api(path,body);await refrescar();await loadMarket();toast(success+(result.fee? ` Comisión: ${num(result.fee)} unidades.`:"")); }
   catch(e){toast(e.message,true);await loadMarket();}
 }
 $("mkItemType").onchange=()=>marketFillSelect("mkItemType","mkItemId");
