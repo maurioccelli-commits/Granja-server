@@ -1609,8 +1609,8 @@ function renderAni() {
       c.querySelector(".vs.w").onclick = () => abrirRiegoAni(i);
       c.querySelector(".wat").onclick = () => abrirRiegoAni(i);
       c.querySelector(".cure").onclick = () => curar({ animal: i });
-      c.querySelector(".f12").onclick = () => call("animal/alimentar", { animal: i, hours: 12 });
-      c.querySelector(".f24").onclick = () => call("animal/alimentar", { animal: i, hours: 24 });
+      c.querySelector(".f12").onclick = () => abrirComidaAni(i);
+      c.querySelector(".f24").onclick = () => abrirRiegoAni(i);
       c.querySelector(".rec").onclick = async () => {
         const r = c.getBoundingClientRect(), g = aniLive(i, Date.now() + offset).units;
         if (g > 0 && await call("animal/recoger", { animal: i })) fx(r, `+${g} ${S.animalDefs[i].icon}`);
@@ -1817,6 +1817,16 @@ $("aniAll").onclick = async () => {
   if (tot <= 0) return toast("Todavía no hay nada para recoger", true);
   if (await call("animal/recoger", {})) fx(r, `+${tot} 📦`);
 };
+async function runBulkAnimalCare(route,payload,buttonId,success){
+  if($(buttonId).classList.contains("off"))return toast("No hay animales que necesiten esa acción o faltan recursos",true);
+  if(await call(route,payload))toast(success);
+}
+$("feedAll12").onclick=()=>runBulkAnimalCare("animal/alimentar-todos",{hours:12},"feedAll12","🍽️ Alimentación aplicada a todos los animales hambrientos");
+$("feedAll24").onclick=()=>runBulkAnimalCare("animal/alimentar-todos",{hours:24},"feedAll24","🍽️ Alimentación aplicada a todos los animales hambrientos");
+$("waterAll12").onclick=()=>runBulkAnimalCare("animal/regar-todos",{hours:12,via:"harv"},"waterAll12","💧 Agua aplicada a todos los animales sedientos");
+$("waterAll24").onclick=()=>runBulkAnimalCare("animal/regar-todos",{hours:24,via:"harv"},"waterAll24","💧 Agua aplicada a todos los animales sedientos");
+$("waterAll12Stock").onclick=()=>runBulkAnimalCare("animal/regar-todos",{hours:12,via:"aguas"},"waterAll12Stock","💧 Agua de stock aplicada a todos los animales sedientos");
+$("waterAll24Stock").onclick=()=>runBulkAnimalCare("animal/regar-todos",{hours:24,via:"aguas"},"waterAll24Stock","💧 Agua de stock aplicada a todos los animales sedientos");
 /* ---- stock de productos y pedidos ---- */
 let stKey = ""; 
 function renderStock() {
