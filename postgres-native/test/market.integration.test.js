@@ -58,6 +58,28 @@ test("PostgreSQL marketplace preserves atomic transfers, 2% fee, seed provenance
   await pool.end();
  }
 });
+test("market state lazily expires overdue offers and refunds their remaining stock before listing", {skip:!process.env.DATABASE_URL}, async()=>{
+ const pool=createPool(),id=(BigInt(Date.now())*100000n+993n).toString(),now=Date.now();let listingId;
+ try{
+  await migrate(pool);
+  const initial=state();initial.extra.ag=5;
+  await createPlayer(pool,{id,name:"Expiry on read",initialState:initial});
+  const market=createMarketApplicationService({pool,active:true});
+  const published=await market.publish({playerId:id,requestId:randomUUID(),payload:{itemType:"water",qty:3,payType:"harv",unitPrice:1},now});
+  listingId=published.result.listingId;
+  const view=await market.marketState(id,now+73*60*60*1000);
+  assert.equal(view.listings.some(x=>x.id===listingId),false);
+  assert.equal((await getPlayer(pool,id)).state.extra.ag,5);
+  const listing=await pool.query("SELECT status,qty_left FROM market_listings WHERE id=$1",[listingId]);
+  assert.equal(listing.rows[0].status,"expired");assert.equal(Number(listing.rows[0].qty_left),3);
+ }finally{
+  if(listingId){await pool.query("DELETE FROM market_ledger WHERE listing_id=$1",[listingId]).catch(()=>{});await pool.query("DELETE FROM market_listings WHERE id=$1",[listingId]).catch(()=>{});}
+  await pool.query("DELETE FROM market_requests WHERE actor_id=$1",[id]).catch(()=>{});
+  await pool.query("DELETE FROM market_rate_limits WHERE player_id=$1",[id]).catch(()=>{});
+  await pool.query("DELETE FROM market_abuse_events WHERE player_id=$1",[id]).catch(()=>{});
+  await pool.query("DELETE FROM players WHERE id=$1",[id]).catch(()=>{});await pool.end();
+ }
+});
 test("PostgreSQL marketplace rejects self-purchase, unavailable stock, invalid resource and expired offers",{skip:!process.env.DATABASE_URL},async()=>{
  const pool=createPool(),id=(BigInt(Date.now())*100000n+991n).toString(),now=Date.now();
  try{
