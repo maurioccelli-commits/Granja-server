@@ -23,7 +23,7 @@ test("feeding applies exact group-level rounding, extends feed and can double pr
 test("animal watering supports stock water and applies one combined weather discount",async()=>{
  const p=player();p.animals[0].n=1;p.animals[0].an=[{}];p.animals[0].wa=ctx.now+12*HOUR;p.extra.ag=1;
  const actions=createAnimalActionHandlers({rng:()=>0.99,modifiers:()=>({wdisc:0.5})});
- const out=await actions.regarAnimal(ctx,p,{animal:0,hours:12,via:"harv"});
+ const out=await actions.regarAnimal(ctx,p,{animal:0,animalId:1,hours:12,via:"harv"});
  assert.equal(p.harv,4992);assert.equal(p.animals[0].wa,ctx.now+24*HOUR);assert.equal(out.via,"harv");
 });
 test("collecting transfers only whole animal products to inventory and tracks mission",async()=>{
@@ -78,4 +78,55 @@ test("healing rejects missing illness and non-levelable animals",async()=>{
  await assert.rejects(()=>actions.curar(ctx,p,{plot:0}),/Esa parcela no está enferma/);
  p.animals[4].n=1;p.animals[4].an=[{}];
  await assert.rejects(()=>actions.nivelAnimal(ctx,p,{animal:4,k:0}),/no tiene niveles/);
+});
+
+test("individual feeding changes only the selected animal",async()=>{
+ const p=player();p.animals[0].n=2;p.animals[0].an=[
+  {id:1,fu:ctx.now,wa:ctx.now+24*HOUR},
+  {id:2,fu:ctx.now+12*HOUR,wa:ctx.now+24*HOUR}
+ ];
+ const actions=createAnimalActionHandlers();
+ const out=await actions.alimentarAnimal(ctx,p,{animal:0,animalId:1,hours:12});
+ assert.equal(out.quantity,1);assert.equal(out.cost,30);
+ assert.equal(p.animals[0].an[0].fu,ctx.now+12*HOUR);
+ assert.equal(p.animals[0].an[1].fu,ctx.now+12*HOUR);
+ assert.equal(p.harv,4970);
+});
+test("bulk feeding selects only hungry animals across all species",async()=>{
+ const p=player();p.animals[0].n=2;p.animals[0].an=[
+  {id:1,fu:ctx.now,wa:ctx.now+24*HOUR},
+  {id:2,fu:ctx.now+12*HOUR,wa:ctx.now+24*HOUR}
+ ];
+ p.animals[1].n=1;p.animals[1].an=[{id:1,fu:ctx.now,wa:ctx.now+24*HOUR}];
+ const actions=createAnimalActionHandlers();
+ const out=await actions.alimentarTodos(ctx,p,{hours:12});
+ assert.equal(out.quantity,2);assert.deepEqual(out.animals.map(x=>x.animal),[0,1]);
+ assert.equal(p.animals[0].an[1].fu,ctx.now+12*HOUR);
+ assert.equal(p.animals[1].an[0].fu,ctx.now+12*HOUR);
+ assert.equal(p.animals[0].an[0].fu,ctx.now+12*HOUR);
+});
+test("individual watering charges only the selected animal's share of the legacy group tariff",async()=>{
+ const p=player();p.animals[0].n=2;p.animals[0].an=[
+  {id:1,fu:ctx.now+24*HOUR,wa:ctx.now+24*HOUR},
+  {id:2,fu:ctx.now+24*HOUR,wa:ctx.now}
+ ];
+ const actions=createAnimalActionHandlers({waterPrice:()=>15,rng:()=>0.99});
+ const out=await actions.regarAnimal(ctx,p,{animal:0,animalId:2,hours:12,via:"harv"});
+ assert.equal(out.quantity,1);assert.equal(p.harv,4993);
+ assert.equal(p.animals[0].an[0].wa,ctx.now+24*HOUR);
+ assert.equal(p.animals[0].an[1].wa,ctx.now+12*HOUR);
+});
+test("bulk watering selects only thirsty animals and uses one legacy tariff per species group",async()=>{
+ const p=player();p.animals[0].n=2;p.animals[0].an=[
+  {id:1,fu:ctx.now+24*HOUR,wa:ctx.now+24*HOUR},
+  {id:2,fu:ctx.now+24*HOUR,wa:ctx.now}
+ ];
+ p.animals[1].n=1;p.animals[1].an=[{id:1,fu:ctx.now+24*HOUR,wa:ctx.now}];
+ p.extra.ag=2;
+ const actions=createAnimalActionHandlers({waterPrice:()=>15,rng:()=>0.99});
+ const out=await actions.regarTodos(ctx,p,{hours:12,via:"aguas"});
+ assert.equal(out.quantity,2);assert.equal(p.extra.ag,0);
+ assert.equal(p.animals[0].an[0].wa,ctx.now+24*HOUR);
+ assert.equal(p.animals[0].an[1].wa,ctx.now+12*HOUR);
+ assert.equal(p.animals[1].an[0].wa,ctx.now+12*HOUR);
 });
