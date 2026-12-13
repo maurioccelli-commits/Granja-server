@@ -10,6 +10,7 @@ const schema = `granja_action_${randomUUID().replaceAll("-", "")}`;
 const pool = new pg.Pool({ connectionString, max: 8, options: `-c search_path=${schema}` });
 const order = [];
 const adapters = {
+  async initializePlayer(player) { order.push("initializePlayer"); player.initialized = true; },
   async ensurePlayer(client, id, name) {
     await client.query(
       "INSERT INTO players(id,name,banned,coins,offline_ticks,extra) VALUES($1,$2,false,0,0,'{}') ON CONFLICT(id) DO NOTHING",
@@ -35,6 +36,7 @@ const adapters = {
 const act = (playerId, amount = 1, now = 1000, overrides = {}) =>
   runPgPlayerAction(pool, { playerId, name: "Farmer", now }, async (player) => {
     order.push("action");
+    assert.equal(player.initialized, true);
     assert.equal(player.level_normalized, true);
     player.coins += amount;
     return { credited: amount };
@@ -49,7 +51,7 @@ try {
 
   const first = await act(1);
   assert.equal(first.weeklyReady, true);
-  assert.deepEqual(order.slice(0, 4), ["normalizeLevel", "preparePlayer", "action", "finalizePlayer"]);
+  assert.deepEqual(order.slice(0, 5), ["initializePlayer", "normalizeLevel", "preparePlayer", "action", "finalizePlayer"]);
   order.length = 0;
 
   const concurrent = await Promise.all(Array.from({ length: 20 }, () => act(1)));
