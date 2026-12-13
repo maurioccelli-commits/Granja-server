@@ -85,9 +85,12 @@ export function accrueAnimalProduction(group,definition,now,{
  sickThreshold=()=>null,
  neglectH=ANIMAL_RULES.neglectH,sickDieH=ANIMAL_RULES.sickDieH,maxFeedHours=MAX_FEED_H,startWaterH=ANIMAL_RULES.startWaterH
 }={}){
+ const missingLegacyWater=group.wa===undefined;
+ const missingRecordWater=(group.an||[]).map(record=>record.wa===undefined);
  normalizeAnimal(group,now);
  if(group.n>0){
-  if(group.wa===undefined)group.an.forEach(record=>{record.wa=now+startWaterH*3_600_000;});
+  if(missingLegacyWater)group.an.forEach((record,index)=>{if(missingRecordWater[index])record.wa=now+startWaterH*3_600_000;});
+  syncGroupCareTimers(group);
   const groupStart=group.pt||now;
   let total=0;
   group.an.forEach(record=>{
