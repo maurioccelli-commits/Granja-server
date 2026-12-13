@@ -116,11 +116,12 @@ export function performFarmerWork(player,farmer,now,deps){
  player.animals.forEach((animal,index)=>{
   if(!(animal.n>0)||!farmer.on.re)return;
   normalizeAnimal(animal,now);
-  for(const record of animal.an||[]){
-   if((Number(record.wa)||0)<=now&&(player.extra.ag||0)>=1){
-    const units=player.extra.ag>=2?2:1;
-    player.extra.ag-=units;record.wa=now+12*units*3_600_000;doubleAnimal({n:1,an:[record]},record.wa);farmer.cnt.re++;didWork=true;
-   }
+  const thirsty=(animal.an||[]).filter(record=>(Number(record.wa)||0)<=now);
+  const unitsPerAnimal=thirsty.length>0&&(player.extra.ag||0)>=2*thirsty.length?2:1;
+  for(const record of thirsty){
+   if((player.extra.ag||0)<1)break;
+   const units=unitsPerAnimal===2&&player.extra.ag>=2?2:1;
+   player.extra.ag-=units;record.wa=now+12*units*3_600_000;doubleAnimal({n:1,an:[record]},record.wa);farmer.cnt.re++;didWork=true;
   }
   syncGroupCareTimers(animal);
  });
