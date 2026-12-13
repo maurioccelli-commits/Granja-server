@@ -39,3 +39,9 @@ test("accepts only structurally valid Telegram Stars payment confirmations", () 
     { total_amount: 0 }, { total_amount: 1.5 }, { total_amount: Number.MAX_SAFE_INTEGER + 1 },
   ]) assert.equal(isTelegramStarsPayment({ ...valid, ...patch }), false);
 });
+
+test("parsed invoice descriptors are immutable", () => {
+  const parsed = parseTelegramStarsPayload("sem:2:5");
+  assert.equal(Object.isFrozen(parsed), true);
+  assert.equal(Object.isFrozen(parsed.params), true);
+});
