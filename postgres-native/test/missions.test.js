@@ -24,5 +24,5 @@ test("mission progress updates lifetime, daily and periodic counters",()=>{
 test("period view exposes all configured tiers and monthly streak rewards",()=>{
  const p=player();const view=buildPeriodView(p,localMidnight);
  assert.equal(view.w.list.find(x=>x.k==="cosechar").tiers.length,3);
- assert.equal(calTier(24),4);assert.deepEqual(calPremio(14),{c:0,q:1,harv:100});
+ assert.equal(calTier(24),4);assert.deepEqual(calPremio(14),{c:0,q:2,harv:200});
 });
