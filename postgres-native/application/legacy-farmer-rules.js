@@ -48,8 +48,8 @@ export function createLegacyFarmerWorkDependencies({
    const draw=safeRandom(rng);
    return Math.max(HOUR,Math.round(-Math.log(1-draw)*72*HOUR));
   },
-  doubleAnimal(group,until){
-   const doubleChance=Math.max(FARM_RULES.doubleChance,finite(mods(until).dbl));
+  doubleAnimal(group,until,at){
+   const doubleChance=Math.max(FARM_RULES.doubleChance,finite(mods(at).dbl));
    for(const record of group.an||[]){
     if(!record.en&&safeRandom(rng)<doubleChance)record.dx=Math.max(record.dx||0,until);
    }
