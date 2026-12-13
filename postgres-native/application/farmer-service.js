@@ -25,7 +25,18 @@ function requireCompleteWorkDependencies(dependencies) {
   if (missing.length) {
     throw new TypeError(`farmer callbacks legacy incompletos: ${missing.join(", ")}`);
   }
-  return dependencies;
+  const synchronous = { ...dependencies };
+  for (const name of REQUIRED_WORK_CALLBACKS) {
+    if (name === "weekAdd") continue;
+    synchronous[name] = (...args) => {
+      const result = dependencies[name](...args);
+      if (result && typeof result.then === "function") {
+        throw new TypeError(`farmer callback ${name} debe ser síncrono durante el replay`);
+      }
+      return result;
+    };
+  }
+  return synchronous;
 }
 
 /**
@@ -50,9 +61,19 @@ export function createFarmerOfflineProcessor({
   return async function processFarmerOffline(context, player) {
     let clock = Number.isFinite(player.extra?.fm?.lt) ? player.extra.fm.lt : context.now;
     let weeklyScore = 0;
-    const accrue = current => accrueAt(context, player, current);
+    const accrue = current => {
+      const result = accrueAt(context, player, current);
+      if (result && typeof result.then === "function")
+        throw new TypeError("farmer accrueAt debe ser síncrono durante el replay");
+      return result;
+    };
     // Legacy calls roll(p) before setting reloj=f.lt; it must see context.now.
-    const roll = () => rollAt(context, player, context.now);
+    const roll = () => {
+      const result = rollAt(context, player, context.now);
+      if (result && typeof result.then === "function")
+        throw new TypeError("farmer rollAt debe ser síncrono antes del replay");
+      return result;
+    };
     const work = (state, farmer, at) => {
       const addWeeklyScore = (_state, points) => {
         if (Number.isFinite(points) && points > 0) weeklyScore += points;
