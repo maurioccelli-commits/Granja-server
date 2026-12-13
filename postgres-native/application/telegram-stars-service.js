@@ -23,8 +23,6 @@ export function createTelegramStarsPaymentService({ pool, validateInvoice, apply
   async function validatePreCheckout({ playerId, invoicePayload, totalAmount, currency = "XTR" }) {
     const invoice = validateEnvelope({ playerId, invoicePayload, totalAmount, currency });
     return withTransaction(pool, async client => {
-      // Serialize charge IDs globally before locking the player; cross-player replays cannot race.
-      await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [payment.telegram_payment_charge_id]);
       const locked = await client.query("SELECT id,banned,state FROM players WHERE id=$1 FOR UPDATE", [String(playerId)]);
       const player = locked.rows[0];
       if (!player) return { ok: false, error: "Jugador no encontrado" };
@@ -40,6 +38,8 @@ export function createTelegramStarsPaymentService({ pool, validateInvoice, apply
     const invoice = validateEnvelope({ playerId, invoicePayload: payment.invoice_payload, totalAmount: payment.total_amount, currency: payment.currency }, { allowUnknown: true });
     const timestamp = now();
     return withTransaction(pool, async client => {
+      // Serialize charge IDs globally before locking the player; cross-player replays cannot race.
+      await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [payment.telegram_payment_charge_id]);
       const locked = await client.query("SELECT id,banned,state FROM players WHERE id=$1 FOR UPDATE", [String(playerId)]);
       const player = locked.rows[0];
       if (!player) throw paymentError("Jugador no encontrado", 404);
