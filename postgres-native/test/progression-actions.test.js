@@ -27,7 +27,7 @@ test("daily mission and bonus rewards update eligible seed provenance, XP and le
  state.extra.q[0].cl=true;
  const bonus=await actions["mision/bonus"](context(now),state);
  assert.equal(state.seeds[1],2);assert.equal(state.harv,0);assert.equal(state.extra.gxp,20);
- assert.equal(bonus.premio,"1 🌾 · 2 × semilla");
+ assert.equal(bonus.premio,"2 × semilla");
 });
 
 test("monthly calendar and periodic claims preserve one-time claims and grant correct rewards",async()=>{
