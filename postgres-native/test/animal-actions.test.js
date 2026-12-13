@@ -83,13 +83,13 @@ test("healing rejects missing illness and non-levelable animals",async()=>{
 test("individual feeding changes only the selected animal",async()=>{
  const p=player();p.animals[0].n=2;p.animals[0].an=[
   {id:1,fu:ctx.now,wa:ctx.now+24*HOUR},
-  {id:2,fu:ctx.now+12*HOUR,wa:ctx.now+24*HOUR}
+  {id:2,fu:ctx.now+18*HOUR,wa:ctx.now+24*HOUR}
  ];
  const actions=createAnimalActionHandlers();
  const out=await actions.alimentarAnimal(ctx,p,{animal:0,animalId:1,hours:12});
  assert.equal(out.quantity,1);assert.equal(out.cost,30);
  assert.equal(p.animals[0].an[0].fu,ctx.now+12*HOUR);
- assert.equal(p.animals[0].an[1].fu,ctx.now+12*HOUR);
+ assert.equal(p.animals[0].an[1].fu,ctx.now+18*HOUR);
  assert.equal(p.harv,4970);
 });
 test("bulk feeding selects only hungry animals across all species",async()=>{
