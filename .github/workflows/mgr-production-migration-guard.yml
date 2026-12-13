@@ -1,0 +1,28 @@
+name: MGR production migration guard
+
+on:
+  push:
+    branches:
+      - "fix/mgr-migration-expected-player-count"
+    paths:
+      - "mgr-live-migration.js"
+      - "server.js"
+      - "test-mgr-migration-dryrun.mjs"
+      - ".github/workflows/mgr-production-migration-guard.yml"
+  pull_request:
+    paths:
+      - "mgr-live-migration.js"
+      - "server.js"
+      - "test-mgr-migration-dryrun.mjs"
+      - ".github/workflows/mgr-production-migration-guard.yml"
+
+jobs:
+  mgr-migration-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run MGR migration dry-run and audited player-count assertion
+        run: node --no-warnings test-mgr-migration-dryrun.mjs

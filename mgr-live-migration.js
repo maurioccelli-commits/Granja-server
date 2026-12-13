@@ -14,8 +14,10 @@ function assertExpectedPlayersAndZeroBalances(db, expectedPlayers) {
   return { total, balancesMgrNoCero: nonzero };
 }
 
+export const PRODUCTION_MGR_EXPECTED_PLAYERS = 13; // 12 jugadores reales + 1 cuenta técnica AdsGram.
+
 export async function executeProductionMgrNanoMigration(db, dbPath, backupStorePath, env = process.env, options = {}) {
-  const expectedPlayers = Number.isSafeInteger(options.expectedPlayers) ? options.expectedPlayers : 12;
+  const expectedPlayers = Number.isSafeInteger(options.expectedPlayers) ? options.expectedPlayers : PRODUCTION_MGR_EXPECTED_PLAYERS;
   if (Number(db.prepare("PRAGMA user_version").get().user_version) !== 0) {
     throw new Error("La base activa no está en esquema v0; se rechaza repetir la migración.");
   }

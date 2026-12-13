@@ -18,7 +18,7 @@ import { normalizeSeedProvenance, addSeedProvenance, takeSeedProvenance, takeEli
 import { parseMgrUnits, formatMgrUnits } from "./mgr-amounts.js";
 import { getMGRExchangePool, simulateMGRExchangeQuote, buildMGRExchangeTransaction } from "./mgr-exchange.js";
 import { issueMGRExchangeTrialChallenge, verifyMGRExchangeTrialWallet, hasMGRExchangeTrialAuthorization, getMGRExchangeTrialState, consumeMGRExchangeTrialAllowance, validateMGRExchangeTrialTransaction } from "./mgr-exchange-trial.js";
-import { executeProductionMgrNanoMigration } from "./mgr-live-migration.js";
+import { executeProductionMgrNanoMigration, PRODUCTION_MGR_EXPECTED_PLAYERS } from "./mgr-live-migration.js";
 import { requireMgrNanoSchema, getPlayerMgrNano, adjustPlayerMgrNano, getAllocatedMgrNano, adjustAllocatedMgrNano, addDailyConvertedMgrNano, appendMgrLedgerNano, insertMgrWithdrawalNano, getWithdrawalMgrNano, calculateMgrConversionNano } from "./mgr-accounting.js";
 import { createRailwayUsage } from "./railway-usage.js";
 
@@ -3652,7 +3652,8 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           if (!r2Configuration().configured) return json(res, 503, { error: "La migración exige Cloudflare R2 configurado." });
           backupOperationRunning = true;
           try {
-            const result = await executeProductionMgrNanoMigration(db, CFG.dbPath, backupStorePath, process.env, { expectedPlayers: 12 });
+            // Incluye la cuenta técnica AdsGram; no excluirla del recuento ni borrarla.
+            const result = await executeProductionMgrNanoMigration(db, CFG.dbPath, backupStorePath, process.env, { expectedPlayers: PRODUCTION_MGR_EXPECTED_PLAYERS });
             return json(res, 200, { ok: true, migration: result });
           } catch (error) {
             console.error("Migración MGR v0->v1 detenida:", error.message);
