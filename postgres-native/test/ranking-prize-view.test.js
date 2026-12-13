@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {buildRankingPrizeViews} from "./ranking-prize-view.js";
+import {buildRankingPrizeViews} from "../application/ranking-prize-view.js";
 import {weekOf,monthOf} from "../domains/missions.js";
 
 function mockClient(weekly=[],monthly=[]){
