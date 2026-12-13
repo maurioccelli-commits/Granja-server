@@ -7,7 +7,7 @@ The PostgreSQL backend is a parallel implementation. The production SQLite serve
 | Domain | Legacy source | Current PostgreSQL-native status |
 |---|---|---|
 | Farm/inventory | players row: plots, seeds, stakes, earned, animals, extra JSON | Player aggregate JSONB, row locking and application service boundary exist; gameplay handlers still pending |
-| Crops/water/harvest/provenance | sembrar, cosechar, addSeeds, takeEligibleSeeds | Extracted to `crops.js`, `seeds.js`, `farm.js`; planting now preserves legacy growth multiplier, plot metadata and RNG draw order. Full farm action service and remaining parity checks are pending |
+| Crops/water/harvest/provenance | sembrar, cosechar, addSeeds, takeEligibleSeeds | Extracted to `crops.js`, `seeds.js`, `farm.js`; planting now preserves legacy growth multiplier, plot metadata and RNG draw order; watering preserves the lifetime counter and double-crop draw; harvest applies event multiplier and integer rounding. Full farm action service and remaining parity checks are pending |
 | Animals/feed/disease | ANIMALS, accrue, feeding, cure/death | Extracted to `animals.js`; exact source RNG/order parity and service wiring remain |
 | Weekly animal orders | pedidosSemana, pedidosView, delivery | Extracted to `orders.js`; full legacy edge-case parity and service wiring remain |
 | Staking | accrue, cooldown | Extracted to `staking.js`; service wiring and full ledger parity remain |
