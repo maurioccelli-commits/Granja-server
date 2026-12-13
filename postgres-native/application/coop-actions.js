@@ -77,7 +77,7 @@ export function createCoopActionHandlers({recordLedger=async()=>{},rules=COOP_RU
    if(ownerRow.banned)fail("No se puede ayudar en esta granja");
    const ownerState=structuredClone(ownerRow.state);
    const members=await ctx.client.query(
-    "SELECT m.player_id,m.coop_id,c.name FROM coop_members m JOIN coops c ON c.id=m.coop_id WHERE m.player_id=ANY($1::bigint[])",
+    "SELECT m.player_id,m.coop_id,c.name FROM coop_members m JOIN coops c ON c.id=m.coop_id WHERE m.player_id=ANY($1::bigint[]) FOR SHARE OF c",
     [[String(ctx.playerId),ownerId]],
    );
    const helperCoop=members.rows.find(row=>String(row.player_id)===String(ctx.playerId));
