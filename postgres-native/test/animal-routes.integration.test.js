@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import {randomInt} from "node:crypto";
 import {Readable} from "node:stream";
 import {createPool} from "../db.js";
 import {migrate} from "../migrate.js";
@@ -32,7 +33,7 @@ function signedInitData(playerId,now){
 }
 function response(){return {status:0,body:"",writeHead(status){this.status=status;},end(body=""){this.body=body;}};}
 test("authenticated individual animal action persists atomically in PostgreSQL and replays idempotently",{skip:!process.env.DATABASE_URL},async()=>{
- const pool=createPool(),now=Date.now(),playerId=(BigInt(now)*100_000n+4567n).toString(),requestId=crypto.randomUUID();
+ const pool=createPool(),now=Date.now(),playerId=(BigInt(now)*1_000_000n+BigInt(randomInt(1,1_000_000))).toString(),requestId=crypto.randomUUID();
  const animals=ANIMALS.map(()=>({n:0,fu:0,pt:now,st:0,wa:0,an:[]}));
  animals[0]={n:2,fu:now,pt:now,st:0,wa:now+24*HOUR,an:[
   {id:1,g:now,fu:now,wa:now+24*HOUR},
@@ -70,6 +71,7 @@ test("authenticated individual animal action persists atomically in PostgreSQL a
  }finally{
   await pool.query("DELETE FROM game_ledger WHERE player_id=$1",[playerId]).catch(()=>{});
   await pool.query("DELETE FROM player_action_requests WHERE player_id=$1",[playerId]).catch(()=>{});
+  await pool.query("DELETE FROM market_requests WHERE actor_id=$1",[playerId]).catch(()=>{});
   await pool.query("DELETE FROM players WHERE id=$1",[playerId]).catch(()=>{});
   await pool.end();
  }
