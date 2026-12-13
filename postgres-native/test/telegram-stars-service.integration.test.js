@@ -1,0 +1,53 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createPool } from "../db.js";
+import { migrate } from "../migrate.js";
+import { createPlayer, getPlayer } from "../players.js";
+import { createTelegramStarsPaymentService } from "../application/telegram-stars-service.js";
+
+test("Telegram Stars confirmation is atomic, player-bound and idempotent", { skip: !process.env.DATABASE_URL }, async () => {
+  const pool = createPool(), ids = [];
+  try {
+    await migrate(pool);
+    const id = (BigInt(Date.now()) * 100_000n + 91n).toString();
+    ids.push(id);
+    await createPlayer(pool, { id, name: "Stars test", initialState: { harvest: 0 } });
+    let grants = 0;
+    const service = createTelegramStarsPaymentService({
+      pool,
+      validateInvoice: async ({ invoice, totalAmount }) =>
+        invoice.type === "welcome" && totalAmount === 50 ? { ok: true } : { ok: false, error: "Precio o producto inválido" },
+      applyPurchase: async ({ state }) => {
+        grants++;
+        state.harvest += 25;
+        return { state, result: { harvestAdded: 25 } };
+      },
+    });
+    const payment = { currency: "XTR", total_amount: 50, invoice_payload: "wel", telegram_payment_charge_id: "stars-test-" + id };
+    assert.deepEqual(await service.validatePreCheckout({ playerId: id, invoicePayload: "wel", totalAmount: 50 }), { ok: true });
+    assert.equal((await service.validatePreCheckout({ playerId: id, invoicePayload: "wel", totalAmount: 49 })).ok, false);
+    const first = await service.confirmPayment({ playerId: id, payment });
+    const replay = await service.confirmPayment({ playerId: id, payment });
+    assert.equal(first.duplicate, false);
+    assert.equal(replay.duplicate, true);
+    assert.equal(grants, 1);
+    assert.equal((await getPlayer(pool, id)).state.harvest, 25);
+    const rows = await pool.query("SELECT status,amount,currency FROM payment_events WHERE provider='telegram_stars' AND external_id=$1", [payment.telegram_payment_charge_id]);
+    assert.equal(rows.rowCount, 1);
+    assert.equal(rows.rows[0].status, "completed");
+    assert.equal(Number(rows.rows[0].amount), 50);
+    assert.equal((await pool.query("SELECT COUNT(*)::int n FROM farm_activity WHERE player_id=$1 AND event_type='compra'", [id])).rows[0].n, 1);
+    await assert.rejects(service.confirmPayment({ playerId: id, payment: { ...payment, total_amount: 51 } }), e => e.status === 409);
+    await assert.rejects(service.confirmPayment({ playerId: id, payment: { ...payment, invoice_payload: "semillas10" } }), e => e.status === 409);
+    await assert.rejects(service.confirmPayment({ playerId: id, payment: { ...payment, telegram_payment_charge_id: "bad-" + id, invoice_payload: "nope" } }), /desconocida/);
+    assert.equal(grants, 1);
+    assert.equal((await pool.query("SELECT COUNT(*)::int n FROM payment_events WHERE provider='telegram_stars' AND external_id=$1", ["bad-" + id])).rows[0].n, 0);
+  } finally {
+    for (const id of ids) {
+      await pool.query("DELETE FROM payment_events WHERE provider='telegram_stars' AND player_id=$1", [id]).catch(() => {});
+      await pool.query("DELETE FROM farm_activity WHERE player_id=$1", [id]).catch(() => {});
+      await pool.query("DELETE FROM players WHERE id=$1", [id]).catch(() => {});
+    }
+    await pool.end();
+  }
+});
