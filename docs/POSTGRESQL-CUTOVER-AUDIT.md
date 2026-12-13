@@ -236,3 +236,34 @@ one coherent candidate commit and a production-like isolated rehearsal.
 
 ### Reporting rule
 Report one consolidated status against Gates A–E. Component PR success is not migration readiness. Maintain one unresolved-risk register and update it in batches. A newly found issue reopens its parent gate and triggers the relevant regression suite before status changes.
+
+## API dispatcher side effects — additional transaction-boundary finding
+
+A direct trace of the authenticated `/api/*` dispatcher in `server.js` found two writes
+that happen before route-specific validation/dispatch:
+
+- `game.estado(id, name)` runs for every authenticated API request.
+- `players.last_seen` is updated immediately afterward.
+
+Consequences for the PostgreSQL port:
+- A rejected or read-only API request still performs a player-state refresh/write.
+- These writes are outside the route's eventual domain transaction and must not be
+  accidentally treated as part of the action idempotency claim.
+- The current dispatcher may run offline accrual/state normalization before a later
+  action route; the PG port must explicitly preserve or intentionally redesign that
+  ordering, with differential tests for GET, invalid POST, and valid POST paths.
+- `last_seen` is activity telemetry, not an economy mutation. It should be separated
+  from authoritative player snapshot writes or updated with a deliberately safe,
+  low-contention operation.
+
+The same dispatcher wraps successful POST responses by replacing `res.end` and then
+inserting `farm_activity`. That insert occurs at response completion, outside the
+game action transaction, and failures are logged rather than failing the already-sent
+response. It is therefore best-effort telemetry, not an atomic audit record. Any event
+that is required for economy, compliance, or reward reconciliation must instead be
+written in the domain transaction/outbox; ordinary activity history may remain
+best-effort if that is an explicit product decision.
+
+This finding is added to Gate A (complete write-path coverage), Gate B (atomicity and
+retry semantics), and Gate D (contention/telemetry separation). It is not a code fix
+and does not change production behavior.
