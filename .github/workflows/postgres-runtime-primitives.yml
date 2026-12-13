@@ -24,6 +24,8 @@ on:
       - "test-postgres-job-leases.mjs"
       - "lib/postgres-market-rate-limit.js"
       - "test-postgres-market-rate-limit.mjs"
+      - "lib/postgres-scoped-rate-limit.js"
+      - "test-postgres-scoped-rate-limit.mjs"
       - ".github/workflows/postgres-runtime-primitives.yml"
   push:
     branches:
@@ -37,6 +39,7 @@ on:
       - "work/postgresql-player-action-v1"
       - "work/postgresql-job-leases-v1"
       - "work/postgresql-market-rate-limits-v1"
+      - "work/postgresql-scoped-rate-limits-v1"
     paths:
       - "lib/postgres-transaction.js"
       - "test-postgres-transaction-primitives.mjs"
@@ -105,3 +108,5 @@ jobs:
         run: node --no-warnings test-postgres-job-leases.mjs
       - name: Run PostgreSQL market rate limit concurrency and atomicity tests
         run: node --no-warnings test-postgres-market-rate-limit.mjs
+      - name: Run PostgreSQL scoped per-player rate limit tests
+        run: node --no-warnings test-postgres-scoped-rate-limit.mjs
