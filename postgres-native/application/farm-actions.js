@@ -36,7 +36,7 @@ export function createFarmActionHandlers({
       if(state.plots[plot])fail("La parcela está ocupada");
       const mods=currentMods(ctx,state);
       plantCrop(state,plot,cropId,ctx.now,{rng,doubleChance:Math.max(FARM_RULES.doubleChance,finite(mods.dbl)),growthMultiplier:finite(mods.grow)||1});
-      track(ctx,state,"sembrar");
+      await track(ctx,state,"sembrar");
       return {ok:true,plot,crop:crop.name};
     },
     cosechar:async(ctx,state,{plot}={})=>{
@@ -45,9 +45,9 @@ export function createFarmActionHandlers({
       if(p.rem>0&&!p.dead&&!p.en&&Math.max(0,finite(state.extra?.wa?.[plot])-ctx.now)<=0)fail("Le falta agua para seguir creciendo");
       const mods=currentMods(ctx,state);
       const result=harvestCrop(state,plot,{rewardMultiplier:finite(mods.rew)||1});
-      track(ctx,state,"cosechar");
-      awardXp(ctx,state,10);
-      addWeeklyScore(ctx,state,result.gain);
+      await track(ctx,state,"cosechar");
+      await awardXp(ctx,state,10);
+      await addWeeklyScore(ctx,state,result.gain);
       return result;
     },
     tirar:async(_ctx,state,{plot,todas=false}={})=>{
