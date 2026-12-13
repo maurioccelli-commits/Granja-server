@@ -55,8 +55,8 @@ test("offline farmer processor refuses silent no-op defaults for economy and dou
  const player=makePlayer();player.extra.fm.on={pl:1,co:0,re:0,al:0,cu:0};player.extra.fm.sd[0]=1;
  const process=createFarmerOfflineProcessor(processOptions({
   nextTask:()=>1,
-  workDependencies:(_ctx,_state,_farmer,_at,hooks)=>completeWorkDependencies(hooks,{
-   takeFarmerSeed:()=>true,plantCrop:()=>null,payCrop:()=>0,
+  workDependencies:(_ctx,_state,_farmer,_at,hooks)=>({
+   takeFarmerSeed:()=>true,plantCrop:()=>null,payCrop:()=>0,weekAdd:hooks.weekAdd,
   }),
  }));
  await assert.rejects(()=>process({now:2},player),/sickThreshold, doubleAnimal, doublePlot, trackAction/);
