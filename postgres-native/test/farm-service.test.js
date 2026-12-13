@@ -86,6 +86,7 @@ test("farm service exposes individual animal care actions and a card-ready read 
  assert.ok(service.routes.includes("alimentarAnimal"));
  assert.ok(service.routes.includes("alimentarTodos"));
  assert.ok(service.routes.includes("regarAnimal"));
+ assert.ok(service.routes.includes("regarAnimalIndividual"));
  assert.ok(service.routes.includes("regarTodos"));
  const [group]=service.animalCareView(state,NOW);
  assert.equal(group.hungry,1);assert.equal(group.thirsty,1);
