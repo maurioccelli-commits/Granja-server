@@ -11,6 +11,17 @@ import {ANIMALS} from "../domains/animals.js";
 import {HOUR} from "../domains/crops.js";
 
 const token="postgres-animal-route-test";
+function publicView(state){
+ return {
+  harv:state.harv,now:Date.now(),rules:{},crops:[],level:{},plots:state.plots,water:[],
+  seeds:state.seeds,seedsF:[],stakes:state.stakes,earned:state.earned,stakeT:state.stake_t||0,
+  collects:state.collects||[],stakeCd:0,animals:(state.animals||[]).map(group=>({count:group.n})),stock:[],
+  remedios:state.extra?.rm||0,referidos:{},animalDefs:[],niveles:[],lvPct:0,maxFeedH:24,lastAd:null,
+  ads:{},accel:{},avisos:true,aguas:state.extra?.ag||0,tutorial:{},achievements:[],milestones:[],
+  weather:{},decor:{},welcome:{},coop:null,prizeM:null,badge:null,themes:{},farmer:{},daily:{},
+  mods:{},events:[],pedidos:{},periodicas:{},racha:{},prize:null,weekEnds:0,
+ };
+}
 function signedInitData(playerId,now){
  const params=new URLSearchParams({auth_date:String(Math.floor(now/1000)),user:JSON.stringify({id:playerId,first_name:"Animal test"})});
  const check=[...params.entries()].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([k,v])=>`${k}=${v}`).join("\n");
@@ -32,7 +43,7 @@ test("authenticated individual animal action persists atomically in PostgreSQL a
   await createPlayer(pool,{id:playerId,telegramUserId:playerId,name:"Animal route integration",now,initialState});
   // Empty lifecycle hooks isolate the route/action transaction in this integration test;
   // production mounting still waits for the complete legacy lifecycle.
-  const service=createFarmApplicationService({pool,beforeAction:[],afterAction:[],renderState:state=>state});
+  const service=createFarmApplicationService({pool,beforeAction:[],afterAction:[],renderState:state=>publicView(state)});
   const handler=createAnimalHttpHandler({pool,service,botToken:token,now:()=>now});
   const payload={animal:0,animalId:1,hours:12};
   async function invoke(){
