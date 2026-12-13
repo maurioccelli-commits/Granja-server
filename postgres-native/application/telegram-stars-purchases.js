@@ -42,16 +42,16 @@ function applyWateringAnimal(state,animalIndex,hours,now,{rng,doubleChance}) {
 }
 
 export function createTelegramStarsPurchaseHandlers({
-  catalog, preparePlayer, rng=Math.random, doubleChance=0.05,
+  catalog, preparePlayer, finalizePlayer=async()=>{}, rng=Math.random, doubleChance=0.05,
 }={}) {
   if (!catalog || typeof catalog.validateAmount!=="function") throw new TypeError("Falta el catálogo Stars");
-  if (typeof preparePlayer!=="function") throw new TypeError("Telegram Stars exige un hook de preparación del ciclo del jugador");
+  if (typeof preparePlayer!=="function" || typeof finalizePlayer!=="function") throw new TypeError("Telegram Stars exige hooks de ciclo del jugador");
   if (typeof rng!=="function" || !Number.isFinite(doubleChance) || doubleChance<0 || doubleChance>1) throw new TypeError("Configuración aleatoria inválida");
 
   async function validateInvoice({player,invoice,totalAmount,now}) {
     const draft=structuredClone(player.state);
     if (!stateReady(draft)) return fail("El estado de la granja todavía no está inicializado");
-    await preparePlayer({player,state:draft,now,mode:"validate"});
+    await preparePlayer({client,player,state:draft,now,mode:"validate",invoice});
     stepFarmPlots(draft,now);
     const p=invoice.params||{};
     let eligiblePlots;
@@ -198,6 +198,7 @@ export function createTelegramStarsPurchaseHandlers({
       default:
         return fail("Compra no reconocida");
     }
+    await finalizePlayer({client,player,state,invoice,payment,now,result});
     return {ok:true,state,result,ledger};
   }
   return Object.freeze({validateInvoice,applyPurchase});
