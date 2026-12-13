@@ -14,6 +14,7 @@ Each module owns one cohesive game domain. Domain rules are deterministic where 
 | `missions.js` | Daily, streak and periodic missions | Argentina calendar, roll, progress, period view |
 | `orders.js` | Weekly animal orders | generate, rotate, view, deliver and reward |
 | `farmer.js` | Premium farmer and offline simulation | level/XP, task scheduling, action execution, warnings and offline catch-up |
+| `weather.js` | Weather and live event modifiers | deterministic forecast, event lifecycle, historical effects and modifier stacking |
 
 ## Architecture rules
 
@@ -27,4 +28,4 @@ Each module owns one cohesive game domain. Domain rules are deterministic where 
 
 ## Planned modules
 
-`weather.js`, `marketplace.js`, `coops.js`, `referrals.js`, `payments.js`, `ads.js`, `mgr.js`, `admin.js`, plus API route and worker modules.
+`marketplace.js`, `coops.js`, `referrals.js`, `payments.js`, `ads.js`, `mgr.js`, `admin.js`, plus API route and worker modules.
