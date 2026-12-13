@@ -30,7 +30,8 @@ import { createReferralActionHandlers,buildReferralSummary } from "./referral-ac
 import { createCoopActionHandlers,buildCoopView,buildCoopList } from "./coop-actions.js";
 
 export function createFarmApplicationService(options={}){
-  const {pool,actionRunner,modifiers,rng=Math.random,waterPrice,isCropUnlocked}=options;\n  const renderState=options.renderState??(options.publicStateConfig?createLegacyPublicStateRenderer(options.publicStateConfig):undefined);
+  const {pool,actionRunner,modifiers,rng=Math.random,waterPrice,isCropUnlocked=options;
+  const renderState=options.renderState??(options.publicStateConfig?createLegacyPublicStateRenderer(options.publicStateConfig):undefined);
   const track=options.track??((ctx,state,kind,amount=1)=>trackMissionProgress(state,kind,amount,ctx.now));
   const awardXp=options.awardXp??((_ctx,state,amount)=>addFarmerXp(state,amount));
   const addWeeklyScore=options.addWeeklyScore??(async(ctx,_state,points)=>{
