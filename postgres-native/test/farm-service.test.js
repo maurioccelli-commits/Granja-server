@@ -28,3 +28,16 @@ test("custom lifecycle replaces the default accrual hook and remains ordered",as
  const out=await service.mutate({playerId:"123",requestId:"00000000-0000-4000-8000-000000000002",route:"parcela",payload:{},now:3_600_000});
  assert.deepEqual(order,["legacy-lifecycle"]);assert.equal(out.state.earned[0],0);
 });
+
+test("farm harvest updates missions, farmer XP and weekly/monthly scores in the same transaction",async()=>{
+ const state=fullState();state.plots[0]={c:0,rem:0,tot:6*HOUR,lt:0,sa:0,x:false};
+ const writes=[];
+ const service=createFarmApplicationService({pool,actionRunner:async(_pool,options)=>{
+  const client={query:async(sql,params)=>{writes.push({sql,params});return {rows:[]};}};
+  return options.execute(client,structuredClone(state),{id:"123"});
+ }});
+ const out=await service.mutate({playerId:"123",requestId:"00000000-0000-4000-8000-000000000003",route:"cosechar",payload:{plot:0},now:4*HOUR});
+ assert.equal(out.result.gain,120);assert.equal(out.state.extra.lc.h,1);assert.equal(out.state.extra.gxp,20);
+ assert.equal(out.state.extra.q[0].k,"cosechar");assert.equal(out.state.extra.q[0].prog,1);
+ assert.equal(writes.length,2);assert.match(writes[0].sql,/weekly_scores/);assert.match(writes[1].sql,/monthly_scores/);
+});
