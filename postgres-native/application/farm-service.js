@@ -16,6 +16,7 @@ import { createMarketApplicationService } from "./market-service.js";
 import { createLegacyLifecycleHooks } from "./legacy-lifecycle.js";
 import { createFarmerOfflineProcessor } from "./farmer-service.js";
 import { createLegacyFarmerWorkDependencies } from "./legacy-farmer-rules.js";
+import { createLegacyAccrualAdapter } from "./legacy-accrual.js";
 
 export function createFarmApplicationService(options={}){
   const {pool,actionRunner,modifiers,rng=Math.random,waterPrice,isCropUnlocked,renderState}=options;
@@ -66,6 +67,12 @@ export function createFarmApplicationService(options={}){
       ? options.farmerOffline
       : createFarmerOfflineProcessor({
         ...options.farmerOffline,
+        accrueAt:options.farmerOffline.accrueAt??createLegacyAccrualAdapter({rng}),
+        rollAt:options.farmerOffline.rollAt??((_ctx,state,at)=>rollDailyMissions(state,at,{
+          hasAnimals:Array.isArray(state.animals)&&state.animals.some(animal=>animal.n>0),
+          hasStakes:Array.isArray(state.stakes)&&state.stakes.some(quantity=>quantity>0),
+          adsAvailable:!!options.adsAvailable,
+        })),
         persistWeeklyScore:options.farmerOffline.persistWeeklyScore??addWeeklyScore,
         workDependencies:options.farmerOffline.workDependencies??((ctx,state,_farmer,at,hooks)=>
           createLegacyFarmerWorkDependencies({
