@@ -19,18 +19,18 @@ Este directorio es un backend nuevo, paralelo al servidor SQLite de `main`. No s
 - Infraestructura PostgreSQL, migraciones versionadas, health/readiness y pruebas de integración con PostgreSQL efímero están creadas.
 - Reglas aisladas en módulos: cultivos, semillas/procedencia, parcelas, staking, animales, pedidos, misiones, granjero offline, clima/eventos, logros, cooperativas, referidos, recompensas y rankings.
 - Verificación HMAC de Telegram WebApp initData implementada como módulo independiente.
-- La última ejecución de CI comprobada ejecutó **134 pruebas: 134 aprobadas, 0 fallidas**, con PostgreSQL 16.
+- La última ejecución de CI comprobada ejecutó **139 pruebas: 139 aprobadas, 0 fallidas**, con PostgreSQL 16.
 - La batería PostgreSQL comprueba reintentos idempotentes, solicitudes concurrentes duplicadas, rollback conjunto de estado/ledger/claim, separación read-only/mutación y paridad de siembra, riego y cosecha (metadatos, multiplicadores, contadores, redondeo y orden de sorteos), y handlers transaccionales de granja/staking con preservación de procedencia y cooldown, escritura del ledger económico en la misma transacción, canje de códigos promocionales con bloqueo de código/cupo y límites durables de intentos fallidos.
 - `gameplay.js` es un barrel temporal de compatibilidad; el código nuevo debe importar módulos específicos.
 - Se añadió `application/player-service.js`: registro explícito de acciones, hooks de preparación/finalización dentro de la transacción y una vía `readState()` separada que solo consulta PostgreSQL y renderiza una proyección sobre una copia del estado.
-- Pruebas del servicio verifican que `readState()` no ejecuta hooks mutantes, que el orden de hooks de una acción se conserva y que las rutas no registradas fallan cerradas. Los canjes promocionales ya tienen handler transaccional: `FOR UPDATE` sobre el código, control de cupos y canjes por jugador/día, premios con procedencia de semillas, ledger y un contador persistente de intentos fallidos.
+- Pruebas del servicio verifican que `readState()` no ejecuta hooks mutantes, que el orden de hooks de una acción se conserva y que las rutas no registradas fallan cerradas. Los códigos promocionales ya tienen handlers transaccionales de canje y administración: `FOR UPDATE` sobre el código, control de cupos y canjes por jugador/día, premios con procedencia de semillas, ledger, contador persistente de intentos fallidos, alertas heredadas, creación validada, activación/desactivación y cola de publicación. Las rutas HTTP y la integración con el publicador Telegram siguen pendientes.
 - **Este servicio es una frontera de aplicación extensible, no una implementación de acciones del juego:** todavía no se conectaron los hooks a `granjeroTrabaja/accrue/roll` ni los handlers a rutas HTTP.** El servidor expone health/readiness y no está listo para recibir jugadores.
 
 ## Fases restantes
 
 1. Completar la comparación de reglas con el SQLite original usando fixtures, incluyendo redondeos y orden de sorteos aleatorios.
 2. Construir servicios de aplicación por acción, con transacciones, bloqueos, ledger, idempotencia y outbox.
-3. Completar administración/publicación de códigos, mercado, AdsGram/Monetag, pagos Stars, administración general y MGR.
+3. Completar rutas de administración/publicación de códigos, mercado, AdsGram/Monetag, pagos Stars, administración general y MGR.
 4. Implementar todas las rutas HTTP y middleware de autenticación Telegram, manteniendo intacto el contrato de la Mini App.
 5. Añadir pruebas de rollback, replay, concurrencia, locks entre jugadores, contratos frontend y carga/soak.
 6. Hacer un ensayo de importación aislado y reconciliar todos los saldos antes de pedir autorización para cualquier migración real.
