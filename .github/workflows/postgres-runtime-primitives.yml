@@ -19,6 +19,8 @@ on:
       - "test-postgres-player-state.mjs"
       - "lib/postgres-player-action.js"
       - "lib/postgres-player-read-effects.js"
+      - "lib/postgres-code-redemption.js"
+      - "test-postgres-code-redemption.mjs"
       - "test-postgres-player-read-effects.mjs"
       - "test-postgres-player-action.mjs"
       - ".github/workflows/postgres-runtime-primitives.yml"
@@ -33,6 +35,7 @@ on:
       - "work/postgresql-player-state-adapter-v1"
       - "work/postgresql-player-action-v1"
       - "work/postgresql-player-read-effects-v1"
+      - "work/postgresql-code-redemption-v1"
     paths:
       - "lib/postgres-transaction.js"
       - "test-postgres-transaction-primitives.mjs"
@@ -96,3 +99,5 @@ jobs:
         run: node --no-warnings test-postgres-player-action.mjs
       - name: Run PostgreSQL player read and side-effect tests
         run: node --no-warnings test-postgres-player-read-effects.mjs
+      - name: Run PostgreSQL promo code redemption atomicity tests
+        run: node --no-warnings test-postgres-code-redemption.mjs
