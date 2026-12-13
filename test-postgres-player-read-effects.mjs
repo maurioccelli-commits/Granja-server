@@ -9,6 +9,9 @@ import {
   syncPgEvents,
   getPgEventsForModifiers,
   getPgCooperativeView,
+  getPgRedemptionCount,
+  getPgPodium,
+  getPgPrizeForPlayer,
 } from "./lib/postgres-player-read-effects.js";
 import { withPgTransaction } from "./lib/postgres-transaction.js";
 
@@ -25,12 +28,13 @@ try {
     CREATE TABLE "${schema}".weekly(week BIGINT NOT NULL,player_id BIGINT NOT NULL,score DOUBLE PRECISION NOT NULL,PRIMARY KEY(week,player_id));
     CREATE TABLE "${schema}".monthly(month BIGINT NOT NULL,player_id BIGINT NOT NULL,score DOUBLE PRECISION NOT NULL,PRIMARY KEY(month,player_id));
     CREATE TABLE "${schema}".referrals(invitee BIGINT PRIMARY KEY,inviter BIGINT NOT NULL,ts BIGINT NOT NULL,done BIGINT NOT NULL DEFAULT 0);
+    CREATE TABLE "${schema}".redemptions(id BIGINT PRIMARY KEY,player_id BIGINT NOT NULL);
     CREATE TABLE "${schema}".ad_log(player_id BIGINT NOT NULL,ts BIGINT NOT NULL,prov TEXT);
     CREATE TABLE "${schema}".events(id BIGINT PRIMARY KEY,type TEXT NOT NULL,params TEXT,dur BIGINT NOT NULL,starts BIGINT NOT NULL,rem BIGINT NOT NULL,ends BIGINT NOT NULL,updated BIGINT NOT NULL,status TEXT NOT NULL);
     CREATE TABLE "${schema}".coops(id BIGINT PRIMARY KEY,name TEXT NOT NULL,owner BIGINT NOT NULL);
     CREATE TABLE "${schema}".coop_members(player_id BIGINT PRIMARY KEY,coop_id BIGINT NOT NULL,joined BIGINT NOT NULL);
   `);
-  await admin.query(`INSERT INTO "${schema}".players VALUES(1,'Uno',0),(2,'Dos',0)`);
+  await admin.query(`INSERT INTO "${schema}".players VALUES(1,'Uno',0),(2,'Dos',0),(3,'Banned',1),(4,'Cuatro',0),(5,'Cinco',0)`);
   await admin.query(`INSERT INTO "${schema}".referrals VALUES(2,1,100,0)`);
 
   // Concurrent farm harvests must add weekly/monthly points without lost updates.
@@ -44,6 +48,21 @@ try {
   scores = await pool.query("SELECT month,score FROM monthly WHERE player_id=1");
   assert.equal(Number(scores.rows[0].score), 60);
   assert.equal(await addPgWeeklyAndMonthlyScore(pool, { playerId: 1, points: 0, week: 300, month: 40 }), false);
+  await pool.query("INSERT INTO weekly VALUES(300,4,50),(300,5,50),(300,3,100)");
+  const podium = await getPgPodium(pool, { period: "weekly", value: 300 });
+  assert.deepEqual(podium, [1, 4, 5], "banned players are excluded and ties use player ID");
+  const weeklyPrize = await getPgPrizeForPlayer(pool, {
+    playerId: 4, period: "weekly", currentPeriod: 301, claimedThrough: 299,
+    window: 4, prizes: [100, 50, 25],
+  });
+  assert.deepEqual(weeklyPrize, { week: 300, rank: 2, harv: 50 });
+  const monthlyPrize = await getPgPrizeForPlayer(pool, {
+    playerId: 1, period: "monthly", currentPeriod: 41, claimedThrough: 39,
+    window: 2, prizes: [200, 100, 50],
+  });
+  assert.deepEqual(monthlyPrize, { month: 40, rank: 1, harv: 200 });
+  await pool.query("INSERT INTO redemptions VALUES(1,1),(2,1),(3,2)");
+  assert.equal(await getPgRedemptionCount(pool, 1), 2);
 
   assert.equal(await completePgReferral(pool, { invitee: 2, eligible: false }), false);
   assert.equal(await completePgReferral(pool, { invitee: 2, eligible: true }), true);
