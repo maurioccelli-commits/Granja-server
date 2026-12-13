@@ -45,7 +45,14 @@ test("Telegram Stars confirmation is atomic, player-bound and idempotent", { ski
     await assert.rejects(service.confirmPayment({ playerId: id, payment: { ...payment, invoice_payload: "semillas10" } }), e => e.status === 409);
     await assert.rejects(service.confirmPayment({ playerId: id, payment: { ...payment, telegram_payment_charge_id: "bad-" + id, invoice_payload: "nope" } }), /desconocida/);
     assert.equal(grants, 1);
-    assert.equal((await pool.query("SELECT COUNT(*)::int n FROM payment_events WHERE provider='telegram_stars' AND external_id=$1", ["bad-" + id])).rows[0].n, 0);
+    const rejected = await pool.query("SELECT status,payload FROM payment_events WHERE provider='telegram_stars' AND external_id=$1", ["bad-" + id]);
+    assert.equal(rejected.rowCount, 1);
+    assert.equal(rejected.rows[0].status, "rejected");
+    assert.match(rejected.rows[0].payload.rejection, /desconocida/);
+    const rejectedReplay = await service.confirmPayment({ playerId: id, payment: { ...payment, telegram_payment_charge_id: "bad-" + id, invoice_payload: "nope" } });
+    assert.equal(rejectedReplay.duplicate, true);
+    assert.equal(rejectedReplay.status, "rejected");
+    assert.equal(grants, 1);
   } finally {
     for (const id of ids) {
       await pool.query("DELETE FROM payment_events WHERE provider='telegram_stars' AND player_id=$1", [id]).catch(() => {});
