@@ -53,7 +53,7 @@ export function createCoopActionHandlers({recordLedger=async()=>{},rules=COOP_RU
    if(ownerRow.banned)fail("No se puede visitar esta granja");
    const ownerState=structuredClone(ownerRow.state);
    const members=await ctx.client.query(
-    "SELECT m.player_id,m.coop_id,c.name FROM coop_members m JOIN coops c ON c.id=m.coop_id WHERE m.player_id=ANY($1::bigint[])",
+    "SELECT m.player_id,m.coop_id,c.name FROM coop_members m JOIN coops c ON c.id=m.coop_id WHERE m.player_id=ANY($1::bigint[]) FOR SHARE OF c",
     [[String(ctx.playerId),ownerId]],
    );
    const helperCoop=members.rows.find(row=>String(row.player_id)===String(ctx.playerId));
@@ -100,7 +100,7 @@ export function createCoopActionHandlers({recordLedger=async()=>{},rules=COOP_RU
    return result;
   },
   "coop/reclamar":async(ctx,state)=>{
-   const view=await buildCoopView(ctx.client,{id:String(ctx.playerId)},state,ctx.now,{rules});
+   const view=await buildCoopView(ctx.client,{id:String(ctx.playerId)},state,ctx.now,{rules,lock:true});
    const entries=[];
    const result=claimCoopReward(state,{coopView:view,week:weekOf(ctx.now),rules,award:(player,reward)=>{
     player.harv=num(player.harv)+reward.harv;player.extra??={};player.extra.ag=num(player.extra.ag)+reward.aguas;player.extra.rm=num(player.extra.rm)+reward.remedios;
@@ -113,9 +113,9 @@ export function createCoopActionHandlers({recordLedger=async()=>{},rules=COOP_RU
  });
 }
 
-export async function buildCoopView(client,player,state,now,{rules=COOP_RULES}={}){
+export async function buildCoopView(client,player,state,now,{rules=COOP_RULES,lock=false}={}){
  const membership=await client.query(
-  "SELECT c.id,c.name,c.owner_id,m.joined_at,c.created_at FROM coop_members m JOIN coops c ON c.id=m.coop_id WHERE m.player_id=$1",
+  "SELECT c.id,c.name,c.owner_id,m.joined_at,c.created_at FROM coop_members m JOIN coops c ON c.id=m.coop_id WHERE m.player_id=$1"+(lock?" FOR UPDATE OF c":""),
   [String(player.id)],
  );
  const row=membership.rows[0];if(!row)return null;
