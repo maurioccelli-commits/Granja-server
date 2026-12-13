@@ -15,6 +15,7 @@ test("Telegram Stars confirmation is atomic, player-bound and idempotent", { ski
     let grants = 0;
     const service = createTelegramStarsPaymentService({
       pool,
+      quoteInvoice: async ({invoice}) => invoice.type === "welcome" ? {ok:true,amount:50} : {ok:false,error:"No disponible"},
       validateInvoice: async ({ invoice, totalAmount }) =>
         invoice.type === "welcome" && totalAmount === 50 ? { ok: true } : { ok: false, error: "Precio o producto inválido" },
       applyPurchase: async ({ state }) => {
@@ -24,6 +25,8 @@ test("Telegram Stars confirmation is atomic, player-bound and idempotent", { ski
       },
     });
     const payment = { currency: "XTR", total_amount: 50, invoice_payload: "wel", telegram_payment_charge_id: "stars-test-" + id };
+    assert.deepEqual(await service.quoteInvoice({playerId:id,invoicePayload:"wel"}),{ok:true,amount:50});
+    assert.equal((await service.quoteInvoice({playerId:id,invoicePayload:"sem:0:10"})).ok,false);
     assert.deepEqual(await service.validatePreCheckout({ playerId: id, invoicePayload: "wel", totalAmount: 50 }), { ok: true });
     assert.equal((await service.validatePreCheckout({ playerId: id, invoicePayload: "wel", totalAmount: 49 })).ok, false);
     const [first, concurrentReplay] = await Promise.all([
