@@ -32,7 +32,7 @@ export function createPlayerApplicationService({
     if (typeof hook !== "function") throw new TypeError("Cada hook debe ser una función");
   }
 
-  async function mutate({ playerId, requestId = randomUUID(), route, payload = {}, now = Date.now() }) {
+  async function mutate({ playerId, requestId = randomUUID(), route, payload = {}, now = Date.now(), displayName = "" }) {
     const handler = registry.get(route);
     if (!handler) throw fail("Acción no implementada", 404);
 
@@ -41,7 +41,7 @@ export function createPlayerApplicationService({
     return actionRunner(pool, {
       playerId, requestId, route, payload, now, lockPlayerIds,
       execute: async (client, state, player) => {
-        const context = { client, player, playerId: String(playerId), requestId, now, route };
+        const context = { client, player, playerId: String(playerId), requestId, now, route, displayName };
         for (const hook of beforeAction) await hook(context, state, payload);
         const result = await handler(context, state, payload);
         for (const hook of afterAction) await hook(context, state, payload, result);
