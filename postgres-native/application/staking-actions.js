@@ -44,7 +44,7 @@ export function createStakingActionHandlers({track=()=>{}}={}){
    return {ok:true,crop:CROPS[c].name,qty:amount};
   },
   cobrar:async(ctx,state,{crop:c}={})=>{
-   const now=ctx.now,collects=state.collects||(state.collects=[]),claimed=[];
+   const now=ctx.now,collects=state.collects||(state.collects=[]),claimed=[],paid=[];
    if(c!==undefined&&c!==null){
     if(!Number.isInteger(c)||c<0||c>=CROPS.length)fail("Planta inválida");
     if(finite(state.earned[c])<=1e-9)fail(`Todavía no hay ganancia de ${CROPS[c].name} para cobrar`);
@@ -60,10 +60,10 @@ export function createStakingActionHandlers({track=()=>{}}={}){
    }
    for(const i of claimed){
     const qty=finite(state.earned[i]),lot=takeFrom(state,"earned","earnedLots",i,qty);
-    addTo(state,"seeds","seedLots",i,lot);state.earned[i]=0;collects[i]=now;
+    addTo(state,"seeds","seedLots",i,lot);state.earned[i]=0;collects[i]=now;paid.push({crop:CROPS[i].name,qty});
    }
    track(ctx,state,"cobrar");
-   return {ok:true,crops:claimed.map(i=>({crop:CROPS[i].name,qty:finite(state.seeds[i])}))};
+   return {ok:true,crops:paid};
   },
  });
 }
