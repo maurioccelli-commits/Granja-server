@@ -45,7 +45,7 @@ export function createFarmApplicationService(options={}){
     );
   });
   const recordLedger=(ctx,entries)=>appendGameLedger(ctx.client,ctx.playerId,ctx.requestId,ctx.route,entries,ctx.now);
-  let prepareOtherPlayer=async()=>{},finishOtherPlayer=async()=>{};
+  let prepareOtherPlayer=async()=>{};
   const actions={
     ...createFarmActionHandlers({modifiers:(ctx,state)=>ctx.modifiers??modifiers?.(ctx,state)??{},rng,track,awardXp,addWeeklyScore,recordLedger,waterPrice,isCropUnlocked}),
     ...createStakingActionHandlers({track,recordLedger}),
@@ -54,7 +54,7 @@ export function createFarmApplicationService(options={}){
     ...createAdsActionHandlers({config:options.adsConfig||{},modifiers:(ctx,state)=>ctx.modifiers??modifiers?.(ctx,state)??{},rng,track,recordLedger}),
     ...createProgressionActionHandlers({rng,recordLedger,addWeeklyScore}),
     ...createReferralActionHandlers({recordLedger,enabled:options.referralsEnabled??true,appLink:options.appLink||""}),
-    ...createCoopActionHandlers({recordLedger,prepareOtherPlayer:(...args)=>prepareOtherPlayer(...args),finishOtherPlayer:(...args)=>finishOtherPlayer(...args),themes:options.themes||[],decor:options.decor||[],rng,doubleChance:options.doubleChance??0.05}),
+    ...createCoopActionHandlers({recordLedger,prepareOtherPlayer:(...args)=>prepareOtherPlayer(...args),themes:options.themes||[],decor:options.decor||[],rng,doubleChance:options.doubleChance??0.05}),
   };
   const prepareModifiers=async(ctx,state)=>{
     const suppliedAt=options.farmerOffline?.modifiersAt;
@@ -154,9 +154,6 @@ export function createFarmApplicationService(options={}){
   prepareOtherPlayer=async(ctx,state)=>{
     for(const hook of beforeAction)await hook(ctx,state,{});
   };
-  finishOtherPlayer=async(ctx,state,player)=>{
-    for(const hook of afterAction)await hook(ctx,state,{},null);
-  };
   const resolveLockIds=options.resolveLockIds??(async({route,payload})=>{
     if(route!=="coop/visita"&&route!=="coop/ayuda")return [];
     const ownerId=String(payload?.ownerId??"");
@@ -207,7 +204,7 @@ export function createFarmApplicationService(options={}){
     return buildProgressionViews(pool,player,structuredClone(player.state),now,{random:rng});
   }
   const service=createPlayerApplicationService({
-    pool,actions,beforeAction,afterAction,actionRunner,renderState,resolveLockIds,
+    pool,actions,beforeAction,afterAction,actionRunner,renderState,resolveLockIds,skipAfterAction:route=>route==="coop/visita"||route==="coop/ayuda",
   });
   const mutate=async(args)=>{
     if(args?.route!=="canjear")return service.mutate(args);
