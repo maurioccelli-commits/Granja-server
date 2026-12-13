@@ -49,7 +49,7 @@ export function legacyPlayerRowToRecord(row){
  const plots=parseJson(row.plots,"players.plots",[]);
  if(!Array.isArray(plots)||plots.length>25)throw new Error("players.plots debe ser un arreglo de hasta 25 parcelas");
  const collectSource=row.collects===null||row.collects===undefined||row.collects===""
-  ? (Number(row.collect_t)>0?Array(CROP_COUNT).fill(Number(row.collect_t)):Array(CROP_COUNT).fill(0))
+  ? (collectT>0?Array(CROP_COUNT).fill(collectT):Array(CROP_COUNT).fill(0))
   : parseJson(row.collects,"players.collects",[]);
  if(!Array.isArray(collectSource)||collectSource.length>CROP_COUNT)throw new Error("players.collects debe ser un arreglo de hasta 25 elementos");
  const collects=Array(CROP_COUNT).fill(0);
@@ -68,7 +68,7 @@ export function legacyPlayerRowToRecord(row){
  const state={
   harv:finiteNonNegative(row.harv,"harv"),
   seeds,seedLots,stakes,stakeLots,earned,earnedLots,
-  stake_t:finiteNonNegative(row.stake_t,"stake_t"),
+  stake_t:safeTimestamp(row.stake_t,"stake_t"),
   plots:structuredClone(plots),collects,animals,
   extra:structuredClone(extra),
   legacy:{
@@ -82,7 +82,7 @@ export function legacyPlayerRowToRecord(row){
  };
  return {
   id,telegram_user_id:id,name:String(row.name??"").slice(0,120),
-  banned:Boolean(row.banned),state,
+  banned:Number(row.banned??0)!==0,state,
   created_at:created,updated_at:lastSeen||created,version:1,
  };
 }
