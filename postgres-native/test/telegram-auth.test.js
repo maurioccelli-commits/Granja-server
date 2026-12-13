@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import {validateTelegramInitData,extractTelegramInitData} from "../auth/telegram.js";
 const token="test-bot-token",now=Date.UTC(2026,11,13,12);
-function signedInitData({authDate=now/1000,user={id:123456789,first_name:"Test"}}={}){
- const params=new URLSearchParams({auth_date:String(authDate),query_id:"AAE-test",user:JSON.stringify(user)});
+function signedInitData({authDate=now/1000,user={id:123456789,first_name:"Test"},startParam}={}){
+ const params=new URLSearchParams({auth_date:String(authDate),query_id:"AAE-test",user:JSON.stringify(user)});\n if(startParam!==undefined)params.set("start_param",startParam);
  const check=[...params.entries()].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([k,v])=>`${k}=${v}`).join("\n");
  const secret=crypto.createHmac("sha256","WebAppData").update(token).digest();
  params.set("hash",crypto.createHmac("sha256",secret).update(check).digest("hex"));
