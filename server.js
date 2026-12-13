@@ -3652,7 +3652,8 @@ export function createServer(db = openDb(), game = createGame(db), telegram = tg
           if (!r2Configuration().configured) return json(res, 503, { error: "La migración exige Cloudflare R2 configurado." });
           backupOperationRunning = true;
           try {
-            const result = await executeProductionMgrNanoMigration(db, CFG.dbPath, backupStorePath, process.env, { expectedPlayers: 12 });
+            // Producción auditada: 12 jugadores reales + 1 cuenta técnica AdsGram. No excluirla del recuento ni borrarla.
+            const result = await executeProductionMgrNanoMigration(db, CFG.dbPath, backupStorePath, process.env, { expectedPlayers: 13 });
             return json(res, 200, { ok: true, migration: result });
           } catch (error) {
             console.error("Migración MGR v0->v1 detenida:", error.message);
