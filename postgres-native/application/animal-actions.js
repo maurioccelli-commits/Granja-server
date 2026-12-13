@@ -1,4 +1,4 @@
-import { ANIMALS,ANIMAL_RULES,addAnimal,normalizeAnimal,animalIndividualFeedQuota,findAnimalRecord,syncGroupCareTimers,animalCareSummary,countSickAnimals,healAnimals } from "../domains/animals.js";
+import { ANIMALS,ANIMAL_RULES,MAX_FEED_H,addAnimal,normalizeAnimal,animalIndividualFeedQuota,findAnimalRecord,syncGroupCareTimers,animalCareSummary,countSickAnimals,healAnimals } from "../domains/animals.js";
 import { HOUR } from "../domains/crops.js";
 
 const fail=(message)=>{throw Object.assign(new Error(message),{status:400});};
@@ -69,7 +69,7 @@ export function createAnimalActionHandlers({
    if(!records.length)fail(animalId!==undefined||k!==undefined?"Animal inválido":"No hay animales con hambre");
    const plans=records.map(record=>{
     const until=Math.max(ctx.now,finite(record.fu))+hours*HOUR;
-    if(until>ctx.now+24*HOUR)fail("Ese animal ya tiene comida para "+(Math.floor(Math.max(0,finite(record.fu)-ctx.now)/HOUR*10)/10)+" h. El máximo es 24 h");
+    if(until>ctx.now+MAX_FEED_H*HOUR)fail("Ese animal ya tiene comida para "+(Math.floor(Math.max(0,finite(record.fu)-ctx.now)/HOUR*10)/10)+" h. El máximo es 24 h");
     return {record,until,cost:Math.round(animalIndividualFeedQuota(record,definition)*hours/12)};
    });
    const cost=plans.reduce((sum,item)=>sum+item.cost,0);
@@ -89,7 +89,7 @@ export function createAnimalActionHandlers({
     const definition=ANIMALS[animal];if(!definition||group.n<1)return;
     for(const record of selectAnimalRecords(group,{},ctx.now,{hungry:true})){
      const until=Math.max(ctx.now,finite(record.fu))+hours*HOUR;
-     if(until>ctx.now+24*HOUR)continue;
+     if(until>ctx.now+MAX_FEED_H*HOUR)continue;
      plans.push({animal,group,record,until,cost:Math.round(animalIndividualFeedQuota(record,definition)*hours/12)});
     }
    });
@@ -113,7 +113,7 @@ export function createAnimalActionHandlers({
    const groupPrice=Math.ceil(waterPrice(hours)*(1-discount)-1e-9);
    const plans=records.map(record=>{
     const remaining=Math.max(0,finite(record.wa)-ctx.now);
-    if(remaining+hours*HOUR>24*HOUR+1)fail("Ese animal ya tiene agua para "+(Math.floor(remaining/HOUR*10)/10)+" h. El máximo es 24 h");
+    if(remaining+hours*HOUR>ANIMAL_RULES.maxWaterH*HOUR+1)fail("Ese animal ya tiene agua para "+(Math.floor(remaining/HOUR*10)/10)+" h. El máximo es 24 h");
     return {record,until:Math.max(ctx.now,finite(record.wa))+hours*HOUR,cost:waterShare(group,record,groupPrice)};
    });
    let entry;
@@ -142,7 +142,7 @@ export function createAnimalActionHandlers({
     const groupPrice=Math.ceil(waterPrice(hours)*(1-discount)-1e-9);
     for(const record of selectAnimalRecords(group,{},ctx.now,{thirsty:true})){
      const remaining=Math.max(0,finite(record.wa)-ctx.now);
-     if(remaining+hours*HOUR>24*HOUR+1)continue;
+     if(remaining+hours*HOUR>ANIMAL_RULES.maxWaterH*HOUR+1)continue;
      plans.push({animal,group,record,until:Math.max(ctx.now,finite(record.wa))+hours*HOUR,cost:waterShare(group,record,groupPrice)});
     }
    });
