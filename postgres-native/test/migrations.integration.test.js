@@ -24,5 +24,9 @@ test("all versioned migrations apply cleanly and are repeatable", {skip:!process
   assert.deepEqual(required.filter(x=>!names.has(x)),[]);
   const fk=await pool.query("SELECT COUNT(*)::int AS n FROM pg_constraint WHERE contype='f'");
   assert.ok(fk.rows[0].n>=20);
+  const ledgerCheck=await pool.query("SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conrelid='market_ledger'::regclass AND contype='c'");
+  assert.ok(ledgerCheck.rows.some(x=>x.def.includes("published") && x.def.includes("purchase") && x.def.includes("cancelled") && x.def.includes("expired")));
+  const requestType=await pool.query("SELECT data_type FROM information_schema.columns WHERE table_name='market_requests' AND column_name='request_id'");
+  assert.equal(requestType.rows[0]?.data_type,"text");
  }finally{await pool.end();}
 });
