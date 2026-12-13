@@ -40,7 +40,7 @@ export function createStakingActionHandlers({track=()=>{}}={}){
    const amount=qty===undefined||qty===null?available:qty;
    if(!Number.isInteger(amount)||amount<1||amount>available)fail("Cantidad inválida");
    const lot=takeFrom(state,"stakes","stakeLots",c,amount);
-   addTo(state,"seeds","seedLots",c,lot);state.stakes[c]=finite(state.stakes[c])-amount;
+   addTo(state,"seeds","seedLots",c,lot);
    return {ok:true,crop:CROPS[c].name,qty:amount};
   },
   cobrar:async(ctx,state,{crop:c}={})=>{
