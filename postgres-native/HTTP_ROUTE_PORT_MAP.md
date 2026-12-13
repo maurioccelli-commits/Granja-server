@@ -7,6 +7,7 @@ Reference: `server.js` on `main`, dispatcher under `/api/*`. The legacy dispatch
 - `http/game-routes.js`: generic Telegram-authenticated POST adapter for currently implemented single-player actions. It resolves the player exclusively from signed Telegram initData, forwards only the signed `start_param`, validates request IDs/body size/content type, calls the application service, and returns the configured public projection plus `actionResult`.
 - `http/animal-routes.js`: animal-specific adapter including individual/bulk care and care dashboard.
 - `http/telegram-stars-routes.js`: secret-protected Telegram Stars webhook adapter with pre-checkout and successful-payment handling.
+- `http/telegram-stars-invoice-routes.js`: authenticated invoice-link adapter for all legacy Stars product routes. It obtains a locked quote, runs the full lifecycle on a detached player state, rolls back all DB effects from the quote, then calls Telegram `createInvoiceLink` outside the transaction. Pre-checkout validates again against current state.
 - None of these adapters is mounted by `postgres-native/server.js`. The server currently exposes only `/health` and `/ready`; all gameplay paths still return 404. This is deliberate until the public projection and complete lifecycle are ready.
 
 ## Implemented application actions
@@ -31,7 +32,7 @@ The animal-specific adapter additionally maps `animal/alimentar-individual`, `an
 - Market application methods exist for publish, buy, cancel, review, expiry, state and administration. No market HTTP adapter is mounted.
 - Ads provider callbacks exist for external provider postbacks. They are not mounted in the new server.
 - Progression and referral read projections exist separately, but are not composed into the complete player state projection.
-- Stars product catalogue, validation, rewards, payment persistence and webhook adapters exist. Invoice-link creation endpoints and webhook mounting are still absent.
+- Stars product catalogue, validation, rewards, payment persistence, invoice-link adapter and webhook adapter exist. Both HTTP adapters remain unmounted.
 
 ## Legacy routes still requiring implementation or integration
 
