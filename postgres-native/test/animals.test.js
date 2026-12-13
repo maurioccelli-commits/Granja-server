@@ -48,3 +48,10 @@ test("individual care timers accrue production independently within the same ani
  assert.equal(group.an[0].fu,12*hour+1);
  assert.equal(group.an[1].wa,6*hour+1);
 });
+
+test("legacy animal groups without a water timestamp keep the legacy start-water grace",()=>{
+ const group={n:1,fu:0,pt:1,st:0,an:[{g:1,sk:null}]};
+ accrueAnimalProduction(group,ANIMALS[0],1,{sickThreshold:()=>null});
+ assert.equal(group.an[0].wa,1+24*hour);
+ assert.equal(group.wa,1+24*hour);
+});
