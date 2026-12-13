@@ -21,6 +21,17 @@ test("planting preserves legacy growth multiplier, metadata and sickness RNG dra
  assert.equal(calls,3);
  assert.deepEqual(p.plots[0],{c:0,rem:3*HOUR,tot:3*HOUR,lt:100,sa:100,x:false,sk:Math.round(3*HOUR*0.5)});
 });
+test("watering preserves the legacy lifetime counter and double-crop draw",()=>{
+ const p=farm();addSeedLot(p,0,1);plantCrop(p,0,0,0,{rng:()=>0.99});
+ waterPlot(p,0,12,0,{rng:()=>0,doubleChance:0.05});
+ assert.equal(p.extra.lc.r,1);assert.equal(p.plots[0].x,true);
+});
+test("harvest applies event payout multiplier and legacy integer rounding",()=>{
+ const p=farm();addSeedLot(p,0,1);plantCrop(p,0,0,0,{rng:()=>0.99});
+ p.plots[0].rem=0;p.plots[0].x=true;
+ const result=harvestCrop(p,0,{rewardMultiplier:1.25});
+ assert.deepEqual(result,{gain:300,cropId:0});assert.equal(p.harv,300);
+});
 test("dry crop dies after six hours without water and cannot be harvested",()=>{
  const p=farm();addSeedLot(p,0,1);plantCrop(p,0,0,0,{rng:()=>0.99});
  stepFarmPlots(p,6*HOUR);assert.equal(p.plots[0].dead,true);
