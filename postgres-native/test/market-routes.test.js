@@ -20,6 +20,7 @@ function request(path,payload={},headers={}){
 function setup(){
  const calls=[],pool={query:async(sql,args)=>{calls.push({sql,args});return {rows:[{id:"77",banned:false}]};}};
  const service={
+  mutate:async args=>{calls.push(["mutate",args]);return {ok:true};},
   mercadoEstado:async(...args)=>{calls.push(["estado",...args]);return {activo:true,listings:[]};},
   mercadoPublicar:async args=>{calls.push(["publicar",args]);return {replayed:false,result:{ok:true,listingId:"abc"}};},
   mercadoComprar:async args=>{calls.push(["comprar",args]);return {replayed:false,result:{ok:true,total:25}};},
