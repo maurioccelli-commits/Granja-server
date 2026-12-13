@@ -17,6 +17,7 @@ Each module owns one cohesive game domain. Domain rules are deterministic where 
 | `weather.js` | Weather and live event modifiers | deterministic forecast, event lifecycle, historical effects and modifier stacking |
 | `achievements.js` | Achievements, tutorial and streak milestones | progress, badge, one-time claims and reward callbacks |
 | `coops.js` | Cooperative membership and player help | naming, membership, ownership transfer, weekly rewards, visit views and watering/curing help |
+| `referrals.js` | Referral qualification and rewards | secure ID parsing, onboarding gift, qualification, harvest payouts and milestones |
 
 ## Architecture rules
 
@@ -30,4 +31,4 @@ Each module owns one cohesive game domain. Domain rules are deterministic where 
 
 ## Planned modules
 
-`marketplace.js`, `referrals.js`, `payments.js`, `ads.js`, `mgr.js`, `admin.js`, plus API route and worker modules.
+`marketplace.js`, `payments.js`, `ads.js`, `mgr.js`, `admin.js`, plus API route and worker modules.
