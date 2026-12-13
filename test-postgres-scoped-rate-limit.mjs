@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
-import { consumePgScopedRateLimit } from "./lib/postgres-scoped-rate-limit.js";
+import { consumePgScopedRateLimit, clearPgScopedRateLimit } from "./lib/postgres-scoped-rate-limit.js";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error("DATABASE_URL es obligatorio para la prueba PostgreSQL real");
@@ -31,6 +31,13 @@ try {
     playerId: 77, bucket: "code_failures", now: 50_001, max: 5, windowMs: 600_000,
   });
   assert.equal(independent.allowed, true, "un contador no afecta a otro ámbito");
+  assert.equal(await clearPgScopedRateLimit(pool, { playerId: 77, bucket: "code_failures" }), true);
+  assert.equal(await clearPgScopedRateLimit(pool, { playerId: 77, bucket: "code_failures" }), false);
+  const afterSuccess = await consumePgScopedRateLimit(pool, {
+    playerId: 77, bucket: "code_failures", now: 50_002, max: 5, windowMs: 600_000,
+  });
+  assert.equal(afterSuccess.allowed, true);
+  assert.equal(afterSuccess.count, 1, "successful redemption clears the consecutive-failure counter");
 
   const reset = await consumePgScopedRateLimit(pool, {
     playerId: 77, bucket: "mgr_exchange", now: 110_001, max: 24, windowMs: 60_000,
