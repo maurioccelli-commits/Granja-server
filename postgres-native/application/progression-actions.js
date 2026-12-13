@@ -107,33 +107,37 @@ export function createProgressionActionHandlers({rng=Math.random,recordLedger=as
  return Object.freeze(actions);
 }
 
-export async function buildProgressionViews(client,player,state,now,{random=rngDefault,appLink=""}={}){
+export async function buildProgressionViews(client,player,state,now,{random=rngDefault}={}){
  const [codeRows,coopRows]=await Promise.all([
   client.query("SELECT COUNT(*)::int AS n FROM code_redemptions WHERE player_id=$1",[String(player.id)]),
   client.query("SELECT 1 FROM coop_members WHERE player_id=$1",[String(player.id)]),
  ]);
  const context={codeCount:Number(codeRows.rows[0]?.n)||0,hasCoop:coopRows.rowCount>0};
  const weekly=weekOf(now),monthly=monthOf(now);
- const [weekRows,monthRows]=await Promise.all([
-  client.query("SELECT s.player_id,s.score,p.banned,p.name,p.state FROM weekly_scores s JOIN players p ON p.id=s.player_id WHERE s.week_key=$1 AND s.score>0 AND p.banned=FALSE ORDER BY s.score DESC,s.player_id ASC LIMIT 20",[weekly]),
-  client.query("SELECT s.player_id,s.score,p.banned,p.name,p.state FROM monthly_scores s JOIN players p ON p.id=s.player_id WHERE s.month_key=$1 AND s.score>0 AND p.banned=FALSE ORDER BY s.score DESC,s.player_id ASC LIMIT 20",[monthly]),
+ const [weekTop,monthTop,weekMineResult,monthMineResult]=await Promise.all([
+  client.query("SELECT s.player_id,s.score,p.name,p.state FROM weekly_scores s JOIN players p ON p.id=s.player_id WHERE s.week_key=$1 AND s.score>0 AND p.banned=FALSE ORDER BY s.score DESC,s.player_id ASC LIMIT 20",[weekly]),
+  client.query("SELECT s.player_id,s.score,p.name,p.state FROM monthly_scores s JOIN players p ON p.id=s.player_id WHERE s.month_key=$1 AND s.score>0 AND p.banned=FALSE ORDER BY s.score DESC,s.player_id ASC LIMIT 20",[monthly]),
+  client.query("SELECT score FROM weekly_scores WHERE week_key=$1 AND player_id=$2",[weekly,String(player.id)]),
+  client.query("SELECT score FROM monthly_scores WHERE month_key=$1 AND player_id=$2",[monthly,String(player.id)]),
  ]);
- const format=(rows)=>rows.map((row,index)=>({rank:index+1,name:String(row.name||"Jugador").slice(0,16),score:Math.floor(Number(row.score)),me:String(row.player_id)===String(player.id),badge:achievementBadge(row.state?.extra)}));
- const weekMine=weekRows.rows.find(row=>String(row.player_id)===String(player.id));
- const monthMine=monthRows.rows.find(row=>String(row.player_id)===String(player.id));
- const rank=(rows,mine)=>mine?1+rows.filter(row=>Number(row.score)>Number(mine.score)||(Number(row.score)===Number(mine.score)&&String(row.player_id)<String(player.id))).length:null;
- const [allWeek,allMonth]=await Promise.all([
-  client.query("SELECT s.player_id,s.score FROM weekly_scores s JOIN players p ON p.id=s.player_id WHERE s.week_key=$1 AND s.score>0 AND p.banned=FALSE",[weekly]),
-  client.query("SELECT s.player_id,s.score FROM monthly_scores s JOIN players p ON p.id=s.player_id WHERE s.month_key=$1 AND s.score>0 AND p.banned=FALSE",[monthly]),
- ]);
+ const format=rows=>rows.map((row,index)=>({rank:index+1,name:String(row.name||"Jugador").slice(0,16),score:Math.floor(Number(row.score)),me:String(row.player_id)===String(player.id),badge:achievementBadge(row.state?.extra)}));
+ const weekMine=weekMineResult.rows[0],monthMine=monthMineResult.rows[0];
+ const rank=async(table,key,value)=>{
+  if(!value)return null;
+  const result=await client.query(
+   `SELECT COUNT(*)::int AS n FROM ${table} s JOIN players p ON p.id=s.player_id WHERE s.${key}=$1 AND s.score>0 AND p.banned=FALSE AND (s.score>$2 OR (s.score=$2 AND s.player_id<$3))`,
+   [value.key,Number(value.score),String(player.id)],
+  );
+  return Number(result.rows[0]?.n||0)+1;
+ };
+ const mine=weekMine?{score:Math.floor(Number(weekMine.score)),rank:await rank("weekly_scores","week_key",{key:weekly,score:weekMine.score})}:null;
+ const monthMine=monthMine?{score:Math.floor(Number(monthMine.score)),rank:await rank("monthly_scores","month_key",{key:monthly,score:monthMine.score})}:null;
  return {
   orders:buildOrdersView(state,now,{random}),
   periods:buildPeriodView(state,now),
   achievements:achievementsView(state,context),
   badge:achievementBadge(state.extra),
-  ranking:{week:weekly,month:monthly,top:format(weekRows.rows),monthTop:format(monthRows.rows),
-   mine:weekMine?{score:Math.floor(Number(weekMine.score)),rank:rank(allWeek.rows,weekMine)}:null,
-   monthMine:monthMine?{score:Math.floor(Number(monthMine.score)),rank:rank(allMonth.rows,monthMine)}:null},
+  ranking:{week:weekly,month:monthly,top:format(weekTop.rows),monthTop:format(monthTop.rows),mine,monthMine},
  };
 }
 function rngDefault(){return Math.random();}
