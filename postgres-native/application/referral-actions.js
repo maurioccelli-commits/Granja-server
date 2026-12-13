@@ -25,7 +25,7 @@ export function createReferralActionHandlers({recordLedger=async()=>{},enabled=R
    );
    state.extra=invitee.extra;state.seeds=invitee.seeds;state.seedLots=invitee.seedLots;
    await recordLedger(ctx,[
-    {resource:"seed:0",delta:config.invitedReward.qty,metadata:{source:"eligible",referral:true}},
+    {resource:`seed:${config.invitedReward.crop}`,delta:config.invitedReward.qty,metadata:{source:"eligible",referral:true}},
     {resource:"water",delta:config.invitedReward.aguas,metadata:{referral:true}},
    ]);
    return {ok:true,linked:true,inviterId:result.inviterId,reward:result.reward};
