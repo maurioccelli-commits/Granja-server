@@ -20,7 +20,7 @@ export function validateTelegramInitData(initData,botToken,{now=Date.now(),maxAg
  const id=typeof user.id==="number"&&Number.isSafeInteger(user.id)&&user.id>0?String(user.id):
   typeof user.id==="string"&&/^\d{1,20}$/.test(user.id)&&!/^0+$/.test(user.id)?user.id.replace(/^0+(?=\d)/,""):null;
  if(!id)return null;
- return {...user,id};
+ return {...user,id,startParam:params.get("start_param")||""};
 }
 export function extractTelegramInitData(headers){
  const get=key=>typeof headers?.get==="function"?headers.get(key):headers?.[key]??headers?.[key.toLowerCase()];
