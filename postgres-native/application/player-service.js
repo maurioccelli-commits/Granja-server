@@ -64,7 +64,8 @@ export function createPlayerApplicationService({
     if (player.banned) throw fail("Cuenta suspendida", 403);
     if(!renderState)throw fail("La proyección pública del estado todavía no está configurada",503);
     // renderState is a projection only: it receives a detached copy and no DB client.
-    return assertLegacyPublicView(renderState(clone(player.state), { player: { ...player }, playerId: String(playerId), now }));
+    const projection = await renderState(clone(player.state), { player: { ...player }, playerId: String(playerId), now });
+    return assertLegacyPublicView(projection);
   }
 
   return Object.freeze({ mutate, readState, routes: Object.freeze([...registry.keys()]) });
