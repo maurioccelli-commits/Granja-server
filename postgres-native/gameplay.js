@@ -1,17 +1,13 @@
 // Deterministic farm-domain transitions ported from main/server.js.
 // No database access, HTTP, Telegram, or SQLite dependencies belong in this module.
 export const HOUR = 3_600_000;
-export const CROPS = Object.freeze([
-  ["Zanahoria",6,120,120,0.00050],["Papa",9,240,206,0.00052],["Maíz",12,360,277,0.00054],
-  ["Tomate",15,480,338,0.00056],["Trigo",18,600,392,0.00058],["Lechuga",21,720,441,0.00060],
-  ["Cebolla",24,840,486,0.00062],["Pimiento",27,960,527,0.00064],["Calabaza",30,1080,565,0.00066],
-  ["Sandía",33,1200,600,0.00068],["Frutilla",36,1320,633,0.00070],["Arveja",39,1440,664,0.00072],
-  ["Pepino",42,1560,693,0.00074],["Berenjena",45,1680,720,0.00076],["Ajo",48,1800,746,0.00078],
-  ["Remolacha",51,1920,770,0.00080],["Rábano",54,2040,793,0.00082],["Girasol",57,2160,815,0.00084],
-  ["Uva",60,2280,836,0.00086],["Durazno",63,2400,855,0.00088],["Manzana",66,2520,874,0.00090],
-  ["Cereza",69,2640,892,0.00092],["Mango",72,2760,909,0.00094],["Banana",75,2880,925,0.00096],
-  ["Ananá",78,3000,941,0.00098],
-].map(([name,hours,reward,price,rate],id)=>Object.freeze({id,name,hours,reward,price,rate})));
+const CROP_NAMES = ["Zanahoria","Papa","Maíz","Tomate","Trigo","Lechuga","Cebolla","Pimiento","Calabaza","Sandía","Frutilla","Arveja","Pepino","Berenjena","Ajo","Remolacha","Rábano","Girasol","Uva","Durazno","Manzana","Cereza","Mango","Banana","Ananá"];
+const BASE_RATE=0.0005,RATE_STEP=0.00002,GAIN_MIN=1.3,GAIN_MAX=2;
+export const CROPS = Object.freeze(CROP_NAMES.map((name,id)=>Object.freeze({
+ id,name,hours:6+3*id,reward:120*(id+1),
+ price:Math.round(120*(id+1)/(GAIN_MIN+(GAIN_MAX-GAIN_MIN)*id/(CROP_NAMES.length-1))),
+ rate:BASE_RATE+RATE_STEP*id
+})));
 export const FARM_RULES = Object.freeze({
   maxPlots:25, plotBaseCost:500, dryH:6, maxWaterH:24, startWaterH:24, newPlotWaterH:12,
   doubleChance:0.05, sickPlotChance:0.15, stakeCooldownH:6,
