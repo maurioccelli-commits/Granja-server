@@ -11,13 +11,14 @@ export async function buildPublicEventView(client,player,now){
  return result.rows.map(row=>{
   const projectedStatus=row.status==="scheduled"?"active":row.status;
   const projectedEnds=row.status==="scheduled"?Number(row.starts)+Number(row.rem):Number(row.ends_at);
+  const params=typeof row.params==="string"?JSON.parse(row.params||"{}"):(row.params||{});
   const view=eventView({
-   id:String(row.id),type:row.type,title:row.title,descr:row.descr,params:row.params,
+   id:String(row.id),type:row.type,title:row.title,descr:row.descr,params,
    status:projectedStatus,dur:Number(row.dur),ends:projectedEnds,
    rem:Number(row.rem),starts:Number(row.starts),created:Number(row.created)
   },now);
-  return {...view,gift:row.type==="regalo"&&row.status==="active"
-   ?{crop:Number(row.params?.crop)||0,qty:Number(row.params?.qty)||0,harv:Number(row.params?.harv)||0,claimed:claimed.has(String(row.id))}
+  return {...view,gift:row.type==="regalo"&&projectedStatus==="active"
+   ?{crop:Number(params.crop)||0,qty:Number(params.qty)||0,harv:Number(params.harv)||0,claimed:claimed.has(String(row.id))}
    :null};
  });
 }
