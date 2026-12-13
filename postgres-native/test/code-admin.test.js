@@ -25,7 +25,8 @@ test("admin code creation preserves reward fields, scheduling, publishing and au
  assert.deepEqual(rewards,{harv:2.5,crop:3,qty:4,aguas:2,remedios:1,parcelas:2});
  assert.equal(insert.params[2],25);assert.equal(insert.params[3],NOW+3600000);
  assert.equal(insert.params[4],NOW+3600000+24*3600000);assert.equal(insert.params[7],false);
- assert.ok(db.calls.some(x=>x.sql.includes("INSERT INTO admin_audit")));\n assert.ok(db.calls.some(x=>x.sql.includes("telegram.code.publish")));
+ assert.ok(db.calls.some(x=>x.sql.includes("INSERT INTO admin_audit")));
+ assert.ok(db.calls.some(x=>x.sql.includes("telegram.code.publish")));
 });
 test("admin code creation validates legacy bounds and translates duplicate code errors",async()=>{
  const handlers=createCodeAdminHandlers(),db=client();
@@ -43,7 +44,8 @@ test("admin code actions deactivate, reactivate and queue publishing with audit"
  await handlers.accion(ctx(db),{code:"QUEUE1",accion:"activo"});
  assert.ok(db.calls.some(x=>x.sql.includes("UPDATE game_codes SET status=$2")&&x.params[1]==="active"));
  await handlers.accion(ctx(db),{code:"QUEUE1",accion:"publicar"});
- assert.ok(db.calls.some(x=>x.sql.includes("UPDATE game_codes SET posted=FALSE")));\n assert.ok(db.calls.some(x=>x.sql.includes("telegram.code.publish")));
+ assert.ok(db.calls.some(x=>x.sql.includes("UPDATE game_codes SET posted=FALSE")));
+ assert.ok(db.calls.some(x=>x.sql.includes("telegram.code.publish")));
  await assert.rejects(()=>handlers.accion(ctx(db),{code:"QUEUE1",accion:"invalid"}),/Acción inválida/);
 });
 test("publishing callback records success or retryable failure",async()=>{
