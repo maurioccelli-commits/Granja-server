@@ -36,8 +36,9 @@ test("promotional code redemption commits inventory, usage, redemption and ledge
   assert.equal((await pool.query("SELECT used FROM game_codes WHERE code=$1",[code])).rows[0].used,1);
   assert.equal((await pool.query("SELECT COUNT(*)::int n FROM code_redemptions WHERE code=$1",[code])).rows[0].n,1);
   assert.equal((await pool.query("SELECT COUNT(*)::int n FROM game_ledger WHERE player_id=$1",[id1])).rows[0].n,3);
-  await assert.rejects(runPlayerAction(pool,{playerId:id2,requestId:randomUUID(),route:"canjear",payload,execute:async(client,state,player)=>{
-   const ctx={client,player,playerId:String(player.id),requestId:randomUUID(),route:"canjear",now:Date.now()};
+  const secondRequestId=randomUUID();
+  await assert.rejects(runPlayerAction(pool,{playerId:id2,requestId:secondRequestId,route:"canjear",payload,execute:async(client,state,player)=>{
+   const ctx={client,player,playerId:String(player.id),requestId:secondRequestId,route:"canjear",now:Date.now()};
    return {state,result:await actions.canjear(ctx,state,payload)};
   }}),/agotó/);
   assert.equal((await getPlayer(pool,id2)).state.harv,10);
