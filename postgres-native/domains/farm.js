@@ -7,14 +7,20 @@ export const FARM_RULES = Object.freeze({
 });
 const fail=(message)=>{const e=new Error(message);e.status=400;throw e;};
 const finite=(v)=>Number.isFinite(Number(v))?Number(v):0;
-export function plantCrop(state,plotIndex,cropId,now,{rng=Math.random,doubleChance=FARM_RULES.doubleChance,sickChance=FARM_RULES.sickPlotChance}={}){
+export function plantCrop(state,plotIndex,cropId,now,{
+ rng=Math.random,doubleChance=FARM_RULES.doubleChance,sickChance=FARM_RULES.sickPlotChance,growthMultiplier=1
+}={}){
  validateCrop(cropId,state.level??25);
  if(!Number.isInteger(plotIndex)||plotIndex<0||plotIndex>=state.plots.length)fail("Parcela inválida");
  if(state.plots[plotIndex])fail("La parcela está ocupada");
+ if(!Number.isFinite(growthMultiplier)||growthMultiplier<=0)fail("Multiplicador de crecimiento inválido");
  takeSeedLot(state,cropId,1);
- const duration=CROPS[cropId].hours*HOUR;
- const doubled=rng()<doubleChance, sick=rng()<sickChance;
- state.plots[plotIndex]={c:cropId,rem:duration,lt:now, ...(doubled?{x:true}:{}), ...(sick?{sk:duration/2}:{})};
+ // Preserve the legacy random draw order: double, sickness chance, then sickness threshold.
+ const duration=Math.max(1,Math.round(CROPS[cropId].hours*HOUR/growthMultiplier));
+ const doubled=rng()<doubleChance;
+ const plot={c:cropId,rem:duration,tot:duration,lt:now,sa:now,x:doubled};
+ if(sickChance>0&&rng()<sickChance)plot.sk=Math.max(1,Math.round(duration*(0.15+0.7*rng())));
+ state.plots[plotIndex]=plot;
  return state;
 }
 export function stepFarmPlots(state,now,{dryH=FARM_RULES.dryH}={}){
