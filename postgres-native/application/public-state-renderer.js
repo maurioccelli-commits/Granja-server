@@ -115,7 +115,7 @@ export function createLegacyPublicStateRenderer(config={}){
   if(!client||typeof client.query!=="function")throw new TypeError("La proyección pública requiere el cliente PostgreSQL de solo lectura");
   if(!Number.isSafeInteger(now)||now<0)throw new TypeError("La proyección pública requiere un timestamp seguro y único");
   const extra=object(state.extra);
-  const playerRow={...player,id:String(playerId),...state,extra};
+  const playerRow={...player,...state,id:String(playerId),extra};
   const [
    referral,coop,prizes,adsgram,monetag,codeCount,eventsResult,
   ]=await Promise.all([
