@@ -4,8 +4,6 @@ import { FARM_RULES } from "../domains/farm.js";
 
 const fail=(message)=>{throw Object.assign(new Error(message),{status:400});};
 const number=(v)=>Number.isFinite(Number(v))?Number(v):0;
-const positiveInt=(v)=>Number.isSafeInteger(v)&&v>0;
-const DAY=24*60*60*1000;
 const CODE_PATTERN=/^[A-Z0-9_-]{3,24}$/;
 
 function normalizeRewards(raw){
@@ -20,7 +18,7 @@ function normalizeRewards(raw){
  return rewards;
 }
 
-export function createCodeActionHandlers({recordLedger=async()=>{},rng=Math.random}={}){
+export function createCodeActionHandlers({recordLedger=async()=>{}}={}){
  return Object.freeze({
   canjear:async(ctx,state,{code}={})=>{
    const normalized=String(code||"").trim().toUpperCase();
@@ -59,7 +57,6 @@ export function createCodeActionHandlers({recordLedger=async()=>{},rng=Math.rand
      state.plots.push(null);const index=state.plots.length-1;
      water[index]=Math.min(Math.max(ctx.now,water[index]||0)+FARM_RULES.newPlotWaterH*3_600_000,ctx.now+FARM_RULES.maxWaterH*3_600_000);
      const lc=state.extra.lc||(state.extra.lc={});lc.r=(lc.r||0)+1;
-     if(rng()<FARM_RULES.doubleChance)state.extra.plotDouble??=[];
     }
     if(count>0){details.push(count+" parcela"+(count>1?"s":""));ledger.push({resource:"plot",delta:count,metadata:{code:normalized}});}
    }
