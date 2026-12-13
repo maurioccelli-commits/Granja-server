@@ -10,7 +10,7 @@ test("provider callback adapter exposes the legacy Adsgram and Monetag paths",()
  assert.deepEqual(ADS_CALLBACK_HTTP_ROUTES,["/ads/reward","/ads/monetag"]);
 });
 test("Adsgram callback passes the shared secret, user ID and one timestamp",async()=>{
- const calls=[],service={
+ const calls=[],service={legacyLifecycleReady:true,
   async adsgramCallback(args){calls.push(args);return {result:{ok:true,route:"ad/reward"}};},
   async monetagPostback(){throw new Error("unexpected");},
  };
@@ -21,7 +21,7 @@ test("Adsgram callback passes the shared secret, user ID and one timestamp",asyn
 });
 test("Monetag callback passes all query fields without trusting player IDs",async()=>{
  let call;
- const service={
+ const service={legacyLifecycleReady:true,
   async adsgramCallback(){throw new Error("unexpected");},
   async monetagPostback(args){call=args;return {ok:true,registrado:true,recompensa:false};},
  };
@@ -31,8 +31,14 @@ test("Monetag callback passes all query fields without trusting player IDs",asyn
  assert.equal(call.query.get("ymid"),"1_x");assert.equal(call.query.get("event_type"),"impression");
  assert.deepEqual(JSON.parse(res.body),{ok:true,registrado:true,recompensa:false});
 });
+test("provider callbacks fail closed until the complete game lifecycle is configured",async()=>{
+ const service={legacyLifecycleReady:false,async adsgramCallback(){throw new Error("must not run");},async monetagPostback(){throw new Error("must not run");}};
+ const handler=createAdsCallbackHttpHandler({service}),res=response();
+ await handler(request("/ads/reward?secret=secret&userid=42"),res);
+ assert.equal(res.status,503);
+});
 test("provider callback errors preserve client status and unsupported methods fail closed",async()=>{
- const service={
+ const service={legacyLifecycleReady:true,
   async adsgramCallback(){throw Object.assign(new Error("no"),{status:401});},
   async monetagPostback(){return {ok:true};},
  };
