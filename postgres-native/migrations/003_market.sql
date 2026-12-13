@@ -54,8 +54,8 @@ CREATE TABLE IF NOT EXISTS market_risk_events (
  window_start BIGINT NOT NULL, occurred_at BIGINT NOT NULL,
  status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','reviewed','dismissed','actioned')),
  review_note TEXT NOT NULL DEFAULT '', reviewed_at BIGINT NOT NULL DEFAULT 0,
- UNIQUE(kind,buyer_id,seller_id,window_start)
-);
+ );
+CREATE UNIQUE INDEX IF NOT EXISTS market_risk_pair_window_unique_idx ON market_risk_events(kind,buyer_id,seller_id,window_start) NULLS NOT DISTINCT;
 CREATE INDEX IF NOT EXISTS market_risk_time_idx ON market_risk_events(occurred_at DESC);
 CREATE TABLE IF NOT EXISTS market_restrictions (
  player_id BIGINT PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
