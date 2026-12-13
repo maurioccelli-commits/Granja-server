@@ -18,16 +18,15 @@ CREATE TABLE IF NOT EXISTS market_ledger (
  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
  listing_id UUID NOT NULL REFERENCES market_listings(id), actor_id BIGINT NOT NULL REFERENCES players(id),
  counterparty_id BIGINT NOT NULL REFERENCES players(id),
- kind TEXT NOT NULL CHECK(kind IN ('create','purchase','cancel','expire','fee','refund')),
+ kind TEXT NOT NULL CHECK(kind IN ('published','purchase','cancelled','expired')),
  item_type TEXT NOT NULL, item_id INTEGER NOT NULL, item_qty BIGINT NOT NULL CHECK(item_qty >= 0),
  pay_type TEXT NOT NULL, pay_id INTEGER NOT NULL, pay_qty BIGINT NOT NULL CHECK(pay_qty >= 0),
  fee BIGINT NOT NULL DEFAULT 0 CHECK(fee >= 0), created_at BIGINT NOT NULL,
- CHECK(actor_id <> counterparty_id)
-);
+ );
 CREATE INDEX IF NOT EXISTS market_ledger_listing_idx ON market_ledger(listing_id,created_at,id);
 CREATE INDEX IF NOT EXISTS market_ledger_actor_idx ON market_ledger(actor_id,created_at DESC,id DESC);
 CREATE TABLE IF NOT EXISTS market_requests (
- request_id UUID PRIMARY KEY, actor_id BIGINT NOT NULL REFERENCES players(id),
+ request_id TEXT PRIMARY KEY, actor_id BIGINT NOT NULL REFERENCES players(id),
  action TEXT NOT NULL, payload_hash BYTEA NOT NULL, result JSONB NOT NULL, created_at BIGINT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS market_requests_actor_time_idx ON market_requests(actor_id,created_at DESC);
