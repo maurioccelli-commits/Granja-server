@@ -14,6 +14,12 @@ export const farmerLevelForXp=xp=>{
  while(level<FARMER_MAX_LEVEL&&xp>=farmerXpForLevel(level+1))level++;
  return level;
 };
+export function addFarmerXp(player,amount){
+ farmerLevel(player);
+ const cap=farmerXpForLevel(FARMER_MAX_LEVEL);
+ player.extra.gxp=Math.min(cap,(Number(player.extra.gxp)||0)+Math.max(0,Number(amount)||0));
+ return player.extra.gxp;
+}
 export function farmerLevel(player){
  const extra=player.extra||(player.extra={});
  if(!Number.isFinite(extra.gxp)){
@@ -68,7 +74,7 @@ export function nextFarmerTask(player,farmer,now,{
 }
 export function performFarmerWork(player,farmer,now,deps){
  const {
-  takeFarmerSeed,plantCrop,payCrop,track=()=>{},weekAdd=()=>{},addExperience=(p,amount)=>{p.extra.gxp=(Number(p.extra.gxp)||0)+amount;},sickThreshold=()=>null,
+  takeFarmerSeed,plantCrop,payCrop,track=()=>{},weekAdd=()=>{},addExperience=addFarmerXp,sickThreshold=()=>null,
   waterPlot=defaultWaterPlot,doubleAnimal=()=>{},doublePlot=()=>{},feedQuotaFor=feedQuota,
   onCureAnimal=()=>{},onCurePlot=()=>{},trackAction=track
  }=deps;
