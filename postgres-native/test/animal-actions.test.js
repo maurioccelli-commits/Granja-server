@@ -4,7 +4,7 @@ import { createAnimalActionHandlers } from "../application/animal-actions.js";
 import { ANIMALS } from "../domains/animals.js";
 import { HOUR } from "../domains/crops.js";
 
-function player(){return {harv:5000,animals:ANIMALS.map(()=>({n:0,fu:0,pt:0,st:0,wa:0,an:[]})),extra:{ag:3,pr:ANIMALS.map(()=>0)}};}
+function player(){return {harv:5000,plots:[null],animals:ANIMALS.map(()=>({n:0,fu:0,pt:0,st:0,wa:0,an:[]})),extra:{ag:3,pr:ANIMALS.map(()=>0)}};}
 const ctx={now:1_800_000_000_000,playerId:"123",requestId:"00000000-0000-4000-8000-000000000001"};
 test("animal purchase charges harvest and creates individual animal records",async()=>{
  const p=player();let ledger;
