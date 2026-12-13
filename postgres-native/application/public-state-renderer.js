@@ -124,7 +124,7 @@ export function createLegacyPublicStateRenderer(config={}){
    buildRankingPrizeViews(client,playerRow,now),
    readAdState(client,playerId,"adsgram",now,adsConfig),
    readAdState(client,playerId,"monetag",now,adsConfig),
-   client.query("SELECT COUNT(*)::int AS n FROM redemptions WHERE player_id=$1",[String(playerId)]),
+   client.query("SELECT COUNT(*)::int AS n FROM code_redemptions WHERE player_id=$1",[String(playerId)]),
    client.query("SELECT id,type,title,description,params,status,duration_ms,ends_at,remaining_ms,starts_at,created_at,updated_at FROM game_events ORDER BY id ASC"),
   ]);
   const codeCountValue=number(codeCount.rows[0]?.n);
