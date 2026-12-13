@@ -17,10 +17,12 @@ export function createPlayerApplicationService({
   afterAction = [],
   renderState = state => state,
   actionRunner = runPlayerAction,
+  resolveLockIds = async () => [],
 }) {
   if (!pool || typeof pool.query !== "function") throw new TypeError("Se requiere un pool PostgreSQL");
   if (!actions || typeof actions !== "object" || Array.isArray(actions)) throw new TypeError("Se requiere un registro de acciones");
   if (!Array.isArray(beforeAction) || !Array.isArray(afterAction)) throw new TypeError("Los hooks deben ser arreglos");
+  if(typeof resolveLockIds!=="function")throw new TypeError("resolveLockIds debe ser una función");
 
   const registry = new Map(Object.entries(actions));
   for (const [route, handler] of registry) {
@@ -34,8 +36,10 @@ export function createPlayerApplicationService({
     const handler = registry.get(route);
     if (!handler) throw fail("Acción no implementada", 404);
 
+    const lockPlayerIds=await resolveLockIds({playerId:String(playerId),requestId,route,payload,now});
+    if(!Array.isArray(lockPlayerIds))throw new TypeError("resolveLockIds debe devolver un arreglo");
     return actionRunner(pool, {
-      playerId, requestId, route, payload, now,
+      playerId, requestId, route, payload, now, lockPlayerIds,
       execute: async (client, state, player) => {
         const context = { client, player, playerId: String(playerId), requestId, now, route };
         for (const hook of beforeAction) await hook(context, state, payload);
