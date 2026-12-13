@@ -36,3 +36,4 @@ jobs:
       - run: npm run test:postgres-native
         env:
           DATABASE_URL: postgres://granja_test:granja_test@localhost:5432/granja_test
+      - run: npm run test:frontend
