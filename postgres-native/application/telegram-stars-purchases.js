@@ -57,10 +57,9 @@ export function createTelegramStarsPurchaseHandlers({
   if (typeof preparePlayer!=="function" || typeof finalizePlayer!=="function") throw new TypeError("Telegram Stars exige hooks de ciclo del jugador");
   if (typeof rng!=="function" || !Number.isFinite(doubleChance) || doubleChance<0 || doubleChance>1) throw new TypeError("Configuración aleatoria inválida");
 
-  async function validateInvoice({client,player,invoice,totalAmount,now}) {
-    const draft=structuredClone(player.state);
-    if (!stateReady(draft)) return fail("El estado de la granja todavía no está inicializado");
-    await preparePlayer({client,player,state:draft,now,mode:"validate",invoice});
+  async function validatePreparedInvoice({client,player,invoice,totalAmount,now,draft,prepare=true}) {
+    if(!stateReady(draft)) return fail("El estado de la granja todavía no está inicializado");
+    if(prepare)await preparePlayer({client,player,state:draft,now,mode:"validate",invoice});
     stepFarmPlots(draft,now);
     const p=invoice.params||{};
     let eligiblePlots;
@@ -98,9 +97,7 @@ export function createTelegramStarsPurchaseHandlers({
         if(p.plot!=="todas" && !canWaterPlot(draft,p.plot,p.hours,now)) return fail("No se puede regar esa parcela ahora");
         break;
       case "water_quantity":
-        break;
       case "water":
-        break;
       case "farmer":
         break;
       case "remedy":
@@ -110,6 +107,28 @@ export function createTelegramStarsPurchaseHandlers({
         return fail("Compra no reconocida");
     }
     return {ok:true};
+  }
+
+  async function validateInvoice({client,player,invoice,totalAmount,now}) {
+    return validatePreparedInvoice({client,player,invoice,totalAmount,now,draft:structuredClone(player.state),prepare:true});
+  }
+
+  // Invoice-link quote: only a detached snapshot is advanced. No player state or ledger is persisted.
+  // Telegram pre-checkout repeats full validation against the then-current locked player state.
+  async function quoteInvoice({client,player,invoice,now}) {
+    const draft=structuredClone(player.state);
+    if(!stateReady(draft))return fail("El estado de la granja todavía no está inicializado");
+    stepFarmPlots(draft,now);
+    const p=invoice.params||{};
+    let eligiblePlots;
+    if(invoice.type==="plot_watering") {
+      eligiblePlots=p.plot==="todas"?dryPlots(draft,now).length:canWaterPlot(draft,p.plot,p.hours,now)?1:0;
+      if(eligiblePlots<1)return fail("No hay parcelas disponibles para regar");
+    }
+    const amount=catalog.expectedAmount(invoice,{eligiblePlots});
+    if(!Number.isSafeInteger(amount)||amount<=0)return fail("Producto o importe Stars inválido");
+    const verdict=await validatePreparedInvoice({client,player,invoice,totalAmount:amount,now,draft,prepare:false});
+    return verdict.ok?{ok:true,amount}:{ok:false,error:verdict.error};
   }
 
   async function applyPurchase({client,player,state,invoice,payment,now}) {
@@ -209,5 +228,5 @@ export function createTelegramStarsPurchaseHandlers({
     await finalizePlayer({client,player,state,invoice,payment,now,result});
     return {ok:true,state,result,ledger};
   }
-  return Object.freeze({validateInvoice,applyPurchase});
+  return Object.freeze({quoteInvoice,validateInvoice,applyPurchase});
 }
