@@ -60,7 +60,7 @@ test("farmer feeds and waters only the individual animals that need care",()=>{
  const doubled=[];
  const worked=performFarmerWork(p,f,now,{takeFarmerSeed:()=>true,plantCrop:()=>null,payCrop:()=>0,doubleAnimal:(group,until)=>doubled.push({id:group.an[0].id,until})});
  assert.equal(worked,true);
- assert.equal(p.animals[0].an[0].fu,now+12*H);
+ assert.equal(p.animals[0].an[0].fu,now+24*H);
  assert.equal(p.animals[0].an[0].wa,now+12*H);
  assert.equal(p.animals[0].an[1].fu,now+24*H);
  assert.equal(p.animals[0].an[1].wa,now+24*H);
