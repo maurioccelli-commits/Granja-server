@@ -13,6 +13,7 @@ on:
       - "work/postgresql-mgr-withdrawals-v1"
     paths:
       - "lib/postgres-mgr-withdrawals.js"
+      - "lib/postgres-transaction.js"
       - "migrations/postgresql/006-mgr-withdrawal-hash-uniqueness.sql"
       - "test-postgres-mgr-withdrawals.mjs"
       - ".github/workflows/postgres-mgr-accounting.yml"
