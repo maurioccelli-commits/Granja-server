@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { openDb, createGame, RULES } from "./server.js";
+import { openDb, createGame, RULES, CROPS } from "./server.js";
 
 const HOUR = 60 * 60 * 1000;
 let now = 1_900_000_000_000;
@@ -22,7 +22,7 @@ try {
     aguas: 2, remedios: 4, parcelas: 2, maxUses: 2, durationH: 24,
   });
   const redeemed = game.canjear(first, "Canje 1", { code });
-  assert.equal(redeemed.premio, "75 🌾 · 3 × " + (await import("./server.js")).CROPS[0].name + " · 2 💧 · 4 💊 · 2 parcelas");
+  assert.equal(redeemed.premio, "75 🌾 · 3 × " + CROPS[0].name + " · 2 💧 · 4 💊 · 2 parcelas");
   const after = db.prepare("SELECT harv,seeds,plots,extra FROM players WHERE id=?").get(first);
   const afterSeeds = JSON.parse(after.seeds);
   const afterPlots = JSON.parse(after.plots);
@@ -56,7 +56,8 @@ try {
   });
   assert.throws(() => game.canjear(third, "Canje 3", { code: scheduled }), /todavía no está activo/i);
   now += HOUR;
-  assert.equal(game.canjear(third, "Canje 3", { code: scheduled }).harv, undefined);
+  const scheduledBefore = game.estado(third).harv;
+  assert.equal(game.canjear(third, "Canje 3", { code: scheduled }).harv, scheduledBefore + 1);
   now += HOUR;
   const expired = game.adminCodigoCrear({
     code: "EXPIRETEST1", harv: 1, maxUses: 1, durationH: 1,
