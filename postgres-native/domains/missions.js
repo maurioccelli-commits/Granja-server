@@ -88,11 +88,14 @@ export function trackMissionProgress(player,kind,amount=1,now){
 }
 export function buildPeriodView(player,now){
  return Object.fromEntries(Object.keys(PERIODIC).map(kind=>{
-  const state=ensurePeriod(player,kind,now);
+  const stored=player.extra?.pm2?.[kind];
+  const state=stored&&stored.k===periodKey(kind,now)?stored:{c:{},cl:[]};
+  const counts=state.c&&typeof state.c==="object"&&!Array.isArray(state.c)?state.c:{};
+  const claimed=Array.isArray(state.cl)?state.cl:[];
   return [kind,{name:PERIODIC[kind].name,endsIn:periodEnd(kind,now)-now,
    list:Object.entries(PERIODIC[kind].defs).map(([key,definitions])=>({
-    k:key,text:PERIODIC_TEXT[key],prog:state.c[key]||0,
-    tiers:definitions.map((tier,index)=>({g:tier.g,r:tier.r,claimed:state.cl.includes(key+index)}))
+    k:key,text:PERIODIC_TEXT[key],prog:counts[key]||0,
+    tiers:definitions.map((tier,index)=>({g:tier.g,r:tier.r,claimed:claimed.includes(key+index)}))
    }))
   }];
  }));
