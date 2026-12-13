@@ -26,6 +26,6 @@ export function extractTelegramInitData(headers){
  const get=key=>typeof headers?.get==="function"?headers.get(key):headers?.[key]??headers?.[key.toLowerCase()];
  const authorization=get("authorization")||"";
  if(typeof authorization==="string"&&authorization.startsWith("tma "))return authorization.slice(4).trim();
- const header=get("x-telegram-init-data");
+ const header=get("x-telegram-init-data")||get("x-init-data");
  return typeof header==="string"?header.trim():"";
 }
