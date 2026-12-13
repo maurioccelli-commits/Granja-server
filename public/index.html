@@ -1564,9 +1564,10 @@ const sumM = (a, d) => (d.lv && (a.an || []).length === a.n ? a.an.reduce((t, r)
 function animalLive(i, k, nowMs) {
   const d = S.animalDefs[i], a = S.animals[i], r = (a.an || [])[k];
   if (!r) return null;
-  const fedMs = Math.max(0, (Number(r.fu) || 0) - nowMs), waMs = Math.max(0, (Number(r.wa) || 0) - nowMs);
+  const fedUntil = r.fu === undefined ? a.fu : r.fu, waterUntil = r.wa === undefined ? a.wa : r.wa;
+  const fedMs = Math.max(0, (Number(fedUntil) || 0) - nowMs), waMs = Math.max(0, (Number(waterUntil) || 0) - nowMs);
   const groupStart = Number(a.pt) || nowMs, start = Math.max(groupStart, Number(r.g) || groupStart);
-  const finish = Math.min(nowMs, Number(r.fu) || 0, Number(r.wa) || 0);
+  const finish = Math.min(nowMs, Number(fedUntil) || 0, Number(waterUntil) || 0);
   const productive = r.en ? 0 : Math.max(0, finish - start);
   const doubled = !r.en && r.dx ? Math.max(0, Math.min(start + productive, Number(r.dx) || 0) - start) : 0;
   const production = d.rate * mAni(r, d) * (productive + doubled) / HOUR;
