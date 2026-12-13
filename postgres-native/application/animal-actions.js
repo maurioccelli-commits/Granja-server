@@ -1,4 +1,4 @@
-import { ANIMALS,addAnimal,normalizeAnimal,animalMultiplier,animalIndividualFeedQuota,findAnimalRecord,syncGroupCareTimers,animalCareSummary,countSickAnimals,healAnimals } from "../domains/animals.js";
+import { ANIMALS,ANIMAL_RULES,addAnimal,normalizeAnimal,animalMultiplier,animalIndividualFeedQuota,findAnimalRecord,syncGroupCareTimers,animalCareSummary,countSickAnimals,healAnimals } from "../domains/animals.js";
 import { HOUR } from "../domains/crops.js";
 
 const fail=(message)=>{throw Object.assign(new Error(message),{status:400});};
@@ -46,7 +46,7 @@ export function buildAnimalCareView(state,now=Date.now()){
      hungry:status.hungry,thirsty:status.thirsty,sick:status.sick,
      feedUntil:status.feedUntil,waterUntil:status.waterUntil,
      doubleUntil:record.dx&&record.dx>now?record.dx:0,
-     sickUntil:record.en?record.en+72*HOUR:0,
+     sickUntil:record.en?record.en+ANIMAL_RULES.sickDieH*HOUR:0,
     };
    }),
   };
