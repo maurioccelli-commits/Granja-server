@@ -56,7 +56,7 @@ test("a concurrent final redemption fails closed if the conditional usage increm
  await assert.rejects(()=>createCodeActionHandlers().canjear({...ctx,client:db},p,{code:"GRANJA25"}),/agotó/);
 });
 test("durable limiter reserves attempts atomically and clears on success",async()=>{
- const calls=[];const pool={query:async(sql,params)=>{calls.push({sql,params});return {rows:[{failure_count:5,window_started_at:ctx.now}],rowCount:1};}};
+ const calls=[];const pool={query:async(sql,params)=>{calls.push({sql,params});return {rows:[{failure_count:6,window_started_at:ctx.now}],rowCount:1};}};
  await assert.rejects(()=>reserveCodeAttempt(pool,"123",ctx.now),/Demasiados intentos/);
  assert.match(calls[0].sql,/ON CONFLICT/);
  await clearCodeFailures(pool,"123");assert.match(calls[1].sql,/DELETE FROM code_failures/);
