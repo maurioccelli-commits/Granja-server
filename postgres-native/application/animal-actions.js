@@ -69,7 +69,7 @@ export function createAnimalActionHandlers({
    if(!records.length)fail(animalId!==undefined||k!==undefined?"Animal inválido":"No hay animales con hambre");
    const plans=records.map(record=>{
     const until=Math.max(ctx.now,finite(record.fu))+hours*HOUR;
-    if(until>ctx.now+MAX_FEED_H*HOUR)fail("Ese animal ya tiene comida para "+(Math.floor(Math.max(0,finite(record.fu)-ctx.now)/HOUR*10)/10)+" h. El máximo es 24 h");
+    if(until>ctx.now+MAX_FEED_H*HOUR)fail("Ese animal ya tiene comida para "+(Math.floor(Math.max(0,finite(record.fu)-ctx.now)/HOUR*10)/10)+" h. El máximo es "+MAX_FEED_H+" h");
     return {record,until,cost:Math.round(animalIndividualFeedQuota(record,definition)*hours/12)};
    });
    const cost=plans.reduce((sum,item)=>sum+item.cost,0);
@@ -113,7 +113,7 @@ export function createAnimalActionHandlers({
    const groupPrice=Math.ceil(waterPrice(hours)*(1-discount)-1e-9);
    const plans=records.map(record=>{
     const remaining=Math.max(0,finite(record.wa)-ctx.now);
-    if(remaining+hours*HOUR>ANIMAL_RULES.maxWaterH*HOUR+1)fail("Ese animal ya tiene agua para "+(Math.floor(remaining/HOUR*10)/10)+" h. El máximo es 24 h");
+    if(remaining+hours*HOUR>ANIMAL_RULES.maxWaterH*HOUR+1)fail("Ese animal ya tiene agua para "+(Math.floor(remaining/HOUR*10)/10)+" h. El máximo es "+ANIMAL_RULES.maxWaterH+" h");
     return {record,until:Math.max(ctx.now,finite(record.wa))+hours*HOUR,cost:waterShare(group,record,groupPrice)};
    });
    let entry;
