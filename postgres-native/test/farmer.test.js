@@ -67,3 +67,9 @@ test("farmer feeds and waters only the individual animals that need care",()=>{
  assert.deepEqual(doubled.map(x=>x.id),[1,1]);
  assert.equal(p.extra.ag,0);
 });
+
+test("farmer warns when enabled animal watering has no water stock",()=>{
+ const p=player();p.extra.fm={until:100,lt:0,sd:[],on:{pl:0,re:1,al:0}};
+ p.animals=[{n:1,an:[{id:1,fu:100,wa:0}]}];p.extra.ag=0;
+ assert.ok(farmerWarnings(p,50).some(message=>message.includes("animales")));
+});
