@@ -24,6 +24,7 @@ import { createTelegramStarsCatalog } from "./telegram-stars-catalog.js";
 import { createTelegramStarsPurchaseHandlers } from "./telegram-stars-purchases.js";
 import { createTelegramStarsPaymentService } from "./telegram-stars-service.js";
 import { createProgressionActionHandlers,buildProgressionViews } from "./progression-actions.js";
+import { createReferralActionHandlers,buildReferralSummary } from "./referral-actions.js";
 
 export function createFarmApplicationService(options={}){
   const {pool,actionRunner,modifiers,rng=Math.random,waterPrice,isCropUnlocked,renderState}=options;
@@ -49,6 +50,7 @@ export function createFarmApplicationService(options={}){
     ...createCodeActionHandlers({recordLedger}),
     ...createAdsActionHandlers({config:options.adsConfig||{},modifiers:(ctx,state)=>ctx.modifiers??modifiers?.(ctx,state)??{},rng,track,recordLedger}),
     ...createProgressionActionHandlers({rng,recordLedger,addWeeklyScore}),
+    ...createReferralActionHandlers({recordLedger,enabled:options.referralsEnabled??true,appLink:options.appLink||""}),
   };
   const prepareModifiers=async(ctx,state)=>{
     const suppliedAt=options.farmerOffline?.modifiersAt;
@@ -166,6 +168,15 @@ export function createFarmApplicationService(options={}){
       now:options.now||(()=>Date.now()),
     });
   }
+  async function referralView(playerId,now=Date.now()){
+    const result=await pool.query("SELECT id,name,banned,state,created_at FROM players WHERE id=$1",[String(playerId)]);
+    const player=result.rows[0];
+    if(!player)throw Object.assign(new Error("Jugador no encontrado"),{status:404});
+    if(player.banned)throw Object.assign(new Error("Cuenta suspendida"),{status:403});
+    return buildReferralSummary(pool,player,structuredClone(player.state),now,{
+      enabled:options.referralsEnabled??true,appLink:options.appLink||"",
+    });
+  }
   async function progressionView(playerId,now=Date.now()){
     const result=await pool.query("SELECT id,name,banned,state FROM players WHERE id=$1",[String(playerId)]);
     const player=result.rows[0];
@@ -202,7 +213,7 @@ export function createFarmApplicationService(options={}){
     pool,active:options.marketActive===true,crops:options.crops||[],animals:options.animals||[],authorizeAdmin:options.authorizeAdmin,
     preparePlayer:async(ctx,state,player)=>{for(const hook of beforeAction)await hook({...ctx,player},state,{});},
   });
-  return Object.freeze({...service,mutate,...adsCallbacks,telegramStars,telegramStarsCatalog,progressionView,animalCareView:(state,now=Date.now())=>buildAnimalCareView(state,now),animalCareDashboard:(state,now=Date.now())=>buildAnimalCareDashboard(state,now),
+  return Object.freeze({...service,mutate,...adsCallbacks,telegramStars,telegramStarsCatalog,progressionView,referralView,animalCareView:(state,now=Date.now())=>buildAnimalCareView(state,now),animalCareDashboard:(state,now=Date.now())=>buildAnimalCareDashboard(state,now),
     mercadoPublicar:market.publish,mercadoComprar:market.buy,mercadoCancelar:market.cancel,
     mercadoCalificar:market.review,mercadoEstado:market.marketState,expireMarketListings:market.expireListings,
     adminMercado:market.adminSnapshot,adminRestringirMercado:market.setRestriction,
