@@ -62,6 +62,42 @@ test("last owner departure removes the empty cooperative",async()=>{
  await createCoopActionHandlers()["coop/salir"](context(query),state());
  assert.ok(calls.some(sql=>sql.includes("DELETE FROM coops")));
 });
+test("cooperative visit locks the owner, runs their lifecycle and returns the legacy visit view",async()=>{
+ const ownerState={name:"Owner",harv:0,plots:[{c:0,rem:4*60*60*1000,tot:8*60*60*1000,lt:now,en:false,dead:false}],extra:{wa:[now+2*60*60*1000],dc:[],dp:[],ag:0,rm:0}};
+ const ownerRow={id:"456",name:"Owner",banned:false,state:ownerState};
+ const helperRow={id:playerId,name:"Helper",banned:false,state:state()};
+ const calls=[];let prepared=0,finished=0;
+ const query=async(sql,args)=>{calls.push({sql,args});
+  if(sql.includes("SELECT m.player_id,m.coop_id,c.name"))return {rows:[{player_id:playerId,coop_id:"9",name:"Team"},{player_id:"456",coop_id:"9",name:"Team"}],rowCount:2};
+  if(sql.includes("COUNT(*)::int AS n FROM coop_help_log"))return {rows:[{n:1}],rowCount:1};
+  return {rows:[],rowCount:1};
+ };
+ const actions=createCoopActionHandlers({prepareOtherPlayer:async(_ctx,other)=>{prepared++;other.extra.prepared=true;},finishOtherPlayer:async(_ctx,other)=>{finished++;other.extra.finished=true;}});
+ const result=await actions["coop/visita"]({client:{query},player:{id:playerId,lockedPlayers:[helperRow,ownerRow]},playerId,now},state(),{ownerId:"456"});
+ assert.equal(result.ownerId,"456");assert.equal(result.name,"Owner");assert.equal(result.coop,"Team");
+ assert.equal(result.helpUsed,1);assert.equal(prepared,1);assert.equal(finished,1);
+ const update=calls.find(x=>x.sql.includes("UPDATE players SET state"));
+ assert.equal(update.args[0],"456");assert.equal(JSON.parse(update.args[1]).extra.finished,true);
+});
+test("cooperative help atomically consumes helper water and updates the locked owner's plot",async()=>{
+ const ownerState={name:"Owner",banned:false,plots:[{c:0,rem:4*60*60*1000,tot:8*60*60*1000,lt:now,en:false,dead:false}],extra:{wa:[0],dc:[],dp:[],ag:0,rm:0}};
+ const ownerRow={id:"456",name:"Owner",banned:false,state:ownerState},helper={harv:0,extra:{ag:1,rm:0}};
+ const calls=[],ledger=[];let prepared=0,finished=0;
+ const query=async(sql,args)=>{calls.push({sql,args});
+  if(sql.includes("SELECT m.player_id,m.coop_id,c.name"))return {rows:[{player_id:playerId,coop_id:"9",name:"Team"},{player_id:"456",coop_id:"9",name:"Team"}],rowCount:2};
+  if(sql.includes("COUNT(*)::int AS n FROM coop_help_log"))return {rows:[{n:0}],rowCount:1};
+  return {rows:[],rowCount:1};
+ };
+ const actions=createCoopActionHandlers({recordLedger:async(_ctx,rows)=>ledger.push(...rows),prepareOtherPlayer:async()=>prepared++,finishOtherPlayer:async()=>finished++});
+ const result=await actions["coop/ayuda"]({client:{query},player:{id:playerId,lockedPlayers:[{id:playerId},ownerRow]},playerId,now},helper,{ownerId:"456",action:"regar",plot:0});
+ assert.equal(result.ok,true);assert.equal(helper.extra.ag,0);
+ assert.equal(ownerState.extra.wa[0],0);
+ const updated=JSON.parse(calls.find(x=>x.sql.includes("UPDATE players SET state")).args[1]);
+ assert.equal(updated.extra.wa[0],now+12*60*60*1000);
+ assert.equal(calls.some(x=>x.sql.includes("INSERT INTO coop_help_log")),true);
+ assert.deepEqual(ledger.map(x=>[x.resource,x.delta]),[["water",-1]]);
+ assert.equal(prepared,1);assert.equal(finished,1);
+});
 test("cooperative reward claim applies weekly target, one-day membership and ledger together",async()=>{
  const entries=[],joined=now-2*24*60*60*1000;
  const query=async(sql)=>{
