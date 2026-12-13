@@ -2525,17 +2525,31 @@ const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".
 // Cada minuto revisa a quién avisar y le escribe por el bot (si el jugador bloqueó el bot, se le apagan los avisos)
 export function iniciarAvisos(game, enviar = (id, text) => tg("sendMessage", {
   chat_id: id, text, ...(CFG.publicUrl ? { reply_markup: { inline_keyboard: [[{ text: "🌱 Abrir mi granja", web_app: { url: CFG.publicUrl } }]] } } : {}),
-})) {
+}), runWithLease = null) {
   let corriendo = false;
   const vuelta = async () => {
     if (corriendo) return; corriendo = true;
-    try {
-      for (const a of game.avisosPendientes()) {
-        try { await enviar(a.id, a.text); }
-        catch (e) { if (/blocked|chat not found|deactivated|forbidden/i.test(e.message)) game.apagarAvisos(a.id); else console.error("Aviso:", e.message); }
+    const trabajo = async ({ assertCurrent } = {}) => {
+      for (const a of await game.avisosPendientes()) {
+        await assertCurrent?.();
+        try {
+          await enviar(a.id, a.text);
+          await assertCurrent?.();
+        } catch (e) {
+          if (/blocked|chat not found|deactivated|forbidden/i.test(e.message)) {
+            await game.apagarAvisos(a.id);
+          } else {
+            console.error("Aviso:", e.message);
+          }
+        }
         await new Promise((r) => setTimeout(r, 60));
       }
-    } catch (e) { console.error("Avisos:", e); } finally { corriendo = false; }
+    };
+    try {
+      if (typeof runWithLease === "function") await runWithLease("telegram-notices", trabajo);
+      else await trabajo();
+    } catch (e) { console.error("Avisos:", e); }
+    finally { corriendo = false; }
   };
   const h = setInterval(vuelta, 60e3); h.unref?.();
   return vuelta;
@@ -2555,32 +2569,41 @@ export function textoCodigo(c) {
 export function iniciarCodigos(game, enviar = (c) => tg("sendMessage", {
   chat_id: CFG.codesChat, text: textoCodigo(c), parse_mode: "HTML", disable_web_page_preview: true,
   reply_markup: { inline_keyboard: [[{ text: "📋 Copiar código", copy_text: { text: c.code } }], [{ text: "🎁 CANJEAR EN LA GRANJA", url: CFG.appLink ? `${CFG.appLink}${CFG.appLink.includes("?") ? "&" : "?"}startapp=c_${c.code}` : CFG.botLink }]] },
-})) {
+}), runWithLease = null) {
   let corriendo = false;
   const reintentos = new Map();
   // Los fallos históricos se vuelven a poner en cola una sola vez al iniciar.
-  try { game.reencolarCodigosFallidos?.(); } catch (e) { console.error("No se pudieron recuperar códigos pendientes:", e.message); }
+  Promise.resolve(game.reencolarCodigosFallidos?.()).catch((e) =>
+    console.error("No se pudieron recuperar códigos pendientes:", e.message));
   const vuelta = async () => {
     if (corriendo) return; corriendo = true;
-    try {
-      game.codigoAuto();
-      for (const c of game.codigosPorPublicar()) {
+    const trabajo = async ({ assertCurrent } = {}) => {
+      await game.codigoAuto();
+      for (const c of await game.codigosPorPublicar()) {
         const estado = reintentos.get(c.code);
         if (estado && Date.now() < estado.proximo) continue;
+        await assertCurrent?.();
         try {
           await enviar(c);
-          game.codigoPublicado(c.code);
+          await assertCurrent?.();
+          await game.codigoPublicado(c.code);
           reintentos.delete(c.code);
           console.log("Código publicado en el canal:", c.code);
         } catch (e) {
+          await assertCurrent?.();
           const intentos = (estado?.intentos || 0) + 1;
           const espera = Math.min(30 * 60e3, 60e3 * (2 ** Math.min(intentos - 1, 5)));
           reintentos.set(c.code, { intentos, proximo: Date.now() + espera });
-          game.codigoPublicado(c.code, e?.message || String(e));
+          await game.codigoPublicado(c.code, e?.message || String(e));
           console.error("Código pendiente de publicación:", c.code, e?.message || e, `Reintento en ${Math.round(espera / 1000)} s`);
         }
       }
-    } catch (e) { console.error("Códigos:", e); } finally { corriendo = false; }
+    };
+    try {
+      if (typeof runWithLease === "function") await runWithLease("telegram-code-publisher", trabajo);
+      else await trabajo();
+    } catch (e) { console.error("Códigos:", e); }
+    finally { corriendo = false; }
   };
   const h = setInterval(vuelta, 30e3); h.unref?.();
   return vuelta;

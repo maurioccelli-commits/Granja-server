@@ -19,6 +19,11 @@ on:
       - "test-postgres-player-state.mjs"
       - "lib/postgres-player-action.js"
       - "test-postgres-player-action.mjs"
+      - "lib/postgres-job-leases.js"
+      - "server.js"
+      - "migrations/postgresql/004-job-leases.sql"
+      - "test-postgres-job-leases.mjs"
+      - "test-postgres-scheduled-loop-adapters.mjs"
       - ".github/workflows/postgres-runtime-primitives.yml"
   push:
     branches:
@@ -30,6 +35,7 @@ on:
       - "work/postgresql-coop-visit-v1"
       - "work/postgresql-player-state-adapter-v1"
       - "work/postgresql-player-action-v1"
+      - "work/postgresql-job-leases-v1"
     paths:
       - "lib/postgres-transaction.js"
       - "test-postgres-transaction-primitives.mjs"
@@ -47,6 +53,9 @@ on:
       - "test-postgres-player-state.mjs"
       - "lib/postgres-player-action.js"
       - "test-postgres-player-action.mjs"
+      - "lib/postgres-job-leases.js"
+      - "migrations/postgresql/004-job-leases.sql"
+      - "test-postgres-job-leases.mjs"
       - ".github/workflows/postgres-runtime-primitives.yml"
 
 jobs:
@@ -91,3 +100,9 @@ jobs:
         run: node --no-warnings test-postgres-player-state.mjs
       - name: Run PostgreSQL player action serialization and rollback tests
         run: node --no-warnings test-postgres-player-action.mjs
+      - name: Run PostgreSQL scheduled job lease and fencing tests
+        run: node --no-warnings test-postgres-job-leases.mjs
+      - name: Test Telegram scheduled loop lease adapters
+        run: node --no-warnings test-postgres-scheduled-loop-adapters.mjs
+      - name: Syntax-check server runtime
+        run: node --check server.js
