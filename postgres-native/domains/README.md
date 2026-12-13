@@ -10,7 +10,7 @@ Each module owns one cohesive game domain. Modules contain deterministic rules a
 | `seeds.js` | Seed inventory and provenance | add/take lots, eligible/excluded accounting |
 | `farm.js` | Plot lifecycle | plant, grow, water, harvest |
 | `staking.js` | Seed staking | accrual and provenance split |
-| `animals.js` | Animal lifecycle and production | normalize, feed quota, add, heal, accrue, disease/death |
+| `animals.js` | Animal lifecycle and production | stable IDs, legacy timer migration, individual care timers, feed quota, add, heal, accrue, disease/death |
 | `missions.js` | Daily, streak and periodic missions | Argentina calendar, roll, progress, period view |
 | `orders.js` | Weekly animal orders | generate, rotate, view, deliver and reward |
 
