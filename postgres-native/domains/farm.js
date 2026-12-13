@@ -39,20 +39,23 @@ export function stepFarmPlots(state,now,{dryH=FARM_RULES.dryH}={}){
  }
  return state;
 }
-export function waterPlot(state,index,hours,now){
+export function waterPlot(state,index,hours,now,{rng=Math.random,doubleChance=FARM_RULES.doubleChance}={}){
  if(!Number.isInteger(hours)||![12,24].includes(hours))fail("Cantidad de horas inválida");
  const plot=state.plots[index];if(!plot||plot.rem<=0||plot.dead)fail("Esa parcela no tiene un cultivo creciendo");
  const wa=state.extra.wa||(state.extra.wa=[]),remaining=Math.max(0,(wa[index]||0)-now);
  if(remaining+hours*HOUR>FARM_RULES.maxWaterH*HOUR+1)fail(`El máximo de agua es ${FARM_RULES.maxWaterH} h`);
  wa[index]=Math.min(Math.max(now,wa[index]||0)+hours*HOUR,now+FARM_RULES.maxWaterH*HOUR);
+ const lc=state.extra.lc||(state.extra.lc={});lc.r=(lc.r||0)+1;
+ if(plot.rem>0&&!plot.x&&doubleChance>0&&rng()<doubleChance)plot.x=true;
  return state;
 }
-export function harvestCrop(state,index){
+export function harvestCrop(state,index,{rewardMultiplier=1}={}){
  const plot=state.plots[index];if(!plot)fail("No hay nada plantado");
  if(plot.dead)fail("Se secó: tirala y volvé a sembrar");
  if(plot.en)fail("Está enferma: aplicale un remedio para que siga creciendo");
  if(plot.rem>0)fail("Todavía no está listo");
- const crop=validateCrop(plot.c),gain=CROPS[crop.id].reward*(plot.x?2:1);
+ if(!Number.isFinite(rewardMultiplier)||rewardMultiplier<0)fail("Multiplicador de cosecha inválido");
+ const crop=validateCrop(plot.c),gain=Math.round(CROPS[crop.id].reward*(plot.x?2:1)*rewardMultiplier);
  state.harv=finite(state.harv)+gain;state.plots[index]=null;
  return {gain,cropId:crop.id};
 }
