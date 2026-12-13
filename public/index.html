@@ -1625,31 +1625,51 @@ function abrirAnimal(i, k) {
   cerrarRiego();
   const def = S.animalDefs[i], a = S.animals[i], r = (a.an || [])[k]; if (!r) return;
   const d = document.createElement("div"); d.id = "sheet";
-  const nowMs = Date.now() + offset, L = aniLive(i, nowMs), lv = r.lv || 0, m = mAni(r, def);
-  const estado = r.en ? "🤒 Enfermo" : r.dx && r.dx > nowMs ? "✨ Producción doble" : !L.fed ? "🍽️ Con hambre" : !L.wet ? "💧 Con sed" : "✅ Sano";
+  const nowMs = Date.now() + offset, L = aniLive(i, nowMs), A = L.animals[k], lv = r.lv || 0, m = mAni(r, def);
+  const estado = A.sick ? "🤒 Enfermo" : !A.fed ? "🍽️ Con hambre" : !A.wet ? "💧 Con sed" : r.dx && r.dx > nowMs ? "✨ Producción doble" : "✅ Sano";
   const sig = def.lv && lv < 4 ? def.lvCost[lv] : 0;
-  const tot = (a.an || []).length;
-  d.innerHTML = `<div class="in"><div class="anNav">${tot > 1 ? `<button id="anPrev" aria-label="Anterior">◀</button>` : "<i></i>"}<h3>${def.icon} ${esc(r.nm || def.name + " " + (k + 1))}<small> ${k + 1}/${tot}</small></h3>${tot > 1 ? `<button id="anNext" aria-label="Siguiente">▶</button>` : "<i></i>"}</div>
-    <div class="li"><span>Nombre</span><input id="anNm" maxlength="16" value="${esc(r.nm || "")}" placeholder="${esc(def.name)} ${k + 1}" style="width:60%;text-align:right"></div>
-    <div class="li"><span>Tipo</span><b>${def.name}</b></div>
-    ${def.lv ? `<div class="li"><span>Nivel</span><b style="color:${LVC[lv]}">● ${S.niveles[lv]} (${lv + 1}/5)</b></div>
-    <div class="li"><span>Producción</span><b>${fmtP(def.rate * m)} ${def.icon}/h${lv ? ` (+${Math.round(lv * S.lvPct * 100)}%)` : ""}</b></div>
-    <div class="li"><span>Comida que gasta</span><b>🌾${num(def.feed * m / 12, 2)}/h</b></div>` : ""}
-    <div class="li"><span>🍽️ Comida restante</span><b>${L.fedMs > 0 ? fmt(L.fedMs) : "vacío"}</b></div>
-    <div class="li"><span>💧 Agua restante</span><b>${L.waMs > 0 ? fmt(L.waMs) : "vacío"}</b></div>
-    <div class="li"><span>Estado</span><b>${estado}</b></div>
-    <p style="margin:8px 0 0">La comida y el agua son del grupo de ${def.name.toLowerCase()}s.</p>
-    ${def.lv ? (sig ? `<button class="btn gold ${S.harv >= sig ? "" : "off"}" id="anUp" style="margin-top:8px">⬆️ Subir a ${S.niveles[lv + 1]} · ${num(sig)} 🌾</button>` : `<p style="margin:8px 0 0;color:${LVC[4]}"><b>🏆 Nivel máximo</b></p>`) : ""}
+  const tot = (a.an || []).length, animalId = Number.isSafeInteger(r.id) ? {animalId:r.id} : {k};
+  const feedOptions = [12,24].map(h => {
+    const cost = Math.round(def.feed * m * h / 12), full = A.fedMs + h * HOUR > S.maxFeedH * HOUR;
+    return \`<button class="btn \${full || S.harv < cost ? "off" : ""}" data-care="feed" data-h="\${h}">🍽️ \${h} h<br>🌾\${num(cost)}</button>\`;
+  }).join("");
+  const waterOptions = [12,24].map(h => {
+    const cost = animalWaterShare(i,k,h), full = A.waMs + h * HOUR > S.rules.maxWaterH * HOUR;
+    const stock = h / 12;
+    return \`<div class="opt"><button class="btn \${full || S.harv < cost ? "off" : ""}" data-care="water" data-via="harv" data-h="\${h}">💧 \${h} h<br>🌾\${num(cost)}</button><button class="btn ghost \${full || S.aguas < stock ? "off" : ""}" data-care="water" data-via="aguas" data-h="\${h}">💧 \${h} h<br>\${stock} agua\${stock>1?"s":""}</button></div>\`;
+  }).join("");
+  d.innerHTML = \`<div class="in"><div class="anNav">\${tot > 1 ? \`<button id="anPrev" aria-label="Anterior">◀</button>\` : "<i></i>"}<h3>\${def.icon} \${esc(r.nm || def.name + " " + (k + 1))}<small> \${k + 1}/\${tot}</small></h3>\${tot > 1 ? \`<button id="anNext" aria-label="Siguiente">▶</button>\` : "<i></i>"}</div>
+    <div class="li"><span>Nombre</span><input id="anNm" maxlength="16" value="\${esc(r.nm || "")}" placeholder="\${esc(def.name)} \${k + 1}" style="width:60%;text-align:right"></div>
+    <div class="li"><span>Tipo</span><b>\${def.name}</b></div>
+    \${def.lv ? \`<div class="li"><span>Nivel</span><b style="color:\${LVC[lv]}">● \${S.niveles[lv]} (\${lv + 1}/5)</b></div>
+    <div class="li"><span>Producción</span><b>\${fmtP(def.rate * m)} \${def.icon}/h\${lv ? \` (+\${Math.round(lv * S.lvPct * 100)}%)\` : ""}</b></div>
+    <div class="li"><span>Comida que gasta</span><b>🌾\${num(def.feed * m / 12, 2)}/h</b></div>\` : ""}
+    <div class="li"><span>🍽️ Comida restante</span><b>\${A.fedMs > 0 ? fmt(A.fedMs) : "vacío"}</b></div>
+    <div class="li"><span>💧 Agua restante</span><b>\${A.waMs > 0 ? fmt(A.waMs) : "vacío"}</b></div>
+    <div class="li"><span>Estado</span><b>\${estado}</b></div>
+    <h3 style="margin:12px 0 6px">🍽️ Alimentar a este animal</h3>
+    <div class="opt">\${feedOptions}</div>
+    <h3 style="margin:12px 0 6px">💧 Regar a este animal</h3>
+    <p class="note" style="margin:0 0 6px">El coste en 🌾 es la parte proporcional de la tarifa anterior del corral. Con agua de stock se descuenta 1 agua cada 12 h.</p>
+    \${waterOptions}
+    \${def.lv ? (sig ? \`<button class="btn gold \${S.harv >= sig ? "" : "off"}" id="anUp" style="margin-top:8px">⬆️ Subir a \${S.niveles[lv + 1]} · \${num(sig)} 🌾</button>\` : \`<p style="margin:8px 0 0;color:\${LVC[4]}"><b>🏆 Nivel máximo</b></p>\`) : ""}
     <button class="btn" id="anSave" style="margin-top:8px">💾 Guardar nombre</button>
-    <button class="btn ghost" id="sheetNo" style="margin-top:8px">Cerrar</button></div>`;
+    <button class="btn ghost" id="sheetNo" style="margin-top:8px">Cerrar</button></div>\`;
   d.onclick = (e) => { if (e.target === d) cerrarRiego(); };
   document.body.appendChild(d); $("sheetNo").onclick = cerrarRiego;
   if (tot > 1) { $("anPrev").onclick = () => abrirAnimal(i, (k - 1 + tot) % tot); $("anNext").onclick = () => abrirAnimal(i, (k + 1) % tot); }
   $("anSave").onclick = async () => { if (await call("animal/nombre", { animal: i, k, nombre: $("anNm").value })) { toast("✏️ Nombre guardado"); abrirAnimal(i, k); } };
   if ($("anUp")) $("anUp").onclick = async () => {
     if ($("anUp").classList.contains("off")) return toast("No te alcanzan las 🌾", true);
-    if (await call("animal/nivel", { animal: i, k })) { toast(`⬆️ ¡Ahora es ${S.niveles[(S.animals[i].an[k] || {}).lv || 0]}!`); abrirAnimal(i, k); }
+    if (await call("animal/nivel", { animal: i, k })) { toast(\`⬆️ ¡Ahora es \${S.niveles[(S.animals[i].an[k] || {}).lv || 0]}!\`); abrirAnimal(i, k); }
   };
+  d.querySelectorAll("[data-care]").forEach(b => b.onclick = async () => {
+    if (b.classList.contains("off")) return toast("No alcanza el recurso o se superaría el máximo acumulable", true);
+    const hours = Number(b.dataset.h), kind = b.dataset.care;
+    const route = kind === "feed" ? "animal/alimentar-individual" : "animal/regar-individual";
+    const payload = {animal:i,...animalId,hours,...(kind === "water" ? {via:b.dataset.via} : {})};
+    if (await call(route,payload)) { cerrarRiego(); toast(kind === "feed" ? "🍽️ ¡Animal alimentado!" : "💧 ¡Animal regado!"); }
+  });
 }
 function abrirRiegoAni(i) {
   cerrarRiego();
