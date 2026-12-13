@@ -68,3 +68,9 @@ test("the sixth attempt is blocked, while a new ten-minute window resets the cou
  const resetPool={query:async()=>({rows:[{failure_count:1,window_started_at:ctx.now+600000}],rowCount:1})};
  await reserveCodeAttempt(resetPool,"123",ctx.now+600000);
 });
+
+test("fractional harvest rewards preserve the legacy numeric amount",async()=>{
+ const db=client({entry:{code:"GRANJA25",rewards:{harv:2.5},max_uses:5,used:0,status:"active",seed_eligible:false}});
+ const p=state();await createCodeActionHandlers().canjear({...ctx,client:db},p,{code:"GRANJA25"});
+ assert.equal(p.harv,12.5);
+});
