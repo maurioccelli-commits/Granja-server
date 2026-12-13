@@ -7,6 +7,7 @@ import path from "node:path";
 import {randomUUID} from "node:crypto";
 import pg from "pg";
 import {importLegacySqlite} from "../scripts/sqlite-import.js";
+import {createPlayerApplicationService} from "../application/player-service.js";
 
 const {Pool}=pg;
 const quote=s=>'"'+s.replaceAll('"','""')+'"';
@@ -100,6 +101,13 @@ test("imports a validated legacy snapshot transactionally into an isolated empty
   const market=await pool.query("SELECT COUNT(*)::int AS n FROM market_listings");
   const payments=await pool.query("SELECT COUNT(*)::int AS n FROM payment_events");
   assert.equal(coop.rows[0].n,0);assert.equal(market.rows[0].n,0);assert.equal(payments.rows[0].n,0);
+  const guardedRead=createPlayerApplicationService({pool,actions:{},renderState:async(_state,{client,playerId})=>{
+   await client.query("UPDATE players SET version=version+1 WHERE id=$1",[playerId]);
+   return {};
+  }});
+  await assert.rejects(()=>guardedRead.readState("1",{now:200}),/read-only transaction/i);
+  const unchanged=await pool.query("SELECT version FROM players WHERE id='1'");
+  assert.equal(unchanged.rows[0].version,1);
   await assert.rejects(()=>importLegacySqlite({file:fixture.file,pool,apply:true,allowIsolated:true}),/Destino no vacío/);
  }finally{
   if(pool)await pool.end();
