@@ -4,6 +4,7 @@ import path from "node:path";
 const REQUIRED_PLAYER_COLUMNS=["id","name","harv","seed","stake","stake_t","plots","created","stake_earned","seeds","stakes","earned","mgr_balance","collect_t","animals","collects","extra","banned","nt_at","last_seen","mgr_balance_nano"];
 const PLAYER_JSON_FIELDS={plots:"array",seeds:"array",stakes:"array",earned:"array",animals:"array",collects:"array",extra:"object"};
 const NULLABLE_PLAYER_JSON_FIELDS=new Set(["animals","collects","extra"]);
+const OTHER_JSON_FIELDS={codes:{rewards:"object"},events:{params:"object"}};
 const RELATIONS=[
  ["referrals","invitee","players","id"],["referrals","inviter","players","id"],
  ["weekly","player_id","players","id"],["monthly","player_id","players","id"],
@@ -14,6 +15,21 @@ const RELATIONS=[
  ["market_listings","seller_id","players","id"]
 ];
 const quote=s=>'"'+String(s).replaceAll('"','""')+'"';
+function inspectJsonColumn(db,table,field,expected,nullable=false){
+ const check={table,field,expected,valid:0,nullOrEmpty:0,malformed:0,wrongType:0};
+ for(const row of db.prepare("SELECT "+quote(field)+" AS value FROM "+quote(table)).iterate()){
+  if(row.value===null||row.value===""){
+   check.nullOrEmpty++;
+   if(!nullable)check.wrongType++;
+   continue;
+  }
+  let parsed;
+  try{parsed=JSON.parse(row.value);}catch{check.malformed++;continue;}
+  const valid=expected==="array"?Array.isArray(parsed):parsed!==null&&typeof parsed==="object"&&!Array.isArray(parsed);
+  if(valid)check.valid++;else check.wrongType++;
+ }
+ return check;
+}
 
 export function inspectLegacySqlite(file){
  if(typeof file!=="string"||!file.trim())throw new TypeError("Se requiere la ruta del archivo SQLite");
@@ -34,24 +50,13 @@ export function inspectLegacySqlite(file){
    orphanChecks.push({table:child,column:childKey,parent,orphans:Number(n)});
   }
   const jsonChecks={};
-  if(tableSet.has("players")){
-   for(const [field,expected] of Object.entries(PLAYER_JSON_FIELDS)){
-    const check={expected,valid:0,nullOrEmpty:0,malformed:0,wrongType:0};
-    if(columns.players.includes(field)){
-     for(const row of db.prepare("SELECT "+quote(field)+" AS value FROM players").iterate()){
-      if(row.value===null||row.value===""){
-       check.nullOrEmpty++;
-       if(!NULLABLE_PLAYER_JSON_FIELDS.has(field))check.wrongType++;
-       continue;
-      }
-      let parsed;
-      try{parsed=JSON.parse(row.value);}catch{check.malformed++;continue;}
-      const valid=expected==="array"?Array.isArray(parsed):parsed!==null&&typeof parsed==="object"&&!Array.isArray(parsed);
-      if(valid)check.valid++;else check.wrongType++;
-     }
-    }
-    jsonChecks[field]=check;
-   }
+  if(tableSet.has("players"))for(const [field,expected] of Object.entries(PLAYER_JSON_FIELDS)){
+   if(columns.players.includes(field))jsonChecks["players."+field]=inspectJsonColumn(db,"players",field,expected,NULLABLE_PLAYER_JSON_FIELDS.has(field));
+  }
+  for(const [table,fields] of Object.entries(OTHER_JSON_FIELDS)){
+   if(!tableSet.has(table))continue;
+   for(const [field,expected] of Object.entries(fields))if(columns[table].includes(field))
+    jsonChecks[table+"."+field]=inspectJsonColumn(db,table,field,expected,false);
   }
   const playerRows=counts.players??null;
   const integrityOk=integrity.length===1&&integrity[0]==="ok";
@@ -59,7 +64,7 @@ export function inspectLegacySqlite(file){
   const malformedJson=Object.values(jsonChecks).reduce((n,x)=>n+x.malformed,0);
   const wrongJsonTypes=Object.values(jsonChecks).reduce((n,x)=>n+x.wrongType,0);
   return {
-   format:"mini-granja-sqlite-preflight-v2",file:path.basename(path.resolve(file)),
+   format:"mini-granja-sqlite-preflight-v3",file:path.basename(path.resolve(file)),
    readOnly:true,integrityOk,integrity,foreignKeyViolations,
    playerRows,tableCount:tables.length,counts,missingPlayerColumns,jsonChecks,
    malformedJson,wrongJsonTypes,orphanChecks,orphanCount,
