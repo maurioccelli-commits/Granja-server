@@ -98,3 +98,19 @@ test("farmer completes cure-and-water phase across corrals before feeding any an
  assert.deepEqual(events,[["cure",1]]);
  assert.equal(p.animals[0].an[0].fu,now+24*H);
 });
+
+test("farmer globally orders animal care: cure all, water all, then feed all",()=>{
+ const p=player(),now=1_800_000_000_000,events=[];
+ p.harv=120;p.extra.rm=1;p.extra.ag=2;
+ p.animals=[
+  {n:1,pt:now,an:[{id:1,g:now,fu:now,wa:now,sk:null}]},
+  {n:1,pt:now,an:[{id:2,g:now,fu:now,wa:now,en:now-1,sk:null}]}
+ ];
+ const f=createFarmerState(now,1);f.on={pl:0,co:0,re:1,al:1,cu:1};
+ performFarmerWork(p,f,now,{
+  takeFarmerSeed:()=>true,plantCrop:()=>null,payCrop:()=>0,sickThreshold:()=>null,
+  onCureAnimal:(_state,index)=>events.push(["cure",index]),
+  doubleAnimal:(group,until)=>events.push([until-now===12*H?"water":"feed",group.an[0].id]),
+ });
+ assert.deepEqual(events,[["cure",1],["water",1],["water",2],["feed",1],["feed",2]]);
+});
