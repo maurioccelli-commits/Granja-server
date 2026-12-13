@@ -65,6 +65,7 @@ export function healAnimals(group,now,sickThreshold=()=>null){
  (group.an||[]).forEach(record=>{if(record.en){delete record.en;record.g=now;record.sk=sickThreshold();healed++;}});
  return healed;
 }
+export function animalIndividualFeedQuota(record,definition){return Math.round(animalMultiplier(record,definition)*definition.feed);}
 export function animalFeedQuota(group,definition){
  const multiplier=(group.an||[]).length===group.n&&definition.lv
   ? group.an.reduce((sum,record)=>sum+animalMultiplier(record,definition),0)
