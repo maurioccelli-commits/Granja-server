@@ -34,8 +34,9 @@ export function createCodeActionHandlers({recordLedger=async()=>{}}={}){
    const selected=await ctx.client.query("SELECT * FROM game_codes WHERE code=$1 FOR UPDATE",[normalized]);
    const entry=selected.rows[0],now=ctx.now;
    if(!entry||entry.status!=="active")fail("Código inválido");
-   if(entry.starts_at&&now<Number(entry.starts_at))fail("Ese código todavía no está activo");
-   if(entry.ends_at&&now>=Number(entry.ends_at))fail("Ese código ya venció");
+   const startsAt=Number(entry.starts_at)||0,endsAt=Number(entry.ends_at)||0;
+   if(startsAt&&now<startsAt)fail("Ese código todavía no está activo");
+   if(endsAt&&now>=endsAt)fail("Ese código ya venció");
    if(Number(entry.used)>=Number(entry.max_uses))fail("Ese código ya se agotó");
    const prior=await ctx.client.query("SELECT 1 FROM code_redemptions WHERE code=$1 AND player_id=$2",[normalized,String(ctx.playerId)]);
    if(prior.rowCount)fail("Ya canjeaste este código");
