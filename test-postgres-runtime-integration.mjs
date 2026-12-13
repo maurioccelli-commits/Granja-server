@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
-import { withPgTransaction, lockPlayers, lockMarketListing, claimTelegramPayment } from "./lib/postgres-transaction.js";
+import { withPgTransaction, lockPlayers, lockMarketListing, claimTelegramPayment, claimMarketRequest } from "./lib/postgres-transaction.js";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error("DATABASE_URL es obligatorio para la prueba PostgreSQL real");
@@ -22,6 +22,7 @@ try {
   await admin.query(`CREATE TABLE "${schema}".market_listings (id TEXT PRIMARY KEY, status TEXT NOT NULL)`);
   await admin.query(`CREATE TABLE "${schema}".operation_requests (request_id TEXT PRIMARY KEY, result TEXT NOT NULL)`);
   await admin.query(`CREATE TABLE "${schema}".payments (charge_id TEXT PRIMARY KEY, player_id BIGINT NOT NULL, stars INTEGER NOT NULL, created BIGINT NOT NULL)`);
+  await admin.query(`CREATE TABLE "${schema}".market_requests (request_id TEXT PRIMARY KEY, actor_id BIGINT NOT NULL, action TEXT NOT NULL, result TEXT NOT NULL, created BIGINT NOT NULL)`);
   await admin.query(`INSERT INTO "${schema}".players(id) VALUES (1), (2), (9)`);
   await admin.query(`INSERT INTO "${schema}".market_listings(id,status) VALUES ('listing-real','active')`);
 
@@ -86,6 +87,31 @@ try {
   );
   assert.equal(paymentRows.rows[0].n, 1);
   assert.equal(paymentRows.rows[0].stars, 25);
+
+  // Same market request ID delivered concurrently: one mutation owner only.
+  const marketClaim = () => withPgTransaction(pool, async (client) => {
+    const claimed = await claimMarketRequest(client, {
+      requestId: "same-market-request",
+      actorId: 2,
+      action: "buy",
+      created: 1797373801338,
+    });
+    if (claimed) {
+      await client.query(
+        "UPDATE market_requests SET result=$1 WHERE request_id=$2",
+        [JSON.stringify({ ok: true, listingId: "listing-real" }), "same-market-request"],
+      );
+      return { claimed, result: null };
+    }
+    const existing = await client.query(
+      "SELECT result FROM market_requests WHERE request_id=$1",
+      ["same-market-request"],
+    );
+    return { claimed, result: JSON.parse(existing.rows[0].result) };
+  });
+  const marketResults = await Promise.all([marketClaim(), marketClaim()]);
+  assert.equal(marketResults.filter((x) => x.claimed).length, 1);
+  assert.equal(marketResults.filter((x) => !x.claimed && x.result?.ok).length, 1);
 
   // Rollback is verified against PostgreSQL, not a mock.
   await assert.rejects(
