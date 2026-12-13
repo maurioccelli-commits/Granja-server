@@ -6,7 +6,7 @@ The PostgreSQL backend is a parallel implementation. The production SQLite serve
 
 | Domain | Legacy source | Current PostgreSQL-native status |
 |---|---|---|
-| Farm/inventory | players row: plots, seeds, stakes, earned, animals, extra JSON | Player aggregate JSONB and row locking foundation exist; application services still pending |
+| Farm/inventory | players row: plots, seeds, stakes, earned, animals, extra JSON | Player aggregate JSONB, row locking and application service boundary exist; gameplay handlers still pending |
 | Crops/water/harvest/provenance | sembrar, cosechar, addSeeds, takeEligibleSeeds | Extracted to `crops.js`, `seeds.js`, `farm.js`; parity audit and service wiring remain |
 | Animals/feed/disease | ANIMALS, accrue, feeding, cure/death | Extracted to `animals.js`; exact source RNG/order parity and service wiring remain |
 | Weekly animal orders | pedidosSemana, pedidosView, delivery | Extracted to `orders.js`; full legacy edge-case parity and service wiring remain |
@@ -31,7 +31,7 @@ The PostgreSQL backend is a parallel implementation. The production SQLite serve
 2. Player action: begin transaction, lock player row, claim (player_id, request_id), verify payload hash, apply one domain transition, append ledger/outbox, update state/version, complete request, commit.
 3. Shared actions (market/co-op/code redemption) lock all affected rows in stable ascending ID order.
 4. Never hold a database transaction open across Telegram, ad-provider, TON, or Stars network calls.
-5. Read-only endpoints must not call the mutating action preparation path. In the current SQLite source, estado calls act and the HTTP dispatcher also calls it before routing; this behavior must not be carried into the new backend.
+5. Read-only endpoints must not call the mutating action preparation path. In the current SQLite source, `estado` calls `act(id,name,()=>{})`, whose lifecycle is `granjeroTrabaja → accrue → roll → fmLimpiar → handler → pedidosSemana → refCheck → save`. The HTTP dispatcher also prepares state before routing, so the legacy path can prepare twice. The PostgreSQL `application/player-service.js` now provides separate `mutate()` and `readState()` boundaries; lifecycle hooks remain injectable and are not yet wired to legacy-equivalent services.
 
 ## Compatibility gates
 
@@ -46,6 +46,7 @@ The PostgreSQL backend is a parallel implementation. The production SQLite serve
 
 - [ ] Domain behavior compared against the SQLite source with golden fixtures, including randomness ordering and rounding.
 - [ ] All player API routes and Telegram webhook/payment flows implemented.
+- [x] Generic player application boundary separates transactional mutations from read-only state projections; lifecycle hook wiring and gameplay handlers remain pending.
 - [ ] PostgreSQL application services use the domain modules inside transactions.
 - [ ] Durable rate limits, idempotency, outbox consumers and lease/fencing tested.
 - [ ] PostgreSQL integration tests cover rollback, replay, concurrency and multi-player locking.
