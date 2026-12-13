@@ -1688,7 +1688,7 @@ function abrirComidaAni(i) { openAnimalNeedingCare(i,"hungry"); }
 const PEN = {}; let askUntil = 0;
 const SPEED = [30, 22, 17, 24, 55]; // px por segundo según el animal
 function penUpdate(i, c, L, nowMs) {
-  const a = L.a, pen = c.querySelector(".pen"), cs = pen.querySelector(".cs"), ok = a.n > 0 && L.fed && L.wet && !L.sick;
+  const a = L.a, pen = c.querySelector(".pen"), cs = pen.querySelector(".cs");
   const P = PEN[i] || (PEN[i] = []), n = Math.min(a.n, 10), bee = i === 4;
   while (P.length < n) {
     const el = document.createElement("div"); el.className = "cr" + (bee ? " bee" : "");
@@ -1768,11 +1768,10 @@ async function comprarAnimalStars(i) {
 // se llama cada segundo: actualiza textos y botones del corral sin redibujar
 function tickAni(nowMs, full) {
   if (!S || (view !== "ani" && !full)) return;
-  let total = 0, gasto12 = 0, gana12 = 0;
+  let total = 0;
   S.animalDefs.forEach((d, i) => {
     const c = $("an" + i); if (!c) return;
     const L = aniLive(i, nowMs), a = L.a; total += L.cash;
-    gasto12 += sumM(a, d) * d.feed; gana12 += sumM(a, d) * d.rate * 12 * d.value;
     penUpdate(i, c, L, nowMs);
     c.querySelector("b em").textContent = a.n > 0 ? `×${a.n}` : "";
     const nd = (a.an || []).filter((r) => !r.en && r.dx && r.dx > nowMs).length; c.querySelector(".x2a").hidden = !nd; c.querySelector(".x2a").textContent = `✨ x2 en ${nd}`;
