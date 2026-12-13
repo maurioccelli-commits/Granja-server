@@ -52,8 +52,8 @@ function invoiceFor(path,body){
   case "/api/animal/regar-stars":{
    const hours=Number(body.hours),animal=Number(body.animal);
    if(![12,24].includes(hours)||!Number.isInteger(animal)||!ANIMALS[animal])fail("Animal u horas inválidos");
-   const name=ANIMALS[animal].name.toLowerCase();
-   return {payload:"ria:"+hours+":"+animal,title:"Agua para "+name+"s · "+hours+" h",description:"Agua para "+hours+" h a tus "+name+"s",label:"Agua "+hours+" h"};
+   const name=ANIMALS[animal].name.toLowerCase(),plural=animal===4?"abejas doradas":name+"s";
+   return {payload:"ria:"+hours+":"+animal,title:"Agua para "+plural+" · "+hours+" h",description:"Agua para "+hours+" h a tus "+plural,label:"Agua "+hours+" h"};
   }
   case "/api/adorno/comprar-stars":{
    const id=String(body.id||"");if(!/^[a-z]+$/.test(id))fail("Adorno inválido");
