@@ -12,13 +12,13 @@ test("feed quota includes individual chicken levels",()=>{
 });
 test("animal production stops at the earlier feed or water expiry",()=>{
  const a={n:1,fu:12*hour+1,wa:24*hour+1,pt:1,st:0,an:[{g:1,sk:null}]};
- accrueAnimalProduction(a,ANIMALS[0],12*hour,{sickThreshold:()=>null});
+ accrueAnimalProduction(a,ANIMALS[0],12*hour+1,{sickThreshold:()=>null});
  assert.equal(a.st,6);
 });
 test("animal becomes sick after twelve hours without feed or water and can be cured",()=>{
  const a={n:1,fu:0,wa:24*hour,pt:1,st:0,an:[{g:1,sk:null}]};
  accrueAnimalProduction(a,ANIMALS[0],12*hour+1,{sickThreshold:()=>null});
- assert.equal(countSickAnimals(a),1);assert.equal(healAnimals(a,12*hour,()=>null),1);assert.equal(countSickAnimals(a),0);
+ assert.equal(countSickAnimals(a),1);assert.equal(healAnimals(a,12*hour+1,()=>null),1);assert.equal(countSickAnimals(a),0);
 });
 test("animals that remain sick for 72 hours are removed",()=>{
  const a={n:1,fu:0,wa:0,pt:1,st:0,an:[{g:1,en:1}]};
