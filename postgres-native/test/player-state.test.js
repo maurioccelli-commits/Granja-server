@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {createInitialPlayerState} from "../application/player-state.js";
 import {CROPS} from "../domains/crops.js";
 import {ANIMALS} from "../domains/animals.js";
+import {createPlayer} from "../players.js";
 
 test("initial PostgreSQL player state matches legacy starting plots, seeds, water and empty corrals",()=>{
  const now=1_800_000_000_000,state=createInitialPlayerState(now);
@@ -36,4 +37,15 @@ test("initial player state rejects invalid bootstrap values",()=>{
  assert.throws(()=>createInitialPlayerState(NaN),/Timestamp inicial/);
  assert.throws(()=>createInitialPlayerState(1,{startSeeds:-1}),/Semillas iniciales/);
  assert.throws(()=>createInitialPlayerState(1,{startPlots:26}),/Parcelas iniciales/);
+});
+
+test("player repository creates the legacy-compatible state when no custom state is supplied",async()=>{
+ let captured;
+ const client={query:async(sql,params)=>{captured={sql,params};return {rows:[{id:"123"}]};}};
+ await createPlayer(client,{id:"123",telegramUserId:"123",name:"New farmer",now:500});
+ const state=JSON.parse(captured.params[3]);
+ assert.equal(state.seeds[0],10);
+ assert.equal(state.plots.length,3);
+ assert.equal(state.extra.wa[0],500+24*3_600_000);
+ assert.equal(state.animals.length,ANIMALS.length);
 });
