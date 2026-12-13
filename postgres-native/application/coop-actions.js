@@ -1,11 +1,14 @@
-import {COOP_RULES,normalizeCoopName,canJoinCoop,ownerAfterMemberLeaves,cooperativeList,cooperativeView,claimCoopReward} from "../domains/coops.js";
+import {COOP_RULES,normalizeCoopName,canJoinCoop,ownerAfterMemberLeaves,cooperativeList,cooperativeView,claimCoopReward,applyCoopHelp,cooperativeVisitView} from "../domains/coops.js";
+import {waterPlot} from "../domains/farm.js";
+import {isValidPlayerId} from "../player-actions.js";
+import {dayOf,TZ_OFFSET,HOUR} from "../domains/missions.js";
 import {weekOf} from "../domains/missions.js";
 
 const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status});};
 const num=value=>Number.isFinite(Number(value))?Number(value):0;
 const nameKey=value=>value.normalize("NFKC").toLocaleLowerCase("es");
 
-export function createCoopActionHandlers({recordLedger=async()=>{},rules=COOP_RULES}={}){
+export function createCoopActionHandlers({recordLedger=async()=>{},rules=COOP_RULES,prepareOtherPlayer=async()=>{},finishOtherPlayer=async()=>{},themes=[],decor=[],rng=Math.random,doubleChance=0.05}={}){
  return Object.freeze({
   "coop/crear":async(ctx,state,{nombre}={})=>{
    const name=normalizeCoopName(nombre);
@@ -40,6 +43,62 @@ export function createCoopActionHandlers({recordLedger=async()=>{},rules=COOP_RU
     else await ctx.client.query("UPDATE coops SET owner_id=$2 WHERE id=$1",[String(coop.id),transition.nextOwner]);
    }
    return {ok:true,left:String(coop.id)};
+  },
+  "coop/visita":async(ctx,state,{ownerId:rawOwnerId}={})=>{
+   const ownerId=String(rawOwnerId??"");
+   if(!isValidPlayerId(ownerId)||ownerId===String(ctx.playerId))fail("Granja inválida");
+   const ownerRow=ctx.player?.lockedPlayers?.find(row=>String(row.id)===ownerId);
+   if(!ownerRow)fail("No se encontró esa granja",404);
+   if(ownerRow.banned)fail("No se puede visitar esta granja");
+   const ownerState=structuredClone(ownerRow.state);
+   const members=await ctx.client.query(
+    "SELECT m.player_id,m.coop_id,c.name FROM coop_members m JOIN coops c ON c.id=m.coop_id WHERE m.player_id=ANY($1::bigint[])",
+    [[String(ctx.playerId),ownerId]],
+   );
+   const helperCoop=members.rows.find(row=>String(row.player_id)===String(ctx.playerId));
+   const ownerCoop=members.rows.find(row=>String(row.player_id)===ownerId);
+   if(!helperCoop||!ownerCoop||String(helperCoop.coop_id)!==String(ownerCoop.coop_id))fail("Solo podés visitar granjas de compañeros de tu cooperativa");
+   const otherContext={...ctx,player:ownerRow,playerId:ownerId,displayName:String(ownerRow.name||"")};
+   await prepareOtherPlayer(otherContext,ownerState,ownerRow);
+   const dayStart=dayOf(ctx.now)*24*HOUR+TZ_OFFSET;
+   const usedResult=await ctx.client.query("SELECT COUNT(*)::int AS n FROM coop_help_log WHERE helper_id=$1 AND created_at>=$2",[String(ctx.playerId),dayStart]);
+   const placed=(ownerState.extra?.dc||[]).map(id=>decor.find(item=>item.id===id)).filter(Boolean).map(item=>({id:item.id,name:item.name,icon:item.icon}));
+   const theme=themes.find(item=>item.id===ownerState.extra?.th)||null;
+   const result=cooperativeVisitView(ownerState,state,{ownerId:ownerId,coopName:helperCoop.name,usedToday:Number(usedResult.rows[0]?.n)||0,now:ctx.now,theme,decor:placed});
+   await finishOtherPlayer(otherContext,ownerState,ownerRow);
+   await ctx.client.query("UPDATE players SET state=$2::jsonb,version=version+1,updated_at=$3 WHERE id=$1",[ownerId,JSON.stringify(ownerState),ctx.now]);
+   return result;
+  },
+  "coop/ayuda":async(ctx,state,{ownerId:rawOwnerId,action,plot}={})=>{
+   const ownerId=String(rawOwnerId??"");
+   if(!isValidPlayerId(ownerId)||ownerId===String(ctx.playerId))fail("Granja inválida");
+   const ownerRow=ctx.player?.lockedPlayers?.find(row=>String(row.id)===ownerId);
+   if(!ownerRow)fail("No se encontró esa granja",404);
+   if(ownerRow.banned)fail("No se puede ayudar en esta granja");
+   const ownerState=structuredClone(ownerRow.state);
+   const members=await ctx.client.query(
+    "SELECT m.player_id,m.coop_id,c.name FROM coop_members m JOIN coops c ON c.id=m.coop_id WHERE m.player_id=ANY($1::bigint[])",
+    [[String(ctx.playerId),ownerId]],
+   );
+   const helperCoop=members.rows.find(row=>String(row.player_id)===String(ctx.playerId));
+   const ownerCoop=members.rows.find(row=>String(row.player_id)===ownerId);
+   if(!helperCoop||!ownerCoop||String(helperCoop.coop_id)!==String(ownerCoop.coop_id))fail("Solo podés ayudar a compañeros de tu cooperativa");
+   const otherContext={...ctx,player:ownerRow,playerId:ownerId,displayName:String(ownerRow.name||"")};
+   await prepareOtherPlayer(otherContext,ownerState,ownerRow);
+   const dayStart=dayOf(ctx.now)*24*HOUR+TZ_OFFSET;
+   const usedResult=await ctx.client.query("SELECT COUNT(*)::int AS n FROM coop_help_log WHERE helper_id=$1 AND created_at>=$2",[String(ctx.playerId),dayStart]);
+   const used=Number(usedResult.rows[0]?.n)||0;
+   const result=applyCoopHelp(state,ownerState,{
+    helperId:String(ctx.playerId),ownerId,action,plot,helperCoop:{id:String(helperCoop.coop_id)},ownerCoop:{id:String(ownerCoop.coop_id)},
+    usedToday:used,now:ctx.now,rules,
+    waterUntil:index=>num(ownerState.extra?.wa?.[index]),
+    waterPlot:(owner,index,hours,at)=>waterPlot(owner,index,hours,at,{rng,doubleChance}),
+   });
+   await ctx.client.query("INSERT INTO coop_help_log(helper_id,owner_id,action,plot_index,created_at) VALUES($1,$2,$3,$4,$5)",[String(ctx.playerId),ownerId,action,plot,ctx.now]);
+   await finishOtherPlayer(otherContext,ownerState,ownerRow);
+   await ctx.client.query("UPDATE players SET state=$2::jsonb,version=version+1,updated_at=$3 WHERE id=$1",[ownerId,JSON.stringify(ownerState),ctx.now]);
+   await recordLedger(ctx,[{resource:action==="regar"?"water":"remedy",delta:-1,metadata:{coopHelp:true,ownerId,plot}}]);
+   return result;
   },
   "coop/reclamar":async(ctx,state)=>{
    const view=await buildCoopView(ctx.client,{id:String(ctx.playerId)},state,ctx.now,{rules});
