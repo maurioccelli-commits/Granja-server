@@ -62,18 +62,18 @@ export function createFarmApplicationService(options={}){
     await reserveCodeAttempt(pool,args.playerId,now);
     try{
       const result=await service.mutate(args);
-      await clearCodeFailures(pool,args.playerId);
+      await clearCodeFailures(pool,args.playerId).catch(()=>{});
       return result;
     }catch(error){
       // Match legacy behavior: only HTTP 400 validation failures count as bad code attempts.
-      if(Number(error?.status)!==400)await clearCodeFailures(pool,args.playerId);
-      else{
+      if(Number(error?.status)!==400)await clearCodeFailures(pool,args.playerId).catch(()=>{});
+      else try{
         const failed=await pool.query("SELECT failure_count FROM code_failures WHERE player_id=$1",[String(args.playerId)]);
         if(Number(failed.rows[0]?.failure_count)===5)
           await pool.query("INSERT INTO alerts(occurred_at,player_id,kind,detail) VALUES($1,$2,'códigos','5 intentos fallidos de canje seguidos')",[now,String(args.playerId)]);
         if(/máximo de 10 códigos/.test(String(error.message)))
           await pool.query("INSERT INTO alerts(occurred_at,player_id,kind,detail) VALUES($1,$2,'límite',$3)",[now,String(args.playerId),String(error.message)]);
-      }
+      }catch{/* preserve the original validation error */}
       throw error;
     }
   };
