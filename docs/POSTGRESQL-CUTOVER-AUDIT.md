@@ -126,3 +126,19 @@ A focused source trace of `get()`, `ensure()`, `put()`, `act()`, `weekAdd()`,
 The isolated PostgreSQL player-action helper and its real-PostgreSQL concurrency,
 offline-progress, ban, ordering and rollback tests pass. They are not called by
 production `server.js`; this is not evidence of a live runtime port.
+
+### Post-commit response view — implemented in isolated player-action helper
+
+The PostgreSQL player-action helper was adjusted to match SQLite's observable
+boundary: it now commits the player mutation and releases the transaction client
+before calling `buildView`. The view adapter receives the pool (not the completed
+transaction client), so it can perform fresh reads without retaining the player
+write lock. Real-PostgreSQL tests now assert that the saved state is visible from
+a fresh pooled query during view construction.
+
+Important consequence retained from SQLite: if response-view construction fails,
+the player mutation has already committed. A client retry must therefore be
+protected by request/action idempotency at the relevant endpoint; this helper
+does not invent a generic action ID or claim exactly-once delivery. The test suite
+now explicitly proves that a forced post-commit view failure leaves the mutation
+committed, while a persistence failure before commit rolls it back.
