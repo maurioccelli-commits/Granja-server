@@ -92,5 +92,5 @@ test("expired tickets are marked expired and invalid ad types fail closed",async
 test("ad state reports provider-specific counters and shared cooldown",async()=>{
  const db=client({usage:{day_count:5,hour_count:2,last_any:NOW-10_000}});
  const result=await readAdState(db,"123","adsgram",NOW,cfg);
- assert.equal(result.leftDay,115);assert.equal(result.leftHour,28);assert.equal(result.cooldown,20);
+ assert.equal(result.leftDay,115);assert.equal(result.leftHour,28);assert.equal(result.cool,20);
 });
