@@ -42,24 +42,29 @@ export function createGameActionHttpHandler({pool,service,botToken,now=()=>Date.
  if(typeof botToken!=="string"||!botToken)throw new TypeError("Se requiere BOT_TOKEN");
  return async function handleGameAction(req,res,url=new URL(req.url||"/","http://localhost")){
   const route=ROUTES.get(url.pathname);if(!route)return false;
-  if(req.method!=="POST"){json(res,405,{error:"Método no permitido"});return true;}
+  const isStateRead=route==="estado";
+  if((isStateRead&&req.method!=="GET")||(!isStateRead&&req.method!=="POST")){
+   json(res,405,{error:"Método no permitido"});return true;
+  }
   try{
-   const user=validateTelegramInitData(extractTelegramInitData(req.headers),botToken,{now:now()});
+   const requestNow=now();
+   const user=validateTelegramInitData(extractTelegramInitData(req.headers),botToken,{now:requestNow});
    if(!user){json(res,401,{error:"No autorizado"});return true;}
    const found=await pool.query("SELECT id,banned FROM players WHERE telegram_user_id=$1",[user.id]);
    const player=found.rows?.[0];
    if(!player){json(res,404,{error:"Jugador no encontrado"});return true;}
    if(player.banned){json(res,403,{error:"Cuenta suspendida"});return true;}
-   if(String(req.headers?.["content-type"]||"").split(";")[0].trim().toLowerCase()!=="application/json"){
+   if(isStateRead&&!service.legacyLifecycleReady){json(res,503,{error:"El ciclo completo del juego todavía no está habilitado"});return true;}
+   if(!isStateRead&&String(req.headers?.["content-type"]||"").split(";")[0].trim().toLowerCase()!=="application/json"){
     json(res,415,{error:"Se requiere Content-Type application/json"});return true;
    }
-   const payload=await readBody(req),header=req.headers?.["x-request-id"];
+   const payload=isStateRead?{}:await readBody(req),header=req.headers?.["x-request-id"];
    const requestId=isUuid(header)?header:randomUUID();
    const displayName=[user.first_name,user.last_name].filter(v=>typeof v==="string"&&v.trim()).join(" ").trim()||String(user.username||"").trim();
-   const result=await service.mutate({playerId:String(player.id),requestId,route,payload,now:now(),displayName,trustedStartParam:user.startParam||""});
+   const result=await service.mutate({playerId:String(player.id),requestId,route,payload,now:requestNow,displayName,trustedStartParam:user.startParam||""});
    if(route==="coop/visita"||route==="coop/lista"){json(res,200,result?.result??null);return true;}
-   const refreshed=await service.readState(String(player.id),{now:now()});
-   if(result?.result!==undefined)refreshed.actionResult=result.result;
+   const refreshed=await service.readState(String(player.id),{now:requestNow});
+   if(!isStateRead&&result?.result!==undefined)refreshed.actionResult=result.result;
    if(route==="coop/reclamar"&&result?.result?.premio!==undefined)refreshed.premio=result.result.premio;
    json(res,200,refreshed);return true;
   }catch(error){
