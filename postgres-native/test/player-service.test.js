@@ -73,3 +73,9 @@ test("generated idempotency key is available to transactional handlers",async()=
  await service.mutate({playerId:"123",route:"touch"});
  assert.match(captured,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
 });
+
+test("readState fails closed instead of exposing raw JSONB without a public projection",async()=>{
+ const pool=fakePool({id:"123",telegram_user_id:"123",name:"Tester",banned:false,state:{harv:10,extra:{privateFlag:true}},version:1});
+ const service=createPlayerApplicationService({pool,actions:{}});
+ await assert.rejects(()=>service.readState("123"),{status:503});
+});
