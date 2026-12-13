@@ -21,6 +21,8 @@ on:
       - "test-postgres-runtime-integration.mjs"
       - "lib/postgres-market-requests.js"
       - "test-postgres-market-atomicity.mjs"
+      - "lib/postgres-market-domain.js"
+      - "test-postgres-market-domain.mjs"
       - ".github/workflows/postgres-runtime-primitives.yml"
 
 jobs:
