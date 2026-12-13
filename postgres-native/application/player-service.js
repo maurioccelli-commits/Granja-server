@@ -36,7 +36,7 @@ export function createPlayerApplicationService({
     return actionRunner(pool, {
       playerId, requestId, route, payload, now,
       execute: async (client, state, player) => {
-        const context = { client, player, playerId: String(playerId), now, route };
+        const context = { client, player, playerId: String(playerId), requestId, now, route };
         for (const hook of beforeAction) await hook(context, state, payload);
         const result = await handler(context, state, payload);
         for (const hook of afterAction) await hook(context, state, payload, result);
