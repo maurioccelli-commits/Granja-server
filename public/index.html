@@ -2968,7 +2968,9 @@ function renderMarket() {
   $("mkPurchases").querySelectorAll("[data-review]").forEach(b=>b.onclick=()=>{const x=purchases[Number(b.dataset.review)];const rating=Number($("mkRate_"+b.dataset.review).value);marketAction("mercado/calificar",{listingId:x.listing_id,rating},"Gracias por calificar al vendedor.");});
 }
 async function marketAction(path,body,success) {
-  try { const result=await api(path,{...body,requestId:crypto.randomUUID()});await refrescar();await loadMarket();toast(success+(result.fee? ` Comisión: ${num(result.fee)} unidades.`:"")); }
+  // api() asigna y conserva el mismo x-action-id ante reintentos inciertos.
+  // El servidor lo usa como requestId dentro de la transacción del mercado.
+  try { const result=await api(path,body);await refrescar();await loadMarket();toast(success+(result.fee? ` Comisión: ${num(result.fee)} unidades.`:"")); }
   catch(e){toast(e.message,true);await loadMarket();}
 }
 $("mkItemType").onchange=()=>marketFillSelect("mkItemType","mkItemId");
