@@ -7,8 +7,8 @@ const db = openDb(":memory:");
 const game = createGame(db, () => now, () => 0.4);
 
 try {
-  const first = 880001, second = 880002, third = 880003;
-  for (const [id, name] of [[first, "Canje 1"], [second, "Canje 2"], [third, "Canje 3"]]) {
+  const first = 880001, second = 880002, third = 880003, fourth = 880004;
+  for (const [id, name] of [[first, "Canje 1"], [second, "Canje 2"], [third, "Canje 3"], [fourth, "Canje 4"]]) {
     game.estado(id, name);
   }
 
@@ -75,9 +75,10 @@ try {
 
   // A successful redemption clears the failure counter; a subsequent bad code counts again.
   const reset = game.adminCodigoCrear({ code: "RESETFAIL1", harv: 1, maxUses: 1 });
-  game.canjear(third, "Canje 3", { code: reset });
-  assert.throws(() => game.canjear(third, "Canje 3", { code: "BADAFTEROK" }), /Código inválido/i);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM redemptions WHERE player_id=? AND code=?").get(third, reset).n, 1);
+  assert.throws(() => game.canjear(fourth, "Canje 4", { code: "BADBEFORERESET" }), /Código inválido/i);
+  game.canjear(fourth, "Canje 4", { code: reset });
+  assert.throws(() => game.canjear(fourth, "Canje 4", { code: "BADAFTEROK" }), /Código inválido/i);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM redemptions WHERE player_id=? AND code=?").get(fourth, reset).n, 1);
 
   console.log("SQLite promo-code characterization: all reward types, seed eligibility, plot watering, one-use/global cap, schedule/expiry, rollback, throttling and alert behavior: OK");
 } finally {
