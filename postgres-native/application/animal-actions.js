@@ -36,7 +36,7 @@ export function createAnimalActionHandlers({
  addWeeklyScore=async()=>{},waterPrice=(hours)=>hours===24?25:15,
 }={}){
  const mods=(ctx,state)=>modifiers(ctx,state)||{};
- return Object.freeze({
+ const actions={
   comprarAnimal:async(ctx,state,{animal,qty=1}={})=>{
    const definition=ANIMALS[animal];if(!definition)fail("Animal inválido");
    if(definition.stars)fail("Este animal solo se compra con ⭐ Stars");
@@ -233,5 +233,6 @@ export function createAnimalActionHandlers({
    state.harv=finite(state.harv)+total;await addWeeklyScore(ctx,state,total);await recordLedger(ctx,entries);
    return {ok:true,harvest:total};
   },
- });
+ };
+ return Object.freeze(actions);
 }
