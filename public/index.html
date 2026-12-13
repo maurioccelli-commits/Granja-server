@@ -1582,7 +1582,7 @@ function animalWaterShare(i, k, hours) {
 }
 function aniLive(i, nowMs) {
   const d = S.animalDefs[i], a = S.animals[i], animals = (a.an || []).map((_,k)=>animalLive(i,k,nowMs)).filter(Boolean);
-  const hungry = animals.filter(x=>!x.fed&&!x.sick).length, thirsty = animals.filter(x=>!x.wet&&!x.sick).length;
+  const hungry = animals.filter(x=>!x.fed).length, thirsty = animals.filter(x=>!x.wet).length;
   const sickCount = animals.filter(x=>x.sick).length;
   const fedMs = animals.length ? Math.min(...animals.map(x=>x.fedMs)) : 0;
   const waMs = animals.length ? Math.min(...animals.map(x=>x.waMs)) : 0;
@@ -1671,42 +1671,16 @@ function abrirAnimal(i, k) {
     if (await call(route,payload)) { cerrarRiego(); toast(kind === "feed" ? "🍽️ ¡Animal alimentado!" : "💧 ¡Animal regado!"); }
   });
 }
-function abrirRiegoAni(i) {
-  cerrarRiego();
-  const W = S.rules.water, d = document.createElement("div"), def = S.animalDefs[i]; d.id = "sheet";
-  const opts = [12, 24].map((h) => `<div class="opt"><button class="btn" data-h="${h}" data-m="harv">💧 ${h} h<br>${num(wp(h))} 🌾</button><button class="btn gold" data-h="${h}" data-m="stars">💧 ${h} h<br>${num(W[h].stars)} ⭐</button></div>`).join("");
-  const aguaOpt = `<div class="opt"><button class="btn ${S.aguas >= 1 ? "" : "off"}" data-h="12" data-m="aguas">💧 12 h<br>1 agua</button><button class="btn ${S.aguas >= 2 ? "" : "off"}" data-h="24" data-m="aguas">💧 24 h<br>2 aguas</button></div>`;
-  d.innerHTML = `<div class="in"><h3>💧 Agua para ${def.name.toLowerCase()}s</h3>
-    <p>Sin agua los animales no producen. Se acumula hasta ${S.rules.maxWaterH} h. El precio es por todo el grupo.</p>${opts}
-    <p style="margin:12px 0 0">📺 Aguas de videos: tenés <b>${S.aguas}</b> (cada una = 12 h)</p>${aguaOpt}
-    <button class="btn ghost" id="sheetNo" style="margin-top:12px">Cancelar</button></div>`;
-  d.onclick = (e) => { if (e.target === d) cerrarRiego(); };
-  document.body.appendChild(d);
-  $("sheetNo").onclick = cerrarRiego;
-  d.querySelectorAll("[data-h]").forEach((b) => b.onclick = async () => {
-    const hours = +b.dataset.h;
-    if (b.dataset.m === "aguas") {
-      if (b.classList.contains("off")) return toast("No te alcanzan las aguas", true);
-      if (await call("animal/regar", { animal: i, hours, via: "aguas" })) { cerrarRiego(); toast("💧 ¡Listo, con agua!"); } return;
-    }
-    if (b.dataset.m === "harv") { if (await call("animal/regar", { animal: i, hours })) { cerrarRiego(); toast("💧 ¡Listo, con agua!"); } return; }
-    try { const r = await api("animal/regar-stars", { animal: i, hours }); cerrarRiego(); openInvoice(r.link); } catch (e) { toast(e.message, true); }
-  });
+function openAnimalNeedingCare(i,kind) {
+  const a = S.animals[i], nowMs = Date.now() + offset;
+  if (!a || !a.n) return toast("Todavía no tenés animales de esta especie", true);
+  const list = (a.an || []).map((r,k)=>({k,care:animalLive(i,k,nowMs)})).filter(x=>x.care && (kind==="hungry" ? !x.care.fed : !x.care.wet));
+  const selected = list[0] || (a.an || []).map((_,k)=>({k}))[0];
+  if (!selected) return toast("No hay animales para mostrar", true);
+  abrirAnimal(i,selected.k);
 }
-function abrirComidaAni(i) {
-  cerrarRiego();
-  const d = document.createElement("div"), def = S.animalDefs[i], a = S.animals[i]; d.id = "sheet";
-  if (a.n < 1) return toast(`Todavía no tenés ${def.name.toLowerCase()}s`, true);
-  const f12 = Math.round(sumM(a, def) * def.feed), L = aniLive(i, Date.now() + offset);
-  const op = (h) => { const c = f12 * h / 12, lleno = L.fedMs + h * HOUR > S.maxFeedH * HOUR; return `<button class="btn ${lleno || S.harv < c ? "off" : ""}" data-h="${h}">🍽️ ${h} h<br>🌾${num(c)}</button>`; };
-  d.innerHTML = `<div class="in"><h3>🍽️ Comida para ${def.name.toLowerCase()}s</h3><p>La comida se acumula hasta ${S.maxFeedH} h. El precio es por todo el grupo (${a.n}).</p><div class="opt">${op(12)}${op(24)}</div><button class="btn ghost" id="sheetNo" style="margin-top:12px">Cancelar</button></div>`;
-  d.onclick = (e) => { if (e.target === d) cerrarRiego(); };
-  document.body.appendChild(d); $("sheetNo").onclick = cerrarRiego;
-  d.querySelectorAll("[data-h]").forEach((b) => b.onclick = async () => {
-    if (b.classList.contains("off")) return toast("No se puede (ya hay mucha comida o no te alcanza 🌾)", true);
-    if (await call("animal/alimentar", { animal: i, hours: +b.dataset.h })) { cerrarRiego(); toast("🍽️ ¡A comer!"); }
-  });
-}
+function abrirRiegoAni(i) { openAnimalNeedingCare(i,"thirsty"); }
+function abrirComidaAni(i) { openAnimalNeedingCare(i,"hungry"); }
 /* ---- corrales: los animales caminan por su corral, con comedero y bebedero que se vacían ---- */
 const PEN = {}; let askUntil = 0;
 const SPEED = [30, 22, 17, 24, 55]; // px por segundo según el animal
