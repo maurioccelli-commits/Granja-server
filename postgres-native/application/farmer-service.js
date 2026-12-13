@@ -23,7 +23,7 @@ export function createFarmerOfflineProcessor({
   if (typeof workDependencies !== "function") throw new TypeError("farmer workDependencies callback requerido");
 
   return function processFarmerOffline(context, player) {
-    let clock = Number(player.extra?.fm?.lt) || context.now;
+    let clock = Number.isFinite(player.extra?.fm?.lt) ? player.extra.fm.lt : context.now;
     const accrue = current => accrueAt(context, player, current);
     const roll = () => rollAt(context, player, clock);
     const work = (state, farmer, at) => performFarmerWork(
