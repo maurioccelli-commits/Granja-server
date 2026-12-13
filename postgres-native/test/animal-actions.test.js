@@ -142,3 +142,10 @@ test("animal care view exposes stable per-animal cards and bulk action counts",(
  assert.equal(group.animals[0].name,"Luna");assert.equal(group.animals[0].level,2);
  assert.equal(group.animals[1].sickUntil,ctx.now-2*HOUR+72*HOUR);
 });
+
+test("bulk feeding advances the daily feeding mission once per button action",async()=>{
+ const p=player();p.animals[0].n=2;p.animals[0].an=[{id:1,fu:ctx.now,wa:ctx.now},{id:2,fu:ctx.now,wa:ctx.now}];
+ const tracked=[];const actions=createAnimalActionHandlers({track:async(...args)=>tracked.push(args)});
+ await actions.alimentarTodos(ctx,p,{hours:12});
+ assert.equal(tracked.length,1);assert.equal(tracked[0][2],"alimentar");
+});
