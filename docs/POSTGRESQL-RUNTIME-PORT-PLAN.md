@@ -13,6 +13,7 @@ and does not alter SQLite.
 - `lockPlayers(client, ids)`: deduplicates and sorts player IDs before
   `SELECT ... FOR UPDATE`, establishing a consistent lock order.
 - `lockMarketListing(client, id)`: locks a listing before inventory/stock decisions.
+- `claimTelegramPayment(client, payment)`: atomically claims a Stars charge using the unique `payments.charge_id`; the caller may credit the player only when it returns true, in the same transaction.
 
 There is intentionally no automatic retry. Retrying a transaction that includes
 non-idempotent business logic or external effects can duplicate credits, rewards,
@@ -38,7 +39,7 @@ durable idempotency keys and SQL-only transaction callbacks.
 - Never run SQLite startup migrations during import.
 - Compare all 40 table counts, primary keys, sequence high-water marks and canonical
   content hashes after a fresh-snapshot rehearsal.
-- Exercise duplicate webhooks, competing market buyers, same-player actions,
+- Exercise duplicate Telegram Stars charges/webhooks (including concurrent delivery), competing market buyers, same-player actions,
   cooperative help limits, withdrawal approve/reject races, worker lease expiry,
   and process termination between commit and external delivery.
 - Prove backup restore to a separate database before any cutover.
