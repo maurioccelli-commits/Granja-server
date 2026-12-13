@@ -57,7 +57,8 @@ test("crop unlock derives from legacy lifetime harvest XP rather than defaulting
  const actions=createFarmActionHandlers();
  await assert.rejects(()=>actions.comprarSemilla(context(),p,{crop:2,qty:1}),/Desbloqueás/);
 });
-\ntest("farm actions reject locked crops and insufficient harvest",async()=>{
+
+test("farm actions reject locked crops and insufficient harvest",async()=>{
  const p=state();const actions=createFarmActionHandlers({isCropUnlocked:()=>false});
  await assert.rejects(()=>actions.comprarSemilla(context(),p,{crop:0,qty:1}),/Desbloqueás/);
  p.harv=0;const basic=createFarmActionHandlers();
