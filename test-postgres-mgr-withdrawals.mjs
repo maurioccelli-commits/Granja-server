@@ -41,7 +41,8 @@ try {
     canonical_hash TEXT PRIMARY KEY,withdrawal_id TEXT NOT NULL UNIQUE,created BIGINT NOT NULL
   )`);
   await admin.query(`INSERT INTO "${schema}".players VALUES(1,10000000000)`);
-  await admin.query(`INSERT INTO "${schema}".mgr_wallets VALUES(1,'0QAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA','approved','mainnet',1)`);
+  const walletAddress = "0:" + "00".repeat(32);
+  await admin.query(`INSERT INTO "${schema}".mgr_wallets VALUES(1,$1,$2,$3,1)`, [walletAddress, "approved", "mainnet"]);
 
   // A request reserves the balance and records a matching negative ledger entry atomically.
   const first = await request("mgr_withdraw_0001", 6, 1000, "client-request-0001");
@@ -68,7 +69,7 @@ try {
   await request("mgr_withdraw_0003", 2, 3000);
   const hash = "ab".repeat(32);
   await pool.query("UPDATE mgr_withdrawals SET network=NULL WHERE id=$1", ["mgr_withdraw_0003"]);
-  const verification = { ok: true, status: "verified", verification: { status: "transfer_observed", network: "mainnet", transactionHash: hash, amount: "2", recipient: Address.parse("0QAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA").toRawString() } };
+  const verification = { ok: true, status: "verified", verification: { status: "transfer_observed", network: "mainnet", transactionHash: hash, amount: "2", recipient: Address.parse(walletAddress).toRawString() } };
   await assert.rejects(finalizeVerifiedPgMgrWithdrawal(pool, {
     withdrawalId: "mgr_withdraw_0003", txHash: hash, verification, now: 3998,
   }), /no coincide con el hash, red, importe y destino/);
