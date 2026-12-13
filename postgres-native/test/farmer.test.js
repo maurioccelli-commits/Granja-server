@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createFarmerState,farmerLevel,farmerLevelForXp,farmerXpForLevel,farmerSelectedSeed,nextFarmerTask,runFarmerOffline,farmerWarnings} from "../domains/farmer.js";
+import {createFarmerState,farmerLevel,farmerLevelForXp,farmerXpForLevel,farmerSelectedSeed,nextFarmerTask,runFarmerOffline,farmerWarnings,performFarmerWork} from "../domains/farmer.js";
+import {dayOf} from "../domains/missions.js";
 const H=3_600_000;
 const player=()=>({harv:100,seeds:Array(25).fill(0),stakes:Array(25).fill(0),earned:Array(25).fill(0),plots:[null],animals:[{n:0}],extra:{ag:0,rm:0}});
 test("farmer level carries legacy crop unlocks forward and levels from harvest XP",()=>{
@@ -33,4 +34,17 @@ test("warnings only report shortages relevant to enabled actions",()=>{
  assert.deepEqual(farmerWarnings(p,50),[]);
  p.extra.fm.on.pl=1;p.extra.fm.sd[0]=0;
  assert.ok(farmerWarnings(p,50).some(x=>x.includes("Sin semillas")));
+});
+
+test("farmer harvest pays through injected rules, adds XP and preserves lifetime mission counters",()=>{
+ const p=player(),now=Date.UTC(2026,11,13,12);p.plots[0]={c:0,rem:0,x:true};p.extra.d=dayOf(now)-1;
+ const f=createFarmerState(now,1);f.on={co:1,pl:0,re:0,al:0,cu:0};
+ performFarmerWork(p,f,now,{takeFarmerSeed:()=>true,plantCrop:()=>null,payCrop:()=>75});
+ assert.equal(p.harv,175);assert.equal(p.extra.gxp,10);assert.equal(p.extra.lc.h,1);assert.equal(f.cnt.co,1);
+});
+test("same-day farmer actions are delegated to daily mission tracking",()=>{
+ const p=player(),now=Date.UTC(2026,11,13,12);p.plots[0]={c:0,rem:0};p.extra.d=dayOf(now);
+ const f=createFarmerState(now,1);f.on={co:1,pl:0,re:0,al:0,cu:0};let tracked=0;
+ performFarmerWork(p,f,now,{takeFarmerSeed:()=>true,plantCrop:()=>null,payCrop:()=>10,trackAction:()=>tracked++});
+ assert.equal(tracked,1);assert.equal(p.extra.lc?.h,undefined);
 });
