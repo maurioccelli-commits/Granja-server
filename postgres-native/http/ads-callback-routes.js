@@ -10,6 +10,7 @@ export function createAdsCallbackHttpHandler({service,now=Date.now}={}){
   const url=new URL(req.url||"/","http://localhost");
   if(!ADS_CALLBACK_HTTP_ROUTES.includes(url.pathname))return false;
   if(req.method!=="GET"){json(res,405,{error:"Método no permitido"});return true;}
+  if(!service.legacyLifecycleReady){json(res,503,{error:"El ciclo completo del juego todavía no está habilitado"});return true;}
   try{
    const timestamp=now();
    if(url.pathname==="/ads/reward"){
