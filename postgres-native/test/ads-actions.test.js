@@ -94,3 +94,31 @@ test("ad state reports provider-specific counters and shared cooldown",async()=>
  const result=await readAdState(db,"123","adsgram",NOW,cfg);
  assert.equal(result.leftDay,115);assert.equal(result.leftHour,28);assert.equal(result.cool,20);
 });
+
+test("Adsgram claim rejects a ticket before the minimum watch duration",async()=>{
+ const ticket={ymid:"123_abcdef",player_id:"123",provider:"adsgram",reward_type:"semillas",created_at:NOW-1000,expires_at:NOW+600000,status:"pending"};
+ const actions=createAdsActionHandlers({config:cfg});
+ await assert.rejects(()=>actions["anuncio/reclamar"]({...ctx,client:client({ticket})},player(),{prov:"adsgram"}),/video no se vio completo/);
+});
+test("video remedy rewards apply the active multiplier and persist inventory",async()=>{
+ const ticket={ymid:"123_abcdef",player_id:"123",provider:"monetag",reward_type:"remedio",plot_index:null,created_at:NOW-1000,expires_at:NOW+48*HOUR,status:"pending"};
+ const db=client({ticket});let ledger;
+ const actions=createAdsActionHandlers({config:cfg,modifiers:()=>({vid:1.6}),recordLedger:async(_ctx,entries)=>ledger=entries});
+ const p=player();const out=await actions["ad/reward"]({...ctx,client:db},p,{provider:"monetag",ymid:ticket.ymid});
+ assert.equal(out.reward.qty,2);assert.equal(p.extra.rm,2);assert.equal(ledger[0].resource,"remedy");
+});
+test("non-valued tickets cannot grant rewards and unconfigured provider rotation fails",async()=>{
+ const ticket={ymid:"123_abcdef",player_id:"123",provider:"monetag",reward_type:"agua",created_at:NOW-1000,expires_at:NOW+48*HOUR,status:"non_valued"};
+ const db=client({ticket}),actions=createAdsActionHandlers({config:cfg}),p=player();
+ const out=await actions["ad/reward"]({...ctx,client:db},p,{provider:"monetag",ymid:ticket.ymid});
+ assert.equal(out.notRewarded,true);assert.equal(p.extra.ag,undefined);
+ const adsOnly=createAdsActionHandlers({config:{adsBlockId:"block"}});
+ const p2=player();p2.extra.adProviderLast="adsgram";
+ await assert.rejects(()=>adsOnly["anuncio/inicio"]({...ctx,client:client()},p2,{tipo:"agua"}),/no está configurado/);
+});
+test("90 percent daily usage creates a video-limit alert",async()=>{
+ const ticket={ymid:"123_abcdef",player_id:"123",provider:"adsgram",reward_type:"agua",plot_index:null,created_at:NOW-1000,expires_at:NOW+600000,status:"pending"};
+ const db=client({ticket,count:108}),actions=createAdsActionHandlers({config:cfg}),p=player();
+ await actions["ad/reward"]({...ctx,client:db},p,{provider:"adsgram",ymid:ticket.ymid});
+ assert.ok(db.calls.some(x=>x.sql.includes("INSERT INTO alerts")&&x.params[2].includes("108 videos de Adsgram")));
+});
