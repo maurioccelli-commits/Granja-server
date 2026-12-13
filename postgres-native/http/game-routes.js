@@ -54,7 +54,7 @@ export function createGameActionHttpHandler({pool,service,botToken,now=()=>Date.
    const player=found.rows?.[0];
    if(!player){json(res,404,{error:"Jugador no encontrado"});return true;}
    if(player.banned){json(res,403,{error:"Cuenta suspendida"});return true;}
-   if(isStateRead&&!service.legacyLifecycleReady){json(res,503,{error:"El ciclo completo del juego todavía no está habilitado"});return true;}
+   if(!service.legacyLifecycleReady){json(res,503,{error:"El ciclo completo del juego todavía no está habilitado"});return true;}
    if(!isStateRead&&String(req.headers?.["content-type"]||"").split(";")[0].trim().toLowerCase()!=="application/json"){
     json(res,415,{error:"Se requiere Content-Type application/json"});return true;
    }
