@@ -21,8 +21,43 @@ export function normalizeAnimal(group,now){
  if(group.an.length>group.n)group.an.length=group.n;
  if(group.en){group.an.forEach(record=>{if(!record.en)record.en=group.pt||now;});delete group.en;}
  if(group.dx){group.an.forEach(record=>{record.dx=group.dx;});delete group.dx;}
+ // One-time compatibility migration: old saves stored care timers on the whole animal group.
+ let nextId=Math.max(0,Number(group.nextAnimalId)||0,...group.an.map(record=>Number(record.id)||0));
+ for(const record of group.an){
+  if(!Number.isSafeInteger(record.id)||record.id<1)record.id=++nextId;
+  if(record.fu===undefined)record.fu=Number(group.fu)||0;
+  if(record.wa===undefined)record.wa=Number(group.wa)||0;
+ }
+ group.nextAnimalId=Math.max(nextId,group.nextAnimalId||0);
+ syncGroupCareTimers(group);
  delete group.sk;
  return group;
+}
+export function syncGroupCareTimers(group){
+ const live=(group.an||[]);
+ group.fu=live.length?Math.min(...live.map(record=>Number(record.fu)||0)):0;
+ group.wa=live.length?Math.min(...live.map(record=>Number(record.wa)||0)):0;
+ return group;
+}
+export function findAnimalRecord(group,animalId){
+ return (group.an||[]).find(record=>record.id===animalId)||null;
+}
+export function setAnimalCare(record,kind,until){
+ if(!record||!['fu','wa'].includes(kind)||!Number.isFinite(until))throw new TypeError("Estado de cuidado inválido");
+ record[kind]=until;
+ return record;
+}
+export function animalCareSummary(group,now){
+ normalizeAnimal(group,now);
+ const animals=group.an.map(record=>({
+  id:record.id,
+  hungry:(Number(record.fu)||0)<=now,
+  thirsty:(Number(record.wa)||0)<=now,
+  feedUntil:Number(record.fu)||0,
+  waterUntil:Number(record.wa)||0,
+  sick:!!record.en,
+ }));
+ return {animals,hungry:animals.filter(record=>record.hungry).length,thirsty:animals.filter(record=>record.thirsty).length,sick:animals.filter(record=>record.sick).length};
 }
 export function countSickAnimals(group){return (group.an||[]).filter(record=>record.en).length;}
 export function healAnimals(group,now,sickThreshold=()=>null){
@@ -39,8 +74,10 @@ export function animalFeedQuota(group,definition){
 export function addAnimal(group,now,newWaterHours=ANIMAL_RULES.newPlotWaterH){
  if(group.n>0&&group.fu>now)group.fu=now+(group.fu-now)*group.n/(group.n+1);
  normalizeAnimal(group,now);
- if(group.n===0){group.wa=now+newWaterHours*3_600_000;group.an=[];}
- group.n+=1;group.an.push({g:now});group.pt=now;
+ if(group.n===0){group.wa=now+newWaterHours*3_600_000;group.fu=now;group.an=[];}
+ group.n+=1;
+ group.an.push({id:++group.nextAnimalId||1,g:now,fu:Number(group.fu)||now,wa:Number(group.wa)||now});
+ group.pt=now;syncGroupCareTimers(group);
  return group;
 }
 export function accrueAnimalProduction(group,definition,now,{
@@ -49,26 +86,31 @@ export function accrueAnimalProduction(group,definition,now,{
 }={}){
  normalizeAnimal(group,now);
  if(group.n>0){
-  if(group.wa===undefined)group.wa=now+startWaterH*3_600_000;
-  const t0=group.pt||now,fin=Math.min(group.fu||0,group.wa||0),production=Math.max(0,Math.min(now,fin)-t0);
+  if(group.wa===undefined)group.an.forEach(record=>{record.wa=now+startWaterH*3_600_000;});
+  const groupStart=group.pt||now;
   let total=0;
   group.an.forEach(record=>{
-   if(record.en)return;
-   if(record.sk===undefined)record.sk=sickThreshold();
-   let productive=production;
-   if(record.sk!=null&&productive>=record.sk){productive=record.sk;record.en=t0+productive;delete record.sk;}
-   else if(record.sk!=null)record.sk-=productive;
-   total+=(productive+(record.dx?Math.max(0,Math.min(t0+productive,record.dx)-t0):0))*animalMultiplier(record,definition);
-   const neglectStart=Math.max(fin,record.g||0)+neglectH*3_600_000;
-   if(!record.en&&neglectStart<=now){record.en=neglectStart;delete record.sk;}
+   const t0=Math.max(groupStart,Number(record.g)||groupStart);
+   const fin=Math.min(Number(record.fu)||0,Number(record.wa)||0);
+   const production=Math.max(0,Math.min(now,fin)-t0);
+   if(!record.en){
+    if(record.sk===undefined)record.sk=sickThreshold();
+    let productive=production;
+    if(record.sk!=null&&productive>=record.sk){productive=record.sk;record.en=t0+productive;delete record.sk;}
+    else if(record.sk!=null)record.sk-=productive;
+    total+=(productive+(record.dx?Math.max(0,Math.min(t0+productive,record.dx)-t0):0))*animalMultiplier(record,definition);
+    const neglectStart=Math.max(fin,Number(record.g)||t0)+neglectH*3_600_000;
+    if(neglectStart<=now){record.en=record.en||neglectStart;delete record.sk;}
+   }
+   if(record.dx&&record.dx<=now)delete record.dx;
   });
   const sumMultiplier=group.an.length===group.n&&definition.lv
    ? group.an.reduce((sum,record)=>sum+animalMultiplier(record,definition),0)
    : group.n;
   group.st=Math.min(sumMultiplier*definition.rate*maxFeedHours,group.st+definition.rate*total/3_600_000);
-  group.an.forEach(record=>{if(record.dx&&record.dx<=now)delete record.dx;});
   const alive=group.an.filter(record=>!(record.en&&record.en+sickDieH*3_600_000<=now));
   if(alive.length<group.an.length){group.an=alive;group.n=alive.length;if(!group.n){group.fu=0;group.wa=0;group.pt=0;}}
+  syncGroupCareTimers(group);
  }
  group.pt=now;
  return group;
