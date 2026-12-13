@@ -1,18 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createLegacyPublicStateRenderer} from "../application/public-state-renderer.js";
-import {CROPS} from "../domains/crops.js";
 import {ANIMALS} from "../domains/animals.js";
-import {ORDER_RULES} from "../domains/orders.js";
 import {LEGACY_PUBLIC_VIEW_KEYS} from "../application/public-state-contract.js";
+import {createLegacyPublicStateConfig} from "../application/legacy-public-state-config.js";
 
 const now=1_800_000_000_000;
-const config={
- rules:{dryH:6,sickDieH:72,accelHours:1,farmer:{trialDays:2,plans:{7:100}},orders:ORDER_RULES},
- crops:CROPS,themes:[{id:"pradera"}],decor:[],welcome:{stars:1,r:{harv:100}},
- niveles:[0,100,200],lvPct:0.1,maxFeedH:24,stakeCooldownH:6,accelStars:10,
- appLink:"https://t.me/granja",adsConfig:{},weatherEnabled:true,
-};
+const config=createLegacyPublicStateConfig({APP_LINK:"https://t.me/granja"});
 function state(){
  return {
   harv:250,seeds:Array(25).fill(0),stakes:Array(25).fill(0),earned:Array(25).fill(0),
