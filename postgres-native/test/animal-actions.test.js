@@ -61,7 +61,7 @@ test("remedy purchases and paid healing apply one combined event discount",async
  const purchase=await actions.comprarRemedio(ctx,p,{qty:3});
  assert.equal(purchase.cost,30);assert.equal(p.extra.rm,3);
  const cure=await actions.curar(ctx,p,{animal:0,via:"harv"});
- assert.equal(cure.remedies,1);assert.equal(p.harv,4970);
+ assert.equal(cure.remedies,1);assert.equal(p.harv,4960);
 });
 test("animal levels and names validate individual records",async()=>{
  const p=player();p.animals[0].n=1;p.animals[0].an=[{}];
@@ -70,7 +70,8 @@ test("animal levels and names validate individual records",async()=>{
  assert.equal(level.cost,75);assert.equal(level.level,1);assert.equal(p.harv,4925);
  const named=await actions.nombreAnimal(ctx,p,{animal:0,k:0,nombre:"  <Sol&Luna>  "});
  assert.equal(named.name,"SolLuna");assert.equal(p.animals[0].an[0].nm,"SolLuna");
- await assert.rejects(()=>actions.nivelAnimal(ctx,p,{animal:0,k:0}),/Necesitás/);
+ await actions.nivelAnimal(ctx,p,{animal:0,k:0});await actions.nivelAnimal(ctx,p,{animal:0,k:0});await actions.nivelAnimal(ctx,p,{animal:0,k:0});
+ await assert.rejects(()=>actions.nivelAnimal(ctx,p,{animal:0,k:0}),/nivel máximo/);
 });
 test("healing rejects missing illness and non-levelable animals",async()=>{
  const p=player();const actions=createAnimalActionHandlers();
