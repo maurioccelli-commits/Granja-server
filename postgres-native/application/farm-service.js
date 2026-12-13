@@ -18,6 +18,7 @@ import { createFarmerOfflineProcessor } from "./farmer-service.js";
 import { createLegacyFarmerWorkDependencies } from "./legacy-farmer-rules.js";
 import { createLegacyAccrualAdapter } from "./legacy-accrual.js";
 import { createLegacyLifecycleAdapters } from "./legacy-lifecycle-adapters.js";
+import { loadLegacyModifierTimeline } from "./legacy-modifiers.js";
 
 export function createFarmApplicationService(options={}){
   const {pool,actionRunner,modifiers,rng=Math.random,waterPrice,isCropUnlocked,renderState}=options;
@@ -95,7 +96,7 @@ export function createFarmApplicationService(options={}){
         })),
         persistWeeklyScore:options.farmerOffline.persistWeeklyScore??addWeeklyScore,
         workDependencies:options.farmerOffline.workDependencies??((ctx,state,_farmer,at,hooks)=>{
-          const modifiersAt=options.farmerOffline.modifiersAt??(typeof modifiers==="function"
+          const modifiersAt=ctx.modifiersAt??options.farmerOffline.modifiersAt??(typeof modifiers==="function"
             ? ((currentContext,currentState,timestamp)=>modifiers({...currentContext,now:timestamp},currentState)||{})
             : null);
           if(!modifiersAt)throw new TypeError("farmer requiere modifiersAt histórico para reproducir clima y eventos");
@@ -111,7 +112,15 @@ export function createFarmApplicationService(options={}){
           });
         }),
       });
-    legacyLifecycle.farmerWork=(ctx,state)=>processFarmer(ctx,state);
+    legacyLifecycle.farmerWork=async(ctx,state)=>{
+      if(!ctx.modifiersAt&&!options.farmerOffline?.modifiersAt&&typeof modifiers!=="function"){
+        const from=Number.isFinite(state.extra?.fm?.lt)?state.extra.fm.lt:ctx.now;
+        ctx.modifiersAt=await loadLegacyModifierTimeline(ctx.client,from,ctx.now,{
+          weatherEnabled:options.weatherEnabled!==false,
+        });
+      }
+      return processFarmer(ctx,state);
+    };
   }
   const legacyHooks=legacyLifecycle ? createLegacyLifecycleHooks(legacyLifecycle) : null;
   const beforeAction=legacyHooks?.beforeAction??options.beforeAction??defaultBeforeAction;
