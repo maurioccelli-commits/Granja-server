@@ -11,6 +11,10 @@ const RELATIONS=[
  ["coop_members","player_id","players","id"],["coop_members","coop_id","coops","id"],
  ["coop_help_log","helper_id","players","id"],["coop_help_log","owner_id","players","id"],
  ["farm_activity","player_id","players","id"],["redemptions","player_id","players","id"],
+ ["community_claims","player_id","players","id"],["alerts","player_id","players","id"],
+ ["admin_log","player_id","players","id"],["ad_log","player_id","players","id"],
+ ["monetag_tickets","player_id","players","id"],["monetag_rewards","player_id","players","id"],
+ ["monetag_events","player_id","players","id"],["payments","player_id","players","id"],
  ["mgr_ledger","player_id","players","id"],["mgr_wallets","player_id","players","id"],
  ["market_listings","seller_id","players","id"]
 ];
