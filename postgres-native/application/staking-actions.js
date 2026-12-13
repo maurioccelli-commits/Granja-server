@@ -27,7 +27,7 @@ function addTo(state,totalsKey,lotsKey,c,lot){
  if(lot.excluded>0)addSeedLot(temp,c,lot.excluded,"excluded");
  state[totalsKey]=temp.seeds;state[lotsKey]=temp.seedLots;
 }
-export function createStakingActionHandlers({track=()=>{}}={}){
+export function createStakingActionHandlers({track=()=>{},recordLedger=async()=>{}}={}){
  return Object.freeze({
   stake:async(ctx,state,{crop:c,qty}={})=>{
    if(!Number.isInteger(c)||c<0||c>=CROPS.length)fail("Planta inválida");
@@ -37,6 +37,7 @@ export function createStakingActionHandlers({track=()=>{}}={}){
    state.stakeLots??=Array.from({length:CROPS.length},()=>({eligible:0,excluded:0}));
    state.stakeLots[c].eligible+=lot.eligible;state.stakeLots[c].excluded+=lot.excluded;
    state.stakes[c]=finite(state.stakes[c])+qty;await track(ctx,state,"stakear");
+   await recordLedger(ctx,[{resource:`seed:${c}`,delta:-qty,metadata:lot},{resource:`stake:${c}`,delta:qty,metadata:lot}]);
    return {ok:true,crop:CROPS[c].name,qty};
   },
   unstake:async(ctx,state,{crop:c,qty}={})=>{
@@ -46,10 +47,11 @@ export function createStakingActionHandlers({track=()=>{}}={}){
    if(!Number.isInteger(amount)||amount<1||amount>available)fail("Cantidad inválida");
    const lot=takeFrom(state,"stakes","stakeLots",c,amount);
    addTo(state,"seeds","seedLots",c,lot);
+   await recordLedger(ctx,[{resource:`stake:${c}`,delta:-amount,metadata:lot},{resource:`seed:${c}`,delta:amount,metadata:lot}]);
    return {ok:true,crop:CROPS[c].name,qty:amount};
   },
   cobrar:async(ctx,state,{crop:c}={})=>{
-   const now=ctx.now,collects=state.collects||(state.collects=[]),claimed=[],paid=[];
+   const now=ctx.now,collects=state.collects||(state.collects=[]),claimed=[],paid=[],ledgerEntries=[];
    if(c!==undefined&&c!==null){
     if(!Number.isInteger(c)||c<0||c>=CROPS.length)fail("Planta inválida");
     if(finite(state.earned[c])<=1e-9)fail(`Todavía no hay ganancia de ${CROPS[c].name} para cobrar`);
@@ -65,9 +67,10 @@ export function createStakingActionHandlers({track=()=>{}}={}){
    }
    for(const i of claimed){
     const qty=finite(state.earned[i]),lot=takeFrom(state,"earned","earnedLots",i,qty);
-    addTo(state,"seeds","seedLots",i,lot);state.earned[i]=0;collects[i]=now;paid.push({crop:CROPS[i].name,qty});
+    addTo(state,"seeds","seedLots",i,lot);state.earned[i]=0;collects[i]=now;paid.push({crop:CROPS[i].name,qty});ledgerEntries.push({resource:`earned:${i}`,delta:-qty,metadata:lot},{resource:`seed:${i}`,delta:qty,metadata:lot});
    }
    await track(ctx,state,"cobrar");
+   await recordLedger(ctx,ledgerEntries);
    return {ok:true,crops:paid};
   },
  });
