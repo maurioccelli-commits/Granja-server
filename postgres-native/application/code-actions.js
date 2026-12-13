@@ -69,23 +69,21 @@ export function createCodeActionHandlers({recordLedger=async()=>{}}={}){
  });
 }
 
-/** Durable failure window, deliberately committed outside the player-action transaction. */
-export async function checkCodeFailureLimit(pool,playerId,now=Date.now()){
- const result=await pool.query("SELECT failure_count,window_started_at FROM code_failures WHERE player_id=$1",[String(playerId)]);
- const row=result.rows[0];
- if(row&&Number(row.failure_count)>=5&&now-Number(row.window_started_at)<10*60_000)
-  fail("Demasiados intentos fallidos. Probá de nuevo en unos minutos");
-}
-export async function recordCodeFailure(pool,playerId,now=Date.now()){
- await pool.query(
+/** Atomically reserve one attempt before the game transaction, so concurrent requests cannot bypass the five-failure gate. */
+export async function reserveCodeAttempt(pool,playerId,now=Date.now()){
+ const result=await pool.query(
   `INSERT INTO code_failures(player_id,failure_count,window_started_at,updated_at)
    VALUES($1,1,$2,$2)
    ON CONFLICT(player_id) DO UPDATE SET
     failure_count=CASE WHEN $2-code_failures.window_started_at>=600000 THEN 1 ELSE code_failures.failure_count+1 END,
     window_started_at=CASE WHEN $2-code_failures.window_started_at>=600000 THEN $2 ELSE code_failures.window_started_at END,
-    updated_at=$2`,
+    updated_at=$2
+   RETURNING failure_count,window_started_at`,
   [String(playerId),now],
  );
+ const row=result.rows[0];
+ if(Number(row.failure_count)>5&&now-Number(row.window_started_at)<600000)
+  fail("Demasiados intentos fallidos. Probá de nuevo en unos minutos");
 }
 export async function clearCodeFailures(pool,playerId){
  await pool.query("DELETE FROM code_failures WHERE player_id=$1",[String(playerId)]);
