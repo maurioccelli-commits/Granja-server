@@ -16,13 +16,13 @@ export async function buildRankingPrizeViews(client,player,now){
  const [weeklyResult,monthlyResult]=await Promise.all([
   weeklyStart<currentWeek
    ?client.query(
-    "SELECT week_key AS period,player_id,score FROM weekly_scores WHERE week_key >= $1 AND week_key < $2 AND score > 0 ORDER BY week_key ASC,score DESC,player_id ASC",
+    "SELECT s.week_key AS period,s.player_id,s.score FROM weekly_scores s JOIN players p ON p.id=s.player_id WHERE s.week_key >= $1 AND s.week_key < $2 AND s.score > 0 AND p.banned=FALSE ORDER BY s.week_key ASC,s.score DESC,s.player_id ASC",
     [weeklyStart,currentWeek],
    )
    :Promise.resolve({rows:[]}),
   monthlyStart<currentMonth
    ?client.query(
-    "SELECT month_key AS period,player_id,score FROM monthly_scores WHERE month_key >= $1 AND month_key < $2 AND score > 0 ORDER BY month_key ASC,score DESC,player_id ASC",
+    "SELECT s.month_key AS period,s.player_id,s.score FROM monthly_scores s JOIN players p ON p.id=s.player_id WHERE s.month_key >= $1 AND s.month_key < $2 AND s.score > 0 AND p.banned=FALSE ORDER BY s.month_key ASC,s.score DESC,s.player_id ASC",
     [monthlyStart,currentMonth],
    )
    :Promise.resolve({rows:[]}),
