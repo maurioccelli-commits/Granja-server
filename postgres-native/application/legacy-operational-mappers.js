@@ -6,9 +6,14 @@ const safeInteger=(value,label,{nullable=false}={})=>{
 };
 const idText=(value,label,{nullable=false}={})=>{
  if(value===null||value===undefined){if(nullable)return null;throw new Error(`Falta ID legacy: ${label}`);}
- const text=String(value);
- if(!/^\d+$/.test(text)||BigInt(text)>9223372036854775807n)throw new Error(`ID legacy inválido: ${label}`);
- return text;
+ const valueText=String(value);
+ if(!/^\d+$/.test(valueText)||BigInt(valueText)<1n||BigInt(valueText)>9223372036854775807n)throw new Error(`ID legacy inválido: ${label}`);
+ return valueText;
+};
+const positiveInteger=(value,label)=>{
+ const n=safeInteger(value,label);
+ if(n<=0)throw new Error(`Entero legacy debe ser positivo: ${label}`);
+ return n;
 };
 const parseObject=(value,label)=>{
  let parsed;
@@ -21,10 +26,10 @@ const bool=(value,label)=>{
  if(n!==0&&n!==1)throw new Error(`Boolean legacy inválido: ${label}`);
  return n===1;
 };
-const number=(value,label,{nullable=false}={})=>{
+const number=(value,label,{nullable=false,nonNegative=false}={})=>{
  if(value===null||value===undefined){if(nullable)return null;throw new Error(`Falta número legacy: ${label}`);}
  const n=Number(value);
- if(!Number.isFinite(n))throw new Error(`Número legacy inválido: ${label}`);
+ if(!Number.isFinite(n)||(nonNegative&&n<0))throw new Error(`Número legacy inválido: ${label}`);
  return n;
 };
 const text=(value,label,{nullable=false,defaultValue=""}={})=>{
@@ -62,13 +67,17 @@ export function mapLegacyOperationalTables(snapshot){
    month_key:safeInteger(r.month,"monthly.month"),player_id:idText(r.player_id,"monthly.player_id"),
    score:number(r.score,"monthly.score",{nonNegative:true}),
   })),
-  game_codes:tableRows(snapshot,"codes").map(r=>({
-   code:text(r.code,"codes.code"),rewards:parseObject(r.rewards,"codes.rewards"),
-   max_uses:safeInteger(r.max_uses,"codes.max_uses"),used:safeInteger(r.used,"codes.used"),
-   starts_at:safeInteger(r.starts,"codes.starts"),ends_at:safeInteger(r.ends,"codes.ends"),
-   status:statusCode(r.status),note:text(r.note,"codes.note"),created_at:safeInteger(r.created,"codes.created"),
-   posted:bool(r.posted,"codes.posted"),seed_eligible:bool(r.seed_eligible,"codes.seed_eligible"),
-  })),
+  game_codes:tableRows(snapshot,"codes").map(r=>{
+   const maxUses=positiveInteger(r.max_uses,"codes.max_uses"),used=safeInteger(r.used,"codes.used");
+   if(used<0||used>maxUses)throw new Error("Contador de usos legacy fuera de rango");
+   return {
+    code:text(r.code,"codes.code"),rewards:parseObject(r.rewards,"codes.rewards"),
+    max_uses:maxUses,used,
+    starts_at:safeInteger(r.starts,"codes.starts"),ends_at:safeInteger(r.ends,"codes.ends"),
+    status:statusCode(r.status),note:text(r.note,"codes.note"),created_at:safeInteger(r.created,"codes.created"),
+    posted:bool(r.posted,"codes.posted"),seed_eligible:bool(r.seed_eligible,"codes.seed_eligible"),
+   };
+  }),
   code_redemptions:tableRows(snapshot,"redemptions").map(r=>({
    code:text(r.code,"redemptions.code"),player_id:idText(r.player_id,"redemptions.player_id"),
    redeemed_at:safeInteger(r.ts,"redemptions.ts"),
@@ -140,7 +149,7 @@ export function mapLegacyOperationalTables(snapshot){
    sub_zone_id:text(r.sub_zone_id,"monetag_events.sub_zone_id",{nullable:true}),
    request_var:text(r.request_var,"monetag_events.request_var",{nullable:true}),
    telegram_id:text(r.telegram_id,"monetag_events.telegram_id",{nullable:true}),
-   estimated_price:number(r.estimated_price,"monetag_events.estimated_price",{nullable:true}),
+   estimated_price:number(r.estimated_price,"monetag_events.estimated_price",{nullable:true,nonNegative:true}),
    received_at:safeInteger(r.received_at,"monetag_events.received_at"),
   })),
  };
