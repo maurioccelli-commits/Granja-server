@@ -45,6 +45,8 @@ test("individual and bulk actions map to distinct application actions",async()=>
   ["/api/animal/regar-todos","regarTodos",{hours:12,via:"aguas"}],
   ["/api/animal/alimentar","alimentar",{animal:2,hours:12}],
   ["/api/animal/regar","regarAnimal",{animal:2,hours:12,via:"harv"}],
+  ["/api/animal/nivel","nivelAnimal",{animal:2,k:0}],
+  ["/api/animal/nombre","nombreAnimal",{animal:2,k:0,nombre:"Luna"}],
  ];
  for(const [path,route,payload] of cases){
   const body=Buffer.from(JSON.stringify(payload)),req=Readable.from([body]);
@@ -70,5 +72,5 @@ test("client-supplied player identity is ignored and replay metadata is returned
  req.headers={...headers,"content-length":String(body.length)};
  const res=response();await handler(req,res,url(req.url));
  assert.equal(calls.at(-1).playerId,"123456789");assert.equal(res.status,200);
- assert.equal(JSON.parse(res.body).result.quantity,1);
+ assert.equal(JSON.parse(res.body).actionResult.quantity,1);
 });
