@@ -102,20 +102,27 @@ export function performFarmerWork(player,farmer,now,deps){
    player.extra.ag-=units;waterPlot(player,index,12*units,now,doublePlot);farmer.cnt.re++;didWork=true;
   }
  });
+ // La automatización conserva fases globales: primero cura, luego riega y por último alimenta.
  player.animals.forEach((animal,index)=>{
-  if(!(animal.n>0))return;
+  if(!(animal.n>0)||farmer.on.cu===0)return;
   normalizeAnimal(animal,now);
   for(const record of animal.an||[]){
-   if(farmer.on.cu!==0&&record.en&&(player.extra.rm||0)>=1){
+   if(record.en&&(player.extra.rm||0)>=1){
     player.extra.rm-=1;delete record.en;record.g=now;record.sk=sickThreshold();farmer.cnt.cu=(farmer.cnt.cu||0)+1;onCureAnimal(player,index,record,now);didWork=true;
    }
-   if(farmer.on.re&&(Number(record.wa)||0)<=now&&(player.extra.ag||0)>=1){
+  }
+  syncGroupCareTimers(animal);
+ });
+ player.animals.forEach((animal,index)=>{
+  if(!(animal.n>0)||!farmer.on.re)return;
+  normalizeAnimal(animal,now);
+  for(const record of animal.an||[]){
+   if((Number(record.wa)||0)<=now&&(player.extra.ag||0)>=1){
     player.extra.ag-=1;record.wa=now+12*3_600_000;doubleAnimal({n:1,an:[record]},record.wa);farmer.cnt.re++;didWork=true;
    }
   }
   syncGroupCareTimers(animal);
  });
- // Legacy procesa la alimentación en una segunda pasada, después de curar y regar todos los corrales.
  player.animals.forEach((animal,index)=>{
   if(!(animal.n>0)||!farmer.on.al)return;
   normalizeAnimal(animal,now);
