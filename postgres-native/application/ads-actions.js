@@ -60,7 +60,7 @@ function applyReward(state,ticket,provider,now,{rng,config,modifiers}){
 
 export function createAdsActionHandlers({config={},modifiers=()=>({}),rng=Math.random,track=async()=>{},recordLedger=async()=>{}}={}){
  const cfg={...DEFAULTS,...config};
- const applyTicket=async(ctx,state,ticket,provider)=>{
+ const applyTicket=async(ctx,state,ticket,provider,source="client")=>{
   if(ticket.status==="non_valued")return {ok:true,notRewarded:true,ymid:ticket.ymid};
   if(ticket.status==="rewarded")return {ok:true,duplicate:true,ymid:ticket.ymid};
   if(ticket.status!=="pending")return {ok:true,expired:true,ymid:ticket.ymid};
@@ -77,6 +77,7 @@ export function createAdsActionHandlers({config={},modifiers=()=>({}),rng=Math.r
   const {reward,ledger}=applyReward(state,ticket,provider,ctx.now,{rng,config:cfg,modifiers:()=>modifiers(ctx,state)});
   await ctx.client.query("UPDATE ad_tickets SET status='rewarded',rewarded_at=$2 WHERE ymid=$1",[ticket.ymid,ctx.now]);
   await ctx.client.query("INSERT INTO ad_log(player_id,provider,event_key,occurred_at) VALUES($1,$2,$3,$4)",[String(ctx.playerId),provider,ticket.ymid,ctx.now]);
+  if(source!=="client")await ctx.client.query("INSERT INTO farm_activity(player_id,event_type,description,created_at) VALUES($1,'video','Recibiste la recompensa de un video',$2)",[String(ctx.playerId),ctx.now]);
   await track(ctx,state,"video");
   const count=await ctx.client.query("SELECT COUNT(*)::int AS count FROM ad_log WHERE player_id=$1 AND provider=$2 AND occurred_at>$3",[String(ctx.playerId),provider,ctx.now-24*HOUR]);
   if(Number(count.rows[0].count)>=Math.floor(dailyLimit*0.9))
@@ -109,6 +110,7 @@ export function createAdsActionHandlers({config={},modifiers=()=>({}),rng=Math.r
     const ticket=result.rows[0];if(!ticket)fail("No existe una solicitud pendiente para este video");
     if(ticket.status==="non_valued")return {notRewarded:true,ymid};
     if(ticket.status==="rewarded")return {ok:true,duplicate:true,ymid};
+    if(ticket.status==="expired"||Number(ticket.expires_at)<=ctx.now)return {expired:true,ymid};
     return {pending:true,ymid};
    }
    if(prov!=="adsgram"||!cfg.adsBlockId)fail("Ese proveedor de videos no está configurado");
@@ -118,11 +120,11 @@ export function createAdsActionHandlers({config={},modifiers=()=>({}),rng=Math.r
    if(ctx.now-Number(ticket.created_at)<num(cfg.adMinWatchSec)*1000)fail("El video no se vio completo");
    return applyTicket(ctx,state,ticket,"adsgram");
   },
-  "ad/reward":async(ctx,state,{provider,ymid}={})=>{
+  "ad/reward":async(ctx,state,{provider,ymid,source="client"}={})=>{
    if(!["adsgram","monetag"].includes(provider))fail("Proveedor de video inválido");
    const result=await ctx.client.query("SELECT * FROM ad_tickets WHERE ymid=$1 AND player_id=$2 AND provider=$3 FOR UPDATE",[String(ymid||""),String(ctx.playerId),provider]);
    const ticket=result.rows[0];if(!ticket)fail("No existe una solicitud pendiente para este video");
-   return applyTicket(ctx,state,ticket,provider);
+   return applyTicket(ctx,state,ticket,provider,source);
   },
  });
 }
