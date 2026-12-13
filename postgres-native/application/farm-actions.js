@@ -24,6 +24,7 @@ export function createFarmActionHandlers({
   track=()=>{},
   awardXp=()=>{},
   addWeeklyScore=()=>{},
+  recordLedger=async()=>{},
   waterPrice=(hours,count)=>(hours===24?25:15)*count,
 }={}){
   const currentMods=(ctx,state)=>modifiers(ctx,state)||{};
@@ -37,6 +38,7 @@ export function createFarmActionHandlers({
       const mods=currentMods(ctx,state);
       plantCrop(state,plot,cropId,ctx.now,{rng,doubleChance:Math.max(FARM_RULES.doubleChance,finite(mods.dbl)),growthMultiplier:finite(mods.grow)||1});
       await track(ctx,state,"sembrar");
+      await recordLedger(ctx,[{resource:`seed:${cropId}`,delta:-1,metadata:{plot}}]);
       return {ok:true,plot,crop:crop.name};
     },
     cosechar:async(ctx,state,{plot}={})=>{
@@ -48,6 +50,7 @@ export function createFarmActionHandlers({
       await track(ctx,state,"cosechar");
       await awardXp(ctx,state,10);
       await addWeeklyScore(ctx,state,result.gain);
+      await recordLedger(ctx,[{resource:"harvest",delta:result.gain,metadata:{plot,cropId:result.cropId}}]);
       return result;
     },
     tirar:async(_ctx,state,{plot,todas=false}={})=>{
@@ -65,6 +68,7 @@ export function createFarmActionHandlers({
       const index=state.plots.length-1,wa=state.extra.wa||(state.extra.wa=[]);
       wa[index]=Math.min(Math.max(ctx.now,wa[index]||0)+FARM_RULES.newPlotWaterH*HOUR,ctx.now+FARM_RULES.maxWaterH*HOUR);
       const lc=state.extra.lc||(state.extra.lc={});lc.r=(lc.r||0)+1;
+      await recordLedger(ctx,[{resource:"harvest",delta:-cost},{resource:"plot",delta:1,metadata:{plot:index}}]);
       return {ok:true,plot:index,cost};
     },
     comprarSemilla:async(ctx,state,{crop:cropId,qty}={})=>{
@@ -75,6 +79,7 @@ export function createFarmActionHandlers({
       const cost=Math.ceil(crop.price*qty*(1-discount)-1e-9);
       if(finite(state.harv)<cost)fail(`Necesitás ${cost} 🌾 para ${qty} semilla${qty>1?"s":""} de ${crop.name}`);
       state.harv-=cost;addSeedLot(state,cropId,qty,"eligible");
+      await recordLedger(ctx,[{resource:"harvest",delta:-cost},{resource:`seed:${cropId}`,delta:qty,metadata:{source:"eligible"}}]);
       return {ok:true,crop:crop.name,qty,cost};
     },
     regar:async(ctx,state,{plot,hours,via}={})=>{
@@ -88,16 +93,18 @@ export function createFarmActionHandlers({
         if(remaining+hours*HOUR>FARM_RULES.maxWaterH*HOUR+1)fail(`Ya tiene agua para ${Math.floor(remaining/HOUR*10)/10} h. El máximo es ${FARM_RULES.maxWaterH} h`);
       }
       const mods=currentMods(ctx,state),discount=Math.min(0.9,Math.max(0,finite(mods.wdisc)));
+      const ledgerEntries=[];
       if(via==="aguas"){
         const units=list.length*hours/12,available=finite(state.extra?.ag);
         if(available<units)fail(`Necesitás ${units} agua${units===1?"":"s"} y tenés ${available}. Mirá un video para conseguir más`);
-        state.extra.ag=available-units;
+        state.extra.ag=available-units;ledgerEntries.push({resource:"water",delta:-units,metadata:{plots:list,hours}});
       }else{
         const cost=Math.max(0,Math.ceil(waterPrice(hours,list.length)*(1-discount)-1e-9));
         if(finite(state.harv)<cost)fail(`Necesitás ${cost} 🌾 para regar ${list.length===1?"la parcela":list.length+" parcelas"}`);
-        state.harv-=cost;
+        state.harv-=cost;ledgerEntries.push({resource:"harvest",delta:-cost,metadata:{plots:list,hours}});
       }
       for(const index of list)waterPlot(state,index,hours,ctx.now,{rng,doubleChance:Math.max(FARM_RULES.doubleChance,finite(mods.dbl))});
+      await recordLedger(ctx,ledgerEntries);
       return {ok:true,plots:list,hours,via:via==="aguas"?"aguas":"harv"};
     },
   });
