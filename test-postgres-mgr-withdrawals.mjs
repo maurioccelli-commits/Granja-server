@@ -87,6 +87,14 @@ try {
     withdrawalId: "mgr_withdraw_0004", txHash: "cd".repeat(32), verification: { ok: false }, now: 7000,
   }), /debe verificarse/);
 
+  // Concurrent retries with the same client key create only one reservation.
+  const sameKey = await Promise.all([
+    request("mgr_withdraw_0007", 1, 7000, "shared-concurrent-key"),
+    request("mgr_withdraw_0008", 1, 7000, "shared-concurrent-key"),
+  ]);
+  assert.equal(sameKey.filter((x) => x.duplicate).length, 1);
+  assert.equal(sameKey.filter((x) => !x.duplicate).length, 1);
+
   // Concurrent reservations cannot overspend the same player balance.
   const results = await Promise.allSettled([
     request("mgr_withdraw_0005", 4, 8000),
@@ -95,7 +103,7 @@ try {
   assert.equal(results.filter((x) => x.status === "fulfilled").length, 1);
   assert.equal(results.filter((x) => x.status === "rejected" && /Saldo MGR insuficiente/.test(x.reason.message)).length, 1);
   const balance = (await pool.query("SELECT mgr_balance_nano::text b FROM players WHERE id=1")).rows[0].b;
-  assert.equal(balance, "3000000000");
+  assert.equal(balance, "2000000000");
 
   console.log("PostgreSQL MGR withdrawal reservation, refund, verified payout, hash uniqueness and concurrency tests: OK");
 } finally {
