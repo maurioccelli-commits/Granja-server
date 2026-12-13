@@ -8,3 +8,5 @@ export { ANIMALS,createAnimalCatalog,ANIMAL_RULES,MAX_FEED_H,animalMultiplier,no
 export { QUEST_DEFS,QUEST_REWARD,QUEST_BONUS,STREAK,calTier,calPremio,PERIODIC,dayOf,weekOf,monthOf,dayOfMonth,daysInMonth,periodKey,periodEnd,monthEnd,ensurePeriod,rollDailyMissions,trackMissionProgress,buildPeriodView } from "./domains/missions.js";
 
 export { ORDER_RULES,orderItemValue,orderPayout,generateOrder,ensureWeeklyOrders,deliverAnimalOrder,buildOrdersView } from "./domains/orders.js";
+
+export { FARMER_MAX_STEPS,FARMER_XP_PER_HARVEST,FARMER_MAX_LEVEL,farmerXpForLevel,farmerLevelForXp,farmerLevel,createFarmerState,farmerIsActive,farmerSelectedSeed,nextFarmerTask,performFarmerWork,runFarmerOffline,farmerWarnings } from "./domains/farmer.js";
