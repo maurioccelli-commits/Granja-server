@@ -1,0 +1,26 @@
+name: PostgreSQL runtime primitives
+
+on:
+  pull_request:
+    paths:
+      - "lib/postgres-transaction.js"
+      - "test-postgres-transaction-primitives.mjs"
+      - ".github/workflows/postgres-runtime-primitives.yml"
+  push:
+    branches:
+      - "work/postgresql-runtime-primitives-v1"
+    paths:
+      - "lib/postgres-transaction.js"
+      - "test-postgres-transaction-primitives.mjs"
+      - ".github/workflows/postgres-runtime-primitives.yml"
+
+jobs:
+  transaction-primitives:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run primitive tests
+        run: node --no-warnings test-postgres-transaction-primitives.mjs
