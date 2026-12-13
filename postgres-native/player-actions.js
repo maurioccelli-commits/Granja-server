@@ -18,7 +18,7 @@ export function canonicalPayloadHash(payload) {
 export async function runPlayerAction(pool, {
   playerId, requestId = randomUUID(), route, payload, now = Date.now(), execute,
 }) {
-  if (!(typeof playerId === "string" ? /^[1-9]\\d{0,19}$/.test(playerId) : Number.isSafeInteger(playerId) && playerId > 0)) throw Object.assign(new Error("Jugador inválido"), { status: 400 });
+  if (!(typeof playerId === "string" ? /^[1-9]\d{0,19}$/.test(playerId) : Number.isSafeInteger(playerId) && playerId > 0)) throw Object.assign(new Error("Jugador inválido"), { status: 400 });
   if (!UUID_V4.test(requestId)) throw Object.assign(new Error("Identificador de acción inválido"), { status: 400 });
   if (typeof route !== "string" || !route || typeof execute !== "function") throw new TypeError("Acción incompleta");
   const hash = canonicalPayloadHash(payload ?? {});
