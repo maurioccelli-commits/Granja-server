@@ -50,6 +50,8 @@ The animal-specific adapter additionally maps `animal/alimentar-individual`, `an
 | Ranking and reads | `ranking`, plus the state projections for orders, periods, calendar and monthly/weekly prizes |
 | TON and MGR | `ton/status`, `ton/proof-payload`, `ton/wallet`, `ton/convertir`, `ton/intercambiar`, `ton/retirar`, `exchange/mgr/proof-payload`, `exchange/mgr/trial-status`, `exchange/mgr/verify-wallet`, `exchange/mgr/pool`, `exchange/mgr/quote`, `exchange/mgr/transaction` |
 
+The isolated marketplace HTTP adapter now implements all five legacy endpoints (`/api/mercado/estado`, `publicar`, `comprar`, `cancelar`, `calificar`) with Telegram WebApp authentication, server-derived player identity, bounded JSON bodies and request IDs. Marketplace status runs the player lifecycle before returning the listing view. The adapter remains unmounted pending full parity and lifecycle validation.
+
 Some families above have domain/schema foundations but not complete application handlers. MGR/TON actions must remain feature-gated and must not be enabled by this route inventory.
 
 ## Required integration gate
