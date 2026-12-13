@@ -36,7 +36,7 @@ export function createStakingActionHandlers({track=()=>{}}={}){
    const lot=takeFrom(state,"seeds","seedLots",c,qty);
    state.stakeLots??=Array.from({length:CROPS.length},()=>({eligible:0,excluded:0}));
    state.stakeLots[c].eligible+=lot.eligible;state.stakeLots[c].excluded+=lot.excluded;
-   state.stakes[c]=finite(state.stakes[c])+qty;track(ctx,state,"stakear");
+   state.stakes[c]=finite(state.stakes[c])+qty;await track(ctx,state,"stakear");
    return {ok:true,crop:CROPS[c].name,qty};
   },
   unstake:async(ctx,state,{crop:c,qty}={})=>{
@@ -67,7 +67,7 @@ export function createStakingActionHandlers({track=()=>{}}={}){
     const qty=finite(state.earned[i]),lot=takeFrom(state,"earned","earnedLots",i,qty);
     addTo(state,"seeds","seedLots",i,lot);state.earned[i]=0;collects[i]=now;paid.push({crop:CROPS[i].name,qty});
    }
-   track(ctx,state,"cobrar");
+   await track(ctx,state,"cobrar");
    return {ok:true,crops:paid};
   },
  });
