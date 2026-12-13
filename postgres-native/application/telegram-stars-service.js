@@ -5,17 +5,17 @@ import { parseTelegramStarsPayload, isTelegramStarsPayment } from "./telegram-st
 function paymentError(message, status = 400) {
   return Object.assign(new Error(message), { status });
 }
-function validateEnvelope({ playerId, invoicePayload, totalAmount, currency = "XTR" }) {
+function validateEnvelope({ playerId, invoicePayload, totalAmount, currency = "XTR" }, { allowUnknown = false } = {}) {
   if (!isValidPlayerId(playerId)) throw paymentError("Jugador inválido");
   if (currency !== "XTR") throw paymentError("La moneda del pago no es Telegram Stars");
   if (!Number.isSafeInteger(totalAmount) || totalAmount <= 0) throw paymentError("Importe de Stars inválido");
   const invoice = parseTelegramStarsPayload(invoicePayload);
-  if (!invoice) throw paymentError("Factura Stars desconocida o inválida");
+  if (!invoice && !allowUnknown) throw paymentError("Factura Stars desconocida o inválida");
   return invoice;
 }
 
-// Both callbacks run inside the transaction. Validation must re-check current price,
-// stock and eligibility; applyPurchase must return { state, result }.
+// Telegram successful_payment is already a real charge: even a stale or unknown invoice
+// must be durably recorded as rejected, never silently discarded or credited.
 export function createTelegramStarsPaymentService({ pool, validateInvoice, applyPurchase, now = () => Date.now() }) {
   if (!pool || typeof validateInvoice !== "function" || typeof applyPurchase !== "function") {
     throw new TypeError("Telegram Stars requiere pool, validateInvoice y applyPurchase");
@@ -35,13 +35,13 @@ export function createTelegramStarsPaymentService({ pool, validateInvoice, apply
   }
   async function confirmPayment({ playerId, payment }) {
     if (!isTelegramStarsPayment(payment)) throw paymentError("Confirmación de pago Stars incompleta");
-    const invoice = validateEnvelope({ playerId, invoicePayload: payment.invoice_payload, totalAmount: payment.total_amount, currency: payment.currency });
+    const invoice = validateEnvelope({ playerId, invoicePayload: payment.invoice_payload, totalAmount: payment.total_amount, currency: payment.currency }, { allowUnknown: true });
     const timestamp = now();
     return withTransaction(pool, async client => {
       const locked = await client.query("SELECT id,banned,state FROM players WHERE id=$1 FOR UPDATE", [String(playerId)]);
       const player = locked.rows[0];
       if (!player) throw paymentError("Jugador no encontrado", 404);
-      if (player.banned) throw paymentError("Cuenta suspendida", 403);
+      const type = invoice?.type || "unknown";
       const existing = await client.query(
         "SELECT player_id,payment_type,amount,currency,status,payload FROM payment_events WHERE provider='telegram_stars' AND external_id=$1 FOR UPDATE",
         [payment.telegram_payment_charge_id],
@@ -49,27 +49,50 @@ export function createTelegramStarsPaymentService({ pool, validateInvoice, apply
       if (existing.rowCount) {
         const row = existing.rows[0];
         const same = String(row.player_id) === String(playerId)
-          && row.payment_type === invoice.type
+          && row.payment_type === type
           && Number(row.amount) === payment.total_amount
           && row.currency === payment.currency
           && row.payload?.invoice_payload === payment.invoice_payload;
         if (!same) throw paymentError("El identificador de cobro ya está asociado a otra compra", 409);
-        return { ok: true, duplicate: true, result: row.payload?.result ?? null };
+        return { ok: true, duplicate: true, status: row.status, result: row.payload?.result ?? null };
       }
-      const verdict = await validateInvoice({ client, player, invoice, totalAmount: payment.total_amount, currency: payment.currency, now: timestamp, confirming: true });
-      if (!(verdict === true || verdict?.ok === true)) {
-        throw paymentError(String(verdict?.error || "La compra ya no es válida").slice(0, 180), 409);
+
+      let rejection = !invoice ? "Factura Stars desconocida o inválida" : player.banned ? "Cuenta suspendida" : null;
+      if (!rejection) {
+        const verdict = await validateInvoice({ client, player, invoice, totalAmount: payment.total_amount, currency: payment.currency, now: timestamp, confirming: true });
+        if (!(verdict === true || verdict?.ok === true)) rejection = String(verdict?.error || "La compra ya no es válida").slice(0, 180);
       }
-      const applied = await applyPurchase({ client, player, state: structuredClone(player.state), invoice, payment, now: timestamp });
-      if (!applied || typeof applied !== "object" || !("state" in applied)) throw new TypeError("applyPurchase debe devolver { state, result }");
-      await client.query("UPDATE players SET state=$2::jsonb,version=version+1,updated_at=$3 WHERE id=$1", [String(playerId), JSON.stringify(applied.state), timestamp]);
-      const safePayload = { invoice_payload: payment.invoice_payload, result: applied.result ?? null };
+
+      let applied = null;
+      if (!rejection) {
+        applied = await applyPurchase({ client, player, state: structuredClone(player.state), invoice, payment, now: timestamp });
+        if (!applied || typeof applied !== "object") throw new TypeError("applyPurchase debe devolver un resultado");
+        if (applied.ok === false) {
+          rejection = String(applied.error || "No se pudo acreditar el producto").slice(0, 180);
+          applied = null;
+        } else if (!("state" in applied)) {
+          throw new TypeError("applyPurchase debe devolver { state, result }");
+        }
+      }
+
+      const status = rejection ? "rejected" : "completed";
+      if (applied) {
+        await client.query("UPDATE players SET state=$2::jsonb,version=version+1,updated_at=$3 WHERE id=$1", [String(playerId), JSON.stringify(applied.state), timestamp]);
+      }
+      const safePayload = {
+        invoice_payload: payment.invoice_payload,
+        result: applied?.result ?? null,
+        ...(rejection ? { rejection } : {}),
+      };
       await client.query(
-        "INSERT INTO payment_events(provider,external_id,player_id,payment_type,amount,currency,status,payload,created_at,updated_at) VALUES('telegram_stars',$1,$2,$3,$4,'XTR','completed',$5::jsonb,$6,$6)",
-        [payment.telegram_payment_charge_id, String(playerId), invoice.type, payment.total_amount, JSON.stringify(safePayload), timestamp],
+        "INSERT INTO payment_events(provider,external_id,player_id,payment_type,amount,currency,status,payload,created_at,updated_at) VALUES('telegram_stars',$1,$2,$3,$4,'XTR',$5,$6::jsonb,$7,$7)",
+        [payment.telegram_payment_charge_id, String(playerId), type, payment.total_amount, status, JSON.stringify(safePayload), timestamp],
       );
-      await client.query("INSERT INTO farm_activity(player_id,event_type,description,created_at) VALUES($1,'compra','Compra confirmada con Telegram Stars',$2)", [String(playerId), timestamp]);
-      return { ok: true, duplicate: false, result: applied.result ?? null };
+      await client.query(
+        "INSERT INTO farm_activity(player_id,event_type,description,created_at) VALUES($1,$2,$3,$4)",
+        [String(playerId), rejection ? "compra_rechazada" : "compra", rejection ? "Pago Stars recibido pero no acreditado: " + rejection : "Compra confirmada con Telegram Stars", timestamp],
+      );
+      return { ok: true, duplicate: false, status, ...(rejection ? { rejection } : { result: applied.result ?? null }) };
     });
   }
   return Object.freeze({ validatePreCheckout, confirmPayment });
