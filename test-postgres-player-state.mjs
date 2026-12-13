@@ -17,6 +17,10 @@ const assertSeedProvenance = (values, provenance) => {
 
 const row = {
   id: "42",
+  banned: "0",
+  created: "900",
+  last_seen: "1200",
+  nt_at: "1234",
   name: "Jugador",
   harv: 12.5,
   stake_t: 1000,
@@ -36,7 +40,12 @@ const row = {
 };
 
 const player = hydratePgPlayer(row, { cropCount, emptyAnimals, zeros, normalizeSeedProvenance });
-assert.equal(player.id, "42");
+assert.equal(player.id, 42);
+assert.equal(player.banned, 0);
+assert.equal(Boolean(player.banned), false);
+assert.equal(player.created, 900);
+assert.equal(player.last_seen, 1200);
+assert.equal(player.nt_at, 1234);
 assert.deepEqual(player.collects, [777, 777, 777]);
 assert.equal(player.animals[0].n, 2);
 assert.deepEqual(player.extra.seedProv[0], { eligible: 7, excluded: 3 });
@@ -68,5 +77,9 @@ await assert.rejects(
     normalizeSeedProvenance, assertSeedProvenance, nextNotice: () => 0,
   }),
   /No se pudo persistir el jugador/,
+);
+assert.throws(
+  () => hydratePgPlayer({ ...row, banned: "9007199254740993" }, { cropCount, emptyAnimals, zeros, normalizeSeedProvenance }),
+  /no es un entero seguro/,
 );
 console.log("PostgreSQL player state hydration, legacy provenance, JSON integrity and persistence tests: OK");
