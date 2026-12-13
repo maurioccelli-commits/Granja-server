@@ -60,6 +60,7 @@ export function createGameActionHttpHandler({pool,service,botToken,now=()=>Date.
    if(route==="coop/visita"||route==="coop/lista"){json(res,200,result?.result??null);return true;}
    const refreshed=await service.readState(String(player.id),{now:now()});
    if(result?.result!==undefined)refreshed.actionResult=result.result;
+   if(route==="coop/reclamar"&&result?.result?.premio!==undefined)refreshed.premio=result.result.premio;
    json(res,200,refreshed);return true;
   }catch(error){
    const status=Number.isInteger(error?.status)&&error.status>=400&&error.status<=599?error.status:500;
