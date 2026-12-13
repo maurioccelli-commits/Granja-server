@@ -13,7 +13,7 @@ function fixture(build){
  try{build(db);}finally{db.close();}
  return {file,cleanup:()=>rmSync(dir,{recursive:true,force:true})};
 }
-function createSchema(db,{orphan=false,malformed=false}={}){
+function createSchema(db,{orphan=false,malformed=false,malformedCode=false}={}){
  db.exec(`
  CREATE TABLE players(id INTEGER PRIMARY KEY,name TEXT,harv REAL NOT NULL,seed REAL NOT NULL,stake REAL NOT NULL,stake_t INTEGER NOT NULL,plots TEXT NOT NULL,created INTEGER NOT NULL,stake_earned REAL,seeds TEXT,stakes TEXT,earned TEXT,mgr_balance REAL,collect_t INTEGER,animals TEXT,collects TEXT,extra TEXT,banned INTEGER,nt_at INTEGER,last_seen INTEGER,mgr_balance_nano INTEGER);
  CREATE TABLE referrals(invitee INTEGER PRIMARY KEY,inviter INTEGER NOT NULL,ts INTEGER NOT NULL,done INTEGER NOT NULL DEFAULT 0);
@@ -27,19 +27,26 @@ function createSchema(db,{orphan=false,malformed=false}={}){
  CREATE TABLE mgr_ledger(id INTEGER PRIMARY KEY,player_id INTEGER,kind TEXT,seeds_delta REAL,mgr_delta REAL,reference TEXT,tx_hash TEXT,created INTEGER);
  CREATE TABLE mgr_wallets(player_id INTEGER PRIMARY KEY,address TEXT,network TEXT,status TEXT);
  CREATE TABLE market_listings(id INTEGER PRIMARY KEY,seller_id INTEGER,buyer_id INTEGER);
+ CREATE TABLE codes(code TEXT PRIMARY KEY,rewards TEXT NOT NULL);
+ CREATE TABLE events(id INTEGER PRIMARY KEY,params TEXT NOT NULL);
  INSERT INTO players VALUES(1,'Jugador',10,5,0,0,'[]',100,0,'[]','[]','[]',0,0,'[]','[]','{}',0,0,0,0);
+ INSERT INTO codes VALUES('ABC','{"harv":1}');
+ INSERT INTO events VALUES(1,'{"weather":"sun"}');
  `);
  if(orphan)db.exec("INSERT INTO referrals VALUES(2,999,100,0)");
  if(malformed)db.exec("UPDATE players SET plots='not-json'");
+ if(malformedCode)db.exec("UPDATE codes SET rewards='not-json'");
 }
-test("SQLite preflight is read-only and validates the complete player schema and JSON types",()=>{
+test("SQLite preflight validates complete player schema and all operational JSON columns",()=>{
  const x=fixture(db=>createSchema(db));
  try{
   const report=inspectLegacySqlite(x.file);
   assert.equal(report.readOnly,true);assert.equal(report.integrityOk,true);
   assert.equal(report.playerRows,1);assert.equal(report.ready,true);
   assert.equal(report.orphanCount,0);assert.equal(report.malformedJson,0);
-  assert.equal(report.jsonChecks.extra.valid,1);
+  assert.equal(report.jsonChecks["players.extra"].valid,1);
+  assert.equal(report.jsonChecks["codes.rewards"].valid,1);
+  assert.equal(report.jsonChecks["events.params"].valid,1);
  }finally{x.cleanup();}
 });
 test("SQLite preflight blocks import when a relation points to a missing player",()=>{
@@ -52,6 +59,13 @@ test("SQLite preflight blocks import when a relation points to a missing player"
 });
 test("SQLite preflight blocks malformed JSON in a player aggregate",()=>{
  const x=fixture(db=>createSchema(db,{malformed:true}));
+ try{
+  const report=inspectLegacySqlite(x.file);
+  assert.equal(report.ready,false);assert.equal(report.malformedJson,1);
+ }finally{x.cleanup();}
+});
+test("SQLite preflight blocks malformed reward JSON in legacy codes",()=>{
+ const x=fixture(db=>createSchema(db,{malformedCode:true}));
  try{
   const report=inspectLegacySqlite(x.file);
   assert.equal(report.ready,false);assert.equal(report.malformedJson,1);
