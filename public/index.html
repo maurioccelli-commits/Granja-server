@@ -1774,21 +1774,19 @@ function tickAni(nowMs, full) {
     c.querySelector("b em").textContent = a.n > 0 ? `×${a.n}` : "";
     const nd = (a.an || []).filter((r) => !r.en && r.dx && r.dx > nowMs).length; c.querySelector(".x2a").hidden = !nd; c.querySelector(".x2a").textContent = `✨ x2 en ${nd}`;
     const st = c.querySelector(".st");
-    st.className = "st " + (a.n === 0 ? "" : L.fed ? "ok" : "no");
-    st.className = "st " + (a.n === 0 ? "" : L.fed && L.wet && !L.sick ? "ok" : "no");
-    st.textContent = a.n === 0 ? `Máximo ${d.max} · todavía no tenés` : L.sick ? `🤒 ${a.sick} enfermo${a.sick > 1 ? "s" : ""}${a.die ? " · mueren en " + fmt(Math.max(0, a.die - nowMs)) : ""}: curalos` : !L.fed ? "😴 Con hambre: si pasan 12 h sin comer se enferman" : !L.wet ? "🥀 Sin agua: si pasan 12 h sin beber se enferman" : `🍽️ Comida ${fmt(L.fedMs)} · 💧 Agua ${fmt(L.waMs)}`;
+    st.className = "st " + (a.n === 0 ? "" : L.hungry || L.thirsty || L.sickCount ? "no" : "ok");
+    st.textContent = a.n === 0 ? `Máximo ${d.max} · todavía no tenés` :
+      [L.hungry ? `🍽️ ${L.hungry} con hambre` : "",L.thirsty ? `💧 ${L.thirsty} con sed` : "",L.sickCount ? `🤒 ${L.sickCount} enfermo${L.sickCount>1?"s":""}` : ""].filter(Boolean).join(" · ") || "✅ Todos están bien";
     c.classList.toggle("sick", L.sick);
     const wb = c.querySelector(".wat"), cb = c.querySelector(".cure");
-    wb.textContent = a.n > 0 ? `💧 Dar agua${L.wet ? " · " + fmt(L.waMs) : ""}` : ""; cb.textContent = `💊 Curar`;
-    wb.style.display = a.n > 0 ? "" : "none"; cb.style.display = a.n > 0 && L.sick ? "" : "none"; c.querySelector(".b2").style.display = a.n > 0 ? "" : "none";
+    wb.textContent = a.n > 0 ? `💧 Ver sedientos (${L.thirsty})` : ""; cb.textContent = `💊 Curar`;
+    wb.style.display = a.n > 0 && L.thirsty>0 ? "" : "none"; cb.style.display = a.n > 0 && L.sick ? "" : "none"; c.querySelector(".b2").style.display = a.n > 0 ? "" : "none";
     wb.style.gridColumn = L.sick ? "" : "1 / -1";
     c.querySelector(".stock").textContent = a.n > 0 ? `${d.icon} ${fmtP(L.st)} para recoger · en tu stock: ${S.stock[i]}` : "";
-    const f12 = Math.round(sumM(a, d) * d.feed), f24 = f12 * 2;
-    c.querySelector(".cost").textContent = a.n > 0 ? `Comida: 🌾${num(f12)} cada 12 h` : "";
+    c.querySelector(".cost").textContent = a.n > 0 ? "El cuidado se administra animal por animal" : "";
     const b12 = c.querySelector(".f12"), b24 = c.querySelector(".f24"), rec = c.querySelector(".rec"), buy = c.querySelector(".buy");
-    const lleno12 = L.fedMs + 12 * HOUR > S.maxFeedH * HOUR, lleno24 = L.fedMs + 24 * HOUR > S.maxFeedH * HOUR;
-    b12.textContent = `🍽️ 12 h · 🌾${num(f12)}`; b24.textContent = `🍽️ 24 h · 🌾${num(f24)}`;
-    b12.classList.toggle("no", a.n < 1 || lleno12 || S.harv < f12); b24.classList.toggle("no", a.n < 1 || lleno24 || S.harv < f24);
+    b12.textContent = `🍽️ Ver hambrientos (${L.hungry})`; b24.textContent = `💧 Ver sedientos (${L.thirsty})`;
+    b12.classList.toggle("no",a.n<1||L.hungry===0); b24.classList.toggle("no",a.n<1||L.thirsty===0);
     rec.textContent = `📦 Recoger ${L.units} ${d.icon}`; rec.classList.toggle("no", L.units <= 0);
     const lleno = a.n >= d.max;
     buy.className = "buy" + (d.stars ? " gold" : "") + (lleno || (!d.stars && S.harv < d.price) ? " no" : "");
@@ -1800,7 +1798,19 @@ function tickAni(nowMs, full) {
   $("aniTotal").textContent = num(total);
   $("aniAll").classList.toggle("off", total <= 0);
   renderStock();
-  $("aniSub").textContent = gasto12 > 0 ? `Alimentar a todos 12 h cuesta 🌾${num(gasto12)} y producen unos 🌾${num(Math.round(gana12))}` : "Comprá tu primer animal para empezar";
+  const all = S.animalDefs.flatMap((d,i)=>(S.animals[i].an||[]).map((r,k)=>({d,i,k,r,live:animalLive(i,k,nowMs)}))).filter(x=>x.live);
+  const hungry = all.filter(x=>!x.live.fed), thirsty = all.filter(x=>!x.live.wet);
+  $("animalCareCounts").textContent = `${hungry.length} con hambre · ${thirsty.length} con sed · ${all.filter(x=>x.live.sick).length} enfermos`;
+  const feedCost = hours => hungry.reduce((sum,x)=>sum+Math.round(x.d.feed*mAni(x.r,x.d)*hours/12),0);
+  const waterCost = hours => thirsty.reduce((sum,x)=>sum+animalWaterShare(x.i,x.k,hours),0);
+  const setBulk = (id,label,disabled) => { const b=$(id); b.textContent=label; b.classList.toggle("off",disabled); };
+  setBulk("feedAll12",`🍽️ 12 h · ${hungry.length} · 🌾${num(feedCost(12))}`,!hungry.length||S.harv<feedCost(12));
+  setBulk("feedAll24",`🍽️ 24 h · ${hungry.length} · 🌾${num(feedCost(24))}`,!hungry.length||S.harv<feedCost(24));
+  setBulk("waterAll12",`💧 12 h · 🌾${num(waterCost(12))}`,!thirsty.length||S.harv<waterCost(12));
+  setBulk("waterAll24",`💧 24 h · 🌾${num(waterCost(24))}`,!thirsty.length||S.harv<waterCost(24));
+  setBulk("waterAll12Stock",`💧 12 h · ${thirsty.length} aguas`,!thirsty.length||S.aguas<thirsty.length);
+  setBulk("waterAll24Stock",`💧 24 h · ${thirsty.length*2} aguas`,!thirsty.length||S.aguas<thirsty.length*2);
+  $("aniSub").textContent = all.length ? `${all.length} animales · ${hungry.length} necesitan comida · ${thirsty.length} necesitan agua` : "Comprá tu primer animal para empezar";
 }
 $("aniAll").onclick = async () => {
   const r = $("aniAll").getBoundingClientRect(), tot = S.animalDefs.reduce((a, _, i) => a + aniLive(i, Date.now() + offset).units, 0);
