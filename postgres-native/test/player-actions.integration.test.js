@@ -5,6 +5,7 @@ import {createPool} from "../db.js";
 import {migrate} from "../migrate.js";
 import {createPlayer,getPlayer} from "../players.js";
 import {runPlayerAction} from "../player-actions.js";
+import {appendGameLedger} from "../application/ledger.js";
 test("PostgreSQL player actions are atomic, idempotent and concurrency-safe",{skip:!process.env.DATABASE_URL},async t=>{
  const pool=createPool(),ids=[];
  try{
@@ -34,14 +35,15 @@ test("PostgreSQL player actions are atomic, idempotent and concurrency-safe",{sk
   await t.test("a failed action rolls back player state, ledger writes and idempotency claim",async()=>{
    const id=await create(3),requestId=randomUUID();
    await assert.rejects(runPlayerAction(pool,{playerId:id,requestId,route:"test.rollback",payload:{},execute:async(client,state)=>{
-    await client.query("INSERT INTO game_ledger(player_id,kind,resource,delta,created_at) VALUES($1,'test','harv',1,$2)",[id,Date.now()]);
+    await appendGameLedger(client,id,requestId,"test.rollback",[{resource:"harvest",delta:1}],Date.now());
     state.counter=99;throw new Error("forced rollback");
    }}),/forced rollback/);
    assert.equal((await getPlayer(pool,id)).state.counter,0);
    assert.equal((await pool.query("SELECT COUNT(*)::int n FROM game_ledger WHERE player_id=$1",[id])).rows[0].n,0);
    assert.equal((await pool.query("SELECT COUNT(*)::int n FROM player_action_requests WHERE player_id=$1 AND request_id=$2",[id,requestId])).rows[0].n,0);
-   const retry=await runPlayerAction(pool,{playerId:id,requestId,route:"test.rollback",payload:{},execute:async(_client,state)=>{state.counter=1;return {state,result:{ok:true}};}});
+   const retry=await runPlayerAction(pool,{playerId:id,requestId,route:"test.rollback",payload:{},execute:async(client,state)=>{await appendGameLedger(client,id,requestId,"test.rollback",[{resource:"harvest",delta:1}],Date.now());state.counter=1;return {state,result:{ok:true}};}});
    assert.equal(retry.replayed,false);assert.equal((await getPlayer(pool,id)).state.counter,1);
+   assert.equal((await pool.query("SELECT COUNT(*)::int n FROM game_ledger WHERE player_id=$1",[id])).rows[0].n,1);
   });
  }finally{
   for(const id of ids)await pool.query("DELETE FROM players WHERE id=$1",[id]).catch(()=>{});
