@@ -30,3 +30,10 @@ test("authorization header extraction supports Telegram tma scheme and fallback 
  assert.equal(extractTelegramInitData({"x-telegram-init-data":"xyz"}),"xyz");
  assert.equal(extractTelegramInitData({"x-init-data":"legacy"}),"legacy");
 });
+
+test("Mini App start parameter is exposed only after Telegram HMAC verification",()=>{
+ const valid=validateTelegramInitData(signedInitData({startParam:"r_9007199254740993"}),token,{now});
+ assert.equal(valid.startParam,"r_9007199254740993");
+ const tampered=signedInitData({startParam:"r_123"}).replace("r_123","r_456");
+ assert.equal(validateTelegramInitData(tampered,token,{now}),null);
+});
