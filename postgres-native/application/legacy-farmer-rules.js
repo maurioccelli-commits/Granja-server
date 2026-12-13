@@ -12,11 +12,13 @@ export function createLegacyFarmerWorkDependencies({
   context,
   state,
   modifiersAt,
-  trackAction=()=>{},
-  weekAdd=()=>{},
+  trackAction,
+  weekAdd,
 }={}){
  if(typeof modifiersAt!=="function")throw new TypeError("farmer modifiersAt histórico requerido");
  if(typeof rng!=="function")throw new TypeError("farmer rng debe ser una función");
+ if(typeof trackAction!=="function")throw new TypeError("farmer trackAction requerido");
+ if(typeof weekAdd!=="function")throw new TypeError("farmer weekAdd transaccional requerido");
  const mods=at=>modifiersAt(context,state,at)||{};
  const chance=at=>Math.max(FARM_RULES.doubleChance,finite(mods(at).dbl));
  return Object.freeze({
