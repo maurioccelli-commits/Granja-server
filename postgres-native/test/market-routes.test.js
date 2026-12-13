@@ -27,7 +27,7 @@ function setup(){
   mercadoCancelar:async args=>{calls.push(["cancelar",args]);return {replayed:false,result:{ok:true,returned:4}};},
   mercadoCalificar:async args=>{calls.push(["calificar",args]);return {replayed:false,result:{ok:true,rating:5}};},
  };
- return {handler:createMarketHttpHandler({pool,service,botToken:token,now:()=>now}),calls};
+ return {handler:createMarketHttpHandler({pool,service,botToken:token,now:()=>now,rateLimit:async(_pool,id,route,at)=>{calls.push(["rate",id,route,at]);return {allowed:true};}}),calls};
 }
 
 test("market adapter exposes only the five legacy marketplace endpoints",()=>{
@@ -38,6 +38,7 @@ test("market status uses authenticated Telegram identity and returns marketplace
  assert.equal(await handler(req,res,url(req.url)),true);assert.equal(res.status,200);
  assert.deepEqual(JSON.parse(res.body),{activo:true,listings:[]});
  assert.deepEqual(calls.find(x=>Array.isArray(x)&&x[0]==="estado"),["estado","77",now]);
+ assert.deepEqual(calls.find(x=>Array.isArray(x)&&x[0]==="rate"),["rate","77","mercado/estado",now]);
  assert.equal(calls.find(x=>Array.isArray(x)&&x[0]==="mutate")[1].route,"mercado/estado");
 });
 test("market publish passes trusted player ID, signed name, payload and request UUID",async()=>{
