@@ -23,7 +23,6 @@ on:
       - "lib/postgres-player-action-idempotency.js"
       - "migrations/pg/001_player_action_requests.sql"
       - "test-postgres-player-action-idempotency.mjs"
-      - "public/index.html"
       - ".github/workflows/postgres-runtime-primitives.yml"
   push:
     branches:
@@ -52,6 +51,10 @@ on:
       - "test-postgres-player-state.mjs"
       - "lib/postgres-player-action.js"
       - "test-postgres-player-action.mjs"
+      - "lib/postgres-player-action-idempotency.js"
+      - "migrations/pg/001_player_action_requests.sql"
+      - "test-postgres-player-action-idempotency.mjs"
+      - "public/index.html"
       - ".github/workflows/postgres-runtime-primitives.yml"
 
 jobs:
