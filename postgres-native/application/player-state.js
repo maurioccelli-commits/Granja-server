@@ -3,7 +3,7 @@ import {CROPS} from "../domains/crops.js";
 import {ANIMALS} from "../domains/animals.js";
 import {FARM_RULES} from "../domains/farm.js";
 
-export function createInitialPlayerState(now,{startSeeds=10,startPlots=3,animals=ANIMALS}={}){
+export function createInitialPlayerState(now,{startSeeds=Number(process.env.START_SEEDS||10),startPlots=3,animals=ANIMALS}={}){
  if(!Number.isFinite(now))throw new TypeError("Timestamp inicial inválido");
  if(!Number.isFinite(startSeeds)||startSeeds<0)throw new TypeError("Semillas iniciales inválidas");
  if(!Number.isInteger(startPlots)||startPlots<0||startPlots>FARM_RULES.maxPlots)throw new TypeError("Parcelas iniciales inválidas");
