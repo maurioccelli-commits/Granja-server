@@ -107,7 +107,7 @@ test("imports a validated legacy snapshot transactionally into an isolated empty
   }});
   await assert.rejects(()=>guardedRead.readState("1",{now:200}),/read-only transaction/i);
   const unchanged=await pool.query("SELECT version FROM players WHERE id='1'");
-  assert.equal(unchanged.rows[0].version,1);
+  assert.equal(Number(unchanged.rows[0].version),1);
   await assert.rejects(()=>importLegacySqlite({file:fixture.file,pool,apply:true,allowIsolated:true}),/Destino no vacío/);
  }finally{
   if(pool)await pool.end();
