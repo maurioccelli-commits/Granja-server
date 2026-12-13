@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { createPlayerApplicationService } from "./player-service.js";
 import { createFarmActionHandlers } from "./farm-actions.js";
 import { createStakingActionHandlers } from "./staking-actions.js";
