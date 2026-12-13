@@ -97,7 +97,7 @@ try {
     proof: { payload: expiresDuringVerification.payload },
     verify: async () => { verificationClock = expiresDuringVerification.expires; return true; },
   });
-  assert.equal(expiresWhileChecking.status, "challenge_already_used");
+  assert.equal(expiresWhileChecking.status, "challenge_invalid_or_expired");
   assert.equal(Number((await pool.query("SELECT COUNT(*) n FROM mgr_ton_proof_challenges WHERE player_id=4")).rows[0].n), 1,
     "un desafío vencido durante la verificación permanece sin consumir");
 
