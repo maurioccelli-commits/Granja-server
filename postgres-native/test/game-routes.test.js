@@ -48,10 +48,11 @@ test("authenticated game action maps the legacy path, signed Telegram identity a
  assert.equal(call.trustedStartParam,"");assert.equal(call.requestId,"00000000-0000-4000-8000-000000000001");
  assert.equal(JSON.parse(res.body).actionResult.route,"referido/vincular");
 });
-test("semilla legacy aliases route to the same application action",async()=>{
- const {handler,calls}=setup(),req=request("/api/comprar-semillas",{crop:0,qty:10}),res=response();
+test("legacy harvest seed purchase maps to the application action while Stars stays separate",async()=>{
+ const {handler,calls}=setup(),req=request("/api/comprar-semilla",{crop:0,qty:10}),res=response();
  await handler(req,res,url(req.url));assert.equal(res.status,200);
  assert.equal(calls.find(x=>x.route).route,"comprarSemilla");
+ assert.ok(!GAME_ACTION_HTTP_ROUTES.includes("/api/comprar-semillas"));
 });
 test("client player IDs are ignored; invalid Telegram auth and request bodies fail closed",async()=>{
  const {handler,calls}=setup();
