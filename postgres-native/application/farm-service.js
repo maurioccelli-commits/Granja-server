@@ -17,6 +17,7 @@ import { createLegacyLifecycleHooks } from "./legacy-lifecycle.js";
 import { createFarmerOfflineProcessor } from "./farmer-service.js";
 import { createLegacyFarmerWorkDependencies } from "./legacy-farmer-rules.js";
 import { createLegacyAccrualAdapter } from "./legacy-accrual.js";
+import { createLegacyLifecycleAdapters } from "./legacy-lifecycle-adapters.js";
 
 export function createFarmApplicationService(options={}){
   const {pool,actionRunner,modifiers,rng=Math.random,waterPrice,isCropUnlocked,renderState}=options;
@@ -62,6 +63,25 @@ export function createFarmApplicationService(options={}){
   // The full legacy lifecycle is opt-in and fail-closed until every PostgreSQL
   // implementation is supplied. Never silently claim parity from the partial default.
   const legacyLifecycle=options.legacyLifecycle ? {...options.legacyLifecycle} : null;
+  if(legacyLifecycle){
+    const lifecycleAdapters=createLegacyLifecycleAdapters({
+      rng,referralsEnabled:options.referralsEnabled,
+    });
+    for(const name of ["initializePlayer","enforceAccountPolicy","syncDisplayName","cleanFarmerWarnings","refreshWeeklyOrders","qualifyReferral","markLastSeen"]){
+      if(!legacyLifecycle[name])legacyLifecycle[name]=lifecycleAdapters[name];
+    }
+    if(!legacyLifecycle.accrue){
+      const accrue=createLegacyAccrualAdapter({rng});
+      legacyLifecycle.accrue=(ctx,state)=>accrue(ctx,state,ctx.now);
+    }
+    if(!legacyLifecycle.rollDaily){
+      legacyLifecycle.rollDaily=(ctx,state)=>rollDailyMissions(state,ctx.now,{
+        hasAnimals:Array.isArray(state.animals)&&state.animals.some(animal=>animal.n>0),
+        hasStakes:Array.isArray(state.stakes)&&state.stakes.some(quantity=>quantity>0),
+        adsAvailable:!!options.adsAvailable,
+      });
+    }
+  }
   if(legacyLifecycle && !legacyLifecycle.farmerWork && options.farmerOffline){
     const processFarmer=typeof options.farmerOffline==="function"
       ? options.farmerOffline
