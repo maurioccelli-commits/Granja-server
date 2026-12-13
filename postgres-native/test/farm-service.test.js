@@ -76,3 +76,19 @@ test("the daily promotional redemption cap raises the legacy alert",async()=>{
  await assert.rejects(()=>service.mutate({playerId:"123",requestId:"00000000-0000-4000-8000-000000000102",route:"canjear",payload:{code:"FARM123"},now:NOW}),/máximo de 10 códigos/);
  assert.ok(calls.some(x=>x.sql.includes("INSERT INTO alerts")&&x.sql.includes("'límite'")));
 });
+
+test("farm service exposes individual animal care actions and a card-ready read projection",()=>{
+ const state=fullState();state.animals[0].n=2;state.animals[0].an=[
+  {id:31,g:NOW,fu:NOW,wa:NOW+HOUR,nm:"Mora"},
+  {id:32,g:NOW,fu:NOW+HOUR,wa:NOW,sk:null}
+ ];
+ const service=createFarmApplicationService({pool});
+ assert.ok(service.routes.includes("alimentarAnimal"));
+ assert.ok(service.routes.includes("alimentarTodos"));
+ assert.ok(service.routes.includes("regarAnimal"));
+ assert.ok(service.routes.includes("regarTodos"));
+ const [group]=service.animalCareView(state,NOW);
+ assert.equal(group.hungry,1);assert.equal(group.thirsty,1);
+ assert.deepEqual(group.animals.map(x=>x.id),[31,32]);
+ assert.equal(group.animals[0].name,"Mora");
+});
