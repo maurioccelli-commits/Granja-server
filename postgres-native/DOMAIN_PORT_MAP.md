@@ -6,11 +6,11 @@ The PostgreSQL backend is a parallel implementation. The production SQLite serve
 
 | Domain | Legacy source | Current PostgreSQL-native status |
 |---|---|---|
-| Farm/inventory | players row: plots, seeds, stakes, earned, animals, extra JSON | Player aggregate JSONB, row locking and application service boundary exist; gameplay handlers still pending |
-| Crops/water/harvest/provenance | sembrar, cosechar, addSeeds, takeEligibleSeeds | Extracted to `crops.js`, `seeds.js`, `farm.js`; planting now preserves legacy growth multiplier, plot metadata and RNG draw order; watering preserves the lifetime counter and double-crop draw; harvest applies event multiplier and integer rounding. Full farm action service and remaining parity checks are pending |
+| Farm/inventory | players row: plots, seeds, stakes, earned, animals, extra JSON | Player aggregate JSONB, row locking and transactional application service composition exist; complete legacy lifecycle hooks and HTTP routes remain pending |
+| Crops/water/harvest/provenance | sembrar, cosechar, addSeeds, takeEligibleSeeds | Extracted to `crops.js`, `seeds.js`, `farm.js`; planting now preserves legacy growth multiplier, plot metadata and RNG draw order; watering preserves the lifetime counter and double-crop draw; harvest applies event multiplier and integer rounding. Application handlers now cover planting, harvesting, dry-plot removal, plot purchase, seed purchase and watering; handlers are composed with the transaction runner. Full legacy lifecycle and remaining parity checks are pending |
 | Animals/feed/disease | ANIMALS, accrue, feeding, cure/death | Extracted to `animals.js`; exact source RNG/order parity and service wiring remain |
 | Weekly animal orders | pedidosSemana, pedidosView, delivery | Extracted to `orders.js`; full legacy edge-case parity and service wiring remain |
-| Staking | accrue, cooldown | Extracted to `staking.js`; service wiring and full ledger parity remain |
+| Staking | accrue, cooldown | Extracted to `staking.js`; application handlers now cover stake/unstake/claim with eligible/excluded provenance and cooldown. Ledger integration and complete legacy lifecycle remain pending |
 | Missions/streaks/calendar | roll, track, periodView, claims | Extracted to `missions.js` and `rewards.js`; transaction integration remains |
 | Achievements/tutorial | achProg, badgeDe, claims | Extracted to `achievements.js`; DB-backed counters must be supplied by application services |
 | Premium offline farmer | granjeroTrabaja, fmProximo, fmTrabajar | Extracted to `farmer.js` with injected clock, accrual, planting, payout and provenance callbacks; not yet connected to the PostgreSQL player-action service |
@@ -47,7 +47,7 @@ The PostgreSQL backend is a parallel implementation. The production SQLite serve
 - [ ] Domain behavior compared against the SQLite source with golden fixtures, including randomness ordering and rounding.
 - [ ] All player API routes and Telegram webhook/payment flows implemented.
 - [x] Generic player application boundary separates transactional mutations from read-only state projections; lifecycle hook wiring and gameplay handlers remain pending.
-- [ ] PostgreSQL application services use the domain modules inside transactions.
+- [x] Farm and staking action handlers are composed through the PostgreSQL player transaction runner; complete legacy lifecycle hooks and the remaining domain services are still pending.
 - [ ] Durable rate limits, idempotency, outbox consumers and lease/fencing tested.
 - [ ] PostgreSQL integration tests cover rollback, replay, concurrency and multi-player locking.
 - [ ] Frontend contract tests pass unchanged.
