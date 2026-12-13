@@ -176,3 +176,22 @@ test("individual watering enforces the configured maximum water duration",async(
  const actions=createAnimalActionHandlers();
  await assert.rejects(()=>actions.regarAnimalIndividual(ctx,p,{animal:0,animalId:1,hours:24,via:"harv"}),/máximo es 24 h/);
 });
+
+test("bulk harvest watering charges only thirsty animals' proportional shares across corrals",async()=>{
+ const p=player();
+ p.animals[0].n=2;p.animals[0].an=[
+  {id:1,fu:ctx.now+24*HOUR,wa:ctx.now+24*HOUR},
+  {id:2,fu:ctx.now+24*HOUR,wa:ctx.now}
+ ];
+ p.animals[1].n=2;p.animals[1].an=[
+  {id:1,fu:ctx.now+24*HOUR,wa:ctx.now},
+  {id:2,fu:ctx.now+24*HOUR,wa:ctx.now}
+ ];
+ const actions=createAnimalActionHandlers({waterPrice:()=>15,rng:()=>0.99});
+ const out=await actions.regarTodos(ctx,p,{hours:12,via:"harv"});
+ assert.equal(out.quantity,3);
+ assert.equal(p.harv,4978);
+ assert.equal(p.animals[0].an[0].wa,ctx.now+24*HOUR);
+ assert.equal(p.animals[0].an[1].wa,ctx.now+12*HOUR);
+ assert.ok(p.animals[1].an.every(record=>record.wa===ctx.now+12*HOUR));
+});
