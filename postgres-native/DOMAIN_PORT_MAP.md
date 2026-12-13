@@ -7,7 +7,7 @@ The PostgreSQL backend is a parallel implementation. The production SQLite serve
 | Domain | Legacy source | Current PostgreSQL-native status |
 |---|---|---|
 | Farm/inventory | players row: plots, seeds, stakes, earned, animals, extra JSON | Player aggregate JSONB, row locking and transactional application service composition exist; complete legacy lifecycle hooks and HTTP routes remain pending |
-| Crops/water/harvest/provenance | sembrar, cosechar, addSeeds, takeEligibleSeeds | Extracted to `crops.js`, `seeds.js`, `farm.js`; planting now preserves legacy growth multiplier, plot metadata and RNG draw order; watering preserves the lifetime counter and double-crop draw; harvest applies event multiplier and integer rounding. Application handlers now cover planting, harvesting, dry-plot removal, plot purchase, seed purchase and watering; handlers are composed with the transaction runner. Full legacy lifecycle and remaining parity checks are pending |
+| Crops/water/harvest/provenance | sembrar, cosechar, addSeeds, takeEligibleSeeds | Extracted to `crops.js`, `seeds.js`, `farm.js`; planting now preserves legacy growth multiplier, plot metadata and RNG draw order; watering preserves the lifetime counter and double-crop draw; harvest applies event multiplier and integer rounding. Application handlers now cover planting, harvesting, dry-plot removal, plot purchase, seed purchase and watering; handlers are composed with the transaction runner. The service now also accrues animal production, tracks daily missions and farmer XP, updates weekly/monthly score tables, and appends signed resource deltas to `game_ledger` in the same transaction. The full legacy offline farmer/referral/order lifecycle and remaining parity checks are pending |
 | Animals/feed/disease | ANIMALS, accrue, feeding, cure/death | Extracted to `animals.js`; exact source RNG/order parity and service wiring remain |
 | Weekly animal orders | pedidosSemana, pedidosView, delivery | Extracted to `orders.js`; full legacy edge-case parity and service wiring remain |
 | Staking | accrue, cooldown | Extracted to `staking.js`; application handlers now cover stake/unstake/claim with eligible/excluded provenance and cooldown. Ledger integration and complete legacy lifecycle remain pending |
@@ -28,7 +28,7 @@ The PostgreSQL backend is a parallel implementation. The production SQLite serve
 ## Transaction boundaries
 
 1. Verify Telegram WebApp initData before resolving a player.
-2. Player action: begin transaction, lock player row, claim (player_id, request_id), verify payload hash, apply one domain transition, append ledger/outbox, update state/version, complete request, commit.
+2. Player action: begin transaction, lock player row, claim (player_id, request_id), verify payload hash, apply one domain transition, append `game_ledger` deltas/outbox, update state/version, complete request, commit.
 3. Shared actions (market/co-op/code redemption) lock all affected rows in stable ascending ID order.
 4. Never hold a database transaction open across Telegram, ad-provider, TON, or Stars network calls.
 5. Read-only endpoints must not call the mutating action preparation path. In the current SQLite source, `estado` calls `act(id,name,()=>{})`, whose lifecycle is `granjeroTrabaja → accrue → roll → fmLimpiar → handler → pedidosSemana → refCheck → save`. The HTTP dispatcher also prepares state before routing, so the legacy path can prepare twice. The PostgreSQL `application/player-service.js` now provides separate `mutate()` and `readState()` boundaries; lifecycle hooks remain injectable and are not yet wired to legacy-equivalent services.
@@ -48,7 +48,7 @@ The PostgreSQL backend is a parallel implementation. The production SQLite serve
 - [ ] All player API routes and Telegram webhook/payment flows implemented.
 - [x] Generic player application boundary separates transactional mutations from read-only state projections; lifecycle hook wiring and gameplay handlers remain pending.
 - [x] Farm and staking action handlers are composed through the PostgreSQL player transaction runner; complete legacy lifecycle hooks and the remaining domain services are still pending.
-- [ ] Durable rate limits, idempotency, outbox consumers and lease/fencing tested.
+- [x] Player action idempotency, concurrent replay, rollback and transactional `game_ledger` writer are tested against ephemeral PostgreSQL 16.\n- [ ] Durable rate limits, outbox consumers and lease/fencing tested.
 - [ ] PostgreSQL integration tests cover rollback, replay, concurrency and multi-player locking.
 - [ ] Frontend contract tests pass unchanged.
 - [ ] Load/soak tests and backup/restore drill pass.
