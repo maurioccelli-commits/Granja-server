@@ -25,7 +25,7 @@ export function createCoopActionHandlers({recordLedger=async()=>{},rules=COOP_RU
   },
   "coop/unirse":async(ctx,state,{coop}={})=>{
    const coopId=String(coop??"");
-   if(!/^\\d{1,19}$/.test(coopId)||BigInt(coopId)<=0n||BigInt(coopId)>9223372036854775807n)fail("Cooperativa inválida");
+   if(!/^\d{1,19}$/.test(coopId)||BigInt(coopId)<=0n||BigInt(coopId)>9223372036854775807n)fail("Cooperativa inválida");
    const membership=await ctx.client.query("SELECT 1 FROM coop_members WHERE player_id=$1",[String(ctx.playerId)]);
    const selected=await ctx.client.query("SELECT id FROM coops WHERE id=$1 FOR UPDATE",[coopId]);
    const count=selected.rowCount?await ctx.client.query("SELECT COUNT(*)::int AS n FROM coop_members WHERE coop_id=$1",[coopId]):{rows:[{n:0}]};
