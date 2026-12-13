@@ -23,6 +23,8 @@ export function createTelegramStarsPaymentService({ pool, validateInvoice, apply
   async function validatePreCheckout({ playerId, invoicePayload, totalAmount, currency = "XTR" }) {
     const invoice = validateEnvelope({ playerId, invoicePayload, totalAmount, currency });
     return withTransaction(pool, async client => {
+      // Serialize charge IDs globally before locking the player; cross-player replays cannot race.
+      await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [payment.telegram_payment_charge_id]);
       const locked = await client.query("SELECT id,banned,state FROM players WHERE id=$1 FOR UPDATE", [String(playerId)]);
       const player = locked.rows[0];
       if (!player) return { ok: false, error: "Jugador no encontrado" };
@@ -78,6 +80,18 @@ export function createTelegramStarsPaymentService({ pool, validateInvoice, apply
       const status = rejection ? "rejected" : "completed";
       if (applied) {
         await client.query("UPDATE players SET state=$2::jsonb,version=version+1,updated_at=$3 WHERE id=$1", [String(playerId), JSON.stringify(applied.state), timestamp]);
+        if (applied.ledger !== undefined) {
+          if (!Array.isArray(applied.ledger)) throw new TypeError("El ledger de compra debe ser un arreglo");
+          for (let i=0;i<applied.ledger.length;i++) {
+            const entry=applied.ledger[i];
+            if (!entry || typeof entry.resource!=="string" || !entry.resource || entry.resource.length>80
+              || !Number.isFinite(entry.delta) || entry.delta===0) throw new TypeError("Asiento de ledger de compra inválido");
+            await client.query(
+              "INSERT INTO game_ledger(player_id,kind,resource,delta,reference,metadata,created_at) VALUES($1,'telegram_stars',$2,$3,$4,$5::jsonb,$6)",
+              [String(playerId),entry.resource,entry.delta,"telegram_stars:"+payment.telegram_payment_charge_id+":"+i,JSON.stringify({...entry.metadata,paymentType:type}),timestamp],
+            );
+          }
+        }
       }
       const safePayload = {
         invoice_payload: payment.invoice_payload,
