@@ -23,8 +23,13 @@ export function normalizeAnimal(group,now){
  if(group.dx){group.an.forEach(record=>{record.dx=group.dx;});delete group.dx;}
  // One-time compatibility migration: old saves stored care timers on the whole animal group.
  let nextId=Math.max(0,Number(group.nextAnimalId)||0,...group.an.map(record=>Number(record.id)||0));
+ const usedIds=new Set();
  for(const record of group.an){
-  if(!Number.isSafeInteger(record.id)||record.id<1)record.id=++nextId;
+  if(!Number.isSafeInteger(record.id)||record.id<1||usedIds.has(record.id)){
+   do{nextId++;}while(usedIds.has(nextId));
+   record.id=nextId;
+  }
+  usedIds.add(record.id);
   if(record.fu===undefined)record.fu=Number(group.fu)||0;
   if(record.wa===undefined)record.wa=Number(group.wa)||0;
  }
