@@ -5,6 +5,7 @@ import {claimDailyMission,claimDailyMissionBonus,claimMonthlyCalendarReward,clai
 import {claimAchievement,claimTutorial,claimStreakMilestone,achievementBadge,achievementsView} from "../domains/achievements.js";
 import {claimWeeklyPrize,claimMonthlyPrize,rankingPodium,WEEKLY_PRIZES,MONTHLY_PRIZES} from "../domains/rankings.js";
 import {buildPeriodView,weekOf,monthOf} from "../domains/missions.js";
+import {buildRankingPrizeViews} from "./ranking-prize-view.js";
 
 const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status});};
 const finite=value=>Number.isFinite(Number(value))?Number(value):0;
@@ -108,7 +109,7 @@ export function createProgressionActionHandlers({rng=Math.random,recordLedger=as
 }
 
 export async function buildProgressionViews(client,player,state,now,{random=rngDefault}={}){
- const [codeRows,coopRows]=await Promise.all([
+ const [codeRows,coopRows,prizes]=await Promise.all([
   client.query("SELECT COUNT(*)::int AS n FROM code_redemptions WHERE player_id=$1",[String(player.id)]),
   client.query("SELECT 1 FROM coop_members WHERE player_id=$1",[String(player.id)]),
  ]);
@@ -137,7 +138,7 @@ export async function buildProgressionViews(client,player,state,now,{random=rngD
   periods:buildPeriodView(state,now),
   achievements:achievementsView(state,context),
   badge:achievementBadge(state.extra),
-  ranking:{week:weekly,month:monthly,top:format(weekTop.rows),monthTop:format(monthTop.rows),mine,monthMine:monthMineView},
+  ranking:{week:weekly,month:monthly,top:format(weekTop.rows),monthTop:format(monthTop.rows),mine,monthMine:monthMineView},\n  ...prizes,
  };
 }
 function rngDefault(){return Math.random();}
