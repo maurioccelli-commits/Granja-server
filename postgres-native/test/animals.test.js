@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {ANIMALS,addAnimal,animalFeedQuota,accrueAnimalProduction,countSickAnimals,healAnimals} from "../domains/animals.js";
+import {ANIMALS,createAnimalCatalog,addAnimal,animalFeedQuota,accrueAnimalProduction,countSickAnimals,healAnimals} from "../domains/animals.js";
 const hour=3_600_000;
+test("premium bee Stars price is injected from runtime configuration",()=>{assert.equal(createAnimalCatalog({beeStars:175})[4].stars,175);});
 test("animal purchase adds an individual record and initializes water",()=>{
  const a={n:0,fu:0,pt:0,st:0};addAnimal(a,100);
  assert.equal(a.n,1);assert.equal(a.wa,100+12*hour);assert.equal(a.an.length,1);
