@@ -15,7 +15,7 @@ export function createPlayerApplicationService({
   actions,
   beforeAction = [],
   afterAction = [],
-  renderState = state => state,
+  renderState = null,
   actionRunner = runPlayerAction,
   resolveLockIds = async () => [],
 }) {
@@ -23,6 +23,7 @@ export function createPlayerApplicationService({
   if (!actions || typeof actions !== "object" || Array.isArray(actions)) throw new TypeError("Se requiere un registro de acciones");
   if (!Array.isArray(beforeAction) || !Array.isArray(afterAction)) throw new TypeError("Los hooks deben ser arreglos");
   if(typeof resolveLockIds!=="function")throw new TypeError("resolveLockIds debe ser una función");
+  if(renderState!==null&&typeof renderState!=="function")throw new TypeError("renderState debe ser una función de proyección");
 
   const registry = new Map(Object.entries(actions));
   for (const [route, handler] of registry) {
@@ -58,6 +59,7 @@ export function createPlayerApplicationService({
     if (!result.rowCount) throw fail("Jugador no encontrado", 404);
     const player = result.rows[0];
     if (player.banned) throw fail("Cuenta suspendida", 403);
+    if(!renderState)throw fail("La proyección pública del estado todavía no está configurada",503);
     // renderState is a projection only: it receives a detached copy and no DB client.
     return renderState(clone(player.state), { player: { ...player }, playerId: String(playerId), now });
   }
