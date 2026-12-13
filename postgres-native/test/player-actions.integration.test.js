@@ -5,14 +5,14 @@ import {createPool} from "../db.js";
 import {migrate} from "../migrate.js";
 import {createPlayer,getPlayer} from "../players.js";
 import {runPlayerAction} from "../player-actions.js";
-test("PostgreSQL player actions are atomic, idempotent and concurrency-safe",{skip:!process.env.DATABASE_URL},async()=>{
+test("PostgreSQL player actions are atomic, idempotent and concurrency-safe",{skip:!process.env.DATABASE_URL},async t=>{
  const pool=createPool(),ids=[];
  try{
   await migrate(pool);
   const base=BigInt(Date.now())*100_000n;
   const makeId=offset=>(base+BigInt(offset)).toString();
   const create=async(offset)=>{const id=makeId(offset);ids.push(id);await createPlayer(pool,{id,name:"Action test",initialState:{counter:0}});return id;};
-  await test("same UUID replays the original result without executing twice",async()=>{
+  await t.test("same UUID replays the original result without executing twice",async()=>{
    const id=await create(1),requestId=randomUUID();let executions=0;
    const execute=async(_client,state)=>{executions++;state.counter++;return {state,result:{counter:state.counter}};};
    const first=await runPlayerAction(pool,{playerId:id,requestId,route:"test.increment",payload:{n:1},execute});
@@ -21,7 +21,7 @@ test("PostgreSQL player actions are atomic, idempotent and concurrency-safe",{sk
    assert.equal(replay.result.counter,1);assert.equal((await getPlayer(pool,id)).state.counter,1);
    await assert.rejects(runPlayerAction(pool,{playerId:id,requestId,route:"test.increment",payload:{n:2},execute}),e=>e.status===409);
   });
-  await test("concurrent duplicate requests serialize on the player row",async()=>{
+  await t.test("concurrent duplicate requests serialize on the player row",async()=>{
    const id=await create(2),requestId=randomUUID();let executions=0;
    const execute=async(_client,state)=>{executions++;await new Promise(resolve=>setTimeout(resolve,20));state.counter++;return {state,result:{counter:state.counter}};};
    const results=await Promise.all([
@@ -31,7 +31,7 @@ test("PostgreSQL player actions are atomic, idempotent and concurrency-safe",{sk
    assert.equal(executions,1);assert.equal(results.filter(x=>x.replayed).length,1);
    assert.equal((await getPlayer(pool,id)).state.counter,1);
   });
-  await test("a failed action rolls back player state, ledger writes and idempotency claim",async()=>{
+  await t.test("a failed action rolls back player state, ledger writes and idempotency claim",async()=>{
    const id=await create(3),requestId=randomUUID();
    await assert.rejects(runPlayerAction(pool,{playerId:id,requestId,route:"test.rollback",payload:{},execute:async(client,state)=>{
     await client.query("INSERT INTO game_ledger(player_id,kind,resource,delta,created_at) VALUES($1,'test','harv',1,$2)",[id,Date.now()]);
