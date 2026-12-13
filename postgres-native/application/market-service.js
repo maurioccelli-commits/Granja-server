@@ -317,8 +317,8 @@ export function createMarketApplicationService({pool,active=false,preparePlayer=
   });
  }
  async function addPlayerNote({actorId,playerId,note,now=Date.now()}={}){
-  const clean=String(note||"").trim().slice(0,1000);
-  if(!isValidPlayerId(String(playerId))||clean.length<3)fail("Nota inválida");
+  const clean=String(note||"").trim().slice(0,500);
+  if(!isValidPlayerId(String(playerId))||clean.length<5)fail("La nota debe tener entre 5 y 500 caracteres");
   return withTransaction(pool,async client=>{
    await requireAdmin(client,actorId,"market.player.note",playerId);
    const exists=await client.query("SELECT id FROM players WHERE id=$1",[String(playerId)]);if(!exists.rowCount)fail("Jugador no encontrado",404);
@@ -328,8 +328,8 @@ export function createMarketApplicationService({pool,active=false,preparePlayer=
   });
  }
  async function recordDecision({actorId,playerId,decision,rationale,now=Date.now()}={}){
-  const d=String(decision||"").trim().slice(0,80),why=String(rationale||"").trim().slice(0,1000);
-  if(!isValidPlayerId(String(playerId))||!d||why.length<10)fail("Decisión o fundamento inválido");
+  const d=String(decision||"").trim(),why=String(rationale||"").trim().slice(0,500);
+  if(!isValidPlayerId(String(playerId))||!["no_action","warning","temporary_restriction","further_review"].includes(d)||why.length<10)fail("Decisión o fundamento inválido");
   return withTransaction(pool,async client=>{
    await requireAdmin(client,actorId,"market.player.decision",playerId);
    const exists=await client.query("SELECT id FROM players WHERE id=$1",[String(playerId)]);if(!exists.rowCount)fail("Jugador no encontrado",404);
