@@ -75,7 +75,7 @@ export function createAnimalActionHandlers({
    const definition=ANIMALS[animal];if(!definition)fail("Animal inválido");
    const group=state.animals[animal];if(group.n<1)fail("Todavía no tenés "+label(definition));
    if(hours!==12&&hours!==24)fail("Cantidad de horas inválida");
-   const records=selectAnimalRecords(group,{animalId,k},ctx.now,{hungry:animalId===undefined&&k===undefined});
+   const records=selectAnimalRecords(group,{animalId,k},ctx.now);
    if(!records.length)fail(animalId!==undefined||k!==undefined?"Animal inválido":"No hay animales con hambre");
    const plans=records.map(record=>{
     const until=Math.max(ctx.now,finite(record.fu))+hours*HOUR;
@@ -91,7 +91,7 @@ export function createAnimalActionHandlers({
    await recordLedger(ctx,[{resource:"harvest",delta:-cost,metadata:{animal,hours,animalIds:plans.map(x=>x.record.id)}},{resource:"feed:"+animal,delta:plans.length*hours/12}]);
    return {ok:true,animal:definition.name,hours,cost,animals:plans.map(x=>x.record.id),quantity:plans.length};
   },
-  alimentarAnimal:async(ctx,state,args={})=>actions.alimentar(ctx,state,args),
+  alimentarAnimal:async(ctx,state,args={})=>{if(args.animalId===undefined&&args.k===undefined)fail("Indicá qué animal alimentar");return actions.alimentar(ctx,state,args);},
   alimentarTodos:async(ctx,state,{hours=12}={})=>{
    if(hours!==12&&hours!==24)fail("Cantidad de horas inválida");
    const plans=[];
@@ -117,7 +117,7 @@ export function createAnimalActionHandlers({
    const definition=ANIMALS[animal];if(!definition)fail("Animal inválido");
    if(hours!==12&&hours!==24)fail("Cantidad de horas inválida");
    const group=state.animals[animal];if(group.n<1)fail("Todavía no tenés "+label(definition));
-   const records=selectAnimalRecords(group,{animalId,k},ctx.now,{thirsty:animalId===undefined&&k===undefined});
+   const records=selectAnimalRecords(group,{animalId,k},ctx.now);
    if(!records.length)fail(animalId!==undefined||k!==undefined?"Animal inválido":"No hay animales sedientos");
    const modsNow=mods(ctx,state),discount=Math.min(0.9,Math.max(0,finite(modsNow.wdisc)));
    const groupPrice=Math.ceil(waterPrice(hours)*(1-discount)-1e-9);
@@ -128,7 +128,7 @@ export function createAnimalActionHandlers({
    });
    let entry;
    if(via==="aguas"){
-    const units=plans.length*hours/12,available=finite(state.extra.ag);
+    const units=(animalId!==undefined||k!==undefined?plans.length:1)*hours/12,available=finite(state.extra.ag);
     if(available<units)fail("Necesitás "+units+" agua"+(units===1?"":"s")+" y tenés "+available);
     state.extra.ag=available-units;entry={resource:"water",delta:-units,metadata:{animal,hours,animalIds:plans.map(x=>x.record.id)}};
    }else{
@@ -140,8 +140,9 @@ export function createAnimalActionHandlers({
    for(const item of plans){item.record.wa=item.until;doubleOne(item.record,item.until,{rng,doubleChance:chance});}
    syncGroupCareTimers(group);
    await recordLedger(ctx,[entry]);
-   return {ok:true,animal:definition.name,hours,via:via==="aguas"?"aguas":"harv",animals:plans.map(x=>x.record.id),quantity:plans.length};
+   return {ok:true,animal:definition.name,hours,via:via==="aguas"?"aguas":"harv",animals:plans.map(x=>x.record.id),quantity:plans.length,scope:animalId!==undefined||k!==undefined?"individual":"group"};
   },
+  regarAnimalIndividual:async(ctx,state,args={})=>{if(args.animalId===undefined&&args.k===undefined)fail("Indicá qué animal regar");return actions.regarAnimal(ctx,state,args);},
   regarTodos:async(ctx,state,{hours=12,via}={})=>{
    if(hours!==12&&hours!==24)fail("Cantidad de horas inválida");
    const modsNow=mods(ctx,state),discount=Math.min(0.9,Math.max(0,finite(modsNow.wdisc))),chance=Math.max(0.05,finite(modsNow.dbl));
