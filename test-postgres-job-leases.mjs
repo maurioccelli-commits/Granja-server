@@ -47,7 +47,7 @@ try {
 
     const renewed = await renewJobLease(firstClient, { ...first, leaseMs: 1500 });
     assert.ok(renewed, "el propietario renueva su lease");
-    assert.equal(await releaseJobLease(otherClient, first), false, "otro worker no puede liberar el lease");
+    assert.equal(await releaseJobLease(otherClient, { ...first, ownerId: otherOwner }), false, "otro worker no puede liberar el lease");
 
     await delay(1600);
     const second = await acquireJobLease(otherClient, {
