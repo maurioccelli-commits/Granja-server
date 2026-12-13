@@ -112,6 +112,7 @@ export async function buildProgressionViews(client,player,state,now,{random=rngD
  const [codeRows,coopRows,prizes]=await Promise.all([
   client.query("SELECT COUNT(*)::int AS n FROM code_redemptions WHERE player_id=$1",[String(player.id)]),
   client.query("SELECT 1 FROM coop_members WHERE player_id=$1",[String(player.id)]),
+  buildRankingPrizeViews(client,player,now),
  ]);
  const context={codeCount:Number(codeRows.rows[0]?.n)||0,hasCoop:coopRows.rowCount>0};
  const weekly=weekOf(now),monthly=monthOf(now);
