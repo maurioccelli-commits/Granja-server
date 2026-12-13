@@ -9,14 +9,16 @@ const safeRandom=rng=>Math.min(1-Number.EPSILON,Math.max(0,finite(rng(),0)));
 
 export function createLegacyFarmerWorkDependencies({
   rng=Math.random,
+  context,
+  state,
   modifiersAt,
   trackAction=()=>{},
   weekAdd=()=>{},
 }={}){
  if(typeof modifiersAt!=="function")throw new TypeError("farmer modifiersAt histórico requerido");
  if(typeof rng!=="function")throw new TypeError("farmer rng debe ser una función");
- const mods=(state,at)=>modifiersAt(state,at)||{};
- const chance=(state,at)=>Math.max(FARM_RULES.doubleChance,finite(mods(state,at).dbl));
+ const mods=at=>modifiersAt(context,state,at)||{};
+ const chance=at=>Math.max(FARM_RULES.doubleChance,finite(mods(at).dbl));
  return Object.freeze({
   takeFarmerSeed(farmer,crop,quantity){
    const inventory={seeds:farmer.sd,seedLots:farmer.sp};
@@ -28,7 +30,7 @@ export function createLegacyFarmerWorkDependencies({
    const seeds=Array(CROPS.length).fill(0),seedLots=Array.from({length:CROPS.length},()=>({eligible:0,excluded:0}));
    seeds[crop]=1;seedLots[crop]={eligible:1,excluded:0};
    const scratch={level:25,plots:[null],seeds,seedLots,extra:{}};
-   const current=mods(null,at);
+   const current=mods(at);
    plantCropDomain(scratch,0,crop,at,{
     rng:()=>safeRandom(rng),
     doubleChance:Math.max(FARM_RULES.doubleChance,finite(current.dbl)),
@@ -39,7 +41,7 @@ export function createLegacyFarmerWorkDependencies({
   },
   payCrop(plot,at){
    const reward=finite(CROPS[plot.c]?.reward);
-   const multiplier=finite(mods(null,at).rew,1);
+   const multiplier=finite(mods(at).rew,1);
    return Math.round(reward*(plot.x?2:1)*multiplier);
   },
   sickThreshold(){
@@ -47,13 +49,13 @@ export function createLegacyFarmerWorkDependencies({
    return Math.max(HOUR,Math.round(-Math.log(1-draw)*72*HOUR));
   },
   doubleAnimal(group,until){
-   const doubleChance=Math.max(FARM_RULES.doubleChance,finite(mods(null,until).dbl));
+   const doubleChance=Math.max(FARM_RULES.doubleChance,finite(mods(until).dbl));
    for(const record of group.an||[]){
     if(!record.en&&safeRandom(rng)<doubleChance)record.dx=Math.max(record.dx||0,until);
    }
   },
   doublePlot(_player,_index,plot,at){
-   if(!plot.x&&safeRandom(rng)<chance(null,at))plot.x=true;
+   if(!plot.x&&safeRandom(rng)<chance(at))plot.x=true;
   },
   weekAdd,
   trackAction,
