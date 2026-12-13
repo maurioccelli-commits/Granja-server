@@ -13,14 +13,13 @@ const finite=(v)=>Number.isFinite(Number(v))?Number(v):0;
 export function animalMultiplier(record,definition){
  return definition.lv ? 1+ANIMAL_RULES.levelPercent*Math.min(4,(record&&record.lv)||0) : 1;
 }
-export function normalizeAnimal(group,now,sickThreshold=()=>null){
+export function normalizeAnimal(group,now){
  if(!group.an)group.an=[];
  while(group.an.length<group.n)group.an.push({});
  if(group.an.length>group.n)group.an.length=group.n;
  if(group.en){group.an.forEach(record=>{if(!record.en)record.en=group.pt||now;});delete group.en;}
  if(group.dx){group.an.forEach(record=>{record.dx=group.dx;});delete group.dx;}
  delete group.sk;
- for(const record of group.an) if(record.sk===undefined&&!record.en) record.sk=sickThreshold();
  return group;
 }
 export function countSickAnimals(group){return (group.an||[]).filter(record=>record.en).length;}
@@ -35,18 +34,18 @@ export function animalFeedQuota(group,definition){
   : group.n;
  return Math.round(multiplier*definition.feed);
 }
-export function addAnimal(group,now,sickThreshold=()=>null,newWaterHours=ANIMAL_RULES.newPlotWaterH){
+export function addAnimal(group,now,newWaterHours=ANIMAL_RULES.newPlotWaterH){
  if(group.n>0&&group.fu>now)group.fu=now+(group.fu-now)*group.n/(group.n+1);
- normalizeAnimal(group,now,sickThreshold);
+ normalizeAnimal(group,now);
  if(group.n===0){group.wa=now+newWaterHours*3_600_000;group.an=[];}
  group.n+=1;group.an.push({g:now});group.pt=now;
  return group;
 }
 export function accrueAnimalProduction(group,definition,now,{
- sickThreshold=()=>null,doubleUntil=()=>null,
+ sickThreshold=()=>null,
  neglectH=ANIMAL_RULES.neglectH,sickDieH=ANIMAL_RULES.sickDieH,maxFeedHours=MAX_FEED_H,startWaterH=ANIMAL_RULES.startWaterH
 }={}){
- normalizeAnimal(group,now,sickThreshold);
+ normalizeAnimal(group,now);
  if(group.n>0){
   if(group.wa===undefined)group.wa=now+startWaterH*3_600_000;
   const t0=group.pt||now,fin=Math.min(group.fu||0,group.wa||0),production=Math.max(0,Math.min(now,fin)-t0);
