@@ -121,7 +121,7 @@ export async function buildProgressionViews(client,player,state,now,{random=rngD
   client.query("SELECT score FROM monthly_scores WHERE month_key=$1 AND player_id=$2",[monthly,String(player.id)]),
  ]);
  const format=rows=>rows.map((row,index)=>({rank:index+1,name:String(row.name||"Jugador").slice(0,16),score:Math.floor(Number(row.score)),me:String(row.player_id)===String(player.id),badge:achievementBadge(row.state?.extra)}));
- const weekMine=weekMineResult.rows[0],monthMine=monthMineResult.rows[0];
+ const weekMine=weekMineResult.rows[0],monthMineRow=monthMineResult.rows[0];
  const rank=async(table,key,value)=>{
   if(!value)return null;
   const result=await client.query(
@@ -131,13 +131,13 @@ export async function buildProgressionViews(client,player,state,now,{random=rngD
   return Number(result.rows[0]?.n||0)+1;
  };
  const mine=weekMine?{score:Math.floor(Number(weekMine.score)),rank:await rank("weekly_scores","week_key",{key:weekly,score:weekMine.score})}:null;
- const monthMine=monthMine?{score:Math.floor(Number(monthMine.score)),rank:await rank("monthly_scores","month_key",{key:monthly,score:monthMine.score})}:null;
+ const monthMineView=monthMineRow?{score:Math.floor(Number(monthMineRow.score)),rank:await rank("monthly_scores","month_key",{key:monthly,score:monthMineRow.score})}:null;
  return {
   orders:buildOrdersView(state,now,{random}),
   periods:buildPeriodView(state,now),
   achievements:achievementsView(state,context),
   badge:achievementBadge(state.extra),
-  ranking:{week:weekly,month:monthly,top:format(weekTop.rows),monthTop:format(monthTop.rows),mine,monthMine},
+  ranking:{week:weekly,month:monthly,top:format(weekTop.rows),monthTop:format(monthTop.rows),mine,monthMine:monthMineView},
  };
 }
 function rngDefault(){return Math.random();}
