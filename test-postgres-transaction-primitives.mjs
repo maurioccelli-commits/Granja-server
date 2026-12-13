@@ -66,13 +66,10 @@ function fakePool({ failAt = null } = {}) {
 
 {
   const pool = fakePool();
-  await assert.rejects(
-    withPgTransaction(pool, async () => 1, { readOnly: true, isolation: "SERIALIZABLE" }).then(() => {
-      assert.equal(pool.calls[0].sql, "BEGIN ISOLATION LEVEL SERIALIZABLE READ ONLY");
-    }),
-    /never/,
-  ).catch(() => {});
+  await withPgTransaction(pool, async () => 1, { readOnly: true, isolation: "SERIALIZABLE" });
+  assert.equal(pool.calls[0].sql, "BEGIN ISOLATION LEVEL SERIALIZABLE READ ONLY");
+  assert.equal(pool.calls.at(-1).sql, "COMMIT");
+  assert.equal(pool.released, 1);
 }
 
-assert.throws(() => {}, undefined);
 console.log("PostgreSQL transaction primitives: OK");
