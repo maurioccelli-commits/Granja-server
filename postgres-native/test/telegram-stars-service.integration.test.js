@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {randomInt} from "node:crypto";
 import { createPool } from "../db.js";
 import { migrate } from "../migrate.js";
 import { createPlayer, getPlayer } from "../players.js";
@@ -9,7 +10,7 @@ test("Telegram Stars confirmation is atomic, player-bound and idempotent", { ski
   const pool = createPool(), ids = [];
   try {
     await migrate(pool);
-    const id = (BigInt(Date.now()) * 100_000n + 91n).toString();
+    const id = (BigInt(Date.now()) * 1_000_000n + BigInt(randomInt(1,1_000_000))).toString();
     ids.push(id);
     await createPlayer(pool, { id, name: "Stars test", initialState: { harvest: 0 } });
     let grants = 0;
