@@ -98,7 +98,9 @@ export function accrueAnimalProduction(group,definition,now,{
   const groupStart=group.pt||now;
   let total=0;
   group.an.forEach(record=>{
-   const t0=Math.max(groupStart,Number(record.g)||groupStart);
+   // Legacy production starts at the corral's last accrual timestamp; record.g only
+   // resets the neglect grace period after purchase or cure.
+   const t0=groupStart;
    const fin=Math.min(Number(record.fu)||0,Number(record.wa)||0);
    const production=Math.max(0,Math.min(now,fin)-t0);
    if(!record.en){
@@ -107,7 +109,7 @@ export function accrueAnimalProduction(group,definition,now,{
     if(record.sk!=null&&productive>=record.sk){productive=record.sk;record.en=t0+productive;delete record.sk;}
     else if(record.sk!=null)record.sk-=productive;
     total+=(productive+(record.dx?Math.max(0,Math.min(t0+productive,record.dx)-t0):0))*animalMultiplier(record,definition);
-    const neglectStart=Math.max(fin,Number(record.g)||t0)+neglectH*3_600_000;
+    const neglectStart=Math.max(fin,Number(record.g)||0)+neglectH*3_600_000;
     if(neglectStart<=now){record.en=record.en||neglectStart;delete record.sk;}
    }
    if(record.dx&&record.dx<=now)delete record.dx;
