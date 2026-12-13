@@ -28,4 +28,5 @@ test("stale, tampered, malformed and missing identity payloads are rejected",()=
 test("authorization header extraction supports Telegram tma scheme and fallback header",()=>{
  assert.equal(extractTelegramInitData({authorization:"tma abc"}),"abc");
  assert.equal(extractTelegramInitData({"x-telegram-init-data":"xyz"}),"xyz");
+ assert.equal(extractTelegramInitData({"x-init-data":"legacy"}),"legacy");
 });
