@@ -110,7 +110,6 @@ export function createAdsActionHandlers({config={},modifiers=()=>({}),rng=Math.r
     const ticket=result.rows[0];if(!ticket)fail("No existe una solicitud pendiente para este video");
     if(ticket.status==="non_valued")return {notRewarded:true,ymid};
     if(ticket.status==="rewarded")return {ok:true,duplicate:true,ymid};
-    if(ticket.status==="expired"||Number(ticket.expires_at)<=ctx.now)return {expired:true,ymid};
     return {pending:true,ymid};
    }
    if(prov!=="adsgram"||!cfg.adsBlockId)fail("Ese proveedor de videos no está configurado");
