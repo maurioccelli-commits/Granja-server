@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { runPlayerAction } from "../player-actions.js";
+import {assertLegacyPublicView} from "./public-state-contract.js";
 
 const clone = value => structuredClone(value ?? {});
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -61,7 +62,7 @@ export function createPlayerApplicationService({
     if (player.banned) throw fail("Cuenta suspendida", 403);
     if(!renderState)throw fail("La proyección pública del estado todavía no está configurada",503);
     // renderState is a projection only: it receives a detached copy and no DB client.
-    return renderState(clone(player.state), { player: { ...player }, playerId: String(playerId), now });
+    return assertLegacyPublicView(renderState(clone(player.state), { player: { ...player }, playerId: String(playerId), now }));
   }
 
   return Object.freeze({ mutate, readState, routes: Object.freeze([...registry.keys()]) });
