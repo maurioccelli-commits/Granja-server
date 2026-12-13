@@ -19,8 +19,8 @@ Este directorio es un backend nuevo, paralelo al servidor SQLite de `main`. No s
 - Infraestructura PostgreSQL, migraciones versionadas, health/readiness y pruebas de integración con PostgreSQL efímero están creadas.
 - Reglas aisladas en módulos: cultivos, semillas/procedencia, parcelas, staking, animales, pedidos, misiones, granjero offline, clima/eventos, logros, cooperativas, referidos, recompensas y rankings.
 - Verificación HMAC de Telegram WebApp initData implementada como módulo independiente.
-- La última ejecución de CI comprobada ejecutó **83 pruebas: 83 aprobadas, 0 fallidas**, con PostgreSQL 16.
-- La batería PostgreSQL ahora comprueba reintentos idempotentes, dos solicitudes concurrentes con el mismo UUID y rollback conjunto de estado, ledger y claim.
+- La última ejecución de CI comprobada ejecutó **88 pruebas: 88 aprobadas, 0 fallidas**, con PostgreSQL 16.
+- La batería PostgreSQL comprueba reintentos idempotentes, solicitudes concurrentes duplicadas, rollback conjunto de estado/ledger/claim, separación read-only/mutación y paridad de siembra (metadatos, multiplicador de crecimiento y orden de sorteos).
 - `gameplay.js` es un barrel temporal de compatibilidad; el código nuevo debe importar módulos específicos.
 - Se añadió `application/player-service.js`: registro explícito de acciones, hooks de preparación/finalización dentro de la transacción y una vía `readState()` separada que solo consulta PostgreSQL y renderiza una proyección sobre una copia del estado.
 - Pruebas del servicio verifican que `readState()` no ejecuta hooks mutantes, que el orden de hooks de una acción se conserva y que las rutas no registradas fallan cerradas.
