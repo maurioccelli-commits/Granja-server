@@ -40,7 +40,8 @@ test("farm harvest updates missions, farmer XP and weekly/monthly scores in the 
  const out=await service.mutate({playerId:"123",requestId:"00000000-0000-4000-8000-000000000003",route:"cosechar",payload:{plot:0},now:NOW});
  assert.equal(out.result.gain,120);assert.equal(out.state.extra.lc.h,1);assert.equal(out.state.extra.gxp,10);
  assert.equal(out.state.extra.q[0].k,"cosechar");assert.equal(out.state.extra.q[0].prog,1);
- assert.equal(writes.length,3);assert.match(writes[0].sql,/weekly_scores/);assert.match(writes[1].sql,/monthly_scores/);assert.match(writes[2].sql,/game_ledger/);
+ const economicWrites=writes.filter(x=>/weekly_scores|monthly_scores|game_ledger/.test(x.sql));
+ assert.equal(economicWrites.length,3);assert.match(economicWrites[0].sql,/weekly_scores/);assert.match(economicWrites[1].sql,/monthly_scores/);assert.match(economicWrites[2].sql,/game_ledger/);
 });
 
 test("promotional redemption is registered in the farm service and resets durable failures after success",async()=>{
@@ -94,4 +95,20 @@ test("farm service exposes individual animal care actions and a card-ready read 
  assert.equal(group.animals[0].name,"Mora");
  const dashboard=service.animalCareDashboard(state,NOW);
  assert.equal(dashboard.total,2);assert.equal(dashboard.hungry,1);assert.equal(dashboard.thirsty,1);
+});
+
+test("farm service loads active PostgreSQL event modifiers for normal crop actions",async()=>{
+ const state=fullState();state.seeds[0]=1;state.seedLots[0]={eligible:1,excluded:0};
+ const calls=[];
+ const event={id:"7",type:"cosecha_x",params:{mult:2},status:"active",dur:6*HOUR,ends:NOW+3*HOUR};
+ const service=createFarmApplicationService({pool,actionRunner:async(_pool,options)=>{
+  const client={query:async(sql,params)=>{calls.push({sql,params});return sql.includes("FROM game_events")?{rows:[event],rowCount:1}:{rows:[],rowCount:1};}};
+  return options.execute(client,structuredClone(state),{id:"123"});
+ }});
+ const seeded=await service.mutate({playerId:"123",requestId:"00000000-0000-4000-8000-000000000110",route:"sembrar",payload:{plot:0,crop:0},now:NOW});
+ assert.equal(seeded.state.plots[0].rem,6*HOUR);
+ const planted=structuredClone(seeded.state);planted.plots[0].rem=0;
+ const harvested=await service.mutate({playerId:"123",requestId:"00000000-0000-4000-8000-000000000111",route:"cosechar",payload:{plot:0},now:NOW});
+ assert.equal(harvested.result.gain,240);
+ assert.ok(calls.some(x=>x.sql.includes("FROM game_events")));
 });
