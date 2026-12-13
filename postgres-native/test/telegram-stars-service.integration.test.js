@@ -61,7 +61,7 @@ test("Telegram Stars confirmation is atomic, player-bound and idempotent", { ski
   } finally {
     for (const id of ids) {
       await pool.query("DELETE FROM payment_events WHERE provider='telegram_stars' AND player_id=$1", [id]).catch(() => {});
-      await pool.query("DELETE FROM farm_activity WHERE player_id=$1", [id]).catch(() => {});
+      await pool.query("DELETE FROM farm_activity WHERE player_id=$1", [id]).catch(() => {});\n      await pool.query("DELETE FROM market_requests WHERE actor_id=$1", [id]).catch(() => {});
       await pool.query("DELETE FROM players WHERE id=$1", [id]).catch(() => {});
     }
     await pool.end();
