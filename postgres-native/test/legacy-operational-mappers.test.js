@@ -44,6 +44,8 @@ test("maps retained legacy history and maps inactive codes to paused",()=>{
  assert.equal("mgr_ledger" in mapped,false);
 });
 test("rejects unrecognized legacy code and event states",()=>{
- assert.throws(()=>mapLegacyOperationalTables([{table:"codes",rows:[{status:"unknown"}]}]),/Estado legacy de código/);
- assert.throws(()=>mapLegacyOperationalTables([{table:"events",rows:[{status:"unknown"}]}]),/Estado legacy de evento/);
+ const code={code:"X",rewards:"{}",max_uses:1,used:0,starts:0,ends:0,status:"unknown",note:"",created:1,posted:1,seed_eligible:0};
+ const event={id:1,type:"x",title:"x",descr:"",params:"{}",status:"unknown",dur:1,ends:0,rem:0,created:1,updated:1,starts:0};
+ assert.throws(()=>mapLegacyOperationalTables([{table:"codes",rows:[code]}]),/Estado legacy de código/);
+ assert.throws(()=>mapLegacyOperationalTables([{table:"events",rows:[event]}]),/Estado legacy de evento/);
 });
