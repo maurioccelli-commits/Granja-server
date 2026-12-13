@@ -28,7 +28,7 @@ export function createAdsProviderCallbacks({pool,mutate,config={}}={}){
     [id,now-10*60_000,now],
    );
    if(!result.rowCount)fail("sin solicitud de video pendiente");
-   return mutate({playerId:id,requestId:randomUUID(),route:"ad/reward",payload:{provider:"adsgram",ymid:result.rows[0].ymid},now});
+   return mutate({playerId:id,requestId:randomUUID(),route:"ad/reward",payload:{provider:"adsgram",ymid:result.rows[0].ymid,source:"adsgram_callback"},now});
   },
   async monetagPostback({secret,query,now=Date.now()}={}){
    if(!secureEqual(secret,config.monetagSecret))fail("no",401);
@@ -65,7 +65,7 @@ export function createAdsProviderCallbacks({pool,mutate,config={}}={}){
     return {ok:true,registrado:true,recompensa:false};
    const already=await pool.query("SELECT 1 FROM ad_rewards WHERE ymid=$1",[ymid]);
    if(already.rowCount)return {ok:true,duplicate:true};
-   await mutate({playerId:String(ticket.player_id),requestId:randomUUID(),route:"ad/reward",payload:{provider:"monetag",ymid},now});
+   await mutate({playerId:String(ticket.player_id),requestId:randomUUID(),route:"ad/reward",payload:{provider:"monetag",ymid,source:"monetag_callback"},now});
    return {ok:true,recompensado:true};
   },
  });
