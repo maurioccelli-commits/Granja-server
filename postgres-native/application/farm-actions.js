@@ -5,15 +5,23 @@ import { addSeedLot } from "../domains/seeds.js";
 const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status});};
 const finite=(v)=>Number.isFinite(Number(v))?Number(v):0;
 const validPlot=(state,index)=>Number.isInteger(index)&&index>=0&&index<state.plots.length;
+const xpForLevel=level=>{const n=Math.max(0,Math.min(99,Math.floor(level)-1));return 50*n+5*n*(n-1);};
+const levelForXp=xp=>{let level=1;while(level<100&&xp>=xpForLevel(level+1))level++;return level;};
+function unlockedCrop(state){
+ const ex=state.extra||{};
+ const legacyMax=Math.max(0,...(state.seeds||[]).map((q,i)=>q>0?i:0),...(state.stakes||[]).map((q,i)=>q>0?i:0),...(state.earned||[]).map((q,i)=>q>0?i:0),...(state.plots||[]).map(p=>p?p.c:0),...((ex.fm?.sd||[]).map((q,i)=>q>0?i:0)));
+ const xp=Number.isFinite(ex.gxp)?Math.max(0,Math.floor(ex.gxp)):Math.max(0,Number(ex.lc?.h||0))*10;
+ return Math.max(1,levelForXp(xp),Number.isFinite(ex.gmax)?Math.floor(ex.gmax):legacyMax,legacyMax);
+}
 
 export function createFarmActionHandlers({
   rng=Math.random,
   modifiers=()=>({}),
-  isCropUnlocked=(state,cropId)=>cropId<=(state.level??25),
+  isCropUnlocked=(state,cropId)=>cropId<=unlockedCrop(state),
   track=()=>{},
   awardXp=()=>{},
   addWeeklyScore=()=>{},
-  waterPrice=(_hours,count)=>count*100,
+  waterPrice=(hours,count)=>(hours===24?25:15)*count,
 }={}){
   const currentMods=(ctx,state)=>modifiers(ctx,state)||{};
   return Object.freeze({
@@ -24,7 +32,7 @@ export function createFarmActionHandlers({
       if(!validPlot(state,plot))fail("Parcela inválida");
       if(state.plots[plot])fail("La parcela está ocupada");
       const mods=currentMods(ctx,state);
-      plantCrop(state,plot,cropId,ctx.now,{rng,doubleChance:FARM_RULES.doubleChance+finite(mods.dbl),growthMultiplier:finite(mods.grow)||1});
+      plantCrop(state,plot,cropId,ctx.now,{rng,doubleChance:Math.max(FARM_RULES.doubleChance,finite(mods.dbl)),growthMultiplier:finite(mods.grow)||1});
       track(ctx,state,"sembrar");
       return {ok:true,plot,crop:crop.name};
     },
@@ -87,7 +95,7 @@ export function createFarmActionHandlers({
         if(finite(state.harv)<cost)fail(`Necesitás ${cost} 🌾 para regar ${list.length===1?"la parcela":list.length+" parcelas"}`);
         state.harv-=cost;
       }
-      for(const index of list)waterPlot(state,index,hours,ctx.now,{rng,doubleChance:FARM_RULES.doubleChance+finite(mods.dbl)});
+      for(const index of list)waterPlot(state,index,hours,ctx.now,{rng,doubleChance:Math.max(FARM_RULES.doubleChance,finite(mods.dbl))});
       return {ok:true,plots:list,hours,via:via==="aguas"?"aguas":"harv"};
     },
   });
