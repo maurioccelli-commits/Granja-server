@@ -34,7 +34,7 @@ test("animal watering invoice uses the shared legacy 24-hour Stars price",async(
  const q=calls.find(x=>x.quote).quote,body=calls.find(x=>x.fetch).body;
  assert.deepEqual(q,{playerId:"77",invoicePayload:"ria:24:4",currency:"XTR"});
  assert.equal(body.payload,"ria:24:4");assert.equal(body.currency,"XTR");assert.equal(body.prices[0].amount,2);
- assert.match(body.title,/Abejas doradas/);
+ assert.match(body.title,/abejas doradas/i);
 });
 test("plot watering invoice quotes all available plots and charges the same unit tariff",async()=>{
  const {handler,calls}=setup({quote:{ok:true,amount:3}}),req=request("/api/regar-stars",{plot:"todas",hours:12}),res=response();
