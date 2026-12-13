@@ -149,3 +149,24 @@ test("bulk feeding advances the daily feeding mission once per button action",as
  await actions.alimentarTodos(ctx,p,{hours:12});
  assert.equal(tracked.length,1);assert.equal(tracked[0][2],"alimentar");
 });
+
+test("legacy group watering still spends one water unit for the whole species group",async()=>{
+ const p=player();p.animals[0].n=2;p.animals[0].an=[
+  {id:1,fu:ctx.now,wa:ctx.now},
+  {id:2,fu:ctx.now,wa:ctx.now}
+ ];p.extra.ag=1;
+ const actions=createAnimalActionHandlers({rng:()=>0.99});
+ const out=await actions.regarAnimal(ctx,p,{animal:0,hours:12,via:"aguas"});
+ assert.equal(out.scope,"group");assert.equal(out.quantity,2);assert.equal(p.extra.ag,0);
+ assert.ok(p.animals[0].an.every(record=>record.wa===ctx.now+12*HOUR));
+});
+test("individual watering consumes its own water unit",async()=>{
+ const p=player();p.animals[0].n=2;p.animals[0].an=[
+  {id:1,fu:ctx.now,wa:ctx.now},
+  {id:2,fu:ctx.now,wa:ctx.now}
+ ];p.extra.ag=1;
+ const actions=createAnimalActionHandlers({rng:()=>0.99});
+ const out=await actions.regarAnimalIndividual(ctx,p,{animal:0,animalId:2,hours:12,via:"aguas"});
+ assert.equal(out.scope,"individual");assert.equal(out.quantity,1);assert.equal(p.extra.ag,0);
+ assert.equal(p.animals[0].an[0].wa,ctx.now);assert.equal(p.animals[0].an[1].wa,ctx.now+12*HOUR);
+});
