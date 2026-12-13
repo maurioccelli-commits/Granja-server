@@ -30,32 +30,42 @@ function requireCompleteWorkDependencies(dependencies) {
 
 /**
  * Replays the legacy offline-farmer timeline inside the caller's player transaction.
- * The daily roll runs at the real request time, before the historical replay,
- * matching legacy granjeroTrabaja(); accrual and task effects use the replay clock.
+ * Daily roll runs at request time; accrual and task rules use each historical replay timestamp.
+ * Weekly ranking writes are deferred until the synchronous replay finishes, then persisted
+ * through the caller's existing PostgreSQL transaction.
  */
 export function createFarmerOfflineProcessor({
   accrueAt,
   rollAt,
   workDependencies,
+  persistWeeklyScore,
   nextTask = nextFarmerTask,
   maxSteps,
 }) {
   if (typeof accrueAt !== "function") throw new TypeError("farmer accrueAt callback requerido");
   if (typeof rollAt !== "function") throw new TypeError("farmer rollAt callback requerido");
   if (typeof workDependencies !== "function") throw new TypeError("farmer workDependencies callback requerido");
+  if (typeof persistWeeklyScore !== "function") throw new TypeError("farmer persistWeeklyScore callback requerido");
 
-  return function processFarmerOffline(context, player) {
+  return async function processFarmerOffline(context, player) {
     let clock = Number.isFinite(player.extra?.fm?.lt) ? player.extra.fm.lt : context.now;
+    let weeklyScore = 0;
     const accrue = current => accrueAt(context, player, current);
     // Legacy calls roll(p) before setting reloj=f.lt; it must see context.now.
     const roll = () => rollAt(context, player, context.now);
-    const work = (state, farmer, at) => performFarmerWork(
-      state,
-      farmer,
-      at,
-      requireCompleteWorkDependencies(workDependencies(context, state, farmer, at)),
-    );
-    return runFarmerOffline(player, context.now, {
+    const work = (state, farmer, at) => {
+      const addWeeklyScore = (_state, points) => {
+        if (Number.isFinite(points) && points > 0) weeklyScore += points;
+      };
+      const dependencies = requireCompleteWorkDependencies(
+        workDependencies(context, state, farmer, at, { weekAdd: addWeeklyScore }),
+      );
+      if (dependencies.weekAdd !== addWeeklyScore) {
+        throw new TypeError("farmer weekAdd debe usar el acumulador transaccional provisto");
+      }
+      return performFarmerWork(state, farmer, at, dependencies);
+    };
+    const result = runFarmerOffline(player, context.now, {
       roll,
       setClock: value => { clock = value === null ? context.now : value; },
       accrue: () => accrue(clock),
@@ -63,5 +73,7 @@ export function createFarmerOfflineProcessor({
       work,
       ...(maxSteps === undefined ? {} : { maxSteps }),
     });
+    if (weeklyScore > 0) await persistWeeklyScore(context, player, weeklyScore);
+    return result;
   };
 }
