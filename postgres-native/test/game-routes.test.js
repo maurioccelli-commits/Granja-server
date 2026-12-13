@@ -15,12 +15,13 @@ function signedInitData({startParam}={}){
 }
 function response(){return {status:0,headers:{},body:"",writeHead(status,headers){this.status=status;this.headers=headers;},end(body=""){this.body=body;}};}
 const url=path=>new URL(path,"http://localhost");
-function setup(){
+function setup({ready=true}={}){
  const calls=[],state={harv:100};
  const pool={query:async(sql,args)=>{calls.push({sql,args});return {rows:[{id:"77",banned:false}]};}};
  const service={
+  legacyLifecycleReady:ready,
   async mutate(args){calls.push(args);return {result:{ok:true,route:args.route}};},
-  async readState(id){assert.equal(id,"77");return {...state};},
+  async readState(id,options){calls.push({readState:id,now:options?.now});return {...state};},
  };
  return {handler:createGameActionHttpHandler({pool,service,botToken:token,now:()=>now}),calls};
 }
@@ -30,17 +31,34 @@ function request(path,payload={},headers={}){
  req.headers={authorization:"tma "+signedInitData(), "content-type":"application/json","content-length":String(body.length),...headers};
  return req;
 }
+function getRequest(path,headers={}){
+ const req=Readable.from([]);req.method="GET";req.url=path;
+ req.headers={authorization:"tma "+signedInitData(),...headers};return req;
+}
 
-test("generic adapter exposes only implemented game action routes",()=>{
+test("generic adapter exposes implemented game routes including lifecycle state refresh",()=>{
+ assert.ok(GAME_ACTION_HTTP_ROUTES.includes("/api/estado"));
  assert.ok(GAME_ACTION_HTTP_ROUTES.includes("/api/sembrar"));
  assert.ok(GAME_ACTION_HTTP_ROUTES.includes("/api/mision/cobrar"));
  assert.ok(GAME_ACTION_HTTP_ROUTES.includes("/api/animal/regar"));
- assert.ok(!GAME_ACTION_HTTP_ROUTES.includes("/api/estado"));
  assert.ok(GAME_ACTION_HTTP_ROUTES.includes("/api/coop/crear"));
  assert.ok(GAME_ACTION_HTTP_ROUTES.includes("/api/coop/visita"));
  assert.ok(GAME_ACTION_HTTP_ROUTES.includes("/api/coop/ayuda"));
  assert.ok(GAME_ACTION_HTTP_ROUTES.includes("/api/coop/lista"));
  assert.ok(!GAME_ACTION_HTTP_ROUTES.includes("/api/comprar-semillas"));
+});
+test("GET /api/estado runs the complete lifecycle before a read-only projection at one timestamp",async()=>{
+ const {handler,calls}=setup(),req=getRequest("/api/estado"),res=response();
+ assert.equal(await handler(req,res,url(req.url)),true);assert.equal(res.status,200);
+ const action=calls.find(x=>x.route==="estado"),read=calls.find(x=>x.readState);
+ assert.deepEqual(action.payload,{});
+ assert.equal(action.now,now);assert.equal(read.now,now);assert.equal(read.readState,"77");
+ assert.equal(JSON.parse(res.body).actionResult,undefined);
+});
+test("GET /api/estado fails closed until the complete legacy lifecycle is configured",async()=>{
+ const {handler,calls}=setup({ready:false}),req=getRequest("/api/estado"),res=response();
+ await handler(req,res,url(req.url));assert.equal(res.status,503);
+ assert.equal(calls.some(x=>x.route==="estado"),false);
 });
 test("authenticated game action maps the legacy path, signed Telegram identity and request id",async()=>{
  const {handler,calls}=setup(),req=request("/api/referido/vincular",{from:"999"},{ "x-request-id":"00000000-0000-4000-8000-000000000001"});
@@ -50,6 +68,7 @@ test("authenticated game action maps the legacy path, signed Telegram identity a
  assert.equal(call.route,"referido/vincular");assert.equal(call.playerId,"77");
  assert.equal(call.trustedStartParam,"");assert.equal(call.requestId,"00000000-0000-4000-8000-000000000001");
  assert.equal(JSON.parse(res.body).actionResult.route,"referido/vincular");
+ assert.equal(calls.find(x=>x.readState).now,now);
 });
 test("legacy harvest seed purchase maps to the application action while Stars stays separate",async()=>{
  const {handler,calls}=setup(),req=request("/api/comprar-semilla",{crop:0,qty:10}),res=response();
