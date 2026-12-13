@@ -69,3 +69,22 @@ test("Stars corral watering validates every individual animal timer",async()=>{
  const rejected=await handlers.validateInvoice({player:playerFor(state),invoice:invoiceData,totalAmount:1,now});
  assert.equal(rejected.ok,false);
 });
+
+test("Stars invoice quote computes current availability and price without mutating the player",async()=>{
+ const now=1_800_000_000_000,catalog=createTelegramStarsCatalog(),state=stateFixture(now),player=playerFor(state);
+ let prepared=0;
+ const handlers=createTelegramStarsPurchaseHandlers({catalog,preparePlayer:async()=>{prepared++;throw new Error("quote must not run the mutating lifecycle");}});
+ const plot=await handlers.quoteInvoice({player,invoice:invoice("rie:12:todas"),now});
+ assert.deepEqual(plot,{ok:true,amount:1});
+ const animal=await handlers.quoteInvoice({player,invoice:invoice("ria:24:4"),now});
+ assert.deepEqual(animal,{ok:true,amount:2});
+ const seeds=await handlers.quoteInvoice({player,invoice:invoice("sem:0:10"),now});
+ assert.deepEqual(seeds,{ok:true,amount:50});
+ assert.equal(prepared,0);
+ assert.equal(state.plots[0].rem,5*HOUR);
+ assert.equal(state.extra.wa[0],0);
+ const unavailable=stateFixture(now);unavailable.animals[4].n=0;unavailable.animals[4].an=[];
+ const rejected=await handlers.quoteInvoice({player:playerFor(unavailable),invoice:invoice("ria:12:4"),now});
+ assert.equal(rejected.ok,false);
+ assert.equal(unavailable.animals[4].n,0);
+});
