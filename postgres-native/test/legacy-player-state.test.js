@@ -52,3 +52,11 @@ test("legacy collect_t fallback is expanded to the crop vector",()=>{
  assert.equal(record.state.collects.length,25);
  assert.ok(record.state.collects.every(x=>x===700));
 });
+test("BIGINT player IDs remain strings and timestamps reject precision loss",()=>{
+ const record=legacyPlayerRowToRecord(row({id:"9223372036854775807"}));
+ assert.equal(record.id,"9223372036854775807");
+ assert.throws(()=>legacyPlayerRowToRecord(row({created:9007199254740992})),/Timestamp fuera de rango seguro/);
+});
+test("invalid player identity is rejected",()=>{
+ assert.throws(()=>legacyPlayerRowToRecord(row({id:"0"})),/ID legacy/);
+});
