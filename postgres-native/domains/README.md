@@ -15,6 +15,7 @@ Each module owns one cohesive game domain. Domain rules are deterministic where 
 | `orders.js` | Weekly animal orders | generate, rotate, view, deliver and reward |
 | `farmer.js` | Premium farmer and offline simulation | level/XP, task scheduling, action execution, warnings and offline catch-up |
 | `weather.js` | Weather and live event modifiers | deterministic forecast, event lifecycle, historical effects and modifier stacking |
+| `achievements.js` | Achievements, tutorial and streak milestones | progress, badge, one-time claims and reward callbacks |
 
 ## Architecture rules
 
