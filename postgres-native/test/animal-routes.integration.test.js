@@ -6,6 +6,7 @@ import {createPool} from "../db.js";
 import {migrate} from "../migrate.js";
 import {createPlayer,getPlayer} from "../players.js";
 import {createFarmApplicationService} from "../application/farm-service.js";
+import {assertLegacyPublicView} from "../application/public-state-contract.js";
 import {createAnimalHttpHandler} from "../http/animal-routes.js";
 import {ANIMALS} from "../domains/animals.js";
 import {HOUR} from "../domains/crops.js";
@@ -43,6 +44,7 @@ test("authenticated individual animal action persists atomically in PostgreSQL a
   await createPlayer(pool,{id:playerId,telegramUserId:playerId,name:"Animal route integration",now,initialState});
   // Empty lifecycle hooks isolate the route/action transaction in this integration test;
   // production mounting still waits for the complete legacy lifecycle.
+  assert.equal(assertLegacyPublicView(publicView(initialState)).harv,5000);
   const service=createFarmApplicationService({pool,beforeAction:[],afterAction:[],renderState:state=>publicView(state)});
   const handler=createAnimalHttpHandler({pool,service,botToken:token,now:()=>now});
   const payload={animal:0,animalId:1,hours:12};
