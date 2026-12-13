@@ -12,6 +12,7 @@ import { trackMissionProgress,rollDailyMissions,weekOf,monthOf } from "../domain
 import { HOUR } from "../domains/crops.js";
 import { appendGameLedger } from "./ledger.js";
 import { createCodeActionHandlers,reserveCodeAttempt,clearCodeFailures } from "./code-actions.js";
+import { createMarketApplicationService } from "./market-service.js";
 
 export function createFarmApplicationService(options={}){
   const {pool,actionRunner,modifiers,rng=Math.random,waterPrice,isCropUnlocked,renderState}=options;
@@ -81,5 +82,12 @@ export function createFarmApplicationService(options={}){
     }
   };
   const adsCallbacks=createAdsProviderCallbacks({pool,mutate,config:options.adsConfig||{}});
-  return Object.freeze({...service,mutate,...adsCallbacks});
+  const market=createMarketApplicationService({
+    pool,active:options.marketActive===true,crops:options.crops||[],animals:options.animals||[],
+    preparePlayer:async(ctx,state,player)=>{for(const hook of beforeAction)await hook({...ctx,player},state,{});},
+  });
+  return Object.freeze({...service,mutate,...adsCallbacks,
+    mercadoPublicar:market.publish,mercadoComprar:market.buy,mercadoCancelar:market.cancel,
+    mercadoCalificar:market.review,mercadoEstado:market.marketState,expireMarketListings:market.expireListings,
+  });
 }
