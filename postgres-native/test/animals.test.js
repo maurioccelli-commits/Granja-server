@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {ANIMALS,createAnimalCatalog,addAnimal,animalFeedQuota,accrueAnimalProduction,countSickAnimals,healAnimals} from "../domains/animals.js";
+import {ANIMALS,createAnimalCatalog,addAnimal,animalFeedQuota,accrueAnimalProduction,countSickAnimals,healAnimals,normalizeAnimal} from "../domains/animals.js";
 const hour=3_600_000;
 test("premium bee Stars price is injected from runtime configuration",()=>{assert.equal(createAnimalCatalog({beeStars:175})[4].stars,175);});
 test("animal purchase adds an individual record and initializes water",()=>{
@@ -25,4 +25,26 @@ test("animals that remain sick for 72 hours are removed",()=>{
  const a={n:1,fu:0,wa:0,pt:1,st:0,an:[{g:1,en:1}]};
  accrueAnimalProduction(a,ANIMALS[0],72*hour+1,{sickThreshold:()=>null});
  assert.equal(a.n,0);assert.equal(a.an.length,0);
+});
+
+test("legacy group timers are copied once into stable per-animal care records",()=>{
+ const group={n:2,fu:10*hour,wa:20*hour,pt:1,st:0,an:[{g:1},{g:1}]};
+ normalizeAnimal(group,1);
+ assert.deepEqual(group.an.map(x=>x.fu),[10*hour,10*hour]);
+ assert.deepEqual(group.an.map(x=>x.wa),[20*hour,20*hour]);
+ assert.equal(new Set(group.an.map(x=>x.id)).size,2);
+ const ids=group.an.map(x=>x.id);
+ group.an[0].fu=30*hour;normalizeAnimal(group,1);
+ assert.deepEqual(group.an.map(x=>x.id),ids);
+ assert.equal(group.an[0].fu,30*hour);
+});
+test("individual care timers accrue production independently within the same animal group",()=>{
+ const group={n:2,fu:24*hour,wa:24*hour,pt:1,st:0,an:[
+  {g:1,fu:12*hour+1,wa:24*hour+1,sk:null},
+  {g:1,fu:24*hour+1,wa:6*hour+1,sk:null}
+ ]};
+ accrueAnimalProduction(group,ANIMALS[0],12*hour+1,{sickThreshold:()=>null});
+ assert.equal(group.st,6);
+ assert.equal(group.an[0].fu,12*hour+1);
+ assert.equal(group.an[1].wa,6*hour+1);
 });
