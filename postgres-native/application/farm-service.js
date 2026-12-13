@@ -12,6 +12,7 @@ import { addFarmerXp } from "../domains/farmer.js";
 import { trackMissionProgress,rollDailyMissions,weekOf,monthOf } from "../domains/missions.js";
 import { HOUR } from "../domains/crops.js";
 import { appendGameLedger } from "./ledger.js";
+import {isValidPlayerId} from "../player-actions.js";
 import { createCodeActionHandlers,reserveCodeAttempt,clearCodeFailures } from "./code-actions.js";
 import { createMarketApplicationService } from "./market-service.js";
 import { createLegacyLifecycleHooks } from "./legacy-lifecycle.js";
@@ -44,6 +45,7 @@ export function createFarmApplicationService(options={}){
     );
   });
   const recordLedger=(ctx,entries)=>appendGameLedger(ctx.client,ctx.playerId,ctx.requestId,ctx.route,entries,ctx.now);
+  let prepareOtherPlayer=async()=>{},finishOtherPlayer=async()=>{};
   const actions={
     ...createFarmActionHandlers({modifiers:(ctx,state)=>ctx.modifiers??modifiers?.(ctx,state)??{},rng,track,awardXp,addWeeklyScore,recordLedger,waterPrice,isCropUnlocked}),
     ...createStakingActionHandlers({track,recordLedger}),
@@ -52,7 +54,7 @@ export function createFarmApplicationService(options={}){
     ...createAdsActionHandlers({config:options.adsConfig||{},modifiers:(ctx,state)=>ctx.modifiers??modifiers?.(ctx,state)??{},rng,track,recordLedger}),
     ...createProgressionActionHandlers({rng,recordLedger,addWeeklyScore}),
     ...createReferralActionHandlers({recordLedger,enabled:options.referralsEnabled??true,appLink:options.appLink||""}),
-    ...createCoopActionHandlers({recordLedger}),
+    ...createCoopActionHandlers({recordLedger,prepareOtherPlayer:(...args)=>prepareOtherPlayer(...args),finishOtherPlayer:(...args)=>finishOtherPlayer(...args),themes:options.themes||[],decor:options.decor||[],rng,doubleChance:options.doubleChance??0.05}),
   };
   const prepareModifiers=async(ctx,state)=>{
     const suppliedAt=options.farmerOffline?.modifiersAt;
@@ -149,6 +151,18 @@ export function createFarmApplicationService(options={}){
   }
   const legacyHooks=legacyLifecycle ? createLegacyLifecycleHooks(legacyLifecycle) : null;
   const beforeAction=legacyHooks?[prepareModifiers,...legacyHooks.beforeAction]:options.beforeAction?[prepareModifiers,...options.beforeAction]:defaultBeforeAction;
+  prepareOtherPlayer=async(ctx,state)=>{
+    for(const hook of beforeAction)await hook(ctx,state,{});
+  };
+  finishOtherPlayer=async(ctx,state,player)=>{
+    for(const hook of afterAction)await hook(ctx,state,{},null);
+  };
+  const resolveLockIds=options.resolveLockIds??(async({route,payload})=>{
+    if(route!=="coop/visita"&&route!=="coop/ayuda")return [];
+    const ownerId=String(payload?.ownerId??"");
+    if(!isValidPlayerId(ownerId))throw Object.assign(new Error("Granja inválida"),{status:400});
+    return [ownerId];
+  });
   const afterAction=legacyHooks?.afterAction??options.afterAction??[];
   let telegramStars=null,telegramStarsCatalog=null;
   if(legacyHooks){
@@ -193,7 +207,7 @@ export function createFarmApplicationService(options={}){
     return buildProgressionViews(pool,player,structuredClone(player.state),now,{random:rng});
   }
   const service=createPlayerApplicationService({
-    pool,actions,beforeAction,afterAction,actionRunner,renderState,
+    pool,actions,beforeAction,afterAction,actionRunner,renderState,resolveLockIds,
   });
   const mutate=async(args)=>{
     if(args?.route!=="canjear")return service.mutate(args);
