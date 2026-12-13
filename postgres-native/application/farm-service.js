@@ -7,6 +7,7 @@ import { accrueAllAnimals } from "../domains/animals.js";
 import { addFarmerXp } from "../domains/farmer.js";
 import { trackMissionProgress,rollDailyMissions,weekOf,monthOf } from "../domains/missions.js";
 import { HOUR } from "../domains/crops.js";
+import { appendGameLedger } from "./ledger.js";
 
 export function createFarmApplicationService(options={}){
   const {pool,actionRunner,modifiers,rng=Math.random,waterPrice,isCropUnlocked,renderState}=options;
@@ -24,9 +25,10 @@ export function createFarmApplicationService(options={}){
       [month,playerId,points],
     );
   });
+  const recordLedger=(ctx,entries)=>appendGameLedger(ctx.client,ctx.playerId,ctx.requestId,ctx.route,entries,ctx.now);
   const actions={
-    ...createFarmActionHandlers({modifiers,rng,track,awardXp,addWeeklyScore,waterPrice,isCropUnlocked}),
-    ...createStakingActionHandlers({track}),
+    ...createFarmActionHandlers({modifiers,rng,track,awardXp,addWeeklyScore,recordLedger,waterPrice,isCropUnlocked}),
+    ...createStakingActionHandlers({track,recordLedger}),
   };
   // This default preparation covers staking, crop growth, animal production and daily missions.
   // Supply beforeAction to replace it with the complete ordered legacy lifecycle
