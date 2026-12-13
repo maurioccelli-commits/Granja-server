@@ -117,7 +117,7 @@ try {
   assert.equal(coop.members, 2);
   assert.equal(coop.score, 72);
   assert.equal(coop.canClaim, true);
-  assert.equal(coop.list[0].id, 2);
+  assert.equal(coop.list[0].id, 1);
   assert.equal(coop.weekEnds, 5000);
 
   console.log("PostgreSQL player scores, referrals, ad limits, event state and cooperative view tests: OK");
