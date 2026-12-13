@@ -62,7 +62,7 @@ export function nextFarmerTask(player,farmer,now,{
 }
 export function performFarmerWork(player,farmer,now,deps){
  const {
-  takeFarmerSeed,plantCrop,payCrop,track=()=>{},weekAdd=()=>{},addExperience=()=>{},
+  takeFarmerSeed,plantCrop,payCrop,track=()=>{},weekAdd=()=>{},addExperience=(p,amount)=>{p.extra.gxp=(Number(p.extra.gxp)||0)+amount;},sickThreshold=()=>null,
   waterPlot=defaultWaterPlot,doubleAnimal=()=>{},feedQuotaFor=feedQuota,
   onCureAnimal=()=>{},onCurePlot=()=>{}
  }=deps;
@@ -92,7 +92,7 @@ export function performFarmerWork(player,farmer,now,deps){
   normalizeAnimal(animal,now);
   if(farmer.on.cu!==0&&(player.extra.rm||0)>=1){
    for(const record of animal.an||[])if(record.en&&(player.extra.rm||0)>=1){
-    player.extra.rm-=1;delete record.en;record.g=now;record.sk=deps.sickThreshold();farmer.cnt.cu=(farmer.cnt.cu||0)+1;onCureAnimal(player,index,record,now);didWork=true;
+    player.extra.rm-=1;delete record.en;record.g=now;record.sk=sickThreshold();farmer.cnt.cu=(farmer.cnt.cu||0)+1;onCureAnimal(player,index,record,now);didWork=true;
    }
   }
   if(farmer.on.re&&(animal.wa||0)<=now&&(player.extra.ag||0)>=1){
