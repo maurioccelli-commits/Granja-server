@@ -99,7 +99,7 @@ test("farm service exposes individual animal care actions and a card-ready read 
 });
 
 test("farm service loads active PostgreSQL event modifiers for normal crop actions",async()=>{
- const state=fullState();state.seeds[0]=1;state.seedLots[0]={eligible:1,excluded:0};
+ const state=fullState();state.animals[0].n=0;state.animals[0].an=[];state.seeds[0]=1;state.seedLots[0]={eligible:1,excluded:0};
  const calls=[];
  const events=[
   {id:"7",type:"cosecha_x",params:{mult:2},status:"active",dur:6*HOUR,ends:NOW+3*HOUR},
