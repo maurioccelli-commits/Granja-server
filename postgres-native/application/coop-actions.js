@@ -10,6 +10,7 @@ const nameKey=value=>value.normalize("NFKC").toLocaleLowerCase("es");
 
 export function createCoopActionHandlers({recordLedger=async()=>{},rules=COOP_RULES,prepareOtherPlayer=async()=>{},finishOtherPlayer=async()=>{},themes=[],decor=[],rng=Math.random,doubleChance=0.05}={}){
  return Object.freeze({
+  "coop/lista":async(ctx)=>buildCoopList(ctx.client,ctx.now,{rules}),
   "coop/crear":async(ctx,state,{nombre}={})=>{
    const name=normalizeCoopName(nombre);
    const membership=await ctx.client.query("SELECT 1 FROM coop_members WHERE player_id=$1",[String(ctx.playerId)]);
@@ -64,8 +65,8 @@ export function createCoopActionHandlers({recordLedger=async()=>{},rules=COOP_RU
    const usedResult=await ctx.client.query("SELECT COUNT(*)::int AS n FROM coop_help_log WHERE helper_id=$1 AND created_at>=$2",[String(ctx.playerId),dayStart]);
    const placed=(ownerState.extra?.dc||[]).map(id=>decor.find(item=>item.id===id)).filter(Boolean).map(item=>({id:item.id,name:item.name,icon:item.icon}));
    const theme=themes.find(item=>item.id===ownerState.extra?.th)||null;
-   const result=cooperativeVisitView(ownerState,state,{ownerId:ownerId,coopName:helperCoop.name,usedToday:Number(usedResult.rows[0]?.n)||0,now:ctx.now,theme,decor:placed});
    await finishOtherPlayer(otherContext,ownerState,ownerRow);
+   const result=cooperativeVisitView(ownerState,state,{ownerId:ownerId,coopName:helperCoop.name,usedToday:Number(usedResult.rows[0]?.n)||0,now:ctx.now,theme,decor:placed});
    await ctx.client.query("UPDATE players SET state=$2::jsonb,version=version+1,updated_at=$3 WHERE id=$1",[ownerId,JSON.stringify(ownerState),ctx.now]);
    return result;
   },
