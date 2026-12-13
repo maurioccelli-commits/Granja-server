@@ -57,6 +57,10 @@ try {
       code TEXT NOT NULL,player_id BIGINT NOT NULL,ts BIGINT NOT NULL,
       PRIMARY KEY(code,player_id)
     );
+    CREATE TABLE "${schema}".market_rate_limits(
+      player_id BIGINT NOT NULL,bucket TEXT NOT NULL,window_start BIGINT NOT NULL,
+      request_count INTEGER NOT NULL,PRIMARY KEY(player_id,bucket)
+    );
     CREATE TABLE "${schema}".player_action_requests(
       player_id BIGINT NOT NULL,request_id UUID NOT NULL,route TEXT NOT NULL,
       payload_sha256 CHAR(64) NOT NULL,status TEXT NOT NULL CHECK(status IN ('processing','completed')),
@@ -111,7 +115,27 @@ try {
   assert.equal(Number((await pool.query("SELECT used FROM codes WHERE code='ROLL'")).rows[0].used), 1);
   assert.equal(Number((await pool.query("SELECT COUNT(*)::text AS n FROM redemptions WHERE code='ROLL' AND player_id=4")).rows[0].n), 1);
 
-  console.log("PostgreSQL promo-code action + durable request idempotency + atomic reward rollback: OK");
+  // Failed-attempt throttle is durable and resets only after a successful redemption.
+  for (let i = 0; i < 5; i++) {
+    await assert.rejects(redeem({ playerId: 5, code: "NOTREAL", requestId: randomUUID() }), /Código inválido/);
+  }
+  let throttle = await pool.query(
+    "SELECT request_count FROM market_rate_limits WHERE player_id=5 AND bucket='code_failures'",
+  );
+  assert.equal(Number(throttle.rows[0].request_count), 5);
+  await assert.rejects(redeem({ playerId: 5, code: "NOTREAL", requestId: randomUUID() }),
+    /Demasiados intentos fallidos/);
+  throttle = await pool.query(
+    "SELECT request_count FROM market_rate_limits WHERE player_id=5 AND bucket='code_failures'",
+  );
+  assert.equal(Number(throttle.rows[0].request_count), 5);
+  await redeem({ playerId: 5, code: "DUP", requestId: randomUUID() });
+  throttle = await pool.query(
+    "SELECT request_count FROM market_rate_limits WHERE player_id=5 AND bucket='code_failures'",
+  );
+  assert.equal(throttle.rowCount, 0);
+
+  console.log("PostgreSQL promo-code action, idempotency, atomic reward rollback and durable failed-attempt throttle: OK");
 } finally {
   await pool.end();
   await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
