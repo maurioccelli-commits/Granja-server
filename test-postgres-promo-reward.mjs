@@ -21,7 +21,7 @@ const deps = { crops, maxPlots: 5, addSeeds, waterPlot };
 
 {
   const p = makePlayer();
-  const detail = applyPgPromoReward(p,
+  const detail = await applyPgPromoReward(p,
     { harv: 25, crop: 1, qty: 4, aguas: 3, remedios: 2, parcelas: 2 },
     true, deps);
   assert.equal(p.harv, 35);
@@ -38,25 +38,25 @@ const deps = { crops, maxPlots: 5, addSeeds, waterPlot };
 
 {
   const p = makePlayer();
-  applyPgPromoReward(p, { qty: 3, crop: 0 }, false, deps);
+  await applyPgPromoReward(p, { qty: 3, crop: 0 }, false, deps);
   assert.equal(p.extra.seedProv[0].excluded, 3);
   assert.equal(p.extra.seedProv[0].eligible, 2);
 }
 
 {
   const p = makePlayer(Array(5).fill(null));
-  assert.throws(() => applyPgPromoReward(p, { parcelas: 1 }, false, deps),
+  await assert.rejects(applyPgPromoReward(p, { parcelas: 1 }, false, deps),
     error => error.status === 400 && /máximo de parcelas/.test(error.message));
 }
 
 {
   const p = makePlayer(Array(5).fill(null));
-  const detail = applyPgPromoReward(p, { harv: 5, parcelas: 1 }, false, deps);
+  const detail = await applyPgPromoReward(p, { harv: 5, parcelas: 1 }, false, deps);
   assert.equal(p.harv, 15);
   assert.equal(p.plots.length, 5);
   assert.match(detail, /5 🌾/);
 }
 
-assert.throws(() => applyPgPromoReward(makePlayer(), { qty: 1, crop: 99 }, false, deps),
+await assert.rejects(applyPgPromoReward(makePlayer(), { qty: 1, crop: 99 }, false, deps),
   /Cultivo del premio inválido/);
 console.log("PostgreSQL promo reward domain: all reward types, provenance, plot cap and rollback-safe validation OK");

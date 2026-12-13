@@ -31,6 +31,8 @@ on:
       - "test-postgres-idempotent-code-redemption.mjs"
       - "lib/postgres-promo-reward.js"
       - "test-postgres-promo-reward.mjs"
+      - "lib/postgres-scoped-rate-limit.js"
+      - "test-postgres-scoped-rate-limit.mjs"
       - ".github/workflows/postgres-runtime-primitives.yml"
   push:
     branches:
@@ -44,6 +46,7 @@ on:
       - "work/postgresql-player-action-v1"
       - "work/postgresql-code-redemption-idempotent-v1"
       - "work/postgresql-promo-reward-domain-v1"
+      - "work/postgresql-promo-reward-throttle-v1"
     paths:
       - "lib/postgres-transaction.js"
       - "test-postgres-transaction-primitives.mjs"
@@ -70,6 +73,8 @@ on:
       - "test-postgres-idempotent-code-redemption.mjs"
       - "lib/postgres-promo-reward.js"
       - "test-postgres-promo-reward.mjs"
+      - "lib/postgres-scoped-rate-limit.js"
+      - "test-postgres-scoped-rate-limit.mjs"
       - "public/index.html"
       - ".github/workflows/postgres-runtime-primitives.yml"
 
@@ -123,6 +128,8 @@ jobs:
         run: node --no-warnings test-postgres-idempotent-code-redemption.mjs
       - name: Run promo reward domain and seed provenance tests
         run: node --no-warnings test-postgres-promo-reward.mjs
+      - name: Run PostgreSQL scoped per-player rate limit tests
+        run: node --no-warnings test-postgres-scoped-rate-limit.mjs
       - name: Check server JavaScript syntax
         run: node --check server.js
       - name: Check Mini App inline JavaScript syntax

@@ -57,6 +57,13 @@ try {
       code TEXT NOT NULL,player_id BIGINT NOT NULL,ts BIGINT NOT NULL,
       PRIMARY KEY(code,player_id)
     );
+    CREATE TABLE "${schema}".market_rate_limits(
+      player_id BIGINT NOT NULL,bucket TEXT NOT NULL,window_start BIGINT NOT NULL,
+      request_count INTEGER NOT NULL,PRIMARY KEY(player_id,bucket)
+    );
+    CREATE TABLE "${schema}".alerts(
+      ts BIGINT NOT NULL,player_id BIGINT,kind TEXT NOT NULL,detail TEXT NOT NULL
+    );
     CREATE TABLE "${schema}".player_action_requests(
       player_id BIGINT NOT NULL,request_id UUID NOT NULL,route TEXT NOT NULL,
       payload_sha256 CHAR(64) NOT NULL,status TEXT NOT NULL CHECK(status IN ('processing','completed')),
@@ -88,6 +95,8 @@ try {
   // A request key cannot be reused for a different promo code.
   await assert.rejects(redeem({ requestId, code: "ROLL" }), /requestId reutilizado/);
   assert.equal(rewardCalls, 1);
+  const conflictThrottle = await pool.query("SELECT request_count FROM market_rate_limits WHERE player_id=1 AND bucket='code_failures'");
+  assert.equal(conflictThrottle.rowCount, 0, "409 idempotency conflicts do not count as failed code attempts");
 
   // Concurrent last-use race: one player can claim it, the other cannot.
   const race = await Promise.allSettled([
@@ -111,7 +120,36 @@ try {
   assert.equal(Number((await pool.query("SELECT used FROM codes WHERE code='ROLL'")).rows[0].used), 1);
   assert.equal(Number((await pool.query("SELECT COUNT(*)::text AS n FROM redemptions WHERE code='ROLL' AND player_id=4")).rows[0].n), 1);
 
-  console.log("PostgreSQL promo-code action + durable request idempotency + atomic reward rollback: OK");
+  // A successful redemption resets the durable consecutive-failure counter.
+  await assert.rejects(redeem({ playerId: 5, code: "NOTREAL", requestId: randomUUID() }), /Código inválido/);
+  let throttle = await pool.query(
+    "SELECT request_count FROM market_rate_limits WHERE player_id=5 AND bucket='code_failures'",
+  );
+  assert.equal(Number(throttle.rows[0].request_count), 1);
+  await redeem({ playerId: 5, code: "DUP", requestId: randomUUID() });
+  throttle = await pool.query(
+    "SELECT request_count FROM market_rate_limits WHERE player_id=5 AND bucket='code_failures'",
+  );
+  assert.equal(throttle.rowCount, 0);
+
+  // Five failures are allowed; the next attempt is blocked without incrementing.
+  for (let i = 0; i < 5; i++) {
+    await assert.rejects(redeem({ playerId: 6, code: "NOTREAL", requestId: randomUUID() }), /Código inválido/);
+  }
+  throttle = await pool.query(
+    "SELECT request_count FROM market_rate_limits WHERE player_id=6 AND bucket='code_failures'",
+  );
+  assert.equal(Number(throttle.rows[0].request_count), 5);
+  await assert.rejects(redeem({ playerId: 6, code: "NOTREAL", requestId: randomUUID() }),
+    /Demasiados intentos fallidos/);
+  throttle = await pool.query(
+    "SELECT request_count FROM market_rate_limits WHERE player_id=6 AND bucket='code_failures'",
+  );
+  assert.equal(Number(throttle.rows[0].request_count), 5);
+  const abuseAlerts = await pool.query("SELECT COUNT(*)::int AS n FROM alerts WHERE player_id=6 AND kind='códigos'");
+  assert.equal(abuseAlerts.rows[0].n, 1, "fifth failure creates one durable alert");
+
+  console.log("PostgreSQL promo-code action, idempotency, atomic reward rollback and durable failed-attempt throttle: OK");
 } finally {
   await pool.end();
   await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
