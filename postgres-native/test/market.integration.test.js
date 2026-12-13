@@ -101,6 +101,7 @@ test("marketplace risk monitor flags eight repeated trades within ten minutes wi
   assert.equal(Number(risk.rows[0].observed_count),8);assert.equal(risk.rows[0].status,"open");
  }finally{
   if(listingId){await pool.query("DELETE FROM market_risk_events WHERE listing_id=$1",[listingId]).catch(()=>{});await pool.query("DELETE FROM market_ledger WHERE listing_id=$1",[listingId]).catch(()=>{});await pool.query("DELETE FROM market_listings WHERE id=$1",[listingId]).catch(()=>{});}
+  await pool.query("DELETE FROM market_requests WHERE actor_id=ANY($1::bigint[])",[[sellerId,buyerId]]).catch(()=>{});
   await pool.query("DELETE FROM players WHERE id=ANY($1::bigint[])",[[sellerId,buyerId]]).catch(()=>{});await pool.end();
  }
 });
