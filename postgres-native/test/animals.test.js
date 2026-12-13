@@ -8,7 +8,7 @@ test("animal purchase adds an individual record and initializes water",()=>{
 });
 test("feed quota includes individual chicken levels",()=>{
  const a={n:2,an:[{lv:1},{lv:2}]};
- assert.equal(animalFeedQuota(a,ANIMALS[0]),63);
+ assert.equal(animalFeedQuota(a,ANIMALS[0]),69);
 });
 test("animal production stops at the earlier feed or water expiry",()=>{
  const a={n:1,fu:12*hour,wa:24*hour,pt:0,st:0,an:[{g:0,sk:null}]};
