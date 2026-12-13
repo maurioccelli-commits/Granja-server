@@ -32,6 +32,20 @@ test("PostgreSQL player actions are atomic, idempotent and concurrency-safe",{sk
    assert.equal(executions,1);assert.equal(results.filter(x=>x.replayed).length,1);
    assert.equal((await getPlayer(pool,id)).state.counter,1);
   });
+  await t.test("multi-player actions lock all BIGINT IDs in ascending order and persist the secondary aggregate atomically",async()=>{
+   const helperId=await create(4),ownerId=await create(5);
+   const result=await runPlayerAction(pool,{playerId:helperId,lockPlayerIds:[ownerId],requestId:randomUUID(),route:"test.multiplayer",payload:{ownerId},execute:async(client,state,player)=>{
+    const locked=player.lockedPlayers.map(row=>String(row.id));
+    assert.deepEqual(locked,[helperId,ownerId].sort((a,b)=>BigInt(a)<BigInt(b)?-1:1));
+    const owner=player.lockedPlayers.find(row=>String(row.id)===ownerId);
+    const ownerState=structuredClone(owner.state);ownerState.counter=7;
+    await client.query("UPDATE players SET state=$2::jsonb,version=version+1 WHERE id=$1",[ownerId,JSON.stringify(ownerState)]);
+    state.counter=1;return {state,result:{locked}};
+   }});
+   assert.equal(result.result.locked.length,2);
+   assert.equal((await getPlayer(pool,helperId)).state.counter,1);
+   assert.equal((await getPlayer(pool,ownerId)).state.counter,7);
+  });
   await t.test("a failed action rolls back player state, ledger writes and idempotency claim",async()=>{
    const id=await create(3),requestId=randomUUID();
    await assert.rejects(runPlayerAction(pool,{playerId:id,requestId,route:"test.rollback",payload:{},execute:async(client,state)=>{
