@@ -1,0 +1,61 @@
+import { runPlayerAction } from "../player-actions.js";
+
+const clone = value => structuredClone(value ?? {});
+const fail = (message, status = 400) => Object.assign(new Error(message), { status });
+
+/**
+ * Application boundary for player operations.
+ *
+ * beforeAction/afterAction are ordered, transaction-scoped lifecycle hooks.
+ * They are intentionally never called by readState().
+ */
+export function createPlayerApplicationService({
+  pool,
+  actions,
+  beforeAction = [],
+  afterAction = [],
+  renderState = state => state,
+  actionRunner = runPlayerAction,
+}) {
+  if (!pool || typeof pool.query !== "function") throw new TypeError("Se requiere un pool PostgreSQL");
+  if (!actions || typeof actions !== "object" || Array.isArray(actions)) throw new TypeError("Se requiere un registro de acciones");
+  if (!Array.isArray(beforeAction) || !Array.isArray(afterAction)) throw new TypeError("Los hooks deben ser arreglos");
+
+  const registry = new Map(Object.entries(actions));
+  for (const [route, handler] of registry) {
+    if (!route || typeof handler !== "function") throw new TypeError(`Acción inválida: ${route}`);
+  }
+  for (const hook of [...beforeAction, ...afterAction]) {
+    if (typeof hook !== "function") throw new TypeError("Cada hook debe ser una función");
+  }
+
+  async function mutate({ playerId, requestId, route, payload = {}, now = Date.now() }) {
+    const handler = registry.get(route);
+    if (!handler) throw fail("Acción no implementada", 404);
+
+    return actionRunner(pool, {
+      playerId, requestId, route, payload, now,
+      execute: async (client, state, player) => {
+        const context = { client, player, playerId: String(playerId), now, route };
+        for (const hook of beforeAction) await hook(context, state, payload);
+        const result = await handler(context, state, payload);
+        for (const hook of afterAction) await hook(context, state, payload, result);
+        return { state, result: result ?? null };
+      },
+    });
+  }
+
+  async function readState(playerId, { now = Date.now() } = {}) {
+    const result = await pool.query(
+      "SELECT id,telegram_user_id,name,banned,state,version,created_at,updated_at FROM players WHERE id=$1",
+      [String(playerId)],
+    );
+    if (!result.rowCount) throw fail("Jugador no encontrado", 404);
+    const player = result.rows[0];
+    if (player.banned) throw fail("Cuenta suspendida", 403);
+    // renderState is a projection only: it receives a detached copy and no DB client.
+    return renderState(clone(player.state), { player: { ...player }, playerId: String(playerId), now });
+  }
+
+  return Object.freeze({ mutate, readState, routes: Object.freeze([...registry.keys()]) });
+}
