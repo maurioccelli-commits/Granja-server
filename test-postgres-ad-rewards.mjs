@@ -12,7 +12,7 @@ const admin = new pg.Pool({ connectionString, max: 8 });
 const schema = `granja_ads_${randomUUID().replaceAll("-", "")}`;
 const pool = new pg.Pool({ connectionString, max: 8, options: `-c search_path=${schema}` });
 const adapters = {
-  async hydratePlayer(row) { return { ...row, coins: Number(row.coins), extra: row.extra || {} }; },
+  async hydratePlayer(row) { return { ...row, coins: Number(row.coins), extra: typeof row.extra === "string" ? JSON.parse(row.extra || "{}") : (row.extra || {}) }; },
   async normalizeLevel(player) { player.levelReady = true; },
   async preparePlayer(player) { player.offlineTicks = (player.offlineTicks || 0) + 1; },
   async applyReward(player, ticket) {
@@ -37,7 +37,7 @@ const claim = (now = 2000, overrides = {}) =>
 try {
   await admin.query(`CREATE SCHEMA "${schema}"`);
   await admin.query(`CREATE TABLE "${schema}".players(
-    id BIGINT PRIMARY KEY,name TEXT,banned BOOLEAN NOT NULL,coins BIGINT NOT NULL,extra JSONB NOT NULL DEFAULT '{}'::jsonb
+    id BIGINT PRIMARY KEY,name TEXT,banned BOOLEAN NOT NULL,coins BIGINT NOT NULL,extra TEXT NOT NULL DEFAULT '{}'
   )`);
   await admin.query(`CREATE TABLE "${schema}".ad_session_tickets(
     player_id BIGINT PRIMARY KEY,ticket_id TEXT NOT NULL UNIQUE,provider TEXT NOT NULL,
@@ -61,7 +61,7 @@ try {
   assert.equal(results.filter((x) => !x.duplicate).length, 1);
   let row = await pool.query("SELECT coins,extra FROM players WHERE id=7");
   assert.equal(Number(row.rows[0].coins), 1, "un único crédito de recompensa");
-  assert.equal(row.rows[0].extra.offlineTicks, 1, "procesamiento offline una sola vez");
+  assert.equal(JSON.parse(row.rows[0].extra).offlineTicks, 1, "procesamiento offline una sola vez");
   assert.equal(Number((await pool.query("SELECT COUNT(*) n FROM ad_log")).rows[0].n), 1);
   assert.equal(Number((await pool.query("SELECT COUNT(*) n FROM farm_activity")).rows[0].n), 1);
 
