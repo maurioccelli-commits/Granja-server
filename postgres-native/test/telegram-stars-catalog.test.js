@@ -18,6 +18,13 @@ test("Stars catalog matches the legacy pricing formulas", () => {
   assert.equal(price("agq:1"), 1);
   assert.equal(price("agq:2"), 2);
   assert.equal(price("agq:3"), 3);
+  // Legacy RULES.water is shared by plots and animal corrals: no separate tariff.
+  assert.equal(price("rie:12:0"), price("ria:12:4"));
+  assert.equal(price("rie:24:0"), price("ria:24:4"));
+  assert.equal(catalog.waterHarvest[12], 15);
+  assert.equal(catalog.waterHarvest[24], 25);
+  assert.equal(catalog.waterStars[12], 1);
+  assert.equal(catalog.waterStars[24], 2);
   assert.equal(price("rie:12:2"), 1);
   assert.equal(price("rie:24:todas", { eligiblePlots: 3 }), 6);
   assert.equal(price("rie:24:todas", { eligiblePlots: 0 }), null);
