@@ -27,8 +27,8 @@ export async function claimCodePublicationJobs(pool,{ownerId=randomUUID(),now=Da
 async function releaseJob(pool,job,{ownerId,now,availableAt,error,status="pending"}){
  return withTransaction(pool,async client=>{
   const updated=await client.query(
-   "UPDATE outbox SET status=$4,available_at=$5,locked_by=NULL,locked_until=NULL,last_error=$6 WHERE id=$1 AND locked_by=$2 AND status='processing' RETURNING id",
-   [job.id,ownerId,now,status,availableAt,error||null],
+   "UPDATE outbox SET status=$4,available_at=$3,locked_by=NULL,locked_until=NULL,last_error=$5 WHERE id=$1 AND locked_by=$2 AND status='processing' RETURNING id",
+   [job.id,ownerId,availableAt,status,error||null],
   );
   return updated.rowCount===1;
  });
