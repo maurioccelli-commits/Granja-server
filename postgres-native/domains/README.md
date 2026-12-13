@@ -19,6 +19,7 @@ Each module owns one cohesive game domain. Domain rules are deterministic where 
 | `coops.js` | Cooperative membership and player help | naming, membership, ownership transfer, weekly rewards, visit views and watering/curing help |
 | `referrals.js` | Referral qualification and rewards | secure ID parsing, onboarding gift, qualification, harvest payouts and milestones |
 | `rewards.js` | Daily and periodic reward claims | daily quests, daily bonus, monthly calendar and weekly/fortnightly/monthly tiers |
+| `rankings.js` | Weekly and monthly leaderboards | exact ID tie-breaks, podium selection, four-week/three-month claim windows and payouts |
 
 ## Architecture rules
 
