@@ -22,7 +22,7 @@ No Railway database, production service, wallet or player record is modified by 
 | coop_members | coop_members(player_id, coop_id, joined_at) | User confirmed test-only; rebuild empty, do not import |
 | coop_help_log | coop_help_log(id, helper_id, owner_id, action, plot_index, created_at) | User confirmed test-only; rebuild empty, do not import |
 | farm_activity | farm_activity(id, player_id, event_type, description, created_at) | Direct rename created→created_at |
-| codes | game_codes | JSON rewards parse; starts→starts_at, ends→ends_at; validate status/used/max_uses |
+| codes | game_codes | JSON rewards parse; starts→starts_at, ends→ends_at; legacy status `off` maps to `paused` (verified admin action); validate used/max_uses |
 | redemptions | code_redemptions(code, player_id, redeemed_at) | Direct rename ts→redeemed_at; parent game_codes must exist |
 | events | game_events | descr→description, params parse JSON, dur→duration_ms, ends→ends_at, rem→remaining_ms, starts→starts_at |
 | community_channels | community_channels | created→created_at, updated→updated_at; INTEGER booleans→BOOLEAN |
