@@ -23,7 +23,7 @@ export function createPlayerApplicationService({
   if (!pool || typeof pool.query !== "function") throw new TypeError("Se requiere un pool PostgreSQL");
   if (!actions || typeof actions !== "object" || Array.isArray(actions)) throw new TypeError("Se requiere un registro de acciones");
   if (!Array.isArray(beforeAction) || !Array.isArray(afterAction)) throw new TypeError("Los hooks deben ser arreglos");
-  if(typeof resolveLockIds!=="function")throw new TypeError("resolveLockIds debe ser una función");
+  if(typeof resolveLockIds!=="function")throw new TypeError("resolveLockIds debe ser una función");\n  if(typeof skipAfterAction!=="function")throw new TypeError("skipAfterAction debe ser una función");
   if(renderState!==null&&typeof renderState!=="function")throw new TypeError("renderState debe ser una función de proyección");
 
   const registry = new Map(Object.entries(actions));
@@ -46,7 +46,7 @@ export function createPlayerApplicationService({
         const context = { client, player, playerId: String(playerId), requestId, now, route, displayName, trustedStartParam };
         for (const hook of beforeAction) await hook(context, state, payload);
         const result = await handler(context, state, payload);
-        for (const hook of afterAction) await hook(context, state, payload, result);
+        if(!skipAfterAction(route,result))for (const hook of afterAction) await hook(context, state, payload, result);
         return { state, result: result ?? null };
       },
     });
