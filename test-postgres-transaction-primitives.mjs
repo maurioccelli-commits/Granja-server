@@ -72,4 +72,19 @@ function fakePool({ failAt = null } = {}) {
   assert.equal(pool.released, 1);
 }
 
+{
+  const pool = fakePool({ failAt: "BEGIN ISOLATION LEVEL READ COMMITTED" });
+  await assert.rejects(withPgTransaction(pool, async () => 1), /injected failure/);
+  assert.deepEqual(pool.calls.map((x) => x.sql), ["BEGIN ISOLATION LEVEL READ COMMITTED"]);
+  assert.equal(pool.released, 1);
+}
+
+{
+  const pool = fakePool();
+  await assert.rejects(lockPlayers(pool.client, [1, 0]), /ID de jugador inválido/);
+  assert.equal(pool.calls.length, 0);
+  await assert.rejects(lockMarketListing(pool.client, ""), /Identificador de oferta inválido/);
+  assert.equal(pool.calls.length, 0);
+}
+
 console.log("PostgreSQL transaction primitives: OK");
