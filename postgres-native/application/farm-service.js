@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { createPlayerApplicationService } from "./player-service.js";\nimport { createLegacyPublicStateRenderer } from "./public-state-renderer.js";
+import { createPlayerApplicationService } from "./player-service.js";
+import { createLegacyPublicStateRenderer } from "./public-state-renderer.js";
 import { createFarmActionHandlers } from "./farm-actions.js";
 import { createStakingActionHandlers } from "./staking-actions.js";
 import { createAnimalActionHandlers,buildAnimalCareView,buildAnimalCareDashboard } from "./animal-actions.js";
