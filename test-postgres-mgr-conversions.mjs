@@ -103,7 +103,7 @@ try {
   assert.equal((await pool.query("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'")).rows[0].value, "2000000000");
 
   // Daily cap is enforced in the same transaction as the inventory and ledger.
-  await pool.query("UPDATE players SET seeds='[3,0]',extra='{\"seedProv\":[{\"eligible\":1,\"excluded\":2},{\"eligible\":0,\"excluded\":0}]}' WHERE id=1");
+  await pool.query("UPDATE players SET seeds='[3,0]',extra='{\"seedProv\":[{\"eligible\":3,\"excluded\":0},{\"eligible\":0,\"excluded\":0}]}' WHERE id=1");
   await assert.rejects(convert(1, 0, 2, 3000, { dailyLimitNano: 3_000_000_000n }), /límite diario/);
   assert.equal((await pool.query("SELECT seeds FROM players WHERE id=1")).rows[0].seeds, "[3,0]");
 
@@ -116,7 +116,7 @@ try {
   assert.equal(exchanged.amountNano, "1000000000");
   assert.equal(exchanged.balanceNano, "1000000000");
   assert.equal(exchanged.allocatedNano, "1000000000");
-  assert.deepEqual(exchanged.view.provenance[0], { eligible: 1, excluded: 3 });
+  assert.deepEqual(exchanged.view.provenance[0], { eligible: 3, excluded: 1 });
   assert.equal(Number((await pool.query("SELECT COUNT(*) n FROM mgr_ledger WHERE kind='exchange_seeds'")).rows[0].n), 1);
 
   // Same-player concurrent conversions serialize; a single eligible seed is spent once.
