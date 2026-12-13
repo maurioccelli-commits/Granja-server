@@ -23,7 +23,7 @@ export function ownerAfterMemberLeaves({isOwner,members=[]}={}){
 }
 export function cooperativeScore(scores=[]){return Math.floor(scores.reduce((sum,value)=>sum+Number(value||0),0));}
 export function cooperativeList(rows=[],rules=COOP_RULES){
- return rows.slice().sort((a,b)=>b.score-a.score||b.members-a.members||Number(a.id)-Number(b.id)).slice(0,15)
+ return rows.slice().sort((a,b)=>b.score-a.score||b.members-a.members||(BigInt(a.id)<BigInt(b.id)?-1:BigInt(a.id)>BigInt(b.id)?1:0)).slice(0,15)
   .map(row=>({id:row.id,name:row.name,members:row.members,score:Math.floor(row.score),full:row.members>=rules.maxMembers}));
 }
 export function cooperativeView({coop,playerId,memberCount,weeklyScore=0,week,now,memberRows=[],rules=COOP_RULES}){
