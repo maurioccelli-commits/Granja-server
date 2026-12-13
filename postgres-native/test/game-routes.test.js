@@ -37,6 +37,7 @@ test("generic adapter exposes only implemented game action routes",()=>{
  assert.ok(GAME_ACTION_HTTP_ROUTES.includes("/api/animal/regar"));
  assert.ok(!GAME_ACTION_HTTP_ROUTES.includes("/api/estado"));
  assert.ok(!GAME_ACTION_HTTP_ROUTES.includes("/api/coop/crear"));
+ assert.ok(!GAME_ACTION_HTTP_ROUTES.includes("/api/comprar-semillas"));
 });
 test("authenticated game action maps the legacy path, signed Telegram identity and request id",async()=>{
  const {handler,calls}=setup(),req=request("/api/referido/vincular",{from:"999"},{ "x-request-id":"00000000-0000-4000-8000-000000000001"});
