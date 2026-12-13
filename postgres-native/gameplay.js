@@ -18,3 +18,5 @@ export { TUTORIAL_REWARD,STREAK_MILESTONES,ACHIEVEMENTS,achievementProgress,achi
 export { COOP_RULES,normalizeCoopName,canJoinCoop,ownerAfterMemberLeaves,cooperativeScore,cooperativeList,cooperativeView,claimCoopReward,applyCoopHelp,cooperativeVisitView } from "./domains/coops.js";
 
 export { REFERRAL_RULES,normalizeReferralId,shouldQualifyReferral,buildReferralView,linkReferral,claimReferralHarvest,claimReferralMilestone } from "./domains/referrals.js";
+
+export { claimDailyMission,claimDailyMissionBonus,claimMonthlyCalendarReward,claimPeriodicMissionReward } from "./domains/rewards.js";
