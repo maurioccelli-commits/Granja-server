@@ -10,6 +10,9 @@ on:
       - "test-postgres-cooperatives.mjs"
       - "lib/postgres-coop-rewards.js"
       - "test-postgres-coop-rewards.mjs"
+      - "lib/postgres-coop-help.js"
+      - "migrations/postgresql/003-coop-help-idempotency.sql"
+      - "test-postgres-coop-help.mjs"
       - ".github/workflows/postgres-runtime-primitives.yml"
   push:
     branches:
@@ -17,6 +20,7 @@ on:
       - "work/postgresql-cooperatives-v1"
       - "work/postgresql-outbox-leases-v1"
       - "work/postgresql-coop-rewards-v1"
+      - "work/postgresql-coop-help-v1"
     paths:
       - "lib/postgres-transaction.js"
       - "test-postgres-transaction-primitives.mjs"
@@ -61,3 +65,5 @@ jobs:
         run: node --no-warnings test-postgres-cooperatives.mjs
       - name: Run cooperative weekly reward atomicity tests
         run: node --no-warnings test-postgres-coop-rewards.mjs
+      - name: Run cooperative help atomicity, idempotency and rollback tests
+        run: node --no-warnings test-postgres-coop-help.mjs
