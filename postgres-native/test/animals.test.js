@@ -55,3 +55,13 @@ test("legacy animal groups without a water timestamp keep the legacy start-water
  assert.equal(group.an[0].wa,1+24*hour);
  assert.equal(group.wa,1+24*hour);
 });
+
+test("new animals receive distinct stable IDs without shortening existing animals' food",()=>{
+ const group={n:1,fu:10*hour,wa:20*hour,pt:1,st:0,an:[{id:4,g:1,fu:10*hour,wa:20*hour}]};
+ addAnimal(group,2);
+ assert.equal(group.an[0].fu,10*hour);
+ assert.equal(group.an[1].fu,10*hour);
+ assert.equal(group.an[1].id,5);
+ addAnimal(group,3);
+ assert.deepEqual(group.an.map(record=>record.id),[4,5,6]);
+});
