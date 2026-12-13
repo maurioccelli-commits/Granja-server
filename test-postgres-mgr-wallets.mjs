@@ -13,7 +13,7 @@ const admin = new pg.Pool({ connectionString, max: 6 });
 const schema = `granja_mgr_wallets_${randomUUID().replaceAll("-", "")}`;
 const pool = new pg.Pool({ connectionString, max: 6, options: `-c search_path=${schema}` });
 const address = "0QAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
-const verified = { ok: true, status: "verified", address, network: "testnet" };
+const verified = { ok: true, status: "verified", playerId: 1, address, network: "testnet" };
 
 try {
   await admin.query(`CREATE SCHEMA "${schema}"`);
@@ -30,6 +30,9 @@ try {
   await assert.rejects(registerPgMgrWallet(pool, {
     playerId: 1, address, network: "mainnet", proofResult: verified, now: 1000,
   }), /misma dirección y red/);
+  await assert.rejects(registerPgMgrWallet(pool, {
+    playerId: 2, address, network: "testnet", proofResult: verified, now: 1000,
+  }), /prueba TON válida/);
 
   const pending = await registerPgMgrWallet(pool, {
     playerId: 1, address, network: "testnet", proofResult: verified, now: 1000,
@@ -45,7 +48,7 @@ try {
   const newAddress = "0QBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB";
   const updated = await registerPgMgrWallet(pool, {
     playerId: 1, address: newAddress, network: "mainnet",
-    proofResult: { ok: true, status: "verified", address: newAddress, network: "mainnet" },
+    proofResult: { ok: true, status: "verified", playerId: 1, address: newAddress, network: "mainnet" },
     now: 3000,
   });
   assert.equal(updated.status, "pending");
