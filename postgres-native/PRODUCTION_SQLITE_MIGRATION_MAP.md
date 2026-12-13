@@ -68,6 +68,36 @@ No Railway database, production service, wallet or player record is modified by 
 9. Import into an isolated staging database/schema only. The active Railway Postgres service is not an authorized target.
 10. No route mounting, deployment, production cutover or blockchain action is part of this rehearsal.
 
+
+## User-confirmed scope reduction (2026-12-13)
+
+The user confirmed that several subsystems contain only test activity and should be
+rebuilt clean rather than migrated as operational state:
+
+- **MGR:** no player has an MGR balance; the feature is blocked. Rebuild from zero.
+  Do not import legacy player balances, ledger, wallet, withdrawal, proof-challenge
+  or trial-authorization state into live tables.
+- **Telegram Stars:** there was one payment. Keep its source record in the immutable
+  archive for audit, but rebuild the payment flow and operational tables clean.
+- **Marketplace:** only one test was performed. Recreate empty operational tables;
+  do not migrate test listings, escrow/ledger, reviews, risk, restrictions or rate limits.
+- **Cooperatives:** one test coop with two players. Recreate empty operational tables;
+  do not migrate the test coop, memberships or help history.
+
+This applies to the **new operational database**, not to the source backup. The complete
+SQLite backup and its archive manifest remain preserved for audit and rollback. No source
+rows are deleted. Excluded test data stays in the archive and is not imported as live state.
+
+## Revised migration priorities
+
+1. Preserve the full SQLite snapshot and archive manifest.
+2. Migrate actual player/game state and active history with exact legacy parity.
+3. Rebuild MGR, Stars, marketplace and cooperatives from clean operational state.
+4. Audit Monetag separately; its tickets, rewards and events still need lifecycle/schema
+   mapping before deciding what operational state, if any, must be retained.
+5. Run the entire rehearsal against isolated staging only. Do not use the active Railway
+   PostgreSQL service without explicit authorization.
+
 ## Current decision
 
-The lossless archive path is available. The functional importer is NOT ready: several domains have schema mismatches or no destination tables, especially MGR, Monetag and payments. Treating archive success as migration success would be incorrect.
+The lossless archive path is available. The operational migration is narrower under the user's explicit policy: retain real player/game state and active history; rebuild MGR, Stars, marketplace and cooperatives clean. Monetag still requires its own audit. The functional importer is NOT ready until mappings, tests and isolated staging rehearsal pass.
