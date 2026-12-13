@@ -22,7 +22,8 @@ test("staking claims preserve excluded earned rewards and enforce per-crop coold
  const result=await actions.cobrar(ctx,p,{crop:0});
  assert.deepEqual(result,{ok:true,crops:[{crop:"Zanahoria",qty:1}]});
  assert.equal(p.seeds[0],1);assert.deepEqual(p.seedLots[0],{eligible:0.4,excluded:0.6});assert.equal(p.collects[0],ctx.now);
- p.earned[0]=0.5;p.earnedLots[0]={eligible:0.5,excluded:0};\n await assert.rejects(()=>actions.cobrar({...ctx,now:ctx.now+HOUR},p,{crop:0}),/Podés cobrar/);
+ p.earned[0]=0.5;p.earnedLots[0]={eligible:0.5,excluded:0};
+ await assert.rejects(()=>actions.cobrar({...ctx,now:ctx.now+HOUR},p,{crop:0}),/Podés cobrar/);
 });
 test("claim all only collects matured crops and fails when every reward is cooling down",async()=>{
  const p=player();p.earned[0]=1;p.earnedLots[0]={eligible:1,excluded:0};p.collects[0]=ctx.now;
