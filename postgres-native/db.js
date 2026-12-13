@@ -23,6 +23,7 @@ export function createPool(env = process.env) {
 }
 
 export async function withTransaction(pool, fn, { isolation = "READ COMMITTED" } = {}) {
+  if (!["READ COMMITTED", "REPEATABLE READ", "SERIALIZABLE"].includes(isolation)) throw new TypeError("Nivel de aislamiento no permitido");
   const client = await pool.connect();
   let begun = false;
   try {
