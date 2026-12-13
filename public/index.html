@@ -846,7 +846,21 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
     <button class="btn gold" id="aniAll">📦 Recoger todo al stock</button>
   </div>
   <div class="qcard" id="stockBox"></div>
-  <p class="note">Los animales comen 🌾 y beben. Lo que producen va a tu 📦 stock: lo vendés directo por 🌾 o lo entregás en un <b>pedido</b> y ganás un 10% más. Cada animal se cuida por separado: si pasa 12 h sin comida o agua se enferma, y enfermo más de 72 h se muere. Curalo, dale de comer y de beber a tiempo.</p>
+  <p class="note">Cada animal tiene su propia comida y su propia agua. Tocá un animal del corral para cuidarlo individualmente. También podés alimentar a todos los hambrientos o regar a todos los sedientos.</p>
+  <div class="qcard" id="animalCareActions" style="margin:10px 0">
+    <div class="top"><b>🐾 Cuidado general</b><small id="animalCareCounts">Calculando animales…</small></div>
+    <div class="two" style="margin-top:8px">
+      <div class="box" style="margin:0;padding:9px">
+        <b>🍽️ Alimentar hambrientos</b>
+        <div class="opt" style="margin-top:8px"><button class="btn" id="feedAll12">12 h</button><button class="btn" id="feedAll24">24 h</button></div>
+      </div>
+      <div class="box" style="margin:0;padding:9px">
+        <b>💧 Regar sedientos</b>
+        <div class="opt" style="margin-top:8px"><button class="btn" id="waterAll12">12 h · 🌾</button><button class="btn" id="waterAll24">24 h · 🌾</button></div>
+        <div class="opt" style="margin-top:6px"><button class="btn ghost" id="waterAll12Stock">12 h · 💧</button><button class="btn ghost" id="waterAll24Stock">24 h · 💧</button></div>
+      </div>
+    </div>
+  </div>
   <div id="aniList"></div>
   <h2 style="margin-top:16px">📋 Pedidos de la semana</h2>
   <p class="note" id="ordInfo" style="margin-top:2px"></p>
@@ -1547,13 +1561,35 @@ const fmtP = (x) => num(x, x < 10 ? 2 : 0);
 const LVC = ["#9aa0a6", "#4cd964", "#3fa7ff", "#a855f7", "#ffc531"];
 const mAni = (r, d) => (d.lv ? 1 + S.lvPct * (r.lv || 0) : 1);
 const sumM = (a, d) => (d.lv && (a.an || []).length === a.n ? a.an.reduce((t, r) => t + mAni(r, d), 0) : a.n);
-function aniLive(i, nowMs) { // estado calculado en vivo (el servidor lo confirma en cada acción); cada animal tiene su estado
-  const d = S.animalDefs[i], a = S.animals[i];
-  const fedMs = Math.max(0, a.fu - nowMs), waMs = Math.max(0, a.wa - nowMs), fed = a.n > 0 && fedMs > 0, wet = a.n > 0 && waMs > 0, sick = (a.sick || 0) > 0;
-  const pm = Math.max(0, Math.min(nowMs, a.fu, a.wa) - a.pt);
-  let prod = 0; (a.an || []).forEach((r) => { if (r.en) return; prod += d.rate * mAni(r, d) * (pm + (r.dx ? Math.max(0, Math.min(a.pt + pm, r.dx) - a.pt) : 0)) / HOUR; });
-  const st = Math.min(sumM(a, d) * d.rate * S.maxFeedH, a.st + prod);
-  return { d, a, fed, fedMs, wet, waMs, sick, units: Math.floor(st + 1e-9), st, cash: Math.round(Math.floor(st + 1e-9) * d.value * MD().ani) };
+function animalLive(i, k, nowMs) {
+  const d = S.animalDefs[i], a = S.animals[i], r = (a.an || [])[k];
+  if (!r) return null;
+  const fedMs = Math.max(0, (Number(r.fu) || 0) - nowMs), waMs = Math.max(0, (Number(r.wa) || 0) - nowMs);
+  const groupStart = Number(a.pt) || nowMs, start = Math.max(groupStart, Number(r.g) || groupStart);
+  const finish = Math.min(nowMs, Number(r.fu) || 0, Number(r.wa) || 0);
+  const productive = r.en ? 0 : Math.max(0, finish - start);
+  const doubled = !r.en && r.dx ? Math.max(0, Math.min(start + productive, Number(r.dx) || 0) - start) : 0;
+  const production = d.rate * mAni(r, d) * (productive + doubled) / HOUR;
+  return { record:r, fedMs, waMs, fed:fedMs>0, wet:waMs>0, sick:!!r.en, production };
+}
+function animalWaterShare(i, k, hours) {
+  const records = [...(S.animals[i].an || [])], record = records[k];
+  if (!record || !records.length) return 0;
+  const total = wp(hours), sorted = [...records].sort((a,b)=>(Number(a.id)||0)-(Number(b.id)||0));
+  const rank = sorted.findIndex(item => record.id !== undefined ? item.id === record.id : item === record);
+  const base = Math.floor(total / sorted.length), remainder = total % sorted.length;
+  return base + (rank >= 0 && rank < remainder ? 1 : 0);
+}
+function aniLive(i, nowMs) {
+  const d = S.animalDefs[i], a = S.animals[i], animals = (a.an || []).map((_,k)=>animalLive(i,k,nowMs)).filter(Boolean);
+  const hungry = animals.filter(x=>!x.fed&&!x.sick).length, thirsty = animals.filter(x=>!x.wet&&!x.sick).length;
+  const sickCount = animals.filter(x=>x.sick).length;
+  const fedMs = animals.length ? Math.min(...animals.map(x=>x.fedMs)) : 0;
+  const waMs = animals.length ? Math.min(...animals.map(x=>x.waMs)) : 0;
+  const fed = animals.length>0 && hungry===0, wet = animals.length>0 && thirsty===0, sick = sickCount>0;
+  const prod = animals.reduce((sum,x)=>sum+x.production,0);
+  const st = Math.min(sumM(a,d)*d.rate*S.maxFeedH,a.st+prod);
+  return {d,a,animals,fed,fedMs,wet,waMs,sick,sickCount,hungry,thirsty,units:Math.floor(st+1e-9),st,cash:Math.round(Math.floor(st+1e-9)*d.value*MD().ani)};
 }
 function renderAni() {
   if (!S) return;
