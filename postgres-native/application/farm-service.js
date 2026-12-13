@@ -1,6 +1,7 @@
 import { createPlayerApplicationService } from "./player-service.js";
 import { createFarmActionHandlers } from "./farm-actions.js";
 import { createStakingActionHandlers } from "./staking-actions.js";
+import { createAnimalActionHandlers } from "./animal-actions.js";
 import { stepFarmPlots } from "../domains/farm.js";
 import { accrueStaking } from "../domains/staking.js";
 import { accrueAllAnimals } from "../domains/animals.js";
