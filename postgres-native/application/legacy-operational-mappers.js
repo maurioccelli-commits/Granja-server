@@ -38,8 +38,7 @@ const text=(value,label,{nullable=false,defaultValue=""}={})=>{
 };
 const tableRows=(snapshot,name)=>snapshot.find(item=>item.table===name)?.rows||[];
 const statusCode=value=>{
- if(value==="active")return "active";
- if(value==="off")return "paused";
+ if(value==="active"||value==="off")return value;
  throw new Error(`Estado legacy de código no reconocido: ${value}`);
 };
 const eventStatuses=new Set(["draft","active","paused","cancelled","ended","scheduled"]);
@@ -51,6 +50,7 @@ const eventStatus=value=>{
 /**
  * Pure row mapping for retained operational tables. Test-only systems (MGR,
  * Stars, marketplace and coops) are intentionally absent from this import set.
+ * Monetag is mapped into the shared ad_tickets/ad_rewards/ad_events schema.
  */
 export function mapLegacyOperationalTables(snapshot){
  if(!Array.isArray(snapshot))throw new TypeError("Se requiere el snapshot SQLite");
@@ -124,24 +124,28 @@ export function mapLegacyOperationalTables(snapshot){
    player_id:idText(r.player_id,"admin_log.player_id",{nullable:true}),
    detail:{legacy_detail:text(r.detail,"admin_log.detail",{nullable:true})},
   })),
-  ad_events:tableRows(snapshot,"ad_log").map(r=>({
+  ad_log:tableRows(snapshot,"ad_log").map((r,index)=>({
    player_id:idText(r.player_id,"ad_log.player_id"),
-   provider:r.prov==="monetag"?"monetag":"adsgram",event_key:null,created_at:safeInteger(r.ts,"ad_log.ts"),
+   provider:r.prov==="monetag"?"monetag":"adsgram",
+   event_key:`legacy-import:${index+1}`,occurred_at:safeInteger(r.ts,"ad_log.ts"),
   })),
-  monetag_tickets:tableRows(snapshot,"monetag_tickets").map(r=>({
+  ad_tickets:tableRows(snapshot,"monetag_tickets").map(r=>({
    ymid:text(r.ymid,"monetag_tickets.ymid"),player_id:idText(r.player_id,"monetag_tickets.player_id"),
-   tipo:text(r.tipo,"monetag_tickets.tipo"),plot:r.plot===null?null:safeInteger(r.plot,"monetag_tickets.plot"),
+   provider:"monetag",reward_type:text(r.tipo,"monetag_tickets.tipo"),
+   plot_index:r.plot===null?null:safeInteger(r.plot,"monetag_tickets.plot"),
    created_at:safeInteger(r.created_at,"monetag_tickets.created_at"),
    expires_at:safeInteger(r.expires_at,"monetag_tickets.expires_at"),
    status:text(r.status,"monetag_tickets.status"),
    rewarded_at:r.rewarded_at===null?null:safeInteger(r.rewarded_at,"monetag_tickets.rewarded_at"),
   })),
-  monetag_rewards:tableRows(snapshot,"monetag_rewards").map(r=>({
+  ad_rewards:tableRows(snapshot,"monetag_rewards").map(r=>({
    ymid:text(r.ymid,"monetag_rewards.ymid"),player_id:idText(r.player_id,"monetag_rewards.player_id"),
-   rewarded_at:safeInteger(r.rewarded_at,"monetag_rewards.rewarded_at"),
+   provider:"monetag",rewarded_at:safeInteger(r.rewarded_at,"monetag_rewards.rewarded_at"),
   })),
-  monetag_events:tableRows(snapshot,"monetag_events").map(r=>({
-   id:idText(r.id,"monetag_events.id"),ymid:text(r.ymid,"monetag_events.ymid"),
+  ad_events:tableRows(snapshot,"monetag_events").map(r=>({
+   provider:"monetag",
+   event_key:`legacy-monetag:${JSON.stringify([r.ymid,r.event_type,r.reward_event_type])}`,
+   created_at:safeInteger(r.received_at,"monetag_events.received_at"),
    player_id:idText(r.player_id,"monetag_events.player_id",{nullable:true}),
    event_type:text(r.event_type,"monetag_events.event_type"),
    reward_event_type:text(r.reward_event_type,"monetag_events.reward_event_type"),
@@ -150,7 +154,6 @@ export function mapLegacyOperationalTables(snapshot){
    request_var:text(r.request_var,"monetag_events.request_var",{nullable:true}),
    telegram_id:text(r.telegram_id,"monetag_events.telegram_id",{nullable:true}),
    estimated_price:number(r.estimated_price,"monetag_events.estimated_price",{nullable:true,nonNegative:true}),
-   received_at:safeInteger(r.received_at,"monetag_events.received_at"),
   })),
  };
  return mapped;
