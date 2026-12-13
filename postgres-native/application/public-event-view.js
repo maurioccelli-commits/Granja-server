@@ -1,0 +1,20 @@
+import {eventView} from "../domains/weather.js";
+
+/** Read-only public event projection. It never synchronizes event status or claims gifts. */
+export async function buildPublicEventView(client,player,now){
+ if(!client||typeof client.query!=="function")throw new TypeError("Se requiere cliente PostgreSQL");
+ const result=await client.query(
+  "SELECT id,type,title,description AS descr,params,status,duration_ms AS dur,ends_at AS ends_at,remaining_ms AS rem,starts_at AS starts,created_at AS created FROM game_events WHERE status IN ('active','paused') ORDER BY id DESC LIMIT 5"
+ );
+ const claimed=new Set((player.extra?.eg||[]).map(String));
+ return result.rows.map(row=>{
+  const view=eventView({
+   id:String(row.id),type:row.type,title:row.title,descr:row.descr,params:row.params,
+   status:row.status,dur:Number(row.dur),ends:Number(row.ends_at),
+   rem:Number(row.rem),starts:Number(row.starts),created:Number(row.created)
+  },now);
+  return {...view,gift:row.type==="regalo"&&row.status==="active"
+   ?{crop:Number(row.params?.crop)||0,qty:Number(row.params?.qty)||0,harv:Number(row.params?.harv)||0,claimed:claimed.has(String(row.id))}
+   :null};
+ });
+}
