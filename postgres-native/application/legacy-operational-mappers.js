@@ -56,11 +56,11 @@ export function mapLegacyOperationalTables(snapshot){
   })),
   weekly_scores:tableRows(snapshot,"weekly").map(r=>({
    week_key:safeInteger(r.week,"weekly.week"),player_id:idText(r.player_id,"weekly.player_id"),
-   score:number(r.score,"weekly.score"),
+   score:number(r.score,"weekly.score",{nonNegative:true}),
   })),
   monthly_scores:tableRows(snapshot,"monthly").map(r=>({
    month_key:safeInteger(r.month,"monthly.month"),player_id:idText(r.player_id,"monthly.player_id"),
-   score:number(r.score,"monthly.score"),
+   score:number(r.score,"monthly.score",{nonNegative:true}),
   })),
   game_codes:tableRows(snapshot,"codes").map(r=>({
    code:text(r.code,"codes.code"),rewards:parseObject(r.rewards,"codes.rewards"),
@@ -76,7 +76,7 @@ export function mapLegacyOperationalTables(snapshot){
   game_events:tableRows(snapshot,"events").map(r=>({
    id:idText(r.id,"events.id"),type:text(r.type,"events.type"),title:text(r.title,"events.title"),
    description:text(r.descr,"events.descr"),params:parseObject(r.params,"events.params"),
-   status:eventStatus(r.status),duration_ms:safeInteger(r.dur,"events.dur"),
+   status:eventStatus(r.status),duration_ms:positiveInteger(r.dur,"events.dur"),
    ends_at:safeInteger(r.ends,"events.ends"),remaining_ms:safeInteger(r.rem,"events.rem"),
    starts_at:safeInteger(r.starts,"events.starts"),created_at:safeInteger(r.created,"events.created"),
    updated_at:safeInteger(r.updated,"events.updated"),
