@@ -8,6 +8,13 @@ const ACTIONS=new Map([
  ["/api/animal/regar-individual","regarAnimalIndividual"],
  ["/api/animal/alimentar-todos","alimentarTodos"],
  ["/api/animal/regar-todos","regarTodos"],
+ ["/api/animal/comprar","comprarAnimal"],
+ ["/api/animal/nivel","nivelAnimal"],
+ ["/api/animal/nombre","nombreAnimal"],
+ ["/api/animal/recoger","recoger"],
+ ["/api/animal/vender","vender"],
+ ["/api/curar","curar"],
+ ["/api/remedio/comprar","comprarRemedio"],
 ]);
 const MAX_BODY=16*1024;
 const json=(res,status,data)=>{
@@ -66,9 +73,11 @@ export function createAnimalHttpHandler({pool,service,botToken,now=()=>Date.now(
    const requestHeader=req.headers?.["x-request-id"];
    const requestId=uuid(requestHeader)?requestHeader:randomUUID();
    const result=await service.mutate({playerId,requestId,route:ACTIONS.get(pathname),payload,now:now()});
-   const state=result?.state;
-   const care=state?service.animalCareDashboard(state,now()):undefined;
-   json(res,200,{ok:true,result:result?.result??null,replayed:!!result?.replayed,...(care?{care}:{})});
+   // Match the Mini App contract: successful actions return the refreshed public state,
+   // never the raw internal JSONB object. renderState is a read-only projection.
+   const refreshed=await service.readState(playerId,{now:now()});
+   if(result?.result!==undefined)refreshed.actionResult=result.result;
+   json(res,200,refreshed);
    return true;
   }catch(error){
    const status=Number.isInteger(error?.status)&&error.status>=400&&error.status<=599?error.status:500;
