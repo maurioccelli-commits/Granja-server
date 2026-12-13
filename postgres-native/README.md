@@ -22,7 +22,9 @@ Este directorio es un backend nuevo, paralelo al servidor SQLite de `main`. No s
 - La última ejecución de CI comprobada ejecutó **83 pruebas: 83 aprobadas, 0 fallidas**, con PostgreSQL 16.
 - La batería PostgreSQL ahora comprueba reintentos idempotentes, dos solicitudes concurrentes con el mismo UUID y rollback conjunto de estado, ledger y claim.
 - `gameplay.js` es un barrel temporal de compatibilidad; el código nuevo debe importar módulos específicos.
-- **Todavía no hay rutas de juego conectadas ni servicios de aplicación que unan todos estos módulos con transacciones PostgreSQL.** El servidor expone health/readiness y no está listo para recibir jugadores.
+- Se añadió `application/player-service.js`: registro explícito de acciones, hooks de preparación/finalización dentro de la transacción y una vía `readState()` separada que solo consulta PostgreSQL y renderiza una proyección sobre una copia del estado.
+- Pruebas del servicio verifican que `readState()` no ejecuta hooks mutantes, que el orden de hooks de una acción se conserva y que las rutas no registradas fallan cerradas.
+- **Este servicio es una frontera de aplicación extensible, no una implementación de acciones del juego:** todavía no se conectaron los hooks a `granjeroTrabaja/accrue/roll` ni los handlers a rutas HTTP.** El servidor expone health/readiness y no está listo para recibir jugadores.
 
 ## Fases restantes
 
