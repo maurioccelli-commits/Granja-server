@@ -46,7 +46,7 @@ test("PostgreSQL player actions are atomic, idempotent and concurrency-safe",{sk
    assert.equal((await pool.query("SELECT COUNT(*)::int n FROM game_ledger WHERE player_id=$1",[id])).rows[0].n,1);
   });
  }finally{
-  for(const id of ids)await pool.query("DELETE FROM players WHERE id=$1",[id]).catch(()=>{});
+  for(const id of ids){await pool.query("DELETE FROM game_ledger WHERE player_id=$1",[id]).catch(()=>{});await pool.query("DELETE FROM players WHERE id=$1",[id]).catch(()=>{});}
   await pool.end();
  }
 });
