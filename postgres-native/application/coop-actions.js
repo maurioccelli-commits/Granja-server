@@ -66,7 +66,7 @@ export function createCoopActionHandlers({recordLedger=async()=>{},rules=COOP_RU
    const placed=(ownerState.extra?.dc||[]).map(id=>decor.find(item=>item.id===id)).filter(Boolean).map(item=>({id:item.id,name:item.name,icon:item.icon}));
    const theme=themes.find(item=>item.id===ownerState.extra?.th)||null;
    await finishOtherPlayer(otherContext,ownerState,ownerRow);
-   const result=cooperativeVisitView(ownerState,state,{ownerId:ownerId,coopName:helperCoop.name,usedToday:Number(usedResult.rows[0]?.n)||0,now:ctx.now,theme,decor:placed});
+   const result=cooperativeVisitView({...ownerState,name:ownerRow.name},state,{ownerId:ownerId,coopName:helperCoop.name,usedToday:Number(usedResult.rows[0]?.n)||0,now:ctx.now,theme,decor:placed});
    await ctx.client.query("UPDATE players SET state=$2::jsonb,version=version+1,updated_at=$3 WHERE id=$1",[ownerId,JSON.stringify(ownerState),ctx.now]);
    return result;
   },
@@ -89,7 +89,7 @@ export function createCoopActionHandlers({recordLedger=async()=>{},rules=COOP_RU
    const dayStart=dayOf(ctx.now)*24*HOUR+TZ_OFFSET;
    const usedResult=await ctx.client.query("SELECT COUNT(*)::int AS n FROM coop_help_log WHERE helper_id=$1 AND created_at>=$2",[String(ctx.playerId),dayStart]);
    const used=Number(usedResult.rows[0]?.n)||0;
-   const result=applyCoopHelp(state,ownerState,{
+   const result=applyCoopHelp({...state,banned:ctx.player?.banned},{...ownerState,name:ownerRow.name,banned:ownerRow.banned},{
     helperId:String(ctx.playerId),ownerId,action,plot,helperCoop:{id:String(helperCoop.coop_id)},ownerCoop:{id:String(ownerCoop.coop_id)},
     usedToday:used,now:ctx.now,rules,
     waterUntil:index=>num(ownerState.extra?.wa?.[index]),
