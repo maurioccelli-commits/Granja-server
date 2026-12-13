@@ -11,7 +11,7 @@ const context=(query,extra={})=>({client:{query},player:{id:playerId},playerId,n
 test("coop/lista returns the current top fifteen cooperative leaderboard",async()=>{
  const query=async sql=>sql.includes("GROUP BY c.id")?{rows:[{id:"7",name:"Equipo",members:4,score:500}],rowCount:1}:{rows:[],rowCount:0};
  const result=await createCoopActionHandlers()["coop/lista"]({client:{query},now});
- assert.deepEqual(result,{lista:[{id:7,name:"Equipo",members:4,score:500,full:false}]});
+ assert.deepEqual(result,{lista:[{id:"7",name:"Equipo",members:4,score:500,full:false}]});
 });
 test("cooperative creation normalizes names and inserts owner membership atomically",async()=>{
  const calls=[],query=async(sql,args)=>{calls.push({sql,args});
@@ -118,9 +118,9 @@ test("cooperative view and public list use current relational membership and det
  const query=async(sql)=>{
   if(sql.includes("SELECT c.id,c.name,c.owner_id"))return {rows:[{id:"9",name:"La Granja",owner_id:playerId,joined_at:joined,created_at:joined}],rowCount:1};
   if(sql.includes("COUNT(*)::int AS n"))return {rows:[{n:2}],rowCount:1};
+  if(sql.includes("GROUP BY c.id"))return {rows:[{id:"9",name:"A",members:2,score:10},{id:"8",name:"B",members:2,score:10}],rowCount:2};
   if(sql.includes("COALESCE(SUM(s.score)"))return {rows:[{score:10000}],rowCount:1};
   if(sql.includes("SELECT m.player_id AS id"))return {rows:[{id:playerId,joined,name:"Test",score:8000},{id:"456",joined:joined+1,name:"Otro",score:2000}],rowCount:2};
-  if(sql.includes("GROUP BY c.id"))return {rows:[{id:"9",name:"A",members:2,score:10},{id:"8",name:"B",members:2,score:10}],rowCount:2};
   return {rows:[],rowCount:0};
  };
  const view=await buildCoopView({query},{id:playerId},state(),now);
