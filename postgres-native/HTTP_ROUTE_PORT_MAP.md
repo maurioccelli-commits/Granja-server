@@ -4,10 +4,10 @@ Reference: `server.js` on `main`, dispatcher under `/api/*`. The legacy dispatch
 
 ## Available isolated HTTP adapters
 
-- `http/game-routes.js`: generic Telegram-authenticated POST adapter for implemented actions, including the transactional multi-player cooperative routes. It resolves the player exclusively from signed Telegram initData, forwards only the signed `start_param`, validates request IDs/body size/content type, calls the application service, and returns the configured public projection plus `actionResult`.
+- `http/game-routes.js`: Telegram-authenticated adapter for implemented actions plus `GET /api/estado`. The state endpoint runs the lifecycle-only `estado` action, then reads the 46-field public projection at the same timestamp. It resolves the player exclusively from signed Telegram initData, forwards only signed `start_param`, and validates request IDs/body size/content type. Every game route returns 503 until the complete legacy lifecycle is configured.
 - `http/animal-routes.js`: animal-specific adapter including individual/bulk care and care dashboard.
 - `http/telegram-stars-routes.js`: secret-protected Telegram Stars webhook adapter with pre-checkout and successful-payment handling.
-- `http/telegram-stars-invoice-routes.js`: authenticated invoice-link adapter for all legacy Stars product routes. It obtains a locked quote, runs the full lifecycle on a detached player state, rolls back all DB effects from the quote, then calls Telegram `createInvoiceLink` outside the transaction. Pre-checkout validates again against current state.
+- `http/telegram-stars-invoice-routes.js`: authenticated invoice-link adapter for all legacy Stars product routes. It obtains a locked quote, runs the full lifecycle on a detached player state, rolls back all DB effects from the quote, then calls Telegram `createInvoiceLink` outside the transaction. Pre-checkout validates again against current state.\n- `http/ads-callback-routes.js`: secret-protected adapters for legacy `/ads/reward` and `/ads/monetag` provider callbacks; both fail closed until the complete lifecycle is ready.
 - None of these adapters is mounted by `postgres-native/server.js`. The server currently exposes only `/health` and `/ready`; all gameplay paths still return 404. This is deliberate until the public projection and complete lifecycle are ready.
 
 ## Implemented application actions
@@ -31,19 +31,19 @@ The animal-specific adapter additionally maps `animal/alimentar-individual`, `an
 ## Application logic present but not exposed as legacy HTTP routes
 
 - Market application methods exist for publish, buy, cancel, review, expiry, state and administration. No market HTTP adapter is mounted.
-- Ads provider callbacks exist for external provider postbacks. They are not mounted in the new server.
-- Progression and referral read projections exist separately, but are not composed into the complete player state projection.
+- Ads provider callback services and HTTP adapters exist for Adsgram and Monetag postbacks. They are not mounted in the new server.
+- Progression, referral, cooperative, ranking, event, farmer and ad projections are now composed by the 46-field read-only public-state renderer.
 - Stars product catalogue, validation, rewards, payment persistence, invoice-link adapter and webhook adapter exist. Both HTTP adapters remain unmounted.
 
 ## Legacy routes still requiring implementation or integration
 
 | Route family | Legacy routes |
 |---|---|
-| State and activity | `estado`, `mi-granja`, `community/estado` |
+| State and activity | `mi-granja`, `community/estado` (`estado` now has an isolated GET adapter, still unmounted) |
 | Time simulation and farmer | `test/advance-time`, `granjero/prueba`, `granjero/config`, `granjero/semillas`, `granjero/alquilar`, `avisos` |
 | Events and community | `evento/reclamar`, `community/reclamar-canal`, `community/abrir-patrocinador` |
 | Market | `mercado/estado`, `mercado/publicar`, `mercado/comprar`, `mercado/cancelar`, `mercado/calificar` |
-| Ads and acceleration | `acelerar`, plus provider-specific ticket/postback routes |
+| Ads and acceleration | `acelerar`, plus provider ticket creation and client polling; Adsgram/Monetag postback adapters exist but remain unmounted |
 | Water and Stars invoices | `agua/comprar`, `agua/comprar-stars`, `regar-stars`, `animal/regar-stars`, `remedio/comprar-stars`, `adorno/comprar-stars`, `bienvenida/comprar-stars`, `animal/comprar-stars` |
 | Cooperatives | No remaining legacy membership/help route; the full seven-route set is wired. Cooperative public view is exposed as a service projection; full player-state composition remains pending. |
 | Decorations and themes | `adorno/colocar`, `adorno/retirar`, `tema/comprar`, `tema/usar` |
@@ -58,8 +58,8 @@ Some families above have domain/schema foundations but not complete application 
 
 Do not mount gameplay routes until all of the following are true:
 
-1. A full `renderState` projection reproduces every public field from legacy `view(p)`, including DB-backed subviews.
-2. The authenticated state endpoint intentionally performs the full ordered lifecycle exactly once before returning the projection; pure reads remain side-effect free.
+1. The 46-field `renderState` exists and is wired by explicit legacy config; golden comparisons against all 13 source players and fixed timestamps must still pass.
+2. The authenticated state endpoint intentionally performs the full ordered lifecycle exactly once before returning the projection; pure reads remain side-effect free. All game mutations and provider callbacks remain gated until that lifecycle is ready.
 3. Each action's request/response contract and error status are compared with the legacy frontend contract.
 4. Provider callbacks are authenticated and idempotent; external Telegram calls happen outside DB transactions.
 5. Multi-player actions use deterministic player lock order and one transaction for all affected aggregates and ledgers.
