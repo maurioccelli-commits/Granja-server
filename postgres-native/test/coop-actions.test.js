@@ -8,6 +8,11 @@ const now=Date.UTC(2026,11,13,12),playerId="123";
 const state=()=>({harv:0,extra:{ag:0,rm:0,cw:0}});
 const context=(query,extra={})=>({client:{query},player:{id:playerId},playerId,now,requestId:"request",route:"coop/test",...extra});
 
+test("coop/lista returns the current top fifteen cooperative leaderboard",async()=>{
+ const query=async sql=>sql.includes("GROUP BY c.id")?{rows:[{id:"7",name:"Equipo",members:4,score:500}],rowCount:1}:{rows:[],rowCount:0};
+ const result=await createCoopActionHandlers()["coop/lista"]({client:{query},now});
+ assert.deepEqual(result,{lista:[{id:7,name:"Equipo",members:4,score:500,full:false}]});
+});
 test("cooperative creation normalizes names and inserts owner membership atomically",async()=>{
  const calls=[],query=async(sql,args)=>{calls.push({sql,args});
   if(sql.includes("SELECT 1 FROM coop_members"))return {rows:[],rowCount:0};
