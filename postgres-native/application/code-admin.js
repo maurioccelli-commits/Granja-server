@@ -4,16 +4,16 @@ import {CROPS,HOUR,validateCrop} from "../domains/crops.js";
 const fail=(message)=>{throw Object.assign(new Error(message,{cause:undefined}),{status:400});};
 const CODE=/^[A-Z0-9_-]{3,24}$/;
 const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const finite=v=>Number.isFinite(Number(v))?Number(v):0;
+const numeric=v=>Number(v);
 
 function normalizeInput(input={},now){
  let code=String(input.code||"").trim().toUpperCase();
  if(!code)code="GRANJA"+Array.from(randomBytes(8),b=>alphabet[b%32]).join("");
  if(!CODE.test(code))fail("El código usa 3 a 24 letras, números, - o _");
  const values={
-  harv:finite(input.harv),crop:finite(input.crop),qty:finite(input.qty),
-  aguas:finite(input.aguas),remedios:finite(input.remedios),parcelas:finite(input.parcelas),
-  maxUses:finite(input.maxUses),durationH:finite(input.durationH),startAt:finite(input.startAt),
+  harv:numeric(input.harv??0),crop:numeric(input.crop??0),qty:numeric(input.qty??0),
+  aguas:numeric(input.aguas??0),remedios:numeric(input.remedios??0),parcelas:numeric(input.parcelas??0),
+  maxUses:numeric(input.maxUses),durationH:numeric(input.durationH??0),startAt:numeric(input.startAt??0),
  };
  if(!Object.values(values).every(Number.isFinite))fail("Datos inválidos");
  if(values.harv<0||values.harv>1e7)fail("🌾 entre 0 y 10.000.000");
