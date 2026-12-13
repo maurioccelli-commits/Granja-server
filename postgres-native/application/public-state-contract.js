@@ -15,7 +15,7 @@ export function assertLegacyPublicView(view){
  const invalidObjects=OBJECT_KEYS.filter(key=>!view[key]||typeof view[key]!=="object"||Array.isArray(view[key]));
  const invalidNumbers=finiteKeys.filter(key=>!Number.isFinite(Number(view[key])));
  if(missing.length||invalidArrays.length||invalidObjects.length||invalidNumbers.length)
-  throw Object.assign(new Error("La proyección pública legacy no cumple el contrato completo"),{status:503});
+  throw Object.assign(new Error("La proyección pública legacy no cumple el contrato completo: faltan ["+missing.join(",")+"], arrays inválidos ["+invalidArrays.join(",")+"], objetos inválidos ["+invalidObjects.join(",")+"], números inválidos ["+invalidNumbers.join(",")+"]"),{status:503});
  if(view.coop!==null&&(typeof view.coop!=="object"||Array.isArray(view.coop)))throw Object.assign(new Error("Proyección pública inválida"),{status:503});
  if(view.prize!==null&&(typeof view.prize!=="object"||Array.isArray(view.prize)))throw Object.assign(new Error("Proyección pública inválida"),{status:503});
  if(view.prizeM!==null&&(typeof view.prizeM!=="object"||Array.isArray(view.prizeM)))throw Object.assign(new Error("Proyección pública inválida"),{status:503});
