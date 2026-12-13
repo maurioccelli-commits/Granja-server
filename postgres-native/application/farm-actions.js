@@ -36,9 +36,11 @@ export function createFarmActionHandlers({
       if(!validPlot(state,plot))fail("Parcela inválida");
       if(state.plots[plot])fail("La parcela está ocupada");
       const mods=currentMods(ctx,state);
+      const seedBefore=state.seedLots?.[cropId]?{...state.seedLots[cropId]}:null;
       plantCrop(state,plot,cropId,ctx.now,{rng,doubleChance:Math.max(FARM_RULES.doubleChance,finite(mods.dbl)),growthMultiplier:finite(mods.grow)||1});
       await track(ctx,state,"sembrar");
-      await recordLedger(ctx,[{resource:`seed:${cropId}`,delta:-1,metadata:{plot}}]);
+      const seedAfter=state.seedLots[cropId],provenance=seedBefore?{eligible:seedBefore.eligible-seedAfter.eligible,excluded:seedBefore.excluded-seedAfter.excluded}:null;
+      await recordLedger(ctx,[{resource:`seed:${cropId}`,delta:-1,metadata:{plot,provenance}}]);
       return {ok:true,plot,crop:crop.name};
     },
     cosechar:async(ctx,state,{plot}={})=>{
