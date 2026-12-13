@@ -15,6 +15,8 @@ on:
       - "test-postgres-coop-help.mjs"
       - "lib/postgres-coop-visit.js"
       - "test-postgres-coop-visit.mjs"
+      - "lib/postgres-player-state.js"
+      - "test-postgres-player-state.mjs"
       - ".github/workflows/postgres-runtime-primitives.yml"
   push:
     branches:
@@ -24,6 +26,7 @@ on:
       - "work/postgresql-coop-rewards-v1"
       - "work/postgresql-coop-help-v1"
       - "work/postgresql-coop-visit-v1"
+      - "work/postgresql-player-state-adapter-v1"
     paths:
       - "lib/postgres-transaction.js"
       - "test-postgres-transaction-primitives.mjs"
@@ -37,6 +40,8 @@ on:
       - "test-postgres-coop-help.mjs"
       - "lib/postgres-coop-visit.js"
       - "test-postgres-coop-visit.mjs"
+      - "lib/postgres-player-state.js"
+      - "test-postgres-player-state.mjs"
       - ".github/workflows/postgres-runtime-primitives.yml"
 
 jobs:
@@ -77,3 +82,5 @@ jobs:
         run: node --no-warnings test-postgres-coop-help.mjs
       - name: Run cooperative farm visit locking and state tests
         run: node --no-warnings test-postgres-coop-visit.mjs
+      - name: Run PostgreSQL player state hydration and persistence tests
+        run: node --no-warnings test-postgres-player-state.mjs
