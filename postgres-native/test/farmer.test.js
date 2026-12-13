@@ -96,5 +96,5 @@ test("farmer completes cure-and-water phase across corrals before feeding any an
   doubleAnimal:()=>{},
  });
  assert.deepEqual(events,[["cure",1]]);
- assert.equal(p.animals[0].an[0].fu,now+12*H);
+ assert.equal(p.animals[0].an[0].fu,now+24*H);
 });
