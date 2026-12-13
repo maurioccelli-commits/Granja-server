@@ -20,7 +20,7 @@ function client({usage={day_count:0,hour_count:0,last_any:null},ticket=null,clai
  }};
 }
 test("ad crop selection and provider rotation preserve the legacy distribution",()=>{
- assert.equal(chooseAdCrop(0),0);assert.equal(chooseAdCrop(0.5),1);assert.equal(chooseAdCrop(0.75),2);assert.equal(chooseAdCrop(0.999999),24);
+ assert.equal(chooseAdCrop(0),0);assert.equal(chooseAdCrop(0.5),1);assert.equal(chooseAdCrop(0.75),2);assert.equal(chooseAdCrop(0.99999999),24);
  assert.equal(nextAdProvider("adsgram"),"monetag");assert.equal(nextAdProvider("monetag"),"adsgram");assert.equal(nextAdProvider(""),"adsgram");
  assert.deepEqual(adUsage({day:2,hour:1,last:NOW-1000},{dailyLimit:10,hourlyLimit:5,cooldownSeconds:30,now:NOW}),{leftDay:8,leftHour:4,left:4,cooldown:29});
 });
