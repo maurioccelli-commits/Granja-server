@@ -65,7 +65,8 @@ export function createFarmApplicationService(options={}){
       await clearCodeFailures(pool,args.playerId);
       return result;
     }catch(error){
-      // The counter is a separate committed write and survives rollback of the player action.
+      // Only user/input failures count; infrastructure errors must not penalize the player.
+      if(!(Number(error?.status)>=400&&Number(error?.status)<500))await clearCodeFailures(pool,args.playerId);
       throw error;
     }
   };
