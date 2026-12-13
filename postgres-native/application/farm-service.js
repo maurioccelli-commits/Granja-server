@@ -38,11 +38,34 @@ export function createFarmApplicationService(options={}){
   });
   const recordLedger=(ctx,entries)=>appendGameLedger(ctx.client,ctx.playerId,ctx.requestId,ctx.route,entries,ctx.now);
   const actions={
-    ...createFarmActionHandlers({modifiers,rng,track,awardXp,addWeeklyScore,recordLedger,waterPrice,isCropUnlocked}),
+    ...createFarmActionHandlers({modifiers:(ctx,state)=>ctx.modifiers??modifiers?.(ctx,state)??{},rng,track,awardXp,addWeeklyScore,recordLedger,waterPrice,isCropUnlocked}),
     ...createStakingActionHandlers({track,recordLedger}),
-    ...createAnimalActionHandlers({modifiers,rng,track,recordLedger,addWeeklyScore,waterPrice}),
+    ...createAnimalActionHandlers({modifiers:(ctx,state)=>ctx.modifiers??modifiers?.(ctx,state)??{},rng,track,recordLedger,addWeeklyScore,waterPrice}),
     ...createCodeActionHandlers({recordLedger}),
-    ...createAdsActionHandlers({config:options.adsConfig||{},modifiers,rng,track,recordLedger}),
+    ...createAdsActionHandlers({config:options.adsConfig||{},modifiers:(ctx,state)=>ctx.modifiers??modifiers?.(ctx,state)??{},rng,track,recordLedger}),
+  };
+  const prepareModifiers=async(ctx,state)=>{
+    const suppliedAt=options.farmerOffline?.modifiersAt;
+    if(typeof modifiers==="function"){
+      ctx.modifiers=modifiers(ctx,state)||{};
+      if(!ctx.modifiersAt){
+        ctx.modifiersAt=typeof suppliedAt==="function"
+          ? ((_context,_state,at)=>suppliedAt(ctx,state,at))
+          : ((currentContext,currentState,at)=>modifiers({...currentContext,now:at},currentState)||{});
+      }
+      return;
+    }
+    if(typeof suppliedAt==="function"){
+      ctx.modifiersAt=(currentContext,currentState,at)=>suppliedAt(currentContext,currentState,at)||{};
+      ctx.modifiers=suppliedAt(ctx,state,ctx.now)||{};
+      return;
+    }
+    const replayStart=Number.isFinite(state.extra?.fm?.lt)?Math.min(state.extra.fm.lt,ctx.now):ctx.now;
+    const timeline=await loadLegacyModifierTimeline(ctx.client,replayStart,ctx.now,{
+      weatherEnabled:options.weatherEnabled!==false,
+    });
+    ctx.modifiersAt=(_context,_state,at)=>timeline(at);
+    ctx.modifiers=timeline(ctx.now);
   };
   // This default preparation covers staking, crop growth, animal production and daily missions.
   // Supply beforeAction to replace it with the complete ordered legacy lifecycle
@@ -112,18 +135,10 @@ export function createFarmApplicationService(options={}){
           });
         }),
       });
-    legacyLifecycle.farmerWork=async(ctx,state)=>{
-      if(!ctx.modifiersAt&&!options.farmerOffline?.modifiersAt&&typeof modifiers!=="function"){
-        const from=Number.isFinite(state.extra?.fm?.lt)?state.extra.fm.lt:ctx.now;
-        ctx.modifiersAt=await loadLegacyModifierTimeline(ctx.client,from,ctx.now,{
-          weatherEnabled:options.weatherEnabled!==false,
-        });
-      }
-      return processFarmer(ctx,state);
-    };
+    legacyLifecycle.farmerWork=(ctx,state)=>processFarmer(ctx,state);
   }
   const legacyHooks=legacyLifecycle ? createLegacyLifecycleHooks(legacyLifecycle) : null;
-  const beforeAction=legacyHooks?.beforeAction??options.beforeAction??defaultBeforeAction;
+  const beforeAction=legacyHooks?[prepareModifiers,...legacyHooks.beforeAction]:options.beforeAction?[prepareModifiers,...options.beforeAction]:defaultBeforeAction;
   const afterAction=legacyHooks?.afterAction??options.afterAction??[];
   const service=createPlayerApplicationService({
     pool,actions,beforeAction,afterAction,actionRunner,renderState,
