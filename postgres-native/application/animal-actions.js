@@ -1,19 +1,9 @@
-import { ANIMALS,ANIMAL_RULES,addAnimal,normalizeAnimal,animalMultiplier,animalIndividualFeedQuota,findAnimalRecord,syncGroupCareTimers,animalCareSummary,countSickAnimals,healAnimals } from "../domains/animals.js";
+import { ANIMALS,ANIMAL_RULES,addAnimal,normalizeAnimal,animalIndividualFeedQuota,findAnimalRecord,syncGroupCareTimers,animalCareSummary,countSickAnimals,healAnimals } from "../domains/animals.js";
 import { HOUR } from "../domains/crops.js";
 
 const fail=(message)=>{throw Object.assign(new Error(message),{status:400});};
 const finite=v=>Number.isFinite(Number(v))?Number(v):0;
 const label=(definition)=>definition.name.toLowerCase()+"s";
-const sumMultiplier=(group,definition,now)=>{
- normalizeAnimal(group,now);
- return group.an.length===group.n&&definition.lv
-  ?group.an.reduce((sum,record)=>sum+animalMultiplier(record,definition),0)
-  :group.n;
-};
-function doubleProduction(group,until,{rng,doubleChance,now}){
- normalizeAnimal(group,now);
- for(const record of group.an)if(!record.en&&doubleChance>0&&rng()<doubleChance)record.dx=Math.max(record.dx||0,until);
-}
 function doubleOne(record,until,{rng,doubleChance}){
  if(!record.en&&doubleChance>0&&rng()<doubleChance)record.dx=Math.max(record.dx||0,until);
 }
