@@ -34,7 +34,7 @@ test("claim all only collects matured crops and fails when every reward is cooli
  await assert.rejects(()=>actions.cobrar({...ctx,now:ctx.now+2*HOUR},p,{crop:0}),/Podés cobrar/);
 });
 test("staking rejects locked crops and insufficient seed stock",async()=>{
- const p=player();p.extra.gxp=0;
+ const p=player();p.extra.gxp=0;p.extra.gmax=0;p.seeds[5]=1;
  const actions=createStakingActionHandlers();
  await assert.rejects(()=>actions.stake(ctx,p,{crop:2,qty:1}),/Desbloqueás/);
  await assert.rejects(()=>actions.stake(ctx,p,{crop:0,qty:1}),/No hay semillas suficientes/);
