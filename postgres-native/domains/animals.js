@@ -73,7 +73,6 @@ export function animalFeedQuota(group,definition){
  return Math.round(multiplier*definition.feed);
 }
 export function addAnimal(group,now,newWaterHours=ANIMAL_RULES.newPlotWaterH){
- if(group.n>0&&group.fu>now)group.fu=now+(group.fu-now)*group.n/(group.n+1);
  normalizeAnimal(group,now);
  if(group.n===0){group.wa=now+newWaterHours*3_600_000;group.fu=now;group.an=[];}
  group.n+=1;
