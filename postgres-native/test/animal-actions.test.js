@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createAnimalActionHandlers } from "../application/animal-actions.js";
+import { createAnimalActionHandlers,buildAnimalCareView } from "../application/animal-actions.js";
 import { ANIMALS } from "../domains/animals.js";
 import { HOUR } from "../domains/crops.js";
 
@@ -129,4 +129,16 @@ test("bulk watering selects only thirsty animals and uses one legacy tariff per 
  assert.equal(p.animals[0].an[0].wa,ctx.now+24*HOUR);
  assert.equal(p.animals[0].an[1].wa,ctx.now+12*HOUR);
  assert.equal(p.animals[1].an[0].wa,ctx.now+12*HOUR);
+});
+
+test("animal care view exposes stable per-animal cards and bulk action counts",()=>{
+ const p=player();p.animals[0].n=2;p.animals[0].an=[
+  {id:11,nm:"Luna",lv:2,fu:ctx.now,wa:ctx.now+12*HOUR},
+  {id:12,fu:ctx.now+8*HOUR,wa:ctx.now, en:ctx.now-2*HOUR}
+ ];
+ const [group]=buildAnimalCareView(p,ctx.now);
+ assert.equal(group.count,2);assert.equal(group.hungry,1);assert.equal(group.thirsty,1);assert.equal(group.sick,1);
+ assert.deepEqual(group.animals.map(x=>x.id),[11,12]);
+ assert.equal(group.animals[0].name,"Luna");assert.equal(group.animals[0].level,2);
+ assert.equal(group.animals[1].sickUntil,ctx.now-2*HOUR+72*HOUR);
 });
