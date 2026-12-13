@@ -1,0 +1,29 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createFarmApplicationService } from "../application/farm-service.js";
+
+function fullState(){
+ return {level:1,harv:1000,seeds:Array(25).fill(0),seedLots:Array.from({length:25},()=>({eligible:0,excluded:0})),stakes:Array(25).fill(0),stakeLots:Array.from({length:25},()=>({eligible:0,excluded:0})),earned:Array(25).fill(0),earnedLots:Array.from({length:25},()=>({eligible:0,excluded:0})),collects:Array(25).fill(0),stake_t:0,plots:[null],extra:{gxp:0,wa:[0]}};
+}
+const pool={query:async()=>({rowCount:0,rows:[]})};
+
+test("farm service wires farm and staking actions through one player transaction runner",async()=>{
+ const state=fullState();state.seeds[0]=1;state.seedLots[0]={eligible:1,excluded:0};state.stakes[0]=2;state.stakeLots[0]={eligible:2,excluded:0};
+ let executions=0;
+ const service=createFarmApplicationService({pool,actionRunner:async(_pool,options)=>{
+  executions++;const result=await options.execute({query:async()=>({rows:[]})},structuredClone(state),{id:"123"});
+  return {...result,executions};
+ }});
+ const out=await service.mutate({playerId:"123",requestId:"00000000-0000-4000-8000-000000000001",route:"stake",payload:{crop:0,qty:1},now:3_600_000});
+ assert.equal(executions,1);assert.equal(out.state.earned[0],0.001);assert.equal(out.state.seeds[0],0);assert.equal(out.state.stakes[0],3);
+});
+
+test("custom lifecycle replaces the default accrual hook and remains ordered",async()=>{
+ const state=fullState();state.stakes[0]=2;state.stakeLots[0]={eligible:2,excluded:0};
+ const order=[];
+ const service=createFarmApplicationService({pool,beforeAction:[async()=>order.push("legacy-lifecycle")],actionRunner:async(_pool,options)=>{
+  const result=await options.execute({query:async()=>({rows:[]})},structuredClone(state),{id:"123"});return result;
+ }});
+ const out=await service.mutate({playerId:"123",requestId:"00000000-0000-4000-8000-000000000002",route:"parcela",payload:{},now:3_600_000});
+ assert.deepEqual(order,["legacy-lifecycle"]);assert.equal(out.state.earned[0],0);
+});
