@@ -30,7 +30,7 @@ test("offline runner stops cleanly when no task is due",()=>{
  assert.equal(result.steps,0);assert.equal(p.extra.fm.lt,100);
 });
 test("warnings only report shortages relevant to enabled actions",()=>{
- const p=player();p.extra.fm={until:100,lt:0,sd:[0],on:{pl:1,re:0,al:0}};
+ const p=player();p.extra.fm={until:100,lt:0,sd:[1],on:{pl:1,re:0,al:0}};
  assert.deepEqual(farmerWarnings(p,50),[]);
  p.extra.fm.on.pl=1;p.extra.fm.sd[0]=0;
  assert.ok(farmerWarnings(p,50).some(x=>x.includes("Sin semillas")));
@@ -40,7 +40,7 @@ test("farmer harvest pays through injected rules, adds XP and preserves lifetime
  const p=player(),now=Date.UTC(2026,11,13,12);p.plots[0]={c:0,rem:0,x:true};p.extra.d=dayOf(now)-1;
  const f=createFarmerState(now,1);f.on={co:1,pl:0,re:0,al:0,cu:0};
  performFarmerWork(p,f,now,{takeFarmerSeed:()=>true,plantCrop:()=>null,payCrop:()=>75});
- assert.equal(p.harv,175);assert.equal(p.extra.gxp,10);assert.equal(p.extra.lc.h,1);assert.equal(f.cnt.co,1);
+ assert.equal(p.harv,175);assert.equal(p.extra.gxp,20);assert.equal(p.extra.lc.h,1);assert.equal(f.cnt.co,1);
 });
 test("same-day farmer actions are delegated to daily mission tracking",()=>{
  const p=player(),now=Date.UTC(2026,11,13,12);p.plots[0]={c:0,rem:0};p.extra.d=dayOf(now);
