@@ -126,5 +126,5 @@ test("cooperative view and public list use current relational membership and det
  const view=await buildCoopView({query},{id:playerId},state(),now);
  assert.equal(view.owner,true);assert.equal(view.members,2);assert.equal(view.score,10000);assert.equal(view.canClaim,true);
  const list=await buildCoopList({query},now);
- assert.deepEqual(list.lista.map(x=>x.id),[8,9]);
+ assert.deepEqual(list.lista.map(x=>x.id),["8","9"]);
 });
