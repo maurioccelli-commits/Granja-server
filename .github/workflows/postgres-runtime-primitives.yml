@@ -17,6 +17,8 @@ on:
       - "test-postgres-coop-visit.mjs"
       - "lib/postgres-player-state.js"
       - "test-postgres-player-state.mjs"
+      - "lib/postgres-player-action.js"
+      - "test-postgres-player-action.mjs"
       - ".github/workflows/postgres-runtime-primitives.yml"
   push:
     branches:
@@ -27,6 +29,7 @@ on:
       - "work/postgresql-coop-help-v1"
       - "work/postgresql-coop-visit-v1"
       - "work/postgresql-player-state-adapter-v1"
+      - "work/postgresql-player-action-v1"
     paths:
       - "lib/postgres-transaction.js"
       - "test-postgres-transaction-primitives.mjs"
@@ -42,6 +45,8 @@ on:
       - "test-postgres-coop-visit.mjs"
       - "lib/postgres-player-state.js"
       - "test-postgres-player-state.mjs"
+      - "lib/postgres-player-action.js"
+      - "test-postgres-player-action.mjs"
       - ".github/workflows/postgres-runtime-primitives.yml"
 
 jobs:
@@ -84,3 +89,5 @@ jobs:
         run: node --no-warnings test-postgres-coop-visit.mjs
       - name: Run PostgreSQL player state hydration and persistence tests
         run: node --no-warnings test-postgres-player-state.mjs
+      - name: Run PostgreSQL player action serialization and rollback tests
+        run: node --no-warnings test-postgres-player-action.mjs
