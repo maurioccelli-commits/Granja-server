@@ -112,10 +112,17 @@ export function performFarmerWork(player,farmer,now,deps){
    if(farmer.on.re&&(Number(record.wa)||0)<=now&&(player.extra.ag||0)>=1){
     player.extra.ag-=1;record.wa=now+12*3_600_000;doubleAnimal({n:1,an:[record]},record.wa);farmer.cnt.re++;didWork=true;
    }
-   if(farmer.on.al&&(Number(record.fu)||0)<=now){
-    const quota=animalIndividualFeedQuota(record,ANIMALS[index]),hours=player.harv>=quota*2?24:player.harv>=quota?12:0;
-    if(hours){player.harv-=quota*hours/12;record.fu=now+hours*3_600_000;doubleAnimal({n:1,an:[record]},record.fu);trackFarmerProgress(player,"alimentar",now,{track:trackAction});farmer.cnt.al++;didWork=true;}
-   }
+  }
+  syncGroupCareTimers(animal);
+ });
+ // Legacy procesa la alimentación en una segunda pasada, después de curar y regar todos los corrales.
+ player.animals.forEach((animal,index)=>{
+  if(!(animal.n>0)||!farmer.on.al)return;
+  normalizeAnimal(animal,now);
+  for(const record of animal.an||[]){
+   if((Number(record.fu)||0)>now)continue;
+   const quota=animalIndividualFeedQuota(record,ANIMALS[index]),hours=player.harv>=quota*2?24:player.harv>=quota?12:0;
+   if(hours){player.harv-=quota*hours/12;record.fu=now+hours*3_600_000;doubleAnimal({n:1,an:[record]},record.fu);trackFarmerProgress(player,"alimentar",now,{track:trackAction});farmer.cnt.al++;didWork=true;}
   }
   syncGroupCareTimers(animal);
  });
