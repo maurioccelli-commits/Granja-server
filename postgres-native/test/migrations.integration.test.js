@@ -32,5 +32,9 @@ test("all versioned migrations apply cleanly and are repeatable", {skip:!process
   assert.ok(codeStatus.rows[0]?.def.includes("'off'"));
   const monetagPlayerNull=await pool.query("SELECT is_nullable FROM information_schema.columns WHERE table_name='ad_events' AND column_name='player_id'");
   assert.equal(monetagPlayerNull.rows[0]?.is_nullable,"YES");
+  const hubSellerNull=await pool.query("SELECT is_nullable FROM information_schema.columns WHERE table_name='market_risk_events' AND column_name='seller_id'");
+  assert.equal(hubSellerNull.rows[0]?.is_nullable,"YES");
+  const riskUnique=await pool.query("SELECT indexdef FROM pg_indexes WHERE tablename='market_risk_events' AND indexname='market_risk_pair_window_unique_idx'");
+  assert.match(riskUnique.rows[0]?.indexdef||"",/NULLS NOT DISTINCT/);
  }finally{await pool.end();}
 });
