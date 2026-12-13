@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
-import { withPgTransaction, lockPlayers, lockMarketListing } from "./lib/postgres-transaction.js";
+import { withPgTransaction, lockPlayers, lockMarketListing, claimTelegramPayment } from "./lib/postgres-transaction.js";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error("DATABASE_URL es obligatorio para la prueba PostgreSQL real");
@@ -21,6 +21,7 @@ try {
   await admin.query(`CREATE TABLE "${schema}".players (id BIGINT PRIMARY KEY)`);
   await admin.query(`CREATE TABLE "${schema}".market_listings (id TEXT PRIMARY KEY, status TEXT NOT NULL)`);
   await admin.query(`CREATE TABLE "${schema}".operation_requests (request_id TEXT PRIMARY KEY, result TEXT NOT NULL)`);
+  await admin.query(`CREATE TABLE "${schema}".payments (charge_id TEXT PRIMARY KEY, player_id BIGINT NOT NULL, stars INTEGER NOT NULL, created BIGINT NOT NULL)`);
   await admin.query(`INSERT INTO "${schema}".players(id) VALUES (1), (2), (9)`);
   await admin.query(`INSERT INTO "${schema}".market_listings(id,status) VALUES ('listing-real','active')`);
 
@@ -67,6 +68,24 @@ try {
   assert.equal(wins.reduce((sum, n) => sum + n, 0), 1);
   const stored = await pool.query("SELECT COUNT(*)::int AS n FROM operation_requests WHERE request_id=$1", ["same-provider-event"]);
   assert.equal(stored.rows[0].n, 1);
+
+  // Concurrent duplicate Telegram Stars charge: only one transaction may credit.
+  const paymentClaim = () => withPgTransaction(pool, async (client) =>
+    claimTelegramPayment(client, {
+      chargeId: "telegram-charge-unique",
+      playerId: 2,
+      stars: 25,
+      created: 1797373801338,
+    }),
+  );
+  const paymentWins = await Promise.all([paymentClaim(), paymentClaim()]);
+  assert.equal(paymentWins.filter(Boolean).length, 1);
+  const paymentRows = await pool.query(
+    "SELECT COUNT(*)::int AS n, COALESCE(SUM(stars),0)::int AS stars FROM payments WHERE charge_id=$1",
+    ["telegram-charge-unique"],
+  );
+  assert.equal(paymentRows.rows[0].n, 1);
+  assert.equal(paymentRows.rows[0].stars, 25);
 
   // Rollback is verified against PostgreSQL, not a mock.
   await assert.rejects(
