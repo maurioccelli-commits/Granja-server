@@ -72,7 +72,8 @@ export function createAnimalHttpHandler({pool,service,botToken,now=()=>Date.now(
    const payload=await readBody(req);
    const requestHeader=req.headers?.["x-request-id"];
    const requestId=uuid(requestHeader)?requestHeader:randomUUID();
-   const result=await service.mutate({playerId,requestId,route:ACTIONS.get(pathname),payload,now:now()});
+   const displayName=[user.first_name,user.last_name].filter(value=>typeof value==="string"&&value.trim()).join(" ").trim()||String(user.username||"").trim();
+   const result=await service.mutate({playerId,requestId,route:ACTIONS.get(pathname),payload,now:now(),displayName});
    // Match the Mini App contract: successful actions return the refreshed public state,
    // never the raw internal JSONB object. renderState is a read-only projection.
    const refreshed=await service.readState(playerId,{now:now()});
