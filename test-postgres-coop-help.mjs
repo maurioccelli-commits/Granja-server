@@ -10,7 +10,7 @@ const schema = `granja_help_${randomUUID().replaceAll("-", "")}`;
 const pool = new pg.Pool({ connectionString, max: 8, options: `-c search_path=${schema}` });
 const adapters = {
   async ensureHelper(client, id, name, now) {
-    await client.query("INSERT INTO players(id,name,banned,resources) VALUES($1,$2,false,10) ON CONFLICT(id) DO NOTHING",[id,name,now]);
+    await client.query("INSERT INTO players(id,name,banned,resources) VALUES($1,$2,false,10) ON CONFLICT(id) DO NOTHING",[id,name]);
   },
   async hydratePlayer(row) { return {...row, resources:Number(row.resources), plots:JSON.parse(row.plots)}; },
   async preparePlayer(p) { p.prepared=(p.prepared||0)+1; },
