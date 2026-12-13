@@ -22,16 +22,20 @@ export function canonicalPayloadHash(payload) {
 }
 
 export async function runPlayerAction(pool, {
-  playerId, requestId = randomUUID(), route, payload, now = Date.now(), execute,
+  playerId, requestId = randomUUID(), route, payload, now = Date.now(), execute, lockPlayerIds = [],
 }) {
   if (!isValidPlayerId(playerId)) throw Object.assign(new Error("Jugador inválido"), { status: 400 });
   if (!UUID_V4.test(requestId)) throw Object.assign(new Error("Identificador de acción inválido"), { status: 400 });
   if (typeof route !== "string" || !route || typeof execute !== "function") throw new TypeError("Acción incompleta");
+  if(!Array.isArray(lockPlayerIds)||lockPlayerIds.some(id=>!isValidPlayerId(id)))throw Object.assign(new Error("Bloqueos de jugador inválidos"),{status:400});
+  const ids=[...new Set([String(playerId),...lockPlayerIds.map(String)])].sort((a,b)=>BigInt(a)<BigInt(b)?-1:BigInt(a)>BigInt(b)?1:0);
   const hash = canonicalPayloadHash(payload ?? {});
   const result = await withTransaction(pool, async client => {
-    const player = await client.query("SELECT id, banned, state, version FROM players WHERE id=$1 FOR UPDATE", [String(playerId)]);
-    if (!player.rowCount) throw Object.assign(new Error("Jugador no encontrado"), { status: 404 });
-    if (player.rows[0].banned) throw Object.assign(new Error("Cuenta suspendida"), { status: 403 });
+    // Multi-player actions acquire every player row in ascending BIGINT order to avoid lock cycles.
+    const player = await client.query("SELECT id,banned,state,version FROM players WHERE id=ANY($1::bigint[]) ORDER BY id FOR UPDATE", [ids]);
+    const primary=player.rows.find(row=>String(row.id)===String(playerId));
+    if (!primary) throw Object.assign(new Error("Jugador no encontrado"), { status: 404 });
+    if (primary.banned) throw Object.assign(new Error("Cuenta suspendida"), { status: 403 });
 
     await client.query(
       `INSERT INTO player_action_requests(player_id,request_id,route,payload_hash,status,created_at)
@@ -46,9 +50,9 @@ export async function runPlayerAction(pool, {
     if (saved.route !== route || !Buffer.from(saved.payload_hash).equals(hash)) {
       throw Object.assign(new Error("El identificador ya se utilizó para otra acción"), { status: 409 });
     }
-    if (saved.status === "completed") return { replayed: true, result: saved.result, state: player.rows[0].state, version: player.rows[0].version };
+    if (saved.status === "completed") return { replayed: true, result: saved.result, state: primary.state, version: primary.version };
 
-    const next = await execute(client, structuredClone(player.rows[0].state), player.rows[0]);
+    const next = await execute(client, structuredClone(primary.state), {...primary,lockedPlayers:player.rows});
     if (!next || typeof next !== "object" || !("state" in next)) throw new TypeError("La acción debe devolver { state, result }");
     await client.query(
       "UPDATE players SET state=$2::jsonb,version=version+1,updated_at=$3 WHERE id=$1",
