@@ -67,7 +67,12 @@ try {
   // A verified payout updates withdrawal and ledger in one transaction.
   await request("mgr_withdraw_0003", 2, 3000);
   const hash = "ab".repeat(32);
+  await pool.query("UPDATE mgr_withdrawals SET network=NULL WHERE id=$1", ["mgr_withdraw_0003"]);
   const verification = { ok: true, status: "verified", verification: { status: "transfer_observed", network: "mainnet", transactionHash: hash, amount: "2", recipient: Address.parse("0QAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA").toRawString() } };
+  await assert.rejects(finalizeVerifiedPgMgrWithdrawal(pool, {
+    withdrawalId: "mgr_withdraw_0003", txHash: hash, verification, now: 3998,
+  }), /no coincide con el hash, red, importe y destino/);
+  await pool.query("UPDATE mgr_withdrawals SET network=$1 WHERE id=$2", ["mainnet", "mgr_withdraw_0003"]);
   await assert.rejects(finalizeVerifiedPgMgrWithdrawal(pool, {
     withdrawalId: "mgr_withdraw_0003", txHash: "cd".repeat(32),
     verification, now: 3999,
