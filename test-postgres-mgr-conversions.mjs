@@ -82,6 +82,8 @@ try {
       (2,'Farmer',false,0,0,'[]','[1,0]','[0,0]','[0,0]','[0,0]','[]',
        '{"seedProv":[{"eligible":1,"excluded":0},{"eligible":0,"excluded":0}]}',0,0),
       (3,'Farmer',false,0,0,'[]','[1,0]','[0,0]','[0,0]','[0,0]','[]',
+       '{"seedProv":[{"eligible":1,"excluded":0},{"eligible":0,"excluded":0}]}',0,0),
+      (4,'Farmer',false,0,0,'[]','[1,0]','[0,0]','[0,0]','[0,0]','[]',
        '{"seedProv":[{"eligible":1,"excluded":0},{"eligible":0,"excluded":0}]}',0,0)`,
   );
 
@@ -125,7 +127,7 @@ try {
 
   // The global fixed supply is serialized even when different players convert concurrently.
   await pool.query("UPDATE mgr_meta_nano SET value='999999999000000000' WHERE key='allocated_total'");
-  const global = await Promise.allSettled([convert(3, 0, 1, 6000), convert(2, 0, 0, 6001)]);
+  const global = await Promise.allSettled([convert(3, 0, 1, 6000), convert(4, 0, 1, 6001)]);
   assert.equal(global.filter((x) => x.status === "fulfilled").length, 1);
   assert.equal(global.filter((x) => x.status === "rejected").length, 1);
 
