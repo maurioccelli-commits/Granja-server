@@ -9,12 +9,12 @@ test("all versioned migrations apply cleanly and are repeatable", {skip:!process
   await migrate(pool);
   await migrate(pool);
   const versions=await pool.query("SELECT version FROM schema_migrations ORDER BY version");
-  assert.deepEqual(versions.rows.map(x=>Number(x.version)),[1,2,3,4,5]);
+  assert.deepEqual(versions.rows.map(x=>Number(x.version)),[1,2,3,4,5,6]);
   const required=[
    "players","player_action_requests","game_ledger","job_leases","outbox",
    "referrals","weekly_scores","monthly_scores","coops","coop_members","coop_help_log",
    "game_codes","code_redemptions","code_failures","game_events","farm_activity","ad_events","payment_events",
-   "admin_audit","alerts","community_channels","community_sponsors","community_claims",
+   "admin_audit","alerts","ad_tickets","ad_rewards","ad_log","community_channels","community_sponsors","community_claims",
    "market_listings","market_ledger","market_requests","market_reviews","market_rate_limits",
    "market_abuse_events","market_risk_events","market_restrictions","market_restriction_log",
    "market_player_notes","market_admin_decisions"
@@ -30,5 +30,7 @@ test("all versioned migrations apply cleanly and are repeatable", {skip:!process
   assert.equal(requestType.rows[0]?.data_type,"text");
   const codeStatus=await pool.query("SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conrelid='game_codes'::regclass AND conname='game_codes_status_allowed'");
   assert.ok(codeStatus.rows[0]?.def.includes("'off'"));
+  const monetagPlayerNull=await pool.query("SELECT is_nullable FROM information_schema.columns WHERE table_name='ad_events' AND column_name='player_id'");
+  assert.equal(monetagPlayerNull.rows[0]?.is_nullable,"YES");
  }finally{await pool.end();}
 });
