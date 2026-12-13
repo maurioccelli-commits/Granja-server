@@ -100,3 +100,5 @@ jobs:
         run: node --no-warnings test-postgres-player-action.mjs
       - name: Run PostgreSQL scheduled job lease and fencing tests
         run: node --no-warnings test-postgres-job-leases.mjs
+      - name: Syntax-check server runtime
+        run: node --check server.js
