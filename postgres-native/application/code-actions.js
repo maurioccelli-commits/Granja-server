@@ -9,13 +9,14 @@ const CODE_PATTERN=/^[A-Z0-9_-]{3,24}$/;
 
 function normalizeRewards(raw){
  if(!raw||typeof raw!=="object"||Array.isArray(raw))fail("Premio inválido");
- const rewards={harv:0,qty:0,crop:0,aguas:0,remedios:0,parcelas:0};
- for(const key of Object.keys(rewards)){
-  const value=raw[key]??0;
-  if(!Number.isSafeInteger(value)||value<0)fail("Premio inválido");
-  rewards[key]=value;
- }
+ const rewards={harv:raw.harv??0,qty:raw.qty??0,crop:raw.crop??0,aguas:raw.aguas??0,remedios:raw.remedios??0,parcelas:raw.parcelas??0};
+ if(!Number.isFinite(rewards.harv)||rewards.harv<0||rewards.harv>1e7)fail("Premio de cosecha inválido");
+ if(!Number.isSafeInteger(rewards.qty)||rewards.qty<0||rewards.qty>1e5)fail("Cantidad de semillas inválida");
  if(rewards.qty>0)validateCrop(rewards.crop);
+ for(const key of ["aguas","remedios","parcelas"]){
+  if(!Number.isSafeInteger(rewards[key])||rewards[key]<0||rewards[key]>1000)fail("Premio inválido");
+ }
+ if(!rewards.harv&&!rewards.qty&&!rewards.aguas&&!rewards.remedios&&!rewards.parcelas)fail("El código no contiene premios");
  return rewards;
 }
 
