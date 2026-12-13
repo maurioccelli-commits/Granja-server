@@ -1,6 +1,6 @@
 import { addSeedLot } from "../domains/seeds.js";
 import { FARM_RULES, stepFarmPlots, waterPlot } from "../domains/farm.js";
-import { ANIMALS, addAnimal } from "../domains/animals.js";
+import { ANIMALS, addAnimal, normalizeAnimal, syncGroupCareTimers } from "../domains/animals.js";
 import { CROPS, HOUR } from "../domains/crops.js";
 import { createFarmerState, farmerLevel } from "../domains/farmer.js";
 
@@ -32,13 +32,21 @@ function doubleAnimals(group,until,rng,doubleChance) {
 function newFarmer(now) {
   return createFarmerState(now,CROPS.length);
 }
+function canWaterAnimals(group,hours,now){
+  if(!group||group.n<1||![12,24].includes(hours))return false;
+  normalizeAnimal(group,now);
+  return group.an.length===group.n&&group.an.every(record=>
+    Math.max(0,finite(record.wa)-now)+hours*HOUR<=FARM_RULES.maxWaterH*HOUR+1);
+}
 function applyWateringAnimal(state,animalIndex,hours,now,{rng,doubleChance}) {
   const group=state.animals[animalIndex];
-  if (!group || group.n<1) return { watered:false };
-  const until=Math.min(Math.max(now,finite(group.wa))+hours*HOUR,now+FARM_RULES.maxWaterH*HOUR);
-  group.wa=until;
-  doubleAnimals(group,until,rng,doubleChance);
-  return {watered:true,until};
+  if(!canWaterAnimals(group,hours,now))return {watered:false};
+  for(const record of group.an){
+    record.wa=Math.min(Math.max(now,finite(record.wa))+hours*HOUR,now+FARM_RULES.maxWaterH*HOUR);
+  }
+  syncGroupCareTimers(group);
+  doubleAnimals(group,Math.min(...group.an.map(record=>record.wa)),rng,doubleChance);
+  return {watered:true,until:group.wa};
 }
 
 export function createTelegramStarsPurchaseHandlers({
@@ -73,8 +81,7 @@ export function createTelegramStarsPurchaseHandlers({
         if(p.animal!==4 || !Number.isInteger(p.qty) || p.qty<1 || draft.animals[4].n+p.qty>ANIMALS[4].max) return fail("No se puede comprar ese animal");
         break;
       case "animal_watering":
-        if(!draft.animals[p.animal] || draft.animals[p.animal].n<1
-          || Math.max(0,finite(draft.animals[p.animal].wa)-now)+p.hours*HOUR>FARM_RULES.maxWaterH*HOUR+1) return fail("Esos animales no se pueden regar ahora");
+        if(!canWaterAnimals(draft.animals[p.animal],p.hours,now)) return fail("Esos animales no se pueden regar ahora");
         break;
       case "accelerator":
         if(!isGrowing(draft.plots[p.plot])) return fail("Ese cultivo ya no está creciendo");
