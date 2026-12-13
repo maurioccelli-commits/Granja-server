@@ -1,4 +1,3 @@
-import {CROPS} from "../domains/crops.js";
 import {ANIMALS,countSickAnimals} from "../domains/animals.js";
 import {farmerLevel,farmerView} from "../domains/farmer.js";
 import {buildOrdersView,ORDER_RULES} from "../domains/orders.js";
@@ -136,7 +135,7 @@ export function createLegacyPublicStateRenderer(config={}){
    status:row.status,dur:Number(row.duration_ms),ends:Number(row.ends_at),rem:Number(row.remaining_ms),
    starts:Number(row.starts_at),created:Number(row.created_at),updated:Number(row.updated_at),
   }));
-  const {events,mods}=publicEventRows(eventRows,now,extra);
+  const {events,mods}=publicEventRows(eventRows,now,extra,weatherEnabled);
   const adsgramEnabled=!!adsConfig.adsBlockId,monetagEnabled=!!adsConfig.monetagZone;
   const animalDefs=animals.map(animal=>({
    ...animal,lvCost:animal.lv?[1,2,3,4].map(level=>Math.round(number(animal.price)/8*level)):[],
