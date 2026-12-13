@@ -9,6 +9,7 @@ import { addFarmerXp } from "../domains/farmer.js";
 import { trackMissionProgress,rollDailyMissions,weekOf,monthOf } from "../domains/missions.js";
 import { HOUR } from "../domains/crops.js";
 import { appendGameLedger } from "./ledger.js";
+import { createCodeActionHandlers,reserveCodeAttempt,clearCodeFailures } from "./code-actions.js";
 
 export function createFarmApplicationService(options={}){
   const {pool,actionRunner,modifiers,rng=Math.random,waterPrice,isCropUnlocked,renderState}=options;
@@ -31,6 +32,7 @@ export function createFarmApplicationService(options={}){
     ...createFarmActionHandlers({modifiers,rng,track,awardXp,addWeeklyScore,recordLedger,waterPrice,isCropUnlocked}),
     ...createStakingActionHandlers({track,recordLedger}),
     ...createAnimalActionHandlers({modifiers,rng,track,recordLedger,addWeeklyScore,waterPrice}),
+    ...createCodeActionHandlers({recordLedger}),
   };
   // This default preparation covers staking, crop growth, animal production and daily missions.
   // Supply beforeAction to replace it with the complete ordered legacy lifecycle
@@ -51,7 +53,21 @@ export function createFarmApplicationService(options={}){
   }];
   const beforeAction=options.beforeAction??defaultBeforeAction;
   const afterAction=options.afterAction??[];
-  return createPlayerApplicationService({
+  const service=createPlayerApplicationService({
     pool,actions,beforeAction,afterAction,actionRunner,renderState,
   });
+  const mutate=async(args)=>{
+    if(args?.route!=="canjear")return service.mutate(args);
+    const now=args.now??Date.now();
+    await reserveCodeAttempt(pool,args.playerId,now);
+    try{
+      const result=await service.mutate(args);
+      await clearCodeFailures(pool,args.playerId);
+      return result;
+    }catch(error){
+      // The counter is a separate committed write and survives rollback of the player action.
+      throw error;
+    }
+  };
+  return Object.freeze({...service,mutate});
 }
