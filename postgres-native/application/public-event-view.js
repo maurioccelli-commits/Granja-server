@@ -4,13 +4,16 @@ import {eventView} from "../domains/weather.js";
 export async function buildPublicEventView(client,player,now){
  if(!client||typeof client.query!=="function")throw new TypeError("Se requiere cliente PostgreSQL");
  const result=await client.query(
-  "SELECT id,type,title,description AS descr,params,status,duration_ms AS dur,ends_at AS ends_at,remaining_ms AS rem,starts_at AS starts,created_at AS created FROM game_events WHERE status IN ('active','paused') ORDER BY id DESC LIMIT 5"
+  "SELECT id,type,title,description AS descr,params,status,duration_ms AS dur,ends_at,remaining_ms AS rem,starts_at AS starts,created_at AS created FROM game_events WHERE status IN ('active','paused') OR (status='scheduled' AND starts_at <= $1) ORDER BY id DESC LIMIT 5",
+  [now]
  );
  const claimed=new Set((player.extra?.eg||[]).map(String));
  return result.rows.map(row=>{
+  const projectedStatus=row.status==="scheduled"?"active":row.status;
+  const projectedEnds=row.status==="scheduled"?Number(row.starts)+Number(row.rem):Number(row.ends_at);
   const view=eventView({
    id:String(row.id),type:row.type,title:row.title,descr:row.descr,params:row.params,
-   status:row.status,dur:Number(row.dur),ends:Number(row.ends_at),
+   status:projectedStatus,dur:Number(row.dur),ends:projectedEnds,
    rem:Number(row.rem),starts:Number(row.starts),created:Number(row.created)
   },now);
   return {...view,gift:row.type==="regalo"&&row.status==="active"
