@@ -74,11 +74,13 @@ export function createFarmApplicationService(options={}){
           adsAvailable:!!options.adsAvailable,
         })),
         persistWeeklyScore:options.farmerOffline.persistWeeklyScore??addWeeklyScore,
-        workDependencies:options.farmerOffline.workDependencies??((ctx,state,_farmer,at,hooks)=>
-          createLegacyFarmerWorkDependencies({
-            context:ctx,state,rng,
-            modifiersAt:options.farmerOffline.modifiersAt??((currentContext,currentState,timestamp)=>
-              (typeof modifiers==="function"?modifiers({...currentContext,now:timestamp},currentState):{})||{}),
+        workDependencies:options.farmerOffline.workDependencies??((ctx,state,_farmer,at,hooks)=>{
+          const modifiersAt=options.farmerOffline.modifiersAt??(typeof modifiers==="function"
+            ? ((currentContext,currentState,timestamp)=>modifiers({...currentContext,now:timestamp},currentState)||{})
+            : null);
+          if(!modifiersAt)throw new TypeError("farmer requiere modifiersAt histórico para reproducir clima y eventos");
+          return createLegacyFarmerWorkDependencies({
+            context:ctx,state,rng,modifiersAt,
             trackAction:(player,kind)=>{
               const result=track({...ctx,now:at},player,kind);
               if(result&&typeof result.then==="function")
@@ -86,7 +88,8 @@ export function createFarmApplicationService(options={}){
               return result;
             },
             weekAdd:hooks.weekAdd,
-          })),
+          });
+        }),
       });
     legacyLifecycle.farmerWork=(ctx,state)=>processFarmer(ctx,state);
   }
