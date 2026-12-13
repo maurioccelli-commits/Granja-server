@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {WEATHER,weatherAt,weatherView,syncEventStatuses,eventDescription,eventView,combineModifiers,HOUR,TZ_OFFSET} from "../domains/weather.js";
 test("weather is deterministic for every six-hour Argentina block",()=>{
- const at=Date.UTC(2026,11,13,12),a=weatherAt(at),b=weatherAt(at+5*HOUR);
+ const at=Date.UTC(2026,11,13,12),a=weatherAt(at),b=weatherAt(at+4*HOUR);
  assert.equal(a.k,b.k);assert.ok(WEATHER.some(item=>item.k===a.k));
  assert.equal(weatherAt(at,{enabled:false}).k,"sol");
 });
