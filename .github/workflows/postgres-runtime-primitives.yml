@@ -19,9 +19,11 @@ on:
       - "test-postgres-player-state.mjs"
       - "lib/postgres-player-action.js"
       - "test-postgres-player-action.mjs"
+      - "public/index.html"
       - "lib/postgres-player-action-idempotency.js"
       - "migrations/pg/001_player_action_requests.sql"
       - "test-postgres-player-action-idempotency.mjs"
+      - "public/index.html"
       - ".github/workflows/postgres-runtime-primitives.yml"
   push:
     branches:
@@ -96,3 +98,5 @@ jobs:
         run: node --no-warnings test-postgres-player-action.mjs
       - name: Run PostgreSQL durable player action idempotency tests
         run: node --no-warnings test-postgres-player-action-idempotency.mjs
+      - name: Check Mini App inline JavaScript syntax
+        run: node --no-warnings scripts/check-inline-js.mjs
