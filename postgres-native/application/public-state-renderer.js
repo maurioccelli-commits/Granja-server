@@ -137,9 +137,9 @@ export function createLegacyPublicStateRenderer(config={}){
   }));
   const {events,mods}=publicEventRows(eventRows,now,extra,weatherEnabled);
   const adsgramEnabled=!!adsConfig.adsBlockId,monetagEnabled=!!adsConfig.monetagZone;
-  const animalDefs=animals.map(animal=>({
-   ...animal,lvCost:animal.lv?[1,2,3,4].map(level=>Math.round(number(animal.price)/8*level)):[],
-  }));
+  const animalDefs=animals.map(animal=>animal.lv
+   ?{...animal,lvCost:[1,2,3,4].map(level=>Math.round(number(animal.price)/8*level))}
+   :{...animal});
   const ownedThemes=["pradera",...array(extra.th)];
   const activeTheme=ownedThemes.includes(extra.ta)?extra.ta:"pradera";
   const orders=buildOrdersView(state,now,{definitions:animals,rules:orderRules,animalMultiplier:mods.ani,ensure:false});
@@ -159,10 +159,10 @@ export function createLegacyPublicStateRenderer(config={}){
    stakeCd:Number(stakeCooldownH)*HOUR,lastAd:null,
    ads:{
     enabled:adsgramEnabled,enabledAny:adsgramEnabled||monetagEnabled,
-    blockId:adsConfig.adsBlockId||"",monetag:monetagEnabled,adsgram:adsgramEnabled,
-    reward:1,baseReward:1,accelMin:number(adsConfig.adAccelMin),
-    left:adsgram.left,leftHour:adsgram.leftHour,leftDay:adsgram.leftDay,
-    monetagLeft:monetag.left,monetagLeftHour:monetag.leftHour,monetagLeftDay:monetag.leftDay,
+    blockId:adsConfig.adsBlockId||"",
+    monetag:monetagEnabled?{zone:adsConfig.monetagZone,sdk:adsConfig.monetagSdk,left:monetag.left,leftHour:monetag.leftHour,leftDay:monetag.leftDay,cooldown:monetag.cool}:null,
+    adsgram:adsgramEnabled,reward:1,baseReward:1,accelMin:number(adsConfig.adAccelMin),
+    left:adsgram.left,leftHour:adsgram.leftHour,leftDay:adsgram.leftDay,cooldown:adsgram.cool,
    },
    accel:{stars:Number(accelStars),hours:Number(rules.accelHours)},
    avisos:!extra.noav,
