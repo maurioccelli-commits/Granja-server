@@ -1,12 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createFarmerState } from "../domains/farmer.js";
 import { createFarmerOfflineProcessor } from "../application/farmer-service.js";
 
 const H=3_600_000;
 const makePlayer=()=>({
   harv:0,seeds:[0],stakes:[0],earned:[0],plots:[null],animals:[{n:0}],
   extra:{d:0,wa:[0],fm:{until:100*H,lt:0,crop:0,sd:[0],sp:[{eligible:0,excluded:0}],on:{pl:0,co:0,re:0,al:0,cu:0},cnt:{co:0,si:0,re:0,al:0},tr:false}},
+});
+const completeWorkDependencies=(overrides={})=>({
+  takeFarmerSeed:()=>true,
+  plantCrop:(_crop,t)=>({c:0,rem:10,lt:t}),
+  payCrop:()=>0,
+  sickThreshold:()=>null,
+  doubleAnimal:()=>{},
+  doublePlot:()=>{},
+  weekAdd:()=>{},
+  trackAction:()=>{},
+  ...overrides,
 });
 
 test("offline farmer processor replays roll, accrual and work in chronological order",()=>{
@@ -15,8 +25,7 @@ test("offline farmer processor replays roll, accrual and work in chronological o
   rollAt:(_ctx,_player,at)=>events.push(["roll",at]),
   accrueAt:(_ctx,_player,at)=>events.push(["accrue",at]),
   nextTask:(_player,_farmer,at)=>at<2*H?2*H:Infinity,
-  workDependencies:(_ctx,_state,_farmer,at)=>({
-   takeFarmerSeed:()=>true,plantCrop:()=>null,payCrop:()=>0,
+  workDependencies:(_ctx,_state,_farmer,at)=>completeWorkDependencies({
    trackAction:()=>events.push(["track",at]),
   }),
  });
@@ -40,10 +49,8 @@ test("offline farmer processor uses injected work dependencies and keeps executi
   rollAt(){},
   accrueAt(){},
   nextTask:(_p,_f,at)=>at<1?1:Infinity,
-  workDependencies:(_ctx,_state,_farmer,at)=>({
+  workDependencies:(_ctx,_state,_farmer,at)=>completeWorkDependencies({
    takeFarmerSeed:()=>{events.push(["seed",at]);return true;},
-   plantCrop:(_crop,t)=>({c:0,rem:10,lt:t}),
-   payCrop:()=>0,
   }),
  });
  const result=process({now:2},player);
@@ -52,4 +59,17 @@ test("offline farmer processor uses injected work dependencies and keeps executi
  assert.deepEqual(events,[["seed",1]]);
  assert.equal(player.plots[0].lt,1);
  assert.equal(player.extra.fm.lt,2);
+});
+
+test("offline farmer processor refuses silent no-op defaults for economy and double-production rules",()=>{
+ const player=makePlayer();
+ player.extra.fm.on={pl:1,co:0,re:0,al:0,cu:0};
+ player.extra.fm.sd[0]=1;
+ const process=createFarmerOfflineProcessor({
+  rollAt(){},
+  accrueAt(){},
+  nextTask:()=>1,
+  workDependencies:()=>({takeFarmerSeed:()=>true,plantCrop:()=>null,payCrop:()=>0}),
+ });
+ assert.throws(()=>process({now:2},player),/sickThreshold, doubleAnimal, doublePlot, weekAdd, trackAction/);
 });
