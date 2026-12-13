@@ -13,6 +13,7 @@ import { HOUR } from "../domains/crops.js";
 import { appendGameLedger } from "./ledger.js";
 import { createCodeActionHandlers,reserveCodeAttempt,clearCodeFailures } from "./code-actions.js";
 import { createMarketApplicationService } from "./market-service.js";
+import { createLegacyLifecycleHooks } from "./legacy-lifecycle.js";
 
 export function createFarmApplicationService(options={}){
   const {pool,actionRunner,modifiers,rng=Math.random,waterPrice,isCropUnlocked,renderState}=options;
@@ -55,8 +56,13 @@ export function createFarmApplicationService(options={}){
       adsAvailable:!!options.adsAvailable,
     });
   }];
-  const beforeAction=options.beforeAction??defaultBeforeAction;
-  const afterAction=options.afterAction??[];
+  // The full legacy lifecycle is opt-in and fail-closed until every PostgreSQL
+  // implementation is supplied. Never silently claim parity from the partial default.
+  const legacyHooks=options.legacyLifecycle
+    ? createLegacyLifecycleHooks(options.legacyLifecycle)
+    : null;
+  const beforeAction=legacyHooks?.beforeAction??options.beforeAction??defaultBeforeAction;
+  const afterAction=legacyHooks?.afterAction??options.afterAction??[];
   const service=createPlayerApplicationService({
     pool,actions,beforeAction,afterAction,actionRunner,renderState,
   });
