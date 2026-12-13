@@ -43,6 +43,17 @@ export function buildAnimalCareView(state,now=Date.now()){
  }).filter(Boolean);
 }
 
+export function buildAnimalCareDashboard(state,now=Date.now()){
+ const groups=buildAnimalCareView(state,now);
+ return {
+  groups,
+  total:groups.reduce((sum,group)=>sum+group.count,0),
+  hungry:groups.reduce((sum,group)=>sum+group.hungry,0),
+  thirsty:groups.reduce((sum,group)=>sum+group.thirsty,0),
+  sick:groups.reduce((sum,group)=>sum+group.sick,0),
+ };
+}
+
 export function createAnimalActionHandlers({
  rng=Math.random,modifiers=()=>({}),track=async()=>{},recordLedger=async()=>{},
  addWeeklyScore=async()=>{},waterPrice=(hours)=>hours===24?25:15,
