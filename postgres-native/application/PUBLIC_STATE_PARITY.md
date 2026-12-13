@@ -9,7 +9,7 @@ This is the implementation and verification checklist for the legacy `view(p)` c
 - `player-service.readState()` runs `BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY`, reads the player and all renderer SQL through the same client, and commits or rolls back as one snapshot.
 - The renderer uses the caller's single `now` value for time-dependent projections and never writes JSONB or relational tables.
 - Weekly orders and periodic missions now have non-mutating projection modes. Missing/unprepared order state renders as empty; the renderer does not generate random orders.
-- `GET /api/estado` is registered in the game-route adapter. It first runs the no-op `estado` action so lifecycle hooks can prepare the player, then performs the read-only projection at the same timestamp. It returns 503 unless the complete legacy lifecycle is configured.
+- `GET /api/estado` is registered in the game-route adapter. It first runs the no-op `estado` action so lifecycle hooks can prepare the player, then performs the read-only projection at the same timestamp. All game mutations and provider reward callbacks also return 503 unless the complete legacy lifecycle is configured.
 - CI tests the 46-key contract, configuration defaults and overrides, non-mutation, the lifecycle gate, and that PostgreSQL rejects an attempted write inside the renderer's read-only transaction.
 
 ## Contract keys and provenance
