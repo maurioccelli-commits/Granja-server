@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createFarmApplicationService } from "../application/farm-service.js";\nimport { HOUR } from "../domains/crops.js";
+import { createFarmApplicationService } from "../application/farm-service.js";
+import { HOUR } from "../domains/crops.js";
 
 function fullState(){
  return {level:1,harv:1000,seeds:Array(25).fill(0),seedLots:Array.from({length:25},()=>({eligible:0,excluded:0})),stakes:Array(25).fill(0),stakeLots:Array.from({length:25},()=>({eligible:0,excluded:0})),earned:Array(25).fill(0),earnedLots:Array.from({length:25},()=>({eligible:0,excluded:0})),collects:Array(25).fill(0),stake_t:0,plots:[null],animals:[{n:1,fu:2*HOUR,wa:2*HOUR,pt:0,st:0,an:[{g:0,sk:10*HOUR}]}],extra:{gxp:0,wa:[0]}};
