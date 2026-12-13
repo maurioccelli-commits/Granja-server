@@ -80,6 +80,37 @@ async function saveState(client,id,state,now){
 async function insertLedger(client,{listing,actor,counterparty,kind,itemQty,payQty=0,fee=0,now}){
  await client.query("INSERT INTO market_ledger(listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",[listing.id,String(actor),String(counterparty),kind,listing.item_type,listing.item_id,itemQty,listing.pay_type,listing.pay_id,payQty,fee,now]);
 }
+async function insertRisk(client,{kind,buyerId,sellerId=null,listingId,observedCount,windowStart,now}){
+ await client.query("INSERT INTO market_risk_events(kind,buyer_id,seller_id,listing_id,observed_count,window_start,occurred_at) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(kind,buyer_id,seller_id,window_start) DO UPDATE SET listing_id=EXCLUDED.listing_id,observed_count=EXCLUDED.observed_count,occurred_at=EXCLUDED.occurred_at",[kind,String(buyerId),sellerId===null?null:String(sellerId),listingId,observedCount,windowStart,now]);
+}
+async function inspectMarketRisk(client,{listingId,buyerId,sellerId,now}){
+ const flags=[],pairWindow=Math.floor(now/600_000)*600_000,dayWindow=Math.floor(now/86_400_000)*86_400_000,sinceDay=now-86_400_000;
+ const pair=await client.query("SELECT COUNT(*)::int n FROM market_ledger WHERE kind='purchase' AND actor_id=$1 AND counterparty_id=$2 AND created_at>=$3",[String(buyerId),String(sellerId),now-600_000]);
+ const pairCount=Number(pair.rows[0].n);
+ if(pairCount>=8){await insertRisk(client,{kind:"rapid_repeat_pair",buyerId,sellerId,listingId,observedCount:pairCount,windowStart:pairWindow,now});flags.push("rapid_repeat_pair");}
+ const reverse=await client.query("SELECT COUNT(*)::int n FROM market_ledger WHERE kind='purchase' AND actor_id=$1 AND counterparty_id=$2 AND created_at>=$3",[String(sellerId),String(buyerId),sinceDay]);
+ const reverseCount=Number(reverse.rows[0].n);
+ if(reverseCount>0){await insertRisk(client,{kind:"reciprocal_trading",buyerId,sellerId,listingId,observedCount:reverseCount,windowStart:dayWindow,now});flags.push("reciprocal_trading");}
+ const cycles=await client.query(`SELECT DISTINCT l1.actor_id AS a,l1.counterparty_id AS b,l2.counterparty_id AS c
+  FROM market_ledger l1 JOIN market_ledger l2 ON l2.actor_id=l1.counterparty_id
+  JOIN market_ledger l3 ON l3.actor_id=l2.counterparty_id AND l3.counterparty_id=l1.actor_id
+  WHERE l1.kind='purchase' AND l2.kind='purchase' AND l3.kind='purchase'
+   AND l1.actor_id=$1 AND l1.counterparty_id=$2
+   AND l2.counterparty_id<>l1.actor_id AND l2.counterparty_id<>l1.counterparty_id
+   AND l1.created_at>=$3 AND l2.created_at>=$3 AND l3.created_at>=$3
+   AND l1.created_at<=$4 AND l2.created_at<=$4 AND l3.created_at<=$4 LIMIT 20`,
+  [String(buyerId),String(sellerId),sinceDay,now]);
+ if(cycles.rowCount){const participants=new Set();for(const row of cycles.rows){participants.add(String(row.a));participants.add(String(row.b));participants.add(String(row.c));}
+  await insertRisk(client,{kind:"group_trade_cycle",buyerId,sellerId,listingId,observedCount:participants.size,windowStart:dayWindow,now});flags.push("group_trade_cycle");}
+ for(const hubId of new Set([String(buyerId),String(sellerId)])){
+  const hub=await client.query(`SELECT COUNT(DISTINCT CASE WHEN actor_id=$1 THEN counterparty_id ELSE actor_id END)::int participants,COUNT(*)::int operations
+   FROM market_ledger WHERE kind='purchase' AND (actor_id=$1 OR counterparty_id=$1) AND created_at>=$2 AND created_at<=$3`,
+   [hubId,sinceDay,now]);
+  const participants=Number(hub.rows[0].participants);
+  if(participants>=5){await insertRisk(client,{kind:"market_account_hub",buyerId:hubId,sellerId:null,listingId,observedCount:participants,windowStart:dayWindow,now});flags.push("market_account_hub");}
+ }
+ return flags;
+}
 export function createMarketApplicationService({pool,active=false,preparePlayer=async()=>{},crops=[],animals=[],authorizeAdmin:optionsAuthorizeAdmin}={}){
  if(!pool||typeof pool.query!=="function")throw new TypeError("Se requiere pool PostgreSQL");
  async function prepare(ctx,player){if(player.banned)fail("Tu cuenta está suspendida");await preparePlayer(ctx,player.state,player);}
@@ -152,8 +183,7 @@ export function createMarketApplicationService({pool,active=false,preparePlayer=
    const updated=await client.query("UPDATE market_listings SET qty_left=$2,status=$3,updated_at=$4,item_provenance=$5::jsonb WHERE id=$1 AND status='active' AND qty_left>=$6",[listing.id,left,status,now,JSON.stringify(remainingLot||{}),payload.qty]);
    if(updated.rowCount!==1)fail("La oferta cambió durante la compra. Actualizá el mercado",409);
    await insertLedger(client,{listing,actor:playerId,counterparty:sellerId,kind:"purchase",itemQty:payload.qty,payQty:total,fee,now});
-   const risk=await client.query("SELECT COUNT(*)::int n FROM market_ledger WHERE kind='purchase' AND actor_id=$1 AND counterparty_id=$2 AND created_at>$3",[String(playerId),sellerId,now-60*60*1000]);
-   if(risk.rows[0].n>=5)await client.query("INSERT INTO market_risk_events(kind,buyer_id,seller_id,listing_id,observed_count,window_start,occurred_at) VALUES('counterparty_velocity',$1,$2,$3,$4,$5,$6) ON CONFLICT(kind,buyer_id,seller_id,window_start) DO UPDATE SET observed_count=EXCLUDED.observed_count,occurred_at=EXCLUDED.occurred_at",[String(playerId),sellerId,listing.id,risk.rows[0].n,Math.floor(now/3600000)*3600000,now]);
+   await inspectMarketRisk(client,{listingId:listing.id,buyerId:playerId,sellerId,now});
    const result={ok:true,listingId:listing.id,qty:payload.qty,total,fee,sellerReceives:net};
    await saveRequest(client,{requestId,playerId,action:"buy",hash:claim.hash,result,now});
    return {replayed:false,result};
