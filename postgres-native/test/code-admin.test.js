@@ -7,7 +7,7 @@ function client({duplicate=false,exists=true}={}){
  const calls=[];
  return {calls,query:async(sql,params)=>{
   calls.push({sql,params});
-  if(sql.includes("SELECT code FROM game_codes"))return {rows:exists?[{code:params[0],starts_at:0,posted:false,status:"off"}]:[],rowCount:exists?1:0};
+  if(sql.includes("FROM game_codes WHERE code=$1"))return {rows:exists?[{code:params[0],starts_at:0,posted:false,status:"off"}]:[],rowCount:exists?1:0};
   if(sql.includes("SELECT code,rewards"))return {rows:[{code:"QUEUE1"}],rowCount:1};
   if(sql.includes("SELECT * FROM game_codes"))return {rows:[],rowCount:0};
   if(sql.includes("COUNT(*)::int AS total"))return {rows:[{total:0}],rowCount:1};
