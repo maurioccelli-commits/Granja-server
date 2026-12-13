@@ -29,6 +29,8 @@ on:
       - "lib/postgres-idempotent-code-redemption.js"
       - "test-postgres-code-redemption.mjs"
       - "test-postgres-idempotent-code-redemption.mjs"
+      - "lib/postgres-promo-reward.js"
+      - "test-postgres-promo-reward.mjs"
       - ".github/workflows/postgres-runtime-primitives.yml"
   push:
     branches:
@@ -41,6 +43,7 @@ on:
       - "work/postgresql-player-state-adapter-v1"
       - "work/postgresql-player-action-v1"
       - "work/postgresql-code-redemption-idempotent-v1"
+      - "work/postgresql-promo-reward-domain-v1"
     paths:
       - "lib/postgres-transaction.js"
       - "test-postgres-transaction-primitives.mjs"
@@ -65,6 +68,8 @@ on:
       - "lib/postgres-idempotent-code-redemption.js"
       - "test-postgres-code-redemption.mjs"
       - "test-postgres-idempotent-code-redemption.mjs"
+      - "lib/postgres-promo-reward.js"
+      - "test-postgres-promo-reward.mjs"
       - "public/index.html"
       - ".github/workflows/postgres-runtime-primitives.yml"
 
@@ -116,6 +121,8 @@ jobs:
         run: node --no-warnings test-postgres-code-redemption.mjs
       - name: Run PostgreSQL idempotent promo code player action tests
         run: node --no-warnings test-postgres-idempotent-code-redemption.mjs
+      - name: Run promo reward domain and seed provenance tests
+        run: node --no-warnings test-postgres-promo-reward.mjs
       - name: Check server JavaScript syntax
         run: node --check server.js
       - name: Check Mini App inline JavaScript syntax
