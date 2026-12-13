@@ -14,7 +14,7 @@ const pool = new pg.Pool({ connectionString, max: 8, options: `-c search_path=${
 const base = {
   pool, playerId: 1, address: "0QAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
   chain: "-3", proof: { payload: "" }, stateInit: "state-init",
-  expectedDomain: "mini-granja.example", now: 2000,
+  expectedDomain: "mini-granja.example", now: 2000, clock: () => 2000,
 };
 
 try {
@@ -37,6 +37,7 @@ try {
   });
   assert.equal(result.ok, true);
   assert.equal(result.status, "verified");
+  assert.equal(result.playerId, 1);
   assert.equal(result.network, "testnet");
   assert.equal(seen[0].payload.network, "-3");
   assert.equal(seen[0].payload.proof.state_init, "state-init");
@@ -80,6 +81,10 @@ try {
   });
   assert.equal(wrongNetwork.status, "wrong_network");
 
+  await assert.rejects(verifyAndConsumePgTonWalletProof({
+    ...base, expectedNetwork: "42", proof: { payload: replacement.payload }, verify,
+  }), /Red TON esperada inválida/);
+
   const invalid = await verifyAndConsumePgTonWalletProof({
     ...base, playerId: 2, now: 6000, proof: { payload: replacement.payload }, verify: async () => false,
   });
@@ -88,6 +93,18 @@ try {
     ...base, playerId: 2, now: 6001, proof: { payload: replacement.payload }, verify,
   });
   assert.equal(retry.ok, true);
+
+  // A proof that starts before expiry but finishes after expiry must not consume the challenge.
+  const expiresDuringVerification = await issuePgTonProofChallenge(pool, 4, 1000);
+  let verificationClock = 1000;
+  const expiresWhileChecking = await verifyAndConsumePgTonWalletProof({
+    ...base, playerId: 4, now: 1000, clock: () => verificationClock,
+    proof: { payload: expiresDuringVerification.payload },
+    verify: async () => { verificationClock = expiresDuringVerification.expires; return true; },
+  });
+  assert.equal(expiresWhileChecking.status, "challenge_invalid_or_expired");
+  assert.equal(Number((await pool.query("SELECT COUNT(*) n FROM mgr_ton_proof_challenges WHERE player_id=4")).rows[0].n), 1,
+    "un desafío vencido durante la verificación permanece sin consumir");
 
   const missingDomain = await verifyAndConsumePgTonWalletProof({
     ...base, expectedDomain: "", proof: { payload: "anything" }, verify,
