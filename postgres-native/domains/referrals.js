@@ -10,6 +10,8 @@ const fail=message=>{const error=new Error(message);error.status=400;throw error
 export function normalizeReferralId(value){
  const id=String(value??"").trim();
  if(!/^\d{1,20}$/.test(id)||/^0+$/.test(id))return null;
+ try{const numeric=BigInt(id);if(numeric<=0n||numeric>9223372036854775807n)return null;}
+ catch{return null;}
  return id.replace(/^0+(?=\d)/,"");
 }
 export function shouldQualifyReferral(player,{enabled=REFERRAL_RULES.on,meta=REFERRAL_RULES.meta}={}){
