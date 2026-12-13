@@ -8,7 +8,7 @@ import {buildPeriodView,weekOf,monthOf} from "../domains/missions.js";
 
 const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status});};
 const finite=value=>Number.isFinite(Number(value))?Number(value):0;
-function grantReward(player,reward,now){
+export function grantProgressionReward(player,reward,now){
  const entries=[],details=[];
  const harvest=finite(reward.harv);
  if(harvest>0){player.harv=finite(player.harv)+harvest;entries.push({resource:"harvest",delta:harvest});details.push(`${harvest} 🌾`);}
@@ -43,7 +43,7 @@ export function createProgressionActionHandlers({rng=Math.random,recordLedger=as
  if(typeof rng!=="function")throw new TypeError("rng debe ser una función");
  const actions={
   "mision/cobrar":async(ctx,state,{i}={})=>{
-   const entries=[];const result=claimDailyMission(state,i,{award:(player,reward)=>{const granted=grantReward(player,reward,ctx.now);entries.push(...granted.entries);return granted.summary;}});
+   const entries=[];const result=claimDailyMission(state,i,{award:(player,reward)=>{const granted=grantProgressionReward(player,reward,ctx.now);entries.push(...granted.entries);return granted.summary;}});
    await writeEntries(recordLedger,ctx,entries);return result;
   },
   "mision/bonus":async(ctx,state)=>{
