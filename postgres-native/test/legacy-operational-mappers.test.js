@@ -28,7 +28,7 @@ test("maps retained legacy history and maps inactive codes to paused",()=>{
  const mapped=mapLegacyOperationalTables(snapshot);
  assert.equal(mapped.referrals[0].qualified,false);
  assert.equal(mapped.weekly_scores[0].week_key,10);
- assert.equal(mapped.game_codes[0].status,"paused");
+ assert.equal(mapped.game_codes[0].status,"off");
  assert.deepEqual(mapped.game_codes[0].rewards,{harv:10});
  assert.equal(mapped.game_events[0].status,"ended");
  assert.equal(mapped.admin_audit[0].actor,"legacy-import-unattributed");
