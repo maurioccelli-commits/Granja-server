@@ -34,7 +34,7 @@ test("custom lifecycle replaces the default accrual hook and remains ordered",as
 test("farm harvest updates missions, farmer XP and weekly/monthly scores in the same transaction",async()=>{
  const state=fullState();state.plots[0]={c:0,rem:0,tot:6*HOUR,lt:0,sa:0,x:false};
  const writes=[];
- const service=createFarmApplicationService({pool,actionRunner:async(_pool,options)=>{
+ const service=createFarmApplicationService({pool,rng:()=>0.99,actionRunner:async(_pool,options)=>{
   const client={query:async(sql,params)=>{writes.push({sql,params});return {rows:[]};}};
   return options.execute(client,structuredClone(state),{id:"123"});
  }});
