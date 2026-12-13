@@ -164,7 +164,7 @@ export function createFarmApplicationService(options={}){
       rng,doubleChance:options.doubleChance??0.05,
     });
     telegramStars=createTelegramStarsPaymentService({
-      pool,validateInvoice:purchases.validateInvoice,applyPurchase:purchases.applyPurchase,
+      pool,quoteInvoice:purchases.quoteInvoice,validateInvoice:purchases.validateInvoice,applyPurchase:purchases.applyPurchase,
       now:options.now||(()=>Date.now()),
     });
   }
