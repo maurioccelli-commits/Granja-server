@@ -8,31 +8,33 @@ if (!connectionString) throw new Error("DATABASE_URL es obligatorio para la prue
 const admin = new pg.Pool({ connectionString, max: 8 });
 const schema = `granja_action_${randomUUID().replaceAll("-", "")}`;
 const pool = new pg.Pool({ connectionString, max: 8, options: `-c search_path=${schema}` });
+const order = [];
 const adapters = {
   async ensurePlayer(client, id, name) {
     await client.query(
-      "INSERT INTO players(id,name,banned,coins,offline_ticks) VALUES($1,$2,false,0,0) ON CONFLICT(id) DO NOTHING",
+      "INSERT INTO players(id,name,banned,coins,offline_ticks,extra) VALUES($1,$2,false,0,0,'{}') ON CONFLICT(id) DO NOTHING",
       [id, name || ""],
     );
   },
   async hydratePlayer(row) {
-    return { ...row, coins: Number(row.coins), offline_ticks: Number(row.offline_ticks) };
+    return { ...row, coins: Number(row.coins), offline_ticks: Number(row.offline_ticks), extra: row.extra };
   },
-  async normalizeLevel(player) { player.level_normalized = true; },
-  async preparePlayer(player) { player.offline_ticks += 1; },
-  async markSeen(player, now) { player.last_seen = now; },
+  async normalizeLevel(player) { order.push("normalizeLevel"); player.level_normalized = true; },
+  async preparePlayer(player) { order.push("preparePlayer"); player.offline_ticks += 1; },
+  async finalizePlayer(player) { order.push("finalizePlayer"); player.weekly_ready = true; },
   async savePlayer(client, player) {
     await client.query(
-      "UPDATE players SET coins=$1,offline_ticks=$2,last_seen=$3 WHERE id=$4",
-      [player.coins, player.offline_ticks, player.last_seen, player.id],
+      "UPDATE players SET coins=$1,offline_ticks=$2,extra=$3 WHERE id=$4",
+      [player.coins, player.offline_ticks, JSON.stringify(player.extra), player.id],
     );
   },
   async buildView(player, { result }) {
-    return { coins: player.coins, offlineTicks: player.offline_ticks, result };
+    return { coins: player.coins, offlineTicks: player.offline_ticks, result, weeklyReady: player.weekly_ready };
   },
 };
 const act = (playerId, amount = 1, now = 1000, overrides = {}) =>
   runPgPlayerAction(pool, { playerId, name: "Farmer", now }, async (player) => {
+    order.push("action");
     assert.equal(player.level_normalized, true);
     player.coins += amount;
     return { credited: amount };
@@ -42,13 +44,19 @@ try {
   await admin.query(`CREATE SCHEMA "${schema}"`);
   await admin.query(`CREATE TABLE "${schema}".players(
     id BIGINT PRIMARY KEY,name TEXT,banned BOOLEAN NOT NULL,
-    coins BIGINT NOT NULL,offline_ticks BIGINT NOT NULL,last_seen BIGINT
+    coins BIGINT NOT NULL,offline_ticks BIGINT NOT NULL,extra JSONB NOT NULL DEFAULT '{}'::jsonb
   )`);
+
+  const first = await act(1);
+  assert.equal(first.weeklyReady, true);
+  assert.deepEqual(order.slice(0, 4), ["normalizeLevel", "preparePlayer", "action", "finalizePlayer"]);
+  order.length = 0;
 
   const concurrent = await Promise.all(Array.from({ length: 20 }, () => act(1)));
   assert.equal(concurrent.length, 20);
-  let row = await pool.query("SELECT coins,offline_ticks FROM players WHERE id=1");
-  assert.deepEqual([Number(row.rows[0].coins), Number(row.rows[0].offline_ticks)], [20, 20]);
+  let row = await pool.query("SELECT coins,offline_ticks,extra FROM players WHERE id=1");
+  assert.deepEqual([Number(row.rows[0].coins), Number(row.rows[0].offline_ticks)], [21, 21]);
+  assert.equal(row.rows[0].extra.nl, 1000);
 
   // Any exception before commit must roll back both action and offline progress.
   const broken = {
@@ -57,16 +65,16 @@ try {
   };
   await assert.rejects(act(1, 50, 2000, broken), /forced persistence failure/);
   row = await pool.query("SELECT coins,offline_ticks FROM players WHERE id=1");
-  assert.deepEqual([Number(row.rows[0].coins), Number(row.rows[0].offline_ticks)], [20, 20]);
+  assert.deepEqual([Number(row.rows[0].coins), Number(row.rows[0].offline_ticks)], [21, 21]);
 
   await pool.query("UPDATE players SET banned=true WHERE id=1");
   await assert.rejects(act(1), /cuenta está suspendida/);
   const adminResult = await runPgPlayerAction(pool, {
     playerId: 1, name: "Admin", now: 3000, admin: true,
   }, async (player) => { player.coins += 1; return "admin"; }, adapters);
-  assert.equal(adminResult.coins, 21);
+  assert.equal(adminResult.coins, 22);
 
-  console.log("PostgreSQL player action serialization, offline processing, ban gate and rollback tests: OK");
+  console.log("PostgreSQL player action ordering, serialization, offline processing, ban gate and rollback tests: OK");
 } finally {
   await pool.end();
   await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
