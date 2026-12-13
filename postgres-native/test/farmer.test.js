@@ -48,3 +48,22 @@ test("same-day farmer actions are delegated to daily mission tracking",()=>{
  performFarmerWork(p,f,now,{takeFarmerSeed:()=>true,plantCrop:()=>null,payCrop:()=>10,trackAction:()=>tracked++});
  assert.equal(tracked,1);assert.equal(p.extra.lc?.h,undefined);
 });
+
+test("farmer feeds and waters only the individual animals that need care",()=>{
+ const p=player(),now=1_800_000_000_000;
+ p.harv=100;p.extra.ag=1;
+ p.animals=[{n:2,fu:now,wa:now,pt:now,st:0,an:[
+  {id:1,g:now,fu:now,wa:now,sk:null},
+  {id:2,g:now,fu:now+24*H,wa:now+24*H,sk:null}
+ ]}];
+ const f=createFarmerState(now,1);f.on={pl:0,co:0,re:1,al:1,cu:0};
+ const doubled=[];
+ const worked=performFarmerWork(p,f,now,{takeFarmerSeed:()=>true,plantCrop:()=>null,payCrop:()=>0,doubleAnimal:(group,until)=>doubled.push({id:group.an[0].id,until})});
+ assert.equal(worked,true);
+ assert.equal(p.animals[0].an[0].fu,now+12*H);
+ assert.equal(p.animals[0].an[0].wa,now+12*H);
+ assert.equal(p.animals[0].an[1].fu,now+24*H);
+ assert.equal(p.animals[0].an[1].wa,now+24*H);
+ assert.deepEqual(doubled.map(x=>x.id),[1,1]);
+ assert.equal(p.extra.ag,0);
+});
