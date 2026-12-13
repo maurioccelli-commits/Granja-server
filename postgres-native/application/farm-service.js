@@ -15,6 +15,7 @@ import { createCodeActionHandlers,reserveCodeAttempt,clearCodeFailures } from ".
 import { createMarketApplicationService } from "./market-service.js";
 import { createLegacyLifecycleHooks } from "./legacy-lifecycle.js";
 import { createFarmerOfflineProcessor } from "./farmer-service.js";
+import { createLegacyFarmerWorkDependencies } from "./legacy-farmer-rules.js";
 
 export function createFarmApplicationService(options={}){
   const {pool,actionRunner,modifiers,rng=Math.random,waterPrice,isCropUnlocked,renderState}=options;
@@ -63,7 +64,23 @@ export function createFarmApplicationService(options={}){
   if(legacyLifecycle && !legacyLifecycle.farmerWork && options.farmerOffline){
     const processFarmer=typeof options.farmerOffline==="function"
       ? options.farmerOffline
-      : createFarmerOfflineProcessor(options.farmerOffline);
+      : createFarmerOfflineProcessor({
+        ...options.farmerOffline,
+        persistWeeklyScore:options.farmerOffline.persistWeeklyScore??addWeeklyScore,
+        workDependencies:options.farmerOffline.workDependencies??((ctx,state,_farmer,at,hooks)=>
+          createLegacyFarmerWorkDependencies({
+            context:ctx,state,rng,
+            modifiersAt:options.farmerOffline.modifiersAt??((currentContext,currentState,timestamp)=>
+              modifiers({...currentContext,now:timestamp},currentState)||{}),
+            trackAction:(player,kind)=>{
+              const result=track({...ctx,now:at},player,kind);
+              if(result&&typeof result.then==="function")
+                throw new TypeError("farmer trackAction debe ser síncrono dentro del replay");
+              return result;
+            },
+            weekAdd:hooks.weekAdd,
+          })),
+      });
     legacyLifecycle.farmerWork=(ctx,state)=>processFarmer(ctx,state);
   }
   const legacyHooks=legacyLifecycle ? createLegacyLifecycleHooks(legacyLifecycle) : null;
