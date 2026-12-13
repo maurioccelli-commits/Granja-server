@@ -41,3 +41,16 @@ Este directorio es un backend nuevo, paralelo al servidor SQLite de `main`. No s
 6. Hacer un ensayo de importación aislado y reconciliar todos los saldos antes de pedir autorización para cualquier migración real.
 
 El servicio Railway nuevo se mantiene sin despliegue hasta que haya un backend funcional con rutas, servicios y pruebas completas. La instancia PostgreSQL permanece aislada. No se ha importado ningún jugador ni se ha hecho cutover.
+
+## Preflight de las bases SQLite legacy
+
+Antes de cualquier importación, ejecutar por separado sobre cada archivo SQLite (producción y pruebas):
+
+```bash
+npm run preflight:sqlite -- /ruta/absoluta/produccion.sqlite
+npm run preflight:sqlite -- /ruta/absoluta/pruebas.sqlite
+```
+
+El comando abre SQLite en modo **solo lectura** y entrega un informe JSON con integridad, cantidad de filas por tabla, columnas obligatorias de jugadores y referencias huérfanas conocidas. Código de salida 0 significa que pasó esos controles; 2 indica que el archivo requiere revisión; 1 indica error de lectura/ejecución.
+
+Este preflight no copia archivos, no modifica SQLite, no escribe PostgreSQL y no importa jugadores. No ejecutar sobre la base activa mientras un respaldo consistente no esté disponible. La importación requiere un paso separado y reconciliación por tabla antes de habilitar el backend.
