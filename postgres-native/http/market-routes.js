@@ -26,6 +26,7 @@ export function createMarketHttpHandler({pool,service,botToken,now=()=>Date.now(
  if(!pool||typeof pool.query!=="function")throw new TypeError("Se requiere pool PostgreSQL");
  for(const key of ["mercadoPublicar","mercadoComprar","mercadoCancelar","mercadoCalificar","mercadoEstado"])
   if(typeof service?.[key]!=="function")throw new TypeError("Falta el servicio de mercado: "+key);
+ if(typeof service?.mutate!=="function")throw new TypeError("Se requiere el servicio de acciones para actualizar el estado legacy");
  if(typeof botToken!=="string"||!botToken)throw new TypeError("Se requiere BOT_TOKEN");
  return async function handleMarket(req,res,url=new URL(req.url||"/","http://localhost")){
   const route=ROUTES.get(url.pathname);if(!route)return false;
@@ -45,7 +46,10 @@ export function createMarketHttpHandler({pool,service,botToken,now=()=>Date.now(
    const nowValue=now();
    const name=[user.first_name,user.last_name].filter(v=>typeof v==="string"&&v.trim()).join(" ").trim()||String(user.username||"").trim();
    let result;
-   if(route==="estado")result=await service.mercadoEstado(String(player.id),nowValue);
+   if(route==="estado"){
+    await service.mutate({playerId:String(player.id),requestId,route:"mercado/estado",payload:{},now:nowValue,displayName:name});
+    result=await service.mercadoEstado(String(player.id),nowValue);
+   }
    else{
     const args={playerId:String(player.id),requestId,name,payload,now:nowValue};
     if(route==="publicar")result=await service.mercadoPublicar(args);
