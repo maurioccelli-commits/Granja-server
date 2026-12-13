@@ -9,7 +9,7 @@ test("all versioned migrations apply cleanly and are repeatable", {skip:!process
   await migrate(pool);
   await migrate(pool);
   const versions=await pool.query("SELECT version FROM schema_migrations ORDER BY version");
-  assert.deepEqual(versions.rows.map(x=>Number(x.version)),[1,2,3,4]);
+  assert.deepEqual(versions.rows.map(x=>Number(x.version)),[1,2,3,4,5]);
   const required=[
    "players","player_action_requests","game_ledger","job_leases","outbox",
    "referrals","weekly_scores","monthly_scores","coops","coop_members","coop_help_log",
@@ -28,5 +28,7 @@ test("all versioned migrations apply cleanly and are repeatable", {skip:!process
   assert.ok(ledgerCheck.rows.some(x=>x.def.includes("published") && x.def.includes("purchase") && x.def.includes("cancelled") && x.def.includes("expired")));
   const requestType=await pool.query("SELECT data_type FROM information_schema.columns WHERE table_name='market_requests' AND column_name='request_id'");
   assert.equal(requestType.rows[0]?.data_type,"text");
+  const codeStatus=await pool.query("SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conrelid='game_codes'::regclass AND conname='game_codes_status_allowed'");
+  assert.ok(codeStatus.rows[0]?.def.includes("'off'"));
  }finally{await pool.end();}
 });
