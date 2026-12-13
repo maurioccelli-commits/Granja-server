@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS market_ledger (
  kind TEXT NOT NULL CHECK(kind IN ('published','purchase','cancelled','expired')),
  item_type TEXT NOT NULL, item_id INTEGER NOT NULL, item_qty BIGINT NOT NULL CHECK(item_qty >= 0),
  pay_type TEXT NOT NULL, pay_id INTEGER NOT NULL, pay_qty BIGINT NOT NULL CHECK(pay_qty >= 0),
- fee BIGINT NOT NULL DEFAULT 0 CHECK(fee >= 0), created_at BIGINT NOT NULL,
+ fee BIGINT NOT NULL DEFAULT 0 CHECK(fee >= 0), created_at BIGINT NOT NULL
  );
 CREATE INDEX IF NOT EXISTS market_ledger_listing_idx ON market_ledger(listing_id,created_at,id);
 CREATE INDEX IF NOT EXISTS market_ledger_actor_idx ON market_ledger(actor_id,created_at DESC,id DESC);
