@@ -71,7 +71,7 @@ export function createFarmApplicationService(options={}){
           createLegacyFarmerWorkDependencies({
             context:ctx,state,rng,
             modifiersAt:options.farmerOffline.modifiersAt??((currentContext,currentState,timestamp)=>
-              modifiers({...currentContext,now:timestamp},currentState)||{}),
+              (typeof modifiers==="function"?modifiers({...currentContext,now:timestamp},currentState):{})||{}),
             trackAction:(player,kind)=>{
               const result=track({...ctx,now:at},player,kind);
               if(result&&typeof result.then==="function")
