@@ -1312,8 +1312,9 @@ function dur(hours) {
   return `${num(hours / 24, 1)} días`;
 }
 
-async function api(path, body) {
+async function api(path, body, requestId) {
   const headers = { "content-type": "application/json", "x-init-data": tgw?.initData || "" };
+  if (requestId && typeof requestId === "string") headers["x-request-id"] = requestId;
   // Solo funciona si el servidor está en DEV_MODE=1 (pruebas en PC sin Telegram)
   if (!tgw?.initData) headers["x-dev-user"] = "1";
   const r = await fetch("/api/" + path, { method: body === undefined && (path === "estado" || path === "community/estado" || path.startsWith("mi-granja")) ? "GET" : "POST", headers, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -1331,7 +1332,8 @@ function setState(s) { S = s; offset = s.now - Date.now(); document.body.dataset
 async function call(path, body = {}) {
   if (busy) return;
   busy = true; buzz();
-  try { setState(await api(path, body)); return true; }
+  const requestId = globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : undefined;
+  try { setState(await api(path, body, requestId)); return true; }
   catch (e) { toast(e.message, true); buzz("heavy"); return false; }
   finally { busy = false; }
 }
