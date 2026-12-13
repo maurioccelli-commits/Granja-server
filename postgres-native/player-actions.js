@@ -1,0 +1,58 @@
+import { createHash, randomUUID } from "node:crypto";
+import { withTransaction } from "./db.js";
+
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function stable(value) {
+  if (Array.isArray(value)) return value.map(stable);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.keys(value).sort().map(k => [k, stable(value[k])]));
+  }
+  return value;
+}
+
+export function canonicalPayloadHash(payload) {
+  return createHash("sha256").update(JSON.stringify(stable(payload))).digest();
+}
+
+export async function runPlayerAction(pool, {
+  playerId, requestId = randomUUID(), route, payload, now = Date.now(), execute,
+}) {
+  if (!Number.isSafeInteger(Number(playerId)) || Number(playerId) <= 0) throw Object.assign(new Error("Jugador inválido"), { status: 400 });
+  if (!UUID_V4.test(requestId)) throw Object.assign(new Error("Identificador de acción inválido"), { status: 400 });
+  if (typeof route !== "string" || !route || typeof execute !== "function") throw new TypeError("Acción incompleta");
+  const hash = canonicalPayloadHash(payload ?? {});
+  const result = await withTransaction(pool, async client => {
+    const player = await client.query("SELECT id, banned, state, version FROM players WHERE id=$1 FOR UPDATE", [String(playerId)]);
+    if (!player.rowCount) throw Object.assign(new Error("Jugador no encontrado"), { status: 404 });
+    if (player.rows[0].banned) throw Object.assign(new Error("Cuenta suspendida"), { status: 403 });
+
+    await client.query(
+      `INSERT INTO player_action_requests(player_id,request_id,route,payload_hash,status,created_at)
+       VALUES($1,$2,$3,$4,'processing',$5) ON CONFLICT(player_id,request_id) DO NOTHING`,
+      [String(playerId), requestId, route, hash, now],
+    );
+    const claim = await client.query(
+      "SELECT route,payload_hash,status,result FROM player_action_requests WHERE player_id=$1 AND request_id=$2 FOR UPDATE",
+      [String(playerId), requestId],
+    );
+    const saved = claim.rows[0];
+    if (saved.route !== route || !Buffer.from(saved.payload_hash).equals(hash)) {
+      throw Object.assign(new Error("El identificador ya se utilizó para otra acción"), { status: 409 });
+    }
+    if (saved.status === "completed") return { replayed: true, result: saved.result, state: player.rows[0].state, version: player.rows[0].version };
+
+    const next = await execute(client, structuredClone(player.rows[0].state), player.rows[0]);
+    if (!next || typeof next !== "object" || !("state" in next)) throw new TypeError("La acción debe devolver { state, result }");
+    await client.query(
+      "UPDATE players SET state=$2::jsonb,version=version+1,updated_at=$3 WHERE id=$1",
+      [String(playerId), JSON.stringify(next.state), now],
+    );
+    await client.query(
+      "UPDATE player_action_requests SET status='completed',result=$3::jsonb,completed_at=$4 WHERE player_id=$1 AND request_id=$2",
+      [String(playerId), requestId, JSON.stringify(next.result ?? null), now],
+    );
+    return { replayed: false, result: next.result ?? null, state: next.state };
+  });
+  return result;
+}
