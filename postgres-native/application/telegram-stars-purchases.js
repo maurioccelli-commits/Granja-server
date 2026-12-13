@@ -118,6 +118,7 @@ export function createTelegramStarsPurchaseHandlers({
   async function quoteInvoice({client,player,invoice,now}) {
     const draft=structuredClone(player.state);
     if(!stateReady(draft))return fail("El estado de la granja todavía no está inicializado");
+    await preparePlayer({client,player,state:draft,now,mode:"quote",invoice});
     stepFarmPlots(draft,now);
     const p=invoice.params||{};
     let eligiblePlots;
