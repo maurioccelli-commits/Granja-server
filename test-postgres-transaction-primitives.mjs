@@ -60,7 +60,7 @@ function fakePool({ failAt = null } = {}) {
     withPgTransaction(pool, async () => 1, { isolation: "READ COMMITTED; DROP TABLE players" }),
     /Nivel de aislamiento no permitido/,
   );
-  assert.equal(pool.released, 1);
+  assert.equal(pool.released, 0);
   assert.equal(pool.calls.length, 0);
 }
 
