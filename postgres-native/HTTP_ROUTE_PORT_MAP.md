@@ -4,7 +4,7 @@ Reference: `server.js` on `main`, dispatcher under `/api/*`. The legacy dispatch
 
 ## Available isolated HTTP adapters
 
-- `http/game-routes.js`: generic Telegram-authenticated POST adapter for currently implemented single-player actions. It resolves the player exclusively from signed Telegram initData, forwards only the signed `start_param`, validates request IDs/body size/content type, calls the application service, and returns the configured public projection plus `actionResult`.
+- `http/game-routes.js`: generic Telegram-authenticated POST adapter for implemented actions, including the transactional multi-player cooperative routes. It resolves the player exclusively from signed Telegram initData, forwards only the signed `start_param`, validates request IDs/body size/content type, calls the application service, and returns the configured public projection plus `actionResult`.
 - `http/animal-routes.js`: animal-specific adapter including individual/bulk care and care dashboard.
 - `http/telegram-stars-routes.js`: secret-protected Telegram Stars webhook adapter with pre-checkout and successful-payment handling.
 - `http/telegram-stars-invoice-routes.js`: authenticated invoice-link adapter for all legacy Stars product routes. It obtains a locked quote, runs the full lifecycle on a detached player state, rolls back all DB effects from the quote, then calls Telegram `createInvoiceLink` outside the transaction. Pre-checkout validates again against current state.
