@@ -13,7 +13,7 @@ const pool={query:async()=>({rowCount:0,rows:[]})};
 test("farm service wires farm and staking actions through one player transaction runner",async()=>{
  const state=fullState();state.seeds[0]=1;state.seedLots[0]={eligible:1,excluded:0};state.stakes[0]=2;state.stakeLots[0]={eligible:2,excluded:0};
  let executions=0;
- const service=createFarmApplicationService({pool,actionRunner:async(_pool,options)=>{
+ const service=createFarmApplicationService({pool,rng:()=>0.99,actionRunner:async(_pool,options)=>{
   executions++;const result=await options.execute({query:async()=>({rows:[]})},structuredClone(state),{id:"123"});
   return {...result,executions};
  }});
