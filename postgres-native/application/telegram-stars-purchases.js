@@ -48,7 +48,7 @@ export function createTelegramStarsPurchaseHandlers({
   if (typeof preparePlayer!=="function" || typeof finalizePlayer!=="function") throw new TypeError("Telegram Stars exige hooks de ciclo del jugador");
   if (typeof rng!=="function" || !Number.isFinite(doubleChance) || doubleChance<0 || doubleChance>1) throw new TypeError("Configuración aleatoria inválida");
 
-  async function validateInvoice({player,invoice,totalAmount,now}) {
+  async function validateInvoice({client,player,invoice,totalAmount,now}) {
     const draft=structuredClone(player.state);
     if (!stateReady(draft)) return fail("El estado de la granja todavía no está inicializado");
     await preparePlayer({client,player,state:draft,now,mode:"validate",invoice});
