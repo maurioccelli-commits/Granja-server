@@ -4,9 +4,13 @@ on:
   push:
     branches:
       - "work/postgresql-mgr-conversions-v1"
+      - "work/postgresql-mgr-wallet-proof-v1"
     paths:
       - "lib/postgres-mgr-conversions.js"
       - "lib/postgres-mgr-nano-migration.js"
+      - "lib/postgres-mgr-wallet-proof.js"
+      - "migrations/postgresql/007-mgr-ton-proof-challenges.sql"
+      - "test-postgres-mgr-wallet-proof.mjs"
       - "test-postgres-mgr-nano-migration.mjs"
       - "lib/postgres-player-action.js"
       - "lib/postgres-transaction.js"
@@ -52,3 +56,5 @@ jobs:
         run: node --no-warnings test-postgres-mgr-conversions.mjs
       - name: Run PostgreSQL nano-MGR migration and reconciliation tests
         run: node --no-warnings test-postgres-mgr-nano-migration.mjs
+      - name: Run PostgreSQL TON Proof challenge tests
+        run: node --no-warnings test-postgres-mgr-wallet-proof.mjs
