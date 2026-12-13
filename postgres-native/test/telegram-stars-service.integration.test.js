@@ -43,7 +43,8 @@ test("Telegram Stars confirmation is atomic, player-bound and idempotent", { ski
     assert.equal((await pool.query("SELECT COUNT(*)::int n FROM farm_activity WHERE player_id=$1 AND event_type='compra'", [id])).rows[0].n, 1);
     await assert.rejects(service.confirmPayment({ playerId: id, payment: { ...payment, total_amount: 51 } }), e => e.status === 409);
     await assert.rejects(service.confirmPayment({ playerId: id, payment: { ...payment, invoice_payload: "semillas10" } }), e => e.status === 409);
-    await assert.rejects(service.confirmPayment({ playerId: id, payment: { ...payment, telegram_payment_charge_id: "bad-" + id, invoice_payload: "nope" } }), /desconocida/);
+    const invalidCharge = await service.confirmPayment({ playerId: id, payment: { ...payment, telegram_payment_charge_id: "bad-" + id, invoice_payload: "nope" } });
+    assert.equal(invalidCharge.status, "rejected");
     assert.equal(grants, 1);
     const rejected = await pool.query("SELECT status,payload FROM payment_events WHERE provider='telegram_stars' AND external_id=$1", ["bad-" + id]);
     assert.equal(rejected.rowCount, 1);
