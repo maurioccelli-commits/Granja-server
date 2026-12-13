@@ -78,3 +78,28 @@ test("PostgreSQL marketplace rejects self-purchase, unavailable stock, invalid r
   await pool.query("DELETE FROM players WHERE id=$1",[id]).catch(()=>{});await pool.end();
  }
 });
+
+test("marketplace risk monitor flags eight repeated trades within ten minutes without blocking the purchase",{skip:!process.env.DATABASE_URL},async()=>{
+ const pool=createPool(),base=BigInt(Date.now())*100000n+992n,sellerId=base.toString(),buyerId=(base+1n).toString(),now=Date.now();
+ let listingId;
+ try{
+  await migrate(pool);
+  await createPlayer(pool,{id:sellerId,name:"Risk seller",initialState:state()});
+  await createPlayer(pool,{id:buyerId,name:"Risk buyer",initialState:state({harv:100})});
+  const market=createMarketApplicationService({pool,active:true});
+  const published=await market.publish({playerId:sellerId,requestId:randomUUID(),payload:{itemType:"water",qty:10,payType:"harv",unitPrice:1},now});
+  listingId=published.result.listingId;
+  for(let i=0;i<7;i++)await pool.query(
+   "INSERT INTO market_ledger(listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created_at) VALUES($1,$2,$3,'purchase','water',0,1,'harv',0,1,0,$4)",
+   [listingId,buyerId,sellerId,now-7000+i*500],
+  );
+  const result=await market.buy({playerId:buyerId,requestId:randomUUID(),payload:{listingId,qty:1},now:now+1});
+  assert.equal(result.result.ok,true);
+  const risk=await pool.query("SELECT kind,observed_count,status FROM market_risk_events WHERE listing_id=$1",[listingId]);
+  assert.equal(risk.rowCount,1);assert.equal(risk.rows[0].kind,"rapid_repeat_pair");
+  assert.equal(Number(risk.rows[0].observed_count),8);assert.equal(risk.rows[0].status,"open");
+ }finally{
+  if(listingId){await pool.query("DELETE FROM market_risk_events WHERE listing_id=$1",[listingId]).catch(()=>{});await pool.query("DELETE FROM market_ledger WHERE listing_id=$1",[listingId]).catch(()=>{});await pool.query("DELETE FROM market_listings WHERE id=$1",[listingId]).catch(()=>{});}
+  await pool.query("DELETE FROM players WHERE id=ANY($1::bigint[])",[[sellerId,buyerId]]).catch(()=>{});await pool.end();
+ }
+});
