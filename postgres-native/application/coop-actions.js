@@ -95,7 +95,6 @@ export function createCoopActionHandlers({recordLedger=async()=>{},rules=COOP_RU
     waterPlot:(owner,index,hours,at)=>waterPlot(owner,index,hours,at,{rng,doubleChance}),
    });
    await ctx.client.query("INSERT INTO coop_help_log(helper_id,owner_id,action,plot_index,created_at) VALUES($1,$2,$3,$4,$5)",[String(ctx.playerId),ownerId,action,plot,ctx.now]);
-   await finishOtherPlayer(otherContext,ownerState,ownerRow);
    await ctx.client.query("UPDATE players SET state=$2::jsonb,version=version+1,updated_at=$3 WHERE id=$1",[ownerId,JSON.stringify(ownerState),ctx.now]);
    await recordLedger(ctx,[{resource:action==="regar"?"water":"remedy",delta:-1,metadata:{coopHelp:true,ownerId,plot}}]);
    return result;
