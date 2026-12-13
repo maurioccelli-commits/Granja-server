@@ -1,56 +1,45 @@
-# Mini Granja — backend PostgreSQL nativo
+{
+  "name": "granja-server",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "start": "node --no-warnings server.js",
+    "start:postgres": "node --no-warnings postgres-native/server.js",
+    "test:postgres-native": "node --no-warnings --test postgres-native/test/*.test.js",
+    "test": "node --no-warnings test-coop-help.mjs && node --no-warnings scripts/check-inline-js.mjs && node --no-warnings test.js && node --no-warnings test-community.mjs && node --no-warnings test-monetag-cpm-admin.mjs && node --no-warnings test-stars-payment-validation.mjs && node --no-warnings test-codes-publisher.mjs && node --no-warnings test-economy.mjs && node --no-warnings test-main-preservation.mjs && node --no-warnings test-market.mjs && node --no-warnings test-market-security.mjs && node --no-warnings test-market-rate-limit.mjs && node --no-warnings test-market-http-guards.mjs && node --no-warnings test-market-risk.mjs && node --no-warnings test-market-restrictions-http.mjs && node --no-warnings test-market-persistence.mjs && node --no-warnings scripts/check-inline-js.mjs && node --no-warnings test-market-admin.mjs && node --no-warnings test-mi-granja.mjs && node --no-warnings test-referrals.mjs && node --no-warnings test-admin-referrals.mjs && node --no-warnings test-admin-cosmetics.mjs && node --no-warnings test-admin-panel-readonly.mjs && node --no-warnings test-admin-pagination.mjs && node --no-warnings test-levels.mjs && node --no-warnings test-mgr-backups.mjs && node --no-warnings test-mgr-backups-r2.mjs && node --no-warnings test-mgr-backup-scheduler.mjs && node --no-warnings test-sqlite-bigint.mjs && node --no-warnings test-mgr-amounts.mjs && node --no-warnings test-mgr-accounting.mjs && node --no-warnings test-mgr-nano-operations.mjs && node --no-warnings test-mgr-audit.mjs && node --no-warnings test-mgr-audit-nano.mjs && node --no-warnings test-mgr-migration-dryrun.mjs && node --no-warnings test-mgr-onchain.mjs && node --no-warnings test-ton-proof.mjs && node --no-warnings test-mgr-withdrawal-verifier.mjs && node --no-warnings test-mgr-withdrawal-approval.mjs && node --no-warnings test-mgr-wallet-proof.mjs && node --no-warnings test-mgr-payout-finalization.mjs && node --no-warnings test-seed-provenance.mjs && node --no-warnings test-seed-provenance-game.mjs && node --no-warnings test-decor-promotion.mjs && node --no-warnings test-mgr-mainnet-distribution-audit.mjs && node --no-warnings test-mgr-mainnet-withdrawal-verifier.mjs",
+    "test:frontend": "node --no-warnings scripts/check-inline-js.mjs",
+    "test:exchange": "node --check server.js && node --check mgr-exchange.js && node --check public/mgr-exchange.js && node --no-warnings test-mgr-exchange.mjs && node --no-warnings test-mgr-exchange-trial.mjs && node --no-warnings test-mgr-exchange-live.mjs && node --no-warnings test-mgr-exchange-readonly.mjs",
+    "preflight:sqlite": "node --no-warnings postgres-native/scripts/sqlite-preflight.js"
+  },
+  "dependencies": {
+    "@ton/core": "^0.63.1",
+    "@ton/crypto": "^3.3.0",
+    "@ton/ton": "^16.0.0",
+    "tweetnacl": "^1.0.3",
+    "@ston-fi/api": "^0.35.0",
+    "@ston-fi/sdk": "^2.8.0",
+    "pg": "^8.16.3"
+  }
+}
 
-Este directorio es un backend nuevo, paralelo al servidor SQLite de `main`. No se importa `server.js`, no se abre SQLite y no se modifica la base real.
+## Ensayo aislado de conservación SQLite
 
-## Principios
+El archivo `scripts/sqlite-archive.js` permite conservar íntegramente una copia SQLite en un esquema PostgreSQL aislado, como paso previo a la migración funcional. No convierte ni activa datos en las tablas operativas del juego: guarda cada fila original como JSONB y registra columnas, cantidades y SHA-256 por tabla.
 
-- PostgreSQL es la única fuente de verdad del backend nuevo.
-- El proceso HTTP es stateless: el estado durable vive en PostgreSQL.
-- `pg.Pool` tiene límites explícitos y timeouts; el pool por réplica debe presupuestarse contra `max_connections`.
-- Una acción económica del jugador se ejecuta dentro de una transacción con bloqueo de la fila de ese jugador (`SELECT ... FOR UPDATE`).
-- Cada mutación acepta un UUID de idempotencia y guarda su resultado en la misma transacción.
-- Efectos externos (Telegram, Stars, AdsGram, TON) se despachan mediante outbox, nunca dentro de una transacción reintentable.
-- Tareas periódicas usan leases con vencimiento y fencing token en PostgreSQL, no timers locales como coordinación.
-- No se activa escalado horizontal hasta que los endpoints sean stateless y los jobs estén coordinados.
-- No se conectará ni importará la base de producción SQLite durante el desarrollo.
-
-## Estado comprobado
-
-- Infraestructura PostgreSQL, migraciones versionadas, health/readiness y pruebas de integración con PostgreSQL efímero están creadas.
-- `application/player-state.js` genera el estado inicial equivalente al `ensure()` legacy (3 parcelas, semillas iniciales con procedencia elegible, agua inicial, inventarios vacíos y corrales por especie); `players.createPlayer()` lo utiliza cuando no se entrega un estado explícito.
-- Reglas aisladas en módulos: cultivos, semillas/procedencia, parcelas, staking, animales, pedidos, misiones, granjero offline, clima/eventos, logros, cooperativas, referidos, recompensas y rankings.
-- Verificación HMAC de Telegram WebApp initData implementada como módulo independiente. Se agregó un adaptador HTTP de cuidado animal con autenticación, resolución de identidad por `telegram_user_id`, validación de JSON y límites de cuerpo; conserva `/api/animal/alimentar` y `/api/animal/regar` por corral y agrega `/api/animal/alimentar-individual`, `/api/animal/regar-individual`, `/api/animal/alimentar-todos` y `/api/animal/regar-todos`. También se modificó la Mini App para mostrar estado por animal, botones individuales en la ficha y acciones masivas globales (12/24 h, cosecha o agua de stock). **El adaptador todavía no está montado en `postgres-native/server.js`**: hacerlo antes de completar el ciclo legacy y la proyección completa del estado podría procesar acciones con preparación incompleta. No se habilitó ni desplegó.
-- Cooperativas: crear/unirse/salir/listar/reclamar y visitar/ayudar están conectados a PostgreSQL. Las acciones que afectan a dos granjas bloquean ambas filas en orden BIGINT ascendente y guardan ambos estados en una sola transacción; el límite diario de ayuda y el ledger del recurso consumido también quedan transaccionales.
-- `application/public-state-contract.js` define y valida las 46 claves del `view(p)` legacy. `player-service.readState()` rechaza proyecciones incompletas y no permite devolver el JSONB interno como estado público. El renderer completo aún debe implementarse.
-- `http/game-routes.js` aporta un adaptador autenticado para las acciones single-player ya implementadas; `http/telegram-stars-invoice-routes.js` crea enlaces de factura mediante cotización bloqueada y rollback. Ambos se mantienen aislados, igual que los adaptadores animal/Stars; `postgres-native/server.js` aún solo expone `/health` y `/ready`, por lo que ninguna acción de juego está publicada.
-- Telegram Stars: parser de facturas heredadas, catálogo contrastado con reglas SQLite, validación por producto y aplicación de recompensas portadas (pack de bienvenida, adornos, abejas, agua, riego, acelerador, semillas, granjero y remedios). La confirmación transaccional bloquea el jugador, valida el cargo, registra duplicados/rechazos y guarda estado, ledger y actividad en una sola transacción. Los pagos usan el ciclo legacy configurado y el riego Stars de corral actualiza temporizadores individuales por animal. Hay adaptadores HTTP aislados para webhook y creación de enlaces de factura. La cotización bloquea al jugador, ejecuta el ciclo sobre una copia y hace ROLLBACK de todos sus efectos antes de llamar a Telegram; el pre-checkout vuelve a validar el importe y disponibilidad actuales. Ninguno está montado en el listener, por lo que este backend no recibe pagos.
-- CI ejecuta la batería completa de pruebas unitarias e integración con PostgreSQL 16; además, valida la sintaxis JavaScript embebida de la Mini App. Incluye autenticación, rutas individuales/masivas y una prueba de integración real contra PostgreSQL que verifica aislamiento, ledger e idempotencia.
-- La batería PostgreSQL comprueba reintentos idempotentes, solicitudes concurrentes duplicadas, rollback conjunto de estado/ledger/claim, separación read-only/mutación y paridad de siembra, riego y cosecha (metadatos, multiplicadores, contadores, redondeo y orden de sorteos), y handlers transaccionales de granja/staking con preservación de procedencia y cooldown, escritura del ledger económico en la misma transacción, canje de códigos promocionales con bloqueo de código/cupo y límites durables de intentos fallidos.
-- `gameplay.js` es un barrel temporal de compatibilidad; el código nuevo debe importar módulos específicos.
-- Se añadió `application/player-service.js`: registro explícito de acciones, hooks de preparación/finalización dentro de la transacción y una vía `readState()` separada que solo consulta PostgreSQL y renderiza una proyección sobre una copia del estado. También se añadió `application/legacy-lifecycle.js`, que codifica el orden exacto de `act()` del servidor SQLite: inicialización/política de cuenta, sincronización de nombre, granjero offline, acumulación, rotación diaria, limpieza de avisos, acción, pedidos semanales, calificación de referido y última actividad. El adaptador exige los diez callbacks. `farm-service.js` ya proporciona adaptadores transaccionales para inicialización/validación del estado, política de cuenta, nombre autenticado de Telegram, acumulación, rotación diaria, limpieza de avisos, pedidos, calificación de referidos y última actividad. El paso del granjero se conecta mediante `options.farmerOffline`; no se sustituye por un no-op y exige modificadores históricos para clima/eventos. `application/farmer-service.js` reproduce el reloj offline y persiste la puntuación semanal/mensual dentro de la misma transacción. `legacy-farmer-rules.js` implementa siembra, enfermedad, producción doble, cosecha, procedencia y misiones; `legacy-accrual.js` porta el orden heredado de staking, parcelas y animales. Los callbacks asíncronos se rechazan dentro del replay. Hay pruebas unitarias y una integración PostgreSQL de cosecha, puntuación y rollback. La activación del ciclo completo sigue condicionada a suministrar y verificar la configuración de replay del granjero y el proveedor histórico de clima/eventos.
-- Los handlers de progresión ya conectan misiones diarias/periódicas, bonus, calendario, tutorial, hitos, logros, premios semanales/mensuales y entrega de pedidos con ledger y tablas de puntuación; el servicio expone una proyección de ranking y pedidos. Los referidos ya usan `start_param` firmado por Telegram, validan BIGINT, vinculan una sola vez, califican relacionalmente y procesan cobros/hitos con procedencia elegible. `readState()` falla cerrado si no se suministra la proyección pública completa. Pruebas del servicio verifican que `readState()` no ejecuta hooks mutantes, que el orden de hooks de una acción se conserva, que el procesador offline mantiene el reloj y el orden temporal de replay y que las rutas no registradas fallan cerradas. Los códigos promocionales ya tienen handlers transaccionales de canje y administración: `FOR UPDATE` sobre el código, control de cupos y canjes por jugador/día, premios con procedencia de semillas, ledger, contador persistente de intentos fallidos, alertas heredadas, creación validada, activación/desactivación y cola de publicación. El publicador Telegram usa outbox con leases, `SKIP LOCKED`, reintentos y llamadas de red fuera de transacciones. La entrega externa es al menos una vez: una caída después de enviar y antes de confirmar puede requerir deduplicación del mensaje en la integración Telegram. Adsgram y Monetag tienen tickets persistentes, recompensas idempotentes, límites por proveedor, cooldown compartido, callbacks autenticados y eventos durables. El mercado ya tiene servicios PostgreSQL transaccionales para publicar, comprar, cancelar, vencer ofertas, calificar y conservar la procedencia elegible/excluida de semillas; comisión del 2%, topes heredados, idempotencia, bloqueos de dos jugadores ordenados, restricciones manuales y revisión de riesgo están cubiertos. La detección heredada de comercio repetido, recíproco, cíclico y cuentas centrales también fue portada. La autorización administrativa se inyecta y falla cerrada. El adaptador HTTP de mercado ya está implementado de forma aislada para las cinco rutas legacy, con autenticación Telegram, límites persistentes PostgreSQL y expiración/refund de ofertas al consultar el mercado. Aún no está montado; el resto de las rutas, el arranque de workers y el ciclo completo de preparación del jugador siguen pendientes.
-- **Este servicio es una frontera de aplicación extensible, no una implementación completa del juego:** el adaptador que fija el orden legacy ya existe y tiene pruebas, pero sus implementaciones PostgreSQL aún no están conectadas. El hook por defecto sigue siendo parcial; no equivale a paridad. Los handlers tampoco están conectados a rutas HTTP. El servidor expone health/readiness y no está listo para recibir jugadores.
-
-## Fases restantes
-
-1. Completar la comparación de reglas con el SQLite original usando fixtures, incluyendo redondeos y orden de sorteos aleatorios.
-2. Construir servicios de aplicación por acción, con transacciones, bloqueos, ledger, idempotencia y outbox.
-3. Montar, tras cerrar la paridad, las rutas HTTP de mercado, Adsgram/Monetag, pagos Stars, administración general y MGR; conectar los workers al ciclo de ejecución.
-4. Completar el ciclo de preparación legacy y la proyección pública del estado; después montar el adaptador HTTP de animales y extender el middleware/rutas al resto del juego, manteniendo intacto el contrato de la Mini App.
-5. Añadir pruebas de rollback, replay, concurrencia, locks entre jugadores, contratos frontend y carga/soak.
-6. Hacer un ensayo de importación aislado y reconciliar todos los saldos antes de pedir autorización para cualquier migración real.
-
-El servicio Railway nuevo se mantiene sin despliegue hasta que haya un backend funcional con rutas, servicios y pruebas completas. La instancia PostgreSQL permanece aislada. No se ha importado ningún jugador ni se ha hecho cutover.
-
-## Preflight de las bases SQLite legacy
-
-Antes de cualquier importación, ejecutar por separado sobre cada archivo SQLite (producción y pruebas):
+Primero ejecutar el modo de solo lectura (predeterminado):
 
 ```bash
-npm run preflight:sqlite -- /ruta/absoluta/produccion.sqlite
-npm run preflight:sqlite -- /ruta/absoluta/pruebas.sqlite
+npm run archive:sqlite -- /ruta/produccion.sqlite legacy_prod_20261212
 ```
 
-El comando abre SQLite en modo **solo lectura** y entrega un informe JSON con integridad, cantidad de filas por tabla, columnas obligatorias de jugadores y referencias huérfanas conocidas. Código de salida 0 significa que pasó esos controles; 2 indica que el archivo requiere revisión; 1 indica error de lectura/ejecución.
+Solo después de revisar el manifiesto y confirmar que el destino PostgreSQL es el servicio/base de ensayo correcto, se puede ejecutar explícitamente:
 
-Este preflight no copia archivos, no modifica SQLite, no escribe PostgreSQL y no importa jugadores. No ejecutar sobre la base activa mientras un respaldo consistente no esté disponible. La importación requiere un paso separado y reconciliación por tabla antes de habilitar el backend.
+```bash
+PG_URL='postgresql://...' npm run archive:sqlite -- /ruta/produccion.sqlite legacy_prod_20261212 --apply
+```
+
+El modo `--apply` crea un esquema nuevo y falla si ya existe; no sobrescribe ni mezcla copias. Toda la escritura ocurre en una transacción, con bloqueo asesor y rollback ante error. No ejecutar contra producción ni compartir el esquema de producción/test. La copia funcional requiere migraciones de dominio y reconciliación posterior; este archivo es una bóveda de ensayo para no perder tablas legacy que todavía no tienen equivalencia nativa.
