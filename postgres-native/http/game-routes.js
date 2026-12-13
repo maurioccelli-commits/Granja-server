@@ -4,7 +4,7 @@ import {extractTelegramInitData,validateTelegramInitData} from "../auth/telegram
 const ROUTES=new Map([
  ["/api/sembrar","sembrar"],["/api/cosechar","cosechar"],["/api/tirar","tirar"],
  ["/api/parcela","parcela"],["/api/regar","regar"],
- ["/api/comprar-semilla","comprarSemilla"],["/api/comprar-semillas","comprarSemilla"],
+ ["/api/comprar-semilla","comprarSemilla"],
  ["/api/stake","stake"],["/api/unstake","unstake"],["/api/cobrar","cobrar"],
  ["/api/codigo/canjear","canjear"],
  ["/api/anuncio/inicio","anuncio/inicio"],["/api/anuncio/reclamar","anuncio/reclamar"],
