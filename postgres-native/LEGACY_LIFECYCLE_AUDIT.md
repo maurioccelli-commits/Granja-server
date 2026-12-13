@@ -73,7 +73,7 @@ Do not replace this with a partial projection and mount the new frontend against
 
 ## 7. Current PostgreSQL branch status
 
-The PostgreSQL branch has domain modules, transaction/idempotency primitives, selected application services and isolated HTTP adapters with tests. It does **not** yet have a verified complete implementation of the ordered lifecycle, the complete legacy state projection, all HTTP routes, or all payment/provider flows mounted on the new server.
+The PostgreSQL branch now includes the synchronous offline-farmer replay, a preloaded historical weather/event timeline, current modifiers for normal crop/animal/ads actions, transaction-scoped lifecycle adapters, player bootstrap defaults, individual animal care, progression/weekly-order handlers, relational referral linking/claims based only on HMAC-verified Telegram `start_param`, and product-specific Telegram Stars validation/reward application. Stars webhook HTTP adapter is tested but unmounted. It still does **not** have the complete legacy public-state projection, the full set of gameplay/co-op/event/market/ads/admin HTTP routes mounted, or golden-fixture parity for every legacy action.
 
 Consequently:
 - keep the animal routes unmounted until lifecycle + state projection are complete;
