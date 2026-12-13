@@ -20,6 +20,7 @@ on:
       - "lib/postgres-player-action.js"
       - "test-postgres-player-action.mjs"
       - "lib/postgres-job-leases.js"
+      - "server.js"
       - "migrations/postgresql/004-job-leases.sql"
       - "test-postgres-job-leases.mjs"
       - ".github/workflows/postgres-runtime-primitives.yml"
