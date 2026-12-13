@@ -22,7 +22,7 @@ No Railway database, production service, wallet or player record is modified by 
 | coop_members | coop_members(player_id, coop_id, joined_at) | User confirmed test-only; rebuild empty, do not import |
 | coop_help_log | coop_help_log(id, helper_id, owner_id, action, plot_index, created_at) | User confirmed test-only; rebuild empty, do not import |
 | farm_activity | farm_activity(id, player_id, event_type, description, created_at) | Direct rename created→created_at |
-| codes | game_codes | JSON rewards parse; starts→starts_at, ends→ends_at; legacy status `off` maps to `paused` (verified admin action); validate used/max_uses |
+| codes | game_codes | JSON rewards parse; starts→starts_at, ends→ends_at; preserve `active` and `off` exactly (migration 005 explicitly allows both); validate used/max_uses |
 | redemptions | code_redemptions(code, player_id, redeemed_at) | Direct rename ts→redeemed_at; parent game_codes must exist |
 | events | game_events | descr→description, params parse JSON, dur→duration_ms, ends→ends_at, rem→remaining_ms, starts→starts_at |
 | community_channels | community_channels | created→created_at, updated→updated_at; INTEGER booleans→BOOLEAN |
@@ -41,10 +41,10 @@ No Railway database, production service, wallet or player record is modified by 
 | market_restriction_log | market_restriction_log | User confirmed test-only; rebuild empty, do not import |
 | market_player_notes | market_player_notes | User confirmed test-only; rebuild empty, do not import |
 | market_admin_decisions | market_admin_decisions | User confirmed test-only; rebuild empty, do not import |
-| ad_log | ad_events | Map provider null to adsgram (legacy COALESCE behavior); map ts→created_at; event_key remains NULL because source has none |
-| monetag_tickets | monetag_tickets | Preserve ymid, player, type, plot, timestamps, status and rewarded_at exactly |
-| monetag_rewards | monetag_rewards | Preserve ymid, player and rewarded_at; this table is the duplicate-reward guard |
-| monetag_events | monetag_events | Preserve all callback telemetry including unmatched ymid values and estimated_price as DOUBLE PRECISION |
+| ad_log | ad_log | Map provider null to adsgram (legacy COALESCE behavior); map ts→occurred_at; generate deterministic internal `legacy-import:<row ordinal>` event_key because target requires a unique key and source has none |
+| monetag_tickets | ad_tickets | Map provider=`monetag`, tipo→reward_type, plot→plot_index; preserve ymid, player, timestamps, status and rewarded_at exactly |
+| monetag_rewards | ad_rewards | Map provider=`monetag`; preserve ymid, player and rewarded_at; import after tickets because of target FK |
+| monetag_events | ad_events | Map provider=`monetag`, received_at→created_at; deterministic event_key from unique `(ymid,event_type,reward_event_type)`; preserve unmatched telemetry and nullable player IDs |
 | payments | payment_events | User confirmed one Stars payment; archive only, operational payment tables start clean |
 | mgr_ledger | No live import | User confirmed no player MGR balances; rebuild MGR clean and keep source in archive |
 | mgr_meta | No live import | Archive only; REAL precision is not authoritative for nano accounting |
@@ -80,4 +80,4 @@ The complete SQLite backup and archive manifest remain preserved. Excluded test 
 
 ## Current decision
 
-Retain real player/game state and active history. Rebuild MGR, Stars, marketplace and cooperatives clean. Monetag is now schema-mapped in migration 004; the application lifecycle, callback idempotency and import reconciliation still require tests. The functional importer is NOT ready until full mappings, parity tests and isolated staging rehearsal pass.
+Retain real player/game state and active history. Rebuild MGR, Stars, marketplace and cooperatives clean. Monetag maps into the existing shared ad schema from migrations 002 and 006; the application lifecycle, callback idempotency and import reconciliation still require tests. The functional importer is NOT ready until full mappings, parity tests and isolated staging rehearsal pass.
