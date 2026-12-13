@@ -121,7 +121,7 @@ export function performFarmerWork(player,farmer,now,deps){
   for(const record of thirsty){
    if((player.extra.ag||0)<1)break;
    const units=unitsPerAnimal===2&&player.extra.ag>=2?2:1;
-   player.extra.ag-=units;record.wa=now+12*units*3_600_000;doubleAnimal({n:1,an:[record]},record.wa);farmer.cnt.re++;didWork=true;
+   player.extra.ag-=units;record.wa=now+12*units*3_600_000;doubleAnimal({n:1,an:[record]},record.wa,now);farmer.cnt.re++;didWork=true;
   }
   syncGroupCareTimers(animal);
  });
@@ -131,7 +131,7 @@ export function performFarmerWork(player,farmer,now,deps){
   for(const record of animal.an||[]){
    if((Number(record.fu)||0)>now)continue;
    const quota=animalIndividualFeedQuota(record,ANIMALS[index]),hours=player.harv>=quota*2?24:player.harv>=quota?12:0;
-   if(hours){player.harv-=quota*hours/12;record.fu=now+hours*3_600_000;doubleAnimal({n:1,an:[record]},record.fu);trackFarmerProgress(player,"alimentar",now,{track:trackAction});farmer.cnt.al++;didWork=true;}
+   if(hours){player.harv-=quota*hours/12;record.fu=now+hours*3_600_000;doubleAnimal({n:1,an:[record]},record.fu,now);trackFarmerProgress(player,"alimentar",now,{track:trackAction});farmer.cnt.al++;didWork=true;}
   }
   syncGroupCareTimers(animal);
  });
