@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { runPlayerAction } from "../player-actions.js";
 
 const clone = value => structuredClone(value ?? {});
@@ -29,7 +30,7 @@ export function createPlayerApplicationService({
     if (typeof hook !== "function") throw new TypeError("Cada hook debe ser una función");
   }
 
-  async function mutate({ playerId, requestId, route, payload = {}, now = Date.now() }) {
+  async function mutate({ playerId, requestId = randomUUID(), route, payload = {}, now = Date.now() }) {
     const handler = registry.get(route);
     if (!handler) throw fail("Acción no implementada", 404);
 
