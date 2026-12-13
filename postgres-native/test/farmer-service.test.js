@@ -78,3 +78,15 @@ test("offline farmer persists harvest ranking score after replay using the trans
  assert.equal(persisted[0].points,25);
  assert.equal(player.harv,25);
 });
+
+test("offline farmer rejects asynchronous accrual and work callbacks instead of leaking mutations",async()=>{
+ const player=makePlayer();
+ const asyncAccrual=createFarmerOfflineProcessor(processOptions({accrueAt:async()=>{}}));
+ await assert.rejects(()=>asyncAccrual({now:2},player),/accrueAt debe ser síncrono/);
+ const player2=makePlayer();player2.extra.fm.on={pl:1,co:0,re:0,al:0,cu:0};player2.extra.fm.sd[0]=1;
+ const asyncSeed=createFarmerOfflineProcessor(processOptions({
+  nextTask:(_p,_f,at)=>at<1?1:Infinity,
+  workDependencies:(_ctx,_state,_farmer,_at,hooks)=>completeWorkDependencies(hooks,{takeFarmerSeed:async()=>true}),
+ }));
+ await assert.rejects(()=>asyncSeed({now:2},player2),/takeFarmerSeed debe ser síncrono/);
+});
