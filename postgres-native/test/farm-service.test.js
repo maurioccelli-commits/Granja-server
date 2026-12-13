@@ -40,5 +40,5 @@ test("farm harvest updates missions, farmer XP and weekly/monthly scores in the 
  const out=await service.mutate({playerId:"123",requestId:"00000000-0000-4000-8000-000000000003",route:"cosechar",payload:{plot:0},now:NOW});
  assert.equal(out.result.gain,120);assert.equal(out.state.extra.lc.h,1);assert.equal(out.state.extra.gxp,10);
  assert.equal(out.state.extra.q[0].k,"cosechar");assert.equal(out.state.extra.q[0].prog,1);
- assert.equal(writes.length,2);assert.match(writes[0].sql,/weekly_scores/);assert.match(writes[1].sql,/monthly_scores/);
+ assert.equal(writes.length,3);assert.match(writes[0].sql,/game_ledger/);assert.match(writes[1].sql,/weekly_scores/);assert.match(writes[2].sql,/monthly_scores/);
 });
