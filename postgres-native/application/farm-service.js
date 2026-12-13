@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { createPlayerApplicationService } from "./player-service.js";
+import { createPlayerApplicationService } from "./player-service.js";\nimport { createLegacyPublicStateRenderer } from "./public-state-renderer.js";
 import { createFarmActionHandlers } from "./farm-actions.js";
 import { createStakingActionHandlers } from "./staking-actions.js";
 import { createAnimalActionHandlers,buildAnimalCareView,buildAnimalCareDashboard } from "./animal-actions.js";
@@ -29,7 +29,7 @@ import { createReferralActionHandlers,buildReferralSummary } from "./referral-ac
 import { createCoopActionHandlers,buildCoopView,buildCoopList } from "./coop-actions.js";
 
 export function createFarmApplicationService(options={}){
-  const {pool,actionRunner,modifiers,rng=Math.random,waterPrice,isCropUnlocked,renderState}=options;
+  const {pool,actionRunner,modifiers,rng=Math.random,waterPrice,isCropUnlocked}=options;\n  const renderState=options.renderState??(options.publicStateConfig?createLegacyPublicStateRenderer(options.publicStateConfig):undefined);
   const track=options.track??((ctx,state,kind,amount=1)=>trackMissionProgress(state,kind,amount,ctx.now));
   const awardXp=options.awardXp??((_ctx,state,amount)=>addFarmerXp(state,amount));
   const addWeeklyScore=options.addWeeklyScore??(async(ctx,_state,points)=>{
