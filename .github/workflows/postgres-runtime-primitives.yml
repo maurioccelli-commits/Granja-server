@@ -18,6 +18,8 @@ on:
       - "lib/postgres-player-state.js"
       - "test-postgres-player-state.mjs"
       - "lib/postgres-player-action.js"
+      - "lib/postgres-player-read-effects.js"
+      - "test-postgres-player-read-effects.mjs"
       - "test-postgres-player-action.mjs"
       - ".github/workflows/postgres-runtime-primitives.yml"
   push:
@@ -30,6 +32,7 @@ on:
       - "work/postgresql-coop-visit-v1"
       - "work/postgresql-player-state-adapter-v1"
       - "work/postgresql-player-action-v1"
+      - "work/postgresql-player-read-effects-v1"
     paths:
       - "lib/postgres-transaction.js"
       - "test-postgres-transaction-primitives.mjs"
@@ -91,3 +94,5 @@ jobs:
         run: node --no-warnings test-postgres-player-state.mjs
       - name: Run PostgreSQL player action serialization and rollback tests
         run: node --no-warnings test-postgres-player-action.mjs
+      - name: Run PostgreSQL player read and side-effect tests
+        run: node --no-warnings test-postgres-player-read-effects.mjs
