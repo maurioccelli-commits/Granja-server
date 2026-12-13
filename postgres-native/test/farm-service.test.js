@@ -59,5 +59,20 @@ test("invalid promotional code attempts remain recorded outside the rolled-back 
  const pool={query:async(sql,params)=>{poolCalls.push({sql,params});return {rows:[{failure_count:1,window_started_at:NOW}],rowCount:1};}};
  const service=createFarmApplicationService({pool,actionRunner:async(_pool,options)=>options.execute({query:async()=>({rows:[],rowCount:0})},fullState(),{id:"123"})});
  await assert.rejects(()=>service.mutate({playerId:"123",requestId:"00000000-0000-4000-8000-000000000100",route:"canjear",payload:{code:"?"},now:NOW}),/Código inválido/);
- assert.equal(poolCalls.length,1);assert.match(poolCalls[0].sql,/INSERT INTO code_failures/);
+ assert.equal(poolCalls.length,2);assert.match(poolCalls[0].sql,/INSERT INTO code_failures/);assert.match(poolCalls[1].sql,/SELECT failure_count/);
+});
+
+test("the fifth consecutive invalid code attempt creates the legacy security alert",async()=>{
+ const calls=[];
+ const pool={query:async(sql,params)=>{calls.push({sql,params});return sql.includes("SELECT failure_count")?{rows:[{failure_count:5}],rowCount:1}:{rows:[{failure_count:5,window_started_at:NOW}],rowCount:1};}};
+ const service=createFarmApplicationService({pool,actionRunner:async(_pool,options)=>options.execute({query:async()=>({rows:[],rowCount:0})},fullState(),{id:"123"})});
+ await assert.rejects(()=>service.mutate({playerId:"123",requestId:"00000000-0000-4000-8000-000000000101",route:"canjear",payload:{code:"?"},now:NOW}),/Código inválido/);
+ assert.ok(calls.some(x=>x.sql.includes("INSERT INTO alerts")&&x.params[2]==="códigos"));
+});
+test("the daily promotional redemption cap raises the legacy alert",async()=>{
+ const calls=[];
+ const pool={query:async(sql,params)=>{calls.push({sql,params});return sql.includes("SELECT failure_count")?{rows:[{failure_count:1}],rowCount:1}:{rows:[{failure_count:1,window_started_at:NOW}],rowCount:1};}};
+ const service=createFarmApplicationService({pool,actionRunner:async(_pool,options)=>options.execute({query:async(sql)=>sql.includes("COUNT(*)::int AS count")?{rows:[{count:10}],rowCount:1}:{rows:[],rowCount:0}},fullState(),{id:"123"})});
+ await assert.rejects(()=>service.mutate({playerId:"123",requestId:"00000000-0000-4000-8000-000000000102",route:"canjear",payload:{code:"FARM123"},now:NOW}),/máximo de 10 códigos/);
+ assert.ok(calls.some(x=>x.sql.includes("INSERT INTO alerts")&&x.params[2]==="límite"));
 });
