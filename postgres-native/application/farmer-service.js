@@ -4,6 +4,32 @@ import {
   performFarmerWork,
 } from "../domains/farmer.js";
 
+const REQUIRED_WORK_CALLBACKS = Object.freeze([
+  "takeFarmerSeed",
+  "plantCrop",
+  "payCrop",
+  "sickThreshold",
+  "doubleAnimal",
+  "doublePlot",
+  "weekAdd",
+  "trackAction",
+]);
+
+function requireCompleteWorkDependencies(dependencies) {
+  if (!dependencies || typeof dependencies !== "object") {
+    throw new TypeError("farmer workDependencies debe devolver un objeto");
+  }
+  const missing = REQUIRED_WORK_CALLBACKS.filter(
+    name => typeof dependencies[name] !== "function",
+  );
+  if (missing.length) {
+    throw new TypeError(
+      `farmer callbacks legacy incompletos: ${missing.join(", ")}`,
+    );
+  }
+  return dependencies;
+}
+
 /**
  * Creates the offline-farmer step used by the legacy lifecycle.
  *
@@ -30,7 +56,9 @@ export function createFarmerOfflineProcessor({
       state,
       farmer,
       at,
-      workDependencies(context, state, farmer, at),
+      requireCompleteWorkDependencies(
+        workDependencies(context, state, farmer, at),
+      ),
     );
     const result = runFarmerOffline(player, context.now, {
       roll,
