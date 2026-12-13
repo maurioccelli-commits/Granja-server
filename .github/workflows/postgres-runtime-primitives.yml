@@ -6,14 +6,19 @@ on:
       - "lib/postgres-transaction.js"
       - "test-postgres-transaction-primitives.mjs"
       - "test-postgres-runtime-integration.mjs"
+      - "lib/postgres-telegram-payments.js"
+      - "test-postgres-telegram-payments.mjs"
       - ".github/workflows/postgres-runtime-primitives.yml"
   push:
     branches:
       - "work/postgresql-runtime-primitives-v1"
+      - "work/postgresql-stars-atomicity-v1"
     paths:
       - "lib/postgres-transaction.js"
       - "test-postgres-transaction-primitives.mjs"
       - "test-postgres-runtime-integration.mjs"
+      - "lib/postgres-telegram-payments.js"
+      - "test-postgres-telegram-payments.mjs"
       - ".github/workflows/postgres-runtime-primitives.yml"
 
 jobs:
@@ -46,3 +51,5 @@ jobs:
         run: node --no-warnings test-postgres-transaction-primitives.mjs
       - name: Run real PostgreSQL locking, idempotency and rollback tests
         run: node --no-warnings test-postgres-runtime-integration.mjs
+      - name: Run atomic Telegram Stars payment tests
+        run: node --no-warnings test-postgres-telegram-payments.mjs
