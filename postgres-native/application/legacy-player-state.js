@@ -2,17 +2,23 @@ import {ANIMALS,normalizeAnimal} from "../domains/animals.js";
 
 const CROP_COUNT=25;
 const EPSILON=1e-8;
+const MAX_BIGINT=9223372036854775807n;
 const finiteNonNegative=(value,label)=>{
  const n=Number(value);
  if(!Number.isFinite(n)||n<0)throw new Error(`Campo numérico inválido: ${label}`);
+ return n;
+};
+const safeTimestamp=(value,label)=>{
+ const n=finiteNonNegative(value,label);
+ if(!Number.isSafeInteger(n))throw new Error(`Timestamp fuera de rango seguro: ${label}`);
  return n;
 };
 function parseJson(value,label,fallback){
  if(value===null||value===undefined||value==="")return structuredClone(fallback);
  try{return JSON.parse(value);}catch(error){throw new Error(`JSON legacy inválido en ${label}`,{cause:error});}
 }
-function vector(value,label,{fallback=0,length=CROP_COUNT}={}){
- if(!Array.isArray(value)||value.length!==length)throw new Error(`Vector legacy inválido: ${label}`);
+function vector(value,label){
+ if(!Array.isArray(value)||value.length!==CROP_COUNT)throw new Error(`Vector legacy inválido: ${label}`);
  return value.map((x,i)=>finiteNonNegative(x,`${label}[${i}]`));
 }
 function provenance(totals,raw,label){
@@ -38,9 +44,11 @@ function emptyAnimalGroups(){
 export function legacyPlayerRowToRecord(row){
  if(!row||typeof row!=="object")throw new TypeError("Se requiere una fila legacy de jugador");
  const id=String(row.id??"");
- if(!/^\d+$/.test(id))throw new Error("ID legacy de jugador inválido");
- const created=finiteNonNegative(row.created,"created");
- const lastSeen=finiteNonNegative(row.last_seen??0,"last_seen");
+ if(!/^\d+$/.test(id)||BigInt(id)<1n||BigInt(id)>MAX_BIGINT)throw new Error("ID legacy de jugador inválido");
+ const created=safeTimestamp(row.created,"created");
+ const lastSeen=safeTimestamp(row.last_seen??0,"last_seen");
+ const collectT=safeTimestamp(row.collect_t??0,"collect_t");
+ const notificationAt=safeTimestamp(row.nt_at??0,"nt_at");
  const extra=parseJson(row.extra,"players.extra",{});
  if(!extra||typeof extra!=="object"||Array.isArray(extra))throw new Error("players.extra debe ser un objeto");
  const seeds=vector(parseJson(row.seeds,"players.seeds",[]),"seeds");
@@ -59,7 +67,11 @@ export function legacyPlayerRowToRecord(row){
  const animals=emptyAnimalGroups();
  (rawAnimals||[]).slice(0,ANIMALS.length).forEach((group,index)=>{
   if(!group||typeof group!=="object"||Array.isArray(group))throw new Error(`Grupo animal legacy inválido: ${index}`);
-  animals[index]={...group,an:Array.isArray(group.an)?group.an.map(record=>({...record})):[]};
+  const records=Array.isArray(group.an)?group.an.map((record,animalIndex)=>{
+   if(!record||typeof record!=="object"||Array.isArray(record))throw new Error(`Registro animal legacy inválido: ${index}:${animalIndex}`);
+   return {...record};
+  }):[];
+  animals[index]={...group,an:records};
   normalizeAnimal(animals[index],created);
  });
  const seedLots=provenance(seeds,extra.seedProv,"seedProv");
@@ -75,8 +87,8 @@ export function legacyPlayerRowToRecord(row){
    seed:finiteNonNegative(row.seed??0,"seed"),
    stake:finiteNonNegative(row.stake??0,"stake"),
    stake_earned:finiteNonNegative(row.stake_earned??0,"stake_earned"),
-   collect_t:finiteNonNegative(row.collect_t??0,"collect_t"),
-   nt_at:finiteNonNegative(row.nt_at??0,"nt_at"),
+   collect_t:collectT,
+   nt_at:notificationAt,
    last_seen:lastSeen,
   },
  };
