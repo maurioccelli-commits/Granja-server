@@ -55,6 +55,8 @@ try {
       OR (status='completed' AND completed_at IS NOT NULL))
   )`);
 
+  await assert.rejects(invoke("not-a-uuid"), /requestId inválido/);
+  await assert.rejects(invoke("00000000-0000-0000-0000-000000000000"), /requestId inválido/);
   const requestId = randomUUID();
   const first = await invoke(requestId, { amount: 5, crop: "tomato" });
   assert.equal(first.coins, 5);
