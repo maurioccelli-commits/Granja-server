@@ -41,7 +41,7 @@ const uuid=value=>typeof value==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3
 
 export function createAnimalHttpHandler({pool,service,botToken,now=()=>Date.now(),readBody=readJson}={}){
  if(!pool||typeof pool.query!=="function")throw new TypeError("Se requiere pool PostgreSQL");
- if(!service||typeof service.mutate!=="function"||typeof service.readState!=="function")throw new TypeError("Se requiere servicio de jugadores");
+ if(!service||typeof service.mutate!=="function"||typeof service.readState!=="function"||typeof service.animalCareDashboard!=="function")throw new TypeError("Se requiere servicio de granja con proyección de cuidado animal");
  if(typeof botToken!=="string"||!botToken)throw new TypeError("Se requiere BOT_TOKEN");
  return async function handleAnimalHttp(req,res,url=new URL(req.url||"/","http://localhost")){
   const pathname=url.pathname;
