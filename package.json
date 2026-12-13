@@ -15,7 +15,7 @@
     "test:exchange": "node --check server.js && node --check mgr-exchange.js && node --check public/mgr-exchange.js && node --no-warnings test-mgr-exchange.mjs && node --no-warnings test-mgr-exchange-trial.mjs && node --no-warnings test-mgr-exchange-live.mjs && node --no-warnings test-mgr-exchange-readonly.mjs",
     "preflight:sqlite": "node --no-warnings postgres-native/scripts/sqlite-preflight.js",
     "archive:sqlite": "node --no-warnings postgres-native/scripts/sqlite-archive.js",
-    "plan:sqlite-import": "node --no-warnings postgres-native/scripts/sqlite-import-plan.js"
+    "plan:sqlite-import": "node --no-warnings postgres-native/scripts/sqlite-import.js"
   },
   "dependencies": {
     "@ton/core": "^0.63.1",
