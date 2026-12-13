@@ -1,26 +1,29 @@
 # PostgreSQL-native domain port map
 
-The PostgreSQL backend is a parallel implementation. The production SQLite server is not imported by this entrypoint.
+The PostgreSQL backend is a parallel implementation. The production SQLite server is not imported by this entrypoint. The modules listed as extracted below are isolated rule modules with tests; they are **not yet wired to all PostgreSQL application services or HTTP routes**.
 
-## Existing gameplay inventory and target
+## Existing gameplay inventory and extraction status
 
-| Domain | Existing source behavior | PostgreSQL target |
+| Domain | Legacy source | Current PostgreSQL-native status |
 |---|---|---|
-| Farm/inventory | players row: plots, seeds, stakes, earned, animals, extra JSON | versioned players.state JSONB aggregate; row lock per action |
-| Offline farmer | granjeroTrabaja, accrue, stepPlots | deterministic transitions on player entry/action only |
-| Crops/water/harvest/provenance | sembrar, cosechar, addSeeds, takeEligibleSeeds | pure rules + aggregate transition + ledger |
-| Animals/feed/disease/orders | ANIMALS, accrue, pedidosSemana | pure rules + aggregate transition |
-| Staking | accrue, cooldown | pure transition + ledger |
-| Missions/streaks/achievements | roll, track, periodView | aggregate; claims idempotent |
-| Referrals | referrals | relational referrals table |
-| Co-ops/help | coops, coop_members, coop_help_log | relational; multi-player locks in ascending player ID order |
-| Weekly/monthly ranking | weekly, monthly | relational indexed score tables |
-| Codes/redemptions | codes, redemptions | relational; lock code row during redemption |
-| Ads | ad_log/provider events | durable provider event IDs and rate limits |
-| Market | listings, ledger, requests, reviews, risk/restriction tables | relational; lock listing and players in stable order |
-| Events/admin | events, admin_log, alerts | relational game_events/admin_audit/alerts |
-| Stars/payments | Telegram payment handlers | unique provider/external payment ID; verify before credit |
-| MGR | wallet, withdrawals, nano ledger, seed provenance | separate feature gate, OFF by default |
+| Farm/inventory | players row: plots, seeds, stakes, earned, animals, extra JSON | Player aggregate JSONB and row locking foundation exist; application services still pending |
+| Crops/water/harvest/provenance | sembrar, cosechar, addSeeds, takeEligibleSeeds | Extracted to `crops.js`, `seeds.js`, `farm.js`; parity audit and service wiring remain |
+| Animals/feed/disease | ANIMALS, accrue, feeding, cure/death | Extracted to `animals.js`; exact source RNG/order parity and service wiring remain |
+| Weekly animal orders | pedidosSemana, pedidosView, delivery | Extracted to `orders.js`; full legacy edge-case parity and service wiring remain |
+| Staking | accrue, cooldown | Extracted to `staking.js`; service wiring and full ledger parity remain |
+| Missions/streaks/calendar | roll, track, periodView, claims | Extracted to `missions.js` and `rewards.js`; transaction integration remains |
+| Achievements/tutorial | achProg, badgeDe, claims | Extracted to `achievements.js`; DB-backed counters must be supplied by application services |
+| Premium offline farmer | granjeroTrabaja, fmProximo, fmTrabajar | Extracted to `farmer.js` with injected clock, accrual, planting, payout and provenance callbacks; not yet connected to the PostgreSQL player-action service |
+| Weather/live events | climaEn, climaView, evSync, mods | Extracted to `weather.js`; event persistence/admin routes remain |
+| Referrals | refCheck, refView, vincular/cobrar | Extracted to `referrals.js`; relational referral transaction handlers remain |
+| Co-ops/help | coops, coop_members, coop_help_log | Extracted to `coops.js`; multi-player transaction service and durable help-log writes remain |
+| Weekly/monthly ranking | weekly, monthly, prize claims | Extracted to `rankings.js`; PostgreSQL ranking queries and score-write service remain |
+| Telegram authentication | validarTelegram | HMAC initData verifier extracted to `auth/telegram.js`; HTTP middleware and route integration remain |
+| Codes/redemptions | codes, redemptions | Schema exists; service and route handlers pending |
+| Ads | ad_log/provider events | Schema exists; provider callbacks, durable rate limits and idempotent rewards pending |
+| Market | listings, ledger, requests, reviews, risk/restriction tables | Schema exists; market domain/service and routes pending |
+| Stars/payments | Telegram payment handlers | Schema exists; payment verification, outbox and route integration pending |
+| MGR | wallet, withdrawals, nano ledger, seed provenance | Schema and feature gate foundation exist; all operations remain OFF until separately approved |
 
 ## Transaction boundaries
 
@@ -41,8 +44,9 @@ The PostgreSQL backend is a parallel implementation. The production SQLite serve
 
 ## Completion gates
 
-- [ ] Domain functions ported and parity-tested against SQLite fixtures.
+- [ ] Domain behavior compared against the SQLite source with golden fixtures, including randomness ordering and rounding.
 - [ ] All player API routes and Telegram webhook/payment flows implemented.
+- [ ] PostgreSQL application services use the domain modules inside transactions.
 - [ ] Durable rate limits, idempotency, outbox consumers and lease/fencing tested.
 - [ ] PostgreSQL integration tests cover rollback, replay, concurrency and multi-player locking.
 - [ ] Frontend contract tests pass unchanged.
