@@ -80,7 +80,7 @@ async function saveState(client,id,state,now){
 async function insertLedger(client,{listing,actor,counterparty,kind,itemQty,payQty=0,fee=0,now}){
  await client.query("INSERT INTO market_ledger(listing_id,actor_id,counterparty_id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",[listing.id,String(actor),String(counterparty),kind,listing.item_type,listing.item_id,itemQty,listing.pay_type,listing.pay_id,payQty,fee,now]);
 }
-export function createMarketApplicationService({pool,active=false,preparePlayer=async()=>{},crops=[],animals=[]}={}){
+export function createMarketApplicationService({pool,active=false,preparePlayer=async()=>{},crops=[],animals=[],authorizeAdmin:optionsAuthorizeAdmin}={}){
  if(!pool||typeof pool.query!=="function")throw new TypeError("Se requiere pool PostgreSQL");
  async function prepare(ctx,player){if(player.banned)fail("Tu cuenta está suspendida");await preparePlayer(ctx,player.state,player);}
  async function publish({playerId,requestId=randomUUID(),name="",payload={},now=Date.now()}){
@@ -228,5 +228,85 @@ export function createMarketApplicationService({pool,active=false,preparePlayer=
   const listings=rows.rows.map(l=>({id:l.id,seller:cleanName(l.seller_name),mine:String(l.seller_id)===String(playerId),itemType:l.item_type,itemId:l.item_id,item:marketItemLabel(l.item_type,l.item_id,crops,animals),qty:Number(l.qty_left),payType:l.pay_type,payId:l.pay_id,payment:marketItemLabel(l.pay_type,l.pay_id,crops,animals),unitPrice:Number(l.unit_price),created:Number(l.created_at),expires:Number(l.expires_at),sellerRating:Number(l.seller_rating)||0,sellerReviews:Number(l.seller_reviews),sellerSales:Number(l.seller_sales)}));
   return {activo:!!active,listings,purchases:purchases.rows.map(x=>({...x,seller:cleanName(x.seller)})),activeOwn:Number(own.rows[0].n),limits:{active:10,perListing:1_000_000,expiresHours:72,feePercent:2},serverNow:now};
  }
- return Object.freeze({publish,buy,cancel,review,expireListings,marketState});
+ async function requireAdmin(client,actorId,action,playerId=null){
+  if(typeof optionsAuthorizeAdmin!=="function")fail("Autorización administrativa no configurada",403);
+  const allowed=await optionsAuthorizeAdmin({client,actorId:String(actorId),action,playerId:playerId===null?null:String(playerId)});
+  if(allowed!==true)fail("No autorizado",403);
+ }
+ async function adminSnapshot({actorId,now=Date.now()}={}){
+  await requireAdmin(null,actorId,"market.read");
+  const [listings,ledger,active,reviews,risks,restrictions,abuse,notes,decisions]=await Promise.all([
+   pool.query("SELECT l.*,p.name seller_name FROM market_listings l LEFT JOIN players p ON p.id=l.seller_id ORDER BY l.created_at DESC LIMIT 100"),
+   pool.query("SELECT m.*,a.name actor_name,c.name counterparty_name FROM market_ledger m LEFT JOIN players a ON a.id=m.actor_id LEFT JOIN players c ON c.id=m.counterparty_id ORDER BY m.id DESC LIMIT 200"),
+   pool.query("SELECT COUNT(*)::int n FROM market_listings WHERE status='active' AND expires_at>$1",[now]),
+   pool.query("SELECT r.*,p.name reviewer_name,s.name seller_name FROM market_reviews r LEFT JOIN players p ON p.id=r.reviewer_id LEFT JOIN players s ON s.id=r.seller_id ORDER BY r.created_at DESC LIMIT 200"),
+   pool.query("SELECT * FROM market_risk_events ORDER BY occurred_at DESC LIMIT 200"),
+   pool.query("SELECT r.player_id,p.name,r.expires_at,r.reason,r.created_at FROM market_restrictions r LEFT JOIN players p ON p.id=r.player_id WHERE r.expires_at>$1 ORDER BY r.expires_at LIMIT 100",[now]),
+   pool.query("SELECT * FROM market_abuse_events ORDER BY occurred_at DESC LIMIT 100"),
+   pool.query("SELECT n.*,p.name player_name FROM market_player_notes n LEFT JOIN players p ON p.id=n.player_id ORDER BY n.created_at DESC LIMIT 100"),
+   pool.query("SELECT d.*,p.name player_name FROM market_admin_decisions d LEFT JOIN players p ON p.id=d.player_id ORDER BY d.created_at DESC LIMIT 100"),
+  ]);
+  return {listings:listings.rows,ledger:ledger.rows,active:Number(active.rows[0].n),reviews:reviews.rows,risks:risks.rows,restrictions:restrictions.rows,abuse:abuse.rows,notes:notes.rows,decisions:decisions.rows,generatedAt:now};
+ }
+ async function setRestriction({actorId,playerId,durationHours,reason,now=Date.now()}={}){
+  const allowedHours=[1,6,12,24,72,168],clean=String(reason||"").trim().slice(0,500);
+  if(!isValidPlayerId(String(playerId))||!allowedHours.includes(durationHours))fail("Jugador o duración inválidos");
+  if(clean.length<10)fail("Indicá un motivo de al menos 10 caracteres");
+  return withTransaction(pool,async client=>{
+   await requireAdmin(client,actorId,"market.restrict",playerId);
+   const exists=await client.query("SELECT id FROM players WHERE id=$1 FOR UPDATE",[String(playerId)]);
+   if(!exists.rowCount)fail("Jugador no encontrado",404);
+   const expiresAt=now+durationHours*60*60*1000;
+   await client.query("INSERT INTO market_restrictions(player_id,expires_at,reason,created_at,updated_at) VALUES($1,$2,$3,$4,$4) ON CONFLICT(player_id) DO UPDATE SET expires_at=EXCLUDED.expires_at,reason=EXCLUDED.reason,updated_at=EXCLUDED.updated_at",[String(playerId),expiresAt,clean,now]);
+   await client.query("INSERT INTO market_restriction_log(player_id,action,expires_at,reason,occurred_at) VALUES($1,'restricted',$2,$3,$4)",[String(playerId),expiresAt,clean,now]);
+   await client.query("INSERT INTO admin_audit(occurred_at,actor,action,player_id,detail) VALUES($1,$2,'market_restriction_set',$3,$4::jsonb)",[now,String(actorId),String(playerId),JSON.stringify({durationHours,reason:clean,expiresAt})]);
+   return {ok:true,restriction:{player_id:String(playerId),expires_at:expiresAt,reason:clean,remainingMs:durationHours*60*60*1000}};
+  });
+ }
+ async function clearRestriction({actorId,playerId,now=Date.now()}={}){
+  if(!isValidPlayerId(String(playerId)))fail("Jugador inválido");
+  return withTransaction(pool,async client=>{
+   await requireAdmin(client,actorId,"market.unrestrict",playerId);
+   const row=await client.query("SELECT expires_at,reason FROM market_restrictions WHERE player_id=$1 AND expires_at>$2 FOR UPDATE",[String(playerId),now]);
+   if(!row.rowCount)return {ok:true,cleared:false};
+   await client.query("UPDATE market_restrictions SET expires_at=$2,updated_at=$2 WHERE player_id=$1",[String(playerId),now]);
+   await client.query("INSERT INTO market_restriction_log(player_id,action,expires_at,reason,occurred_at) VALUES($1,'lifted',$2,$3,$4)",[String(playerId),row.rows[0].expires_at,row.rows[0].reason,now]);
+   await client.query("INSERT INTO admin_audit(occurred_at,actor,action,player_id,detail) VALUES($1,$2,'market_restriction_lifted',$3,'{}'::jsonb)",[now,String(actorId),String(playerId)]);
+   return {ok:true,cleared:true};
+  });
+ }
+ async function reviewRisk({actorId,id,status,note="",now=Date.now()}={}){
+  if(!safeInteger(id)||id<=0||!["reviewed","dismissed","open"].includes(status))fail("Datos de revisión inválidos");
+  const clean=String(note||"").trim().slice(0,500);
+  return withTransaction(pool,async client=>{
+   await requireAdmin(client,actorId,"market.risk.review");
+   const row=await client.query("UPDATE market_risk_events SET status=$2,review_note=$3,reviewed_at=$4 WHERE id=$1 RETURNING id",[id,status,clean,status==="open"?0:now]);
+   if(!row.rowCount)fail("Alerta inexistente",404);
+   await client.query("INSERT INTO admin_audit(occurred_at,actor,action,detail) VALUES($1,$2,'market_risk_review',$3::jsonb)",[now,String(actorId),JSON.stringify({id,status,note:clean})]);
+   return {ok:true,id,status};
+  });
+ }
+ async function addPlayerNote({actorId,playerId,note,now=Date.now()}={}){
+  const clean=String(note||"").trim().slice(0,1000);
+  if(!isValidPlayerId(String(playerId))||clean.length<3)fail("Nota inválida");
+  return withTransaction(pool,async client=>{
+   await requireAdmin(client,actorId,"market.player.note",playerId);
+   const exists=await client.query("SELECT id FROM players WHERE id=$1",[String(playerId)]);if(!exists.rowCount)fail("Jugador no encontrado",404);
+   const row=await client.query("INSERT INTO market_player_notes(player_id,note,created_at) VALUES($1,$2,$3) RETURNING id",[String(playerId),clean,now]);
+   await client.query("INSERT INTO admin_audit(occurred_at,actor,action,player_id,detail) VALUES($1,$2,'market_player_note',$3,$4::jsonb)",[now,String(actorId),String(playerId),JSON.stringify({note:clean})]);
+   return {ok:true,id:Number(row.rows[0].id)};
+  });
+ }
+ async function recordDecision({actorId,playerId,decision,rationale,now=Date.now()}={}){
+  const d=String(decision||"").trim().slice(0,80),why=String(rationale||"").trim().slice(0,1000);
+  if(!isValidPlayerId(String(playerId))||!d||why.length<10)fail("Decisión o fundamento inválido");
+  return withTransaction(pool,async client=>{
+   await requireAdmin(client,actorId,"market.player.decision",playerId);
+   const exists=await client.query("SELECT id FROM players WHERE id=$1",[String(playerId)]);if(!exists.rowCount)fail("Jugador no encontrado",404);
+   const row=await client.query("INSERT INTO market_admin_decisions(player_id,decision,rationale,created_at) VALUES($1,$2,$3,$4) RETURNING id",[String(playerId),d,why,now]);
+   await client.query("INSERT INTO admin_audit(occurred_at,actor,action,player_id,detail) VALUES($1,$2,'market_admin_decision',$3,$4::jsonb)",[now,String(actorId),String(playerId),JSON.stringify({decision:d,rationale:why})]);
+   return {ok:true,id:Number(row.rows[0].id)};
+  });
+ }
+ return Object.freeze({publish,buy,cancel,review,expireListings,marketState,adminSnapshot,setRestriction,clearRestriction,reviewRisk,addPlayerNote,recordDecision});
 }
