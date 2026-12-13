@@ -104,7 +104,7 @@ test("imports a validated legacy snapshot transactionally into an isolated empty
   });
   const publicView=await publicService.readState("1",{now:1_800_000_000_000});
   assert.equal(publicView.harv,100);
-  assert.equal(publicView.animals[0].an[0].id,1);
+  assert.equal(publicView.animals[0].n,1);
   assert.equal(publicView.referidos.invitados,1);
   assert.equal(publicView.achievements.length,17);
   assert.equal(publicView.ads.enabledAny,false);
