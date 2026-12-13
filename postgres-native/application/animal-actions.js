@@ -1,4 +1,4 @@
-import { ANIMALS,addAnimal,normalizeAnimal,animalMultiplier } from "../domains/animals.js";
+import { ANIMALS,addAnimal,normalizeAnimal,animalMultiplier,countSickAnimals,healAnimals } from "../domains/animals.js";
 import { HOUR } from "../domains/crops.js";
 
 const fail=(message)=>{throw Object.assign(new Error(message),{status:400});};
@@ -68,6 +68,65 @@ export function createAnimalActionHandlers({
    doubleProduction(group,group.wa,{rng,doubleChance:Math.max(0.05,finite(modsNow.dbl)),now:ctx.now});
    await recordLedger(ctx,[entry]);
    return {ok:true,animal:definition.name,hours,via:via==="aguas"?"aguas":"harv"};
+  },
+  curar:async(ctx,state,{plot,animal,todas=false,via}={})=>{
+   const plots=[],animals=[];
+   if(todas){
+    state.plots.forEach((item,index)=>{if(item&&item.en)plots.push(index);});
+    state.animals.forEach((group,index)=>{if(group.n>0&&countSickAnimals(group)>0)animals.push(index);});
+   }else if(Number.isInteger(plot)){
+    if(!state.plots[plot]||!state.plots[plot].en)fail("Esa parcela no está enferma");
+    plots.push(plot);
+   }else if(Number.isInteger(animal)){
+    if(!ANIMALS[animal]||!(state.animals[animal].n>0&&countSickAnimals(state.animals[animal])>0))fail("Esos animales no están enfermos");
+    animals.push(animal);
+   }else fail("Indicá qué curar");
+   const count=plots.length+animals.reduce((sum,index)=>sum+countSickAnimals(state.animals[index]),0);
+   if(!count)fail("No hay nada enfermo");
+   const discount=Math.min(0.9,Math.max(0,finite(mods(ctx,state).rdisc)));
+   let ledger;
+   if(via==="harv"){
+    const cost=Math.ceil(20*count*(1-discount)-1e-9);
+    if(finite(state.harv)<cost)fail("Necesitás "+cost+" 🌾 para "+count+" remedio"+(count>1?"s":""));
+    state.harv-=cost;ledger={resource:"harvest",delta:-cost,metadata:{remedies:count}};
+   }else{
+    const available=finite(state.extra.rm);
+    if(available<count)fail("Necesitás "+count+" remedio"+(count>1?"s":"")+" y tenés "+available+". Comprá en la Tienda");
+    state.extra.rm=available-count;ledger={resource:"remedy",delta:-count};
+   }
+   for(const index of plots){delete state.plots[index].en;state.plots[index].sa=ctx.now;}
+   const sickThreshold=()=>Math.max(HOUR,Math.round(-Math.log(1-rng())*72*HOUR));
+   for(const index of animals)healAnimals(state.animals[index],ctx.now,sickThreshold);
+   await recordLedger(ctx,[ledger]);
+   return {ok:true,plots,animals,remedies:count};
+  },
+  comprarRemedio:async(ctx,state,{qty=1}={})=>{
+   if(!Number.isInteger(qty)||qty<1||qty>100)fail("Cantidad inválida");
+   const discount=Math.min(0.9,Math.max(0,finite(mods(ctx,state).rdisc)));
+   const cost=Math.ceil(20*qty*(1-discount)-1e-9);
+   if(finite(state.harv)<cost)fail("Necesitás "+cost+" 🌾");
+   state.harv-=cost;state.extra.rm=finite(state.extra.rm)+qty;
+   await recordLedger(ctx,[{resource:"harvest",delta:-cost},{resource:"remedy",delta:qty}]);
+   return {ok:true,qty,cost};
+  },
+  nivelAnimal:async(ctx,state,{animal,k}={})=>{
+   const definition=ANIMALS[animal];if(!definition||!definition.lv)fail("Este animal no tiene niveles");
+   const group=state.animals[animal];normalizeAnimal(group,ctx.now);
+   const record=group.an[k];if(!Number.isInteger(k)||!record)fail("Animal inválido");
+   const level=record.lv||0;if(level>=4)fail("Ya está en el nivel máximo");
+   const cost=Math.round(definition.price/8*(level+1));
+   if(finite(state.harv)<cost)fail("Necesitás "+cost+" 🌾");
+   state.harv-=cost;record.lv=level+1;
+   await recordLedger(ctx,[{resource:"harvest",delta:-cost},{resource:"animal_level:"+animal,delta:1,metadata:{index:k,level:level+1}}]);
+   return {ok:true,animal:definition.name,index:k,level:level+1,cost};
+  },
+  nombreAnimal:async(ctx,state,{animal,k,nombre}={})=>{
+   const definition=ANIMALS[animal];if(!definition)fail("Animal inválido");
+   const group=state.animals[animal];normalizeAnimal(group,ctx.now);
+   const record=group.an[k];if(!Number.isInteger(k)||!record)fail("Animal inválido");
+   const clean=String(nombre||"").replace(/[<>&"]/g,"").trim().slice(0,16);
+   if(clean)record.nm=clean;else delete record.nm;
+   return {ok:true,animal:definition.name,index:k,name:clean};
   },
   recoger:async(ctx,state,{animal}={})=>{
    if(animal!==undefined&&animal!==null&&!ANIMALS[animal])fail("Animal inválido");
