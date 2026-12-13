@@ -70,7 +70,7 @@ export function createFarmApplicationService(options={}){
   // This default preparation covers staking, crop growth, animal production and daily missions.
   // Supply beforeAction to replace it with the complete ordered legacy lifecycle
   // (farmer automation -> accrue -> daily roll -> farmer warning cleanup).
-  const defaultBeforeAction=[async(ctx,state)=>{
+  const defaultBeforeAction=[prepareModifiers,async(ctx,state)=>{
     if(Array.isArray(state.stakes)&&Array.isArray(state.earned))accrueStaking(state,ctx.now);
     stepFarmPlots(state,ctx.now);
     if(Array.isArray(state.animals)){
