@@ -24,7 +24,7 @@ const snapshot=[
  {table:"coops",rows:[{id:1}]},
  {table:"mgr_ledger",rows:[{id:1}]},
 ];
-test("maps retained legacy history and maps inactive codes to paused",()=>{
+test("maps retained legacy history and preserves inactive code status",()=>{
  const mapped=mapLegacyOperationalTables(snapshot);
  assert.equal(mapped.referrals[0].qualified,false);
  assert.equal(mapped.weekly_scores[0].week_key,10);
