@@ -48,7 +48,7 @@ test("farm harvest updates missions, farmer XP and weekly/monthly scores in the 
 test("promotional redemption is registered in the farm service and resets durable failures after success",async()=>{
  const poolCalls=[];
  const pool={query:async(sql,params)=>{poolCalls.push({sql,params});return {rows:[{failure_count:1,window_started_at:NOW}],rowCount:1};}};
- const service=createFarmApplicationService({pool,actionRunner:async(_pool,options)=>{
+ const service=createFarmApplicationService({pool,rng:()=>0.99,actionRunner:async(_pool,options)=>{
   const client={query:async(sql)=>sql.includes("COUNT(*)::int AS count")?{rows:[{count:0}],rowCount:1}:sql.includes("FROM game_codes")?{rows:[{code:"FARM123",rewards:{harv:5},max_uses:2,used:0,starts_at:"0",ends_at:"0",status:"active",seed_eligible:false}],rowCount:1}:sql.includes("FROM code_redemptions")?{rows:[],rowCount:0}:sql.includes("UPDATE game_codes")?{rows:[{used:1}],rowCount:1}:{rows:[],rowCount:1}};
   const state=fullState();return options.execute(client,state,{id:"123"});
  }});
