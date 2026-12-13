@@ -59,8 +59,8 @@ assert.equal(captured.params[11], "42");
 assert.deepEqual(JSON.parse(captured.params[9]).seedProv, player.extra.seedProv);
 assert.deepEqual(JSON.parse(captured.params[8])[0], player.animals[0]);
 
-await assert.rejects(
-  hydratePgPlayer({ ...row, seeds: "{broken" }, { cropCount, emptyAnimals, zeros, normalizeSeedProvenance }),
+assert.throws(
+  () => hydratePgPlayer({ ...row, seeds: "{broken" }, { cropCount, emptyAnimals, zeros, normalizeSeedProvenance }),
   /Estado PostgreSQL corrupto/,
 );
 await assert.rejects(
