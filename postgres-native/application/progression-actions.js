@@ -139,7 +139,8 @@ export async function buildProgressionViews(client,player,state,now,{random=rngD
   periods:buildPeriodView(state,now),
   achievements:achievementsView(state,context),
   badge:achievementBadge(state.extra),
-  ranking:{week:weekly,month:monthly,top:format(weekTop.rows),monthTop:format(monthTop.rows),mine,monthMine:monthMineView},\n  ...prizes,
+  ranking:{week:weekly,month:monthly,top:format(weekTop.rows),monthTop:format(monthTop.rows),mine,monthMine:monthMineView},
+  ...prizes,
  };
 }
 function rngDefault(){return Math.random();}
