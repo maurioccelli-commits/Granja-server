@@ -23,10 +23,12 @@ const object=value=>value&&typeof value==="object"&&!Array.isArray(value)?value:
 function validateConfig(config){
  const required=["rules","crops","themes","decor","welcome","niveles","lvPct","maxFeedH","stakeCooldownH","accelStars"];
  for(const key of required)if(config[key]===undefined||config[key]===null)throw new TypeError(`Falta configuración pública legacy: ${key}`);
- if(!Array.isArray(config.crops)||!Array.isArray(config.themes)||!Array.isArray(config.decor)||!Array.isArray(config.niveles))
+ if(!Array.isArray(config.crops)||!Array.isArray(config.animals??ANIMALS)||!Array.isArray(config.themes)||!Array.isArray(config.decor)||!Array.isArray(config.niveles))
   throw new TypeError("Los catálogos públicos legacy deben ser arreglos");
  if(!config.welcome||typeof config.welcome!=="object"||Array.isArray(config.welcome))throw new TypeError("welcome debe ser un objeto");
  if(!config.rules||typeof config.rules!=="object"||Array.isArray(config.rules))throw new TypeError("rules debe ser un objeto");
+ for(const key of ["dryH","sickDieH","accelHours"])if(!Number.isFinite(Number(config.rules[key])))throw new TypeError(`Falta regla legacy: ${key}`);
+ if(!config.rules.farmer||!Number.isFinite(Number(config.rules.farmer.trialDays))||!config.rules.farmer.plans)throw new TypeError("Faltan reglas del granjero premium");
  for(const key of ["lvPct","maxFeedH","stakeCooldownH","accelStars"])if(!Number.isFinite(Number(config[key])))throw new TypeError(`Configuración pública inválida: ${key}`);
 }
 function legacyAnimals(state,now,rules,definitions){
@@ -141,7 +143,7 @@ export function createLegacyPublicStateRenderer(config={}){
    ?{...animal,lvCost:[1,2,3,4].map(level=>Math.round(number(animal.price)/8*level))}
    :{...animal});
   const ownedThemes=["pradera",...array(extra.th)];
-  const activeTheme=ownedThemes.includes(extra.ta)?extra.ta:"pradera";
+  const activeTheme=themes.some(theme=>theme.id===extra.ta)?extra.ta:"pradera";
   const orders=buildOrdersView(state,now,{definitions:animals,rules:orderRules,animalMultiplier:mods.ani,ensure:false});
   const farmer=farmerView(state,now,{trialDays:number(rules.farmer?.trialDays),plans:rules.farmer?.plans||{}});
   const weather=weatherView(now,{enabled:weatherEnabled});
