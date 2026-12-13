@@ -24,8 +24,8 @@ export function createCoopActionHandlers({recordLedger=async()=>{},rules=COOP_RU
    return {ok:true,coop:coopId,name};
   },
   "coop/unirse":async(ctx,state,{coop}={})=>{
-   const coopId=Number(coop);
-   if(!Number.isSafeInteger(coopId)||coopId<=0)fail("Cooperativa inválida");
+   const coopId=String(coop??"");
+   if(!/^\\d{1,19}$/.test(coopId)||BigInt(coopId)<=0n||BigInt(coopId)>9223372036854775807n)fail("Cooperativa inválida");
    const membership=await ctx.client.query("SELECT 1 FROM coop_members WHERE player_id=$1",[String(ctx.playerId)]);
    const selected=await ctx.client.query("SELECT id FROM coops WHERE id=$1 FOR UPDATE",[coopId]);
    const count=selected.rowCount?await ctx.client.query("SELECT COUNT(*)::int AS n FROM coop_members WHERE coop_id=$1",[coopId]):{rows:[{n:0}]};
@@ -138,5 +138,5 @@ export async function buildCoopList(client,now,{rules=COOP_RULES}={}){
   "SELECT c.id,c.name,COUNT(m.player_id)::int AS members,COALESCE(SUM(s.score),0)::bigint AS score FROM coops c JOIN coop_members m ON m.coop_id=c.id LEFT JOIN weekly_scores s ON s.player_id=m.player_id AND s.week_key=$1 GROUP BY c.id ORDER BY score DESC,members DESC,c.id ASC LIMIT 15",
   [week],
  );
- return {lista:cooperativeList(result.rows.map(row=>({id:Number(row.id),name:row.name,members:Number(row.members),score:Number(row.score)||0})),rules)};
+ return {lista:cooperativeList(result.rows.map(row=>({id:String(row.id),name:row.name,members:Number(row.members),score:Number(row.score)||0})),rules)};
 }
