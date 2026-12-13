@@ -138,5 +138,6 @@ export async function readAdState(client,playerId,provider,now,config={}){
     (SELECT MAX(occurred_at) FROM ad_log WHERE player_id=$1 AND occurred_at>$3) AS last_any`,
   [String(playerId),provider,now-24*HOUR,now-HOUR],
  );
- return adUsage({day:result.rows[0].day_count,hour:result.rows[0].hour_count,last:result.rows[0].last_any},{hourlyLimit,dailyLimit,cooldownSeconds:num(cfg.adCooldownSec),now});
+ const usage=adUsage({day:result.rows[0].day_count,hour:result.rows[0].hour_count,last:result.rows[0].last_any},{hourlyLimit,dailyLimit,cooldownSeconds:num(cfg.adCooldownSec),now});
+ return {leftDay:usage.leftDay,leftHour:usage.leftHour,left:usage.left,cool:usage.cooldown};
 }
