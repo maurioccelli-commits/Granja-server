@@ -1,7 +1,7 @@
 import { createPlayerApplicationService } from "./player-service.js";
 import { createFarmActionHandlers } from "./farm-actions.js";
 import { createStakingActionHandlers } from "./staking-actions.js";
-import { createAnimalActionHandlers,buildAnimalCareView } from "./animal-actions.js";
+import { createAnimalActionHandlers,buildAnimalCareView,buildAnimalCareDashboard } from "./animal-actions.js";
 import { createAdsActionHandlers } from "./ads-actions.js";
 import { createAdsProviderCallbacks } from "./ads-callbacks.js";
 import { stepFarmPlots } from "../domains/farm.js";
@@ -86,7 +86,7 @@ export function createFarmApplicationService(options={}){
     pool,active:options.marketActive===true,crops:options.crops||[],animals:options.animals||[],authorizeAdmin:options.authorizeAdmin,
     preparePlayer:async(ctx,state,player)=>{for(const hook of beforeAction)await hook({...ctx,player},state,{});},
   });
-  return Object.freeze({...service,mutate,...adsCallbacks,animalCareView:(state,now=Date.now())=>buildAnimalCareView(state,now),
+  return Object.freeze({...service,mutate,...adsCallbacks,animalCareView:(state,now=Date.now())=>buildAnimalCareView(state,now),animalCareDashboard:(state,now=Date.now())=>buildAnimalCareDashboard(state,now),
     mercadoPublicar:market.publish,mercadoComprar:market.buy,mercadoCancelar:market.cancel,
     mercadoCalificar:market.review,mercadoEstado:market.marketState,expireMarketListings:market.expireListings,
     adminMercado:market.adminSnapshot,adminRestringirMercado:market.setRestriction,
