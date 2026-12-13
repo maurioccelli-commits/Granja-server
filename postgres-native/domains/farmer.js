@@ -1,6 +1,6 @@
 // Premium farmer: deterministic offline task planner and executor.
 // Time, persistence and economy side effects are injected by the application service.
-import {ANIMALS,animalFeedQuota,normalizeAnimal,countSickAnimals} from "./animals.js";
+import {ANIMALS,animalFeedQuota,animalIndividualFeedQuota,normalizeAnimal,countSickAnimals,syncGroupCareTimers} from "./animals.js";
 import {dayOf} from "./missions.js";
 export const FARMER_MAX_STEPS=20_000;
 export const FARMER_XP_PER_HARVEST=10;
@@ -63,11 +63,13 @@ export function nextFarmerTask(player,farmer,now,{
   if(!(animal.n>0))return;
   normalizeAnimal(animal,now);
   if(countSick(animal)>0&&farmer.on.cu!==0&&(player.extra.rm||0)>=1)next=Math.min(next,now);
-  if(farmer.on.al&&player.harv>=feedQuotaFor(animal,ANIMALS[index]))next=Math.min(next,Math.max(now,animal.fu||0));
-  if(farmer.on.re&&(player.extra.ag||0)>=1)next=Math.min(next,Math.max(now,animal.wa||0));
-  if(farmer.on.cu!==0&&(player.extra.rm||0)>=1){
-   const finish=Math.min(animal.fu||0,animal.wa||0),start=animal.pt||now;
-   for(const record of animal.an||[])if(!record.en&&record.sk!==null&&record.sk!==undefined&&finish-start>=record.sk)next=Math.min(next,start+record.sk);
+  for(const record of animal.an||[]){
+   if(farmer.on.al&&(Number(record.fu)||0)<=now&&player.harv>=animalIndividualFeedQuota(record,ANIMALS[index]))next=Math.min(next,now);
+   if(farmer.on.re&&(Number(record.wa)||0)<=now&&(player.extra.ag||0)>=1)next=Math.min(next,now);
+   if(farmer.on.cu!==0&&(player.extra.rm||0)>=1&&!record.en&&record.sk!==null&&record.sk!==undefined){
+    const finish=Math.min(Number(record.fu)||0,Number(record.wa)||0),start=Math.max(Number(animal.pt)||now,Number(record.g)||0);
+    if(finish-start>=record.sk)next=Math.min(next,start+record.sk);
+   }
   }
  });
  return next;
@@ -102,19 +104,19 @@ export function performFarmerWork(player,farmer,now,deps){
  player.animals.forEach((animal,index)=>{
   if(!(animal.n>0))return;
   normalizeAnimal(animal,now);
-  if(farmer.on.cu!==0&&(player.extra.rm||0)>=1){
-   for(const record of animal.an||[])if(record.en&&(player.extra.rm||0)>=1){
+  for(const record of animal.an||[]){
+   if(farmer.on.cu!==0&&record.en&&(player.extra.rm||0)>=1){
     player.extra.rm-=1;delete record.en;record.g=now;record.sk=sickThreshold();farmer.cnt.cu=(farmer.cnt.cu||0)+1;onCureAnimal(player,index,record,now);didWork=true;
    }
+   if(farmer.on.re&&(Number(record.wa)||0)<=now&&(player.extra.ag||0)>=1){
+    player.extra.ag-=1;record.wa=now+12*3_600_000;doubleAnimal({n:1,an:[record]},record.wa);farmer.cnt.re++;didWork=true;
+   }
+   if(farmer.on.al&&(Number(record.fu)||0)<=now){
+    const quota=animalIndividualFeedQuota(record,ANIMALS[index]),hours=player.harv>=quota*2?24:player.harv>=quota?12:0;
+    if(hours){player.harv-=quota*hours/12;record.fu=now+hours*3_600_000;doubleAnimal({n:1,an:[record]},record.fu);trackFarmerProgress(player,"alimentar",now,{track:trackAction});farmer.cnt.al++;didWork=true;}
+   }
   }
-  if(farmer.on.re&&(animal.wa||0)<=now&&(player.extra.ag||0)>=1){
-   const units=(player.extra.ag||0)>=2?2:1;player.extra.ag-=units;animal.wa=now+12*units*3_600_000;doubleAnimal(animal,animal.wa);farmer.cnt.re++;didWork=true;
-  }
- });
- if(farmer.on.al)player.animals.forEach((animal,index)=>{
-  if(!(animal.n>0&&(animal.fu||0)<=now))return;
-  const quota=feedQuotaFor(animal,ANIMALS[index]),hours=player.harv>=quota*2?24:player.harv>=quota?12:0;
-  if(hours){player.harv-=quota*hours/12;animal.fu=now+hours*3_600_000;doubleAnimal(animal,animal.fu);trackFarmerProgress(player,"alimentar",now,{track:trackAction});farmer.cnt.al++;didWork=true;}
+  syncGroupCareTimers(animal);
  });
  return didWork;
 }
@@ -158,6 +160,6 @@ export function farmerWarnings(player,nowReal,{feedQuotaFor=feedQuota}={}){
  if(!farmer||!farmerIsActive(player,nowReal))return out;
  if(farmer.on.pl&&farmerSelectedSeed(farmer)<0)out.push("Sin semillas: dejale más en su stock");
  if(farmer.on.re&&(player.extra.ag||0)<1&&player.plots.some((plot,index)=>plot&&plot.rem>0&&!plot.dead&&!plot.en&&(player.extra.wa?.[index]||0)<=nowReal))out.push("Sin aguas: no puede regar las parcelas secas");
- if(farmer.on.al&&player.animals.some((animal,index)=>animal.n>0&&(animal.fu||0)<=nowReal&&player.harv<feedQuotaFor(animal,ANIMALS[index])))out.push("Sin 🌾 para dar de comer a los animales");
+ if(farmer.on.al&&player.animals.some((animal,index)=>animal.n>0&&((animal.an||[]).some(record=>(Number(record.fu)||0)<=nowReal&&player.harv<animalIndividualFeedQuota(record,ANIMALS[index])))))out.push("Sin 🌾 para dar de comer a los animales");
  return out;
 }
