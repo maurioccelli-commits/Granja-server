@@ -81,7 +81,6 @@ export function createFarmActionHandlers({
       if(plot!=="todas"){
         if(!validPlot(state,plot))fail("Parcela inválida");
         const p=state.plots[plot];if(!p||p.rem<=0||p.dead)fail("Esa parcela no tiene un cultivo creciendo");
-        if(p.en)fail("Primero hay que curar esa planta");
         const remaining=Math.max(0,finite(state.extra?.wa?.[plot])-ctx.now);
         if(remaining+hours*HOUR>FARM_RULES.maxWaterH*HOUR+1)fail(`Ya tiene agua para ${Math.floor(remaining/HOUR*10)/10} h. El máximo es ${FARM_RULES.maxWaterH} h`);
       }
