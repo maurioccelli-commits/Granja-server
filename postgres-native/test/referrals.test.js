@@ -5,7 +5,7 @@ const H=3_600_000,now=Date.UTC(2026,11,13,12);
 const player=(id=2)=>({id:String(id),created:now-1,harv:0,seeds:[0],extra:{lc:{h:0},ag:0}});
 test("referral IDs stay exact decimal strings without unsafe Number conversion",()=>{
  assert.equal(normalizeReferralId("9007199254740993"),"9007199254740993");
- assert.equal(normalizeReferralId("00042"),"42");assert.equal(normalizeReferralId("0"),null);
+ assert.equal(normalizeReferralId("00042"),"42");assert.equal(normalizeReferralId("0"),null);assert.equal(normalizeReferralId("9223372036854775808"),null);
 });
 test("invitee qualifies only after the configured lifetime harvest target",()=>{
  const p=player();assert.equal(shouldQualifyReferral(p),false);p.extra.lc.h=REFERRAL_RULES.meta;assert.equal(shouldQualifyReferral(p),true);
