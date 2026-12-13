@@ -92,6 +92,8 @@ try {
   // A request key cannot be reused for a different promo code.
   await assert.rejects(redeem({ requestId, code: "ROLL" }), /requestId reutilizado/);
   assert.equal(rewardCalls, 1);
+  const conflictThrottle = await pool.query("SELECT request_count FROM market_rate_limits WHERE player_id=1 AND bucket='code_failures'");
+  assert.equal(conflictThrottle.rowCount, 0, "409 idempotency conflicts do not count as failed code attempts");
 
   // Concurrent last-use race: one player can claim it, the other cannot.
   const race = await Promise.allSettled([
