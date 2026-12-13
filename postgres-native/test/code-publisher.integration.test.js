@@ -40,6 +40,13 @@ test("Telegram code publisher uses leased outbox jobs and keeps network calls ou
    assert.equal(Number((await pool.query("SELECT available_at FROM outbox WHERE event_key=$1",["code.publish:"+future])).rows[0].available_at),now+90_000);
    assert.equal((await pool.query("SELECT status FROM outbox WHERE event_key=$1",["code.publish:"+off])).rows[0].status,"dead");
   });
+  await t.test("terminal publisher failures move the outbox event to dead",async()=>{
+   const code=await create("DEAD");
+   const result=await processCodePublicationBatch(pool,{now,publishCode:async()=>{throw new Error("permanent failure");},maxAttempts:1});
+   assert.equal(result.dead,1);
+   const row=(await pool.query("SELECT status,attempts,last_error FROM outbox WHERE event_key=$1",["code.publish:"+code])).rows[0];
+   assert.equal(row.status,"dead");assert.equal(row.attempts,1);assert.match(row.last_error,/permanent failure/);
+  });
   await t.test("two worker instances cannot claim the same live lease",async()=>{
    const code=await create("LOCK");let calls=0;
    const publishCode=async()=>{calls++;await new Promise(resolve=>setTimeout(resolve,30));};
