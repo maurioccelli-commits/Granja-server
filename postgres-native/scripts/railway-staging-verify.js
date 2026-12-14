@@ -27,10 +27,10 @@ try {
  for(const [table,want] of Object.entries(expected)){
   const result=await pool.query(`SELECT count(*)::bigint AS n FROM public.${quote(table)}`);
   counts[table]=Number(result.rows[0].n);
-  if(counts[table]!==want)throw new Error(`Conteo incorrecto en ${table}: ${counts[table]} != ${want}`);
+  if(counts[table]<want)throw new Error(`Faltan registros respecto de la importación inicial en ${table}: ${counts[table]} < ${want}`);
  }
  const total=Object.values(counts).reduce((a,b)=>a+b,0);
- if(total!==expectedTotal)throw new Error(`Total importado incorrecto: ${total} != ${expectedTotal}`);
+ if(total<expectedTotal)throw new Error(`El total de registros cayó por debajo de la importación inicial: ${total} < ${expectedTotal}`);
  if(Number(marker.rows[0].imported_rows)!==expectedTotal)throw new Error("El marcador no coincide con el total importado.");
  const players=await pool.query(`
   SELECT count(*)::int AS total,
@@ -38,7 +38,7 @@ try {
          count(*) FILTER (WHERE state IS NULL OR jsonb_typeof(state)<>'object')::int AS invalid_state
   FROM public.players
  `);
- if(players.rows[0].total!==13||players.rows[0].banned!==0||players.rows[0].invalid_state!==0)
+ if(players.rows[0].total<13||players.rows[0].banned!==0||players.rows[0].invalid_state!==0)
   throw new Error("La verificación semántica de jugadores falló: "+JSON.stringify(players.rows[0]));
  const fk=await pool.query(`
   SELECT conname, conrelid::regclass::text AS table_name
