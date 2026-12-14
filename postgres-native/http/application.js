@@ -21,7 +21,7 @@ export function createPostgresHttpApplication({
   }
   handlers.push(
     createPostgresAdminHttpHandler({pool,secret:adminSecret,publicStateConfig,adsConfig:publicStateConfig?.adsConfig,now}),
-    createLegacyReadHttpHandler({pool,service,botToken,now}),
+    createLegacyReadHttpHandler({pool,service,botToken,fetchImpl,now}),
     createAdsCallbackHttpHandler({service,now}),
     createAnimalHttpHandler({pool,service,botToken,now}),
     createMarketHttpHandler({pool,service,botToken,now}),
