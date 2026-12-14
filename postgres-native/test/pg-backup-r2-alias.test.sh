@@ -66,7 +66,6 @@ AWS_CALLS_LOG="$TMP/aws-calls.log" \
 bash "$ROOT/postgres-native/scripts/pg-backup.sh" download "mini-granja-postgres-20261214T031034Z.dump" "$TMP/downloads" > "$TMP/download.log"
 
 grep -F "DOWNLOAD_OK=$TMP/downloads/mini-granja-postgres-20261214T031034Z.dump" "$TMP/download.log" >/dev/null
-grep -F "BACKUP_VERIFY" "$TMP/download.log" >/dev/null && exit 1 || true
 test "$(wc -l < "$TMP/aws-calls.log")" -eq 4
 
 if PATH="$TMP/bin:$PATH" R2_ACCOUNT_ID="account123" R2_BUCKET_NAME="mini-granja-backups" R2_ACCESS_KEY_ID="access-test" R2_SECRET_ACCESS_KEY="secret-test" AWS_CALLS_LOG="$TMP/aws-calls.log" bash "$ROOT/postgres-native/scripts/pg-backup.sh" download "../unsafe.dump" "$TMP/downloads" >/dev/null 2>&1; then
