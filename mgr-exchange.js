@@ -9,7 +9,7 @@ const rawAddress = value => Address.parse(String(value || "")).toRawString().toL
 
 const friendlyAddress = value => /^(?:EQ|UQ)[A-Za-z0-9_-]{40,60}$/.test(String(value || "").trim());
 const assetData = response => response?.asset || response || {};
-const isGram = symbol => String(symbol || "").toUpperCase() === "GRAM";
+const isGramAsset = asset => String(asset?.kind || "").toLowerCase() === "ton" && (() => { try { return rawAddress(asset.contract_address) === rawAddress(TON_NATIVE_ADDRESS); } catch { return false; } })();
 const units = (raw, decimals) => {
   const value = Number(raw || 0) / (10 ** decimals);
   if (!Number.isFinite(value) || value < 0) throw new Error("STON.fi devolvió reservas inválidas.");
@@ -73,12 +73,13 @@ export async function getMGRExchangePool({ env = process.env, fetchImpl = fetch 
   if (!router.router_type) throw new Error("STON.fi no informó el tipo de Router.");
   const symbol0 = String(asset0.symbol || asset0.display_name || "").toUpperCase();
   const symbol1 = String(asset1.symbol || asset1.display_name || "").toUpperCase();
-  if (!([symbol0, symbol1].includes("MGR") && (isGram(symbol0) || isGram(symbol1)))) {
+  const native0 = isGramAsset(asset0), native1 = isGramAsset(asset1);
+  if (!((symbol0 === "MGR" && native1) || (symbol1 === "MGR" && native0))) {
     throw new Error("El pool configurado no corresponde al par MGR/GRAM. Par detectado: " + [symbol0, symbol1].join(" / "));
   }
   const mgrAsset = symbol0 === "MGR" ? asset0 : asset1;
   const mgrAddress = symbol0 === "MGR" ? pool.token0_address : pool.token1_address;
-  const gramAsset = isGram(symbol0) ? asset0 : asset1;
+  const gramAsset = native0 ? asset0 : asset1;
   if (String(mgrAsset.kind || "").toLowerCase() !== "jetton") throw new Error("El activo MGR no está identificado como Jetton.");
   if (String(gramAsset.kind || "").toLowerCase() !== "ton" || rawAddress(gramAsset.contract_address) !== rawAddress(TON_NATIVE_ADDRESS)) {
     throw new Error("El activo GRAM del pool no coincide con el TON nativo esperado por este mercado.");
@@ -88,7 +89,7 @@ export async function getMGRExchangePool({ env = process.env, fetchImpl = fetch 
   catch { throw new Error("STON.fi devolvió una dirección MGR inválida."); }
   if (verifiedMgrMaster !== MGR_MASTER_RAW) throw new Error("El pool no contiene el contrato Master oficial de MGR Mainnet.");
   if (rawAddress(mgrAsset.contract_address) !== rawAddress(mgrAddress)) throw new Error("La metadata MGR no coincide con el token del pool.");
-  const gramAddress = isGram(symbol0) ? pool.token0_address : pool.token1_address;
+  const gramAddress = native0 ? pool.token0_address : pool.token1_address;
   if (rawAddress(gramAsset.contract_address) !== rawAddress(gramAddress)) throw new Error("La metadata GRAM no coincide con el token del pool.");
   if (pool.deprecated === true || pool.is_locked === true || pool.router_is_locked === true) {
     throw new Error("El pool MGR/GRAM está bloqueado o marcado como obsoleto en STON.fi.");
@@ -98,7 +99,7 @@ export async function getMGRExchangePool({ env = process.env, fetchImpl = fetch 
   const reserve0 = units(pool.reserve0, decimals0), reserve1 = units(pool.reserve1, decimals1);
   if (!(reserve0 > 0) || !(reserve1 > 0)) throw new Error("El pool MGR/GRAM no tiene reservas suficientes.");
   const reserveMGR = symbol0 === "MGR" ? reserve0 : reserve1;
-  const reserveGRAM = isGram(symbol0) ? reserve0 : reserve1;
+  const reserveGRAM = native0 ? reserve0 : reserve1;
   const lpFee = Number(pool.lp_fee), protocolFee = Number(pool.protocol_fee);
   if (!Number.isFinite(lpFee) || !Number.isFinite(protocolFee) || lpFee < 0 || protocolFee < 0) {
     throw new Error("STON.fi no informó comisiones válidas para el pool.");
@@ -117,9 +118,9 @@ export async function getMGRExchangePool({ env = process.env, fetchImpl = fetch 
     pair: "MGR / GRAM",
     mgrMasterVerified: true,
     tokenMGRAddress: mgrAddress,
-    tokenGRAMAddress: isGram(symbol0) ? pool.token0_address : pool.token1_address,
+    tokenGRAMAddress: native0 ? pool.token0_address : pool.token1_address,
     decimalsMGR: symbol0 === "MGR" ? decimals0 : decimals1,
-    decimalsGRAM: isGram(symbol0) ? decimals0 : decimals1,
+    decimalsGRAM: native0 ? decimals0 : decimals1,
     gramAssetKind: gramAsset.kind,
     routerAddress: pool.router_address,
     routerVersion,
