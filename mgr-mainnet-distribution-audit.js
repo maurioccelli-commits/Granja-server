@@ -10,6 +10,7 @@ export const MGR_MAINNET_DISTRIBUTION = Object.freeze([
 
 export const MGR_MAINNET_MASTER = "0:945da96a0027ed7c48e7e121711482937b37981c937aa3f8aac4942e294dcaf3";
 export const MGR_MAINNET_POOL_CONTRIBUTION_NANO = "8500000000000000";
+export const MGR_MAINNET_FIXED_SUPPLY_NANO = "1000000000000000000";
 const MAINNET_API = "https://toncenter.com/api/v2";
 
 // Toncenter Mainnet limita las consultas por segundo. Compartir una cola evita
@@ -50,9 +51,10 @@ function formatNano(value) {
 }
 
 /**
- * Audita los cinco balances MGR en TON Mainnet.
- * Deriva cada Jetton Wallet desde el Master y valida owner, master y balance
- * con get_wallet_data. Solo consulta; nunca firma, transmite ni escribe datos.
+ * Auditoría Mainnet de solo lectura.
+ * La asignación inicial de cada wallet es informativa: los saldos pueden variar
+ * legítimamente. La condición de suministro se verifica contra get_jetton_data
+ * del Master, nunca sumando una contribución LP histórica como si fuera fija.
  */
 export async function verifyMGRMainnetDistribution({
   clientFactory = () => new TonClient({
@@ -62,8 +64,14 @@ export async function verifyMGRMainnetDistribution({
 } = {}) {
   const client = clientFactory();
   const master = Address.parse(MGR_MAINNET_MASTER);
+  const masterData = await runToncenterMethod(client, master, "get_jetton_data");
+  const masterStack = masterData.stack;
+  const totalSupply = masterStack.readBigNumber();
+  const mintableFlag = masterStack.readBigNumber();
+  const mintable = mintableFlag !== 0n;
+
   const results = [];
-  let totalNano = 0n;
+  let walletBalancesTotal = 0n;
 
   for (const item of MGR_MAINNET_DISTRIBUTION) {
     const owner = Address.parse(item.owner);
@@ -79,7 +87,8 @@ export async function verifyMGRMainnetDistribution({
     const ownerMatches = actualOwner.equals(owner);
     const masterMatches = actualMaster.equals(master);
     const expected = BigInt(item.expectedNano);
-    totalNano += balance;
+    walletBalancesTotal += balance;
+    const identityValid = ownerMatches && masterMatches && balance >= 0n;
 
     results.push({
       id: item.id,
@@ -90,22 +99,24 @@ export async function verifyMGRMainnetDistribution({
       masterMatches,
       balanceNano: balance.toString(),
       balanceMGR: formatNano(balance),
-      expectedNano: expected.toString(),
-      expectedMGR: formatNano(expected),
+      plannedAllocationNano: expected.toString(),
+      plannedAllocationMGR: formatNano(expected),
       balanceMatchesAllocation: balance === expected,
-      status: !ownerMatches || !masterMatches ? "wallet_identity_mismatch" : balance === expected ? "matched" : "balance_differs",
+      status: !identityValid ? "wallet_identity_mismatch" : balance === expected ? "matches_initial_plan" : "balance_changed_normally",
     });
   }
 
   const expectedWalletTotal = MGR_MAINNET_DISTRIBUTION.reduce((sum, item) => sum + BigInt(item.expectedNano), 0n);
-  const poolContribution = BigInt(MGR_MAINNET_POOL_CONTRIBUTION_NANO);
-  const expectedTotal = expectedWalletTotal + poolContribution;
-  const reconciledTotal = totalNano + poolContribution;
+  const historicalPoolContribution = BigInt(MGR_MAINNET_POOL_CONTRIBUTION_NANO);
+  const expectedTotal = BigInt(MGR_MAINNET_FIXED_SUPPLY_NANO);
   const identitiesValid = results.every((item) => item.ownerMatches && item.masterMatches);
-  const balancesMatch = results.every((item) => item.balanceMatchesAllocation);
-  const supplyMatches = reconciledTotal === expectedTotal;
+  const balancesValid = results.every((item) => BigInt(item.balanceNano) >= 0n);
+  const supplyMatches = totalSupply === expectedTotal;
+  const allocationsMatch = results.every((item) => item.balanceMatchesAllocation);
+  const ok = identitiesValid && balancesValid && supplyMatches && !mintable;
+
   return {
-    ok: identitiesValid && balancesMatch && supplyMatches,
+    ok,
     readOnly: true,
     operation: "mainnet_distribution_balance_audit",
     network: "mainnet",
@@ -113,17 +124,21 @@ export async function verifyMGRMainnetDistribution({
     decimals: 9,
     expectedTotalNano: expectedTotal.toString(),
     expectedTotalMGR: formatNano(expectedTotal),
+    actualTotalSupplyNano: totalSupply.toString(),
+    actualTotalSupplyMGR: formatNano(totalSupply),
     expectedWalletTotalNano: expectedWalletTotal.toString(),
     expectedWalletTotalMGR: formatNano(expectedWalletTotal),
-    poolContributionNano: poolContribution.toString(),
-    poolContributionMGR: formatNano(poolContribution),
-    observedTotalNano: totalNano.toString(),
-    observedTotalMGR: formatNano(totalNano),
-    reconciledTotalNano: reconciledTotal.toString(),
-    reconciledTotalMGR: formatNano(reconciledTotal),
+    historicalPoolContributionNano: historicalPoolContribution.toString(),
+    historicalPoolContributionMGR: formatNano(historicalPoolContribution),
+    observedTotalNano: walletBalancesTotal.toString(),
+    observedTotalMGR: formatNano(walletBalancesTotal),
+    reconciledTotalNano: totalSupply.toString(),
+    reconciledTotalMGR: formatNano(totalSupply),
     identitiesValid,
-    balancesMatch,
+    balancesValid,
+    allocationsMatch,
     supplyMatches,
+    mintable,
     results,
     balancesChanged: false,
     ledgerChanged: false,

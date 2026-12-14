@@ -3,6 +3,9 @@ import {spawnSync} from "node:child_process";
 const testResult=spawnSync(process.execPath,["--no-warnings","--test","postgres-native/test/market-admin-routes.test.js","postgres-native/test/r2-backup-admin.test.js","postgres-native/test/mgr-accounting-valuation.test.js","postgres-native/test/mgr-pool-liquidity.test.js"],{cwd:process.cwd(),env:process.env,stdio:"inherit"});
 if(testResult.error)throw testResult.error;
 if(testResult.status!==0)throw new Error("Pruebas administrativas PostgreSQL detenidas (código "+testResult.status+").");
+const mgrAudit=spawnSync(process.execPath,["--no-warnings","test-mgr-mainnet-distribution-audit.mjs"],{cwd:process.cwd(),env:process.env,stdio:"inherit"});
+if(mgrAudit.error)throw mgrAudit.error;
+if(mgrAudit.status!==0)throw new Error("Auditoría Mainnet MGR detenida (código "+mgrAudit.status+").");
 process.stdout.write("POSTGRESQL_ADMIN_ROUTE_TESTS_OK\\n");
 
 const scripts=["postgres-native/scripts/railway-staging-import.js"];
