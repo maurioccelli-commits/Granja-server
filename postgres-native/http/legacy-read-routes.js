@@ -5,14 +5,14 @@ const HOUR=3_600_000,DAY=24*HOUR,ARGENTINA_OFFSET=3*HOUR,LIMIT=25;
 const json=(res,status,data)=>{res.writeHead(status,{"content-type":"application/json; charset=utf-8","cache-control":"no-store"});res.end(JSON.stringify(data));};
 const datePattern=/^(\d{4})-(\d{2})-(\d{2})$/;
 
-export function createLegacyReadHttpHandler({pool,service,botToken,now=()=>Date.now()}={}){
+export function createLegacyReadHttpHandler({pool,service,botToken,fetchImpl=globalThis.fetch,now=()=>Date.now()}={}){
  if(!pool||typeof pool.query!=="function")throw new TypeError("Se requiere pool PostgreSQL");
  if(typeof service?.mutate!=="function")throw new TypeError("Se requiere servicio de ciclo de jugador");
  if(typeof botToken!=="string"||!botToken)throw new TypeError("Se requiere BOT_TOKEN");
  return async function handleLegacyRead(req,res,url=new URL(req.url||"/","http://localhost")){
   const path=url.pathname;
-  if(path!=="/api/mi-granja"&&path!=="/api/community/estado"&&path!=="/api/ranking")return false;
-  if((path==="/api/mi-granja"&&req.method!=="GET")||(path==="/api/ranking"&&req.method!=="POST")){json(res,405,{error:"Método no permitido"});return true;}
+  if(path!=="/api/mi-granja"&&path!=="/api/community/estado"&&path!=="/api/ranking"&&path!=="/api/community/reclamar-canal"&&path!=="/api/community/abrir-patrocinador")return false;
+  if((path==="/api/mi-granja"&&req.method!=="GET")||(path==="/api/ranking"&&req.method!=="POST")||((path==="/api/community/reclamar-canal"||path==="/api/community/abrir-patrocinador")&&req.method!=="POST")){json(res,405,{error:"Método no permitido"});return true;}
   if(path==="/api/community/estado"&&!["GET","POST"].includes(req.method)){json(res,405,{error:"Método no permitido"});return true;}
   try{
    const requestNow=now(),user=validateTelegramInitData(extractTelegramInitData(req.headers),botToken,{now:requestNow});
@@ -23,6 +23,36 @@ export function createLegacyReadHttpHandler({pool,service,botToken,now=()=>Date.
    if(player.banned){json(res,403,{error:"Cuenta suspendida"});return true;}
    const playerId=String(player.id);
    const displayName=[user.first_name,user.last_name].filter(v=>typeof v==="string"&&v.trim()).join(" ").trim()||String(user.username||"").trim();
+   if(path==="/api/community/reclamar-canal"||path==="/api/community/abrir-patrocinador"){
+    const body=await readJson(req);
+    const itemId=String(path.endsWith("reclamar-canal")?body.channelId||"":body.sponsorId||"");
+    if(!/^[a-z0-9_-]{1,64}$/.test(itemId)){json(res,400,{error:path.endsWith("reclamar-canal")?"Canal inválido":"Patrocinador inválido"});return true;}
+    const kind=path.endsWith("reclamar-canal")?"channel":"sponsor";
+    const item=kind==="channel"
+     ?await pool.query("SELECT chat_id FROM community_channels WHERE id=$1 AND enabled=TRUE",[itemId])
+     :await pool.query("SELECT url FROM community_sponsors WHERE id=$1 AND enabled=TRUE",[itemId]);
+    if(!item.rowCount){json(res,400,{error:kind==="channel"?"Canal no disponible":"Patrocinador no disponible"});return true;}
+    if(kind==="channel"){
+     let membership;
+     try{
+      if(typeof fetchImpl!=="function")throw new Error("fetch no disponible");
+      const response=await fetchImpl("https://api.telegram.org/bot"+botToken+"/getChatMember",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:item.rows[0].chat_id,user_id:user.id})});
+      const payload=await response.json();
+      if(!response.ok||payload?.ok!==true||!payload.result)throw new Error("Telegram no pudo verificar la suscripción");
+      membership=payload.result;
+     }catch{json(res,502,{error:"No se pudo verificar la suscripción. Intentá nuevamente."});return true;}
+     if(!["creator","administrator","member"].includes(membership.status)&&!(membership.status==="restricted"&&membership.is_member)){json(res,400,{error:"Todavía no figurás como suscripto al canal"});return true;}
+     await service.mutate({playerId,requestId:randomUUID(),route:"community/reward",payload:{kind,itemId,day:Math.floor((requestNow+ARGENTINA_OFFSET)/DAY)},now:requestNow,displayName,trustedStartParam:user.startParam||""});
+     json(res,200,await service.readState(playerId,{now:requestNow}));
+     return true;
+    }
+    let duplicate=false;
+    try{
+     await service.mutate({playerId,requestId:randomUUID(),route:"community/reward",payload:{kind,itemId,day:Math.floor((requestNow+ARGENTINA_OFFSET)/DAY)},now:requestNow,displayName,trustedStartParam:user.startParam||""});
+    }catch(error){if(/Ya reclamaste esta recompensa hoy/.test(String(error?.message||"")))duplicate=true;else throw error;}
+    json(res,200,{ok:true,duplicate,reward:duplicate?0:25,currency:"harvest",url:item.rows[0].url});
+    return true;
+   }
    await service.mutate({playerId,requestId:randomUUID(),route:"estado",payload:{},now:requestNow,displayName,trustedStartParam:user.startParam||""});
    if(path==="/api/ranking"){
     if(typeof service.rankingView!=="function"){json(res,503,{error:"El ranking PostgreSQL todavía no está disponible"});return true;}
