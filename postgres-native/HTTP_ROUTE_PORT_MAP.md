@@ -43,7 +43,7 @@ The animal-specific adapter additionally maps `animal/alimentar-individual`, `an
 | Time simulation and farmer | `test/advance-time`, `granjero/prueba`, `granjero/config`, `granjero/semillas`, `granjero/alquilar`, `avisos` |
 | Events and community | `evento/reclamar`, `community/reclamar-canal`, `community/abrir-patrocinador` |
 | Market | Player-facing five legacy endpoints are mounted; admin/risk routes and complete response/rate-limit parity remain to validate |
-| Ads and acceleration | `acelerar`, plus provider ticket creation and client polling; Adsgram/Monetag postback adapters exist but remain unmounted |
+| Ads and acceleration | `acelerar`, plus provider ticket creation and client polling; Adsgram/Monetag postback adapters are mounted; authenticated ticket creation/client polling remain pending |
 | Water and Stars invoices | `agua/comprar`, `agua/comprar-stars`, `regar-stars`, `animal/regar-stars`, `remedio/comprar-stars`, `adorno/comprar-stars`, `bienvenida/comprar-stars`, `animal/comprar-stars` |
 | Cooperatives | No remaining legacy membership/help route; the full seven-route set is wired. Cooperative public view is exposed as a service projection; full player-state composition remains pending. |
 | Decorations and themes | `adorno/colocar`, `adorno/retirar`, `tema/comprar`, `tema/usar` |
@@ -56,10 +56,10 @@ Some families above have domain/schema foundations but not complete application 
 
 ## Required integration gate
 
-Do not mount gameplay routes until all of the following are true:
+Do not approve cutover or enable player-facing production traffic until all of the following are true:
 
 1. The 46-field `renderState` exists and is wired by explicit legacy config; golden comparisons against all 13 source players and fixed timestamps must still pass.
-2. The authenticated state endpoint intentionally performs the full ordered lifecycle exactly once before returning the projection; pure reads remain side-effect free. All game mutations and provider callbacks remain gated until that lifecycle is ready.
+2. The authenticated state endpoint intentionally performs the full ordered lifecycle exactly once before returning the projection; pure reads remain side-effect free. Game mutations require lifecycle readiness; provider callbacks require provider authentication and idempotency.
 3. Each action's request/response contract and error status are compared with the legacy frontend contract.
 4. Provider callbacks are authenticated and idempotent; external Telegram calls happen outside DB transactions.
 5. Multi-player actions use deterministic player lock order and one transaction for all affected aggregates and ledgers.
