@@ -80,5 +80,5 @@ test("admin community toggle accepts only known tables and valid boolean values"
  await handler(good,goodRes,url(good.url));assert.equal(goodRes.status,200);assert.equal(JSON.parse(goodRes.body).enabled,false);
  const bad=request("/admin/community/toggle","POST",{kind:"users",id:"canal",enabled:true}),badRes=response();
  await handler(bad,badRes,url(bad.url));assert.equal(badRes.status,400);
- assert.equal(calls.filter(x=>x.scope==="tx").length,3);
+ assert.equal(calls.filter(x=>x.scope==="tx").length,4);
 });
