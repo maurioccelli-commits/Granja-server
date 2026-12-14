@@ -6,7 +6,7 @@ Audit date: 2026-12-14. This is a read-only comparison; no main-branch file or p
 
 - Merge base: `d4b79ee4405a1256814a8ce82c7d7d131f30e736`.
 - PostgreSQL work branch at audit: `rebuild/postgresql-native-v1`; current integration candidate is `test/postgresql-full-suite-20261214`.
-- Main was 11 commits ahead of the work branch's merge base. The work branch contains its own later implementations of the same PostgreSQL files, so a blind merge/cherry-pick would create add/add conflicts and could regress newer work.
+- The current candidate is 897 commits ahead of `main` and 11 commits behind it (diverged), with merge base `d4b79ee4405a1256814a8ce82c7d7d131f30e736`. The PostgreSQL implementation contains its own later implementations of the same PostgreSQL files, so a blind merge/cherry-pick would create add/add conflicts and could regress newer work.
 - The main-only commits reviewed were:
   - `bb7e2967e7f7ee7b7b43834f1554da9a0a8f76bc` — module inventory.
   - `d17ddf11265a53bc8670fb7a1b9fe3c1b91117fb`, `7e04fea82a510dbdb6a19d093c3f1592b2256dd8`, `9a10a285a320dbc6af526298238f2c49a1eaee22` — farmer harvest XP tests, level cap and exported XP helper.
@@ -24,7 +24,7 @@ Audit date: 2026-12-14. This is a read-only comparison; no main-branch file or p
 | Farmer automation | Work branch additionally schedules care per individual animal and globally prioritizes curing, then watering, then feeding. Tests cover fair distribution of limited water. |
 | Stars catalogue | Present in a richer version with all 40 decoration IDs from `server.js`, configurable welcome price, exported water/remedy tables and exact legacy price formulas. |
 | Stars purchase application | Present in a richer version with finalize hooks, transaction-scoped lifecycle preparation, individual animal timer synchronization, and seed provenance. |
-| Stars webhook | Present with secret comparison, pre-checkout validation, charge confirmation, body-size-limited HTTP adapter and retry behavior tests. Still not mounted in the new server. |
+| Stars webhook | Present with secret comparison, pre-checkout validation, charge confirmation, body-size-limited HTTP adapter and retry behavior tests. The native composition mounts it only when `STARS_ENABLED=true` and `WEBHOOK_SECRET` is configured; leave disabled until provider rehearsal passes. |
 | Domain module inventory | Work-branch domain documentation includes the additional modules. |
 
 The current legacy source confirms that plot watering and animal-corral watering use the same `RULES.water` table: 12 hours costs 15 harvest or 1 Star; 24 hours costs 25 harvest or 2 Stars. The individual animal feature splits the legacy corral harvest tariff deterministically across animal records; it does not invent a different per-animal tariff. The Stars invoice for one corral uses the same 1/2 Star amount as one plot. Regression assertions were added for both durations.
@@ -35,11 +35,11 @@ The integration candidate still diverges from `main` by the 11 main-only commits
 
 ## Remaining release blockers
 
-- Complete the 46-field public `view(p)` golden comparison for all 13 source players at fixed timestamps. The renderer and route projections are wired; the source-player golden proof remains outstanding.
+- Repeat the 46-field public `view(p)` golden comparison against a fresh final production snapshot; the supplied December 12 snapshot passed for all 13 players.
 - Finish remaining HTTP parity: admin market moderation, events and codes are now mounted; manual/automatic code publication uses a leased Telegram outbox worker. Verify exact frontend contracts for all legacy routes, provider callbacks, and remaining operational endpoints. The marketplace adapter now covers all five legacy endpoints with Telegram auth and bounded request bodies; the state endpoint invokes the player lifecycle before reading listings.
 - Cooperative membership, list, visit, help and weekly reward workflows are now wired; visit/help lock both players in ascending BIGINT order, run the legacy pre-action lifecycle for the second player and commit both states/help log/ledger atomically. Marketplace application methods and all five isolated HTTP routes exist; legacy response parity, rate-limit parity and full player lifecycle behavior still need validation.
 - Port event/admin/community/theme/decorative/TON/MGR read-only and action surfaces with feature gates.
 - Build golden fixtures from legacy `view(p)` and each action; compare outputs and side effects field-by-field.
-- Run PostgreSQL integration, concurrency, replay, backup/restore and migration dry-run suites against a disposable database before considering a production migration.
+- Continue PostgreSQL integration, concurrency, replay, full-data backup/restore and migration dry-run suites against a disposable database before considering a production migration.
 
 This document records coverage of the reviewed main-only commits; it is not a claim of complete legacy parity or migration readiness.
