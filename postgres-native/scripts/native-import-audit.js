@@ -111,7 +111,9 @@ async function main(){
    const playerId=String(player.id);
    if(player.banned){banned.push(playerId);continue;}
    const view=await service.readState(playerId,{now:fixedNow});
-   assert.equal(Object.keys(view).length,46,"Public state key count mismatch for player "+playerId);
+   assert.equal(Object.keys(view).length,47,"Public state key count mismatch for player "+playerId);
+   assert.equal(view.community?.total,players.rowCount,"Community registered-player count mismatch");
+   assert.ok(view.community?.active>=1,"Community active-player count missing");
    rendered.push(playerId);
   }
   process.stdout.write(JSON.stringify({
