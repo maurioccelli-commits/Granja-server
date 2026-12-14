@@ -985,7 +985,7 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
 <main id="viewMgr" hidden inert aria-disabled="true">
   <div class="mgrbox" role="status" aria-live="polite" style="border-color:#d6a84b;background:linear-gradient(135deg,#55421c,#3a321f)">
     <strong>🔒 Modo preparación · Mainnet</strong>
-    <p class="note" style="margin-bottom:0">Esta pantalla está visible para revisión. Todas las operaciones están temporalmente deshabilitadas: no se conecta ninguna wallet, no se convierten semillas, no se solicitan retiros y no se envían transacciones. Las funciones se habilitarán individualmente después de completar sus validaciones.</p>
+    <p class="note" style="margin-bottom:0">Modo preparación Mainnet. Ya podés conectar y verificar tu wallet TON. La conversión de semillas, los intercambios y los retiros siguen deshabilitados.</p>
   </div>
   <div class="mgrhero">
     <small>MINI TOKEN · MGR · PANEL DE PREPARACIÓN</small>
@@ -997,7 +997,7 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
     <h2>Tu wallet TON</h2>
     <button class="mgrbtn" id="mgrConnect">🔗 Conectar wallet con TON Connect</button>
     <div class="mgrstatus" id="mgrWallet">Todavía no hay una wallet conectada.</div>
-    <p class="note">La conexión de wallets está deshabilitada durante la preparación de Mainnet.</p>
+    <p class="note">La vinculación TON Mainnet está disponible. Tras verificar la firma, la wallet queda pendiente de aprobación administrativa.</p>
   </div>
 
   <div class="mgrbox">
@@ -1497,22 +1497,22 @@ function mgrBuyPreview() {
 }
 function renderMgr() {
   if (!M) return;
-  $("viewMgr").classList.toggle("mgrdis", !M.activo);
-  if (!$("mgrSoon")) $("viewMgr").insertAdjacentHTML("afterbegin", '<div class="soon" id="mgrSoon">🔒 MGR está configurado para TON Mainnet. Conversiones, retiros y conexiones permanecen bloqueados mientras realizamos las pruebas por separado.</div>');
-  $("mgrSoon").hidden = !!M.activo;
+  $("viewMgr").classList.remove("mgrdis");
+  if (!$("mgrSoon")) $("viewMgr").insertAdjacentHTML("afterbegin", '<div class="soon" id="mgrSoon">🔒 Modo preparación: conexión de wallet disponible; conversiones, canjes y retiros deshabilitados.</div>');
+  $("mgrSoon").hidden = false;
   const cv = M.conversion;
   $("mgrBalance").textContent = num(M.mgrBalance, 9);
   const w = M.wallet;
   $("mgrWallet").textContent = w ? `${w.address} · ${w.network} · Estado: ${w.status === "approved" ? "Aprobada" : w.status === "rejected" ? "Rechazada" : "Pendiente de revisión"}` : "Todavía no conectaste una wallet.";
-  $("mgrWithdraw").disabled = !M.activo || !w || w.status !== "approved";
-  $("mgrConnect").disabled = $("mgrConvert").disabled = $("mgrBuySeeds").disabled = !M.activo;
+  $("mgrWithdraw").disabled = true;
+  $("mgrConnect").disabled = M.conversion?.accountingAvailable !== true;\n  $("mgrConvert").disabled = $("mgrBuySeeds").disabled = true;\n  $("mgrCrop").disabled = $("mgrQty").disabled = $("mgrBuyCrop").disabled = $("mgrBuyQty").disabled = $("mgrWithdrawAmount").disabled = true;
   const sel$ = $("mgrCrop"), keep = sel$.value;
   sel$.innerHTML = S.crops.map((c) => `<option value="${c.id}">${EMOJI[c.id]} ${c.name} · tenés ${num(M.seeds[c.id])} · 🌾${num(c.price)} c/u</option>`).join("");
   if (keep) sel$.value = keep;
   const buySel = $("mgrBuyCrop"), buyKeep = buySel.value;
   buySel.innerHTML = S.crops.map((c) => `<option value="${c.id}">${EMOJI[c.id]} ${c.name} · 🌾${num(c.price)} c/u</option>`).join("");
   if (buyKeep) buySel.value = buyKeep;
-  $("mgrBuySeeds").disabled = !M.activo;
+  $("mgrBuySeeds").disabled = true;
   $("mgrRate").textContent = `Equivalencia: ${num(cv.valuePerToken)} 🌾 en semillas = 1 MGR (mínimo ${num(cv.minMgr)} MGR por conversión).`;
   mgrBuyPreview();
   mgrPreview();
