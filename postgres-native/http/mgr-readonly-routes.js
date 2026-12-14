@@ -35,6 +35,8 @@ async function readTonStatus(pool,playerId,env){
  const state=playerResult.rows[0]?.state||{},wallet=walletResult.rows[0]||null,features=await getMgrRuntimeConfig(pool);
  return {
   activo:features.seedConversionEnabled,seeds:(state.seeds||Array(25).fill(0)).map(value=>Math.floor(Number(value)||0)),
+  eligibleSeeds:Array.from({length:25},(_,index)=>Math.floor(Math.max(0,Math.min(Number(state.seeds?.[index])||0,Number(state.seedLots?.[index]?.eligible)||0)))),
+  excludedSeeds:Array.from({length:25},(_,index)=>Math.floor(Math.max(0,Number(state.seedLots?.[index]?.excluded)||0))),
   mgrBalance:formatNano(playerResult.rows[0]?.mgr_balance_nano||"0"),
   wallet:wallet?{address:wallet.address,network:wallet.network,status:wallet.status,updated:Number(wallet.updated)}:null,
   withdrawals:(withdrawalsResult.rows||[]).map(row=>({id:String(row.id),amount:formatNano(row.amount_nano),wallet_address:row.wallet_address,status:row.status,tx_hash:row.tx_hash||null,created:Number(row.created)})),
