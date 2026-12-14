@@ -4,7 +4,7 @@
 
 Source: `mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite` (40 tables, 13 players).
 This map is based on the inspected source schema and PostgreSQL migrations 001_core.sql
-through 004_monetag.sql on `rebuild/postgresql-native-v1`.
+through 007_app_settings.sql on the PostgreSQL test branch.
 
 The source is preserved separately by `sqlite-archive.js`. That archive is the lossless
 fallback; it is NOT a functional migration and does not authorize a production import.
@@ -80,4 +80,4 @@ The complete SQLite backup and archive manifest remain preserved. Excluded test 
 
 ## Current decision
 
-Retain real player/game state and active history. Rebuild MGR, Stars, marketplace and cooperatives clean. Monetag maps into the existing shared ad schema from migrations 002 and 006; the application lifecycle, callback idempotency and import reconciliation still require tests. A guarded one-shot importer now exists: dry-run by default, `--apply` only with `PG_IMPORT_TARGET=isolated-staging` and a non-Railway `PG_URL`, and it refuses any non-empty target. CI has passed a full synthetic import into an isolated PostgreSQL schema, including a second-run refusal check. Still outstanding: run the dry-run against the actual SQLite backup, verify all source-to-target counts/hashes and public-state parity, port/test the complete remaining lifecycle, and complete the full game-parity battery. The production migration is not authorized or ready.
+Retain real player/game state and active history. Rebuild MGR, Stars, marketplace and cooperatives clean. Monetag maps into the existing shared ad schema from migrations 002 and 006; the application lifecycle, callback idempotency and import reconciliation still require tests. A guarded one-shot importer exists: dry-run by default, `--apply` only with `PG_IMPORT_TARGET=isolated-staging` and a non-Railway `PG_URL`, and it refuses any non-empty target. The actual supplied SQLite backup was imported into the separate Railway PostgreSQL 18 rehearsal database: 40 tables, 3,958 rows and 22 indexes, with importer reconciliation reporting IMPORT_OK. CI also passed a synthetic import into an isolated PostgreSQL schema, including a second-run refusal check. Still outstanding: repeat the import from a fresh source snapshot, reconcile every source-to-target table/key hash after the user-confirmed exclusions, complete the 46-field public-state golden comparison for all 13 players, and finish the provider/concurrency game-parity battery. The production migration is not authorized or ready.
