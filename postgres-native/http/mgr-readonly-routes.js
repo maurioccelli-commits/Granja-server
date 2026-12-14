@@ -22,6 +22,25 @@ async function readJson(req){
  try{const value=JSON.parse(Buffer.concat(chunks).toString("utf8"));if(!value||typeof value!=="object"||Array.isArray(value))throw new Error();return value;}
  catch{throw Object.assign(new Error("JSON inválido"),{status:400});}
 }
+async function readTonStatus(pool,playerId,env){
+ const [playerResult,walletResult,withdrawalsResult,ledgerResult,metaResult]=await Promise.all([
+  pool.query("SELECT state,mgr_balance_nano FROM players WHERE id=$1",[playerId]),
+  pool.query("SELECT address,network,status,updated FROM mgr_wallets WHERE player_id=$1",[playerId]),
+  pool.query("SELECT id,amount_nano,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=$1 ORDER BY created DESC LIMIT 50",[playerId]),
+  pool.query("SELECT kind,seeds_delta,mgr_delta_nano,reference,tx_hash,created,detail FROM mgr_ledger WHERE player_id=$1 ORDER BY created DESC,id DESC LIMIT 100",[playerId]),
+  pool.query("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'"),
+ ]);
+ const state=playerResult.rows[0]?.state||{},wallet=walletResult.rows[0]||null;
+ return {
+  activo:false,seeds:(state.seeds||Array(25).fill(0)).map(value=>Math.floor(Number(value)||0)),
+  mgrBalance:formatNano(playerResult.rows[0]?.mgr_balance_nano||"0"),
+  wallet:wallet?{address:wallet.address,network:wallet.network,status:wallet.status,updated:Number(wallet.updated)}:null,
+  withdrawals:(withdrawalsResult.rows||[]).map(row=>({id:String(row.id),amount:formatNano(row.amount_nano),wallet_address:row.wallet_address,status:row.status,tx_hash:row.tx_hash||null,created:Number(row.created)})),
+  history:(ledgerResult.rows||[]).map(row=>({kind:row.kind,seeds_delta:Number(row.seeds_delta)||0,mgr_delta:formatNano(row.mgr_delta_nano),reference:row.reference||"",tx_hash:row.tx_hash||null,created:Number(row.created),detail:row.detail||""})),
+  conversion:{valuePerToken:Number(env.MGR_VALUE_PER_TOKEN||120000),minMgr:Number(env.MGR_MIN_CONVERT||0.001),maxSupply:1000000000,allocated:formatNano(metaResult.rows[0]?.value||"0"),network:"mainnet",accountingAvailable:true},
+  readOnly:true,transactionsEnabled:false,
+ };
+}
 async function storeWalletProof({pool,playerId,body,domain,now,verify=verifyTonProof}){
  const address=String(body?.address||"").trim(),chain=String(body?.chain??body?.network??"");
  if(chain!==MAINNET)throw Object.assign(new Error("Solo se aceptan wallets de TON Mainnet"),{status:400});
@@ -67,31 +86,12 @@ export function createMgrReadOnlyHttpHandler({pool,service,botToken,env=process.
     json(res,200,{payload,expires,network:"mainnet",chain:MAINNET,readOnly:true,transactionsEnabled:false});return true;
    }
    if(url.pathname==="/api/ton/wallet"){
-    const linked=await storeWalletProof({pool,playerId,body,domain:expectedTonDomain(env),now:timestamp,verify:verifyProof});
-    json(res,200,linked);return true;
+    await storeWalletProof({pool,playerId,body,domain:expectedTonDomain(env),now:timestamp,verify:verifyProof});
+    const status=await readTonStatus(pool,playerId,env);
+    json(res,200,{...status,ok:true});return true;
    }
    if(url.pathname==="/api/ton/status"){
-    const [playerResult,walletResult,withdrawalsResult,ledgerResult,metaResult]=await Promise.all([
-     pool.query("SELECT state,mgr_balance_nano FROM players WHERE id=$1",[playerId]),
-     pool.query("SELECT address,network,status,updated FROM mgr_wallets WHERE player_id=$1",[playerId]),
-     pool.query("SELECT id,amount_nano,wallet_address,status,tx_hash,created FROM mgr_withdrawals WHERE player_id=$1 ORDER BY created DESC LIMIT 50",[playerId]),
-     pool.query("SELECT kind,seeds_delta,mgr_delta_nano,reference,tx_hash,created,detail FROM mgr_ledger WHERE player_id=$1 ORDER BY created DESC,id DESC LIMIT 100",[playerId]),
-     pool.query("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'"),
-    ]);
-    const state=playerResult.rows[0]?.state||{},wallet=walletResult.rows[0]||null;
-    json(res,200,{
-     activo:false,seeds:(state.seeds||Array(25).fill(0)).map(value=>Math.floor(Number(value)||0)),
-     mgrBalance:formatNano(playerResult.rows[0]?.mgr_balance_nano||"0"),
-     wallet:wallet?{address:wallet.address,network:wallet.network,status:wallet.status,updated:Number(wallet.updated)}:null,
-     withdrawals:(withdrawalsResult.rows||[]).map(row=>({id:String(row.id),amount:formatNano(row.amount_nano),walletAddress:row.wallet_address,status:row.status,txHash:row.tx_hash||null,created:Number(row.created)})),
-     history:(ledgerResult.rows||[]).map(row=>({kind:row.kind,seedsDelta:Number(row.seeds_delta)||0,mgrDelta:formatNano(row.mgr_delta_nano),reference:row.reference||"",txHash:row.tx_hash||null,created:Number(row.created),detail:row.detail||""})),
-     conversion:{valuePerToken:Number(env.MGR_VALUE_PER_TOKEN||120000),minMgr:Number(env.MGR_MIN_CONVERT||0.001),maxSupply:1000000000,allocated:formatNano(metaResult.rows[0]?.value||"0"),network:"mainnet",accountingAvailable:true},
-     readOnly:true,transactionsEnabled:false,
-    });return true;
-   }
-   if(url.pathname==="/api/exchange/mgr/pool"){
-    try{const result=await getMGRExchangePool({env,fetchImpl});json(res,200,{...result,transactionsEnabled:false,trialEnabled:false,trialAuthorized:false,readOnly:true});}
-    catch(error){json(res,502,{ok:false,readOnly:true,transactionsEnabled:false,error:String(error?.message||"No se pudo consultar STON.fi").slice(0,200)});}
+    json(res,200,await readTonStatus(pool,playerId,env));
     return true;
    }
    if(url.pathname==="/api/exchange/mgr/quote"){
