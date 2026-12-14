@@ -48,7 +48,7 @@ The community reward action uses the daily claim uniqueness constraint and game 
 | Ads and acceleration | `anuncio/inicio` and `anuncio/reclamar` action adapters are mounted, but provider ticket creation/client polling parity remains pending; `acelerar` invoice-link route is mounted only when `STARS_ENABLED=true` |
 | Water and Stars invoices | `agua/comprar` harvest-funded stock purchase is mounted; `agua/comprar-stars`, `regar-stars`, `animal/regar-stars`, `remedio/comprar-stars`, `adorno/comprar-stars`, `bienvenida/comprar-stars`, `animal/comprar-stars`, and `comprar-semillas` invoice links are mounted only when `STARS_ENABLED=true` |
 | Cooperatives | No remaining legacy membership/help route; the full seven-route set is wired. Cooperative public view is exposed as a service projection; full player-state composition remains pending. |
-| Decorations and themes | `adorno/colocar`, `adorno/retirar`, `tema/comprar`, `tema/usar` remain pending; `adorno/comprar-stars` invoice link is feature-gated with Stars |
+| Decorations and themes | `adorno/colocar`, `adorno/retirar`, `tema/comprar`, `tema/usar` are mounted; `adorno/comprar-stars` invoice link is feature-gated with Stars |
 | Ranking and reads | Authenticated `POST /api/ranking` is mounted with weekly, monthly and staked leaderboards; public-state renderer projects orders, periods, calendar and monthly/weekly prize state, and prize-claim actions are mounted |
 | TON and MGR | `ton/status`, `ton/proof-payload`, `ton/wallet`, `ton/convertir`, `ton/intercambiar`, `ton/retirar`, `exchange/mgr/proof-payload`, `exchange/mgr/trial-status`, `exchange/mgr/verify-wallet`, `exchange/mgr/pool`, `exchange/mgr/quote`, `exchange/mgr/transaction` |
 
