@@ -70,3 +70,10 @@ test("admin event and code routes still require the admin secret",async()=>{
  const {handler}=setup(),req=request("/admin/eventos","GET",undefined,false),res=response();
  await handler(req,res,new URL(req.url,"http://localhost"));assert.equal(res.status,401);
 });
+
+test("automatic code setting can be safely paused and audited in PostgreSQL",async()=>{
+ const {handler,calls}=setup(),paused=await call(handler,"/admin/codigo/auto","POST",{on:false});
+ assert.equal(paused.res.status,200);assert.equal(paused.body.auto,false);
+ assert.ok(calls.some(x=>x.scope==="tx"&&x.sql.includes("INSERT INTO app_settings")));
+ assert.ok(calls.some(x=>x.scope==="tx"&&x.sql.includes("INSERT INTO admin_audit")));
+});
