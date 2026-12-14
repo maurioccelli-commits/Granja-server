@@ -158,6 +158,6 @@ jobs:
       - name: TON Proof cryptographic regression
         run: node --no-warnings test-ton-proof.mjs && node --no-warnings test-mgr-wallet-proof.mjs
       - name: Syntax checks
-        run: node --check postgres-native/http/mgr-readonly-routes.js && node --check postgres-native/http/admin-routes.js && node --check postgres-native/application/mgr-admin-readonly.js && node --check postgres-native/application/mgr-activation.js && node --check postgres-native/application/mgr-accounting-operations.js && node --check public/mgr/admin-mgr.js && node --check public/mgr/players.js
+        run: node --check postgres-native/http/mgr-readonly-routes.js && node --check postgres-native/http/admin-routes.js && node --check postgres-native/application/mgr-admin-readonly.js && node --check postgres-native/application/mgr-activation.js && node --check postgres-native/application/mgr-accounting-operations.js && node --check public/mgr/admin-mgr.js && node --check public/mgr/players.js && node --check public/mgr-exchange.js
       - name: MGR player interface inline JavaScript checks
         run: npm run test:frontend
