@@ -18,7 +18,7 @@ function setup(fetchImpl=async()=>({ok:false,status:503}),initialWallet=null){
   query:async(sql,args=[])=>{
    calls.push({sql,args});
    if(sql.includes("SELECT id,banned"))return {rows:[{id:"77",banned:false}]};
-   if(sql.includes("SELECT state,mgr_balance_nano"))return {rows:[{state:{seeds:[4,2]},mgr_balance_nano:"0"}]};
+   if(sql.includes("SELECT state,mgr_balance_nano"))return {rows:[{state:{seeds:[4,2],seedLots:[{eligible:3,excluded:1},{eligible:0,excluded:2}]},mgr_balance_nano:"0"}]};
    if(sql.includes("INSERT INTO mgr_ton_proof_challenges")){challenge={payload:args[1],expires:args[2]};return {rowCount:1,rows:[]};}
    if(sql.includes("SELECT payload,expires FROM mgr_ton_proof_challenges"))return {rowCount:challenge?1:0,rows:challenge?[challenge]:[]};
    if(sql.includes("SELECT address,network,status,updated FROM mgr_wallets"))return {rowCount:wallet?1:0,rows:wallet?[wallet]:[]};
@@ -52,7 +52,7 @@ test("TON status reads PostgreSQL balance, wallet and accounting while transacti
  await handler(request,res,url(request.url));assert.equal(res.status,200);
  const body=JSON.parse(res.body);assert.equal(body.activo,false);assert.equal(body.readOnly,true);
  assert.equal(body.mgrBalance,"0");assert.equal(body.conversion.accountingAvailable,true);assert.deepEqual(body.seeds,[4,2]);
- assert.equal(body.transactionsEnabled,false);assert.equal(calls.filter(x=>x.mutate).length,1);
+ assert.equal(body.transactionsEnabled,false);assert.deepEqual(body.eligibleSeeds,[3,0]);assert.deepEqual(body.excludedSeeds,[1,2]);assert.equal(calls.filter(x=>x.mutate).length,1);
 });
 
 test("TON Proof challenge is issued for Mainnet and stored in PostgreSQL",async()=>{
