@@ -25,14 +25,14 @@ async function restriccionLevantar(playerId){if(!confirm("¿Levantar la restricc
 async function investigarMercado(){
  const id=Number($("mi-id").value),box=$("mi-result");if(!id)return alert("Ingresá un ID de jugador");box.textContent="Consultando…";
  try{
-  const x=await api("mercado/jugador?id="+id),p=x.player,t=x.trade,rep=x.reputation;
-  box.innerHTML='<h3>'+esc(p.name)+' · #'+p.id+'</h3><div class="grid">'+k("Compras",n(t.purchases))+k("Ventas",n(t.sales))+k("Pagado",n(t.paid))+k("Recibido",n(t.received))+k("Comisiones",n(t.fees))+k("Reputación",n(rep.average,2)+" ★ ("+n(rep.reviews)+")")+'</div><p class="mut">Creado: '+fecha(p.created)+' · Actividad: '+fecha(p.lastActivity)+' · Cuenta '+(p.suspended?"suspendida":"activa")+'</p>'+
-  '<h3>Operaciones</h3>'+(x.transactions.map(v=>'<p class="mut">'+esc(v.kind)+' · '+esc(v.buyer_name||("#"+v.actor_id))+' ↔ '+esc(v.seller_name||("#"+v.counterparty_id))+' · '+fecha(v.created)+'</p>').join("")||'<p class="mut">Sin operaciones</p>')+
-  '<h3>Ofertas</h3>'+(x.listings.map(v=>'<p class="mut">'+esc(v.id)+' · '+esc(marketStatus(v.status))+' · '+n(v.qty_left)+'/'+n(v.qty_total)+' · vence '+fecha(v.expires)+'</p>').join("")||'<p class="mut">Sin ofertas</p>')+
-  '<h3>Alertas y abuso</h3>'+(x.risks.map(v=>'<p class="mut">'+esc(v.kind)+' · '+esc(v.status)+' · '+fecha(v.occurred)+'</p>').join("")||"")+(x.abuse.map(v=>'<p class="mut">Abuso '+esc(v.route)+' · '+esc(v.reason)+' · '+fecha(v.occurred)+'</p>').join("")||'<p class="mut">Sin señales adicionales</p>')+
-  '<h3>Notas internas</h3>'+(x.notes.map(v=>'<p class="mut">'+esc(v.note)+' · '+fecha(v.created)+'</p>').join("")||'<p class="mut">Sin notas</p>')+
+  const x=await api("mercado/jugador?id="+id),p=x.player;
+  const activity=(x.activity||[]).map(v=>'<p class="mut">'+esc(v.kind)+' · '+esc(marketLabel(v.item_type,v.item_id))+' × '+n(v.item_qty)+' · pago '+n(v.pay_qty)+' · comisión '+n(v.fee)+' · '+fecha(v.created_at)+'</p>').join("")||'<p class="mut">Sin operaciones registradas</p>';
+  box.innerHTML='<h3>'+esc(p.name||"Jugador")+' · #'+p.id+'</h3><p class="mut">Última actividad: '+fecha(p.updated_at)+' · Cuenta '+(p.banned?"suspendida":"activa")+'</p>'+
+  '<h3>Operaciones registradas</h3>'+activity+
+  '<h3>Notas internas</h3>'+((x.notes||[]).map(v=>'<p class="mut">'+esc(v.note)+' · '+fecha(v.created_at)+'</p>').join("")||'<p class="mut">Sin notas</p>')+
+  '<h3>Decisiones registradas</h3>'+((x.decisions||[]).map(v=>'<p class="mut">'+esc(v.decision)+' · '+esc(v.rationale)+' · '+fecha(v.created_at)+'</p>').join("")||'<p class="mut">Sin decisiones</p>')+
   '<div class="card"><textarea id="mi-note" rows="2" placeholder="Nota interna (5–500 caracteres)"></textarea><button onclick="notaMercado('+p.id+')">Guardar nota</button><h3>Decisión de revisión (no aplica sanciones)</h3><select id="mi-decision"><option value="no_action">Sin acción</option><option value="warning">Advertencia</option><option value="temporary_restriction">Restricción temporal propuesta</option><option value="further_review">Revisión adicional</option></select><textarea id="mi-rationale" rows="2" placeholder="Justificación (10–500 caracteres)"></textarea><button onclick="decisionMercado('+p.id+')">Registrar decisión</button></div>'+
-  '<h3>Restricción actual</h3><p class="mut">'+(x.restrictions.current?"Activa hasta "+fecha(x.restrictions.current.expires_at)+" · "+esc(x.restrictions.current.reason):"Sin restricción comercial activa")+'</p>';
+  '<h3>Restricción actual</h3><p class="mut">'+(x.restriction?"Activa hasta "+fecha(x.restriction.expires_at)+" · "+esc(x.restriction.reason):"Sin restricción comercial activa")+'</p>';
  }catch(e){box.innerHTML='<p class="bad">'+esc(e.message)+'</p>'}
 }
 async function notaMercado(playerId){try{await api("mercado/jugador/nota",{playerId,note:$("mi-note").value});investigarMercado()}catch(e){alert(e.message)}}
