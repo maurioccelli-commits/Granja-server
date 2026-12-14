@@ -4,6 +4,7 @@ import {createMarketHttpHandler} from "./market-routes.js";
 import {createAdsCallbackHttpHandler} from "./ads-callback-routes.js";
 import {createTelegramStarsHttpHandler} from "./telegram-stars-routes.js";
 import {createTelegramStarsInvoiceHttpHandler} from "./telegram-stars-invoice-routes.js";
+import {createLegacyReadHttpHandler} from "./legacy-read-routes.js";
 
 /** Composition root for the PostgreSQL HTTP surface. */
 export function createPostgresHttpApplication({
@@ -18,6 +19,7 @@ export function createPostgresHttpApplication({
     handlers.push(createTelegramStarsInvoiceHttpHandler({pool,service:service.telegramStars,botToken,fetchImpl,now}));
   }
   handlers.push(
+    createLegacyReadHttpHandler({pool,service,botToken,now}),
     createAdsCallbackHttpHandler({service,now}),
     createAnimalHttpHandler({pool,service,botToken,now}),
     createMarketHttpHandler({pool,service,botToken,now}),
