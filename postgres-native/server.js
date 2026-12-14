@@ -7,10 +7,37 @@ import {migrate} from "./migrate.js";
 import {createFarmApplicationService} from "./application/farm-service.js";
 import {createLegacyPublicStateConfig} from "./application/legacy-public-state-config.js";
 import {createPostgresHttpApplication} from "./http/application.js";
+import {processCodePublicationBatch} from "./application/code-publisher.js";
 
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const PUBLIC_DIR=path.join(ROOT,"public");
 const MIME_TYPES={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".json":"application/json; charset=utf-8",".webmanifest":"application/manifest+json",".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",".webp":"image/webp",".svg":"image/svg+xml",".ico":"image/x-icon",".woff2":"font/woff2"};
+
+function escapeHtml(value){return String(value).replace(/[&<>]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[ch]));}
+function formatCodePublication(code){
+ const rewards=code.rewards||{},crops=publicStateConfig.crops||[];
+ const parts=[];
+ if(Number(rewards.harv)>0)parts.push(Number(rewards.harv).toLocaleString("es-AR")+" 🌾 cosechas");
+ if(Number(rewards.qty)>0)parts.push(Number(rewards.qty)+" × semillas de "+(crops[Number(rewards.crop)]?.name||"cultivo"));
+ if(Number(rewards.aguas)>0)parts.push(Number(rewards.aguas)+" 💧 aguas");
+ if(Number(rewards.remedios)>0)parts.push(Number(rewards.remedios)+" 💊 remedios");
+ if(Number(rewards.parcelas)>0)parts.push(Number(rewards.parcelas)+" 🟫 parcelas");
+ const expiry=Number(code.ends_at)>0?"Vale hasta el "+new Date(Number(code.ends_at)).toLocaleString("es-AR",{timeZone:"America/Argentina/Buenos_Aires"}):"Sin vencimiento";
+ const appLink=publicStateConfig.appLink||process.env.BOT_LINK||"";
+ const redeemUrl=appLink?appLink+(appLink.includes("?")?"&":"?")+"startapp=c_"+encodeURIComponent(code.code):"";
+ const keyboard=[[{text:"📋 Copiar código",copy_text:{text:code.code}}]];
+ if(redeemUrl)keyboard.push([{text:"🎁 CANJEAR EN LA GRANJA",url:redeemUrl}]);
+ return {chat_id:process.env.CODES_CHAT,text:["🎁 <b>CÓDIGO MINI GRANJA</b> 🎁","","👉 <code>"+escapeHtml(code.code)+"</code> 👈","Tocá el código para copiarlo","","🏆 Premio: "+escapeHtml(parts.join(" + ")),"👥 Solo los primeros "+Number(code.max_uses).toLocaleString("es-AR")+" jugadores","⏳ "+expiry,"","🎮 Juego → 🎯 Misiones → 🎟️ Canjear código"].join("\n"),parse_mode:"HTML",disable_web_page_preview:true,reply_markup:{inline_keyboard:keyboard}};
+}
+async function publishTelegramCode(code){
+ const token=process.env.BOT_TOKEN;
+ if(!token||!process.env.CODES_CHAT)throw new Error("Telegram code publisher is not configured");
+ const response=await fetch("https://api.telegram.org/bot"+token+"/sendMessage",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(formatCodePublication(code))});
+ const data=await response.json().catch(()=>null);
+ if(!response.ok||!data?.ok)throw new Error(String(data?.description||"Telegram sendMessage failed").slice(0,300));
+ return data.result;
+}
+
 const pool=createPool();
 const port=Number(process.env.PORT||3000);
 const publicStateConfig=createLegacyPublicStateConfig(process.env);
@@ -105,6 +132,23 @@ try{
   await migrate(pool);
   if(!service.legacyLifecycleReady)throw new Error("El ciclo completo del juego no está configurado; se cancela el arranque fail-closed");
   server.listen(port,"0.0.0.0",()=>console.log(`Mini Granja PostgreSQL escuchando en ${port}`));
+
+if(process.env.BOT_TOKEN&&process.env.CODES_CHAT){
+ let publishingCodes=false;
+ const publishPendingCodes=async()=>{
+  if(publishingCodes)return;
+  publishingCodes=true;
+  try{
+   const result=await processCodePublicationBatch(pool,{publishCode:publishTelegramCode,limit:10,leaseMs:60_000});
+   if(result.claimed)console.log("Telegram code publication batch:",JSON.stringify(result));
+  }catch(error){console.error("Telegram code publication worker failed:",error);}
+  finally{publishingCodes=false;}
+ };
+ void publishPendingCodes();
+ const codePublisherTimer=setInterval(()=>void publishPendingCodes(),30_000);
+ codePublisherTimer.unref?.();
+}
+
 }catch(error){
   console.error("No se pudo iniciar el backend PostgreSQL:",error);
   await pool.end();
