@@ -1,7 +1,7 @@
 name: PostgreSQL migration full regression
 on:
   push:
-    branches: [test/postgresql-full-suite-20261214]
+    branches: [test/postgresql-full-suite-20261214, test/sqlite-native-import-20261214]
   workflow_dispatch:
 jobs:
   full-regression:
@@ -26,6 +26,20 @@ jobs:
         with:
           node-version: 22
       - run: npm install --ignore-scripts
+      - name: Import actual SQLite snapshot into normalized native PostgreSQL schema
+        run: |
+          node --input-type=module <<'NODE'
+          import pg from "pg";
+          const client=new pg.Client({connectionString:process.env.DATABASE_URL});
+          await client.connect();
+          await client.query("CREATE DATABASE granja_native_import");
+          await client.end();
+          NODE
+          PG_IMPORT_TARGET=isolated-staging PG_URL="$PG_URL" node postgres-native/scripts/sqlite-import.js postgres-native/test-fixtures/mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite --apply
+          PG_URL="$PG_URL" node postgres-native/scripts/native-import-audit.js postgres-native/test-fixtures/mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite
+        env:
+          DATABASE_URL: postgres://granja_test:granja_test@localhost:5432/granja_test
+          PG_URL: postgres://granja_test:granja_test@localhost:5432/granja_native_import
       - name: Legacy full regression suite
         run: npm test
       - name: MGR exchange regression suite
