@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+: "${DATABASE_URL:?DATABASE_URL is required}"
+: "${R2_ACCOUNT_ID:?R2_ACCOUNT_ID is required}"
+: "${R2_BUCKET_NAME:?R2_BUCKET_NAME is required}"
+: "${R2_ACCESS_KEY_ID:?R2_ACCESS_KEY_ID is required}"
+: "${R2_SECRET_ACCESS_KEY:?R2_SECRET_ACCESS_KEY is required}"
+
+export R2_PREFIX="${R2_PREFIX:-postgresql-staging-drill}"
+work=/tmp/pg-r2-drill
+mkdir -p "$work"
+
+backup_output="$(bash /usr/local/bin/pg-backup.sh backup "$work")"
+printf '%s\n' "$backup_output"
+backup_path="$(printf '%s\n' "$backup_output" | sed -n 's/^BACKUP_OK=//p' | tail -n 1)"
+backup_name="$(basename "$backup_path")"
+download_output="$(bash /usr/local/bin/pg-backup.sh download "$backup_name" "$work/downloaded")"
+printf '%s\n' "$download_output"
+download_path="$work/downloaded/$backup_name"
+cmp -s "$backup_path" "$download_path"
+echo "R2_DOWNLOAD_BYTE_COMPARE_OK"
+
+suffix="$(date -u +%Y%m%d%H%M%S)"
+drill_db="mgr_r2_restore_$suffix"
+target_url="$(node -e 'const u=new URL(process.env.DATABASE_URL);u.pathname="/"+process.argv[1];process.stdout.write(u.toString())' "$drill_db")"
+createdb --maintenance-db="$DATABASE_URL" "$drill_db"
+cleanup() { dropdb --if-exists --maintenance-db="$DATABASE_URL" "$drill_db" >/dev/null 2>&1 || true; }
+trap cleanup EXIT
+
+export PG_RESTORE_TARGET_URL="$target_url"
+export CONFIRM_POSTGRES_RESTORE=YES
+bash /usr/local/bin/pg-backup.sh restore "$download_path"
+
+row_counts() {
+  local url="$1"
+  local generated
+  generated="$(psql "$url" -X -A -t -c "SELECT string_agg(format('SELECT %L AS table_name, count(*)::bigint AS row_count FROM %I.%I', schemaname||'.'||tablename, schemaname, tablename), ' UNION ALL ') FROM pg_tables WHERE schemaname='public'")"
+  if [ -z "$generated" ]; then return 1; fi
+  psql "$url" -X -A -t -F '|' -c "$generated" | sort
+}
+row_counts "$DATABASE_URL" > "$work/source-counts.txt"
+row_counts "$PG_RESTORE_TARGET_URL" > "$work/restored-counts.txt"
+diff -u "$work/source-counts.txt" "$work/restored-counts.txt"
+echo "R2_RESTORE_EXACT_PUBLIC_ROW_COUNTS_OK"
+echo "POSTGRES_R2_BACKUP_DOWNLOAD_RESTORE_DRILL_OK"
+touch /tmp/ready
+exec busybox httpd -f -p 8080 -h /tmp
