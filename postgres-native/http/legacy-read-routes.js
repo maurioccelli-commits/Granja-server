@@ -1,3 +1,4 @@
+import {randomUUID} from "node:crypto";
 import {extractTelegramInitData,validateTelegramInitData} from "../auth/telegram.js";
 
 const HOUR=3_600_000,DAY=24*HOUR,ARGENTINA_OFFSET=3*HOUR,LIMIT=25;
@@ -22,7 +23,7 @@ export function createLegacyReadHttpHandler({pool,service,botToken,now=()=>Date.
    if(player.banned){json(res,403,{error:"Cuenta suspendida"});return true;}
    const playerId=String(player.id);
    const displayName=[user.first_name,user.last_name].filter(v=>typeof v==="string"&&v.trim()).join(" ").trim()||String(user.username||"").trim();
-   await service.mutate({playerId,requestId:cryptoRandomId(),route:"estado",payload:{},now:requestNow,displayName,trustedStartParam:user.startParam||""});
+   await service.mutate({playerId,requestId:randomUUID(),route:"estado",payload:{},now:requestNow,displayName,trustedStartParam:user.startParam||""});
    if(path==="/api/mi-granja"){
     const rawDate=url.searchParams.get("date"),beforeRaw=url.searchParams.get("before");
     let from=requestNow-DAY,to=requestNow,selectedDate=null;
@@ -62,7 +63,4 @@ export function createLegacyReadHttpHandler({pool,service,botToken,now=()=>Date.
    return true;
   }
  };
-}
-function cryptoRandomId(){
- return "legacy-read-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
 }
