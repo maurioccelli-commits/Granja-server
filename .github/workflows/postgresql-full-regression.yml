@@ -42,7 +42,14 @@ jobs:
           NODE
           PG_IMPORT_TARGET=isolated-staging PG_URL="$PG_URL" node postgres-native/scripts/sqlite-import.js postgres-native/test-fixtures/mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite --apply
           PG_URL="$PG_URL" node postgres-native/scripts/native-import-audit.js postgres-native/test-fixtures/mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite
-          PG_URL="$PG_URL" node postgres-native/scripts/native-import-golden.js postgres-native/test-fixtures/mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite
+          node --input-type=module <<'NODE'
+          import pg from "pg";
+          const client=new pg.Client({connectionString:process.env.DATABASE_URL});
+          await client.connect();
+          await client.query("CREATE DATABASE granja_native_oracle TEMPLATE granja_native_import");
+          await client.end();
+          NODE
+          PG_URL="postgres://granja_test:granja_test@localhost:5432/granja_native_oracle" node postgres-native/scripts/native-import-golden.js postgres-native/test-fixtures/mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite
         env:
           DATABASE_URL: postgres://granja_test:granja_test@localhost:5432/granja_test
           PG_URL: postgres://granja_test:granja_test@localhost:5432/granja_native_import
