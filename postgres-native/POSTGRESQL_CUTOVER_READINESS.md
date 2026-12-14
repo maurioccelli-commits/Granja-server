@@ -19,7 +19,7 @@ Production Railway project `triumphant-wholeness` and its SQLite database remain
 - The same run compared the 46-field public projection for all 13 players against the SQLite game oracle at a fixed timestamp. All non-excluded fields matched. The only recorded intentional deltas are the one test-only cooperative and the user-requested individual animal-care/farmer replay behavior for players with an active farmer. This is a CI rehearsal on a disposable target, not a live cutover.
 - Player administration is partially ported: search/detail, referrals, alerts, audit/Stars history, resource grants, cosmetics, farmer days, suspension/reactivation. Admin grants mark seed provenance excluded from MGR conversion.
 - MGR admin view exposes a zeroed PostgreSQL state. MGR wallet proof, conversion, withdrawal and transaction actions remain disabled; no MGR balances or ledger were migrated.
-- Production Railway exposes 36 variable names through the connected API, but values are redacted. No secret values were exported through this integration.
+- Production Railway exposes 36 variable names through the connected API, but values are redacted; no sealed variables were reported. The transfer inventory and exact PostgreSQL/R2 mapping are documented in `POSTGRESQL_ENVIRONMENT_MAP.md`. No secret values were exported through this integration.
 
 ## Remaining cutover blockers
 
