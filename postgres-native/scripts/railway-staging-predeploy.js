@@ -1,5 +1,10 @@
 import {spawnSync} from "node:child_process";
 
+const testResult=spawnSync(process.execPath,["--no-warnings","--test","postgres-native/test/market-admin-routes.test.js","postgres-native/test/r2-backup-admin.test.js"],{cwd:process.cwd(),env:process.env,stdio:"inherit"});
+if(testResult.error)throw testResult.error;
+if(testResult.status!==0)throw new Error("Pruebas administrativas PostgreSQL detenidas (código "+testResult.status+").");
+process.stdout.write("POSTGRESQL_ADMIN_ROUTE_TESTS_OK\\n");
+
 const scripts=["postgres-native/scripts/railway-staging-import.js"];
 if(process.env.PG_R2_RESTORE_DRILL_ON_DEPLOY==="true"){
  scripts.push("postgres-native/scripts/railway-staging-r2-drill.js");
