@@ -48,7 +48,7 @@ test("native farm service boots with the complete legacy lifecycle and PostgreSQ
  const pool={query:async()=>({rows:[]}),connect:async()=>{throw new Error("No DB access expected during composition");}};
  const config=createLegacyPublicStateConfig({});
  const service=createFarmApplicationService({
-  pool,publicStateConfig:config,farmerOffline:{},
+  pool,publicStateConfig:config,farmerOffline:{},legacyLifecycle:{},
   crops:config.crops,animals:config.animals,themes:config.themes,decor:config.decor,
   adsConfig:config.adsConfig,referralsEnabled:config.referralsEnabled,appLink:config.appLink,
  });
