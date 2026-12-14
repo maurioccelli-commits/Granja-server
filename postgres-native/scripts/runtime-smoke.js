@@ -70,8 +70,7 @@ try{
   const adminCodes=await adminCodesResponse.json();
   if(adminCodesResponse.status!==200||!Array.isArray(adminCodes.codigos)||typeof adminCodes.auto!=="boolean")throw new Error("Admin code list did not return PostgreSQL data");
   const adminMarketResponse=await fetch(base+"/admin/mercado",{headers:{"x-mgr-admin-secret":"postgres-admin-smoke-secret"}});
-  const adminMarket=await adminMarketResponse.json();
-  if(adminMarketResponse.status!==200||!Array.isArray(adminMarket.listings)||!Array.isArray(adminMarket.risks)||!Array.isArray(adminMarket.restrictions))throw new Error("Admin market snapshot did not return PostgreSQL data");
+  if(adminMarketResponse.status!==503)throw new Error(`Excluded marketplace admin module must remain unavailable, got ${adminMarketResponse.status}`);
   const stateResponse=await fetch(base+"/api/estado",{headers:{"x-telegram-init-data":params.toString()}});
   const stateBody=await stateResponse.json();
   if(stateResponse.status!==200)throw new Error(`Authenticated /api/estado failed ${stateResponse.status}: ${JSON.stringify(stateBody)}`);
