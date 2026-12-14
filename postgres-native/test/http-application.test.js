@@ -42,7 +42,7 @@ test("composed game, animal and market routes are dispatched instead of falling 
  assert.equal((await request("/api/mercado/estado","POST")).status,401);
 });
 
-test("native farm service fails closed when the legacy farmer lifecycle is incomplete",async()=>{
+test("native farm service composes the complete legacy lifecycle from PostgreSQL adapters",async()=>{
  const {createFarmApplicationService}=await import("../application/farm-service.js");
  const {createLegacyPublicStateConfig}=await import("../application/legacy-public-state-config.js");
  const pool={query:async()=>({rows:[]}),connect:async()=>{throw new Error("No DB access expected during composition");}};
@@ -52,7 +52,7 @@ test("native farm service fails closed when the legacy farmer lifecycle is incom
   crops:config.crops,animals:config.animals,themes:config.themes,decor:config.decor,
   adsConfig:config.adsConfig,referralsEnabled:config.referralsEnabled,appLink:config.appLink,
  });
- assert.equal(service.legacyLifecycleReady,false);
+ assert.equal(service.legacyLifecycleReady,true);
  assert.equal(typeof service.mutate,"function");
  assert.equal(typeof service.readState,"function");
  assert.equal(service.telegramStars,null);
