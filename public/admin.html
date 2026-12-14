@@ -122,28 +122,29 @@ async function cargarDashboardMgr(){
  ids.forEach(id=>{if($(id))$(id).textContent="Actualizando…"});
  try{
   const [d,r]=await Promise.all([api("mgr/dashboard?compact=1"),api("mgr/readonly-status")]);
-  MGR_DASHBOARD=d;MGR_SUPPLY=Number(r.maxSupply);
-  $("mgr-readonly").innerHTML=`<div class="grid">
-   ${k("Red",esc(r.network))}${k("Operaciones Mainnet",r.transactionsEnabled?"Habilitadas":"Bloqueadas")}${k("Suministro fijo",n(r.maxSupply)+" MGR")}${k("Asignado internamente",n(r.allocated,9)+" MGR")}
-   ${k("Jugadores con MGR",n(r.playersWithBalance))}${k("Esquema contable","v"+n(d.schemaVersion))}${k("Integridad SQLite",esc(d.migration.integrity))}${k("Retiros pendientes",n(d.totals.withdrawalsPending))}
-  </div><p class="mut">Migración: <b>${d.migration.status==="nano_v1"?"Esquema nano v1":"Esquema histórico v0"}</b>. No se ejecutó ni autorizó una migración desde este panel.</p>
-  <p class="mut">Mínimo de conversión: ${n(r.minimumConversion,3)} MGR · Máximo diario por jugador: ${n(r.dailyMaximumConversion,9)} MGR · Decimales: ${n(r.decimals)}.</p>
-`;
-  $("mgr-wallets-onchain").innerHTML=d.distributions.map(w=>`<div class="card"><b>${esc(w.label)}</b><div class="grid">${k("Asignación",n(w.expectedMGR,9)+" MGR")}${k("Porcentaje del supply",w.expectedPercent+"%")}${k("Saldo actual","Sin consulta on-chain")}${k("% actual","—")}</div></div>`).join("");
-  MGR_DASHBOARD=d;
-  renderMgrPlayers();
-  const converts=d.ledger.filter(x=>x.kind==="convert");
-  $("mgr-conversions").innerHTML=`<div class="grid">${k("Conversiones registradas",n(converts.length))}${k("Registros diarios de hoy",n(d.dailyConversions.length))}${k("Máximo diario",n(d.dailyMaximumConversion||r.dailyMaximumConversion,9)+" MGR")}${k("Mínimo por conversión",n(r.minimumConversion,3)+" MGR")}</div>
-  <p class="mut">Las conversiones se ejecutan inmediatamente dentro de la granja; no existe una cola separada de solicitudes pendientes. Aquí se muestran las conversiones contabilizadas y el consumo diario.</p>
-  <h3>Consumo diario por jugador · ${esc(String(d.day))}</h3>${d.dailyConversions.length?d.dailyConversions.map(x=>`<div class="li"><span>${esc(x.name)} · #${n(x.playerId)}</span><b>${n(x.amount,9)} MGR</b></div>`).join(""):'<p class="mut">Sin conversiones registradas hoy.</p>'}
-  <h3>Últimas conversiones</h3>${converts.length?converts.slice(0,30).map(x=>`<div class="li"><span><b>${esc(x.name)} · #${n(x.playerId)}</b><br><span class="mut">${esc(x.detail||"Conversión")} · ${n(x.seedsDelta)} semillas · ${fecha(x.created)}</span></span><b>+${n(x.delta,9)} MGR</b></div>`).join(""):'<p class="mut">Todavía no hay conversiones registradas en el ledger.</p>'}
-  <p class="mut"><b>Procedencia elegible:</b> ${esc(d.provenancePolicy.eligible)}<br><b>Excluida:</b> ${esc(d.provenancePolicy.excluded)}</p>`;
-  cargarRetirosMgr();
-  $("mgr-treasury").innerHTML=renderTreasuryMgr(MGR_DISTRIBUTION?.results||null);
-  // El panel STON.fi se actualiza de forma independiente para evitar pisar su respuesta asíncrona.
-  $("mgr-accounting").innerHTML=`<div class="grid">${k("Esquema",d.migration.status)}${k("Integridad SQLite",d.migration.integrity)}${k("Asientos totales",n(d.totals.ledgerEntries))}${k("Jugadores con wallet",n(d.totals.wallets))}</div><h3>Últimos movimientos del ledger</h3>${d.ledger.length?d.ledger.slice(0,60).map(x=>`<div class="li"><span><b>${esc(x.kind)}</b> · ${esc(x.name)} #${n(x.playerId)}<br><span class="mut">${esc(x.detail)} · ${fecha(x.created)} · ${esc(x.reference)}</span>${x.txHash?`<br><code>${esc(x.txHash)}</code>`:""}</span><b>${n(x.delta,9)} MGR</b></div>`).join(""):'<p class="mut">Ledger vacío.</p>'}`;
+  MGR_DASHBOARD=d;MGR_SUPPLY=Number(r.maxSupply)||null;
+  if(d.accountingAvailable!==true||r.accountingAvailable!==true){
+   const notice='<div class="card"><b>Contabilidad MGR no migrada a PostgreSQL</b><p class="mut">No hay una fuente contable PostgreSQL conectada. Los saldos, wallets, conversiones y retiros no se informan como cero porque todavía no pueden consultarse aquí.</p><p class="mut">Red configurada: '+esc(r.network)+' · Suministro fijo del token: '+n(r.maxSupply)+' MGR · Decimales: '+n(r.decimals)+' · Conversión: deshabilitada · Retiros: deshabilitados · Pool: no habilitado.</p><p class="mut">Las semillas regaladas o entregadas por administración seguirán excluidas de cualquier conversión.</p></div>';
+   $("mgr-readonly").innerHTML=notice;
+   $("mgr-conversions").innerHTML='<p class="mut">No disponible: la contabilidad MGR todavía no está migrada.</p>';
+   $("mgr-withdrawals").innerHTML='<p class="mut">No disponible: no se consultan retiros históricos ni pendientes desde PostgreSQL.</p>';
+   $("mgr-treasury").innerHTML='<p class="mut">Tesorería no conectada. No se muestran asignaciones como si fueran saldos reales.</p>';
+   $("mgr-accounting").innerHTML='<p class="mut">Ledger y contabilidad diaria no migrados. Sin cifras provisionales.</p>';
+   $("mgr-wallets-onchain").innerHTML='<p class="mut">La consulta de wallets de distribución permanece deshabilitada hasta conectar la configuración Mainnet.</p>';
+   $("mgr-pool-status").innerHTML='<p class="mut">Pool de liquidez no habilitado. No se consulta ni se modifica.</p>';
+   $("mgr-player-results").innerHTML='<p class="mut">La consulta de wallets y balances de jugadores no está disponible mientras no se migre la contabilidad.</p>';
+   $("mgr-wallets-list").innerHTML='<p class="mut">Wallets MGR: fuente PostgreSQL no conectada.</p>';
+   $("mgr-ledger-list").innerHTML='<p class="mut">Ledger MGR: fuente PostgreSQL no conectada.</p>';
+   $("mgr-player-count").textContent="Consulta deshabilitada hasta conectar la contabilidad.";
+   $("mgr-wallets-count").textContent="No disponible";
+   $("mgr-distribution-msg").textContent="Auditoría on-chain deshabilitada hasta configurar y validar Mainnet.";
+   $("mgr-liquidity-msg").textContent="La liquidez no está habilitada.";
+   $("mgr-liquidity-report").textContent="";
+   for(const id of ["mgr-distribution-audit","mgr-treasury-refresh","mgr-liquidity-verify","mgr-pool-refresh"])if($(id))$(id).disabled=true;
+   return;
+  }
  }catch(e){
-  $("mgr-readonly").textContent="No se pudo cargar el panel MGR: "+e.message;
+  $("mgr-readonly").textContent="No se pudo consultar el estado MGR: "+e.message;
   for(const id of ids.slice(1))if($(id))$(id).textContent="No disponible: "+e.message;
  }
 }
