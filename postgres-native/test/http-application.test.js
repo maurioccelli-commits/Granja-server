@@ -48,7 +48,7 @@ test("native farm service composes the complete legacy lifecycle from PostgreSQL
  const pool={query:async()=>({rows:[]}),connect:async()=>{throw new Error("No DB access expected during composition");}};
  const config=createLegacyPublicStateConfig({});
  const service=createFarmApplicationService({
-  pool,publicStateConfig:config,farmerOffline:{},legacyLifecycle:{},
+  pool,publicStateConfig:config,farmerOffline:{},legacyLifecycle:{},starsEnabled:false,
   crops:config.crops,animals:config.animals,themes:config.themes,decor:config.decor,
   adsConfig:config.adsConfig,referralsEnabled:config.referralsEnabled,appLink:config.appLink,
  });
@@ -66,7 +66,7 @@ test("Stars HTTP endpoints stay unmounted when the PostgreSQL feature flag is di
  const pool={query:async()=>({rows:[]}),connect:async()=>{throw new Error("No DB access expected during composition");}};
  const config=createLegacyPublicStateConfig({});
  const service=createFarmApplicationService({pool,publicStateConfig:config,farmerOffline:{},legacyLifecycle:{},starsEnabled:false});
- assert.equal(service.legacyLifecycleReady,false);
+ assert.equal(service.legacyLifecycleReady,true);
  assert.equal(service.telegramStars,null);
  const app=createPostgresHttpApplication({pool,service,botToken:"test-token"});
  let status=0;
