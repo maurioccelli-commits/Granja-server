@@ -42,7 +42,7 @@ try{
   await smokePool.query("INSERT INTO players(id,telegram_user_id,name,banned,state,created_at,updated_at) VALUES($1,$1,$2,FALSE,$3::jsonb,$4,$5) ON CONFLICT(id) DO UPDATE SET telegram_user_id=EXCLUDED.telegram_user_id,name=EXCLUDED.name,banned=FALSE,state=EXCLUDED.state,created_at=EXCLUDED.created_at,updated_at=EXCLUDED.updated_at",[playerId,player.name,JSON.stringify(player.state),player.created_at,player.updated_at]);
   const botToken="postgres-runtime-smoke-token";
   const params=new URLSearchParams({auth_date:String(Math.floor(now/1000)),user:JSON.stringify({id:Number(playerId),first_name:"Runtime smoke"})});
-  const checkString=[...params.entries()].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([key,value])=>`${key}=${value}`).join("\\n");
+  const checkString=[...params.entries()].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([key,value])=>`${key}=${value}`).join("\n");
   const secret=crypto.createHmac("sha256","WebAppData").update(botToken).digest();
   params.set("hash",crypto.createHmac("sha256",secret).update(checkString).digest("hex"));
   const stateResponse=await fetch(base+"/api/estado",{headers:{"x-telegram-init-data":params.toString()}});
