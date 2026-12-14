@@ -1,0 +1,50 @@
+# PostgreSQL cutover readiness — 2026-12-14
+
+## Decision
+
+**NO-GO for production cutover.** This branch is an integration/rehearsal candidate only. Do not merge it into `main`, deploy it to the production Railway service, change the production database URL, or enable player traffic until every blocker below is closed and the owner explicitly authorizes cutover.
+
+Production Railway project `triumphant-wholeness` and its SQLite database remain untouched.
+
+## Verified
+
+- Isolated Railway PostgreSQL 18 service is online in a separate Railway project; it is not the production service.
+- The supplied SQLite snapshot `mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite` passed SQLite integrity checks and contained 40 tables / 3,958 rows.
+- A disposable import rehearsal loaded 40 tables / 3,958 rows into isolated PostgreSQL; 22 indexes were present and importer reconciliation reported `IMPORT_OK`.
+- The isolated PostgreSQL database is not connected to live players.
+- Test branch: `test/postgresql-full-suite-20261214`.
+- Latest completed full workflow at the time of this record (run 49195001094) passed legacy regression, MGR exchange regression, PostgreSQL native integration (407 tests, 0 failures), actual server runtime smoke, and frontend syntax checks.
+- Runtime smoke exercised PostgreSQL boot/migrations, static Mini App/admin/TON manifest, path traversal guard, authenticated admin stats/community, MGR read-only/locked transactions, Telegram auth, public state/ranking, event gift claim, seed purchase, farmer trial/config/seed transfer, water inventory, notification preference, themes, decorations, sowing, idempotent replay and 404 dispatch.
+- Player administration is partially ported: search/detail, referrals, alerts, audit/Stars history, resource grants, cosmetics, farmer days, suspension/reactivation. Admin grants mark seed provenance excluded from MGR conversion.
+- MGR admin view exposes a zeroed PostgreSQL state. MGR wallet proof, conversion, withdrawal and transaction actions remain disabled; no MGR balances or ledger were migrated.
+- Production Railway exposes 36 variable names through the connected API, but values are redacted. No secret values were exported through this integration.
+
+## Remaining cutover blockers
+
+1. **Legacy route parity:** compare every legacy route/request/response/status code with PostgreSQL. Outstanding route families are documented in `HTTP_ROUTE_PORT_MAP.md`, including admin events/codes, market moderation, complete Ads ticket creation/polling and several operational/admin endpoints. No route may be represented by a fake success response.
+2. **Public projection golden test:** compare all 46 rendered state fields for all 13 source players at fixed timestamps against the SQLite oracle. A successful runtime smoke is not a substitute.
+3. **Lifecycle parity:** prove the exact ordered lifecycle runs exactly once for authenticated reads, mutations, callbacks and secondary-player cooperative actions, including farmer offline replay and weekly/referral effects.
+4. **Provider rehearsal:** test Telegram Stars invoice/pre-checkout/successful-payment and Adsgram/Monetag callbacks against provider-shaped signed requests, with duplicate delivery, retries and DB-failure recovery. Keep external calls outside DB transactions.
+5. **Concurrency and idempotency:** run multi-session races for final stock, seed/provenance, code redemption, cooperative two-player actions, market expiry/purchase, Stars and provider callbacks. Verify deterministic locks and durable request replay.
+6. **PostgreSQL backup and restore:** no PostgreSQL-native backup/restore drill or measured RPO/RTO is recorded. Design encrypted offsite backups, retention, restore verification and a rollback runbook before cutover.
+7. **Production environment migration:** export the 36 production variable values from an owner-authenticated Railway CLI session to a secure local file; map preserved provider secrets and replace only DB/pool/PG settings. Do not paste secrets into chat or commit them. Verify all required variables in the isolated service.
+8. **Capacity/operations:** measure pool saturation, latency, connection recovery, leases, job ownership, memory and restart recovery under expected concurrency.
+9. **Full migration rehearsal:** repeat the import from a fresh source snapshot into a fresh PostgreSQL target, compare table/row counts, constraints, sequences, indexes and canonical row hashes, then run gameplay regression against the imported data.
+10. **Cutover/rollback runbook:** document freeze window, final delta capture, backup point, DNS/service/env switch, health gates, smoke tests, monitoring, and a tested rollback path to the untouched SQLite production database.
+
+## Safety boundaries
+
+- Do not change `main` or production Railway.
+- Do not point the production bot at this PostgreSQL database.
+- Do not enable MGR/TON transactions or Stars provider routes until their feature-specific gates pass.
+- Do not remove the SQLite production source or its backups.
+- A successful CI workflow or importer rehearsal alone does not authorize cutover.
+
+## Next acceptance sequence
+
+1. Finish the remaining route ports and exact frontend contract tests.
+2. Complete 46-field golden comparisons and lifecycle/callback/concurrency tests.
+3. Implement and rehearse PostgreSQL backup/restore and operational monitoring.
+4. Run a fresh full-data import rehearsal and reconciliation.
+5. Export/map production variables securely and prepare the owner-reviewed cutover/rollback runbook.
+6. Present the evidence and request explicit cutover authorization only after all gates are green.
