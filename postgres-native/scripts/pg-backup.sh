@@ -14,10 +14,10 @@ Required:
   PG_RESTORE_TARGET_URL        Separate target URL for restore.
 
 Optional offsite upload (backup only):
-  R2_ENDPOINT                  Cloudflare R2 S3 endpoint.
-  R2_BUCKET                    Destination bucket.
-  AWS_ACCESS_KEY_ID            R2 access key (environment only).
-  AWS_SECRET_ACCESS_KEY        R2 secret key (environment only).
+  R2_ENDPOINT                  Cloudflare R2 S3 endpoint (or R2_ACCOUNT_ID).
+  R2_BUCKET                    Destination bucket (or R2_BUCKET_NAME).
+  AWS_ACCESS_KEY_ID            R2 access key (or R2_ACCESS_KEY_ID).
+  AWS_SECRET_ACCESS_KEY        R2 secret key (or R2_SECRET_ACCESS_KEY).
   R2_PREFIX                    Object prefix (default: postgresql).
 
 Restore is destructive to PG_RESTORE_TARGET_URL. It requires:
@@ -33,10 +33,14 @@ DATABASE_URL="$(printenv DATABASE_URL || true)"
 PG_RESTORE_TARGET_URL="$(printenv PG_RESTORE_TARGET_URL || true)"
 PG_BACKUP_DIR="$(printenv PG_BACKUP_DIR || true)"
 R2_ENDPOINT="$(printenv R2_ENDPOINT || true)"
-R2_BUCKET="$(printenv R2_BUCKET || true)"
+if [ -z "$R2_ENDPOINT" ]; then
+  r2_account_id="$(printenv R2_ACCOUNT_ID || true)"
+  if [ -n "$r2_account_id" ]; then R2_ENDPOINT="https://$r2_account_id.r2.cloudflarestorage.com"; fi
+fi
+R2_BUCKET="$(printenv R2_BUCKET || printenv R2_BUCKET_NAME || true)"
 R2_PREFIX="$(printenv R2_PREFIX || true)"
-AWS_ACCESS_KEY_ID="$(printenv AWS_ACCESS_KEY_ID || true)"
-AWS_SECRET_ACCESS_KEY="$(printenv AWS_SECRET_ACCESS_KEY || true)"
+AWS_ACCESS_KEY_ID="$(printenv AWS_ACCESS_KEY_ID || printenv R2_ACCESS_KEY_ID || true)"
+AWS_SECRET_ACCESS_KEY="$(printenv AWS_SECRET_ACCESS_KEY || printenv R2_SECRET_ACCESS_KEY || true)"
 CONFIRM_POSTGRES_RESTORE="$(printenv CONFIRM_POSTGRES_RESTORE || true)"
 mode="$1"
 case "$mode" in
