@@ -985,7 +985,7 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
 <main id="viewMgr" hidden inert aria-disabled="true">
   <div class="mgrbox" role="status" aria-live="polite" style="border-color:#d6a84b;background:linear-gradient(135deg,#55421c,#3a321f)">
     <strong>🔒 Modo preparación · Mainnet</strong>
-    <p class="note" style="margin-bottom:0">Modo preparación Mainnet. Ya podés conectar y verificar tu wallet TON. La conversión de semillas, los intercambios y los retiros siguen deshabilitados.</p>
+    <p class="note" style="margin-bottom:0">Modo preparación Mainnet. Ya podés conectar y verificar tu wallet TON. El Exchange y el cambio de semillas se habilitan juntos desde la consola administrativa tras superar las verificaciones. Los retiros permanecen deshabilitados.</p>
   </div>
   <div class="mgrhero">
     <small>MINI TOKEN · MGR · PANEL DE PREPARACIÓN</small>
@@ -1018,7 +1018,7 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
     <input id="mgrBuyQty" type="number" inputmode="numeric" min="1" step="1" placeholder="Cantidad de semillas a recibir">
     <div class="mgrprev" id="mgrBuyPrev">—</div>
     <button class="mgrbtn" id="mgrBuySeeds" disabled>Intercambiar MGR por semillas</button>
-    <p class="note">El canje inverso permanece bloqueado durante la preparación de Mainnet.</p>
+    <p class="note">El canje inverso se habilita junto con la conversión de semillas cuando el administrador activa el sistema.</p>
   </div>
 
   <div class="mgrbox">
@@ -1032,7 +1032,7 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
   <div class="list" id="mgrWithdrawals"><div class="li">Todavía no hay solicitudes.</div></div>
   <h2>Historial MGR</h2>
   <div class="list" id="mgrHistory"><div class="li">Todavía no hay movimientos.</div></div>
-  <p class="note">Suministro máximo del proyecto: 1.000.000.000 MGR. La conversión interna no crea ni transfiere tokens on-chain: para recibir MGR en una wallet, la tesorería debe tener el Jetton desplegado y enviarlo manualmente. La pantalla se habilitará por etapas. No se realizan operaciones reales mientras permanezca en modo preparación.</p>
+  <p class="note">Suministro máximo del proyecto: 1.000.000.000 MGR. La conversión interna no crea ni transfiere tokens on-chain: para recibir MGR en una wallet, la tesorería debe tener el Jetton desplegado y enviarlo manualmente. El Exchange y la conversión se activan conjuntamente desde la consola administrativa. Los retiros continúan bloqueados y se administrarán por separado.</p>
 <div class="brand-credit" aria-label="Desarrollado por Rikc &amp; Associates"><svg class="brand-inline-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Rikc &amp; Associates RA"><circle cx="80" cy="80" r="72" fill="#07172c" stroke="#164b83" stroke-width="3"/><path d="M22 95C42 18 124 17 144 68M12 104C55 145 124 125 148 57" fill="none" stroke="#087bff" stroke-width="6" stroke-linecap="round"/><path d="M35 48V112M35 49H78Q101 49 101 72Q101 94 78 94H35M77 94L108 119M88 119L116 42L145 119M98 91H134" fill="none" stroke="#AEBDCE" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="143" cy="57" r="6" fill="#69DCFF"/></svg><div><b>Desarrollado por Rikc &amp; Associates</b><small>DEVELOP • INNOVATE • PLAY</small></div></div>
 </main>
 
@@ -1498,23 +1498,31 @@ function mgrBuyPreview() {
 function renderMgr() {
   if (!M) return;
   $("viewMgr").classList.remove("mgrdis");
-  if (!$("mgrSoon")) $("viewMgr").insertAdjacentHTML("afterbegin", '<div class="soon" id="mgrSoon">🔒 Modo preparación: conexión de wallet disponible; conversiones, canjes y retiros deshabilitados.</div>');
-  $("mgrSoon").hidden = false;
+  if (!$("mgrSoon")) $("viewMgr").insertAdjacentHTML("afterbegin", '<div class="soon" id="mgrSoon"></div>');
   const cv = M.conversion;
-  $("mgrBalance").textContent = num(M.mgrBalance, 9);
   const w = M.wallet;
+  const walletApproved = w?.network === "mainnet" && w?.status === "approved";
+  const conversionEnabled = cv?.enabled === true;
+  const exchangeEnabled = cv?.seedExchangeEnabled === true;
+  $("mgrSoon").hidden = conversionEnabled && exchangeEnabled && walletApproved;
+  $("mgrSoon").textContent = !conversionEnabled || !exchangeEnabled
+    ? "🔒 Modo preparación: el Exchange y el cambio de semillas se habilitan juntos desde la consola administrativa cuando todas las verificaciones estén aprobadas."
+    : walletApproved ? "" : "🔐 Funciones habilitadas por el administrador. Para operar, conectá tu wallet TON Mainnet y esperá su aprobación.";
+  $("mgrBalance").textContent = num(M.mgrBalance, 9);
   $("mgrWallet").textContent = w ? `${w.address} · ${w.network} · Estado: ${w.status === "approved" ? "Aprobada" : w.status === "rejected" ? "Rechazada" : "Pendiente de revisión"}` : "Todavía no conectaste una wallet.";
   $("mgrWithdraw").disabled = true;
-  $("mgrConnect").disabled = M.conversion?.accountingAvailable !== true;
-  $("mgrConvert").disabled = $("mgrBuySeeds").disabled = true;
-  $("mgrCrop").disabled = $("mgrQty").disabled = $("mgrBuyCrop").disabled = $("mgrBuyQty").disabled = $("mgrWithdrawAmount").disabled = true;
+  $("mgrConnect").disabled = cv?.accountingAvailable !== true;
+  $("mgrConvert").disabled = !conversionEnabled || !walletApproved;
+  $("mgrBuySeeds").disabled = !exchangeEnabled || !walletApproved;
+  $("mgrCrop").disabled = $("mgrQty").disabled = !conversionEnabled || !walletApproved;
+  $("mgrBuyCrop").disabled = $("mgrBuyQty").disabled = !exchangeEnabled || !walletApproved;
+  $("mgrWithdrawAmount").disabled = true;
   const sel$ = $("mgrCrop"), keep = sel$.value;
   sel$.innerHTML = S.crops.map((c) => `<option value="${c.id}">${EMOJI[c.id]} ${c.name} · tenés ${num(M.seeds[c.id])} · 🌾${num(c.price)} c/u</option>`).join("");
   if (keep) sel$.value = keep;
   const buySel = $("mgrBuyCrop"), buyKeep = buySel.value;
   buySel.innerHTML = S.crops.map((c) => `<option value="${c.id}">${EMOJI[c.id]} ${c.name} · 🌾${num(c.price)} c/u</option>`).join("");
   if (buyKeep) buySel.value = buyKeep;
-  $("mgrBuySeeds").disabled = true;
   $("mgrRate").textContent = `Equivalencia: ${num(cv.valuePerToken)} 🌾 en semillas = 1 MGR (mínimo ${num(cv.minMgr)} MGR por conversión).`;
   mgrBuyPreview();
   mgrPreview();
@@ -1585,7 +1593,7 @@ $("mgrBuySeeds").onclick = async () => {
     await refrescar(); renderMgr();
     toast(`Intercambiaste MGR por ${num(qty)} semillas de ${item.name}. No serán convertibles a MGR.`);
   } catch (e) { toast(e.message, true); buzz("heavy"); }
-  finally { $("mgrBuySeeds").disabled = !M?.activo; }
+  finally { $("mgrBuySeeds").disabled = !(M?.conversion?.seedExchangeEnabled === true && M?.wallet?.network === "mainnet" && M?.wallet?.status === "approved"); }
 };
 $("mgrWithdraw").onclick = async () => {
   const amount = $("mgrWithdrawAmount").value.trim();
