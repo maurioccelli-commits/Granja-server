@@ -12,6 +12,11 @@ export R2_PREFIX="${R2_PREFIX:-postgresql-staging-drill}"
 work=/tmp/pg-r2-drill
 mkdir -p "$work"
 
+# Clean only databases left by previous isolated drills.
+while IFS= read -r stale_db; do
+  [ -n "$stale_db" ] && dropdb --if-exists --maintenance-db="$DATABASE_URL" "$stale_db"
+done < <(psql "$DATABASE_URL" -X -A -t -c "SELECT datname FROM pg_database WHERE datname LIKE 'mgr_r2_restore_%'")
+
 backup_output="$(bash /usr/local/bin/pg-backup.sh backup "$work")"
 printf '%s\n' "$backup_output"
 backup_path="$(printf '%s\n' "$backup_output" | sed -n 's/^BACKUP_OK=//p' | tail -n 1)"
@@ -48,6 +53,9 @@ row_counts "$DATABASE_URL" > "$work/source-counts.txt"
 row_counts "$PG_RESTORE_TARGET_URL" > "$work/restored-counts.txt"
 diff -u "$work/source-counts.txt" "$work/restored-counts.txt"
 echo "R2_RESTORE_EXACT_PUBLIC_ROW_COUNTS_OK"
+dropdb --if-exists --maintenance-db="$DATABASE_URL" "$drill_db"
+trap - EXIT
+echo "RESTORE_DRILL_DATABASE_CLEANED"
 echo "POSTGRES_R2_BACKUP_DOWNLOAD_RESTORE_DRILL_OK"
 touch /tmp/ready
-exec busybox httpd -f -p 8080 -h /tmp
+exec python3 -m http.server 8080 --directory /tmp
