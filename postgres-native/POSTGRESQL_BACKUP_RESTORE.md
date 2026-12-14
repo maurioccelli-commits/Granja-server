@@ -31,6 +31,13 @@ The script creates a custom-format .dump archive and a manifest containing UTC c
 
 This checks that the archive can be listed by pg_restore and prints its SHA-256. Keep the adjacent manifest and compare its checksum during independent storage verification.
 
+## Download and verify an offsite R2 backup
+
+Set the same scoped R2 endpoint, bucket and credentials used for upload. Supply the exact object filename (not a URL); the command rejects path traversal, downloads both the archive and manifest, checks the archive format and validates the SHA-256 before reporting success.
+
+    bash postgres-native/scripts/pg-backup.sh download mini-granja-postgres-TIMESTAMP.dump /secure/local/path
+    bash postgres-native/scripts/pg-backup.sh verify /secure/local/path/mini-granja-postgres-TIMESTAMP.dump
+
 ## Restore rehearsal
 
 Restore only into a separate, disposable PostgreSQL database. Create the target database first and ensure it is not the production database.
