@@ -127,11 +127,13 @@ export function createPostgresAdminHttpHandler({pool,service,secret,publicStateC
    }
    if(path==="/admin/mgr/dashboard"){
     json(res,200,{
-     schemaVersion:0,migration:{status:"postgresql_not_migrated",integrity:"No aplicable en PostgreSQL"},
-     totals:{withdrawalsPending:0,ledgerEntries:0,wallets:0},
-     distributions:[],ledger:[],dailyConversions:[],dailyMaximumConversion:500,
-     day:new Date(timestamp).toISOString().slice(0,10),
-     provenancePolicy:{eligible:"Semillas ganadas de forma elegible; contabilidad MGR aún no migrada.",excluded:"Regalos y semillas otorgadas por administración."},
+     accountingAvailable:false,
+     schemaVersion:null,
+     migration:{status:"not_migrated",integrity:"No disponible: esquema contable MGR no migrado a PostgreSQL"},
+     totals:{withdrawalsPending:null,ledgerEntries:null,wallets:null},
+     distributions:[],ledger:[],dailyConversions:[],dailyMaximumConversion:null,day:null,
+     provenancePolicy:{eligible:"Pendiente de conectar la contabilidad PostgreSQL.",excluded:"Semillas regaladas o entregadas por administración: no convertibles."},
+     source:"postgresql_accounting_not_migrated",
      readOnly:true,transactionsEnabled:false,
     });return true;
    }
@@ -145,11 +147,11 @@ export function createPostgresAdminHttpHandler({pool,service,secret,publicStateC
     json(res,200,{
      network:"mainnet",tokenEnabled:false,transactionsEnabled:false,
      maxSupply:1_000_000_000,decimals:9,
-     minimumConversion:Number.isFinite(Number(process.env.MGR_MIN_CONVERT))?Number(process.env.MGR_MIN_CONVERT):0.001,
-     dailyMaximumConversion:Number.isFinite(Number(process.env.MGR_DAILY_MAX_CONVERT))?Number(process.env.MGR_DAILY_MAX_CONVERT):500,
-     allocated:"0",masterAddress:null,treasuryOwnerAddress:null,treasuryJettonWalletAddress:null,
-     playersWithBalance:0,ledgerEntries:0,pendingWithdrawals:0,accountingSchema:0,
-     source:"postgresql_migration_not_enabled",readOnly:true,
+     minimumConversion:null,dailyMaximumConversion:null,
+     allocated:null,masterAddress:null,treasuryOwnerAddress:null,treasuryJettonWalletAddress:null,
+     playersWithBalance:null,ledgerEntries:null,pendingWithdrawals:null,accountingSchema:null,
+     accountingAvailable:false,accountingStatus:"not_migrated",
+     source:"postgresql_accounting_not_migrated",readOnly:true,
     });return true;
    }
    if(path==="/admin/mgr/test-wallet-status"){
