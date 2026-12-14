@@ -54,7 +54,7 @@ export const LEGACY_DECOR=Object.freeze([
  {id:"bambu",name:"Bambú",icon:"🎋",stars:25},
  {id:"boj",name:"Boj",icon:"🌳",stars:25},
 ]);
-export const LEGACY_WELCOME=Object.freeze({stars:50,harv:3000,aguas:10,remedios:3,parcelas:1,crop:1,qty:5});
+export const LEGACY_WELCOME=Object.freeze({stars:50,harv:3000,aguas:10,remedios:3,parcelas:1,crop:1,qty:5,r:Object.freeze({harv:3000,aguas:10,remedios:3,parcelas:1,crop:1,qty:5})});
 export const LEGACY_NIVELES=Object.freeze(["Común","Poco común","Raro","Épico","Legendario"]);
 export const LEGACY_LV_PCT=0.1;
 
