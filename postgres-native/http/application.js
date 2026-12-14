@@ -21,7 +21,7 @@ export function createPostgresHttpApplication({
     handlers.push(createTelegramStarsInvoiceHttpHandler({pool,service:service.telegramStars,botToken,fetchImpl,now}));
   }
   handlers.push(
-    createPostgresAdminHttpHandler({pool,secret:adminSecret,publicStateConfig,adsConfig:publicStateConfig?.adsConfig,now}),
+    createPostgresAdminHttpHandler({pool,service,secret:adminSecret,publicStateConfig,adsConfig:publicStateConfig?.adsConfig,now}),
     createMgrReadOnlyHttpHandler({pool,service,botToken,env,fetchImpl,now}),
     createLegacyReadHttpHandler({pool,service,botToken,fetchImpl,now}),
     createAdsCallbackHttpHandler({service,now}),
