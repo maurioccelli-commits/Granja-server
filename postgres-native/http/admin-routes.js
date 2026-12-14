@@ -32,8 +32,8 @@ function validTelegramUrl(value){
   return url.protocol==="https:"&&["t.me","telegram.me"].includes(url.hostname)&&!url.username&&!url.password&&url.pathname.startsWith("/")&&!url.pathname.includes("..")&&((url.searchParams.has("start")&&url.searchParams.get("start"))||(url.searchParams.has("startapp")&&url.searchParams.get("startapp"))||url.pathname.split("/").filter(Boolean).length>=2);
  }catch{return false;}
 }
-async function audit(client,action,detail,now){
- await client.query("INSERT INTO admin_audit(occurred_at,actor,action,detail) VALUES($1,'admin',$2,$3::jsonb)",[now,action,JSON.stringify(detail)]);
+async function audit(client,action,detail,now,playerId=null){
+ await client.query("INSERT INTO admin_audit(occurred_at,actor,action,player_id,detail) VALUES($1,'admin',$2,$3,$4::jsonb)",[now,action,playerId,JSON.stringify(detail)]);
 }
 export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={},adsConfig=publicStateConfig.adsConfig||{},now=()=>Date.now()}={}){
  if(!pool||typeof pool.query!=="function")throw new TypeError("Se requiere pool PostgreSQL");
@@ -180,6 +180,7 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
        if((Number(group.n)||0)+aqty>Number(definition.max||0))fail("Se supera el máximo de animales de esta especie");
        for(let n=0;n<aqty;n++)addAnimal(group,timestamp);
       }else{
+       normalizeAnimal(group,timestamp);
        if((Number(group.n)||0)<-aqty)fail("El jugador no tiene tantos animales");
        for(let n=0;n< -aqty;n++){group.an.pop();group.n--;}
        normalizeAnimal(group,timestamp);
@@ -188,7 +189,7 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
      }
      await client.query("UPDATE players SET state=$2::jsonb,updated_at=$3 WHERE id=$1",[id,JSON.stringify(state),timestamp]);
      for(const [resource,delta,metadata] of ledger)await client.query("INSERT INTO game_ledger(player_id,kind,resource,delta,reference,metadata,created_at) VALUES($1,'admin_grant',$2,$3,$4,$5::jsonb,$6)",[id,resource,delta,randomUUID(),JSON.stringify({...metadata,note:nota}),timestamp]);
-     await audit(client,"player_grant",{harv,qty,crop:qty?crop:null,aguas,remedios,animal:aqty?animal:null,aqty,nota,seedEligibility:qty>0?"excluded":null},timestamp);
+     await audit(client,"player_grant",{harv,qty,crop:qty?crop:null,aguas,remedios,animal:aqty?animal:null,aqty,nota,seedEligibility:qty>0?"excluded":null},timestamp,id);
     });
     json(res,200,{ok:true});return true;
    }
@@ -198,7 +199,7 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
     await withTransaction(pool,async client=>{
      const changed=await client.query("UPDATE players SET banned=$2,updated_at=$3 WHERE id=$1 RETURNING id",[id,suspender,timestamp]);
      if(!changed.rowCount)fail("Jugador no encontrado");
-     await audit(client,suspender?"player_suspend":"player_reactivate",{suspender},timestamp);
+     await audit(client,suspender?"player_suspend":"player_reactivate",{suspender},timestamp,id);
     });
     json(res,200,{ok:true,suspendido:suspender});return true;
    }
@@ -213,7 +214,7 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
      if(action==="dar"){if(!owned.includes(item))owned.push(item);}
      else{extra[key]=owned.filter(value=>value!==item);if(type==="tema"&&extra.ta===item)extra.ta="pradera";if(type==="adorno"&&Array.isArray(extra.dp))extra.dp=extra.dp.filter(value=>value.id!==item);}
      await client.query("UPDATE players SET state=$2::jsonb,updated_at=$3 WHERE id=$1",[id,JSON.stringify(state),timestamp]);
-     await audit(client,"player_cosmetic",{type,item,action,note},timestamp);
+     await audit(client,"player_cosmetic",{type,item,action,note},timestamp,id);
     });
     json(res,200,{ok:true});return true;
    }
@@ -227,7 +228,7 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
      else fm.until=Math.max(timestamp,Number(fm.until)||timestamp)+days*24*HOUR;
      fm.lt=timestamp;
      await client.query("UPDATE players SET state=$2::jsonb,updated_at=$3 WHERE id=$1",[id,JSON.stringify(state),timestamp]);
-     await audit(client,"player_farmer_days",{days,remove,until:fm.until},timestamp);
+     await audit(client,"player_farmer_days",{days,remove,until:fm.until},timestamp,id);
     });
     json(res,200,{ok:true});return true;
    }
