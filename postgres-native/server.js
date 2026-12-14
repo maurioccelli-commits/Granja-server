@@ -1,10 +1,16 @@
 import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
 import {createPool} from "./db.js";
 import {migrate} from "./migrate.js";
 import {createFarmApplicationService} from "./application/farm-service.js";
 import {createLegacyPublicStateConfig} from "./application/legacy-public-state-config.js";
 import {createPostgresHttpApplication} from "./http/application.js";
 
+const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
+const PUBLIC_DIR=path.join(ROOT,"public");
+const MIME_TYPES={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".json":"application/json; charset=utf-8",".webmanifest":"application/manifest+json",".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",".webp":"image/webp",".svg":"image/svg+xml",".ico":"image/x-icon",".woff2":"font/woff2"};
 const pool=createPool();
 const port=Number(process.env.PORT||3000);
 const publicStateConfig=createLegacyPublicStateConfig(process.env);
@@ -62,6 +68,21 @@ const server=http.createServer(async(req,res)=>{
   }
   try{
     if(await handleApplication(req,res))return;
+    if(url.pathname.startsWith("/api/")){json(res,404,{error:"Ruta no implementada"});return;}
+    if(req.method==="GET"||req.method==="HEAD"){
+      let decoded;
+      try{decoded=decodeURIComponent(url.pathname);}catch{json(res,400,{error:"Ruta inválida"});return;}
+      const relative=decoded==="/"?"index.html":decoded==="/admin"?"admin.html":decoded.replace(/^\\/+/, "");
+      const file=path.resolve(PUBLIC_DIR,relative);
+      if(file!==PUBLIC_DIR&&!file.startsWith(PUBLIC_DIR+path.sep)){json(res,404,{error:"No encontrado"});return;}
+      let stat;
+      try{stat=await fs.promises.stat(file);}catch{stat=null;}
+      if(!stat?.isFile()){json(res,404,{error:"No encontrado"});return;}
+      res.writeHead(200,{"content-type":MIME_TYPES[path.extname(file).toLowerCase()]||"application/octet-stream","x-content-type-options":"nosniff"});
+      if(req.method==="HEAD"){res.end();return;}
+      fs.createReadStream(file).pipe(res);
+      return;
+    }
     json(res,404,{error:"Ruta no implementada"});
   }catch(error){
     console.error("Error no controlado en HTTP PostgreSQL:",error);
