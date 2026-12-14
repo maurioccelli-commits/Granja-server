@@ -3134,7 +3134,7 @@ $("stClaim").onclick = async () => {
 
 async function refrescar() { // actualización silenciosa (sin vibración ni avisos)
   if (busy) return;
-  try { setState(await api("estado", {})); } catch (e) {}
+  try { setState(await api("estado")); } catch (e) {}
 }
 // Los canales oficiales se gestionan desde la pestaña Comunidad.
 // Enlace del canal de códigos (?startapp=c_CODIGO): abre directamente Sociales, en la caja de canje, con el código ya escrito
