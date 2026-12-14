@@ -63,7 +63,7 @@ async function main(){
     }
     if(!comparable(legacyView[key],postgresView[key]))differences.push(key);
    }
-   if(skippedForIndividualCare.length)intentionalChanges.push({playerId:id,feature:"individual animal care in farmer replay; semantic parity review required",fields:skippedForIndividualCare});
+   if(skippedForIndividualCare.length)documentedDifferences.push({playerId:id,feature:"individual animal care in farmer replay; semantic parity review required",fields:skippedForIndividualCare});
    if(differences.length){
     mismatches.push({playerId:id,fields:differences});
     if(diagnostics.length===0)for(const key of differences)diagnostics.push({playerId:id,field:key,legacy:normalize(legacyView[key]),postgres:normalize(postgresView[key])});
@@ -72,7 +72,7 @@ async function main(){
    else passed.push(id);
   }
   if(mismatches.length)throw new Error("Public-state golden mismatches: "+JSON.stringify({mismatches,sample:diagnostics}));
-  process.stdout.write(JSON.stringify({result:"PUBLIC_STATE_GOLDEN_WITH_DOCUMENTED_DELTAS",fixedNow:FIXED_NOW,players:players.length,passed,banned,comparedFields:46,excludedField:"coop (one test coop, two players; user-approved clean rebuild)",intentionalChanges},null,2)+"\n");
+  process.stdout.write(JSON.stringify({result:"PUBLIC_STATE_GOLDEN_WITH_DOCUMENTED_DELTAS",fixedNow:FIXED_NOW,players:players.length,passed,banned,comparedFields:46,excludedField:"coop (one test coop, two players; user-approved clean rebuild)",documentedDifferences},null,2)+"\n");
  }finally{await pool.end();db.close();}
 }
 main().catch(error=>{process.stderr.write((error?.stack||String(error))+"\n");process.exitCode=1;});
