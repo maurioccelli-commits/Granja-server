@@ -64,7 +64,7 @@ export function buildServiceReport(svc, metrics, volume) {
     key: svc.key, label: svc.label, name: svc.name,
     cpu: { unit: "vCPU", current: cpu.current, avg: cpu.avg, max: cpu.max, limit: cpuLimit },
     memory: { unit: "GB", current: mem.current, avg: mem.avg, max: mem.max, limit: memLimit },
-    volume: { unit: "GB", persistent: true, id: volumeId, name: RAILWAY_STORAGE_TARGET.volumeName, mountPath: RAILWAY_STORAGE_TARGET.mountPath, capacity: null, used: diskReliable ? databaseDisk.current : null, usedReliable: diskReliable,
+    volume: { unit: "GB", persistent: true, id: volumeId, name: RAILWAY_STORAGE_TARGET.volumeName, mountPath: RAILWAY_STORAGE_TARGET.mountPath, capacity: 0.5, capacityMB: 500, used: diskReliable ? databaseDisk.current : null, usedReliable: diskReliable,
       note: diskReliable ? "Uso del volumen del servicio Postgres; capacidad provisionada no expuesta por esta consulta" : "Railway no devolvió una medición de disco para el servicio Postgres" },
     network: { unit: "GB", rx: { current: rx.current, max: rx.max }, tx: { current: tx.current, max: tx.max } },
     lastSampleAt: [cpu, mem, rx, tx, disk, databaseDisk].map((s) => s.lastTs).filter((t) => t != null).sort().pop() ?? null,
