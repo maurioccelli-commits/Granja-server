@@ -66,8 +66,13 @@ export function buildServiceReport(svc, metrics, volume) {
 
 async function gql(fetchImpl, auth, query, variables) {
   const res = await fetchImpl(ENDPOINT, { method: "POST", headers: { "content-type": "application/json", ...auth }, body: JSON.stringify({ query, variables }), signal: AbortSignal.timeout(15000) });
-  if (!res.ok) throw new Error(`Railway API respondió ${res.status}`);
-  const body = await res.json();
+  const raw = await res.text();
+  let body = {};
+  try { body = raw ? JSON.parse(raw) : {}; } catch { body = {}; }
+  if (!res.ok) {
+    const detail = (body.errors || []).map((e) => String(e?.message || "GraphQL error").slice(0, 240)).join("; ");
+    throw new Error(`Railway API respondió ${res.status}${detail ? `: ${detail}` : ""}`);
+  }
   if (body.errors?.length) {
     const details = body.errors.map((e) => {
       const code = e?.extensions?.code || "GRAPHQL_ERROR";
