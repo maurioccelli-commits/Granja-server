@@ -91,8 +91,21 @@ jobs:
           test "$SOURCE_TABLES" = "$RESTORED_TABLES"
           test "$SOURCE_PLAYERS" = "$RESTORED_PLAYERS"
           echo "POSTGRES_BACKUP_RESTORE_OK tables=$RESTORED_TABLES players=$RESTORED_PLAYERS"
+          NATIVE_BACKUP_DIR="/tmp/granja-pg-backups/full-native"
+          mkdir -p "$NATIVE_BACKUP_DIR"
+          bash postgres-native/scripts/pg-backup.sh backup "$NATIVE_BACKUP_DIR"
+          NATIVE_BACKUP_FILE="$(find "$NATIVE_BACKUP_DIR" -name '*.dump' -print -quit)"
+          test -n "$NATIVE_BACKUP_FILE"
+          bash postgres-native/scripts/pg-backup.sh verify "$NATIVE_BACKUP_FILE"
+          NATIVE_RESTORE_URL="postgres://granja_test:granja_test@localhost:5432/granja_native_restore_test"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "CREATE DATABASE granja_native_restore_test"
+          PG_RESTORE_TARGET_URL="$NATIVE_RESTORE_URL" CONFIRM_POSTGRES_RESTORE=YES bash postgres-native/scripts/pg-backup.sh restore "$NATIVE_BACKUP_FILE"
+          PG_URL="$NATIVE_RESTORE_URL" node postgres-native/scripts/native-import-audit.js postgres-native/test-fixtures/mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite
+          PG_URL="$NATIVE_RESTORE_URL" node postgres-native/scripts/native-import-golden.js postgres-native/test-fixtures/mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite
+          echo "POSTGRES_FULL_NATIVE_BACKUP_RESTORE_OK"
         env:
           DATABASE_URL: postgres://granja_test:granja_test@localhost:5432/granja_test
+          PG_URL: postgres://granja_test:granja_test@localhost:5432/granja_native_import
       - name: PostgreSQL R2 environment compatibility test
         run: |
           bash -n postgres-native/scripts/pg-backup.sh
