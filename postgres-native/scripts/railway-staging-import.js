@@ -50,6 +50,7 @@ try {
   const result=await importLegacySqlite({file,pool,apply:true,allowIsolated:true});
   process.stdout.write(JSON.stringify({result:"RAILWAY_STAGING_IMPORT_OK",database:targetDatabase,sourceSha256,...result})+"\n");
  }
+ await import("./railway-staging-verify.js");
 } catch(error) {
  process.stderr.write((error?.stack||String(error))+"\n");
  process.exitCode=2;
