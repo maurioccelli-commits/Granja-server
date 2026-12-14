@@ -6,8 +6,38 @@ import {addAnimal,normalizeAnimal} from "../domains/animals.js";
 import {createFarmerState} from "../domains/farmer.js";
 import {REFERRAL_RULES} from "../domains/referrals.js";
 import {createCodeAdminHandlers} from "../application/code-admin.js";
+import {spawnSync} from "node:child_process";
 
 const HOUR=3_600_000;
+function postgresR2Config(env=process.env){
+ const account=String(env.R2_ACCOUNT_ID||"").trim();
+ const endpoint=String(env.R2_ENDPOINT||(account?"https://"+account+".r2.cloudflarestorage.com":"")).trim();
+ const bucket=String(env.R2_BUCKET||env.R2_BUCKET_NAME||"").trim();
+ const access=String(env.AWS_ACCESS_KEY_ID||env.R2_ACCESS_KEY_ID||"").trim();
+ const secret=String(env.AWS_SECRET_ACCESS_KEY||env.R2_SECRET_ACCESS_KEY||"").trim();
+ return {endpoint,bucket,access,secret,configured:Boolean(endpoint&&bucket&&access&&secret)};
+}
+function listPostgresR2Backups(env=process.env){
+ const cfg=postgresR2Config(env);
+ if(!cfg.configured)return {configured:false,bucket:null,backups:[],error:"Configuración R2 incompleta"};
+ const prefixes=[env.R2_PREFIX||"postgresql-production","postgresql/","postgresql-migration-20261214/"];
+ const unique=[...new Set(prefixes.map(x=>String(x).replace(/^\/+|\/+$/g,"")+"/"))];
+ const backups=[];
+ const childEnv={...env,AWS_ACCESS_KEY_ID:cfg.access,AWS_SECRET_ACCESS_KEY:cfg.secret};
+ for(const prefix of unique){
+  const result=spawnSync("aws",["--endpoint-url",cfg.endpoint,"--region","auto","s3api","list-objects-v2","--bucket",cfg.bucket,"--prefix",prefix,"--max-items","500","--output","json"],{env:childEnv,encoding:"utf8",timeout:20000,maxBuffer:2*1024*1024});
+  if(result.error||result.status!==0)throw new Error(String(result.stderr||result.error?.message||"No se pudo consultar el catálogo R2").slice(0,500));
+  const parsed=JSON.parse(result.stdout||"{}");
+  for(const item of parsed.Contents||[]){
+   const key=String(item.Key||"");
+   if(!key.endsWith(".dump")||key.endsWith(".dump.manifest"))continue;
+   backups.push({id:key,name:key.split("/").pop(),prefix,createdAt:Date.parse(item.LastModified||"")||null,size:Number(item.Size)||0,kind:prefix.includes("migration")?"ensayo de migración":"respaldo PostgreSQL"});
+  }
+ }
+ backups.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+ return {configured:true,bucket:cfg.bucket,backups:backups.slice(0,200),catalog:{available:true,discovered:backups.length},source:"cloudflare_r2_postgresql"};
+}
+
 const CODE_ADMIN=createCodeAdminHandlers();
 const EVENT_TYPES={
  anuncio:{name:"Anuncio",desc:"Solo muestra un cartel (sin efecto en el juego)",fields:[]},
@@ -68,13 +98,21 @@ export function createPostgresAdminHttpHandler({pool,service,secret,publicStateC
  if(!pool||typeof pool.query!=="function")throw new TypeError("Se requiere pool PostgreSQL");
  return async function handleAdmin(req,res,url=new URL(req.url||"/","http://localhost")){
   const path=url.pathname;
-  const known=new Set(["/admin/stats","/admin/monetizacion","/admin/community","/admin/community/channel","/admin/community/sponsor","/admin/community/channel/delete","/admin/community/toggle","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos","/admin/mgr/readonly-status","/admin/mgr/test-wallet-status","/admin/mgr/dashboard","/admin/mgr/players","/admin/mgr/withdrawals","/admin/mgr/wallets","/admin/mgr/ledger","/admin/dar","/admin/suspender","/admin/cosmeticos","/admin/granjero","/admin/eventos","/admin/evento","/admin/evento/accion","/admin/codigos","/admin/codigo","/admin/codigo/auto","/admin/codigo/accion","/admin/mercado","/admin/mercado/abuso","/admin/mercado/decisiones","/admin/mercado/jugador","/admin/mercado/riesgo","/admin/mercado/restricciones","/admin/mercado/jugador/decision","/admin/mercado/jugador/nota","/admin/mercado/riesgo/revisar","/admin/mercado/restringir","/admin/mercado/restriccion/levantar"]);
+  const known=new Set(["/admin/db/backups","/admin/db/backups/r2-health","/admin/stats","/admin/monetizacion","/admin/community","/admin/community/channel","/admin/community/sponsor","/admin/community/channel/delete","/admin/community/toggle","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos","/admin/mgr/readonly-status","/admin/mgr/test-wallet-status","/admin/mgr/dashboard","/admin/mgr/players","/admin/mgr/withdrawals","/admin/mgr/wallets","/admin/mgr/ledger","/admin/dar","/admin/suspender","/admin/cosmeticos","/admin/granjero","/admin/eventos","/admin/evento","/admin/evento/accion","/admin/codigos","/admin/codigo","/admin/codigo/auto","/admin/codigo/accion","/admin/db/backups","/admin/db/backups/r2-health","/admin/mercado","/admin/mercado/abuso","/admin/mercado/decisiones","/admin/mercado/jugador","/admin/mercado/riesgo","/admin/mercado/restricciones","/admin/mercado/jugador/decision","/admin/mercado/jugador/nota","/admin/mercado/riesgo/revisar","/admin/mercado/restringir","/admin/mercado/restriccion/levantar"]);
   if(!known.has(path))return false;
   if(!authorized(req,secret)){json(res,401,{error:"No autorizado"});return true;}
   const readOnly=["/admin/mercado","/admin/mercado/abuso","/admin/mercado/decisiones","/admin/mercado/jugador","/admin/mercado/riesgo","/admin/mercado/restricciones","/admin/eventos","/admin/codigos","/admin/stats","/admin/monetizacion","/admin/community","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos","/admin/mgr/readonly-status","/admin/mgr/test-wallet-status","/admin/mgr/dashboard","/admin/mgr/players","/admin/mgr/withdrawals","/admin/mgr/wallets","/admin/mgr/ledger"].includes(path);
   if((readOnly&&req.method!=="GET")||(!readOnly&&req.method!=="POST")){json(res,405,{error:"Método no permitido"});return true;}
   try{
    const timestamp=now();
+   if(path==="/admin/db/backups"||path==="/admin/db/backups/r2-health"){
+    const catalog=listPostgresR2Backups(process.env);
+    if(path==="/admin/db/backups"){
+     json(res,200,{backups:catalog.backups,external:{configured:catalog.configured,bucket:catalog.bucket,catalog:catalog.catalog||{available:false,discovered:0,error:catalog.error}},source:catalog.source||"cloudflare_r2_postgresql"});return true;
+    }
+    json(res,200,{configured:catalog.configured,bucket:catalog.bucket,catalog:catalog.catalog||{available:false,discovered:0,error:catalog.error},scheduler:{enabled:process.env.PG_R2_BACKUP_SCHEDULER!=="false"&&catalog.configured,intervalHours:Number(process.env.PG_BACKUP_INTERVAL_HOURS||6)}});return true;
+   }
+
    const marketAdminPaths=["/admin/mercado","/admin/mercado/abuso","/admin/mercado/decisiones","/admin/mercado/jugador","/admin/mercado/riesgo","/admin/mercado/restricciones","/admin/mercado/jugador/decision","/admin/mercado/jugador/nota","/admin/mercado/riesgo/revisar","/admin/mercado/restringir","/admin/mercado/restriccion/levantar"];
    if(marketAdminPaths.includes(path)){
     if(!service){json(res,503,{error:"Administración del mercado no configurada"});return true;}
