@@ -147,7 +147,7 @@ test("concurrent buyers cannot oversell the final marketplace unit",{skip:!proce
   assert.equal(results.filter(result=>result.status==="rejected").length,1);
   const listing=(await pool.query("SELECT status,qty_left FROM market_listings WHERE id=$1",[listingId])).rows[0];
   assert.equal(Number(listing.qty_left),0);
-  assert.equal(listing.status,"sold");
+  assert.equal(listing.status,"filled");
   const ledger=await pool.query("SELECT kind,item_qty FROM market_ledger WHERE listing_id=$1 ORDER BY id",[listingId]);
   assert.deepEqual(ledger.rows.map(row=>row.kind),["published","purchase"]);
   assert.equal(Number(ledger.rows[1].item_qty),1);
