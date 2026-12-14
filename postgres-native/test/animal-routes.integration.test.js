@@ -15,7 +15,7 @@ import {HOUR} from "../domains/crops.js";
 const token="postgres-animal-route-test";
 function publicView(state){
  return {
-  harv:state.harv,now:Date.now(),rules:{},crops:[],level:{},plots:state.plots,water:[],
+  harv:state.harv,now:Date.now(),community:{active:0,total:0,updatedAt:Date.now()},rules:{},crops:[],level:{},plots:state.plots,water:[],
   seeds:state.seeds,seedsF:[],stakes:state.stakes,earned:state.earned,stakeT:state.stake_t||0,
   collects:state.collects||[],stakeCd:0,animals:(state.animals||[]).map(group=>({count:group.n})),stock:[],
   remedios:state.extra?.rm||0,referidos:{},animalDefs:[],niveles:[],lvPct:0,maxFeedH:24,lastAd:null,
