@@ -117,7 +117,7 @@ export function createLegacyPublicStateRenderer(config={}){
   const extra=object(state.extra);
   const playerRow={...player,...state,id:String(playerId),extra};
   const [
-   referral,coop,prizes,adsgram,monetag,codeCount,eventsResult,
+   referral,coop,prizes,adsgram,monetag,codeCount,eventsResult,communityResult,
   ]=await Promise.all([
    buildReferralSummary(client,playerRow,state,now,{enabled:referralsEnabled,config:referralConfig,appLink}),
    buildCoopView(client,playerRow,state,now,{rules:coopRules}),
@@ -126,6 +126,7 @@ export function createLegacyPublicStateRenderer(config={}){
    readAdState(client,playerId,"monetag",now,adsConfig),
    client.query("SELECT COUNT(*)::int AS n FROM code_redemptions WHERE player_id=$1",[String(playerId)]),
    client.query("SELECT id,type,title,description,params,status,duration_ms,ends_at,remaining_ms,starts_at,created_at,updated_at FROM game_events ORDER BY id ASC"),
+   client.query("SELECT COUNT(*)::int AS total,COUNT(*) FILTER (WHERE last_seen>$1)::int AS active FROM players",[now-5*60*1000]),
   ]);
   const codeCountValue=number(codeCount.rows[0]?.n);
   const hasCoop=!!coop;
@@ -150,6 +151,7 @@ export function createLegacyPublicStateRenderer(config={}){
   const weather={k:weatherRaw.k,icon:weatherRaw.icon,name:weatherRaw.name,desc:weatherRaw.desc,until:weatherRaw.until,next:weatherRaw.next,forecast:weatherRaw.forecast};
   return {
    harv:floor(state.harv),now,weekEnds:(weekOf(now)*7-3+7)*24*HOUR+TZ_OFFSET,
+   community:{active:number(communityResult.rows[0]?.active),total:number(communityResult.rows[0]?.total),updatedAt:now},
    rules,crops,
    plots:legacyPlots(state,now,rules),water:array(state.plots).map((_,index)=>number(array(extra.wa)[index])),
    seeds:array(state.seeds).map(floor),seedsF:array(state.seeds).map(r4),
