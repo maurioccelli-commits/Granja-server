@@ -30,7 +30,7 @@ Production Railway project `triumphant-wholeness` and its SQLite database remain
 7. **Production environment migration:** export the 36 production variable values from an owner-authenticated Railway CLI session to a secure local file; map preserved provider secrets and replace only DB/pool/PG settings. Do not paste secrets into chat or commit them. Verify all required variables in the isolated service.
 8. **Capacity/operations:** measure pool saturation, latency, connection recovery, leases, job ownership, memory and restart recovery under expected concurrency.
 9. **Full migration rehearsal:** repeat the import from a fresh source snapshot into a fresh PostgreSQL target, compare table/row counts, constraints, sequences, indexes and canonical row hashes, then run gameplay regression against the imported data.
-10. **Cutover/rollback runbook:** document freeze window, final delta capture, backup point, DNS/service/env switch, health gates, smoke tests, monitoring, and a tested rollback path to the untouched SQLite production database.
+10. **Cutover/rollback runbook:** a detailed draft now exists in POSTGRESQL_CUTOVER_RUNBOOK.md. The freeze/final-delta sequence, environment switch, health gates, monitoring and rollback procedure still need an owner-reviewed dry run and a tested rollback rehearsal.
 
 ## Safety boundaries
 
