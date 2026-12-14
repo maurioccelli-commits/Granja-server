@@ -33,7 +33,7 @@ async function main(){
    starsEnabled:false,marketActive:true,
   });
   assert.equal(service.legacyLifecycleReady,true);
-  const passed=[],banned=[],mismatches=[];
+  const passed=[],banned=[],mismatches=[],diagnostics=[];
   for(const player of players){
    const id=String(player.id),name=String(player.name||"");
    if(player.banned){
@@ -56,11 +56,14 @@ async function main(){
     if(key==="coop"&&legacyView.coop)continue; // User confirmed the one test coop and its two memberships are intentionally rebuilt clean.
     if(!comparable(legacyView[key],postgresView[key]))differences.push(key);
    }
-   if(differences.length)mismatches.push({playerId:id,fields:differences});
+   if(differences.length){
+    mismatches.push({playerId:id,fields:differences});
+    if(diagnostics.length===0)for(const key of differences)diagnostics.push({playerId:id,field:key,legacy:normalize(legacyView[key]),postgres:normalize(postgresView[key])});
+   }
    else if(legacyView.coop)passed.push({id,excluded:"test-only coop membership"});
    else passed.push(id);
   }
-  if(mismatches.length)throw new Error("Public-state golden mismatches: "+JSON.stringify(mismatches));
+  if(mismatches.length)throw new Error("Public-state golden mismatches: "+JSON.stringify({mismatches,sample:diagnostics}));
   process.stdout.write(JSON.stringify({result:"PUBLIC_STATE_GOLDEN_OK",fixedNow:FIXED_NOW,players:players.length,passed,banned,comparedFields:46,excludedField:"coop (one test coop, two players; user-approved clean rebuild)"},null,2)+"\n");
  }finally{await pool.end();db.close();}
 }
