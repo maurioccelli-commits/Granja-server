@@ -62,7 +62,7 @@ The PostgreSQL listener now serves `/`, `/index.html`, `/admin`, `/admin.html` a
 
 The following legacy administrative route families are still not mounted in the PostgreSQL server:
 
-- Admin overview and operations: `/admin/stats` and `/admin/monetizacion` are mounted; `/admin/jugadores`, `/admin/jugador`, `/admin/referidos`, `/admin/registro`, `/admin/alertas` remain pending.
+- Admin overview and operations: `/admin/stats`, `/admin/monetizacion`, `/admin/jugadores` (search/pagination), `/admin/registro` (audit + Stars history) and `/admin/alertas` (search/pagination) are mounted; `/admin/jugador` detail, `/admin/referidos` and player mutations remain pending.
 - Codes, events and player management: `/admin/eventos`, `/admin/evento`, `/admin/evento/accion`, `/admin/codigos`, `/admin/codigo`, `/admin/codigo/auto`, `/admin/codigo/accion`, `/admin/dar`, `/admin/cosmeticos`, `/admin/granjero`, `/admin/suspender`.
 - Community configuration: `/admin/community`, `/admin/community/channel`, `/admin/community/sponsor`, `/admin/community/channel/delete`, `/admin/community/toggle` are mounted; create/update/toggle/delete mutations are audited in `admin_audit`.
 - Market moderation: `/admin/mercado`, `/admin/mercado/abuso`, `/admin/mercado/decisiones`, `/admin/mercado/jugador`, `/admin/mercado/jugador/decision`, `/admin/mercado/jugador/nota`, `/admin/mercado/riesgo/*`, `/admin/mercado/restricciones`, `/admin/mercado/restringir`, `/admin/mercado/restriccion/levantar`.
