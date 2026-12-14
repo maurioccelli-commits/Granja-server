@@ -9,7 +9,8 @@ function setup(){
  const calls=[],pool={
   async query(sql,args=[]){
    calls.push({scope:"pool",sql,args});
-   if(sql.includes("FROM alerts")&&sql.includes("COUNT(*)"))return {rows:[{total:1}]};
+   if(sql.includes("FROM referrals")&&sql.includes("COUNT(*)"))return {rows:[{total:1,qualified:1}]};
+   if(sql.includes("FROM referrals r JOIN players"))return {rows:[{invitee_id:"77",inviter_id:"88",referred_at:now,qualified:true,invitee_name:"Invitee",invitee_extra:{lc:{h:12}},inviter_name:"Inviter"}]};   if(sql.includes("FROM alerts")&&sql.includes("COUNT(*)"))return {rows:[{total:1}]};
    if(sql.includes("FROM alerts")&&sql.includes("ORDER BY"))return {rows:[{id:"4",kind:"market",name:"Tester",player_id:"77",detail:"Risk review",ts:now}]};
    if(sql.includes("FROM admin_audit")&&sql.includes("COUNT(*)"))return {rows:[{total:2}]};
    if(sql.includes("FROM admin_audit")&&sql.includes("ORDER BY"))return {rows:[{action:"community_channel_upsert",player_id:null,detail:"{}",ts:now}]};
@@ -138,4 +139,11 @@ test("admin rejects invalid player IDs and impossible resource grants",async()=>
  ]){
   const req=request(path,"POST",body),res=response();await handler(req,res,url(req.url));assert.equal(res.status,400,path);
  }
+});
+
+test("admin referrals reports qualified progress from PostgreSQL referral records",async()=>{
+ const {handler}=setup(),req=request("/admin/referidos?q=invitee"),res=response();
+ await handler(req,res,url(req.url));assert.equal(res.status,200,res.body);
+ const body=JSON.parse(res.body);assert.equal(body.total,1);assert.equal(body.calificados,1);
+ assert.equal(body.referidos[0].invitado.id,"77");assert.equal(body.referidos[0].progreso,12);
 });
