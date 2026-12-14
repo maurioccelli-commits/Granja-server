@@ -20,9 +20,15 @@ const service=createFarmApplicationService({
   adsConfig:publicStateConfig.adsConfig,
   referralsEnabled:publicStateConfig.referralsEnabled,
   appLink:publicStateConfig.appLink,
+  starsEnabled:process.env.STARS_ENABLED==="true",
   starsConfig:{
-    enabled:process.env.STARS_ENABLED==="true",
-    welcomeStars:process.env.STARS_WELCOME_PRICE,
+    starsPrice:Number(process.env.STARS_PRICE||50),
+    packSize:publicStateConfig.rules.packSize,
+    accelStars:publicStateConfig.accelStars,
+    beeStars:Number(process.env.BEE_STARS||150),
+    welcomeStars:Number(process.env.STARS_WELCOME_PRICE||publicStateConfig.welcome.stars),
+    gainMin:Number(process.env.GAIN_MIN||1.3),
+    gainMax:Number(process.env.GAIN_MAX||2),
   },
   marketActive:process.env.MARKET_ENABLED==="true",
 });
