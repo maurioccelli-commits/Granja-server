@@ -19,7 +19,8 @@ url.pathname="/"+targetDatabase;
 const pool=new pg.Pool({connectionString:url.toString(),max:1,connectionTimeoutMillis:8000,statement_timeout:30000});
 const quote=(s)=>'"'+s.replaceAll('"','""')+'"';
 try {
- const identity=await pool.query("SELECT current_database() AS database_name");
+ const identity=await pool.query("SELECT current_database() AS database_name, current_user AS database_user");
+ if(identity.rows[0].database_name!==targetDatabase)throw new Error("La conexión no está en la base aislada esperada.");
  const marker=await pool.query("SELECT imported_rows FROM public.legacy_import_runs WHERE source_sha256=$1",[expectedSha]);
  if(!marker.rowCount)throw new Error("No existe el marcador de importación para el SHA autorizado.");
  const counts={};
@@ -30,6 +31,28 @@ try {
  }
  const total=Object.values(counts).reduce((a,b)=>a+b,0);
  if(total!==expectedTotal)throw new Error(`Total importado incorrecto: ${total} != ${expectedTotal}`);
+ if(Number(marker.rows[0].imported_rows)!==expectedTotal)throw new Error("El marcador no coincide con el total importado.");
+ const players=await pool.query(`
+  SELECT count(*)::int AS total,
+         count(*) FILTER (WHERE banned IS TRUE)::int AS banned,
+         count(*) FILTER (WHERE state IS NULL OR jsonb_typeof(state)<>'object')::int AS invalid_state
+  FROM public.players
+ `);
+ if(players.rows[0].total!==13||players.rows[0].banned!==0||players.rows[0].invalid_state!==0)
+  throw new Error("La verificación semántica de jugadores falló: "+JSON.stringify(players.rows[0]));
+ const fk=await pool.query(`
+  SELECT conname, conrelid::regclass::text AS table_name
+  FROM pg_constraint
+  WHERE contype='f' AND connamespace='public'::regnamespace AND NOT convalidated
+ `);
+ if(fk.rowCount)throw new Error("Hay claves foráneas no validadas: "+JSON.stringify(fk.rows));
+ const invalidIndexes=await pool.query(`
+  SELECT indexrelid::regclass::text AS index_name
+  FROM pg_index i JOIN pg_class t ON t.oid=i.indrelid
+  JOIN pg_namespace n ON n.oid=t.relnamespace
+  WHERE n.nspname='public' AND NOT i.indisvalid
+ `);
+ if(invalidIndexes.rowCount)throw new Error("Hay índices inválidos: "+JSON.stringify(invalidIndexes.rows));
  const excluded=await pool.query(`
   SELECT table_name FROM information_schema.tables
   WHERE table_schema='public' AND table_type='BASE TABLE'
@@ -51,6 +74,9 @@ try {
   importedRows:total,
   markerRows:Number(marker.rows[0].imported_rows),
   importedTableCounts:counts,
+  playerChecks:players.rows[0],
+  foreignKeysValidated:true,
+  invalidIndexes:0,
   excludedTablesChecked:Object.keys(excludedCounts).length,
   excludedTableCounts:excludedCounts,
   excludedRows:0
