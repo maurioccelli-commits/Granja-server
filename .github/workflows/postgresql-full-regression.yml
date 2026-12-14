@@ -1,0 +1,158 @@
+name: PostgreSQL migration full regression
+on:
+  push:
+    branches: [test/postgresql-full-suite-20261214]
+  workflow_dispatch:
+jobs:
+  full-regression:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: granja_test
+          POSTGRES_PASSWORD: granja_test
+          POSTGRES_DB: granja_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U granja_test -d granja_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --ignore-scripts
+      - name: Full native import and 13-player SQLite oracle rehearsal
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin test/sqlite-native-import-20261214
+          mkdir -p postgres-native/test-fixtures
+          git show FETCH_HEAD:postgres-native/test-fixtures/mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite > postgres-native/test-fixtures/mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite
+          echo "SOURCE_SQLITE_SHA256=$(sha256sum postgres-native/test-fixtures/mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite | cut -d' ' -f1)"
+          node --input-type=module <<'NODE'
+          import pg from "pg";
+          const client=new pg.Client({connectionString:process.env.DATABASE_URL});
+          await client.connect();
+          await client.query("CREATE DATABASE granja_native_import");
+          await client.end();
+          NODE
+          PG_IMPORT_TARGET=isolated-staging PG_URL="$PG_URL" node postgres-native/scripts/sqlite-import.js postgres-native/test-fixtures/mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite --apply
+          PG_URL="$PG_URL" node postgres-native/scripts/native-import-audit.js postgres-native/test-fixtures/mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite
+          node --input-type=module <<'NODE'
+          import pg from "pg";
+          const client=new pg.Client({connectionString:process.env.DATABASE_URL});
+          await client.connect();
+          await client.query("CREATE DATABASE granja_native_oracle TEMPLATE granja_native_import");
+          await client.end();
+          NODE
+          PG_URL="postgres://granja_test:granja_test@localhost:5432/granja_native_oracle" node postgres-native/scripts/native-import-golden.js postgres-native/test-fixtures/mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite
+        env:
+          DATABASE_URL: postgres://granja_test:granja_test@localhost:5432/granja_test
+          PG_URL: postgres://granja_test:granja_test@localhost:5432/granja_native_import
+      - name: Legacy full regression suite
+        run: npm test
+      - name: MGR exchange regression suite
+        run: npm run test:exchange
+      - name: PostgreSQL native integration suite
+        run: npm run test:postgres-native
+        env:
+          DATABASE_URL: postgres://granja_test:granja_test@localhost:5432/granja_test
+      - name: PostgreSQL actual server runtime smoke
+        run: node --no-warnings postgres-native/scripts/runtime-smoke.js
+        env:
+          DATABASE_URL: postgres://granja_test:granja_test@localhost:5432/granja_test
+      - name: PostgreSQL backup and restore rehearsal
+        run: |
+          mkdir -p /tmp/pg-tools /tmp/granja-pg-backups
+          cat > /tmp/pg-tools/pg_dump <<'EOF'
+          #!/usr/bin/env bash
+          exec docker run --rm --network host --user "$(id -u):$(id -g)" -v /tmp/granja-pg-backups:/tmp/granja-pg-backups postgres:16 pg_dump "$@"
+          EOF
+          cat > /tmp/pg-tools/pg_restore <<'EOF'
+          #!/usr/bin/env bash
+          exec docker run --rm --network host --user "$(id -u):$(id -g)" -v /tmp/granja-pg-backups:/tmp/granja-pg-backups postgres:16 pg_restore "$@"
+          EOF
+          cat > /tmp/pg-tools/psql <<'EOF'
+          #!/usr/bin/env bash
+          exec docker run --rm --network host postgres:16 psql "$@"
+          EOF
+          chmod +x /tmp/pg-tools/*
+          export PATH="/tmp/pg-tools:$PATH"
+          docker run --rm postgres:16 pg_dump --version
+          bash -n postgres-native/scripts/pg-backup.sh
+          bash postgres-native/scripts/pg-backup.sh backup /tmp/granja-pg-backups
+          BACKUP_FILE="$(find /tmp/granja-pg-backups -name '*.dump' -print -quit)"
+          test -n "$BACKUP_FILE"
+          bash postgres-native/scripts/pg-backup.sh verify "$BACKUP_FILE"
+          RESTORE_URL="postgres://granja_test:granja_test@localhost:5432/granja_restore_test"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "CREATE DATABASE granja_restore_test"
+          PG_RESTORE_TARGET_URL="$RESTORE_URL" CONFIRM_POSTGRES_RESTORE=YES bash postgres-native/scripts/pg-backup.sh restore "$BACKUP_FILE"
+          SOURCE_TABLES="$(psql "$DATABASE_URL" -X -A -t -c "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'")"
+          RESTORED_TABLES="$(psql "$RESTORE_URL" -X -A -t -c "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'")"
+          SOURCE_PLAYERS="$(psql "$DATABASE_URL" -X -A -t -c 'SELECT COUNT(*) FROM players')"
+          RESTORED_PLAYERS="$(psql "$RESTORE_URL" -X -A -t -c 'SELECT COUNT(*) FROM players')"
+          test "$SOURCE_TABLES" = "$RESTORED_TABLES"
+          test "$SOURCE_PLAYERS" = "$RESTORED_PLAYERS"
+          echo "POSTGRES_BACKUP_RESTORE_OK tables=$RESTORED_TABLES players=$RESTORED_PLAYERS"
+          NATIVE_BACKUP_DIR="/tmp/granja-pg-backups/full-native"
+          mkdir -p "$NATIVE_BACKUP_DIR"
+          DATABASE_URL="$PG_URL" bash postgres-native/scripts/pg-backup.sh backup "$NATIVE_BACKUP_DIR"
+          NATIVE_BACKUP_FILE="$(find "$NATIVE_BACKUP_DIR" -name '*.dump' -print -quit)"
+          test -n "$NATIVE_BACKUP_FILE"
+          bash postgres-native/scripts/pg-backup.sh verify "$NATIVE_BACKUP_FILE"
+          NATIVE_RESTORE_URL="postgres://granja_test:granja_test@localhost:5432/granja_native_restore_test"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "CREATE DATABASE granja_native_restore_test"
+          PG_RESTORE_TARGET_URL="$NATIVE_RESTORE_URL" CONFIRM_POSTGRES_RESTORE=YES bash postgres-native/scripts/pg-backup.sh restore "$NATIVE_BACKUP_FILE"
+          git show FETCH_HEAD:postgres-native/test-fixtures/mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite > /tmp/legacy-native-restore-oracle.sqlite
+          PG_URL="$NATIVE_RESTORE_URL" node postgres-native/scripts/native-import-audit.js /tmp/legacy-native-restore-oracle.sqlite
+          PG_URL="$NATIVE_RESTORE_URL" node postgres-native/scripts/native-import-golden.js /tmp/legacy-native-restore-oracle.sqlite
+          echo "POSTGRES_FULL_NATIVE_BACKUP_RESTORE_OK"
+        env:
+          DATABASE_URL: postgres://granja_test:granja_test@localhost:5432/granja_test
+          PG_URL: postgres://granja_test:granja_test@localhost:5432/granja_native_import
+      - name: PostgreSQL R2 environment compatibility test
+        run: |
+          bash -n postgres-native/scripts/pg-backup.sh
+          bash postgres-native/test/pg-backup-r2-alias.test.sh
+      - name: Frontend syntax suite
+        run: npm run test:frontend
+
+  mgr-ton-proof:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: granja_test
+          POSTGRES_PASSWORD: granja_test
+          POSTGRES_DB: granja_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U granja_test -d granja_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --ignore-scripts
+      - name: Apply MGR PostgreSQL migrations
+        env:
+          DATABASE_URL: postgres://granja_test:granja_test@localhost:5432/granja_test
+          PGSSLMODE: disable
+        run: node --no-warnings postgres-native/test/mgr-ton-proof-migration.integration.mjs
+      - name: Test TON Proof wallet linking and MGR read-only routes
+        run: node --no-warnings --test postgres-native/test/mgr-readonly-routes.test.js postgres-native/test/mgr-admin-readonly.test.js postgres-native/test/admin-routes.test.js
+      - name: TON Proof cryptographic regression
+        run: node --no-warnings test-ton-proof.mjs && node --no-warnings test-mgr-wallet-proof.mjs
+      - name: MGR player interface inline JavaScript checks
+        run: npm run test:frontend
+      - name: Syntax checks
+        run: node --check postgres-native/http/mgr-readonly-routes.js && node --check postgres-native/application/mgr-admin-readonly.js
