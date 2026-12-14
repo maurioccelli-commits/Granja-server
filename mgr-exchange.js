@@ -143,12 +143,31 @@ export async function getMGRExchangePool({ env = process.env, fetchImpl = fetch 
     totalFeePercent,
     tvlUsd: pool.lp_total_supply_usd == null ? null : Number(pool.lp_total_supply_usd),
     volume24hUsd: pool.volume_24h_usd == null ? null : Number(pool.volume_24h_usd),
+    apy1d: pool.apy_1d == null ? null : Number(pool.apy_1d),
+    apy7d: pool.apy_7d == null ? null : Number(pool.apy_7d),
+    apy30d: pool.apy_30d == null ? null : Number(pool.apy_30d),
+    lpTotalSupplyRaw: pool.lp_total_supply == null ? null : String(pool.lp_total_supply),
   };
   if (fetchImpl === fetch) {
     cachedPool = result;
     cachedPoolUntil = Date.now() + 8000;
   }
   return result;
+}
+
+export async function getMGRPoolLiquidityPosition({poolAddress,ownerAddress,lpTotalSupplyRaw,reserveMGR,reserveGRAM,fetchImpl=fetch}={}) {
+ if(!poolAddress||!ownerAddress)throw new Error("Falta la wallet o la dirección del pool para consultar la posición LP.");
+ const owner=Address.parse(String(ownerAddress)).toString({bounceable:false,urlSafe:true});
+ const pool=Address.parse(String(poolAddress)).toString({bounceable:false,urlSafe:true});
+ const response=await fetchImpl("https://api.ston.fi/v1/wallets/"+encodeURIComponent(owner)+"/pools/"+encodeURIComponent(pool),{method:"GET",headers:{accept:"application/json"},signal:AbortSignal.timeout(12000)});
+ if(!response.ok)throw new Error("STON.fi no pudo consultar la posición LP de LIQUIDEZ (HTTP "+response.status+").");
+ const payload=await response.json(),position=payload?.pool||payload;
+ const rawBalance=position?.lp_balance??position?.lpBalance,rawSupply=position?.lp_total_supply??position?.lpTotalSupply??lpTotalSupplyRaw;
+ if(rawBalance==null||rawSupply==null)throw new Error("STON.fi no informó el saldo LP de la wallet o el suministro total de LP.");
+ let balance,supply;try{balance=BigInt(String(rawBalance));supply=BigInt(String(rawSupply));}catch{throw new Error("STON.fi devolvió unidades LP inválidas.");}
+ if(balance<0n||supply<=0n||balance>supply)throw new Error("La posición LP devuelta por STON.fi no es consistente.");
+ const sharePercent=Number((balance*100000000n)/supply)/1000000,share=sharePercent/100;
+ return {available:true,ownerAddress:owner,lpBalanceRaw:balance.toString(),lpTotalSupplyRaw:supply.toString(),sharePercent,mgrAmount:Number(reserveMGR)*share,gramAmount:Number(reserveGRAM)*share,source:"STON.fi wallet pool endpoint",readOnly:true};
 }
 
 function toAtomicUnits(value, decimals) {

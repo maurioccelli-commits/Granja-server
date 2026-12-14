@@ -29,7 +29,10 @@ assert.equal(ok.ok, true);
 assert.equal(ok.readOnly, true);
 assert.equal(ok.results.length, 5);
 assert.equal(ok.expectedTotalMGR, "1000000000");
-assert.equal(ok.observedTotalMGR, "1000000000");
+assert.equal(ok.observedTotalMGR, "991500000");
+assert.equal(ok.poolContributionMGR, "8500000");
+assert.equal(ok.reconciledTotalMGR, "1000000000");
+assert.equal(ok.supplyMatches, true);
 assert.equal(ok.results.every((item) => item.ownerMatches && item.masterMatches && item.balanceMatchesAllocation), true);
 
 ownerIndex = 0; dataIndex = 0;

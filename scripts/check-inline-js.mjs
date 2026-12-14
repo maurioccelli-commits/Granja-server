@@ -27,4 +27,16 @@ try {
     else checked++;
   }
 } finally { fs.rmSync(tempDir, { recursive: true, force: true }); }
+if (!process.exitCode) {
+  for (const name of fs.readdirSync("public/mgr").filter(name => name.endsWith(".js"))) {
+    const file = path.join("public/mgr", name);
+    const result = spawnSync(process.execPath, ["--check", file], { encoding: "utf8" });
+    if (result.status !== 0) {
+      process.stderr.write(`Syntax error in ${file}:\n${result.stderr || result.stdout}\n`);
+      process.exitCode = 1;
+      break;
+    }
+    checked++;
+  }
+}
 if (!process.exitCode) console.log(`JavaScript syntax: ${checked} script(s) checked successfully`);

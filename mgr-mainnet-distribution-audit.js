@@ -2,13 +2,14 @@ import { Address, beginCell, TonClient } from "@ton/ton";
 
 export const MGR_MAINNET_DISTRIBUTION = Object.freeze([
   { id: "treasury", label: "Tesorería", owner: "0:d14904e1f4e2f2d25b85699519e183960571efa25676355ad23b2386e64a4843", expectedNano: "595000000000000000" },
-  { id: "liquidity", label: "Liquidez", owner: "0:084aecb149953cb135a8cb546373d0ad8226a68afc6650bd530aeec7ca3dca92", expectedNano: "170000000000000000" },
+  { id: "liquidity", label: "Liquidez", owner: "0:084aecb149953cb135a8cb546373d0ad8226a68afc6650bd530aeec7ca3dca92", expectedNano: "161500000000000000" },
   { id: "prizes", label: "Premios", owner: "UQDz8y0hFoA1ONzgzjdyBdjc9imgJI1yr7_NyUP5t_Gfrct-", expectedNano: "100000000000000000" },
   { id: "creator", label: "Creador", owner: "UQDvqwtp4Z7Ok2aIRU5HdLUWLqQQN3NmezfR1CW7wl1oEp4a", expectedNano: "50000000000000000" },
   { id: "development", label: "Desarrollo", owner: "UQAbYvzuEf8eKjJmnepVgpG54vhIZD6MT07ARryPyAcpRSYg", expectedNano: "85000000000000000" },
 ]);
 
 export const MGR_MAINNET_MASTER = "0:945da96a0027ed7c48e7e121711482937b37981c937aa3f8aac4942e294dcaf3";
+export const MGR_MAINNET_POOL_CONTRIBUTION_NANO = "8500000000000000";
 const MAINNET_API = "https://toncenter.com/api/v2";
 
 function formatNano(value) {
@@ -66,11 +67,15 @@ export async function verifyMGRMainnetDistribution({
     });
   }
 
-  const expectedTotal = MGR_MAINNET_DISTRIBUTION.reduce((sum, item) => sum + BigInt(item.expectedNano), 0n);
+  const expectedWalletTotal = MGR_MAINNET_DISTRIBUTION.reduce((sum, item) => sum + BigInt(item.expectedNano), 0n);
+  const poolContribution = BigInt(MGR_MAINNET_POOL_CONTRIBUTION_NANO);
+  const expectedTotal = expectedWalletTotal + poolContribution;
+  const reconciledTotal = totalNano + poolContribution;
   const identitiesValid = results.every((item) => item.ownerMatches && item.masterMatches);
   const balancesMatch = results.every((item) => item.balanceMatchesAllocation);
+  const supplyMatches = reconciledTotal === expectedTotal;
   return {
-    ok: identitiesValid && balancesMatch && totalNano === expectedTotal,
+    ok: identitiesValid && balancesMatch && supplyMatches,
     readOnly: true,
     operation: "mainnet_distribution_balance_audit",
     network: "mainnet",
@@ -78,10 +83,17 @@ export async function verifyMGRMainnetDistribution({
     decimals: 9,
     expectedTotalNano: expectedTotal.toString(),
     expectedTotalMGR: formatNano(expectedTotal),
+    expectedWalletTotalNano: expectedWalletTotal.toString(),
+    expectedWalletTotalMGR: formatNano(expectedWalletTotal),
+    poolContributionNano: poolContribution.toString(),
+    poolContributionMGR: formatNano(poolContribution),
     observedTotalNano: totalNano.toString(),
     observedTotalMGR: formatNano(totalNano),
+    reconciledTotalNano: reconciledTotal.toString(),
+    reconciledTotalMGR: formatNano(reconciledTotal),
     identitiesValid,
     balancesMatch,
+    supplyMatches,
     results,
     balancesChanged: false,
     ledgerChanged: false,

@@ -1,7 +1,7 @@
 import {timingSafeEqual} from "node:crypto";
 import {withTransaction} from "../db.js";
-import {getMGRExchangePool} from "../../mgr-exchange.js";
-import {verifyMGRMainnetDistribution} from "../../mgr-mainnet-distribution-audit.js";
+import {getMGRExchangePool,getMGRPoolLiquidityPosition} from "../../mgr-exchange.js";
+import {MGR_MAINNET_DISTRIBUTION,verifyMGRMainnetDistribution} from "../../mgr-mainnet-distribution-audit.js";
 import {randomUUID} from "node:crypto";
 import {addSeedLot,takeSeedLot} from "../domains/seeds.js";
 import {addAnimal,normalizeAnimal} from "../domains/animals.js";
@@ -121,7 +121,12 @@ export function createPostgresAdminHttpHandler({pool,service,secret,publicStateC
    if(path==="/admin/mgr/ston-pool-read-only"){
     try{
      const p=await getMGRExchangePool({env});
-     json(res,200,{source:"STON.fi",pair:p.pair,updatedAt:p.updatedAt,priceMGRPerGram:p.priceMGRPerGRAM,tvlUsd:p.tvlUsd,volume24hUsd:p.volume24hUsd,lpFeePercent:p.lpFeePercent,protocolFeePercent:p.protocolFeePercent,token0:{symbol:"MGR",reserve:p.reserveMGR},token1:{symbol:"GRAM",reserve:p.reserveGRAM},position:{sharePercent:null,mgrAmount:null,gramAmount:null},liquidity:{outsideOurWalletSharePercent:null,outsideWalletLpDetected:null},periods:[],readOnly:true,transactionsEnabled:false});
+     const owner=MGR_MAINNET_DISTRIBUTION.find(item=>item.id==="liquidity")?.owner;
+     let position={available:false,reason:"STON.fi no informó una posición LP verificable."};
+     try{position=await getMGRPoolLiquidityPosition({poolAddress:p.poolAddress,ownerAddress:owner,lpTotalSupplyRaw:p.lpTotalSupplyRaw,reserveMGR:p.reserveMGR,reserveGRAM:p.reserveGRAM});}
+     catch(error){position={available:false,reason:String(error?.message||"No se pudo consultar la posición LP").slice(0,220)};}
+     const outsideShare=position.available?Math.max(0,100-position.sharePercent):null;
+     json(res,200,{source:"STON.fi",pair:p.pair,updatedAt:p.updatedAt,priceMGRPerGram:p.priceMGRPerGRAM,tvlUsd:p.tvlUsd,volume24hUsd:p.volume24hUsd,lpFeePercent:p.lpFeePercent,protocolFeePercent:p.protocolFeePercent,apy1d:p.apy1d,apy7d:p.apy7d,apy30d:p.apy30d,token0:{symbol:"MGR",reserve:p.reserveMGR},token1:{symbol:"GRAM",reserve:p.reserveGRAM},position:{...position,lpBalance:position.available?position.lpBalanceRaw:null,lpTotalSupply:position.available?position.lpTotalSupplyRaw:p.lpTotalSupplyRaw},liquidity:{outsideOurWalletSharePercent:outsideShare,outsideWalletLpDetected:outsideShare==null?null:outsideShare>0.000001},periods:[],readOnly:true,transactionsEnabled:false});
     }catch(error){json(res,502,{error:String(error?.message||"No se pudo consultar STON.fi").slice(0,200),readOnly:true,transactionsEnabled:false});}
     return true;
    }

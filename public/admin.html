@@ -28,7 +28,7 @@ code{font-size:11px;word-break:break-all}[hidden]{display:none!important}
 <nav class="tabs"><button data-p="stats" class="on">📊<br>Resumen</button><button data-p="community">🤝<br>Comunidad</button><button data-p="players">👥<br>Jugadores</button><button data-p="ref">🔗<br>Referidos</button><button data-p="market">🛒<br>Mercado</button><button data-p="ev">🎉<br>Eventos</button><button data-p="cod">🎟️<br>Códigos</button><button data-p="log">📜<br>Registro</button><button data-p="mgr">🪙<br>MGR</button><button id="out">🚪<br>Salir</button></nav>
 </div>
 <script>
-const $=(i)=>document.getElementById(i);let KEY=sessionStorage.getItem("k")||"";let MGR_DASHBOARD=null,MGR_DISTRIBUTION=null,MGR_SUPPLY=null;
+const $=(i)=>document.getElementById(i);let KEY=sessionStorage.getItem("k")||"";
 const esc=(x)=>String(x??"").replace(/[&<>"]/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const n=(x,d=0)=>Number(x).toLocaleString("es-AR",{maximumFractionDigits:d});
 const fecha=(t)=>t?new Date(t).toLocaleString("es-AR",{dateStyle:"short",timeStyle:"short"}):"—";
@@ -68,176 +68,8 @@ async function community(){
  $("sp-save").onclick=async()=>{try{await api("community/sponsor",{id:$("sp-id").value.trim(),title:$("sp-title").value.trim(),url:$("sp-url").value.trim()});$("sp-msg").textContent="Patrocinador registrado. El enlace quedó guardado y oculto en la tarjeta del jugador.";$("sp-url").value="";reload()}catch(e){$("sp-msg").textContent=e.message}};
 }
 
-async function mgr(){
- const el=$("p-mgr");
- if(el.dataset.initialized==="1")return;
- el.dataset.initialized="1";
- el.innerHTML=`<h2>🪙 Centro de control · Mini Token MGR</h2>
- <p class="mut">Panel de consulta y administración. Las operaciones de Mainnet siguen bloqueadas hasta autorización expresa.</p>
- <div class="card"><h3>Estado general y migración</h3><div id="mgr-readonly">Consultando…</div><button class="s" id="mgr-dashboard-refresh">↻ Actualizar todo</button></div>
- <h2>1. Carteras · distribución del suministro</h2>
- <div class="card"><p class="mut">Cinco billeteras de asignación. El porcentaje corresponde al suministro fijo de 1.000 millones MGR. Los saldos actuales se completan con la consulta on-chain.</p><button class="g" id="mgr-distribution-audit">Actualizar saldos en cadena</button><p id="mgr-distribution-msg" class="mut">Todavía no se consultó la blockchain.</p><div id="mgr-wallets-onchain"></div></div>
- <h2>2. Jugadores y wallets vinculadas</h2>
- <div class="card"><label for="mgr-player-search">Buscar por nombre, ID o wallet</label><input id="mgr-player-search" type="search" placeholder="Escribí al menos 2 caracteres…"><p id="mgr-player-count" class="mut">Ingresá un criterio para buscar.</p><div id="mgr-player-results"></div></div>
- <h3>Wallets vinculadas (consulta de solo lectura)</h3>
- <div class="card"><label for="mgr-wallets-status">Estado</label><select id="mgr-wallets-status"><option value="">Todas</option><option value="approved">Aprobadas</option><option value="pending">Pendientes</option><option value="rejected">Rechazadas</option></select><p id="mgr-wallets-count" class="mut"></p><div id="mgr-wallets-list"></div><p class="mut">Solo consulta: desde este panel no se aprueba, rechaza ni modifica ninguna wallet.</p></div>
- <h2>3. Conversiones y procedencia</h2>
- <div class="card"><div id="mgr-conversions"></div></div>
- <h2>4. Retiros</h2>
- <div class="card"><p class="mut">El pago manual requiere una transferencia real desde tesorería y verificación del hash en TON Mainnet. Las acciones permanecen bloqueadas.</p><div id="mgr-withdrawals"></div></div>
- <h2>5. Tesorería y liquidez</h2>
- <div class="card"><div id="mgr-treasury"></div><div class="row"><button class="g" id="mgr-treasury-refresh">↻ Actualizar saldos actuales</button><button class="s" id="mgr-liquidity-verify">Ver referencia del aporte</button></div><p id="mgr-liquidity-msg" class="mut">La verificación de la transferencia está pendiente.</p><p id="mgr-liquidity-report" class="mut"></p><div class="card"><p class="mut">Datos de STON.fi Mainnet. Solo consulta: no firma, compra, vende, deposita ni retira liquidez.</p><div class="row"><button class="s" id="mgr-pool-refresh">↻ Actualizar pool y actividad</button></div><div id="mgr-pool-status" class="mut">Consultando STON.fi…</div></div></div>
- <h2>6. Contabilidad y movimientos</h2>
- <div class="card"><div id="mgr-accounting"></div></div>
- <h3>Historial de asientos MGR (consulta de solo lectura)</h3>
- <div class="card"><label for="mgr-ledger-kind">Tipo</label><select id="mgr-ledger-kind"><option value="">Todos</option><option value="convert">Conversiones</option><option value="withdraw">Retiros</option><option value="refund">Devoluciones</option></select><div id="mgr-ledger-list"></div><p class="mut">Solo consulta: no se modifica ningún asiento ni saldo.</p></div>`;
- $("mgr-dashboard-refresh").onclick=cargarDashboardMgr;
- $("mgr-player-search").oninput=()=>{clearTimeout(mgrPlayersTimer);mgrPlayersTimer=setTimeout(renderMgrPlayers,300)};$("mgr-wallets-status").onchange=cargarWalletsMgr;cargarWalletsMgr();$("mgr-ledger-kind").onchange=cargarLedgerMgr;cargarLedgerMgr();
- $("mgr-distribution-audit").onclick=auditarDistribucionMgr;
- $("mgr-treasury-refresh").onclick=auditarDistribucionMgr;
- $("mgr-liquidity-verify").onclick=verificarLiquidezMgr;
- $("mgr-pool-refresh").onclick=cargarPoolMGR;
- await Promise.allSettled([cargarDashboardMgr(),cargarPoolMGR(),auditarDistribucionMgr()]);
-}
-async function cargarPoolMGR(){
- const host=$("mgr-pool-status");if(!host)return;
- host.textContent="Consultando reservas, comisiones, posición LP y actividad en STON.fi…";
- try{
-  const r=await api("mgr/ston-pool-read-only");
-  const pct=v=>v==null?"Sin dato":Number(v).toLocaleString("es-AR",{maximumFractionDigits:4})+"%";
-  const usd=v=>v==null?"Sin dato":"$"+n(v,2),qty=(v,d=6)=>v==null?"Sin dato":n(v,d);
-  const periods=(Array.isArray(r.periods)?r.periods:[]).map(p=>`<div class="card"><b>${esc(p?.label||"Período")}</b><div class="grid">${k("Volumen MGR",p?.available?qty(p.volumeMGR,3)+" MGR":"Sin dato")}${k("Volumen GRAM",p?.available?qty(p.volumeGram,6)+" GRAM":"Sin dato")}${k("Wallets únicas",p?.uniqueWalletsAvailable?n(p.uniqueWallets,0):"No informado")}${k("APY informado",pct(p?.apy))}</div></div>`).join("")||'<p class="mut">STON.fi no proporciona desglose histórico por período en esta consulta.</p>';
-  const l=r?.liquidity||{},pos=r?.position||{},t0=r?.token0||{},t1=r?.token1||{},external=l.outsideOurWalletSharePercent;
-  const msg=external==null?"No se pudo calcular la participación externa: suministro LP no informado.":l.outsideWalletLpDetected?"Hay tokens LP fuera de la wallet LIQUIDEZ; pueden pertenecer a otro proveedor o a una dirección de custodia.":"No se detectan tokens LP fuera de la wallet LIQUIDEZ.";
-  host.innerHTML=`<p class="mut"><b>Fuente:</b> STON.fi · <b>Par:</b> ${esc(r?.pair||"MGR/GRAM")} · <b>Última consulta:</b> ${fecha(r?.updatedAt)}</p>
-   <div class="grid">${k("Precio",r.priceMGRPerGram==null?"Sin dato":n(r.priceMGRPerGram,6)+" MGR / GRAM")}${k("TVL",usd(r.tvlUsd))}${k("Volumen 24 h",usd(r.volume24hUsd))}${k("Comisión LP",pct(r.lpFeePercent))}${k("Comisión protocolo",pct(r.protocolFeePercent))}${k("APY 24 h",pct(r.apy1d))}${k("APY 7 días",pct(r.apy7d))}${k("APY 30 días",pct(r.apy30d))}</div>
-   <h3>Reservas actuales</h3><div class="grid">${k("Reserva "+esc(t0.symbol||"MGR"),qty(t0.reserve))}${k("Reserva "+esc(t1.symbol||"GRAM"),qty(t1.reserve))}</div>
-   <h3>Participación de LIQUIDEZ</h3><div class="grid">${k("Participación del pool",pct(pos.sharePercent))}${k("MGR estimados",qty(pos.mgrAmount))}${k("GRAM estimados",qty(pos.gramAmount))}${k("LP fuera de nuestra wallet",pct(external))}${k("Wallets proveedoras externas","No informado")}</div>
-   <div class="card"><b>¿Hay otros proveedores de liquidez?</b><p>${esc(msg)}</p><p class="mut">La participación externa indica LP fuera de la wallet LIQUIDEZ; no es un recuento de personas.</p></div>
-   <h3>Actividad por período</h3>${periods}
-   <div class="card"><b>Compras y ventas</b><p>STON.fi informa volumen agregado y wallets únicas, pero este panel no separa compras de ventas. No mostramos una división estimada.</p></div>
-   <p class="mut">Los volúmenes por período son acumulados y no deben sumarse entre sí. Todo lo mostrado es consulta; no se modifican saldos, ledger ni operaciones MGR.</p>`;
- }catch(e){host.innerHTML='<p class="bad">No se pudo consultar STON.fi: '+esc(e.message)+'</p><p class="mut">No se modificaron fondos ni registros contables.</p>'}
-}
-async function cargarDashboardMgr(){
- const ids=["mgr-readonly","mgr-conversions","mgr-withdrawals","mgr-treasury","mgr-accounting","mgr-wallets-onchain"];
- ids.forEach(id=>{if($(id))$(id).textContent="Actualizando…"});
- try{
-  const [d,r]=await Promise.all([api("mgr/dashboard?compact=1"),api("mgr/readonly-status")]);
-  MGR_DASHBOARD=d;MGR_SUPPLY=Number(r.maxSupply)||null;
-  if(d.accountingAvailable!==true||r.accountingAvailable!==true){
-   const notice='<div class="card"><b>Contabilidad MGR no migrada a PostgreSQL</b><p class="mut">No hay una fuente contable PostgreSQL conectada. Los saldos, wallets, conversiones y retiros no se informan como cero porque todavía no pueden consultarse aquí.</p><p class="mut">Red configurada: '+esc(r.network)+' · Suministro fijo del token: '+n(r.maxSupply)+' MGR · Decimales: '+n(r.decimals)+' · Conversión: bloqueada hasta conectar la contabilidad interna · Retiros: bloqueados hasta conectar la contabilidad interna · Pool MGR/GRAM Mainnet: activo, consulta disponible.</p><p class="mut">Las semillas regaladas o entregadas por administración seguirán excluidas de cualquier conversión.</p></div>';
-   $("mgr-readonly").innerHTML=notice;
-   $("mgr-conversions").innerHTML='<p class="mut">No disponible: la contabilidad MGR todavía no está migrada.</p>';
-   $("mgr-withdrawals").innerHTML='<p class="mut">No disponible: no se consultan retiros históricos ni pendientes desde PostgreSQL.</p>';
-   $("mgr-treasury").innerHTML='<p class="mut">La wallet de Tesorería Mainnet existe. Actualizá la auditoría on-chain para consultar su saldo real; no se confunde la asignación registrada con un balance verificado.</p>';
-   $("mgr-accounting").innerHTML='<p class="mut">Ledger y contabilidad diaria no migrados. Sin cifras provisionales.</p>';
-   $("mgr-wallets-onchain").innerHTML='<p class="mut">Mainnet está desplegada. La auditoría de las cinco wallets de asignación es independiente de la contabilidad de jugadores y puede ejecutarse en modo de solo lectura.</p>';
-   // El pool MGR/GRAM Mainnet ya existe: conservar el resultado de la consulta STON.fi de solo lectura.
-   $("mgr-player-results").innerHTML='<p class="mut">La consulta de wallets y balances de jugadores no está disponible mientras no se migre la contabilidad.</p>';
-   $("mgr-wallets-list").innerHTML='<p class="mut">Wallets MGR: fuente PostgreSQL no conectada.</p>';
-   $("mgr-ledger-list").innerHTML='<p class="mut">Ledger MGR: fuente PostgreSQL no conectada.</p>';
-   $("mgr-player-count").textContent="Consulta deshabilitada hasta conectar la contabilidad.";
-   $("mgr-wallets-count").textContent="No disponible";
-   $("mgr-distribution-msg").textContent="Mainnet desplegada. Auditoría de wallets disponible en modo de solo lectura.";
-   $("mgr-liquidity-msg").textContent="Pool MGR/GRAM Mainnet activo. La verificación de transferencia es de solo lectura.";
-   $("mgr-liquidity-report").textContent="";
-   // Mantener habilitadas las consultas on-chain de solo lectura; no habilita swaps, conversiones ni retiros.
-   return;
-  }
- }catch(e){
-  $("mgr-readonly").textContent="No se pudo consultar el estado MGR: "+e.message;
-  for(const id of ids.slice(1))if($(id))$(id).textContent="No disponible: "+e.message;
- }
-}
-async function auditarDistribucionMgr(){
- const btn=$("mgr-distribution-audit"),msg=$("mgr-distribution-msg");
- if(!btn||!msg)return;
- btn.disabled=true;msg.textContent="Consultando cinco Jetton Wallets en TON Mainnet…";
- try{
-  const r=await api("mgr/audit-distribution");
-  MGR_DISTRIBUTION=r;
-  if(!Array.isArray(r.results))throw new Error(r.error||r.status||"La respuesta no contiene los cinco balances");
-  msg.textContent=r.ok?"Auditoría correcta: identidades y saldos coinciden.":"Consulta on-chain completada; revisar diferencias o identidad.";
-  const expected=(MGR_DASHBOARD?.distributions||[]);
-  $("mgr-wallets-onchain").innerHTML=r.results.map(w=>{
-   const known=w.balanceMGR!=null&&Number.isFinite(Number(w.balanceMGR)),pct=known?(Number(w.balanceMGR)/1_000_000_000*100):null;
-   const expectedWallet=w.id==="liquidity"?Number(w.expectedMGR)-8500000:Number(w.expectedMGR);
-   const balanceMatches=known&&Math.abs(Number(w.balanceMGR)-expectedWallet)<0.000000001;
-   const allocationLabel=w.id==="liquidity"?"Saldo esperado tras aporte al pool":"Asignación prevista";
-   return `<div class="card"><b>${esc(w.label)}</b><div class="grid">${k("Saldo actual",known?n(w.balanceMGR,9)+" MGR":"No informado")}${k("% del supply",known?pct.toFixed(4)+"%":"No informado")}${k(allocationLabel,w.id==="liquidity"?"161.500.000 MGR (170M originales) · 8.5M en pool":n(w.expectedMGR,9)+" MGR")}${k("Estado",esc(w.status))}</div><p class="mut">${w.ownerMatches&&w.masterMatches?"Identidad verificada":"Revisar identidad"} · ${balanceMatches?"Saldo coincide con la asignación ajustada":"Revisar diferencia de saldo"}</p></div>`;
-  }).join("")+`<p class="mut">Total observado: ${r.observedTotalMGR==null?"No informado":n(r.observedTotalMGR,9)+" MGR"} de ${n(r.expectedTotalMGR,9)} MGR esperados.</p>`;
-  $("mgr-treasury").innerHTML=renderTreasuryMgr(r.results);
- }catch(e){msg.textContent="No se pudo consultar la distribución: "+e.message;const box=$("mgr-wallets-onchain");if(box)box.innerHTML='<p class="bad">La auditoría de las cinco wallets no pudo completarse: '+esc(e.message)+'</p>';const treasury=$("mgr-treasury");if(treasury)treasury.innerHTML='<p class="mut">No se muestran saldos estimados como si fueran saldos verificados. Reintentá la auditoría.</p>'}
- finally{btn.disabled=false}
-}
-function renderTreasuryMgr(results){
- const rows=MGR_DASHBOARD?.distributions||[];
- const cards=rows.map(x=>{
-  const actual=results?.find(y=>y.id===x.id);
-  if(x.id==="liquidity")return k("Liquidez · saldo en wallet",actual&&actual.balanceMGR!=null?n(actual.balanceMGR,9)+" MGR":"Pendiente de consulta");
-  return k(x.label,actual?(actual.balanceMGR==null?"No informado":n(actual.balanceMGR,9)+" MGR"):n(x.expectedMGR,9)+" MGR asignados");
- }).join("");
- const known=!!results&&results.length>0&&results.every(x=>x.balanceMGR!=null&&Number.isFinite(Number(x.balanceMGR)));
- const observed=known?results.reduce((a,x)=>a+Number(x.balanceMGR),0):null;
- const poolContribution=8500000;
- const reconciled=known?observed+poolContribution:null;
- const supply=Number.isFinite(MGR_SUPPLY)&&MGR_SUPPLY>0?MGR_SUPPLY:null;
- const gap=reconciled!=null&&supply!=null?supply-reconciled:null;
- const total=known?k("Total en 5 wallets",n(observed,9)+" MGR"):k("Total en 5 wallets","Pendiente de consulta");
- const pool=k("Aporte MGR registrado en STON.fi",n(poolContribution,0)+" MGR");
- const reconciledCard=known?k("Wallets + aporte al pool",n(reconciled,9)+" MGR"):k("Wallets + aporte al pool","Pendiente de auditoría");
- const supplyCard=k("Suministro total del contrato",supply==null?"No informado":n(supply,9)+" MGR");
- const difference=k("Diferencia de conciliación",gap==null?"No informado":(Math.abs(gap)<0.000000001?"0 MGR":(gap<0?"Exceso: ":"Faltan: ")+n(Math.abs(gap),9)+" MGR"));
- return '<div class="grid">'+cards+total+pool+reconciledCard+supplyCard+difference+'</div><p class="mut">Los 8.500.000 MGR aportados al pool se contabilizan fuera de la wallet LIQUIDEZ y se suman una sola vez para conciliar el suministro. El aporte no es saldo disponible de la wallet ni saldo de jugadores. La cifra de la wallet se verifica por separado en TON Mainnet.</p><p class="mut">La conciliación es informativa y de solo lectura; no cambia saldos ni asientos contables.</p>';
-}
-async function verificarLiquidezMgr(){
- const btn=$("mgr-liquidity-verify"),msg=$("mgr-liquidity-msg"),report=$("mgr-liquidity-report");
- btn.disabled=true;
- msg.textContent="Referencia del aporte de liquidez Mainnet.";
- report.textContent="Aporte reportado: 8.500.000 MGR + 2,4 GRAM · 10/12/2026 21:57:24.\nHash de la operación: 3edd3f2d63ceffd97a80fe4b1f606574d3f80c9e90e558a44123c111a1d3faf4.\nLa posición LP y las reservas actuales se consultan en STON.fi. Este registro no representa MGR disponible en la wallet LIQUIDEZ ni acredita saldo a jugadores. No se modificaron fondos ni contabilidad.";
- btn.disabled=false;
-}
-let mgrPlayersTimer=null;
-async function renderMgrPlayers(){
- const host=$("mgr-player-results"),count=$("mgr-player-count"),input=$("mgr-player-search");
- if(!host||!count||!input)return;
- const q=input.value.trim();
- if(q.length<2){host.innerHTML='<p class="mut">Escribí al menos 2 caracteres para consultar jugadores.</p>';count.textContent="Ingresá un criterio para buscar.";return}
- try{const st=srvState("mgr-players",q.toLocaleLowerCase("es"));
-  const r=await api("mgr/players?q="+encodeURIComponent(q)+"&"+srvQS("mgr-players",q.toLocaleLowerCase("es")));
-  const back=srvLast("mgr-players",r);if(back){st.page=back;return renderMgrPlayers()}
-  count.textContent=r.total+" resultado(s) · 25 por página.";
-  host.innerHTML=(r.items.map(p=>`<div class="card"><b>${esc(p.name)} · #${n(p.id)}</b><div class="grid">${k("Saldo MGR",p.mgrBalance==null?"No informado":n(p.mgrBalance,9))}${k("Wallet",p.wallet?esc(p.wallet.status):"No vinculada")}${k("Semillas elegibles",n(p.seedProvenance.eligible,2))}${k("Semillas excluidas",n(p.seedProvenance.excluded,2))}</div>${p.wallet?`<p class="mut">${esc(p.wallet.network)} · ${fecha(p.wallet.updated)}<br><code>${esc(p.wallet.address)}</code></p>`:'<p class="mut">No tiene wallet vinculada.</p>'}${p.wallet?.status==="pending"?'<div class="row"><button class="s" disabled>Aprobar · bloqueado</button><button class="s" disabled>Rechazar · bloqueado</button></div>':""}</div>`).join("")||'<p class="mut">No se encontraron coincidencias.</p>')+srvNav("mgr-players",r,renderMgrPlayers);
- }catch(e){host.innerHTML='<p class="bad">No se pudo consultar: '+esc(e.message)+'</p>'}
-}
-async function cargarRetirosMgr(){
- const host=$("mgr-withdrawals");if(!host)return;
- try{const st=srvState("mgr-withdrawals","");const r=await api("mgr/withdrawals?"+srvQS("mgr-withdrawals",""));
-  const back=srvLast("mgr-withdrawals",r);if(back){st.page=back;return cargarRetirosMgr()}
-  host.innerHTML=(r.items.map(w=>`<div class="card"><b>${n(w.amount,9)} MGR</b> · jugador #${n(w.playerId)} <span class="mut">· ${esc(w.status)}</span><p class="mut">${fecha(w.created)} · Wallet destino</p><code>${esc(w.walletAddress)}</code>${w.txHash?`<p class="mut">Hash registrado: <code>${esc(w.txHash)}</code></p>`:""}${w.status==="pending"?'<div class="row"><button class="s" disabled>Aprobar / pagar · bloqueado</button><button class="s" disabled>Rechazar · bloqueado</button></div><p class="mut">Registro de pago y hash deshabilitados mientras Mainnet permanezca bloqueado.</p>':""}</div>`).join("")||'<p class="mut">No hay retiros registrados.</p>')+srvNav("mgr-withdrawals",r,cargarRetirosMgr);
- }catch(e){host.innerHTML='<p class="bad">No se pudieron consultar los retiros: '+esc(e.message)+'</p>'}
-}
-// Wallets vinculadas: consulta de solo lectura (sin aprobar, rechazar ni modificar).
-async function cargarWalletsMgr(){
- const host=$("mgr-wallets-list"),sel=$("mgr-wallets-status");if(!host||!sel)return;
- const status=sel.value;
- try{const st=srvState("mgr-wallets",status);const r=await api("mgr/wallets?"+srvQS("mgr-wallets",status,status?"&status="+encodeURIComponent(status):""));
-  const back=srvLast("mgr-wallets",r);if(back){st.page=back;return cargarWalletsMgr()}
-  const c=r.counts||{};$("mgr-wallets-count").textContent=Object.keys(c).length?Object.entries(c).map(([k2,v])=>k2+": "+v).join(" · "):"Sin wallets registradas.";
-  host.innerHTML=(r.items.map(w=>`<div class="li"><span><b>${esc(w.name)} · #${n(w.playerId)}</b> <span class="mut">· ${esc(w.status)} · ${esc(w.network)}</span><br><code>${esc(w.address)}</code></span><span class="mut">${fecha(w.updated)}</span></div>`).join("")||'<p class="mut">No hay wallets con ese estado.</p>')+srvNav("mgr-wallets",r,cargarWalletsMgr);
- }catch(e){host.innerHTML='<p class="bad">No se pudieron consultar las wallets: '+esc(e.message)+'</p>'}
-}
-// Historial de asientos MGR: consulta de solo lectura paginada a 25.
-async function cargarLedgerMgr(){
- const host=$("mgr-ledger-list"),sel=$("mgr-ledger-kind");if(!host||!sel)return;
- const kind=sel.value;
- try{const st=srvState("mgr-ledger",kind);const r=await api("mgr/ledger?"+srvQS("mgr-ledger",kind,kind?"&kind="+encodeURIComponent(kind):""));
-  const back=srvLast("mgr-ledger",r);if(back){st.page=back;return cargarLedgerMgr()}
-  host.innerHTML=(r.items.map(x=>`<div class="li"><span><b>${esc(x.name)} · #${n(x.playerId)}</b> <span class="mut">· ${esc(x.kind)} · ${esc(x.delta)} MGR · ${n(x.seedsDelta)} semillas</span><br><span class="mut">${esc(x.detail||x.reference)}</span></span><span class="mut">${fecha(x.created)}</span></div>`).join("")||'<p class="mut">No hay asientos.</p>')+srvNav("mgr-ledger",r,cargarLedgerMgr);
- }catch(e){host.innerHTML='<p class="bad">No se pudo consultar el historial: '+esc(e.message)+'</p>'}
-}
-const k=(t,v)=>`<div class="k"><small>${t}</small><b>${v}</b></div>`;
+const k=(t,v)=>`<div class="k"><small>${t}</small><b>${v}</b>`;
+window.__MGRA={ $, api, esc, n, fecha, k, srvState, srvQS, srvLast, srvNav };
 async function actualizarResumenSalud(){
  const set=(id,estado,detalle,clase="ok")=>{const el=$(id);if(!el)return;el.innerHTML='<b class="'+clase+'">'+esc(estado)+'</b><br><span class="mut">'+esc(detalle)+'</span>';};
  for(const id of ["health-server","health-db","health-backup","health-r2"])set(id,"Consultando…","Esperá un momento","mut");
@@ -493,4 +325,4 @@ async function log(filtro){
   $("stars-list").innerHTML=(r.pagos.map(x=>`<div class="li"><span>#${esc(x.player_id)} · ${n(x.stars)} ⭐<br><span class="mut"><code>${esc(x.charge_id)}</code></span></span><span class="mut">${fecha(x.created)}</span></div>`).join("")||'<p class="mut">Nada todavía</p>')+srvNav("stars-payments",r.pagosPage,()=>log());
  }catch(e){host.innerHTML='<div class="card"><p class="bad">No se pudo cargar el historial: '+esc(e.message)+'</p><button class="s" onclick="log()">↻ Reintentar</button></div>'}
 }
-</script><script src="/admin-market.js"></script></body></html>
+</script><script type="module" src="/mgr/admin-mgr.js"></script><script src="/admin-market.js"></script></body></html>
