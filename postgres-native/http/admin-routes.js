@@ -71,29 +71,26 @@ export function createPostgresAdminHttpHandler({pool,service,secret,publicStateC
   const known=new Set(["/admin/stats","/admin/monetizacion","/admin/community","/admin/community/channel","/admin/community/sponsor","/admin/community/channel/delete","/admin/community/toggle","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos","/admin/mgr/readonly-status","/admin/mgr/test-wallet-status","/admin/mgr/dashboard","/admin/mgr/players","/admin/mgr/withdrawals","/admin/mgr/wallets","/admin/mgr/ledger","/admin/dar","/admin/suspender","/admin/cosmeticos","/admin/granjero","/admin/eventos","/admin/evento","/admin/evento/accion","/admin/codigos","/admin/codigo","/admin/codigo/auto","/admin/codigo/accion","/admin/mercado","/admin/mercado/abuso","/admin/mercado/decisiones","/admin/mercado/jugador","/admin/mercado/riesgo","/admin/mercado/restricciones","/admin/mercado/jugador/decision","/admin/mercado/jugador/nota","/admin/mercado/riesgo/revisar","/admin/mercado/restringir","/admin/mercado/restriccion/levantar"]);
   if(!known.has(path))return false;
   if(!authorized(req,secret)){json(res,401,{error:"No autorizado"});return true;}
-  const excludedMarketPaths=new Set(["/admin/mercado","/admin/mercado/abuso","/admin/mercado/decisiones","/admin/mercado/jugador","/admin/mercado/riesgo","/admin/mercado/restricciones","/admin/mercado/jugador/decision","/admin/mercado/jugador/nota","/admin/mercado/riesgo/revisar","/admin/mercado/restringir","/admin/mercado/restriccion/levantar"]);
-  if(excludedMarketPaths.has(path)){json(res,503,{error:"El módulo de mercado está excluido de esta migración PostgreSQL"});return true;}
   const readOnly=["/admin/mercado","/admin/mercado/abuso","/admin/mercado/decisiones","/admin/mercado/jugador","/admin/mercado/riesgo","/admin/mercado/restricciones","/admin/eventos","/admin/codigos","/admin/stats","/admin/monetizacion","/admin/community","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos","/admin/mgr/readonly-status","/admin/mgr/test-wallet-status","/admin/mgr/dashboard","/admin/mgr/players","/admin/mgr/withdrawals","/admin/mgr/wallets","/admin/mgr/ledger"].includes(path);
   if((readOnly&&req.method!=="GET")||(!readOnly&&req.method!=="POST")){json(res,405,{error:"Método no permitido"});return true;}
   try{
    const timestamp=now();
    const marketAdminPaths=["/admin/mercado","/admin/mercado/abuso","/admin/mercado/decisiones","/admin/mercado/jugador","/admin/mercado/riesgo","/admin/mercado/restricciones","/admin/mercado/jugador/decision","/admin/mercado/jugador/nota","/admin/mercado/riesgo/revisar","/admin/mercado/restringir","/admin/mercado/restriccion/levantar"];
    if(marketAdminPaths.includes(path)){
-    json(res,503,{error:"El módulo de mercado está excluido de esta migración PostgreSQL"});return true;
     if(!service){json(res,503,{error:"Administración del mercado no configurada"});return true;}
     if(path==="/admin/mercado"||path==="/admin/mercado/decisiones"||path==="/admin/mercado/riesgo"||path==="/admin/mercado/restricciones"){
      const snapshot=await service.adminMercado({actorId:"admin",now:timestamp});
      if(path==="/admin/mercado"){json(res,200,snapshot);return true;}
      if(path==="/admin/mercado/decisiones"){json(res,200,{decisions:snapshot.decisions||[]});return true;}
-     if(path==="/admin/mercado/restricciones"){json(res,200,{restrictions:snapshot.restrictions||[]});return true;}
+     if(path==="/admin/mercado/restricciones"){const history=await pool.query("SELECT player_id,action,expires_at,reason,occurred_at AS occurred FROM market_restriction_log ORDER BY occurred_at DESC LIMIT 200");json(res,200,{active:snapshot.restrictions||[],history:history.rows||[]});return true;}
      const totals={};
      for(const event of snapshot.risks||[]){const key=String(event.kind||"unknown");totals[key]=(totals[key]||0)+1;}
      json(res,200,{demoEnabled:false,events:snapshot.risks||[],totals,reviewOnly:true,windowDays:30});return true;
     }
     if(path==="/admin/mercado/abuso"){
      const [events,totals]=await Promise.all([
-      pool.query("SELECT player_id,route,reason,occurred_at AS occurred FROM market_abuse_events ORDER BY occurred_at DESC LIMIT 100"),
-      pool.query("SELECT COUNT(*)::int AS total,COUNT(DISTINCT player_id)::int AS players FROM market_abuse_events WHERE occurred_at>=$1",[timestamp-30*24*HOUR]),
+      pool.query("SELECT player_id,route,reason,occurred_at AS occurred FROM request_abuse_events ORDER BY occurred_at DESC LIMIT 100"),
+      pool.query("SELECT COUNT(*)::int AS total,COUNT(DISTINCT player_id)::int AS players FROM request_abuse_events WHERE occurred_at>=$1",[timestamp-30*24*HOUR]),
      ]);
      json(res,200,{events:events.rows||[],totals:totals.rows[0]||{total:0,players:0},retentionDays:30});return true;
     }
