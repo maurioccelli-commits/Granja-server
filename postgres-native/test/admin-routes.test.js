@@ -9,10 +9,10 @@ function setup(){
  const calls=[],pool={
   async query(sql,args=[]){
    calls.push({scope:"pool",sql,args});
+   if(sql.includes("FROM ad_log"))return {rows:[{total:8,h24:2,ads_total:5,ads_h24:1,mon_total:3,mon_h24:1}]};
    if(sql.includes("COUNT(*)::int AS total"))return {rows:[{total:2,activos24h:1,activos7d:2,nuevos24h:1,suspendidos:0}]};
    if(sql==="SELECT state FROM players")return {rows:[{state:{harv:200,seeds:[2,3],stakes:[1,2],animals:[{n:2},{n:1}]}},{state:{harv:50,seeds:[1],stakes:[0],animals:[{n:1}]}}]};
    if(sql.includes("FROM payment_events"))return {rows:[{pagos:1,total:"50",total24h:"50",total7d:"50"}]};
-   if(sql.includes("FROM ad_log"))return {rows:[{total:8,h24:2,ads_total:5,ads_h24:1,mon_total:3,mon_h24:1}]};
    if(sql.includes("FROM community_channels"))return {rows:[{id:"canal",title:"Canal",url:"https://t.me/canal",chat_id:"@canal",enabled:true,created:1,updated:2}]};
    if(sql.includes("FROM community_sponsors"))return {rows:[{id:"sponsor",title:"Sponsor",url:"https://t.me/app?startapp=x",enabled:true,created:1,updated:2}]};
    if(sql.includes("FROM ad_events")&&sql.includes("GROUP BY"))return {rows:[{player_id:"77",name:"Tester",videos:1,impressions:2,clicks:1,revenue:"0.004"}]};
