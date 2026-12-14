@@ -274,7 +274,7 @@ export function createMarketApplicationService({pool,active=false,preparePlayer=
    pool.query("SELECT r.*,p.name reviewer_name,s.name seller_name FROM market_reviews r LEFT JOIN players p ON p.id=r.reviewer_id LEFT JOIN players s ON s.id=r.seller_id ORDER BY r.created_at DESC LIMIT 200"),
    pool.query("SELECT * FROM market_risk_events ORDER BY occurred_at DESC LIMIT 200"),
    pool.query("SELECT r.player_id,p.name,r.expires_at,r.reason,r.created_at FROM market_restrictions r LEFT JOIN players p ON p.id=r.player_id WHERE r.expires_at>$1 ORDER BY r.expires_at LIMIT 100",[now]),
-   pool.query("SELECT * FROM market_abuse_events ORDER BY occurred_at DESC LIMIT 100"),
+   pool.query("SELECT * FROM request_abuse_events ORDER BY occurred_at DESC LIMIT 100"),
    pool.query("SELECT n.*,p.name player_name FROM market_player_notes n LEFT JOIN players p ON p.id=n.player_id ORDER BY n.created_at DESC LIMIT 100"),
    pool.query("SELECT d.*,p.name player_name FROM market_admin_decisions d LEFT JOIN players p ON p.id=d.player_id ORDER BY d.created_at DESC LIMIT 100"),
   ]);
