@@ -32,6 +32,7 @@ import {buildLegacyRankingView} from "./ranking-view.js";
 import {createCommunityActionHandlers} from "./community-actions.js";
 import {createFarmerActionHandlers} from "./farmer-actions.js";
 import {createCosmeticActionHandlers} from "./cosmetic-actions.js";
+import {createEventActionHandlers} from "./event-actions.js";
 
 export function createFarmApplicationService(options={}){
   const {pool,actionRunner,modifiers,rng=Math.random,waterPrice,isCropUnlocked}=options;
@@ -66,6 +67,7 @@ export function createFarmApplicationService(options={}){
     ...createCommunityActionHandlers({recordLedger}),
     ...createFarmerActionHandlers({cropCount:options.crops?.length||25,trialDays:options.publicStateConfig?.rules?.farmer?.trialDays??2,waterRules:options.publicStateConfig?.rules?.water,modifiers:(ctx,state)=>ctx.modifiers??modifiers?.(ctx,state)??{},recordLedger}),
     ...createCosmeticActionHandlers({themes:options.themes||options.publicStateConfig?.themes||[],decor:options.decor||options.publicStateConfig?.decor||[],recordLedger}),
+    ...createEventActionHandlers({recordLedger,cropCount:options.crops?.length||25}),
   };
   const prepareModifiers=async(ctx,state)=>{
     const suppliedAt=options.farmerOffline?.modifiersAt;
