@@ -30,7 +30,7 @@ export async function buildLegacyRankingView(pool,playerId,now,{crops=[]}={}){
  const myStake=staked.findIndex(row=>row.id===id);
  return {
   prizes:WEEKLY_PRIZES,
-  weekEnds:(week*7-3+7)*7*HOUR+TZ_OFFSET,
+  weekEnds:(week*7-3+7)*24*HOUR+TZ_OFFSET,
   now,
   monthly:{top:podium(monthly.rows||[]),me:monthlyScore>0?{rank:1+Number(monthlyRank.rows[0]?.n||0),score:score(monthlyScore)}:null,prizes:MONTHLY_PRIZES,ends:monthEnd(month)},
   weekly:{top:podium(weekly.rows||[]),me:weeklyScore>0?{rank:1+Number(weeklyRank.rows[0]?.n||0),score:score(weeklyScore)}:null},
