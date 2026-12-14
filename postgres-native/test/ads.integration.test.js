@@ -28,7 +28,7 @@ test("Adsgram and Monetag rewards are durable, provenance-safe and idempotent in
   const start1=await service.mutate({playerId:id,requestId:randomUUID(),route:"anuncio/inicio",payload:{tipo:"semillas"},now});
   assert.equal(start1.result.orden[0],"adsgram");
   const claimId=randomUUID();
-  const claim=await service.mutate({playerId:id,requestId:claimId,route:"anuncio/reclamar",payload:{prov:"adsgram"},now:now+11_000});
+  const claim=await service.mutate({playerId:id,requestId:claimId,route:"anuncio/reclamar",payload:{prov:"adsgram",ymid:start1.result.ymids.adsgrams.adsgram},now:now+11_000});
   assert.equal(claim.result.reward.qty,1);
   const afterAdsgram=await getPlayer(pool,id);
   const crop=claim.result.reward.crop;
@@ -36,13 +36,13 @@ test("Adsgram and Monetag rewards are durable, provenance-safe and idempotent in
   assert.deepEqual(afterAdsgram.state.seedLots[crop],{eligible:1,excluded:0});
   assert.equal((await pool.query("SELECT COUNT(*)::int n FROM ad_rewards WHERE player_id=$1",[id])).rows[0].n,1);
   assert.equal((await pool.query("SELECT COUNT(*)::int n FROM ad_log WHERE player_id=$1",[id])).rows[0].n,1);
-  const duplicate=await service.mutate({playerId:id,requestId:randomUUID(),route:"ad/reward",payload:{provider:"adsgram",ymid:start1.result.ymid},now:now+12_000});
+  const duplicate=await service.mutate({playerId:id,requestId:randomUUID(),route:"ad/reward",payload:{provider:"adsgram",ymid:start1.result.ymids.adsgram},now:now+12_000});
   assert.equal(duplicate.result.duplicate,true);
   assert.equal((await getPlayer(pool,id)).state.seeds[crop],1);
   const start2=await service.mutate({playerId:id,requestId:randomUUID(),route:"anuncio/inicio",payload:{tipo:"agua"},now:now+42_000});
   assert.equal(start2.result.orden[0],"monetag");
   const callbackArgs={secret:"mon-secret",query:{
-   ymid:start2.result.ymid,event_type:"impression",reward_event_type:"valued",estimated_price:"0.003",zone_id:"zone"
+   ymid:start2.result.ymids.monetag,event_type:"impression",reward_event_type:"valued",estimated_price:"0.003",zone_id:"zone"
   },now:now+43_000};
   const concurrentCallbacks=await Promise.all([
    service.monetagPostback(callbackArgs),
@@ -57,7 +57,7 @@ test("Adsgram and Monetag rewards are durable, provenance-safe and idempotent in
   assert.equal((await pool.query("SELECT COUNT(*)::int n FROM ad_events WHERE player_id=$1 AND provider='monetag'",[id])).rows[0].n,1);
   assert.equal((await pool.query("SELECT COUNT(*)::int n FROM farm_activity WHERE player_id=$1 AND event_type='video'",[id])).rows[0].n,1);
   const duplicateCallback=await service.monetagPostback({secret:"mon-secret",query:{
-   ymid:start2.result.ymid,event_type:"impression",reward_event_type:"valued",estimated_price:"0.003"
+   ymid:start2.result.ymids.monetag,event_type:"impression",reward_event_type:"valued",estimated_price:"0.003"
   },now:now+44_000});
   assert.deepEqual(duplicateCallback,{ok:true,duplicate:true});
   assert.equal((await getPlayer(pool,id)).state.extra.ag,1);
@@ -106,16 +106,16 @@ test("Ads provider HTTP callbacks validate secrets and grant each real PostgreSQ
   assert.equal(wrongSecret.status,401);
   const adsResult=await invoke(handler,"/ads/reward?secret=ads-http-secret&userid="+id);
   assert.equal(adsResult.status,200);assert.equal(adsResult.body.ok,true);
-  assert.equal((await pool.query("SELECT status FROM ad_tickets WHERE ymid=$1",[adsTicket.result.ymid])).rows[0].status,"rewarded");
-  assert.equal((await pool.query("SELECT COUNT(*)::int n FROM ad_rewards WHERE ymid=$1",[adsTicket.result.ymid])).rows[0].n,1);
+  assert.equal((await pool.query("SELECT status FROM ad_tickets WHERE ymid=$1",[adsTicket.result.ymids.adsgram])).rows[0].status,"rewarded");
+  assert.equal((await pool.query("SELECT COUNT(*)::int n FROM ad_rewards WHERE ymid=$1",[adsTicket.result.ymids.adsgram])).rows[0].n,1);
   const monetagTicket=await service.mutate({playerId:id,requestId:randomUUID(),route:"anuncio/inicio",payload:{tipo:"agua"},now:now+60_000});
   callbackNow=now+61_000;
-  const monetagUrl="/ads/monetag?secret=mon-http-secret&ymid="+encodeURIComponent(monetagTicket.result.ymid)+"&event_type=impression&reward_event_type=valued";
+  const monetagUrl="/ads/monetag?secret=mon-http-secret&ymid="+encodeURIComponent(monetagTicket.result.ymids.monetag)+"&event_type=impression&reward_event_type=valued";
   const [first,duplicate]=await Promise.all([invoke(handler,monetagUrl),invoke(handler,monetagUrl)]);
   assert.equal(first.status,200);assert.equal(duplicate.status,200);
   assert.equal([first.body,duplicate.body].filter(body=>body.recompensado===true).length,1);
   assert.equal([first.body,duplicate.body].filter(body=>body.duplicate===true).length,1);
-  assert.equal((await pool.query("SELECT COUNT(*)::int n FROM ad_rewards WHERE ymid=$1",[monetagTicket.result.ymid])).rows[0].n,1);
+  assert.equal((await pool.query("SELECT COUNT(*)::int n FROM ad_rewards WHERE ymid=$1",[monetagTicket.result.ymids.monetag])).rows[0].n,1);
  }finally{
   await pool.query("DELETE FROM ad_events WHERE player_id=$1",[id]).catch(()=>{});
   await pool.query("DELETE FROM ad_rewards WHERE player_id=$1",[id]).catch(()=>{});
