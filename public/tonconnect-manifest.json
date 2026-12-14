@@ -1,5 +1,5 @@
 {
-  "url": "https://granja-server-production.up.railway.app",
+  "url": "https://mini-granja-postgresql-production.up.railway.app",
   "name": "Mini Granja - Mini Token",
-  "iconUrl": "https://granja-server-production.up.railway.app/mgr-icon.png"
+  "iconUrl": "https://mini-granja-postgresql-production.up.railway.app/mgr-icon.png"
 }
