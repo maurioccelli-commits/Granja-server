@@ -26,7 +26,7 @@ const EMPTY_TABLES=[
  "coops","coop_members","coop_help_log","game_codes","code_redemptions","code_failures","game_events",
  "farm_activity","ad_events","payment_events","admin_audit","alerts","ad_tickets","ad_rewards","ad_log",
  "community_channels","community_sponsors","community_claims","market_listings","market_ledger","market_requests",
- "market_reviews","market_rate_limits","market_abuse_events","market_risk_events","market_restrictions",
+ "market_reviews","request_rate_limits","request_abuse_events","market_risk_events","market_restrictions",
  "market_restriction_log","market_player_notes","market_admin_decisions",
 ];
 const IDENTITY_TABLES=["game_events","farm_activity","alerts","admin_audit"];
