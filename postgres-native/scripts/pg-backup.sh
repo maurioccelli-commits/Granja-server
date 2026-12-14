@@ -7,6 +7,7 @@ usage() {
 Usage:
   pg-backup.sh backup [output-directory]
   pg-backup.sh verify <backup.dump>
+  pg-backup.sh download <backup.dump-name> [output-directory]
   pg-backup.sh restore <backup.dump>
 
 Required:
@@ -94,6 +95,30 @@ case "$mode" in
     fi
     printf 'SHA256=%s\n' "$actual"
     echo "BACKUP_VERIFY_OK"
+    ;;
+  download)
+    name=""
+    if [ "$#" -ge 2 ]; then name="$2"; fi
+    if [[ ! "$name" =~ ^mini-granja-postgres-[0-9]{8}T[0-9]{6}Z\.dump$ ]]; then
+      echo "A valid PostgreSQL backup filename is required" >&2; exit 2
+    fi
+    if [ -z "$R2_ENDPOINT" ] || [ -z "$R2_BUCKET" ]; then echo "R2_ENDPOINT and R2_BUCKET are required" >&2; exit 2; fi
+    command -v aws >/dev/null || { echo "aws CLI required for R2 download" >&2; exit 2; }
+    if [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then echo "R2 credentials are required" >&2; exit 2; fi
+    out_dir="./postgres-backups"
+    if [ "$#" -ge 3 ]; then out_dir="$3"; fi
+    mkdir -p "$out_dir"
+    prefix="$R2_PREFIX"
+    if [ -z "$prefix" ]; then prefix="postgresql"; fi
+    file="$out_dir/$name"
+    aws --endpoint-url "$R2_ENDPOINT" --region auto s3 cp "s3://$R2_BUCKET/$prefix/$name" "$file"
+    aws --endpoint-url "$R2_ENDPOINT" --region auto s3 cp "s3://$R2_BUCKET/$prefix/$name.manifest" "$file.manifest"
+    chmod 600 "$file" "$file.manifest"
+    pg_restore --list "$file" >/dev/null
+    actual="$(sha256sum "$file" | awk '{print $1}')"
+    expected="$(sed -n 's/^sha256=//p' "$file.manifest")"
+    if [ -z "$expected" ] || [ "$actual" != "$expected" ]; then echo "Downloaded backup checksum does not match manifest" >&2; exit 4; fi
+    printf 'DOWNLOAD_OK=%s\nSHA256=%s\n' "$file" "$actual"
     ;;
   restore)
     file=""
