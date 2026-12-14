@@ -24,7 +24,9 @@ echo "R2_DOWNLOAD_BYTE_COMPARE_OK"
 
 suffix="$(date -u +%Y%m%d%H%M%S)"
 drill_db="mgr_r2_restore_$suffix"
-target_url="$(node -e 'const u=new URL(process.env.DATABASE_URL);u.pathname="/"+process.argv[1];process.stdout.write(u.toString())' "$drill_db")"
+base_url="${DATABASE_URL%%\?*}"
+query_part="${DATABASE_URL#"$base_url"}"
+target_url="${base_url%/*}/$drill_db$query_part"
 createdb --maintenance-db="$DATABASE_URL" "$drill_db"
 cleanup() { dropdb --if-exists --maintenance-db="$DATABASE_URL" "$drill_db" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
