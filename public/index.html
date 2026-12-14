@@ -1575,25 +1575,29 @@ document.querySelectorAll("[data-q]").forEach((b) => b.onclick = () => {
 });
 $("mgrConvert").onclick = async () => {
   const crop = +$("mgrCrop").value, qty = Math.floor(Number($("mgrQty").value)), c = S.crops[crop];
-  if (!(qty > 0)) return toast("Escribí cuántas semillas querés convertir", true);
+  if (!(qty > 0) || !Number.isSafeInteger(qty)) return toast("Escribí una cantidad válida de semillas", true);
+  const requestId = globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : undefined;
+  $("mgrConvert").disabled = true;
   try {
-    M = await api("ton/convertir", { crop, qty }); $("mgrQty").value = ""; await refrescar(); renderMgr();
+    M = await api("ton/convertir", { crop, qty, requestId }, requestId); $("mgrQty").value = ""; await refrescar(); renderMgr();
     toast(`Convertiste ${num(qty)} semillas de ${c.name} 💎`);
   } catch (e) { toast(e.message, true); buzz("heavy"); }
+  finally { renderMgr(); }
 };
 $("mgrBuyCrop").onchange = mgrBuyPreview;
 $("mgrBuyQty").oninput = mgrBuyPreview;
 $("mgrBuySeeds").onclick = async () => {
   const crop = +$("mgrBuyCrop").value, qty = Math.floor(Number($("mgrBuyQty").value)), item = S.crops[crop];
   if (!(qty > 0) || !Number.isSafeInteger(qty)) return toast("Escribí una cantidad válida de semillas", true);
+  const requestId = globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : undefined;
   $("mgrBuySeeds").disabled = true;
   try {
-    M = await api("ton/intercambiar", { crop, qty });
+    M = await api("ton/intercambiar", { crop, qty, requestId }, requestId);
     $("mgrBuyQty").value = "";
     await refrescar(); renderMgr();
     toast(`Intercambiaste MGR por ${num(qty)} semillas de ${item.name}. No serán convertibles a MGR.`);
   } catch (e) { toast(e.message, true); buzz("heavy"); }
-  finally { $("mgrBuySeeds").disabled = !(M?.conversion?.seedExchangeEnabled === true && M?.wallet?.network === "mainnet" && M?.wallet?.status === "approved"); }
+  finally { renderMgr(); }
 };
 $("mgrWithdraw").onclick = async () => {
   const amount = $("mgrWithdrawAmount").value.trim();
