@@ -73,6 +73,6 @@ The connected Railway integration returns names only (`valuesRedacted=true`); it
 
 - Confirm every required application/provider variable is present on the isolated PostgreSQL service.
 - Confirm `DATABASE_URL` resolves to the intended PostgreSQL database.
-- Confirm R2 upload/download/restore works with the preserved credentials and the `postgresql/` prefix.
+- Confirm production R2 upload/download/restore works with the production credentials and its dedicated production prefix. The testnet-only `postgresql-staging-drill/` prefix has already passed an end-to-end drill.
 - Confirm `/health` and `/ready`, then run the full runtime/provider smoke suite.
 - Keep the original SQLite service, volume and variables unchanged until the rollback window has expired.

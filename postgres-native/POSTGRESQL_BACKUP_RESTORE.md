@@ -46,13 +46,28 @@ Restore only into a separate, disposable PostgreSQL database. Create the target 
 
 The script refuses to restore without the explicit CONFIRM_POSTGRES_RESTORE=YES gate. Restore uses --clean --if-exists; it is destructive to the target database. After restore, compare table counts, row counts, sequences, constraints, indexes and canonical row hashes, then run application smoke/regression tests.
 
+## Completed testnet R2 upload/download/restore drill — 2026-12-14
+
+The candidate service `Mini-Granja-PostgreSQL` used the R2 credentials referenced from `Granja-MGR-Testnet`. The drill wrote only to the testnet bucket under the isolated object prefix `postgresql-staging-drill/`; it did not use production R2.
+
+Evidence:
+- Object: `mini-granja-postgres-20261214T042130Z.dump` plus its `.manifest`.
+- Archive size: 150.7 KiB.
+- SHA-256: `759f3980f65d544ebd4ddc59dd188d7e923e8db87b6fa1e78af315b2ec96d1f2`.
+- Upload succeeded; the archive and manifest were downloaded from R2; the local and downloaded archive bytes matched and the manifest checksum matched.
+- The downloaded archive restored into a newly created temporary database on the staging PostgreSQL instance. `pg_restore` completed, 40 public tables were present, and exact per-table row counts matched the source database.
+- The temporary restore database was dropped after verification. A subsequent cleanup check found zero remaining drill databases.
+- The candidate service was returned to the PostgreSQL application image; its `/ready` healthcheck passed.
+
+This proves the testnet R2 path end-to-end. It does not prove production R2 access, scheduled backups, bucket versioning/retention, measured RPO/RTO or a production restore.
+
 ## Operational requirements before production
 
-- Use a dedicated R2 bucket and scoped credentials separate from the SQLite backup bucket.
-- Enable bucket versioning/retention or implement an independently reviewed retention job; this script intentionally performs no deletion.
+- For production, use a dedicated R2 bucket and scoped credentials separate from both SQLite and testnet PostgreSQL backups. The completed testnet drill used only the `postgresql-staging-drill/` prefix in the testnet bucket.
+- Enable bucket versioning/retention or implement an independently reviewed retention job; this script intentionally performs no deletion. No recurring PostgreSQL R2 backup schedule is configured yet.
 - Confirm server/client major-version compatibility.
 - Encrypt access to backup objects and restrict download permissions.
-- Run a restore drill from the R2 object, not just from a local file.
+- Run a restore drill from the R2 object, not just from a local file. The testnet drill passed on 2026-12-14; repeat against the dedicated production bucket before cutover.
 - Measure restore duration and define RPO/RTO with the owner.
 - Document final-delta capture, freeze window, rollback point and restore owner.
 
