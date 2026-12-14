@@ -38,5 +38,27 @@ jobs:
         run: node --no-warnings postgres-native/scripts/runtime-smoke.js
         env:
           DATABASE_URL: postgres://granja_test:granja_test@localhost:5432/granja_test
+      - name: PostgreSQL backup and restore rehearsal
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          bash -n postgres-native/scripts/pg-backup.sh
+          mkdir -p /tmp/granja-pg-backups
+          bash postgres-native/scripts/pg-backup.sh backup /tmp/granja-pg-backups
+          BACKUP_FILE="$(find /tmp/granja-pg-backups -name '*.dump' -print -quit)"
+          test -n "$BACKUP_FILE"
+          bash postgres-native/scripts/pg-backup.sh verify "$BACKUP_FILE"
+          RESTORE_URL="postgres://granja_test:granja_test@localhost:5432/granja_restore_test"
+          createdb "$RESTORE_URL"
+          PG_RESTORE_TARGET_URL="$RESTORE_URL" CONFIRM_POSTGRES_RESTORE=YES bash postgres-native/scripts/pg-backup.sh restore "$BACKUP_FILE"
+          SOURCE_TABLES="$(psql "$DATABASE_URL" -X -A -t -c "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'")"
+          RESTORED_TABLES="$(psql "$RESTORE_URL" -X -A -t -c "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'")"
+          SOURCE_PLAYERS="$(psql "$DATABASE_URL" -X -A -t -c 'SELECT COUNT(*) FROM players')"
+          RESTORED_PLAYERS="$(psql "$RESTORE_URL" -X -A -t -c 'SELECT COUNT(*) FROM players')"
+          test "$SOURCE_TABLES" = "$RESTORED_TABLES"
+          test "$SOURCE_PLAYERS" = "$RESTORED_PLAYERS"
+          echo "POSTGRES_BACKUP_RESTORE_OK tables=$RESTORED_TABLES players=$RESTORED_PLAYERS"
+        env:
+          DATABASE_URL: postgres://granja_test:granja_test@localhost:5432/granja_test
       - name: Frontend syntax suite
         run: npm run test:frontend
