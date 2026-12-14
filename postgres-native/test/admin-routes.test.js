@@ -18,6 +18,18 @@ function setup(){
    if(sql.includes("FROM payment_events")&&sql.includes("external_id AS charge_id"))return {rows:[{player_id:"77",stars:50,charge_id:"charge-1",created:now}]};
    if(sql.includes("SELECT id,name,banned AS suspendido"))return {rows:[{id:"77",name:"Tester",suspendido:false,activo:now}]};
    if(sql.includes("FROM ad_log"))return {rows:[{total:8,h24:2,ads_total:5,ads_h24:1,mon_total:3,mon_h24:1}]};
+   if(sql.includes("schema_migrations WHERE version=10"))return {rowCount:1,rows:[{version:10}]};
+   if(sql.includes("FROM mgr_meta_nano"))return {rowCount:1,rows:[{value:"0"}]};
+   if(sql.includes("players_with_balance"))return {rowCount:1,rows:[{players_with_balance:0,ledger_entries:0,pending_withdrawals:0,wallets:0}]};
+   if(sql.includes("AS players,"))return {rowCount:1,rows:[{players:2,wallets:0,wallets_pending:0,withdrawals_pending:0,ledger_entries:0}]};
+   if(sql.includes("FROM mgr_daily_conversions"))return {rowCount:0,rows:[]};
+   if(sql.includes("FROM mgr_wallets w")&&sql.includes("COUNT(*)"))return {rowCount:1,rows:[{total:0}]};
+   if(sql.includes("FROM mgr_wallets w LEFT JOIN"))return {rowCount:0,rows:[]};
+   if(sql.includes("FROM mgr_wallets")&&sql.includes("GROUP BY status"))return {rowCount:0,rows:[]};
+   if(sql.includes("FROM mgr_withdrawals")&&sql.includes("COUNT(*)"))return {rowCount:1,rows:[{total:0}]};
+   if(sql.includes("FROM mgr_withdrawals"))return {rowCount:0,rows:[]};
+   if(sql.includes("FROM mgr_ledger l")&&sql.includes("COUNT(*)"))return {rowCount:1,rows:[{total:0}]};
+   if(sql.includes("FROM mgr_ledger l LEFT JOIN"))return {rowCount:0,rows:[]};
    if(sql.includes("COUNT(*)::int AS total"))return {rows:[{total:2,activos24h:1,activos7d:2,nuevos24h:1,suspendidos:0}]};
    if(sql==="SELECT state FROM players")return {rows:[{state:{harv:200,seeds:[2,3],stakes:[1,2],animals:[{n:2},{n:1}]}},{state:{harv:50,seeds:[1],stakes:[0],animals:[{n:1}]}}]};
    if(sql.includes("FROM payment_events"))return {rows:[{pagos:1,total:"50",total24h:"50",total7d:"50"}]};
@@ -151,7 +163,7 @@ test("admin referrals reports qualified progress from PostgreSQL referral record
 test("admin MGR status is visible but accounting, wallet proof and transactions remain disabled",async()=>{
  const {handler}=setup();
  for(const [path,expected] of [
-  ["/admin/mgr/readonly-status",{transactionsEnabled:false,tokenEnabled:false,accountingSchema:0}],
+  ["/admin/mgr/readonly-status",{transactionsEnabled:false,tokenEnabled:false,accountingSchema:1,accountingAvailable:true,playersWithBalance:0}],
   ["/admin/mgr/test-wallet-status",{transactionsEnabled:false,walletProofTestEnabled:false,walletStorage:false}],
  ]){
   const req=request(path),res=response();await handler(req,res,url(req.url));assert.equal(res.status,200,res.body);
@@ -163,7 +175,7 @@ test("MGR admin dashboard and ledgers remain visible as explicit empty PostgreSQ
  const {handler}=setup();
  const dashboard=request("/admin/mgr/dashboard?compact=1"),dashboardRes=response();
  await handler(dashboard,dashboardRes,url(dashboard.url));assert.equal(dashboardRes.status,200);
- const d=JSON.parse(dashboardRes.body);assert.equal(d.schemaVersion,0);assert.equal(d.migration.status,"postgresql_not_migrated");
+ const d=JSON.parse(dashboardRes.body);assert.equal(d.schemaVersion,1);assert.equal(d.migration.status,"nano_v1");assert.equal(d.accountingAvailable,true);
  assert.deepEqual(d.ledger,[]);assert.deepEqual(d.dailyConversions,[]);assert.equal(d.transactionsEnabled,false);
  for(const path of ["/admin/mgr/players","/admin/mgr/withdrawals","/admin/mgr/wallets","/admin/mgr/ledger"]){
   const req=request(path),res=response();await handler(req,res,url(req.url));assert.equal(res.status,200,path);
