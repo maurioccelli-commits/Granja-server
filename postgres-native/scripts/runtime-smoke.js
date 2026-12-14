@@ -1,7 +1,11 @@
 import {spawn} from "node:child_process";
 import {once} from "node:events";
+import crypto from "node:crypto";
+import pg from "pg";
+import {legacyPlayerRowToRecord} from "../application/legacy-player-state.js";
 
 const port=Number(process.env.POSTGRES_SMOKE_PORT||34123);
+const smokePool=new pg.Pool({connectionString:process.env.DATABASE_URL,max:1});
 const child=spawn(process.execPath,["--no-warnings","postgres-native/server.js"],{
   cwd:process.cwd(),
   env:{...process.env,PORT:String(port),BOT_TOKEN:"postgres-runtime-smoke-token",STARS_ENABLED:"false",MARKET_ENABLED:"false"},
@@ -32,6 +36,19 @@ try{
   if(health.status!==200)throw new Error(`/health returned ${health.status}`);
   const unauthenticated=await fetch(base+"/api/estado");
   if(unauthenticated.status!==401)throw new Error(`/api/estado expected 401 without Telegram initData, got ${unauthenticated.status}`);
+  const now=Date.now(),playerId="900000001";
+  const legacyRow={id:playerId,created:now,last_seen:now,collect_t:0,nt_at:0,extra:"{}",seeds:JSON.stringify(Array(25).fill(0)),stakes:JSON.stringify(Array(25).fill(0)),earned:JSON.stringify(Array(25).fill(0)),plots:"[]",collects:"[]",animals:null,harv:0,stake_t:0,seed:0,stake:0,stake_earned:0,name:"Runtime smoke",banned:0};
+  const player=legacyPlayerRowToRecord(legacyRow);
+  await smokePool.query("INSERT INTO players(id,telegram_user_id,name,banned,state,created_at,updated_at) VALUES($1,$1,$2,FALSE,$3::jsonb,$4,$5) ON CONFLICT(id) DO UPDATE SET telegram_user_id=EXCLUDED.telegram_user_id,name=EXCLUDED.name,banned=FALSE,state=EXCLUDED.state,created_at=EXCLUDED.created_at,updated_at=EXCLUDED.updated_at",[playerId,player.name,JSON.stringify(player.state),player.created_at,player.updated_at]);
+  const botToken="postgres-runtime-smoke-token";
+  const params=new URLSearchParams({auth_date:String(Math.floor(now/1000)),user:JSON.stringify({id:Number(playerId),first_name:"Runtime smoke"})});
+  const checkString=[...params.entries()].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([key,value])=>`${key}=${value}`).join("\\n");
+  const secret=crypto.createHmac("sha256","WebAppData").update(botToken).digest();
+  params.set("hash",crypto.createHmac("sha256",secret).update(checkString).digest("hex"));
+  const stateResponse=await fetch(base+"/api/estado",{headers:{"x-telegram-init-data":params.toString()}});
+  const stateBody=await stateResponse.json();
+  if(stateResponse.status!==200)throw new Error(`Authenticated /api/estado failed ${stateResponse.status}: ${JSON.stringify(stateBody)}`);
+  if(!stateBody||typeof stateBody!=="object"||!Array.isArray(stateBody.plots)||!Array.isArray(stateBody.animals))throw new Error("Authenticated /api/estado returned an incomplete player projection");
   const missing=await fetch(base+"/api/not-a-real-route");
   if(missing.status!==404)throw new Error(`unknown route expected 404, got ${missing.status}`);
   console.log("POSTGRES_RUNTIME_SMOKE_OK: server boot, migrations, readiness, auth guard and 404 dispatch");
@@ -42,4 +59,6 @@ try{
   child.kill("SIGTERM");
   await Promise.race([once(child,"exit"),new Promise(resolve=>setTimeout(resolve,5000))]);
   if(child.exitCode===null)child.kill("SIGKILL");
+  await smokePool.query("DELETE FROM players WHERE id=$1",[ "900000001" ]).catch(()=>{});
+  await smokePool.end();
 }
