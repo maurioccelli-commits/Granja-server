@@ -120,3 +120,37 @@ jobs:
           bash postgres-native/test/pg-backup-r2-alias.test.sh
       - name: Frontend syntax suite
         run: npm run test:frontend
+
+  mgr-ton-proof:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: granja_test
+          POSTGRES_PASSWORD: granja_test
+          POSTGRES_DB: granja_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U granja_test -d granja_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --ignore-scripts
+      - name: Apply MGR PostgreSQL migrations
+        env:
+          DATABASE_URL: postgres://granja_test:granja_test@localhost:5432/granja_test
+          PGSSLMODE: disable
+        run: node --no-warnings postgres-native/test/mgr-ton-proof-migration.integration.mjs
+      - name: Test TON Proof wallet linking and MGR read-only routes
+        run: node --no-warnings --test postgres-native/test/mgr-readonly-routes.test.js postgres-native/test/mgr-admin-readonly.test.js postgres-native/test/admin-routes.test.js
+      - name: TON Proof cryptographic regression
+        run: node --no-warnings test-ton-proof.mjs && node --no-warnings test-mgr-wallet-proof.mjs
+      - name: Syntax checks
+        run: node --check postgres-native/http/mgr-readonly-routes.js && node --check postgres-native/application/mgr-admin-readonly.js
