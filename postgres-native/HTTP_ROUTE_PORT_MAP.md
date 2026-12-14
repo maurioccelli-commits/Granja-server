@@ -28,7 +28,7 @@ The generic game adapter maps these legacy paths to application handlers:
 | `coop/crear`, `coop/unirse`, `coop/salir`, `coop/lista`, `coop/visita`, `coop/ayuda`, `coop/reclamar` | Cooperative application handlers; visit/help lock both player rows in ascending BIGINT order and persist both states in one transaction. The secondary player receives the legacy pre-action lifecycle only; visit preserves its custom response shape. |
 | `animal/comprar`, `animal/nivel`, `animal/nombre`, `animal/alimentar`, `animal/regar`, `animal/recoger`, `animal/vender`, `curar`, `remedio/comprar` | Animal actions |
 
-The animal-specific adapter additionally maps `animal/alimentar-individual`, `animal/regar-individual`, `animal/alimentar-todos`, `animal/regar-todos` and `animal/cuidado`. Individual/bulk routes are new additions requested for the PostgreSQL branch, not legacy routes.
+The community reward action uses the daily claim uniqueness constraint and game ledger; channel reward seeds are explicitly excluded from MGR conversion. The animal-specific adapter additionally maps `animal/alimentar-individual`, `animal/regar-individual`, `animal/alimentar-todos`, `animal/regar-todos` and `animal/cuidado`. Individual/bulk routes are new additions requested for the PostgreSQL branch, not legacy routes.
 
 ## Application logic present but not exposed as legacy HTTP routes
 
@@ -43,7 +43,7 @@ The animal-specific adapter additionally maps `animal/alimentar-individual`, `an
 |---|---|
 | State and activity | `GET /api/mi-granja` and `GET|POST /api/community/estado` are mounted; `GET /api/estado` is mounted separately |
 | Time simulation and farmer | `test/advance-time`, `granjero/prueba`, `granjero/config`, `granjero/semillas`, `avisos`; `granjero/alquilar` invoice-link route is mounted only when `STARS_ENABLED=true` |
-| Events and community | `community/estado` is mounted; `evento/reclamar`, `community/reclamar-canal`, `community/abrir-patrocinador` remain pending |
+| Events and community | `community/estado`, `community/reclamar-canal` and `community/abrir-patrocinador` are mounted; channel claims verify membership through Telegram and atomically grant an excluded seed, sponsor clicks atomically grant the daily 25-harvest reward; `evento/reclamar` remains pending |
 | Market | Player-facing five legacy endpoints are mounted; admin/risk routes and complete response/rate-limit parity remain to validate |
 | Ads and acceleration | `anuncio/inicio` and `anuncio/reclamar` action adapters are mounted, but provider ticket creation/client polling parity remains pending; `acelerar` invoice-link route is mounted only when `STARS_ENABLED=true` |
 | Water and Stars invoices | `agua/comprar` remains pending; `agua/comprar-stars`, `regar-stars`, `animal/regar-stars`, `remedio/comprar-stars`, `adorno/comprar-stars`, `bienvenida/comprar-stars`, `animal/comprar-stars`, and `comprar-semillas` invoice links are mounted only when `STARS_ENABLED=true` |
