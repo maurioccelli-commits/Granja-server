@@ -70,9 +70,20 @@ try{
   const rankingBody=await rankingResponse.json();
   if(rankingResponse.status!==200||!Array.isArray(rankingBody.weekly?.top)||!Array.isArray(rankingBody.monthly?.top)||!Array.isArray(rankingBody.staked?.top))throw new Error(`Authenticated ranking failed ${rankingResponse.status}: ${JSON.stringify(rankingBody)}`);
   const buyId="00000000-0000-4000-8000-000000000101";
-  const buy=await fetch(base+"/api/comprar-semilla",{method:"POST",headers:{...authHeaders,"x-request-id":buyId},body:JSON.stringify({crop:0,qty:1})});
+  const buy=await fetch(base+"/api/comprar-semilla",{method:"POST",headers:{...authHeaders,"x-request-id":buyId},body:JSON.stringify({crop:0,qty:2})});
   const bought=await buy.json();
   if(buy.status!==200||bought.actionResult?.ok!==true)throw new Error(`Authenticated seed purchase failed ${buy.status}: ${JSON.stringify(bought)}`);
+  const farmerTrial=await fetch(base+"/api/granjero/prueba",{method:"POST",headers:{...authHeaders,"x-request-id":"00000000-0000-4000-8000-000000000103"},body:"{}"});
+  const farmerTrialBody=await farmerTrial.json();
+  if(farmerTrial.status!==200||farmerTrialBody.actionResult?.ok!==true||!farmerTrialBody.farmer?.active)throw new Error("Farmer free trial did not activate");
+  const farmerConfig=await fetch(base+"/api/granjero/config",{method:"POST",headers:{...authHeaders,"x-request-id":"00000000-0000-4000-8000-000000000104"},body:JSON.stringify({crop:0,on:{pl:true,co:true}})});
+  if(farmerConfig.status!==200)throw new Error(`Farmer configuration failed: ${farmerConfig.status}`);
+  const farmerSeeds=await fetch(base+"/api/granjero/semillas",{method:"POST",headers:{...authHeaders,"x-request-id":"00000000-0000-4000-8000-000000000105"},body:JSON.stringify({crop:0,qty:1})});
+  if(farmerSeeds.status!==200)throw new Error(`Farmer seed transfer failed: ${farmerSeeds.status}`);
+  const water=await fetch(base+"/api/agua/comprar",{method:"POST",headers:{...authHeaders,"x-request-id":"00000000-0000-4000-8000-000000000106"},body:JSON.stringify({hours:12})});
+  if(water.status!==200)throw new Error(`Water stock purchase failed: ${water.status}`);
+  const notices=await fetch(base+"/api/avisos",{method:"POST",headers:{...authHeaders,"x-request-id":"00000000-0000-4000-8000-000000000107"},body:JSON.stringify({on:false})});
+  if(notices.status!==200)throw new Error(`Notification preference update failed: ${notices.status}`);
   const plantId="00000000-0000-4000-8000-000000000102";
   const plant=await fetch(base+"/api/sembrar",{method:"POST",headers:{...authHeaders,"x-request-id":plantId},body:JSON.stringify({plot:0,crop:0})});
   const planted=await plant.json();
@@ -83,7 +94,7 @@ try{
   if(JSON.stringify(replayed.plots[0])!==JSON.stringify(planted.plots[0]))throw new Error("Idempotent sow replay changed the planted crop");
   const missing=await fetch(base+"/api/not-a-real-route");
   if(missing.status!==404)throw new Error(`unknown route expected 404, got ${missing.status}`);
-  console.log("POSTGRES_RUNTIME_SMOKE_OK: boot, migrations, static Mini App/admin, TON manifest, traversal guard, authenticated admin stats/community, Telegram auth, public state and ranking, seed purchase, sowing, idempotent replay and 404 dispatch");
+  console.log("POSTGRES_RUNTIME_SMOKE_OK: boot, migrations, static Mini App/admin, TON manifest, traversal guard, authenticated admin stats/community, Telegram auth, public state and ranking, seed purchase, farmer trial/config/seed transfer, water inventory, notification preference, sowing, idempotent replay and 404 dispatch");
 }catch(error){
   console.error(error);
   process.exitCode=1;
