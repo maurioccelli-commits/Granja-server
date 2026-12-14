@@ -34,5 +34,9 @@ jobs:
         run: npm run test:postgres-native
         env:
           DATABASE_URL: postgres://granja_test:granja_test@localhost:5432/granja_test
+      - name: PostgreSQL actual server runtime smoke
+        run: node --no-warnings postgres-native/scripts/runtime-smoke.js
+        env:
+          DATABASE_URL: postgres://granja_test:granja_test@localhost:5432/granja_test
       - name: Frontend syntax suite
         run: npm run test:frontend
