@@ -25,6 +25,7 @@ test("async public renderer reads relational state in one read-only snapshot wit
  const result=await service.readState("42",{now:1234});
  assert.equal(callsToRenderer,1);assert.equal(result.harv,15);assert.equal(result.now,1234);
  assert.deepEqual(state,{harv:15,extra:{secret:"private"}});
- assert.match(calls[0].sql,/BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY/);
+ assert.match(calls[0].sql,/^UPDATE players SET last_seen_at/);
+ assert.match(calls[1].sql,/BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY/);
  assert.equal(calls.at(-1).sql,"COMMIT");
 });
