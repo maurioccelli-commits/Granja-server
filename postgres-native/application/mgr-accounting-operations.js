@@ -53,7 +53,7 @@ async function savePlayer(client, playerId, state, balance) {
 }
 async function updateAllocated(client, delta) {
   const result = await client.query("SELECT value FROM mgr_meta_nano WHERE key='allocated_total' FOR UPDATE");
-  if (!result.rowCount || !/^(0|[1-9]\\d*)$/.test(String(result.rows[0].value))) fail("La reserva contable MGR no está inicializada", 503);
+  if (!result.rowCount || !/^(0|[1-9]\d*)$/.test(String(result.rows[0].value))) fail("La reserva contable MGR no está inicializada", 503);
   const next = BigInt(result.rows[0].value) + delta;
   if (next < 0n || next > MAX_SUPPLY) fail("La operación supera el suministro interno disponible");
   await client.query("UPDATE mgr_meta_nano SET value=$1 WHERE key='allocated_total'", [next.toString()]);
