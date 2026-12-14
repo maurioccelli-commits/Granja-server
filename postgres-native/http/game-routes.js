@@ -10,7 +10,7 @@ const ROUTES=new Map([
  ["/api/stake","stake"],["/api/unstake","unstake"],["/api/cobrar","cobrar"],
  ["/api/codigo/canjear","canjear"],
  ["/api/anuncio/inicio","anuncio/inicio"],["/api/anuncio/reclamar","anuncio/reclamar"],
- ["/api/mision/cobrar","mision/cobrar"],["/api/mision/bonus","mision/bonus"],
+ ["/api/mision/cobrar","mision/cobrar"],["/api/evento/reclamar","evento/reclamar"],["/api/mision/bonus","mision/bonus"],
  ["/api/mision/periodica","mision/periodica"],["/api/racha/cobrar","racha/cobrar"],
  ["/api/racha/hito","racha/hito"],["/api/tutorial/fin","tutorial/fin"],
  ["/api/logro/reclamar","logro/reclamar"],["/api/ranking/premio","ranking/premio"],
