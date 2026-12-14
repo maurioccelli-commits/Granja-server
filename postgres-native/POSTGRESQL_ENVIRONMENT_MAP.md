@@ -4,7 +4,7 @@ Status: preparation only. No production variable has been changed, copied or exp
 
 ## Current production inventory
 
-Railway production service `Granja-server` currently reports these 36 variable names. Values are withheld by the connected Railway session; no sealed variables were reported.
+Railway production service `Granja-server` currently reports these 36 variable names. Values are withheld by the connected Railway session. The sealed-variable status was not independently established.
 
 ```text
 ADSGRAM_BLOCK_ID
@@ -67,7 +67,7 @@ WEBHOOK_SECRET
 
 ## Current transfer limitation
 
-The connected Railway integration returns names only (`valuesRedacted=true`); it does not provide readable values. This is not evidence that variables are missing. There are no sealed variables in the reported inventory. A local owner-authenticated Railway CLI export is required to transfer the exact values without exposing them in chat.
+The connected Railway integration returns names only (`valuesRedacted=true`); it does not provide readable values. This is not evidence that variables are missing, and the integration response does not establish whether sealed variables exist. A local owner-authenticated Railway CLI export is required to transfer the exact values without exposing them in chat.
 
 ## Acceptance check before a cutover
 
