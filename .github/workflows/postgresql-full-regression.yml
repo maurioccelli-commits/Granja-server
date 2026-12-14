@@ -154,3 +154,5 @@ jobs:
         run: node --no-warnings test-ton-proof.mjs && node --no-warnings test-mgr-wallet-proof.mjs
       - name: Syntax checks
         run: node --check postgres-native/http/mgr-readonly-routes.js && node --check postgres-native/application/mgr-admin-readonly.js
+      - name: MGR player interface inline JavaScript checks
+        run: npm run test:frontend
