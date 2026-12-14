@@ -46,7 +46,9 @@ async function main(){
    await service.mutate({playerId:id,requestId:randomUUID(),route:"estado",payload:{},now:FIXED_NOW,displayName:name});
    const postgresView=await service.readState(id,{now:FIXED_NOW});
    assert.equal(Object.keys(legacyView).length,46,"Legacy view contract changed for player "+id);
-   assert.equal(Object.keys(postgresView).length,46,"PostgreSQL view contract changed for player "+id);
+   assert.equal(Object.keys(postgresView).length,47,"PostgreSQL view contract changed for player "+id);
+   assert.equal(postgresView.community?.total,players.length,"PostgreSQL community registered-player count mismatch");
+   assert.ok(postgresView.community?.active>=1,"PostgreSQL community active-player count missing");
    const differences=[];
    if(legacyView.coop){
     assert.equal(postgresView.coop,null,"Test-only coop data must be absent from the clean PostgreSQL import for player "+id);
