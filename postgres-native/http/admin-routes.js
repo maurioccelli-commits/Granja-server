@@ -1,0 +1,138 @@
+import {timingSafeEqual} from "node:crypto";
+import {withTransaction} from "../db.js";
+
+const HOUR=3_600_000;
+const json=(res,status,data)=>{res.writeHead(status,{"content-type":"application/json; charset=utf-8","cache-control":"no-store"});res.end(JSON.stringify(data));};
+const fail=message=>{throw Object.assign(new Error(message),{status:400});};
+function authorized(req,secret){
+ if(typeof secret!=="string"||!secret)return false;
+ const provided=String(req.headers?.["x-mgr-admin-secret"]||"");
+ const a=Buffer.from(provided),b=Buffer.from(secret);
+ return a.length===b.length&&timingSafeEqual(a,b);
+}
+async function readBody(req){
+ const declared=Number(req.headers?.["content-length"]||0);
+ if(declared>16*1024)throw Object.assign(new Error("El cuerpo supera el tamaño permitido"),{status:413});
+ const chunks=[];let size=0;
+ for await(const chunk of req){size+=chunk.length;if(size>16*1024)throw Object.assign(new Error("El cuerpo supera el tamaño permitido"),{status:413});chunks.push(chunk);}
+ if(!size)return {};
+ let body;try{body=JSON.parse(Buffer.concat(chunks).toString("utf8"));}catch{throw Object.assign(new Error("JSON inválido"),{status:400});}
+ if(!body||typeof body!=="object"||Array.isArray(body))fail("El cuerpo debe ser un objeto JSON");
+ return body;
+}
+function validId(value){return /^[a-z0-9_-]{1,64}$/.test(String(value||""));}
+function validTelegramUrl(value){
+ try{
+  const url=new URL(String(value||""));
+  return url.protocol==="https:"&&["t.me","telegram.me"].includes(url.hostname)&&!url.username&&!url.password&&url.pathname.startsWith("/")&&!url.pathname.includes("..")&&((url.searchParams.has("start")&&url.searchParams.get("start"))||(url.searchParams.has("startapp")&&url.searchParams.get("startapp"))||url.pathname.split("/").filter(Boolean).length>=2);
+ }catch{return false;}
+}
+async function audit(client,action,detail,now){
+ await client.query("INSERT INTO admin_audit(occurred_at,actor,action,detail) VALUES($1,'admin',$2,$3::jsonb)",[now,action,JSON.stringify(detail)]);
+}
+export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={},adsConfig=publicStateConfig.adsConfig||{},now=()=>Date.now()}={}){
+ if(!pool||typeof pool.query!=="function")throw new TypeError("Se requiere pool PostgreSQL");
+ return async function handleAdmin(req,res,url=new URL(req.url||"/","http://localhost")){
+  const path=url.pathname;
+  const known=new Set(["/admin/stats","/admin/monetizacion","/admin/community","/admin/community/channel","/admin/community/sponsor","/admin/community/channel/delete","/admin/community/toggle"]);
+  if(!known.has(path))return false;
+  if(!authorized(req,secret)){json(res,401,{error:"No autorizado"});return true;}
+  const readOnly=["/admin/stats","/admin/monetizacion","/admin/community"].includes(path);
+  if((readOnly&&req.method!=="GET")||(!readOnly&&req.method!=="POST")){json(res,405,{error:"Método no permitido"});return true;}
+  try{
+   const timestamp=now();
+   if(path==="/admin/stats"){
+    const [counts,rows,payments,videos]=await Promise.all([
+     pool.query("SELECT COUNT(*)::int AS total,COUNT(*) FILTER(WHERE updated_at>$1)::int AS activos24h,COUNT(*) FILTER(WHERE updated_at>$2)::int AS activos7d,COUNT(*) FILTER(WHERE created_at>$1)::int AS nuevos24h,COUNT(*) FILTER(WHERE banned)::int AS suspendidos FROM players",[timestamp-24*HOUR,timestamp-7*24*HOUR]),
+     pool.query("SELECT state FROM players"),
+     pool.query("SELECT COUNT(*) FILTER(WHERE status='completed')::int AS pagos,COALESCE(SUM(amount) FILTER(WHERE status='completed'),0)::numeric AS total,COALESCE(SUM(amount) FILTER(WHERE status='completed' AND created_at>$1),0)::numeric AS total24h,COALESCE(SUM(amount) FILTER(WHERE status='completed' AND created_at>$2),0)::numeric AS total7d FROM payment_events WHERE provider='telegram_stars' AND currency='XTR'",[timestamp-24*HOUR,timestamp-7*24*HOUR]),
+     pool.query("SELECT COUNT(*)::int AS total,COUNT(*) FILTER(WHERE occurred_at>$1)::int AS h24,COUNT(*) FILTER(WHERE provider='adsgram')::int AS ads_total,COUNT(*) FILTER(WHERE provider='adsgram' AND occurred_at>$1)::int AS ads_h24,COUNT(*) FILTER(WHERE provider='monetag')::int AS mon_total,COUNT(*) FILTER(WHERE provider='monetag' AND occurred_at>$1)::int AS mon_h24 FROM ad_log",[timestamp-24*HOUR]),
+    ]);
+    let harvest=0,seeds=0,staked=0,animals=0;
+    for(const row of rows.rows||[]){
+     const state=row.state||{};
+     harvest+=Number(state.harv)||0;
+     for(let i=0;i<(state.seeds||[]).length;i++)seeds+=Number(state.seeds[i])||0;
+     for(let i=0;i<(state.stakes||[]).length;i++)staked+=(Number(state.stakes[i])||0)*(Number(publicStateConfig.crops?.[i]?.price)||0);
+     for(const group of state.animals||[])animals+=Number(group?.n)||0;
+    }
+    const v=videos.rows[0]||{},p=payments.rows[0]||{},j=counts.rows[0]||{};
+    json(res,200,{
+     now:timestamp,
+     jugadores:{total:Number(j.total)||0,activos24h:Number(j.activos24h)||0,activos7d:Number(j.activos7d)||0,nuevos24h:Number(j.nuevos24h)||0,suspendidos:Number(j.suspendidos)||0},
+     economia:{cosecha:Math.round(harvest),semillas:Math.round(seeds),stakeadoEnCosecha:Math.round(staked),animales},
+     stars:{pagos:Number(p.pagos)||0,total:Number(p.total)||0,total24h:Number(p.total24h)||0,total7d:Number(p.total7d)||0},
+     videos:{total:Number(v.total)||0,h24:Number(v.h24)||0,ads:{total:Number(v.ads_total)||0,h24:Number(v.ads_h24)||0},mon:{total:Number(v.mon_total)||0,h24:Number(v.mon_h24)||0},configurado:!!(adsConfig.adsBlockId||adsConfig.monetagZone),adsgram:!!adsConfig.adsBlockId,monetag:!!adsConfig.monetagZone},
+    });
+    return true;
+   }
+   if(path==="/admin/monetizacion"){
+    const aggregate=async since=>{
+     const args=since===null?[]:[since];
+     const where=since===null?"":" AND created_at >= $1";
+     const result=await pool.query("SELECT COUNT(*)::int AS events,COUNT(*) FILTER(WHERE event_type='impression')::int AS impressions,COUNT(*) FILTER(WHERE event_type='click')::int AS clicks,COUNT(*) FILTER(WHERE reward_event_type='valued')::int AS valued,COUNT(*) FILTER(WHERE reward_event_type='non_valued')::int AS non_valued,COALESCE(SUM(estimated_price) FILTER(WHERE event_type='impression' AND reward_event_type='valued'),0)::numeric AS revenue FROM ad_events WHERE provider='monetag'"+where,args);
+     const row=result.rows[0]||{},revenue=Number(row.revenue)||0,impressions=Number(row.impressions)||0;
+     return {...row,nonValued:Number(row.non_valued)||0,revenue,cpm:impressions?revenue/impressions*1000:0};
+    };
+    const [total,last24h,players,recent]=await Promise.all([
+     aggregate(null),aggregate(timestamp-24*HOUR),
+     pool.query("SELECT e.player_id,COALESCE(p.name,'(jugador no disponible)') AS name,COUNT(DISTINCT split_part(e.event_key,':',1))::int AS videos,COUNT(*) FILTER(WHERE e.event_type='impression')::int AS impressions,COUNT(*) FILTER(WHERE e.event_type='click')::int AS clicks,COALESCE(SUM(e.estimated_price) FILTER(WHERE e.event_type='impression' AND e.reward_event_type='valued'),0)::numeric AS revenue FROM ad_events e LEFT JOIN players p ON p.id=e.player_id WHERE e.provider='monetag' AND e.player_id IS NOT NULL GROUP BY e.player_id,p.name ORDER BY revenue DESC,videos DESC LIMIT 50"),
+     pool.query("SELECT e.player_id,COALESCE(p.name,'(sin jugador asociado)') AS name,split_part(e.event_key,':',1) AS ymid,e.event_type,e.reward_event_type,e.estimated_price,e.created_at AS received_at FROM ad_events e LEFT JOIN players p ON p.id=e.player_id WHERE e.provider='monetag' ORDER BY e.created_at DESC,e.id DESC LIMIT 50"),
+    ]);
+    const items=(players.rows||[]).map(row=>{const revenue=Number(row.revenue)||0,impressions=Number(row.impressions)||0;return {...row,revenue,cpm:impressions?revenue/impressions*1000:0};});
+    json(res,200,{total,last24h,players:items,recent:recent.rows||[],configured:!!adsConfig.monetagSecret&&!!adsConfig.monetagZone});
+    return true;
+   }
+   if(path==="/admin/community"){
+    const [channels,sponsors]=await Promise.all([
+     pool.query("SELECT id,title,url,chat_id,enabled,created_at AS created,updated_at AS updated FROM community_channels ORDER BY created_at DESC"),
+     pool.query("SELECT id,title,url,enabled,created_at AS created,updated_at AS updated FROM community_sponsors ORDER BY created_at DESC"),
+    ]);
+    json(res,200,{channels:channels.rows||[],sponsors:sponsors.rows||[]});return true;
+   }
+   const body=await readBody(req);
+   if(path==="/admin/community/channel"){
+    const id=String(body.id||""),title=String(body.title||"").trim(),link=String(body.url||""),chatId=String(body.chatId||"");
+    if(!validId(id)||!title||title.length>80||!/^https:\/\/(t\.me|telegram\.me)\/[A-Za-z0-9_+/-]+$/.test(link)||!(/^(?:@[A-Za-z0-9_]{5,}|-100\d{5,})$/.test(chatId)))fail("Datos de canal inválidos");
+    await withTransaction(pool,async client=>{
+     await client.query("INSERT INTO community_channels(id,title,url,chat_id,enabled,created_at,updated_at) VALUES($1,$2,$3,$4,TRUE,$5,$5) ON CONFLICT(id) DO UPDATE SET title=EXCLUDED.title,url=EXCLUDED.url,chat_id=EXCLUDED.chat_id,updated_at=EXCLUDED.updated_at",[id,title,link,chatId,timestamp]);
+     await audit(client,"community_channel_upsert",{id,title},timestamp);
+    });
+    json(res,200,{ok:true,id});return true;
+   }
+   if(path==="/admin/community/sponsor"){
+    const id=String(body.id||""),title=String(body.title||"").trim(),link=String(body.url||"");
+    if(!validId(id)||!title||title.length>80||!validTelegramUrl(link))fail("Usá un enlace válido de Mini App de Telegram (t.me con start, startapp o ruta de Mini App)");
+    await withTransaction(pool,async client=>{
+     await client.query("INSERT INTO community_sponsors(id,title,url,secret_enc,enabled,created_at,updated_at) VALUES($1,$2,$3,'',TRUE,$4,$4) ON CONFLICT(id) DO UPDATE SET title=EXCLUDED.title,url=EXCLUDED.url,secret_enc='',enabled=TRUE,updated_at=EXCLUDED.updated_at",[id,title,link,timestamp]);
+     await audit(client,"community_sponsor_upsert",{id,title},timestamp);
+    });
+    json(res,200,{ok:true,id});return true;
+   }
+   if(path==="/admin/community/channel/delete"){
+    const id=String(body.id||"");if(!validId(id))fail("ID de canal inválido");
+    await withTransaction(pool,async client=>{
+     const changed=await client.query("DELETE FROM community_channels WHERE id=$1 RETURNING id",[id]);
+     if(!changed.rowCount)fail("Canal no encontrado");
+     await audit(client,"community_channel_delete",{id},timestamp);
+    });
+    json(res,200,{ok:true,id});return true;
+   }
+   if(path==="/admin/community/toggle"){
+    const kind=String(body.kind||""),id=String(body.id||""),enabled=body.enabled===true?true:body.enabled===false?false:null;
+    if(!["channel","sponsor"].includes(kind)||!validId(id)||enabled===null)fail("Datos inválidos");
+    const table=kind==="channel"?"community_channels":"community_sponsors";
+    await withTransaction(pool,async client=>{
+     const changed=await client.query("UPDATE "+table+" SET enabled=$2,updated_at=$3 WHERE id=$1 RETURNING id",[id,enabled,timestamp]);
+     if(!changed.rowCount)fail("Elemento no encontrado");
+     await audit(client,"community_"+kind+"_toggle",{id,enabled},timestamp);
+    });
+    json(res,200,{ok:true,enabled});return true;
+  }catch(error){
+   const status=Number.isInteger(error?.status)&&error.status>=400&&error.status<=599?error.status:500;
+   if(status>=500)console.error("Error en administración PostgreSQL:",error);
+   json(res,status,{error:status>=500?"No se pudo completar la operación administrativa":String(error?.message||"Error").slice(0,200)});
+   return true;
+  }
+ };
+}
