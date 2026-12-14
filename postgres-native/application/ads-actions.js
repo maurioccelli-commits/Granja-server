@@ -102,6 +102,7 @@ export function createAdsActionHandlers({config={},modifiers=()=>({}),rng=Math.r
       const pending=await ctx.client.query("SELECT 1 FROM ad_tickets WHERE player_id=$1 AND provider='monetag' AND status='pending' AND created_at>$2 AND expires_at>$3 LIMIT 1",[String(ctx.playerId),ctx.now-2*60_000,ctx.now]);
       if(pending.rowCount){lastError=new Error("Ya tenés un video Monetag pendiente de confirmación. Esperá unos segundos y volvé a intentar.");continue;}
      }
+     if(provider==="adsgram")await ctx.client.query("UPDATE ad_tickets SET status='expired' WHERE player_id=$1 AND provider='adsgram' AND status='pending'",[String(ctx.playerId)]);
      const ymid=String(ctx.playerId)+"_"+randomBytes(12).toString("hex"),ttl=provider==="monetag"?48*HOUR:10*60_000;
      await ctx.client.query("INSERT INTO ad_tickets(ymid,player_id,provider,reward_type,plot_index,created_at,expires_at,status) VALUES($1,$2,$3,$4,$5,$6,$7,'pending')",[ymid,String(ctx.playerId),provider,tipo,Number.isInteger(plot)?plot:null,ctx.now,ctx.now+ttl]);
      ymids[provider]=ymid;
