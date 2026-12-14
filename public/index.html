@@ -1407,7 +1407,9 @@ async function mostrarVideo(prov, ymid) {
 }
 async function verAnuncio(tipo, plot) {
   try {
-    const ini = await api("anuncio/inicio", { tipo, plot });
+    const respuesta = await api("anuncio/inicio", { tipo, plot });
+    // PostgreSQL devuelve el resultado de la acción dentro de actionResult, junto al estado actualizado.
+    const ini = respuesta.actionResult || respuesta;
     const empezo = Date.now() + offset;
     let usado = null;
     const fallos = [];
