@@ -2,7 +2,9 @@ import {randomUUID,randomBytes} from "node:crypto";
 import {Address} from "@ton/core";
 import {extractTelegramInitData,validateTelegramInitData} from "../auth/telegram.js";
 import {verifyTonProof} from "../../ton-proof.js";
-import {getMGRExchangePool,simulateMGRExchangeQuote} from "../../mgr-exchange.js";
+import {getMGRExchangePool,simulateMGRExchangeQuote,buildMGRExchangeTransaction} from "../../mgr-exchange.js";
+import {convertEligibleSeedsToMgr,exchangeMgrForSeeds} from "../application/mgr-accounting-operations.js";
+import {getMgrRuntimeConfig} from "../application/mgr-activation.js";
 
 const json=(res,status,data)=>{res.writeHead(status,{"content-type":"application/json; charset=utf-8","cache-control":"no-store"});res.end(JSON.stringify(data));};
 const DISABLED={ok:false,readOnly:true,transactionsEnabled:false,error:"Las operaciones MGR/TON están bloqueadas. La vinculación de wallets no habilita conversiones ni retiros."};
@@ -30,15 +32,15 @@ async function readTonStatus(pool,playerId,env){
   pool.query("SELECT kind,seeds_delta,mgr_delta_nano,reference,tx_hash,created,detail FROM mgr_ledger WHERE player_id=$1 ORDER BY created DESC,id DESC LIMIT 100",[playerId]),
   pool.query("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'"),
  ]);
- const state=playerResult.rows[0]?.state||{},wallet=walletResult.rows[0]||null;
+ const state=playerResult.rows[0]?.state||{},wallet=walletResult.rows[0]||null,features=await getMgrRuntimeConfig(pool);
  return {
-  activo:false,seeds:(state.seeds||Array(25).fill(0)).map(value=>Math.floor(Number(value)||0)),
+  activo:features.seedConversionEnabled,seeds:(state.seeds||Array(25).fill(0)).map(value=>Math.floor(Number(value)||0)),
   mgrBalance:formatNano(playerResult.rows[0]?.mgr_balance_nano||"0"),
   wallet:wallet?{address:wallet.address,network:wallet.network,status:wallet.status,updated:Number(wallet.updated)}:null,
   withdrawals:(withdrawalsResult.rows||[]).map(row=>({id:String(row.id),amount:formatNano(row.amount_nano),wallet_address:row.wallet_address,status:row.status,tx_hash:row.tx_hash||null,created:Number(row.created)})),
   history:(ledgerResult.rows||[]).map(row=>({kind:row.kind,seeds_delta:Number(row.seeds_delta)||0,mgr_delta:formatNano(row.mgr_delta_nano),reference:row.reference||"",tx_hash:row.tx_hash||null,created:Number(row.created),detail:row.detail||""})),
-  conversion:{valuePerToken:Number(env.MGR_VALUE_PER_TOKEN||120000),minMgr:Number(env.MGR_MIN_CONVERT||0.001),maxSupply:1000000000,allocated:formatNano(metaResult.rows[0]?.value||"0"),network:"mainnet",accountingAvailable:true},
-  readOnly:true,transactionsEnabled:false,
+  conversion:{valuePerToken:Number(env.MGR_VALUE_PER_TOKEN||120000),minMgr:Number(env.MGR_MIN_CONVERT||0.001),maxSupply:1000000000,allocated:formatNano(metaResult.rows[0]?.value||"0"),network:"mainnet",accountingAvailable:true,enabled:features.seedConversionEnabled,seedExchangeEnabled:features.exchangeEnabled},
+  features,readOnly:!features.seedConversionEnabled,transactionsEnabled:features.seedConversionEnabled,
  };
 }
 async function storeWalletProof({pool,playerId,body,domain,now,verify=verifyTonProof}){
@@ -66,7 +68,7 @@ async function storeWalletProof({pool,playerId,body,domain,now,verify=verifyTonP
  finally{client.release();}
  return {ok:true,wallet:{address,network:"mainnet",status:"pending",updated:now},readOnly:true,transactionsEnabled:false};
 }
-export function createMgrReadOnlyHttpHandler({pool,service,botToken,env=process.env,fetchImpl=globalThis.fetch,now=()=>Date.now(),verifyProof=verifyTonProof}={}){
+export function createMgrReadOnlyHttpHandler({pool,service,botToken,crops=[],env=process.env,fetchImpl=globalThis.fetch,now=()=>Date.now(),verifyProof=verifyTonProof}={}){
  if(!pool||typeof pool.query!=="function"||typeof service?.mutate!=="function")throw new TypeError("Se requiere pool y servicio PostgreSQL");
  return async function handleMgrReadOnly(req,res,url=new URL(req.url||"/","http://localhost")){
   if(!routes.has(url.pathname))return false;
@@ -94,6 +96,29 @@ export function createMgrReadOnlyHttpHandler({pool,service,botToken,env=process.
     json(res,200,await readTonStatus(pool,playerId,env));
     return true;
    }
+   if(url.pathname==="/api/ton/convertir"||url.pathname==="/api/ton/intercambiar"){
+    const features=await getMgrRuntimeConfig(pool);
+    if(!features.seedConversionEnabled){json(res,423,DISABLED);return true;}
+    const requestId=String(req.headers?.["x-request-id"]||body.requestId||randomUUID());
+    const operation=url.pathname==="/api/ton/convertir"?convertEligibleSeedsToMgr:exchangeMgrForSeeds;
+    const result=await operation({pool,playerId,crop:Number(body.crop),qty:Number(body.qty),crops,env,now:timestamp,reference:requestId});
+    const status=await readTonStatus(pool,playerId,env);
+    json(res,200,{...status,ok:true,actionResult:result});return true;
+   }
+   if(url.pathname==="/api/exchange/mgr/transaction"){
+    const features=await getMgrRuntimeConfig(pool);
+    if(!features.swapsEnabled){json(res,423,DISABLED);return true;}
+    if(!["buy","sell"].includes(body.direction)){json(res,400,{error:"Dirección de intercambio inválida"});return true;}
+    const linked=await pool.query("SELECT address,status,network FROM mgr_wallets WHERE player_id=$1",[playerId]);
+    const wallet=linked.rows?.[0];
+    if(!wallet||wallet.status!=="approved"||wallet.network!=="mainnet"){json(res,403,{error:"Primero vinculá tu wallet Mainnet y esperá su aprobación administrativa."});return true;}
+    let supplied,stored;
+    try{supplied=Address.parse(String(body.walletAddress||"")).toRawString();stored=Address.parse(wallet.address).toRawString();}
+    catch{json(res,400,{error:"La wallet conectada no es válida"});return true;}
+    if(supplied!==stored){json(res,403,{error:"La wallet conectada no coincide con la wallet Mainnet aprobada."});return true;}
+    const tx=await buildMGRExchangeTransaction({direction:body.direction,amount:String(body.amount),walletAddress:wallet.address,env});
+    json(res,200,{...tx,transactionsEnabled:true,requiresWalletSignature:true,broadcast:false});return true;
+   }
    if(url.pathname==="/api/exchange/mgr/pool"){
     try{const result=await getMGRExchangePool({env,fetchImpl});json(res,200,{...result,transactionsEnabled:false,trialEnabled:false,trialAuthorized:false,readOnly:true});}
     catch(error){json(res,502,{ok:false,readOnly:true,transactionsEnabled:false,error:String(error?.message||"No se pudo consultar STON.fi").slice(0,200)});}
@@ -104,7 +129,7 @@ export function createMgrReadOnlyHttpHandler({pool,service,botToken,env=process.
     catch(error){json(res,422,{ok:false,readOnly:true,transactionsEnabled:false,error:String(error?.message||"No se pudo cotizar").slice(0,200)});}
     return true;
    }
-   if(url.pathname==="/api/exchange/mgr/trial-status"){json(res,200,{ok:true,trialEnabled:false,authorized:false,trialState:{status:"disabled",reason:"La prueba MGR no está habilitada."}});return true;}
+   if(url.pathname==="/api/exchange/mgr/trial-status"){const features=await getMgrRuntimeConfig(pool);json(res,200,{ok:true,trialEnabled:features.swapsEnabled,authorized:false,trialState:{status:"approved_wallet_required",reason:"Los swaps requieren wallet Mainnet aprobada."}});return true;}
    json(res,423,DISABLED);return true;
   }catch(error){
    const status=Number.isInteger(error?.status)&&error.status>=400&&error.status<=599?error.status:500;
