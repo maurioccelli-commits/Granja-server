@@ -9,19 +9,21 @@ test("all versioned migrations apply cleanly and are repeatable", {skip:!process
   await migrate(pool);
   await migrate(pool);
   const versions=await pool.query("SELECT version FROM schema_migrations ORDER BY version");
-  assert.deepEqual(versions.rows.map(x=>Number(x.version)),[1,2,3,4,5,6,7,8]);
+  assert.deepEqual(versions.rows.map(x=>Number(x.version)),[1,2,3,4,5,6,7,8,9]);
   const required=[
    "players","player_action_requests","game_ledger","job_leases","outbox",
    "referrals","weekly_scores","monthly_scores","coops","coop_members","coop_help_log",
    "game_codes","code_redemptions","code_failures","game_events","farm_activity","ad_events","payment_events",
    "admin_audit","alerts","ad_tickets","ad_rewards","ad_log","community_channels","community_sponsors","community_claims",
-   "market_listings","market_ledger","market_requests","market_reviews","market_rate_limits",
-   "market_abuse_events","market_risk_events","market_restrictions","market_restriction_log",
+   "market_listings","market_ledger","market_requests","market_reviews","request_rate_limits",
+   "request_abuse_events","market_risk_events","market_restrictions","market_restriction_log",
    "market_player_notes","market_admin_decisions","app_settings"
   ];
   const found=await pool.query("SELECT tablename FROM pg_tables WHERE schemaname=current_schema()");
   const names=new Set(found.rows.map(x=>x.tablename));
   assert.deepEqual(required.filter(x=>!names.has(x)),[]);
+  assert.equal(names.has("market_rate_limits"),false);
+  assert.equal(names.has("market_abuse_events"),false);
   const fk=await pool.query("SELECT COUNT(*)::int AS n FROM pg_constraint WHERE contype='f'");
   assert.ok(fk.rows[0].n>=20);
   const ledgerCheck=await pool.query("SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conrelid='market_ledger'::regclass AND contype='c'");
