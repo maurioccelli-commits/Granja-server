@@ -1,3 +1,4 @@
+import {randomUUID} from "node:crypto";
 import {extractTelegramInitData,validateTelegramInitData} from "../auth/telegram.js";
 import {getMGRExchangePool,simulateMGRExchangeQuote} from "../../mgr-exchange.js";
 
@@ -27,7 +28,7 @@ export function createMgrReadOnlyHttpHandler({pool,service,botToken,env=process.
    if(!service.legacyLifecycleReady){json(res,503,{error:"El ciclo completo del juego todavía no está habilitado"});return true;}
    const body=await readJson(req);
    const playerId=String(player.id);
-   await service.mutate({playerId,route:"estado",payload:{},now:timestamp,displayName:[user.first_name,user.last_name].filter(Boolean).join(" "),trustedStartParam:user.startParam||""});
+   await service.mutate({playerId,requestId:randomUUID(),route:"estado",payload:{},now:timestamp,displayName:[user.first_name,user.last_name].filter(Boolean).join(" "),trustedStartParam:user.startParam||""});
    if(url.pathname==="/api/ton/status"){
     const result=await pool.query("SELECT state FROM players WHERE id=$1",[playerId]);
     const state=result.rows[0]?.state||{};
