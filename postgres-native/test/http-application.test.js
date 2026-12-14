@@ -59,3 +59,18 @@ test("native farm service boots with the complete legacy lifecycle and PostgreSQ
  assert.equal(typeof service.adsgramCallback,"function");
  assert.equal(typeof service.mercadoComprar,"function");
 });
+
+test("Stars HTTP endpoints stay unmounted when the PostgreSQL feature flag is disabled",async()=>{
+ const {createFarmApplicationService}=await import("../application/farm-service.js");
+ const {createLegacyPublicStateConfig}=await import("../application/legacy-public-state-config.js");
+ const pool={query:async()=>({rows:[]}),connect:async()=>{throw new Error("No DB access expected during composition");}};
+ const config=createLegacyPublicStateConfig({});
+ const service=createFarmApplicationService({pool,publicStateConfig:config,farmerOffline:{},legacyLifecycle:{},starsEnabled:false});
+ assert.equal(service.legacyLifecycleReady,true);
+ assert.equal(service.telegramStars,null);
+ const app=createPostgresHttpApplication({pool,service,botToken:"test-token"});
+ let status=0;
+ const req={url:"/api/telegram/stars/invoice",method:"POST",headers:{}};
+ const res={writeHead(code){status=code;},end(){}};
+ assert.equal(await app(req,res),false);
+});
