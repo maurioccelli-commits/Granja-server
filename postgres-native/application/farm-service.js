@@ -31,6 +31,7 @@ import { createCoopActionHandlers,buildCoopView,buildCoopList } from "./coop-act
 import {buildLegacyRankingView} from "./ranking-view.js";
 import {createCommunityActionHandlers} from "./community-actions.js";
 import {createFarmerActionHandlers} from "./farmer-actions.js";
+import {createCosmeticActionHandlers} from "./cosmetic-actions.js";
 
 export function createFarmApplicationService(options={}){
   const {pool,actionRunner,modifiers,rng=Math.random,waterPrice,isCropUnlocked}=options;
@@ -64,6 +65,7 @@ export function createFarmApplicationService(options={}){
     ...createCoopActionHandlers({recordLedger,prepareOtherPlayer:(...args)=>prepareOtherPlayer(...args),themes:options.themes||[],decor:options.decor||[],rng,doubleChance:options.doubleChance??0.05}),
     ...createCommunityActionHandlers({recordLedger}),
     ...createFarmerActionHandlers({cropCount:options.crops?.length||25,trialDays:options.publicStateConfig?.rules?.farmer?.trialDays??2,waterRules:options.publicStateConfig?.rules?.water,modifiers:(ctx,state)=>ctx.modifiers??modifiers?.(ctx,state)??{},recordLedger}),
+    ...createCosmeticActionHandlers({themes:options.themes||options.publicStateConfig?.themes||[],decor:options.decor||options.publicStateConfig?.decor||[],recordLedger}),
   };
   const prepareModifiers=async(ctx,state)=>{
     const suppliedAt=options.farmerOffline?.modifiersAt;
