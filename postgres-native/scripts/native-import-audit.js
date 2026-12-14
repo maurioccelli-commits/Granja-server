@@ -57,7 +57,12 @@ async function main(){
    const actual=query.rows.map(row=>columns.length?Object.fromEntries(columns.map(key=>[key,row[key]])):row);
    assert.equal(actual.length,wanted.length,"Row count mismatch in "+table);
    const sourceHash=digest(wanted),targetHash=digest(actual);
-   assert.equal(targetHash,sourceHash,"Canonical row hash mismatch in "+table);
+   if(targetHash!==sourceHash){
+    const sourceRows=wanted.map(row=>JSON.stringify(canonical(row))).sort();
+    const targetRows=actual.map(row=>JSON.stringify(canonical(row))).sort();
+    let first=0;while(first<sourceRows.length&&sourceRows[first]===targetRows[first])first++;
+    throw new Error("Canonical row hash mismatch in "+table+" at sorted row "+first+": source="+(sourceRows[first]||"<missing>")+" target="+(targetRows[first]||"<missing>"));
+   }
    report.push({table,rows:wanted.length,sha256:sourceHash});
   }
   const schema=await pool.query("SELECT COUNT(*)::int AS tables FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'");
