@@ -29,6 +29,7 @@ import { createProgressionActionHandlers,buildProgressionViews } from "./progres
 import { createReferralActionHandlers,buildReferralSummary } from "./referral-actions.js";
 import { createCoopActionHandlers,buildCoopView,buildCoopList } from "./coop-actions.js";
 import {buildLegacyRankingView} from "./ranking-view.js";
+import {createCommunityActionHandlers} from "./community-actions.js";
 
 export function createFarmApplicationService(options={}){
   const {pool,actionRunner,modifiers,rng=Math.random,waterPrice,isCropUnlocked}=options;
@@ -60,6 +61,7 @@ export function createFarmApplicationService(options={}){
     ...createProgressionActionHandlers({rng,recordLedger,addWeeklyScore}),
     ...createReferralActionHandlers({recordLedger,enabled:options.referralsEnabled??true,appLink:options.appLink||""}),
     ...createCoopActionHandlers({recordLedger,prepareOtherPlayer:(...args)=>prepareOtherPlayer(...args),themes:options.themes||[],decor:options.decor||[],rng,doubleChance:options.doubleChance??0.05}),
+    ...createCommunityActionHandlers({recordLedger}),
   };
   const prepareModifiers=async(ctx,state)=>{
     const suppliedAt=options.farmerOffline?.modifiersAt;
