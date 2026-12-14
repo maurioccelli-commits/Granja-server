@@ -9,8 +9,8 @@ This is the implementation and verification checklist for the legacy `view(p)` c
 - `player-service.readState()` runs `BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY`, reads the player and all renderer SQL through the same client, and commits or rolls back as one snapshot.
 - The renderer uses the caller's single `now` value for time-dependent projections and never writes JSONB or relational tables.
 - Weekly orders and periodic missions now have non-mutating projection modes. Missing/unprepared order state renders as empty; the renderer does not generate random orders.
-- `GET /api/estado` is registered in the game-route adapter. It first runs the no-op `estado` action so lifecycle hooks can prepare the player, then performs the read-only projection at the same timestamp. All game mutations and provider reward callbacks also return 503 unless the complete legacy lifecycle is configured.
-- CI tests the 46-key contract, configuration defaults and overrides, non-mutation, the lifecycle gate, and that PostgreSQL rejects an attempted write inside the renderer's read-only transaction.
+- `GET /api/estado` is mounted in the PostgreSQL HTTP composition root. It first runs the no-op `estado` action so lifecycle hooks prepare the player, then performs the read-only projection at the same timestamp. The server wires the ordered lifecycle from PostgreSQL adapters and fails startup if required hooks are missing. Game mutations and provider reward callbacks also fail closed unless lifecycle readiness is true.
+- CI tests the 46-key contract, configuration defaults and overrides, non-mutation, the lifecycle gate, and that PostgreSQL rejects an attempted write inside the renderer's read-only transaction. The actual runtime smoke additionally exercises authenticated Telegram state, ranking, event claims and gameplay actions.
 
 ## Contract keys and provenance
 
@@ -40,8 +40,8 @@ This is the implementation and verification checklist for the legacy `view(p)` c
 2. Build golden public-state fixtures from all 13 source players and compare all 46 fields at fixed timestamps, including animals, water, farmer, ads, events, missions, referrals, rankings, decor and orders.
 3. Complete the legacy lifecycle adapter and prove that the `estado` refresh reproduces the exact `act()` order without duplicate accrual or rewards.
 4. Test renderer behavior for empty and populated relational tables, missing legacy optional fields, all event states, current/expired weekly orders, provider quotas and ranking claim windows.
-5. Add HTTP integration coverage for signed Telegram GET state, action followed by refresh, retries and banned players.
-6. Only after all parity gates pass, consider mounting the game routes in the PostgreSQL server. No route is mounted and no production database has been changed.
+5. Runtime smoke now covers signed Telegram GET state, authenticated admin reads, gameplay actions, idempotent replay and 404 dispatch; add deeper HTTP integration coverage for action-followed-by-refresh, retry conflict handling and banned players.
+6. Game, animal, market, read, community, Stars, Ads callback and admin route adapters are mounted in the isolated PostgreSQL server. Their presence does not establish complete legacy parity; no production database has been changed.
 
 ## Non-negotiable renderer rules
 
