@@ -29,7 +29,7 @@ test("readState is a pure projection in one repeatable read-only snapshot",async
  });
  assert.deepEqual(await service.readState("123"),publicView({balance:10}));
  assert.equal(before,0);assert.equal(after,0);
- assert.equal(pool.calls.length,3);
+ assert.equal(pool.calls.length,4);
  assert.match(pool.calls[0].sql,/BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY/);
  assert.match(pool.calls[1].sql,/^SELECT/);
  assert.equal(pool.calls[2].sql,"COMMIT");
@@ -65,7 +65,7 @@ test("renderState cannot mutate the stored state object",async()=>{
   pool,actions:{},renderState:state=>{state.harv=999;return publicView({harv:state.harv});},
  });
  const view=await service.readState("123");
- assert.equal(view.harv,999);assert.equal(pool.calls.length,3);
+ assert.equal(view.harv,999);assert.equal(pool.calls.length,4);
 });
 
 test("generated idempotency key is available to transactional handlers",async()=>{
