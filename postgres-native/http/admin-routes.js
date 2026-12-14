@@ -34,13 +34,45 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
  if(!pool||typeof pool.query!=="function")throw new TypeError("Se requiere pool PostgreSQL");
  return async function handleAdmin(req,res,url=new URL(req.url||"/","http://localhost")){
   const path=url.pathname;
-  const known=new Set(["/admin/stats","/admin/monetizacion","/admin/community","/admin/community/channel","/admin/community/sponsor","/admin/community/channel/delete","/admin/community/toggle"]);
+  const known=new Set(["/admin/stats","/admin/monetizacion","/admin/community","/admin/community/channel","/admin/community/sponsor","/admin/community/channel/delete","/admin/community/toggle","/admin/jugadores","/admin/alertas","/admin/registro"]);
   if(!known.has(path))return false;
   if(!authorized(req,secret)){json(res,401,{error:"No autorizado"});return true;}
-  const readOnly=["/admin/stats","/admin/monetizacion","/admin/community"].includes(path);
+  const readOnly=["/admin/stats","/admin/monetizacion","/admin/community","/admin/jugadores","/admin/alertas","/admin/registro"].includes(path);
   if((readOnly&&req.method!=="GET")||(!readOnly&&req.method!=="POST")){json(res,405,{error:"Método no permitido"});return true;}
   try{
    const timestamp=now();
+   if(path==="/admin/jugadores"){
+    const q=String(url.searchParams.get("q")||"").trim().slice(0,100),page=Math.max(1,Math.min(100000,Number(url.searchParams.get("page"))||1)),limit=Math.max(1,Math.min(100,Number(url.searchParams.get("limit"))||25)),offset=(page-1)*limit;
+    const pattern="%"+q.replace(/[\\%_]/g,"\\\\   if(path==="/admin/stats"){
+")+"%";
+    const [count,items]=await Promise.all([
+     pool.query("SELECT COUNT(*)::int AS total FROM players WHERE $1='' OR id::text ILIKE $2 OR COALESCE(name,'') ILIKE $2",[q,pattern]),
+     pool.query("SELECT id,name,banned AS suspendido,updated_at AS activo FROM players WHERE $1='' OR id::text ILIKE $2 OR COALESCE(name,'') ILIKE $2 ORDER BY updated_at DESC,id DESC LIMIT $3 OFFSET $4",[q,pattern,limit,offset]),
+    ]);
+    const total=Number(count.rows[0]?.total)||0;
+    json(res,200,{items:items.rows||[],total,page,pages:Math.max(1,Math.ceil(total/limit)),limit});return true;
+   }
+   if(path==="/admin/alertas"){
+    const q=String(url.searchParams.get("q")||"").trim().slice(0,100),page=Math.max(1,Math.min(100000,Number(url.searchParams.get("page"))||1)),limit=Math.max(1,Math.min(100,Number(url.searchParams.get("limit"))||25)),offset=(page-1)*limit,pattern="%"+q+"%";
+    const [count,items]=await Promise.all([
+     pool.query("SELECT COUNT(*)::int AS total FROM alerts a LEFT JOIN players p ON p.id=a.player_id WHERE $1='' OR a.kind ILIKE $2 OR a.detail ILIKE $2 OR COALESCE(p.name,'') ILIKE $2 OR a.player_id::text ILIKE $2",[q,pattern]),
+     pool.query("SELECT a.id,a.kind,COALESCE(p.name,'(jugador no disponible)') AS name,a.player_id,a.detail,a.occurred_at AS ts FROM alerts a LEFT JOIN players p ON p.id=a.player_id WHERE $1='' OR a.kind ILIKE $2 OR a.detail ILIKE $2 OR COALESCE(p.name,'') ILIKE $2 OR a.player_id::text ILIKE $2 ORDER BY a.occurred_at DESC,a.id DESC LIMIT $3 OFFSET $4",[q,pattern,limit,offset]),
+    ]);
+    const total=Number(count.rows[0]?.total)||0;
+    json(res,200,{items:items.rows||[],total,page,pages:Math.max(1,Math.ceil(total/limit)),limit});return true;
+   }
+   if(path==="/admin/registro"){
+    const logQ=String(url.searchParams.get("logQ")||"").trim().slice(0,100),logPage=Math.max(1,Number(url.searchParams.get("logPage"))||1),logLimit=Math.max(1,Math.min(100,Number(url.searchParams.get("logLimit"))||25)),pagosPage=Math.max(1,Number(url.searchParams.get("pagosPage"))||1),pagosLimit=Math.max(1,Math.min(100,Number(url.searchParams.get("pagosLimit"))||25)),pattern="%"+logQ+"%";
+    const [logCount,logs,paymentCount,payments]=await Promise.all([
+     pool.query("SELECT COUNT(*)::int AS total FROM admin_audit WHERE $1='' OR action ILIKE $2 OR actor ILIKE $2 OR detail::text ILIKE $2 OR COALESCE(player_id::text,'') ILIKE $2",[logQ,pattern]),
+     pool.query("SELECT action,player_id,detail::text AS detail,occurred_at AS ts FROM admin_audit WHERE $1='' OR action ILIKE $2 OR actor ILIKE $2 OR detail::text ILIKE $2 OR COALESCE(player_id::text,'') ILIKE $2 ORDER BY occurred_at DESC,id DESC LIMIT $3 OFFSET $4",[logQ,pattern,logLimit,(logPage-1)*logLimit]),
+     pool.query("SELECT COUNT(*)::int AS total FROM payment_events WHERE provider='telegram_stars' AND status='completed'"),
+     pool.query("SELECT player_id,amount AS stars,external_id AS charge_id,created_at AS created FROM payment_events WHERE provider='telegram_stars' AND status='completed' ORDER BY created_at DESC,external_id DESC LIMIT $1 OFFSET $2",[pagosLimit,(pagosPage-1)*pagosLimit]),
+    ]);
+    const logTotal=Number(logCount.rows[0]?.total)||0,paymentTotal=Number(paymentCount.rows[0]?.total)||0;
+    const pageInfo=(total,page,limit)=>({total,page,limit,pages:Math.max(1,Math.ceil(total/limit))});
+    json(res,200,{log:logs.rows||[],logPage:pageInfo(logTotal,logPage,logLimit),pagos:payments.rows||[],pagosPage:pageInfo(paymentTotal,pagosPage,pagosLimit)});return true;
+   }
    if(path==="/admin/stats"){
     const [counts,rows,payments,videos]=await Promise.all([
      pool.query("SELECT COUNT(*)::int AS total,COUNT(*) FILTER(WHERE updated_at>$1)::int AS activos24h,COUNT(*) FILTER(WHERE updated_at>$2)::int AS activos7d,COUNT(*) FILTER(WHERE created_at>$1)::int AS nuevos24h,COUNT(*) FILTER(WHERE banned)::int AS suspendidos FROM players",[timestamp-24*HOUR,timestamp-7*24*HOUR]),
