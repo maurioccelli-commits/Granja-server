@@ -13,7 +13,7 @@ Production Railway project `triumphant-wholeness` and its SQLite database remain
 - A disposable import rehearsal loaded 40 tables / 3,958 rows into isolated PostgreSQL; 22 indexes were present and importer reconciliation reported `IMPORT_OK`.
 - The isolated PostgreSQL database is not connected to live players.
 - Test branch: `test/postgresql-full-suite-20261214`.
-- Latest completed full workflow at the time of this record (run 49195001094) passed legacy regression, MGR exchange regression, PostgreSQL native integration (407 tests, 0 failures), actual server runtime smoke, and frontend syntax checks.
+- Latest completed full workflow with backup/restore coverage (run 49196047262) passed legacy regression, MGR exchange regression, PostgreSQL native integration (408 tests, 0 failures), actual server runtime smoke, PostgreSQL backup/restore rehearsal, and frontend syntax checks.
 - Runtime smoke exercised PostgreSQL boot/migrations, static Mini App/admin/TON manifest, path traversal guard, authenticated admin stats/community, MGR read-only/locked transactions, Telegram auth, public state/ranking, event gift claim, seed purchase, farmer trial/config/seed transfer, water inventory, notification preference, themes, decorations, sowing, idempotent replay and 404 dispatch.
 - Player administration is partially ported: search/detail, referrals, alerts, audit/Stars history, resource grants, cosmetics, farmer days, suspension/reactivation. Admin grants mark seed provenance excluded from MGR conversion.
 - MGR admin view exposes a zeroed PostgreSQL state. MGR wallet proof, conversion, withdrawal and transaction actions remain disabled; no MGR balances or ledger were migrated.
