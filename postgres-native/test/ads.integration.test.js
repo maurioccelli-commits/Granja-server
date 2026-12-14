@@ -5,6 +5,7 @@ import {createPool} from "../db.js";
 import {migrate} from "../migrate.js";
 import {createPlayer,getPlayer} from "../players.js";
 import {createFarmApplicationService} from "../application/farm-service.js";
+import {createLegacyPublicStateConfig} from "../application/legacy-public-state-config.js";
 import {ANIMALS} from "../domains/animals.js";
 import {Readable} from "node:stream";
 import {createAdsCallbackHttpHandler} from "../http/ads-callback-routes.js";
@@ -90,7 +91,13 @@ test("Ads provider HTTP callbacks validate secrets and grant each real PostgreSQ
  try{
   await migrate(pool);
   await createPlayer(pool,{id,name:"Ads HTTP integration",initialState:initial});
-  const service=createFarmApplicationService({pool,adsConfig:{adsBlockId:"ads-block",adsSecret:"ads-http-secret",monetagZone:"mon-zone",monetagSecret:"mon-http-secret",adMinWatchSec:10}});
+  const config=createLegacyPublicStateConfig(process.env);
+  const service=createFarmApplicationService({
+   pool,publicStateConfig:config,farmerOffline:{},legacyLifecycle:{},
+   crops:config.crops,animals:config.animals,themes:config.themes,decor:config.decor,
+   adsConfig:{adsBlockId:"ads-block",adsSecret:"ads-http-secret",monetagZone:"mon-zone",monetagSecret:"mon-http-secret",adMinWatchSec:10},
+   referralsEnabled:config.referralsEnabled,appLink:config.appLink,starsEnabled:false,marketActive:false,
+  });
   assert.equal(service.legacyLifecycleReady,true);
   const handler=createAdsCallbackHttpHandler({service,now:()=>now+20_000});
   const adsTicket=await service.mutate({playerId:id,requestId:randomUUID(),route:"anuncio/inicio",payload:{tipo:"semillas"},now});
