@@ -71,7 +71,7 @@ case "$mode" in
       if [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then echo "R2 credentials are required" >&2; exit 2; fi
       prefix="$R2_PREFIX"
       if [ -z "$prefix" ]; then prefix="postgresql"; fi
-      aws --endpoint-url "$R2_ENDPOINT" s3 cp "$file" "s3://$R2_BUCKET/$prefix/$(basename "$file")"
+      aws --endpoint-url "$R2_ENDPOINT" --region auto s3 cp "$file" "s3://$R2_BUCKET/$prefix/$(basename "$file")"
       aws --endpoint-url "$R2_ENDPOINT" s3 cp "$manifest" "s3://$R2_BUCKET/$prefix/$(basename "$manifest")"
     fi
     printf 'BACKUP_OK=%s\nSHA256=%s\n' "$file" "$checksum"
@@ -95,7 +95,7 @@ case "$mode" in
     fi
     pg_restore --list "$file" >/dev/null
     pg_restore --clean --if-exists --no-owner --no-acl --exit-on-error --dbname="$PG_RESTORE_TARGET_URL" "$file"
-    psql "$PG_RESTORE_TARGET_URL" -X -v ON_ERROR_STOP=1 -c "SELECT current_database(), current_timestamp, count(*) AS public_tables FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'"
+    psql "$PG_RESTORE_TARGET_URL" -X -v ON_ERROR_STOP=1 -c "SELECT count(*) AS public_tables FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'"
     echo "RESTORE_OK"
     ;;
   *)
