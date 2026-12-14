@@ -38,6 +38,8 @@ test("full public renderer returns all 46 legacy fields without mutating the sto
  assert.equal(result.plots.length,3);assert.equal(result.animals.length,ANIMALS.length);
  assert.equal(result.seeds.length,25);assert.equal(result.collects.length,25);
  assert.equal(result.ads.enabledAny,false);assert.equal(result.lastAd,null);
+ assert.equal("w" in result.weather,false);
+ assert.deepEqual(result.welcome.r,{harv:3000,aguas:10,remedios:3,parcelas:1,crop:1,qty:5});
  assert.deepEqual(playerState,before);
  assert.ok(db.calls.length>=10);
 });
