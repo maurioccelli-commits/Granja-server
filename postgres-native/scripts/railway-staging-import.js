@@ -38,15 +38,18 @@ targetUrl.pathname="/"+targetDatabase;
 pool=new pg.Pool({connectionString:targetUrl.toString(),max:1,connectionTimeoutMillis:8000,statement_timeout:60000});
 try {
  const marker=await pool.query("SELECT to_regclass('public.legacy_import_runs') AS table_name");
+ let alreadyImported=false;
  if(marker.rows[0].table_name) {
   const existing=await pool.query("SELECT imported_rows FROM legacy_import_runs WHERE source_sha256=$1",[sourceSha256]);
   if(existing.rowCount) {
+   alreadyImported=true;
    process.stdout.write(JSON.stringify({result:"IMPORT_ALREADY_APPLIED",database:targetDatabase,sourceSha256,rows:Number(existing.rows[0].imported_rows)})+"\n");
-   process.exit(0);
   }
  }
- const result=await importLegacySqlite({file,pool,apply:true,allowIsolated:true});
- process.stdout.write(JSON.stringify({result:"RAILWAY_STAGING_IMPORT_OK",database:targetDatabase,sourceSha256,...result})+"\n");
+ if(!alreadyImported) {
+  const result=await importLegacySqlite({file,pool,apply:true,allowIsolated:true});
+  process.stdout.write(JSON.stringify({result:"RAILWAY_STAGING_IMPORT_OK",database:targetDatabase,sourceSha256,...result})+"\n");
+ }
 } catch(error) {
  process.stderr.write((error?.stack||String(error))+"\n");
  process.exitCode=2;
