@@ -70,6 +70,8 @@ async function community(){
 
 async function mgr(){
  const el=$("p-mgr");
+ if(el.dataset.initialized==="1")return;
+ el.dataset.initialized="1";
  el.innerHTML=`<h2>🪙 Centro de control · Mini Token MGR</h2>
  <p class="mut">Panel de consulta y administración. Las operaciones de Mainnet siguen bloqueadas hasta autorización expresa.</p>
  <div class="card"><h3>Estado general y migración</h3><div id="mgr-readonly">Consultando…</div><button class="s" id="mgr-dashboard-refresh">↻ Actualizar todo</button></div>
