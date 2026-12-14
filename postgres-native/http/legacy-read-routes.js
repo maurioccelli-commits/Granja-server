@@ -11,8 +11,8 @@ export function createLegacyReadHttpHandler({pool,service,botToken,now=()=>Date.
  if(typeof botToken!=="string"||!botToken)throw new TypeError("Se requiere BOT_TOKEN");
  return async function handleLegacyRead(req,res,url=new URL(req.url||"/","http://localhost")){
   const path=url.pathname;
-  if(path!=="/api/mi-granja"&&path!=="/api/community/estado")return false;
-  if(path==="/api/mi-granja"&&req.method!=="GET"){json(res,405,{error:"Método no permitido"});return true;}
+  if(path!=="/api/mi-granja"&&path!=="/api/community/estado"&&path!=="/api/ranking")return false;
+  if((path==="/api/mi-granja"&&req.method!=="GET")||(path==="/api/ranking"&&req.method!=="POST")){json(res,405,{error:"Método no permitido"});return true;}
   if(path==="/api/community/estado"&&!["GET","POST"].includes(req.method)){json(res,405,{error:"Método no permitido"});return true;}
   try{
    const requestNow=now(),user=validateTelegramInitData(extractTelegramInitData(req.headers),botToken,{now:requestNow});
@@ -24,6 +24,11 @@ export function createLegacyReadHttpHandler({pool,service,botToken,now=()=>Date.
    const playerId=String(player.id);
    const displayName=[user.first_name,user.last_name].filter(v=>typeof v==="string"&&v.trim()).join(" ").trim()||String(user.username||"").trim();
    await service.mutate({playerId,requestId:randomUUID(),route:"estado",payload:{},now:requestNow,displayName,trustedStartParam:user.startParam||""});
+   if(path==="/api/ranking"){
+    if(typeof service.rankingView!=="function"){json(res,503,{error:"El ranking PostgreSQL todavía no está disponible"});return true;}
+    json(res,200,await service.rankingView(playerId,requestNow));
+    return true;
+   }
    if(path==="/api/mi-granja"){
     const rawDate=url.searchParams.get("date"),beforeRaw=url.searchParams.get("before");
     let from=requestNow-DAY,to=requestNow,selectedDate=null;
