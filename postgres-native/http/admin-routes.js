@@ -242,10 +242,11 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
    }
    if(path==="/admin/codigos"){
     const page=pageParam(url,"page",1,100000),limit=pageParam(url,"limit",25,100),offset=(page-1)*limit;
-    const [listed,lastError,lastPublished]=await Promise.all([
+    const [listed,lastError,lastPublished,autoSetting]=await Promise.all([
      CODE_ADMIN.listar(pool,{limit,offset}),
      pool.query("SELECT occurred_at,detail FROM admin_audit WHERE action='código error' ORDER BY id DESC LIMIT 1"),
      pool.query("SELECT occurred_at,detail FROM admin_audit WHERE action='código publicado' ORDER BY id DESC LIMIT 1"),
+     pool.query("SELECT value FROM app_settings WHERE key='codes_auto_enabled'"),
     ]);
     const error=lastError.rows[0]||null,detail=error?.detail||{},code=String(detail.code||"");
     let historico=false,motivo=null;
@@ -255,7 +256,7 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
      motivo=!item?"El código ya no está disponible":item.status!=="active"?"El código fue desactivado":Number(item.ends_at)>0&&Number(item.ends_at)<=timestamp?"El código venció y no se volverá a publicar":"La publicación sigue pendiente de reintento";
     }
     const cultivos=(publicStateConfig.crops||[]).map(item=>item.name);
-    json(res,200,{canal:!!(process.env.BOT_TOKEN&&process.env.CODES_CHAT),auto:false,autoCfg:null,error:error?{ts:Number(error.occurred_at),detail:detail.error||"",code,historico,motivo}:null,publicacion:lastPublished.rows[0]?{ts:Number(lastPublished.rows[0].occurred_at),detail:lastPublished.rows[0].detail}:null,cultivos,codigos:listed.items,...listed,page,pages:Math.max(1,Math.ceil(listed.total/limit))});return true;
+    json(res,200,{canal:!!(process.env.BOT_TOKEN&&process.env.CODES_CHAT),auto:autoSetting.rows[0]?.value===true,autoCfg:{everyH:6,validH:6,maxUses:100,rewards:[{aguas:2},{harv:300},{qty:3,crop:0},{remedios:1},{aguas:1,harv:150},{qty:2,crop:1}]},error:error?{ts:Number(error.occurred_at),detail:detail.error||"",code,historico,motivo}:null,publicacion:lastPublished.rows[0]?{ts:Number(lastPublished.rows[0].occurred_at),detail:lastPublished.rows[0].detail}:null,cultivos,codigos:listed.items,...listed,page,pages:Math.max(1,Math.ceil(listed.total/limit))});return true;
    }
    const body=await readBody(req);
    if(path==="/admin/evento"){
@@ -308,7 +309,13 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
     json(res,200,{ok:true});return true;
    }
    if(path==="/admin/codigo/auto"){
-    json(res,409,{error:"La generación automática de códigos requiere el worker programado; no se ha activado para evitar crear códigos sin publicación."});return true;
+    const enabled=body.on===true;
+    if(enabled&&!(process.env.BOT_TOKEN&&process.env.CODES_CHAT))fail("Configurá BOT_TOKEN y CODES_CHAT antes de activar los códigos automáticos.");
+    await withTransaction(pool,async client=>{
+     await client.query("INSERT INTO app_settings(key,value,updated_at) VALUES('codes_auto_enabled',$1::jsonb,$2) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=EXCLUDED.updated_at",[JSON.stringify(enabled),timestamp]);
+     await audit(client,"códigos automáticos",{enabled},timestamp);
+    });
+    json(res,200,{ok:true,auto:enabled});return true;
    }
    if(path==="/admin/dar"){
     const id=String(body.id||""),harv=Number(body.harv||0),qty=Number(body.qty||0),crop=Number(body.crop),aguas=Number(body.aguas||0),remedios=Number(body.remedios||0),animal=Number(body.animal),aqty=Number(body.aqty||0),nota=String(body.nota||"").slice(0,200);
