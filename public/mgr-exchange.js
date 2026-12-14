@@ -154,15 +154,15 @@
   }
   async function executeSwap(){
     if(swapBusy)return;
-    const amount=String($("exAmount").value||"").trim();
-    if(!amount||!Number.isFinite(Number(amount))||Number(amount)<=0)throw new Error("Ingresá una cantidad válida.");
-    await refreshAccess();
-    if(walletStatus?.features?.swapsEnabled!==true)throw new Error("El Exchange todavía está bloqueado por el administrador.");
-    if(walletStatus?.wallet?.status!=="approved"||walletStatus?.wallet?.network!=="mainnet")throw new Error("La wallet debe estar aprobada en TON Mainnet.");
-    if(!exchangeTonConnect?.wallet?.account?.address)throw new Error("Conectá primero la wallet TON en esta pantalla.");
-    const prepared=await window.api("exchange/mgr/transaction",{direction,amount,walletAddress:exchangeTonConnect.wallet.account.address});
     swapBusy=true;renderAccess();
     try{
+      const amount=String($("exAmount").value||"").trim();
+      if(!amount||!Number.isFinite(Number(amount))||Number(amount)<=0)throw new Error("Ingresá una cantidad válida.");
+      await refreshAccess();
+      if(walletStatus?.features?.swapsEnabled!==true)throw new Error("El Exchange todavía está bloqueado por el administrador.");
+      if(walletStatus?.wallet?.status!=="approved"||walletStatus?.wallet?.network!=="mainnet")throw new Error("La wallet debe estar aprobada en TON Mainnet.");
+      if(!exchangeTonConnect?.wallet?.account?.address)throw new Error("Conectá primero la wallet TON en esta pantalla.");
+      const prepared=await window.api("exchange/mgr/transaction",{direction,amount,walletAddress:exchangeTonConnect.wallet.account.address});
       await exchangeTonConnect.sendTransaction({validUntil:prepared.validUntil,messages:prepared.messages});
       $("exQuoteStatus").textContent="TON Connect devolvió la solicitud firmada y enviada. Verificá la confirmación final en el historial de tu wallet.";
     }finally{swapBusy=false;renderAccess();}
