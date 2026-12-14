@@ -2,12 +2,14 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {createPool} from "./db.js";
+import {createPool,withTransaction} from "./db.js";
 import {migrate} from "./migrate.js";
 import {createFarmApplicationService} from "./application/farm-service.js";
 import {createLegacyPublicStateConfig} from "./application/legacy-public-state-config.js";
 import {createPostgresHttpApplication} from "./http/application.js";
 import {processCodePublicationBatch} from "./application/code-publisher.js";
+import {createCodeAdminHandlers} from "./application/code-admin.js";
+import {randomUUID} from "node:crypto";
 
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const PUBLIC_DIR=path.join(ROOT,"public");
@@ -39,6 +41,22 @@ async function publishTelegramCode(code){
 }
 
 const pool=createPool();
+const codeAdmin=createCodeAdminHandlers();
+const AUTO_CODE_REWARDS=[{aguas:2},{harv:300},{qty:3,crop:0},{remedios:1},{aguas:1,harv:150},{qty:2,crop:1}];
+async function maybeCreateAutomaticCode(){
+ const now=Date.now();
+ await withTransaction(pool,async client=>{
+  await client.query("SELECT pg_advisory_xact_lock($1)",[781244902]);
+  const setting=await client.query("SELECT value FROM app_settings WHERE key='codes_auto_enabled' FOR UPDATE");
+  if(setting.rows[0]?.value!==true)return;
+  const last=await client.query("SELECT COALESCE(MAX(created_at),0)::bigint AS created FROM game_codes WHERE note='auto'");
+  if(now-Number(last.rows[0]?.created||0)<6*60*60*1000)return;
+  const reward=AUTO_CODE_REWARDS[Math.floor(Math.random()*AUTO_CODE_REWARDS.length)];
+  const code=await codeAdmin.crear({client,actor:"system",now,requestId:randomUUID()},{...reward,maxUses:100,durationH:6,note:"auto",publicar:true});
+  await client.query("UPDATE game_codes SET seed_eligible=TRUE WHERE code=$1",[code]);
+  console.log("Automatic Telegram code queued:",code);
+ });
+}
 const port=Number(process.env.PORT||3000);
 const publicStateConfig=createLegacyPublicStateConfig(process.env);
 const service=createFarmApplicationService({
@@ -139,6 +157,7 @@ if(process.env.BOT_TOKEN&&process.env.CODES_CHAT){
   if(publishingCodes)return;
   publishingCodes=true;
   try{
+   await maybeCreateAutomaticCode();
    const result=await processCodePublicationBatch(pool,{publishCode:publishTelegramCode,limit:10,leaseMs:60_000});
    if(result.claimed)console.log("Telegram code publication batch:",JSON.stringify(result));
   }catch(error){console.error("Telegram code publication worker failed:",error);}
