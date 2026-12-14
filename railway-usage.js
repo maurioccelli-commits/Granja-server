@@ -18,8 +18,9 @@ export const RAILWAY_COST_NOTICE = "Gasto por servicio no disponible con el toke
 export const RAILWAY_THRESHOLDS = Object.freeze({ warn: 0.8, critical: 0.9 });
 const ENDPOINT = "https://backboard.railway.com/graphql/v2";
 const MEASUREMENTS = ["CPU_USAGE", "CPU_LIMIT", "MEMORY_USAGE_GB", "MEMORY_LIMIT_GB", "NETWORK_RX_GB", "NETWORK_TX_GB", "DISK_USAGE_GB"];
-const METRICS_QUERY = `query($projectId:String!,$environmentId:String!,$serviceId:String!,$startDate:DateTime!,$measurements:[MetricMeasurement!]!,$groupBy:[MetricTag]!,$sampleRateSeconds:Int,$averagingWindowSeconds:Int){
-  metrics(projectId:$projectId,environmentId:$environmentId,serviceId:$serviceId,startDate:$startDate,measurements:$measurements,groupBy:$groupBy,sampleRateSeconds:$sampleRateSeconds,averagingWindowSeconds:$averagingWindowSeconds){measurement tags{serviceId volumeId} values{ts value}}}`;
+const METRICS_QUERY = `query($environmentId:String!,$serviceId:String!,$startDate:DateTime!,$measurements:[MetricMeasurement!]!,$groupBy:[MetricTag]!,$sampleRateSeconds:Int,$averagingWindowSeconds:Int){
+  metrics(environmentId:$environmentId,serviceId:$serviceId,startDate:$startDate,measurements:$measurements,groupBy:$groupBy,sampleRateSeconds:$sampleRateSeconds,averagingWindowSeconds:$averagingWindowSeconds){measurement tags{serviceId deploymentId region} values{ts value}}`;
+
 
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const round = (v, d = 4) => (v == null ? null : Math.round(v * 10 ** d) / 10 ** d);
@@ -106,7 +107,7 @@ export function createRailwayUsage({ env = process.env, fetchImpl = globalThis.f
     const services = await Promise.all(RAILWAY_TARGET.services.map(async (svc) => {
       let metrics = [];
       try {
-        const d = await gql(fetchImpl, auth, METRICS_QUERY, { projectId: RAILWAY_TARGET.projectId, environmentId: RAILWAY_TARGET.environmentId, serviceId: svc.serviceId,
+        const d = await gql(fetchImpl, auth, METRICS_QUERY, { environmentId: RAILWAY_TARGET.environmentId, serviceId: svc.serviceId,
           startDate: new Date(t - cfg.ms).toISOString(), measurements: MEASUREMENTS, groupBy: ["SERVICE_ID"], sampleRateSeconds: cfg.sample, averagingWindowSeconds: cfg.window });
         metrics = d?.metrics || [];
       } catch (e) { errors.push(`${svc.label}: ${e.message}`); }
