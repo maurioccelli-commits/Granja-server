@@ -9,6 +9,14 @@ export const RAILWAY_TARGET = Object.freeze({
     Object.freeze({ key: "production", label: "Producción · PostgreSQL", name: "Mini-Granja-PostgreSQL", serviceId: "71e8e59d-6d82-4724-a661-4265a9202629" }),
   ]),
 });
+// El volumen persistente real pertenece al servicio Postgres, no al contenedor web.
+export const RAILWAY_STORAGE_TARGET = Object.freeze({
+  serviceId: "bc5b6c8f-44c1-45d5-aea6-de8bb089b1b4",
+  serviceName: "Postgres",
+  volumeId: "2977b186-b1f1-447c-bd9b-3c9e11ac47f9",
+  volumeName: "postgres-volume",
+  mountPath: "/var/lib/postgresql/data",
+});
 export const RAILWAY_PERIODS = Object.freeze({
   "1h": { ms: 3600e3, sample: 60, window: 60, label: "1 hora" },
   "24h": { ms: 86400e3, sample: 600, window: 600, label: "24 horas" },
@@ -44,11 +52,11 @@ export function buildServiceReport(svc, metrics, volume) {
   const S = (m) => summarizeSeries(pickSeries(metrics, m, svc.serviceId).flatMap((x) => x.values || []));
   const cpu = S("CPU_USAGE"), mem = S("MEMORY_USAGE_GB"), rx = S("NETWORK_RX_GB"), tx = S("NETWORK_TX_GB"), disk = S("DISK_USAGE_GB");
   const cpuLimit = S("CPU_LIMIT").current, memLimit = S("MEMORY_LIMIT_GB").current;
-  // DISK_USAGE_GB solo se atribuye a almacenamiento persistente cuando Railway incluye volumeId.
-  // La capacidad no se infiere: el endpoint de métricas no la devuelve y la relación GraphQL anterior no está documentada.
-  const diskTagged = pickSeries(metrics, "DISK_USAGE_GB", svc.serviceId).some((m) => Boolean(m.tags?.volumeId));
-  const diskReliable = diskTagged && disk.current != null && disk.current >= 0;
-  const volumeId = pickSeries(metrics, "DISK_USAGE_GB", svc.serviceId).find((m) => m.tags?.volumeId)?.tags?.volumeId ?? null;
+  // El almacenamiento persistente vive en el servicio Postgres dedicado.
+  // Su DISK_USAGE_GB se consulta por separado; no confundirlo con el disco efímero del contenedor web.
+  const databaseDisk = summarizeSeries(pickSeries(volume || [], "DISK_USAGE_GB", RAILWAY_STORAGE_TARGET.serviceId).flatMap((x) => x.values || []));
+  const diskReliable = databaseDisk.current != null && databaseDisk.current >= 0;
+  const volumeId = diskReliable ? RAILWAY_STORAGE_TARGET.volumeId : null;
   const alerts = [];
   const chk = (label, v, lim) => { const l = usageLevel(v, lim); if (l && l !== "ok") alerts.push({ level: l, message: `${label} al ${Math.round((v / lim) * 100)}% del límite` }); };
   chk("CPU", cpu.current, cpuLimit); chk("RAM", mem.current, memLimit);
@@ -110,13 +118,20 @@ export function createRailwayUsage({ env = process.env, fetchImpl = globalThis.f
     if (!auth) return { ...base, available: false, credentialStatus: { apiToken: hasApiToken }, reason: "No informado: el proceso de Mini Granja no recibió ninguna variable de credencial Railway", services: RAILWAY_TARGET.services.map((s) => buildServiceReport(s, [], null)) };
     const errors = [];
     const services = await Promise.all(RAILWAY_TARGET.services.map(async (svc) => {
-      let metrics = [];
+      let metrics = [], storageMetrics = [];
       try {
         const d = await gql(fetchImpl, auth, METRICS_QUERY, { environmentId: RAILWAY_TARGET.environmentId, serviceId: svc.serviceId,
           startDate: new Date(t - cfg.ms).toISOString(), measurements: MEASUREMENTS, groupBy: ["SERVICE_ID"], sampleRateSeconds: cfg.sample, averagingWindowSeconds: cfg.window });
         metrics = d?.metrics || [];
       } catch (e) { errors.push(`${svc.label}: ${e.message}`); }
-      return buildServiceReport(svc, metrics, null);
+      if (svc.key === "production") {
+        try {
+          const storage = await gql(fetchImpl, auth, METRICS_QUERY, { environmentId: RAILWAY_TARGET.environmentId, serviceId: RAILWAY_STORAGE_TARGET.serviceId,
+            startDate: new Date(t - cfg.ms).toISOString(), measurements: ["DISK_USAGE_GB"], groupBy: ["SERVICE_ID"], sampleRateSeconds: cfg.sample, averagingWindowSeconds: cfg.window });
+          storageMetrics = storage?.metrics || [];
+        } catch (e) { errors.push("Almacenamiento PostgreSQL: " + e.message); }
+      }
+      return buildServiceReport(svc, metrics, storageMetrics);
     }));
     const data = { ...base, available: errors.length < services.length, reason: errors.length ? errors.join("; ") : null, services };
     if (data.available) cache.set(p, { at: t, data });
