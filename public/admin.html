@@ -159,8 +159,10 @@ async function auditarDistribucionMgr(){
   const expected=(MGR_DASHBOARD?.distributions||[]);
   $("mgr-wallets-onchain").innerHTML=r.results.map(w=>{
    const known=w.balanceMGR!=null&&Number.isFinite(Number(w.balanceMGR)),pct=known?(Number(w.balanceMGR)/1_000_000_000*100):null;
-   const exp=expected.find(x=>x.id===w.id);
-   return `<div class="card"><b>${esc(w.label)}</b><div class="grid">${k("Saldo actual",known?n(w.balanceMGR,9)+" MGR":"No informado")}${k("% del supply",known?pct.toFixed(4)+"%":"No informado")}${k("Asignación prevista",n(w.expectedMGR,9)+" MGR")}${k("Estado",esc(w.status))}</div><p class="mut">${w.ownerMatches&&w.masterMatches?"Identidad verificada":"Revisar identidad"} · ${w.balanceMatchesAllocation?"Saldo coincide con la asignación":"Saldo diferente de la asignación"}</p></div>`;
+   const expectedWallet=w.id==="liquidity"?Number(w.expectedMGR)-8500000:Number(w.expectedMGR);
+   const balanceMatches=known&&Math.abs(Number(w.balanceMGR)-expectedWallet)<0.000000001;
+   const allocationLabel=w.id==="liquidity"?"Saldo esperado tras aporte al pool":"Asignación prevista";
+   return \`<div class="card"><b>\${esc(w.label)}</b><div class="grid">\${k("Saldo actual",known?n(w.balanceMGR,9)+" MGR":"No informado")}\${k("% del supply",known?pct.toFixed(4)+"%":"No informado")}\${k(allocationLabel,w.id==="liquidity"?"161.500.000 MGR (170M originales) · 8.5M en pool":n(w.expectedMGR,9)+" MGR")}\${k("Estado",esc(w.status))}</div><p class="mut">\${w.ownerMatches&&w.masterMatches?"Identidad verificada":"Revisar identidad"} · \${balanceMatches?"Saldo coincide con la asignación ajustada":"Revisar diferencia de saldo"}</p></div>\`;
   }).join("")+`<p class="mut">Total observado: ${r.observedTotalMGR==null?"No informado":n(r.observedTotalMGR,9)+" MGR"} de ${n(r.expectedTotalMGR,9)} MGR esperados.</p>`;
   $("mgr-treasury").innerHTML=renderTreasuryMgr(r.results);
  }catch(e){msg.textContent="No se pudo consultar la distribución: "+e.message}
