@@ -7,7 +7,7 @@ const ARRAY_KEYS=new Set(["crops","plots","water","seeds","seedsF","stakes","ear
 const OBJECT_KEYS=new Set(["rules","community","level","ads","accel","referidos","weather","decor","welcome","themes","farmer","daily","mods","pedidos","periodicas","racha","tutorial"]);
 function publicView(overrides={}) {
  const view={};
- for(const key of LEGACY_PUBLIC_VIEW_KEYS)view[key]=ARRAY_KEYS.has(key)?[]:OBJECT_KEYS.has(key)?{}:["coop","prizeM","prize","lastAd","badge"].includes(key)?null:key==="avisos"?true:0;
+ for(const key of LEGACY_PUBLIC_VIEW_KEYS)view[key]=key==="community"?{active:0,total:0,updatedAt:0}:ARRAY_KEYS.has(key)?[]:OBJECT_KEYS.has(key)?{}:["coop","prizeM","prize","lastAd","badge"].includes(key)?null:key==="avisos"?true:0;
  return {...view,...overrides};
 }
 function fakePool(row={id:"123",telegram_user_id:"123",name:"Tester",banned:false,state:{harv:10},version:0}){
