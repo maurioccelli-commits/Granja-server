@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 const NANO = 1_000_000_000n;
-const MAX_SUPPLY = 1_000_000_000n * NANO;
+const MAX_SUPPLY = 595_000_000n * NANO;
 const asNumber = value => Number.isFinite(Number(value)) ? Number(value) : 0;
 const fail = (message, status = 400) => { throw Object.assign(new Error(message), { status }); };
 const formatNano = value => {
