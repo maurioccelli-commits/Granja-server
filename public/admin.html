@@ -319,45 +319,29 @@ async function cargarBackups(){
  const status=$("r2-status"),list=$("backups-list");
  try{
   const [r,h]=await Promise.all([api("db/backups"),api("db/backups/r2-health")]);
-  const cfg=r.external||{};
+  const cfg=r.external||{},scheduler=h.scheduler||{};
   status.textContent=cfg.configured
-   ? "Cloudflare R2 conectado · bucket "+(cfg.bucket||"configurado")+" · "+(cfg.catalog?.available?"catálogo remoto disponible ("+n(cfg.catalog.discovered||0)+" copias)":"catálogo remoto sin verificar")
-   : "Cloudflare R2 todavía no está configurado en este servicio. Las copias locales se conservan.";
-  const sync=h.sync||{},recovery=h.recovery||{};
-  if(cfg.configured) status.textContent += " · sincronización: "+(sync.status||"sin ejecutar")+" · recuperación: "+(recovery.status||"sin ejecutar");
-  list.innerHTML=r.backups.length?r.backups.map(x=>'<div class="li"><span><b>'+esc(fecha(x.createdAt))+'</b><br><span class="mut">'+n(x.size)+' bytes · '+n(x.chunks)+' bloques · '+esc(x.id)+'</span></span><span class="row"><button class="s" onclick="verificarBackup(\''+esc(x.id)+'\')">Verificar</button><button class="s" onclick="descargarBackup(\''+esc(x.id)+'\')">Descargar</button></span></div>').join(""):'<p class="mut">Todavía no hay copias locales. Se creará una copia automática al iniciar y luego cada 6 horas.</p>';
-  if(cfg.catalog&&!cfg.catalog.available&&cfg.configured) status.textContent += " · "+(cfg.catalog.error||"No se pudo consultar R2");
- }catch(e){status.textContent="No se pudo consultar el estado de las copias: "+e.message;list.innerHTML=""}
+   ? "Cloudflare R2 conectado · bucket "+(cfg.bucket||"configurado")+" · catálogo PostgreSQL "+(cfg.catalog?.available?"disponible ("+n(cfg.catalog.discovered||0)+" copias)":"sin verificar")+" · respaldo automático "+(scheduler.enabled?"cada "+n(scheduler.intervalHours||6)+" horas":"deshabilitado")
+   : "Cloudflare R2 no está configurado para PostgreSQL: "+(cfg.catalog?.error||"revisá la configuración del servicio");
+  list.innerHTML=r.backups?.length?r.backups.map(x=>'<div class="li"><span><b>'+esc(fecha(x.createdAt))+'</b><br><span class="mut">'+n(x.size)+' bytes · '+esc(x.name)+' · '+esc(x.kind)+'</span></span><span class="mut">'+esc(x.prefix)+'</span></div>').join(""):'<p class="mut">No hay respaldos PostgreSQL listados en los prefijos consultados de R2. Los ensayos de migración se identifican por separado.</p>';
+ }catch(e){status.textContent="No se pudo consultar el catálogo PostgreSQL de R2: "+e.message;list.innerHTML=""}
 }
 async function crearBackupIncremental(){
- const msg=$("backup-msg");msg.textContent="Creando snapshot SQLite…";
- try{const r=await api("db/backups/create",{});msg.textContent=r.external?.synced?"Copia creada y sincronizada en Cloudflare R2.":r.external?.configured?"Copia local creada; R2 no confirmó la sincronización.":"Copia local creada. Falta configurar R2 para tener una copia externa.";await cargarBackups()}
- catch(e){msg.textContent=e.message}
+ const msg=$("backup-msg");msg.textContent="La creación manual de respaldos desde la consola se mantiene deshabilitada; el servicio PostgreSQL genera respaldos programados en R2.";
 }
 async function verificarBackup(id){
- const msg=$("backup-msg");msg.textContent="Verificando integridad de la copia…";
- try{const r=await api("db/backups/verify",{id});msg.textContent=r.ok?"Copia verificada · "+n(r.size)+" bytes · SHA-256 correcto.":"La copia no pasó la verificación."}
- catch(e){msg.textContent=e.message}
+ $("backup-msg").textContent="La verificación directa desde la consola aún no está habilitada para respaldos PostgreSQL.";
 }
 async function descargarBackup(id){
- try{
-  const r=await fetch("/admin/db/backups/download?id="+encodeURIComponent(id),{headers:{"x-mgr-admin-secret":KEY,"cache-control":"no-store"}});
-  if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||"No se pudo descargar")}
-  const blob=await r.blob(),url=URL.createObjectURL(blob),link=document.createElement("a");
-  link.href=url;link.download="mini-granja-backup-"+id+".sqlite";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
-  $("backup-msg").textContent="Descarga iniciada.";
- }catch(e){$("backup-msg").textContent=e.message}
+ $("backup-msg").textContent="La descarga directa desde la consola aún no está habilitada para respaldos PostgreSQL.";
 }
 async function probarRecuperacionR2(){
- const msg=$("backup-msg");msg.textContent="Probando recuperación aislada desde R2. No se modifica la base activa…";
- try{const r=await api("db/backups/r2-recovery-test",{});const x=r.recovery||{};msg.textContent="Recuperación correcta · SQLite "+x.integrity+" · "+n(x.tables)+" tablas · "+n(x.pages)+" páginas · base activa sin modificaciones.";await cargarBackups()}
- catch(e){msg.textContent=e.message;await cargarBackups()}
+ $("backup-msg").textContent="La prueba de restauración se ejecuta únicamente en una base aislada; no se inicia desde esta consola.";
 }
 async function previsualizarRetencionR2(){
- const msg=$("backup-msg");msg.textContent="Calculando retención. Esta vista previa no elimina copias…";
- try{const r=await api("db/backups/retention-preview");msg.textContent="Vista previa · "+n(r.discovered)+" copias detectadas · "+n(r.retainedManifests.length)+" conservadas · "+n(r.removableManifests.length)+" candidatas a retirar. No se borró nada."}
- catch(e){msg.textContent=e.message}
+ $("backup-msg").textContent="La retención de R2 está en modo de solo lectura; no se borran ni se marcan copias para eliminar desde esta consola.";
 }
+
 async function players(){const el=$("p-players");
  if(!el.dataset.ok){el.dataset.ok=1;el.innerHTML=`<h2>Jugadores</h2><div class="row"><input id="q" placeholder="Buscar por nombre o ID de Telegram"><button id="qb" style="flex:0 0 90px">Buscar</button></div><div id="plist"></div><div id="pdet"></div>`;
   $("qb").onclick=lista;$("q").onkeydown=(e)=>e.key==="Enter"&&lista()}lista()}
