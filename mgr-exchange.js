@@ -288,7 +288,7 @@ export async function buildMGRExchangeTransaction({ direction, amount, walletAdd
   const contracts = dexFactory(quote.routerInfo);
   const client = new Client({
     endpoint: env.TONCENTER_RPC_URL || "https://toncenter.com/api/v2/jsonRPC",
-    apiKey: env.TONCENTER_API_KEY || undefined,
+    apiKey: env.TONCENTER_MAINNET_API_KEY || env.TONCENTER_API_KEY || undefined,
   });
   const router = client.open(contracts.Router.create(quote.routerInfo.address));
   const proxyTon = contracts.pTON.create(quote.routerInfo.ptonMasterAddress);
