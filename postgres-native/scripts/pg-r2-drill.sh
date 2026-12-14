@@ -27,7 +27,9 @@ drill_db="mgr_r2_restore_$suffix"
 base_url="${DATABASE_URL%%\?*}"
 query_part="${DATABASE_URL#"$base_url"}"
 target_url="${base_url%/*}/$drill_db$query_part"
-createdb --maintenance-db="$DATABASE_URL" "$drill_db"
+echo "RESTORE_TARGET_CREATE_BEGIN=$drill_db"
+PGCONNECT_TIMEOUT=10 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "CREATE DATABASE \"$drill_db\""
+echo "RESTORE_TARGET_CREATE_OK=$drill_db"
 cleanup() { dropdb --if-exists --maintenance-db="$DATABASE_URL" "$drill_db" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 
