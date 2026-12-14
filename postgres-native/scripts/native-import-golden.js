@@ -47,16 +47,21 @@ async function main(){
    assert.equal(Object.keys(legacyView).length,46,"Legacy view contract changed for player "+id);
    assert.equal(Object.keys(postgresView).length,46,"PostgreSQL view contract changed for player "+id);
    const differences=[];
+   if(legacyView.coop){
+    assert.equal(postgresView.coop,null,"Test-only coop data must be absent from the clean PostgreSQL import for player "+id);
+   }else if(!comparable(legacyView.coop,postgresView.coop)){
+    differences.push("coop");
+   }
    for(const key of Object.keys(legacyView)){
-    if(key==="coop")continue; // User confirmed the one test coop and its two memberships are intentionally rebuilt clean.
+    if(key==="coop"&&legacyView.coop)continue; // User confirmed the one test coop and its two memberships are intentionally rebuilt clean.
     if(!comparable(legacyView[key],postgresView[key]))differences.push(key);
    }
-   if(legacyView.coop&&!postgresView.coop)passed.push({id,excluded:"test-only coop membership"});
    if(differences.length)mismatches.push({playerId:id,fields:differences});
-   else if(!passed.some(item=>typeof item==="object"&&item.id===id))passed.push(id);
+   else if(legacyView.coop)passed.push({id,excluded:"test-only coop membership"});
+   else passed.push(id);
   }
   if(mismatches.length)throw new Error("Public-state golden mismatches: "+JSON.stringify(mismatches));
-  process.stdout.write(JSON.stringify({result:"PUBLIC_STATE_GOLDEN_OK",fixedNow:FIXED_NOW,players:players.length,passed,banned,comparedFields:45,excludedField:"coop (one test coop, two players; user-approved clean rebuild)"},null,2)+"\n");
+  process.stdout.write(JSON.stringify({result:"PUBLIC_STATE_GOLDEN_OK",fixedNow:FIXED_NOW,players:players.length,passed,banned,comparedFields:46,excludedField:"coop (one test coop, two players; user-approved clean rebuild)"},null,2)+"\n");
  }finally{await pool.end();db.close();}
 }
 main().catch(error=>{process.stderr.write((error?.stack||String(error))+"\n");process.exitCode=1;});
