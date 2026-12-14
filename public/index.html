@@ -1408,9 +1408,7 @@ async function mostrarVideo(prov, ymid) {
 async function verAnuncio(tipo, plot) {
   try {
     const respuesta = await api("anuncio/inicio", { tipo, plot });
-    // PostgreSQL devuelve el resultado de la acción dentro de actionResult, junto al estado actualizado.
     const ini = respuesta.actionResult || respuesta;
-    const empezo = Date.now() + offset;
     let usado = null;
     const fallos = [];
     for (const prov of ini.orden || []) {
@@ -1423,16 +1421,35 @@ async function verAnuncio(tipo, plot) {
         fallos.push((prov === "adsgram" ? "AdsGram" : "Monetag") + ": " + detalle);
         continue;
       }
-      // Si el video terminó, no abrir otro aunque falle la comunicación del reclamo.
-      const reclamo = await api("anuncio/reclamar", { prov: usado, ymid });
-      if (reclamo?.pending) toast("Video visto. Monetag está confirmando la recompensa…");
-      else if (reclamo?.notRewarded) throw new Error("Monetag no validó la recompensa de este video");
-      else setState(reclamo);
+
+      // Los dos proveedores confirman la recompensa mediante callback del servidor.
+      // Consultamos el estado del ticket hasta que el servidor confirme la acreditación.
+      let reclamo = await api("anuncio/reclamar", { prov, ymid });
+      let resultado = reclamo.actionResult || reclamo;
+      for (let intento = 0; resultado?.pending && intento < 20; intento++) {
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        reclamo = await api("anuncio/reclamar", { prov, ymid });
+        resultado = reclamo.actionResult || reclamo;
+      }
+      setState(reclamo);
+      if (resultado?.notRewarded) throw new Error("El proveedor no validó la recompensa de este video");
+      if (resultado?.expired) throw new Error("El plazo de confirmación venció. Contactá al soporte antes de volver a reclamar.");
+      if (resultado?.pending) {
+        toast("Video completado. La recompensa sigue pendiente de confirmación.");
+      } else {
+        const r = resultado?.reward || {};
+        let mensaje = "¡Recompensa acreditada!";
+        if (tipo === "semillas") {
+          const crop = Number.isInteger(r.crop) ? S.crops[r.crop]?.name : null;
+          mensaje = crop ? `¡+${r.qty || 1} semillas de ${crop} 🌱!` : "¡Recompensa acreditada: semillas 🌱!";
+        } else if (tipo === "agua") mensaje = `¡+${r.qty || 1} agua 💧!`;
+        else if (tipo === "remedio") mensaje = `¡+${r.qty || 1} remedio 💊!`;
+        else if (tipo === "acelerar") mensaje = `¡Cultivo acelerado ${r.minutes || S.ads.accelMin} minutos ⏩!`;
+        toast(mensaje);
+      }
       break;
     }
     if (!usado) throw new Error(fallos.join(" | ") || "No hay proveedores de videos disponibles ahora");
-    avisoVideo(tipo, empezo);
-    setTimeout(async () => { await refrescar(); avisoVideo(tipo, empezo); }, 3000);
   } catch (e) {
     toast(e?.message || e?.description || "No hay videos disponibles ahora, probá más tarde", true);
   }
