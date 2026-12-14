@@ -26,7 +26,7 @@ function setup(){
   if(sql.includes("FROM community_claims"))return {rows:[{kind:"channel",item_id:"canal"}]};
   throw new Error("Unexpected query: "+sql);
  }};
- const service={mutate:async args=>{calls.push({lifecycle:args});return {ok:true};},rankingView:async(playerId,at)=>{calls.push({rankingView:{playerId,at}});return {weekly:{top:[],me:null},monthly:{top:[],me:null},staked:{top:[],me:null}};}};
+ const service={mutate:async args=>{calls.push({lifecycle:args});return {result:{ok:true}};},readState:async(playerId,opts)=>({playerId,now:opts.now,plots:[]}),rankingView:async(playerId,at)=>{calls.push({rankingView:{playerId,at}});return {weekly:{top:[],me:null},monthly:{top:[],me:null},staked:{top:[],me:null}};}};
  return {handler:createLegacyReadHttpHandler({pool,service,botToken:token,fetchImpl:async(_url,options)=>({ok:true,json:async()=>({ok:true,result:{status:"member"}})}),now:()=>now}),calls};
 }
 const url=path=>new URL(path,"http://localhost");
