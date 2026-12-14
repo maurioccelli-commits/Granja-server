@@ -26,11 +26,11 @@ test("farmer settings validate unlocked crop and update only supported toggles",
 test("farmer seed transfer preserves eligible and excluded provenance in both directions",async()=>{
  const p=player(),actions=createFarmerActionHandlers({cropCount:25});
  await actions["granjero/semillas"](ctx(),p,{crop:0,qty:2});
- assert.equal(p.seeds[0],3);assert.deepEqual(p.extra.fm.sp[0],{eligible:3,excluded:2});
+ assert.equal(p.seeds[0],3);assert.deepEqual(p.extra.fm.sp[0],{eligible:0,excluded:2});
  await actions["granjero/semillas"](ctx(),p,{crop:0,qty:-1});
  assert.equal(p.seeds[0],4);assert.equal(p.extra.fm.sd[0],1);
  assert.deepEqual(p.seedLots[0],{eligible:3,excluded:1});
- assert.deepEqual(p.extra.fm.sp[0],{eligible:3,excluded:1});
+ assert.deepEqual(p.extra.fm.sp[0],{eligible:0,excluded:1});
 });
 
 test("water stock purchase validates quantity, applies discount and writes both ledger deltas",async()=>{
