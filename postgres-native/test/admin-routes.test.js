@@ -5,7 +5,7 @@ import {createPostgresAdminHttpHandler} from "../http/admin-routes.js";
 
 const secret="admin-route-test-secret",now=Date.UTC(2026,11,14,12);
 function response(){return {status:0,headers:{},body:"",writeHead(status,headers){this.status=status;this.headers=headers;},end(body=""){this.body=body;}};}
-function setup(){
+function setup(env=process.env){
  const calls=[],pool={
   async query(sql,args=[]){
    calls.push({scope:"pool",sql,args});
@@ -19,6 +19,7 @@ function setup(){
    if(sql.includes("SELECT id,name,banned AS suspendido"))return {rows:[{id:"77",name:"Tester",suspendido:false,activo:now}]};
    if(sql.includes("FROM ad_log"))return {rows:[{total:8,h24:2,ads_total:5,ads_h24:1,mon_total:3,mon_h24:1}]};
    if(sql.includes("schema_migrations WHERE version=10"))return {rowCount:1,rows:[{version:10}]};
+   if(sql.includes("FROM mgr_runtime_config"))return {rowCount:1,rows:[{exchange_enabled:false,seed_conversion_enabled:false,swaps_enabled:false,updated:0,updated_by:"migration"}]};
    if(sql.includes("FROM mgr_meta_nano"))return {rowCount:1,rows:[{value:"0"}]};
    if(sql.includes("players_with_balance"))return {rowCount:1,rows:[{players_with_balance:0,ledger_entries:0,pending_withdrawals:0,wallets:0}]};
    if(sql.includes("AS players,"))return {rowCount:1,rows:[{players:2,wallets:0,wallets_pending:0,withdrawals_pending:0,ledger_entries:0}]};
@@ -42,7 +43,7 @@ function setup(){
   },
   async connect(){return {query:async(sql,args=[])=>{calls.push({scope:"tx",sql,args});if(sql.startsWith("SELECT state FROM players"))return {rowCount:1,rows:[{state:{harv:100,seeds:Array(25).fill(0),seedLots:Array.from({length:25},()=>({eligible:0,excluded:0})),stakes:Array(25).fill(0),plots:Array(25).fill(null),animals:Array.from({length:5},()=>({n:0,an:[]})),extra:{}}}]};if(sql.startsWith("DELETE FROM community_channels")||sql.startsWith("UPDATE community_channels"))return {rowCount:1,rows:[{id:args[0]}]};return {rowCount:1,rows:[]};},release(){}};}
  };
- return {handler:createPostgresAdminHttpHandler({pool,secret,publicStateConfig:{crops:[{price:100},{price:200}],themes:[{id:"pradera"}],decor:[{id:"maceta"}]},adsConfig:{adsBlockId:"ads",monetagZone:"zone",monetagSecret:"secret"},now:()=>now}),calls};
+ return {handler:createPostgresAdminHttpHandler({pool,secret,publicStateConfig:{crops:[{price:100},{price:200}],themes:[{id:"pradera"}],decor:[{id:"maceta"}]},adsConfig:{adsBlockId:"ads",monetagZone:"zone",monetagSecret:"secret"},env,now:()=>now}),calls};
 }
 function request(path,method="GET",body,authorized=true){
  const bytes=body===undefined?Buffer.alloc(0):Buffer.from(JSON.stringify(body));
@@ -160,6 +161,15 @@ test("admin referrals reports qualified progress from PostgreSQL referral record
  assert.equal(body.referidos[0].invitado.id,"77");assert.equal(body.referidos[0].progreso,12);
 });
 
+test("MGR unified activation reports readiness and refuses to enable when preflight checks fail",async()=>{
+ const {handler,calls}=setup({MGR_STON_POOL_ADDRESS:"invalid"});
+ const status=request("/admin/mgr/activation-status"),statusRes=response();
+ await handler(status,statusRes,url(status.url));assert.equal(statusRes.status,200,statusRes.body);
+ const state=JSON.parse(statusRes.body);assert.equal(state.exchangeEnabled,false);assert.equal(state.seedConversionEnabled,false);assert.equal(state.readiness.ready,false);
+ const enable=request("/admin/mgr/activation","POST",{enabled:true}),enableRes=response();
+ await handler(enable,enableRes,url(enable.url));assert.equal(enableRes.status,409,enableRes.body);
+ assert.equal(calls.some(x=>x.scope==="tx"&&x.sql.includes("UPDATE mgr_runtime_config")),false);
+});
 test("admin MGR status is visible but accounting, wallet proof and transactions remain disabled",async()=>{
  const {handler}=setup();
  for(const [path,expected] of [
