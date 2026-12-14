@@ -12,8 +12,8 @@ function initData(){
  params.set("hash",crypto.createHmac("sha256",secret).update(check).digest("hex"));return params.toString();
 }
 function response(){return {status:0,headers:{},body:"",writeHead(status,headers){this.status=status;this.headers=headers;},end(body=""){this.body=body;}};}
-function setup(fetchImpl=async()=>({ok:false,status:503})){
- const calls=[];let challenge=null,wallet=null;
+function setup(fetchImpl=async()=>({ok:false,status:503}),initialWallet=null){
+ const calls=[];let challenge=null,wallet=initialWallet;
  const pool={
   query:async(sql,args=[])=>{
    calls.push({sql,args});
@@ -31,7 +31,8 @@ function setup(fetchImpl=async()=>({ok:false,status:503})){
   connect:async()=>({query:async(sql,args=[])=>{
    calls.push({txSql:sql,args});
    if(sql.startsWith("DELETE FROM mgr_ton_proof_challenges")){if(challenge&&challenge.payload===args[1]&&challenge.expires>args[2]){challenge=null;return {rowCount:1,rows:[{player_id:"77"}]};}return {rowCount:0,rows:[]};}
-   if(sql.startsWith("INSERT INTO mgr_wallets")){wallet={address:args[1],network:"mainnet",status:"pending",updated:args[2]};return {rowCount:1,rows:[]};}
+   if(sql.startsWith("SELECT address,network,status FROM mgr_wallets"))return {rowCount:wallet?1:0,rows:wallet?[wallet]:[]};
+   if(sql.startsWith("INSERT INTO mgr_wallets")){wallet={address:args[1],network:"mainnet",status:args[2],updated:args[3]};return {rowCount:1,rows:[]};}
    return {rowCount:0,rows:[]};
   },release(){}}),
  };
@@ -74,6 +75,17 @@ test("Verified TON Proof links a Mainnet wallet as pending without enabling toke
  assert.equal(getWallet().address,address);
 });
 
+test("Re-verifying the same approved Mainnet wallet preserves its admin approval",async()=>{
+ const initial={address,network:"mainnet",status:"approved",updated:now-1000};
+ const {handler,getWallet}=setup(undefined,initial);
+ const challenge=req("/api/ton/proof-payload"),challengeRes=response();await handler(challenge,challengeRes,url(challenge.url));
+ const payload=JSON.parse(challengeRes.body).payload;
+ const proof={payload,signature:Buffer.alloc(64).toString("base64"),timestamp:Math.floor(now/1000),domain:{value:"mini-granja-postgresql-production.up.railway.app",lengthBytes:50}};
+ const request=req("/api/ton/wallet",{address,chain:"-239",public_key:"",proof,state_init:"valid-state-init"}),res=response();
+ await handler(request,res,url(request.url));assert.equal(res.status,200);
+ assert.equal(JSON.parse(res.body).wallet.status,"approved");
+ assert.equal(getWallet().status,"approved");
+});
 test("TON wallet registration rejects wrong network and invalid proof",async()=>{
  const {handler}=setup();
  const wrong=req("/api/ton/wallet",{address,chain:"-3",proof:{payload:"x"},state_init:"x"}),wrongRes=response();
