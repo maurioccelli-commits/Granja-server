@@ -43,8 +43,7 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
    const timestamp=now();
    if(path==="/admin/jugadores"){
     const q=String(url.searchParams.get("q")||"").trim().slice(0,100),page=Math.max(1,Math.min(100000,Number(url.searchParams.get("page"))||1)),limit=Math.max(1,Math.min(100,Number(url.searchParams.get("limit"))||25)),offset=(page-1)*limit;
-    const pattern="%"+q.replace(/[\\%_]/g,"\\\\   if(path==="/admin/stats"){
-")+"%";
+    const pattern="%"+q.replace(/[\\%_]/g,character=>"\\"+character)+"%";
     const [count,items]=await Promise.all([
      pool.query("SELECT COUNT(*)::int AS total FROM players WHERE $1='' OR id::text ILIKE $2 OR COALESCE(name,'') ILIKE $2",[q,pattern]),
      pool.query("SELECT id,name,banned AS suspendido,updated_at AS activo FROM players WHERE $1='' OR id::text ILIKE $2 OR COALESCE(name,'') ILIKE $2 ORDER BY updated_at DESC,id DESC LIMIT $3 OFFSET $4",[q,pattern,limit,offset]),
