@@ -304,7 +304,7 @@ async function stats(){const s=await api("stats"),j=s.jugadores,e=s.economia,m=a
  <h2>💾 Copias de seguridad y recuperación</h2>
  <div class="card">
   <p id="r2-status" class="mut">Consultando almacenamiento externo…</p>
-  <div class="row"><button class="g" onclick="crearBackupIncremental()">＋ Crear copia ahora</button><button class="s" onclick="cargarBackups()">↻ Actualizar</button><button class="s" onclick="probarRecuperacionR2()">🧪 Probar recuperación</button><button class="s" onclick="previsualizarRetencionR2()">🧹 Ver retención</button></div>
+  <div class="row"><button class="s" onclick="cargarBackups()">↻ Actualizar catálogo</button></div>
   <div id="backups-list" class="mut">Cargando copias…</div><p id="backup-msg" class="mut"></p>
  </div>
  <h2>Consumo de Railway</h2><div id="railway-usage"><p class="mut">Consultando…</p></div>
