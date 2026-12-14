@@ -44,7 +44,11 @@ const server=http.createServer(async(req,res)=>{
   if(req.method==="GET"&&url.pathname==="/ready"){
     try{
       await pool.query("SELECT 1");
-      json(res,200,{ok:true,database:"postgresql",lifecycle:service.legacyLifecycleReady});
+      if(!service.legacyLifecycleReady){
+        json(res,503,{ok:false,database:"postgresql",lifecycle:false});
+        return;
+      }
+      json(res,200,{ok:true,database:"postgresql",lifecycle:true});
     }catch{
       json(res,503,{ok:false,database:"unavailable"});
     }
@@ -70,6 +74,7 @@ process.once("SIGINT",()=>shutdown("SIGINT"));
 
 try{
   await migrate(pool);
+  if(!service.legacyLifecycleReady)throw new Error("El ciclo completo del juego no está configurado; se cancela el arranque fail-closed");
   server.listen(port,"0.0.0.0",()=>console.log(`Mini Granja PostgreSQL escuchando en ${port}`));
 }catch(error){
   console.error("No se pudo iniciar el backend PostgreSQL:",error);
