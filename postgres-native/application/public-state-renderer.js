@@ -126,7 +126,7 @@ export function createLegacyPublicStateRenderer(config={}){
    readAdState(client,playerId,"monetag",now,adsConfig),
    client.query("SELECT COUNT(*)::int AS n FROM code_redemptions WHERE player_id=$1",[String(playerId)]),
    client.query("SELECT id,type,title,description,params,status,duration_ms,ends_at,remaining_ms,starts_at,created_at,updated_at FROM game_events ORDER BY id ASC"),
-   client.query("SELECT COUNT(*)::int AS total,COUNT(*) FILTER (WHERE last_seen>$1)::int AS active FROM players",[now-5*60*1000]),
+   client.query("SELECT COUNT(*)::int AS total,COUNT(*) FILTER (WHERE last_seen_at>$1 AND banned=FALSE)::int AS active FROM players",[now-5*60*1000]),
   ]);
   const codeCountValue=number(codeCount.rows[0]?.n);
   const hasCoop=!!coop;
