@@ -22,7 +22,7 @@ export function createPostgresHttpApplication({
   }
   handlers.push(
     createPostgresAdminHttpHandler({pool,service,secret:adminSecret,publicStateConfig,adsConfig:publicStateConfig?.adsConfig,env,now}),
-    createMgrReadOnlyHttpHandler({pool,service,botToken,env,fetchImpl,now}),
+    createMgrReadOnlyHttpHandler({pool,service,botToken,crops:publicStateConfig?.crops||[],env,fetchImpl,now}),
     createLegacyReadHttpHandler({pool,service,botToken,fetchImpl,now}),
     createAdsCallbackHttpHandler({service,now}),
     createAnimalHttpHandler({pool,service,botToken,now}),
