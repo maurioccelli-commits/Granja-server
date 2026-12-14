@@ -29,7 +29,7 @@ function setup(){
   },
   async connect(){return {query:async(sql,args=[])=>{calls.push({scope:"tx",sql,args});if(sql.startsWith("SELECT state FROM players"))return {rowCount:1,rows:[{state:{harv:100,seeds:Array(25).fill(0),seedLots:Array.from({length:25},()=>({eligible:0,excluded:0})),stakes:Array(25).fill(0),plots:Array(25).fill(null),animals:Array.from({length:5},()=>({n:0,an:[]})),extra:{}}}]};if(sql.startsWith("DELETE FROM community_channels")||sql.startsWith("UPDATE community_channels"))return {rowCount:1,rows:[{id:args[0]}]};return {rowCount:1,rows:[]};},release(){}};}
  };
- return {handler:createPostgresAdminHttpHandler({pool,secret,publicStateConfig:{crops:[{price:100},{price:200}]},adsConfig:{adsBlockId:"ads",monetagZone:"zone",monetagSecret:"secret"},now:()=>now}),calls};
+ return {handler:createPostgresAdminHttpHandler({pool,secret,publicStateConfig:{crops:[{price:100},{price:200}],themes:[{id:"pradera"}],decor:[{id:"maceta"}]},adsConfig:{adsBlockId:"ads",monetagZone:"zone",monetagSecret:"secret"},now:()=>now}),calls};
 }
 function request(path,method="GET",body,authorized=true){
  const bytes=body===undefined?Buffer.alloc(0):Buffer.from(JSON.stringify(body));
