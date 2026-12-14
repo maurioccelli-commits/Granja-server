@@ -63,6 +63,15 @@ try{
   const adminCommunityResponse=await fetch(base+"/admin/community",{headers:{"x-mgr-admin-secret":"postgres-admin-smoke-secret"}});
   const adminCommunity=await adminCommunityResponse.json();
   if(adminCommunityResponse.status!==200||!Array.isArray(adminCommunity.channels)||!Array.isArray(adminCommunity.sponsors))throw new Error("Admin community list did not return PostgreSQL collections");
+  const adminEventsResponse=await fetch(base+"/admin/eventos",{headers:{"x-mgr-admin-secret":"postgres-admin-smoke-secret"}});
+  const adminEvents=await adminEventsResponse.json();
+  if(adminEventsResponse.status!==200||!adminEvents.tipos?.regalo||!Array.isArray(adminEvents.eventos))throw new Error("Admin event list did not return PostgreSQL data");
+  const adminCodesResponse=await fetch(base+"/admin/codigos",{headers:{"x-mgr-admin-secret":"postgres-admin-smoke-secret"}});
+  const adminCodes=await adminCodesResponse.json();
+  if(adminCodesResponse.status!==200||!Array.isArray(adminCodes.codigos)||typeof adminCodes.auto!=="boolean")throw new Error("Admin code list did not return PostgreSQL data");
+  const adminMarketResponse=await fetch(base+"/admin/mercado",{headers:{"x-mgr-admin-secret":"postgres-admin-smoke-secret"}});
+  const adminMarket=await adminMarketResponse.json();
+  if(adminMarketResponse.status!==200||!Array.isArray(adminMarket.listings)||!Array.isArray(adminMarket.risks)||!Array.isArray(adminMarket.restrictions))throw new Error("Admin market snapshot did not return PostgreSQL data");
   const stateResponse=await fetch(base+"/api/estado",{headers:{"x-telegram-init-data":params.toString()}});
   const stateBody=await stateResponse.json();
   if(stateResponse.status!==200)throw new Error(`Authenticated /api/estado failed ${stateResponse.status}: ${JSON.stringify(stateBody)}`);
@@ -115,7 +124,7 @@ try{
   if(JSON.stringify(replayed.plots[0])!==JSON.stringify(planted.plots[0]))throw new Error("Idempotent sow replay changed the planted crop");
   const missing=await fetch(base+"/api/not-a-real-route");
   if(missing.status!==404)throw new Error(`unknown route expected 404, got ${missing.status}`);
-  console.log("POSTGRES_RUNTIME_SMOKE_OK: boot, migrations, static Mini App/admin, TON manifest, traversal guard, authenticated admin stats/community, MGR read-only and locked transactions, Telegram auth, public state and ranking, event gift claim, seed purchase, farmer trial/config/seed transfer, water inventory, notification preference, themes, decorations, sowing, idempotent replay and 404 dispatch");
+  console.log("POSTGRES_RUNTIME_SMOKE_OK: boot, migrations, static Mini App/admin, TON manifest, traversal guard, authenticated admin stats/community/events/codes/market moderation, MGR read-only and locked transactions, Telegram auth, public state and ranking, event gift claim, seed purchase, farmer trial/config/seed transfer, water inventory, notification preference, themes, decorations, sowing, idempotent replay and 404 dispatch");
 }catch(error){
   console.error(error);
   process.exitCode=1;
