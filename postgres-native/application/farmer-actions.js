@@ -1,6 +1,5 @@
 import {createFarmerState,farmerLevel} from "../domains/farmer.js";
 import {addSeedLot,takeSeedLot} from "../domains/seeds.js";
-import {validateCrop} from "../domains/crops.js";
 import {normalizeSeedProvenance,addSeedProvenance,takeSeedProvenance} from "../../seed-provenance.js";
 
 const fail=message=>{throw Object.assign(new Error(message),{status:400});};
