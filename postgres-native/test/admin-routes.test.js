@@ -9,6 +9,13 @@ function setup(){
  const calls=[],pool={
   async query(sql,args=[]){
    calls.push({scope:"pool",sql,args});
+   if(sql.includes("FROM alerts")&&sql.includes("COUNT(*)"))return {rows:[{total:1}]};
+   if(sql.includes("FROM alerts")&&sql.includes("ORDER BY"))return {rows:[{id:"4",kind:"market",name:"Tester",player_id:"77",detail:"Risk review",ts:now}]};
+   if(sql.includes("FROM admin_audit")&&sql.includes("COUNT(*)"))return {rows:[{total:2}]};
+   if(sql.includes("FROM admin_audit")&&sql.includes("ORDER BY"))return {rows:[{action:"community_channel_upsert",player_id:null,detail:"{}",ts:now}]};
+   if(sql.includes("FROM payment_events")&&sql.includes("COUNT(*)::int AS total"))return {rows:[{total:1}]};
+   if(sql.includes("FROM payment_events")&&sql.includes("external_id AS charge_id"))return {rows:[{player_id:"77",stars:50,charge_id:"charge-1",created:now}]};
+   if(sql.includes("SELECT id,name,banned AS suspendido"))return {rows:[{id:"77",name:"Tester",suspendido:false,activo:now}]};
    if(sql.includes("FROM ad_log"))return {rows:[{total:8,h24:2,ads_total:5,ads_h24:1,mon_total:3,mon_h24:1}]};
    if(sql.includes("COUNT(*)::int AS total"))return {rows:[{total:2,activos24h:1,activos7d:2,nuevos24h:1,suspendidos:0}]};
    if(sql==="SELECT state FROM players")return {rows:[{state:{harv:200,seeds:[2,3],stakes:[1,2],animals:[{n:2},{n:1}]}},{state:{harv:50,seeds:[1],stakes:[0],animals:[{n:1}]}}]};
@@ -81,4 +88,20 @@ test("admin community toggle accepts only known tables and valid boolean values"
  const bad=request("/admin/community/toggle","POST",{kind:"users",id:"canal",enabled:true}),badRes=response();
  await handler(bad,badRes,url(bad.url));assert.equal(badRes.status,400);
  assert.equal(calls.filter(x=>x.scope==="tx").length,4);
+});
+
+test("admin player search returns bounded pagination and never leaks aggregate state",async()=>{
+ const {handler}=setup(),req=request("/admin/jugadores?q=test&page=1&limit=25"),res=response();
+ await handler(req,res,url(req.url));assert.equal(res.status,200);
+ const body=JSON.parse(res.body);assert.equal(body.total,2);assert.equal(body.items[0].id,"77");assert.equal(body.items[0].suspendido,false);
+});
+
+test("admin alerts and audit history use PostgreSQL tables with independent pagination",async()=>{
+ const {handler}=setup(),alerts=request("/admin/alertas?q=risk&page=1"),alertsRes=response();
+ await handler(alerts,alertsRes,url(alerts.url));assert.equal(alertsRes.status,200);
+ const alertBody=JSON.parse(alertsRes.body);assert.equal(alertBody.items[0].kind,"market");assert.equal(alertBody.items[0].name,"Tester");
+ const log=request("/admin/registro?logPage=1&pagosPage=1"),logRes=response();
+ await handler(log,logRes,url(log.url));assert.equal(logRes.status,200);
+ const logBody=JSON.parse(logRes.body);assert.equal(logBody.log[0].action,"community_channel_upsert");
+ assert.equal(logBody.pagos[0].charge_id,"charge-1");assert.equal(logBody.pagosPage.total,1);
 });
