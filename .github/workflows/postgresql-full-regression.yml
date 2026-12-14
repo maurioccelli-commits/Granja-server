@@ -93,5 +93,9 @@ jobs:
           echo "POSTGRES_BACKUP_RESTORE_OK tables=$RESTORED_TABLES players=$RESTORED_PLAYERS"
         env:
           DATABASE_URL: postgres://granja_test:granja_test@localhost:5432/granja_test
+      - name: PostgreSQL R2 environment compatibility test
+        run: |
+          bash -n postgres-native/scripts/pg-backup.sh
+          bash postgres-native/test/pg-backup-r2-alias.test.sh
       - name: Frontend syntax suite
         run: npm run test:frontend
