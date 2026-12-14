@@ -1,0 +1,38 @@
+name: PostgreSQL migration full regression
+on:
+  push:
+    branches: [test/postgresql-full-suite-20261214]
+  workflow_dispatch:
+jobs:
+  full-regression:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: granja_test
+          POSTGRES_PASSWORD: granja_test
+          POSTGRES_DB: granja_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U granja_test -d granja_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --ignore-scripts
+      - name: Legacy full regression suite
+        run: npm test
+      - name: MGR exchange regression suite
+        run: npm run test:exchange
+      - name: PostgreSQL native integration suite
+        run: npm run test:postgres-native
+        env:
+          DATABASE_URL: postgres://granja_test:granja_test@localhost:5432/granja_test
+      - name: Frontend syntax suite
+        run: npm run test:frontend
