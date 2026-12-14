@@ -1,4 +1,6 @@
 import path from "node:path";
+import {createHash} from "node:crypto";
+import {readFileSync} from "node:fs";
 import pg from "pg";
 import {migrate} from "../migrate.js";
 import {readSqliteSnapshot} from "./sqlite-archive.js";
@@ -141,8 +143,11 @@ export async function importLegacySqlite({file,pool,apply=false,allowIsolated=fa
    const result=await client.query(`SELECT COUNT(*)::int AS count FROM ${quote(table)}`);
    if(Number(result.rows[0].count)!==counts[table])throw new Error(`Reconciliación de filas fallida en ${table}`);
   }
+  const sourceSha256=createHash("sha256").update(readFileSync(file)).digest("hex");
+  await client.query("CREATE TABLE IF NOT EXISTS legacy_import_runs (source_sha256 TEXT PRIMARY KEY, source_name TEXT NOT NULL, imported_rows BIGINT NOT NULL, imported_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+  await client.query("INSERT INTO legacy_import_runs(source_sha256,source_name,imported_rows) VALUES($1,$2,$3)",[sourceSha256,path.basename(file),Object.values(counts).reduce((a,b)=>a+b,0)]);
   await client.query("COMMIT");begun=false;
-  return {applied:true,source:path.basename(file),counts,totalRows:Object.values(counts).reduce((a,b)=>a+b,0)};
+  return {applied:true,source:path.basename(file),sourceSha256,counts,totalRows:Object.values(counts).reduce((a,b)=>a+b,0)};
  }catch(error){
   if(begun)await client.query("ROLLBACK").catch(()=>{});
   throw error;
