@@ -60,7 +60,7 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
     json(res,200,{
      now:timestamp,
      jugadores:{total:Number(j.total)||0,activos24h:Number(j.activos24h)||0,activos7d:Number(j.activos7d)||0,nuevos24h:Number(j.nuevos24h)||0,suspendidos:Number(j.suspendidos)||0},
-     economia:{cosecha:Math.round(harvest),semillas:Math.round(seeds),stakeadoEnCosecha:Math.round(staked),animales},
+     economia:{cosecha:Math.round(harvest),semillas:Math.round(seeds),stakeadoEnCosecha:Math.round(staked),animales:animals},
      stars:{pagos:Number(p.pagos)||0,total:Number(p.total)||0,total24h:Number(p.total24h)||0,total7d:Number(p.total7d)||0},
      videos:{total:Number(v.total)||0,h24:Number(v.h24)||0,ads:{total:Number(v.ads_total)||0,h24:Number(v.ads_h24)||0},mon:{total:Number(v.mon_total)||0,h24:Number(v.mon_h24)||0},configurado:!!(adsConfig.adsBlockId||adsConfig.monetagZone),adsgram:!!adsConfig.adsBlockId,monetag:!!adsConfig.monetagZone},
     });
