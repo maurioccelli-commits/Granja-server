@@ -38,10 +38,15 @@ test("Adsgram and Monetag rewards are durable, provenance-safe and idempotent in
   assert.equal((await getPlayer(pool,id)).state.seeds[crop],1);
   const start2=await service.mutate({playerId:id,requestId:randomUUID(),route:"anuncio/inicio",payload:{tipo:"agua"},now:now+42_000});
   assert.equal(start2.result.orden[0],"monetag");
-  const callback=await service.monetagPostback({secret:"mon-secret",query:{
+  const callbackArgs={secret:"mon-secret",query:{
    ymid:start2.result.ymid,event_type:"impression",reward_event_type:"valued",estimated_price:"0.003",zone_id:"zone"
-  },now:now+43_000});
-  assert.deepEqual(callback,{ok:true,recompensado:true});
+  },now:now+43_000};
+  const concurrentCallbacks=await Promise.all([
+   service.monetagPostback(callbackArgs),
+   service.monetagPostback(callbackArgs),
+  ]);
+  assert.equal(concurrentCallbacks.filter(result=>result.recompensado===true).length,1);
+  assert.equal(concurrentCallbacks.filter(result=>result.duplicate===true).length,1);
   const afterMonetag=await getPlayer(pool,id);
   assert.equal(afterMonetag.state.extra.ag,1);
   assert.equal((await pool.query("SELECT COUNT(*)::int n FROM ad_rewards WHERE player_id=$1",[id])).rows[0].n,2);
