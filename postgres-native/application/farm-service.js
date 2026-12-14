@@ -28,6 +28,7 @@ import { createTelegramStarsPaymentService } from "./telegram-stars-service.js";
 import { createProgressionActionHandlers,buildProgressionViews } from "./progression-actions.js";
 import { createReferralActionHandlers,buildReferralSummary } from "./referral-actions.js";
 import { createCoopActionHandlers,buildCoopView,buildCoopList } from "./coop-actions.js";
+import {buildLegacyRankingView} from "./ranking-view.js";
 
 export function createFarmApplicationService(options={}){
   const {pool,actionRunner,modifiers,rng=Math.random,waterPrice,isCropUnlocked}=options;
@@ -200,6 +201,9 @@ export function createFarmApplicationService(options={}){
       enabled:options.referralsEnabled??true,appLink:options.appLink||"",
     });
   }
+  async function rankingView(playerId,now=Date.now()){
+    return buildLegacyRankingView(pool,String(playerId),now,{crops:options.crops||options.publicStateConfig?.crops||[]});
+  }
   async function progressionView(playerId,now=Date.now()){
     const result=await pool.query("SELECT id,name,banned,state FROM players WHERE id=$1",[String(playerId)]);
     const player=result.rows[0];
@@ -236,7 +240,7 @@ export function createFarmApplicationService(options={}){
     pool,active:options.marketActive===true,crops:options.crops||[],animals:options.animals||[],authorizeAdmin:options.authorizeAdmin,
     preparePlayer:async(ctx,state,player)=>{for(const hook of beforeAction)await hook({...ctx,player},state,{});},
   });
-  return Object.freeze({...service,mutate,legacyLifecycleReady:!!legacyHooks,...adsCallbacks,telegramStars,telegramStarsCatalog,progressionView,referralView,coopView,coopList,animalCareView:(state,now=Date.now())=>buildAnimalCareView(state,now),animalCareDashboard:(state,now=Date.now())=>buildAnimalCareDashboard(state,now),
+  return Object.freeze({...service,mutate,legacyLifecycleReady:!!legacyHooks,...adsCallbacks,telegramStars,telegramStarsCatalog,progressionView,rankingView,referralView,coopView,coopList,animalCareView:(state,now=Date.now())=>buildAnimalCareView(state,now),animalCareDashboard:(state,now=Date.now())=>buildAnimalCareDashboard(state,now),
     mercadoPublicar:market.publish,mercadoComprar:market.buy,mercadoCancelar:market.cancel,
     mercadoCalificar:market.review,mercadoEstado:market.marketState,expireMarketListings:market.expireListings,
     adminMercado:market.adminSnapshot,adminRestringirMercado:market.setRestriction,
