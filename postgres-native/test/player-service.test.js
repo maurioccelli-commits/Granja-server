@@ -30,9 +30,10 @@ test("readState is a pure projection in one repeatable read-only snapshot",async
  assert.deepEqual(await service.readState("123"),publicView({balance:10}));
  assert.equal(before,0);assert.equal(after,0);
  assert.equal(pool.calls.length,4);
- assert.match(pool.calls[0].sql,/BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY/);
- assert.match(pool.calls[1].sql,/^SELECT/);
- assert.equal(pool.calls[2].sql,"COMMIT");
+ assert.match(pool.calls[0].sql,/^UPDATE players SET last_seen_at/);
+ assert.match(pool.calls[1].sql,/BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY/);
+ assert.match(pool.calls[2].sql,/^SELECT/);
+ assert.equal(pool.calls[3].sql,"COMMIT");
 });
 
 test("mutate runs ordered lifecycle hooks exactly once inside action runner",async()=>{
