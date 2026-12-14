@@ -8,13 +8,24 @@ const formatNano = value => {
   const n = BigInt(value), whole = n / NANO, fraction = (n % NANO).toString().padStart(9, "0").replace(/0+$/, "");
   return fraction ? whole + "." + fraction : String(whole);
 };
-function cropConfig(crops, crop) {
+export function cropConfig(crops, crop) {
   if (!Number.isSafeInteger(crop) || crop < 0 || crop >= crops.length) fail("Cultivo inválido");
   const item = crops[crop] || {};
-  const reward = Number(item.reward);
-  if (!Number.isSafeInteger(reward) || reward < 1) fail("La equivalencia de este cultivo no está configurada");
-  return { name: String(item.name || "Cultivo"), reward };
+  const price = Number(item.price);
+  if (!Number.isSafeInteger(price) || price < 1) fail("El precio de esta semilla no está configurado correctamente");
+  return { name: String(item.name || "Cultivo"), price };
 }
+export function calculateSeedConversionNano({ qty, seedPrice, valuePerToken }) {
+  if (!Number.isSafeInteger(qty) || qty < 1 ||
+      !Number.isSafeInteger(seedPrice) || seedPrice < 1 ||
+      !Number.isSafeInteger(valuePerToken) || valuePerToken < 1) {
+    fail("Parámetros de conversión MGR inválidos");
+  }
+  const numerator = BigInt(qty) * BigInt(seedPrice) * NANO;
+  const denominator = BigInt(valuePerToken);
+  return (numerator + denominator / 2n) / denominator;
+}
+
 function conversionConfig(env) {
   const valuePerToken = Number(env.MGR_VALUE_PER_TOKEN || 120000);
   const minMgr = Number(env.MGR_MIN_CONVERT || 0.001);
@@ -69,8 +80,7 @@ function dayKey(now) { return Number(new Date(now).toISOString().slice(0, 10).re
 export async function convertEligibleSeedsToMgr({ pool, playerId, crop, qty, crops, env = process.env, now = Date.now(), reference = randomUUID() }) {
   if (!Number.isSafeInteger(qty) || qty < 1) fail("Ingresá una cantidad entera de semillas válida");
   const item = cropConfig(crops, crop), cfg = conversionConfig(env);
-  const numerator = BigInt(qty) * BigInt(item.reward) * NANO;
-  const amount = (numerator + BigInt(cfg.valuePerToken) / 2n) / BigInt(cfg.valuePerToken);
+  const amount = calculateSeedConversionNano({ qty, seedPrice: item.price, valuePerToken: cfg.valuePerToken });
   if (amount < cfg.minNano) fail("La conversión no alcanza el mínimo de " + cfg.minMgr + " MGR");
   return transaction(pool, async client => {
     const { state, balance } = await loadPlayer(client, playerId);
@@ -100,7 +110,7 @@ export async function convertEligibleSeedsToMgr({ pool, playerId, crop, qty, cro
 export async function exchangeMgrForSeeds({ pool, playerId, crop, qty, crops, env = process.env, now = Date.now(), reference = randomUUID() }) {
   if (!Number.isSafeInteger(qty) || qty < 1) fail("Ingresá una cantidad entera de semillas válida");
   const item = cropConfig(crops, crop), cfg = conversionConfig(env);
-  const numerator = BigInt(qty) * BigInt(item.reward) * NANO;
+  const numerator = BigInt(qty) * BigInt(item.price) * NANO;
   const amount = (numerator + BigInt(cfg.valuePerToken) - 1n) / BigInt(cfg.valuePerToken);
   if (amount < cfg.minNano) fail("El canje mínimo es " + cfg.minMgr + " MGR");
   return transaction(pool, async client => {

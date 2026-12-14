@@ -1,6 +1,6 @@
 import {spawnSync} from "node:child_process";
 
-const testResult=spawnSync(process.execPath,["--no-warnings","--test","postgres-native/test/market-admin-routes.test.js","postgres-native/test/r2-backup-admin.test.js"],{cwd:process.cwd(),env:process.env,stdio:"inherit"});
+const testResult=spawnSync(process.execPath,["--no-warnings","--test","postgres-native/test/market-admin-routes.test.js","postgres-native/test/r2-backup-admin.test.js","postgres-native/test/mgr-accounting-valuation.test.js"],{cwd:process.cwd(),env:process.env,stdio:"inherit"});
 if(testResult.error)throw testResult.error;
 if(testResult.status!==0)throw new Error("Pruebas administrativas PostgreSQL detenidas (código "+testResult.status+").");
 process.stdout.write("POSTGRESQL_ADMIN_ROUTE_TESTS_OK\\n");

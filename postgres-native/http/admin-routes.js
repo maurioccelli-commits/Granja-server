@@ -112,12 +112,12 @@ export function createPostgresAdminHttpHandler({pool,service,secret,publicStateC
   try{
    const timestamp=now();
    if(path==="/admin/mgr/activation-status"){
-    const [config,readiness]=await Promise.all([getMgrRuntimeConfig(pool),checkMgrActivationReadiness({pool,env})]);
+    const [config,readiness]=await Promise.all([getMgrRuntimeConfig(pool),checkMgrActivationReadiness({pool,env,crops:publicStateConfig?.crops||[]})]);
     json(res,200,{...config,readiness,readOnly:true});return true;
    }
    if(path==="/admin/mgr/activation"){
     const body=await readBody(req);
-    const result=await setMgrUnifiedActivation({pool,enabled:body.enabled,actor:"admin",now:timestamp,env});
+    const result=await setMgrUnifiedActivation({pool,enabled:body.enabled,actor:"admin",now:timestamp,env,crops:publicStateConfig?.crops||[]});
     json(res,200,result);return true;
    }
    if(path==="/admin/mgr/wallets/decision"){

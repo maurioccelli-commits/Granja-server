@@ -14,7 +14,7 @@ export async function getMgrRuntimeConfig(pool) {
   return {exchangeEnabled:row.exchange_enabled===true,seedConversionEnabled:row.seed_conversion_enabled===true,
     swapsEnabled:row.swaps_enabled===true,updated:Number(row.updated||0),updatedBy:row.updated_by||"system"};
 }
-export async function checkMgrActivationReadiness({pool,env=process.env,fetchImpl=globalThis.fetch}={}) {
+export async function checkMgrActivationReadiness({pool,env=process.env,fetchImpl=globalThis.fetch,crops=[]}={}) {
   const checks=[];
   const add=(id,label,ok,detail)=>checks.push({id,label,ok:Boolean(ok),detail:String(detail||"")});
   try {
@@ -50,8 +50,9 @@ export async function checkMgrActivationReadiness({pool,env=process.env,fetchImp
       good?"Pool MGR/TON verificado · Router "+poolInfo.routerVersion+"."+poolInfo.routerMinorVersion+" · compra y venta simuladas.":"La respuesta del pool o las cotizaciones no coinciden.");
   } catch(error) { add("pool","Pool STON.fi y cotizaciones en ambos sentidos",false,error.message); }
   const value=Number(env.MGR_VALUE_PER_TOKEN||120000),minimum=Number(env.MGR_MIN_CONVERT||0.001),daily=Number(env.MGR_DAILY_MAX_CONVERT||500);
-  add("conversion","Reglas de conversión de semillas",Number.isSafeInteger(value)&&value>0&&Number.isFinite(minimum)&&minimum>=0.001&&Number.isFinite(daily)&&daily>0,
-    "Equivalencia "+value+" · mínimo "+minimum+" MGR · máximo diario "+daily+" MGR. Las semillas sin procedencia verificable y los regalos quedan excluidos.");
+  const cropPricesValid=Array.isArray(crops)&&crops.length===25&&crops.every(crop=>Number.isSafeInteger(Number(crop?.price))&&Number(crop.price)>0);
+  add("conversion","Reglas y precios de conversión de semillas",Number.isSafeInteger(value)&&value>0&&Number.isFinite(minimum)&&minimum>=0.001&&Number.isFinite(daily)&&daily>0&&cropPricesValid,
+    "Equivalencia "+value+" · mínimo "+minimum+" MGR · máximo diario "+daily+" MGR · "+(cropPricesValid?"25 precios de semillas verificados.":"Faltan precios válidos para uno o más cultivos.")+" Los regalos y semillas sin procedencia verificable quedan excluidos.");
   try {
     const wallets=await pool.query("SELECT COUNT(*)::int AS total,COUNT(*) FILTER (WHERE network='mainnet' AND status IN ('pending','approved','rejected'))::int AS valid FROM mgr_wallets");
     add("wallet","Registro de wallets TON Proof",wallets.rows[0]?.total===wallets.rows[0]?.valid,
@@ -62,9 +63,9 @@ export async function checkMgrActivationReadiness({pool,env=process.env,fetchImp
   return {ready:checks.every(check=>check.ok),checks,allocatedMGR:formatNano(allocated),treasuryMGR:formatNano(treasury),
     readOnly:true,transactionsEnabled:false};
 }
-export async function setMgrUnifiedActivation({pool,enabled,actor="admin",now=Date.now(),env=process.env,fetchImpl=globalThis.fetch}={}) {
+export async function setMgrUnifiedActivation({pool,enabled,actor="admin",now=Date.now(),env=process.env,fetchImpl=globalThis.fetch,crops=[]}={}) {
   if(typeof enabled!=="boolean")throw Object.assign(new Error("El estado de activación debe ser verdadero o falso"),{status:400});
-  const readiness=enabled?await checkMgrActivationReadiness({pool,env,fetchImpl}):null;
+  const readiness=enabled?await checkMgrActivationReadiness({pool,env,fetchImpl,crops}):null;
   if(enabled&&!readiness.ready)throw Object.assign(new Error("Todavía faltan condiciones para activar: "+readiness.checks.filter(x=>!x.ok).map(x=>x.label).join(", ")),{status:409,readiness});
   const client=await pool.connect();
   try {
