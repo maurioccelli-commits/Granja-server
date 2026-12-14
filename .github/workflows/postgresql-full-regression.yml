@@ -148,11 +148,16 @@ jobs:
           DATABASE_URL: postgres://granja_test:granja_test@localhost:5432/granja_test
           PGSSLMODE: disable
         run: node --no-warnings postgres-native/test/mgr-ton-proof-migration.integration.mjs
+      - name: Test atomic MGR seed conversion and reverse exchange
+        env:
+          DATABASE_URL: postgres://granja_test:granja_test@localhost:5432/granja_test
+          PGSSLMODE: disable
+        run: node --no-warnings postgres-native/test/mgr-accounting-operations.integration.mjs
       - name: Test TON Proof wallet linking and MGR read-only routes
         run: node --no-warnings --test postgres-native/test/mgr-readonly-routes.test.js postgres-native/test/mgr-admin-readonly.test.js postgres-native/test/admin-routes.test.js
       - name: TON Proof cryptographic regression
         run: node --no-warnings test-ton-proof.mjs && node --no-warnings test-mgr-wallet-proof.mjs
       - name: Syntax checks
-        run: node --check postgres-native/http/mgr-readonly-routes.js && node --check postgres-native/application/mgr-admin-readonly.js
+        run: node --check postgres-native/http/mgr-readonly-routes.js && node --check postgres-native/http/admin-routes.js && node --check postgres-native/application/mgr-admin-readonly.js && node --check postgres-native/application/mgr-activation.js && node --check postgres-native/application/mgr-accounting-operations.js && node --check public/mgr/admin-mgr.js && node --check public/mgr/players.js
       - name: MGR player interface inline JavaScript checks
         run: npm run test:frontend
