@@ -31,7 +31,7 @@ function listPostgresR2Backups(env=process.env){
   for(const item of parsed.Contents||[]){
    const key=String(item.Key||"");
    if(!key.endsWith(".dump")||key.endsWith(".dump.manifest"))continue;
-   backups.push({id:key,name:key.split("/").pop(),prefix,createdAt:Date.parse(item.LastModified||"")||null,size:Number(item.Size)||0,kind:/(migration|staging|drill)/i.test(prefix)?"ensayo de migración":"respaldo PostgreSQL"});
+   backups.push({id:key,name:key.split("/").pop(),prefix,createdAt:Date.parse(item.LastModified||"")||null,size:Number(item.Size)||0,kind:prefix.includes("migration")?"ensayo aislado de migración":/(staging|drill)/i.test(prefix)?"prefijo staging/drill; origen por verificar":"respaldo PostgreSQL"});
   }
  }
  backups.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
