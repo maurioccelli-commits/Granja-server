@@ -15,7 +15,7 @@ test("async public renderer reads relational state in one read-only snapshot wit
   if(sql==="SELECT 1 AS relational_read")return {rowCount:1,rows:[{relational_read:1}]};
   return {rowCount:0,rows:[]};
  };
- const pool={async query(){throw new Error("readState must use a transaction client");},async connect(){return {query,release(){}};}};
+ const pool={async query(sql,params){calls.push({sql,params});if(!sql.startsWith("UPDATE players SET last_seen_at"))throw new Error("Only presence may write outside the snapshot");return {rowCount:1,rows:[]};},async connect(){return {query,release(){}};}};
  let callsToRenderer=0;
  const service=createPlayerApplicationService({pool,actions:{},renderState:async(snapshot,context)=>{
   callsToRenderer++;assert.equal(snapshot.harv,15);assert.equal(context.playerId,"42");
