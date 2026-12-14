@@ -99,7 +99,8 @@ test("Ads provider HTTP callbacks validate secrets and grant each real PostgreSQ
    referralsEnabled:config.referralsEnabled,appLink:config.appLink,starsEnabled:false,marketActive:false,
   });
   assert.equal(service.legacyLifecycleReady,true);
-  const handler=createAdsCallbackHttpHandler({service,now:()=>now+20_000});
+  let callbackNow=now+20_000;
+  const handler=createAdsCallbackHttpHandler({service,now:()=>callbackNow});
   const adsTicket=await service.mutate({playerId:id,requestId:randomUUID(),route:"anuncio/inicio",payload:{tipo:"semillas"},now});
   const wrongSecret=await invoke(handler,"/ads/reward?secret=wrong&userid="+id);
   assert.equal(wrongSecret.status,401);
@@ -107,7 +108,8 @@ test("Ads provider HTTP callbacks validate secrets and grant each real PostgreSQ
   assert.equal(adsResult.status,200);assert.equal(adsResult.body.ok,true);
   assert.equal((await pool.query("SELECT status FROM ad_tickets WHERE ymid=$1",[adsTicket.result.ymid])).rows[0].status,"rewarded");
   assert.equal((await pool.query("SELECT COUNT(*)::int n FROM ad_rewards WHERE ymid=$1",[adsTicket.result.ymid])).rows[0].n,1);
-  const monetagTicket=await service.mutate({playerId:id,requestId:randomUUID(),route:"anuncio/inicio",payload:{tipo:"agua"},now:now+45_000});
+  const monetagTicket=await service.mutate({playerId:id,requestId:randomUUID(),route:"anuncio/inicio",payload:{tipo:"agua"},now:now+60_000});
+  callbackNow=now+61_000;
   const monetagUrl="/ads/monetag?secret=mon-http-secret&ymid="+encodeURIComponent(monetagTicket.result.ymid)+"&event_type=impression&reward_event_type=valued";
   const [first,duplicate]=await Promise.all([invoke(handler,monetagUrl),invoke(handler,monetagUrl)]);
   assert.equal(first.status,200);assert.equal(duplicate.status,200);
