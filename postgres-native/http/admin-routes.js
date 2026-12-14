@@ -40,13 +40,27 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
  if(!pool||typeof pool.query!=="function")throw new TypeError("Se requiere pool PostgreSQL");
  return async function handleAdmin(req,res,url=new URL(req.url||"/","http://localhost")){
   const path=url.pathname;
-  const known=new Set(["/admin/stats","/admin/monetizacion","/admin/community","/admin/community/channel","/admin/community/sponsor","/admin/community/channel/delete","/admin/community/toggle","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos","/admin/dar","/admin/suspender","/admin/cosmeticos","/admin/granjero"]);
+  const known=new Set(["/admin/stats","/admin/monetizacion","/admin/community","/admin/community/channel","/admin/community/sponsor","/admin/community/channel/delete","/admin/community/toggle","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos","/admin/mgr/readonly-status","/admin/mgr/test-wallet-status","/admin/dar","/admin/suspender","/admin/cosmeticos","/admin/granjero"]);
   if(!known.has(path))return false;
   if(!authorized(req,secret)){json(res,401,{error:"No autorizado"});return true;}
-  const readOnly=["/admin/stats","/admin/monetizacion","/admin/community","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos"].includes(path);
+  const readOnly=["/admin/stats","/admin/monetizacion","/admin/community","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos","/admin/mgr/readonly-status","/admin/mgr/test-wallet-status"].includes(path);
   if((readOnly&&req.method!=="GET")||(!readOnly&&req.method!=="POST")){json(res,405,{error:"Método no permitido"});return true;}
   try{
    const timestamp=now();
+   if(path==="/admin/mgr/readonly-status"){
+    json(res,200,{
+     network:"mainnet",tokenEnabled:false,transactionsEnabled:false,
+     maxSupply:1_000_000_000,decimals:9,
+     minimumConversion:Number.isFinite(Number(process.env.MGR_MIN_CONVERT))?Number(process.env.MGR_MIN_CONVERT):0.001,
+     dailyMaximumConversion:Number.isFinite(Number(process.env.MGR_DAILY_MAX_CONVERT))?Number(process.env.MGR_DAILY_MAX_CONVERT):500,
+     allocated:"0",masterAddress:null,treasuryOwnerAddress:null,treasuryJettonWalletAddress:null,
+     playersWithBalance:0,ledgerEntries:0,pendingWithdrawals:0,accountingSchema:0,
+     source:"postgresql_migration_not_enabled",readOnly:true,
+    });return true;
+   }
+   if(path==="/admin/mgr/test-wallet-status"){
+    json(res,200,{network:"mainnet",walletProofTestEnabled:false,transactionsEnabled:false,walletStorage:false,readOnly:true});return true;
+   }
    if(path==="/admin/referidos"){
     const q=String(url.searchParams.get("q")||"").trim().slice(0,40),pattern="%"+q+"%";
     const [totals,rows]=await Promise.all([
