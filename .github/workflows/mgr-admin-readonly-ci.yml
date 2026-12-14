@@ -32,6 +32,8 @@ jobs:
         run: node --no-warnings postgres-native/test/mgr-admin-readonly.integration.mjs
       - name: MGR read-only route unit tests
         run: node --no-warnings --test postgres-native/test/mgr-admin-readonly.test.js
+      - name: Existing PostgreSQL admin route regression tests
+        run: node --no-warnings --test postgres-native/test/admin-routes.test.js
       - name: Syntax checks
         run: |
           node --check postgres-native/application/mgr-admin-readonly.js
