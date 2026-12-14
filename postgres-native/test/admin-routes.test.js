@@ -158,3 +158,15 @@ test("admin MGR status is visible but accounting, wallet proof and transactions 
   const body=JSON.parse(res.body);for(const [key,value] of Object.entries(expected))assert.equal(body[key],value);
  }
 });
+
+test("MGR admin dashboard and ledgers remain visible as explicit empty PostgreSQL state",async()=>{
+ const {handler}=setup();
+ const dashboard=request("/admin/mgr/dashboard?compact=1"),dashboardRes=response();
+ await handler(dashboard,dashboardRes,url(dashboard.url));assert.equal(dashboardRes.status,200);
+ const d=JSON.parse(dashboardRes.body);assert.equal(d.schemaVersion,0);assert.equal(d.migration.status,"postgresql_not_migrated");
+ assert.deepEqual(d.ledger,[]);assert.deepEqual(d.dailyConversions,[]);assert.equal(d.transactionsEnabled,false);
+ for(const path of ["/admin/mgr/players","/admin/mgr/withdrawals","/admin/mgr/wallets","/admin/mgr/ledger"]){
+  const req=request(path),res=response();await handler(req,res,url(req.url));assert.equal(res.status,200,path);
+  assert.deepEqual(JSON.parse(res.body).items,[]);
+ }
+});
