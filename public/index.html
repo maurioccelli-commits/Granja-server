@@ -1382,15 +1382,14 @@ async function verAnuncio(tipo, plot) {
     for (const prov of ini.orden || []) {   // cada proveedor tiene su propio ticket; si uno falla, prueba el siguiente
       const ymid = ini.ymids?.[prov];
       if (!ymid) continue;
-      try {
-        await mostrarVideo(prov, ymid);
-        usado = prov;
-        const reclamo = await api("anuncio/reclamar", { prov: usado, ymid });
-        if (reclamo?.pending) toast("Video visto. Monetag está confirmando la recompensa…");
-        else if (reclamo?.notRewarded) throw new Error("Monetag no validó la recompensa de este video");
-        else setState(reclamo);
-        break;
-      } catch (e) { ultimo = e; if (e.incompleto) throw e; }
+      try { await mostrarVideo(prov, ymid); usado = prov; }
+      catch (e) { ultimo = e; if (e.incompleto) throw e; continue; }
+      // Si el video terminó, no abrir otro aunque falle la comunicación del reclamo.
+      const reclamo = await api("anuncio/reclamar", { prov: usado, ymid });
+      if (reclamo?.pending) toast("Video visto. Monetag está confirmando la recompensa…");
+      else if (reclamo?.notRewarded) throw new Error("Monetag no validó la recompensa de este video");
+      else setState(reclamo);
+      break;
     }
     if (!usado) throw ultimo || new Error("No hay videos disponibles ahora, probá más tarde");
     avisoVideo(tipo, empezo);
