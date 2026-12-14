@@ -43,7 +43,7 @@ jobs:
           mkdir -p /tmp/pg-tools /tmp/granja-pg-backups
           cat > /tmp/pg-tools/pg_dump <<'EOF'
           #!/usr/bin/env bash
-          exec docker run --rm --network host -v /tmp/granja-pg-backups:/tmp/granja-pg-backups postgres:16 pg_dump "$@"
+          exec docker run --rm --network host --user "$(id -u):$(id -g)" -v /tmp/granja-pg-backups:/tmp/granja-pg-backups postgres:16 pg_dump "$@"
           EOF
           cat > /tmp/pg-tools/pg_restore <<'EOF'
           #!/usr/bin/env bash
