@@ -1,13 +1,12 @@
 // Consumo de Railway (solo lectura) para Mini Granja.
-// Mide únicamente los dos servicios de Mini Granja del proyecto/entorno fijados abajo.
+// Mide únicamente el servicio PostgreSQL que usan los jugadores reales.
 // Usa un token de Railway OPCIONAL ya existente en el entorno del servidor (RAILWAY_API_TOKEN o
 // RAILWAY_PROJECT_TOKEN). Nunca crea credenciales, nunca escribe en Railway y nunca devuelve ni registra el token.
 export const RAILWAY_TARGET = Object.freeze({
   projectId: "f717f75a-e8eb-4bd2-be23-8b9935e55f5b",
   environmentId: "baf76134-fae4-4835-955e-f17175f0cc06",
   services: Object.freeze([
-    Object.freeze({ key: "production", label: "Producción", name: "Granja-server", serviceId: "e8a01b91-d564-4424-b7ff-a4d88cc3a63e" }),
-    Object.freeze({ key: "testnet", label: "Testnet", name: "Granja-MGR-Testnet", serviceId: "33b63833-d7c0-446e-a4fa-23c4eb8e3182" }),
+    Object.freeze({ key: "production", label: "Producción · PostgreSQL", name: "Mini-Granja-PostgreSQL", serviceId: "71e8e59d-6d82-4724-a661-4265a9202629" }),
   ]),
 });
 export const RAILWAY_PERIODS = Object.freeze({
