@@ -62,7 +62,12 @@ async function storeWalletProof({pool,playerId,body,domain,now,verify=verifyTonP
   await client.query("BEGIN");begun=true;
   const consumed=await client.query("DELETE FROM mgr_ton_proof_challenges WHERE player_id=$1 AND payload=$2 AND expires>$3 RETURNING player_id",[playerId,saved.payload,now]);
   if(consumed.rowCount!==1)throw Object.assign(new Error("La prueba ya fue utilizada. Volvé a conectar la wallet"),{status:409});
-  await client.query("INSERT INTO mgr_wallets(player_id,address,network,status,created,updated) VALUES($1,$2,'mainnet','pending',$3,$3) ON CONFLICT(player_id) DO UPDATE SET address=EXCLUDED.address,network='mainnet',status='pending',updated=EXCLUDED.updated",[playerId,address,now]);
+  const existing=await client.query("SELECT address,network,status FROM mgr_wallets WHERE player_id=$1 FOR UPDATE",[playerId]);
+  let nextStatus="pending";
+  if(existing.rows[0]?.network==="mainnet"&&existing.rows[0]?.status==="approved"){
+   try{if(Address.parse(existing.rows[0].address).toRawString()===Address.parse(address).toRawString())nextStatus="approved";}catch{}
+  }
+  await client.query("INSERT INTO mgr_wallets(player_id,address,network,status,created,updated) VALUES($1,$2,'mainnet',$3,$4,$4) ON CONFLICT(player_id) DO UPDATE SET address=EXCLUDED.address,network='mainnet',status=EXCLUDED.status,updated=EXCLUDED.updated",[playerId,address,nextStatus,now]);
   await client.query("COMMIT");begun=false;
  }catch(error){if(begun)await client.query("ROLLBACK").catch(()=>{});if(error?.code==="23505")throw Object.assign(new Error("Esta wallet ya está vinculada a otra cuenta"),{status:409});throw error;}
  finally{client.release();}
