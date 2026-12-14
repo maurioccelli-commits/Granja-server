@@ -6,6 +6,7 @@ const ROUTES=new Map([
  ["/api/parcela","parcela"],["/api/regar","regar"],
  ["/api/comprar-semilla","comprarSemilla"],["/api/agua/comprar","agua/comprar"],["/api/avisos","avisos"],
  ["/api/granjero/prueba","granjero/prueba"],["/api/granjero/config","granjero/config"],["/api/granjero/semillas","granjero/semillas"],
+ ["/api/adorno/colocar","adorno/colocar"],["/api/adorno/retirar","adorno/retirar"],["/api/tema/comprar","tema/comprar"],["/api/tema/usar","tema/usar"],
  ["/api/stake","stake"],["/api/unstake","unstake"],["/api/cobrar","cobrar"],
  ["/api/codigo/canjear","canjear"],
  ["/api/anuncio/inicio","anuncio/inicio"],["/api/anuncio/reclamar","anuncio/reclamar"],
