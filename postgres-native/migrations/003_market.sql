@@ -37,16 +37,16 @@ CREATE TABLE IF NOT EXISTS market_reviews (
  created_at BIGINT NOT NULL, UNIQUE(listing_id,reviewer_id)
 );
 CREATE INDEX IF NOT EXISTS market_reviews_seller_idx ON market_reviews(seller_id,created_at DESC);
-CREATE TABLE IF NOT EXISTS market_rate_limits (
+CREATE TABLE IF NOT EXISTS request_rate_limits (
  player_id BIGINT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
  bucket TEXT NOT NULL, window_start BIGINT NOT NULL, request_count INTEGER NOT NULL CHECK(request_count >= 0),
  PRIMARY KEY(player_id,bucket)
 );
-CREATE TABLE IF NOT EXISTS market_abuse_events (
+CREATE TABLE IF NOT EXISTS request_abuse_events (
  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
  player_id BIGINT NOT NULL REFERENCES players(id), route TEXT NOT NULL, reason TEXT NOT NULL, occurred_at BIGINT NOT NULL
 );
-CREATE INDEX IF NOT EXISTS market_abuse_time_idx ON market_abuse_events(occurred_at DESC);
+CREATE INDEX IF NOT EXISTS market_abuse_time_idx ON request_abuse_events(occurred_at DESC);
 CREATE TABLE IF NOT EXISTS market_risk_events (
  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, kind TEXT NOT NULL,
  buyer_id BIGINT NOT NULL REFERENCES players(id), seller_id BIGINT REFERENCES players(id),
