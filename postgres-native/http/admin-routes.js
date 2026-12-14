@@ -5,8 +5,36 @@ import {addSeedLot,takeSeedLot} from "../domains/seeds.js";
 import {addAnimal,normalizeAnimal} from "../domains/animals.js";
 import {createFarmerState} from "../domains/farmer.js";
 import {REFERRAL_RULES} from "../domains/referrals.js";
+import {createCodeAdminHandlers} from "../application/code-admin.js";
 
 const HOUR=3_600_000;
+const CODE_ADMIN=createCodeAdminHandlers();
+const EVENT_TYPES={
+ anuncio:{name:"Anuncio",desc:"Solo muestra un cartel (sin efecto en el juego)",fields:[]},
+ cosecha_x:{name:"Cosecha multiplicada",desc:"Las cosechas pagan más 🌾",fields:[{k:"mult",label:"Multiplicador",min:1.1,max:5,def:2}]},
+ dobles:{name:"Más cosechas dobles",desc:"Sube la chance de cosecha doble al sembrar",fields:[{k:"pct",label:"Chance %",min:6,max:100,def:25}]},
+ crecimiento:{name:"Crecimiento rápido",desc:"Lo que se siembra durante el evento crece más rápido",fields:[{k:"mult",label:"Velocidad",min:1.1,max:4,def:2}]},
+ agua_desc:{name:"Agua en oferta",desc:"Descuento al pagar agua con 🌾",fields:[{k:"pct",label:"Descuento %",min:5,max:90,def:50}]},
+ semillas_desc:{name:"Semillas en oferta",desc:"Descuento al comprar semillas con 🌾",fields:[{k:"pct",label:"Descuento %",min:5,max:90,def:30}]},
+ remedios_desc:{name:"Remedios en oferta",desc:"Descuento al comprar o usar remedios con 🌾",fields:[{k:"pct",label:"Descuento %",min:5,max:90,def:50}]},
+ animales_x:{name:"Corral generoso",desc:"Los productos de los animales valen más 🌾",fields:[{k:"mult",label:"Multiplicador",min:1.1,max:5,def:2}]},
+ videos_x:{name:"Videos x más",desc:"Los videos dan más semillas y aguas",fields:[{k:"mult",label:"Multiplicador",min:2,max:5,def:2,int:true}]},
+ regalo:{name:"Regalo para todos",desc:"Cada jugador puede reclamar un regalo una vez",fields:[{k:"crop",label:"Planta (0=zanahoria…)",min:0,max:9,def:0,int:true},{k:"qty",label:"Semillas",min:0,max:100,def:5,int:true},{k:"harv",label:"🌾",min:0,max:100000,def:0,int:true}]},
+};
+function eventFx(type,p={}){
+ const value=p.mult??p.pct;
+ if(type==="anuncio")return "";
+ if(type==="cosecha_x")return "Las cosechas pagan x"+value+" 🌾";
+ if(type==="dobles")return "Chance de cosecha doble: "+value+"%";
+ if(type==="crecimiento")return "Lo que siembres crece x"+value+" más rápido";
+ if(type==="agua_desc")return "Agua con "+value+"% de descuento (en 🌾)";
+ if(type==="semillas_desc")return "Semillas con "+value+"% de descuento (en 🌾)";
+ if(type==="remedios_desc")return "Remedios con "+value+"% de descuento (en 🌾)";
+ if(type==="animales_x")return "Productos de animales x"+value+" 🌾";
+ if(type==="videos_x")return "Los videos dan x"+value+" semillas y aguas";
+ if(type==="regalo")return "Regalo: "+[p.qty>0?p.qty+" semillas":"",p.harv>0?p.harv+" 🌾":""].filter(Boolean).join(" + ");
+ return "";
+}
 const json=(res,status,data)=>{res.writeHead(status,{"content-type":"application/json; charset=utf-8","cache-control":"no-store"});res.end(JSON.stringify(data));};
 const fail=message=>{throw Object.assign(new Error(message),{status:400});};
 const pageParam=(url,key,fallback,max)=>{const value=Number(url.searchParams.get(key));return Number.isFinite(value)?Math.max(1,Math.min(max,Math.floor(value))):fallback;};
@@ -40,10 +68,10 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
  if(!pool||typeof pool.query!=="function")throw new TypeError("Se requiere pool PostgreSQL");
  return async function handleAdmin(req,res,url=new URL(req.url||"/","http://localhost")){
   const path=url.pathname;
-  const known=new Set(["/admin/stats","/admin/monetizacion","/admin/community","/admin/community/channel","/admin/community/sponsor","/admin/community/channel/delete","/admin/community/toggle","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos","/admin/mgr/readonly-status","/admin/mgr/test-wallet-status","/admin/mgr/dashboard","/admin/mgr/players","/admin/mgr/withdrawals","/admin/mgr/wallets","/admin/mgr/ledger","/admin/dar","/admin/suspender","/admin/cosmeticos","/admin/granjero"]);
+  const known=new Set(["/admin/stats","/admin/monetizacion","/admin/community","/admin/community/channel","/admin/community/sponsor","/admin/community/channel/delete","/admin/community/toggle","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos","/admin/mgr/readonly-status","/admin/mgr/test-wallet-status","/admin/mgr/dashboard","/admin/mgr/players","/admin/mgr/withdrawals","/admin/mgr/wallets","/admin/mgr/ledger","/admin/dar","/admin/suspender","/admin/cosmeticos","/admin/granjero","/admin/eventos","/admin/evento","/admin/evento/accion","/admin/codigos","/admin/codigo","/admin/codigo/auto","/admin/codigo/accion"]);
   if(!known.has(path))return false;
   if(!authorized(req,secret)){json(res,401,{error:"No autorizado"});return true;}
-  const readOnly=["/admin/stats","/admin/monetizacion","/admin/community","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos","/admin/mgr/readonly-status","/admin/mgr/test-wallet-status","/admin/mgr/dashboard","/admin/mgr/players","/admin/mgr/withdrawals","/admin/mgr/wallets","/admin/mgr/ledger"].includes(path);
+  const readOnly=["/admin/eventos","/admin/codigos","/admin/stats","/admin/monetizacion","/admin/community","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos","/admin/mgr/readonly-status","/admin/mgr/test-wallet-status","/admin/mgr/dashboard","/admin/mgr/players","/admin/mgr/withdrawals","/admin/mgr/wallets","/admin/mgr/ledger"].includes(path);
   if((readOnly&&req.method!=="GET")||(!readOnly&&req.method!=="POST")){json(res,405,{error:"Método no permitido"});return true;}
   try{
    const timestamp=now();
@@ -200,7 +228,87 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
     ]);
     json(res,200,{channels:channels.rows||[],sponsors:sponsors.rows||[]});return true;
    }
+   if(path==="/admin/eventos"){
+    await pool.query("UPDATE game_events SET status='active',ends_at=starts_at+remaining_ms,updated_at=$1 WHERE status='scheduled' AND starts_at<=$1",[timestamp]);
+    await pool.query("UPDATE game_events SET status='ended',updated_at=$1 WHERE status='active' AND ends_at<=$1",[timestamp]);
+    const page=pageParam(url,"page",1,100000),limit=pageParam(url,"limit",50,100),offset=(page-1)*limit;
+    const [items,count]=await Promise.all([
+     pool.query("SELECT * FROM game_events ORDER BY id DESC LIMIT $1 OFFSET $2",[limit,offset]),
+     pool.query("SELECT COUNT(*)::int AS total FROM game_events"),
+    ]);
+    const eventos=(items.rows||[]).map(e=>{const params=e.params||{};return {id:Number(e.id),type:e.type,title:e.title,desc:e.description,params,fx:eventFx(e.type,params),status:e.status,durH:Number(e.duration_ms)/HOUR,endsIn:e.status==="active"?Math.max(0,Number(e.ends_at)-timestamp):null,remaining:["paused","draft","scheduled"].includes(e.status)?Number(e.remaining_ms):null,startsIn:e.status==="scheduled"?Math.max(0,Number(e.starts_at)-timestamp):null,startsAt:e.status==="scheduled"?Number(e.starts_at):null,created:Number(e.created_at)};});
+    const total=Number(count.rows[0]?.total)||0;
+    json(res,200,{tipos:EVENT_TYPES,eventos,page,limit,offset,total,hasMore:offset+limit<total,nextPage:offset+limit<total?page+1:null});return true;
+   }
+   if(path==="/admin/codigos"){
+    const page=pageParam(url,"page",1,100000),limit=pageParam(url,"limit",25,100),offset=(page-1)*limit;
+    const [listed,lastError,lastPublished]=await Promise.all([
+     CODE_ADMIN.listar(pool,{limit,offset}),
+     pool.query("SELECT occurred_at,detail FROM admin_audit WHERE action='código error' ORDER BY id DESC LIMIT 1"),
+     pool.query("SELECT occurred_at,detail FROM admin_audit WHERE action='código publicado' ORDER BY id DESC LIMIT 1"),
+    ]);
+    const error=lastError.rows[0]||null,detail=error?.detail||{},code=String(detail.code||"");
+    let historico=false,motivo=null;
+    if(error){
+     const current=code?await pool.query("SELECT status,ends_at FROM game_codes WHERE code=$1",[code]):{rows:[]},item=current.rows[0];
+     historico=!item||item.status!=="active"||(Number(item.ends_at)>0&&Number(item.ends_at)<=timestamp);
+     motivo=!item?"El código ya no está disponible":item.status!=="active"?"El código fue desactivado":Number(item.ends_at)>0&&Number(item.ends_at)<=timestamp?"El código venció y no se volverá a publicar":"La publicación sigue pendiente de reintento";
+    }
+    const cultivos=(publicStateConfig.crops||[]).map(item=>item.name);
+    json(res,200,{canal:false,auto:false,autoCfg:null,error:error?{ts:Number(error.occurred_at),detail:detail.error||"",code,historico,motivo}:null,publicacion:lastPublished.rows[0]?{ts:Number(lastPublished.rows[0].occurred_at),detail:lastPublished.rows[0].detail}:null,cultivos,codigos:listed.items,...listed,page,pages:Math.max(1,Math.ceil(listed.total/limit))});return true;
+   }
    const body=await readBody(req);
+   if(path==="/admin/evento"){
+    const type=String(body.type||""),definition=EVENT_TYPES[type];
+    if(!definition)fail("Tipo de evento inválido");
+    const title=String(body.title||"").trim(),desc=String(body.desc||"").trim(),durationH=Number(body.durationH),params=body.params??{};
+    if(!title||title.length>60)fail("El título debe tener entre 1 y 60 caracteres");
+    if(desc.length>200)fail("La descripción es muy larga (máximo 200)");
+    if(!Number.isFinite(durationH)||durationH<0.1||durationH>720)fail("La duración debe ser entre 0,1 h y 720 h");
+    if(!params||typeof params!=="object"||Array.isArray(params))fail("Parámetros inválidos");
+    const normalized={};
+    for(const field of definition.fields){const value=Number(params[field.k]??field.def);if(!Number.isFinite(value)||value<field.min||value>field.max||(field.int&&!Number.isInteger(value)))fail(field.label+": valor inválido (rango "+field.min+"–"+field.max+")");normalized[field.k]=value;}
+    if(type==="regalo"&&normalized.crop>=((publicStateConfig.crops||[]).length||10))fail("Planta inválida");
+    if(type==="regalo"&&normalized.qty<=0&&normalized.harv<=0)fail("El regalo está vacío");
+    const startAt=Number(body.startAt)||0;if(startAt>timestamp+365*24*HOUR)fail("La fecha de inicio es demasiado lejana");
+    const duration=Math.round(durationH*HOUR),scheduled=!body.iniciar&&startAt>timestamp,status=body.iniciar?"active":scheduled?"scheduled":"draft";
+    const starts=scheduled?startAt:0,ends=body.iniciar?timestamp+duration:0;
+    let id;
+    await withTransaction(pool,async client=>{
+     const inserted=await client.query("INSERT INTO game_events(type,title,description,params,status,duration_ms,ends_at,remaining_ms,starts_at,created_at,updated_at) VALUES($1,$2,$3,$4::jsonb,$5,$6,$7,$6,$8,$9,$9) RETURNING id",[type,title,desc,JSON.stringify(normalized),status,duration,ends,starts,timestamp]);
+     id=Number(inserted.rows[0].id);await audit(client,body.iniciar?"evento iniciar":scheduled?"evento programar":"evento crear",{id,title,type},timestamp);
+    });
+    json(res,200,{ok:true,id});return true;
+   }
+   if(path==="/admin/evento/accion"){
+    const id=Number(body.id),action=String(body.accion||"");
+    if(!Number.isSafeInteger(id)||id<=0)fail("Evento inválido");
+    await withTransaction(pool,async client=>{
+     const found=await client.query("SELECT * FROM game_events WHERE id=$1 FOR UPDATE",[id]);if(!found.rowCount)fail("Evento no encontrado");
+     const event=found.rows[0];let status=event.status,ends=Number(event.ends_at),remaining=Number(event.remaining_ms),starts=0;
+     if(action==="iniciar"&&["draft","scheduled"].includes(status)){status="active";ends=timestamp+remaining;}
+     else if(action==="pausar"&&status==="active"){status="paused";remaining=Math.max(0,ends-timestamp);ends=0;}
+     else if(action==="reanudar"&&status==="paused"){status="active";ends=timestamp+remaining;}
+     else if(action==="cancelar"&&["draft","scheduled","active","paused"].includes(status)){status="cancelled";ends=0;remaining=0;}
+     else fail("No se puede "+action+" un evento "+status);
+     await client.query("UPDATE game_events SET status=$2,ends_at=$3,remaining_ms=$4,starts_at=$5,updated_at=$6 WHERE id=$1",[id,status,ends,remaining,starts,timestamp]);
+     await audit(client,"evento "+action,{id,title:event.title},timestamp);
+    });
+    json(res,200,{ok:true});return true;
+   }
+   if(path==="/admin/codigo"){
+    if(body.publicar===true)fail("La publicación en canal requiere habilitar el worker de Telegram; el código no fue creado.");
+    let code;
+    await withTransaction(pool,async client=>{code=await CODE_ADMIN.crear({client,actor:"admin",now:timestamp,requestId:randomUUID()}, {...body,publicar:false});});
+    json(res,200,{ok:true,code});return true;
+   }
+   if(path==="/admin/codigo/accion"){
+    await withTransaction(pool,async client=>{await CODE_ADMIN.accion({client,actor:"admin",now:timestamp,requestId:randomUUID()},{code:body.code,accion:body.accion});});
+    json(res,200,{ok:true});return true;
+   }
+   if(path==="/admin/codigo/auto"){
+    json(res,409,{error:"La generación automática de códigos requiere el worker programado; no se ha activado para evitar crear códigos sin publicación."});return true;
+   }
    if(path==="/admin/dar"){
     const id=String(body.id||""),harv=Number(body.harv||0),qty=Number(body.qty||0),crop=Number(body.crop),aguas=Number(body.aguas||0),remedios=Number(body.remedios||0),animal=Number(body.animal),aqty=Number(body.aqty||0),nota=String(body.nota||"").slice(0,200);
     if(!/^\d+$/.test(id)||![harv,qty,aguas,remedios,aqty].every(Number.isSafeInteger)||![harv,qty,aguas,remedios,aqty].some(value=>value!==0))fail("Ingresá cantidades enteras válidas");
