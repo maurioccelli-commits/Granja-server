@@ -66,6 +66,9 @@ try{
   if(stateResponse.status!==200)throw new Error(`Authenticated /api/estado failed ${stateResponse.status}: ${JSON.stringify(stateBody)}`);
   if(!stateBody||typeof stateBody!=="object"||!Array.isArray(stateBody.plots)||!Array.isArray(stateBody.animals))throw new Error("Authenticated /api/estado returned an incomplete player projection");
   const authHeaders={"x-telegram-init-data":params.toString(),"content-type":"application/json"};
+  const rankingResponse=await fetch(base+"/api/ranking",{method:"POST",headers:authHeaders,body:"{}"});
+  const rankingBody=await rankingResponse.json();
+  if(rankingResponse.status!==200||!Array.isArray(rankingBody.weekly?.top)||!Array.isArray(rankingBody.monthly?.top)||!Array.isArray(rankingBody.staked?.top))throw new Error(`Authenticated ranking failed ${rankingResponse.status}: ${JSON.stringify(rankingBody)}`);
   const buyId="00000000-0000-4000-8000-000000000101";
   const buy=await fetch(base+"/api/comprar-semilla",{method:"POST",headers:{...authHeaders,"x-request-id":buyId},body:JSON.stringify({crop:0,qty:1})});
   const bought=await buy.json();
@@ -80,7 +83,7 @@ try{
   if(JSON.stringify(replayed.plots[0])!==JSON.stringify(planted.plots[0]))throw new Error("Idempotent sow replay changed the planted crop");
   const missing=await fetch(base+"/api/not-a-real-route");
   if(missing.status!==404)throw new Error(`unknown route expected 404, got ${missing.status}`);
-  console.log("POSTGRES_RUNTIME_SMOKE_OK: boot, migrations, static Mini App/admin, TON manifest, traversal guard, authenticated admin stats/community, Telegram auth, public state, seed purchase, sowing, idempotent replay and 404 dispatch");
+  console.log("POSTGRES_RUNTIME_SMOKE_OK: boot, migrations, static Mini App/admin, TON manifest, traversal guard, authenticated admin stats/community, Telegram auth, public state and ranking, seed purchase, sowing, idempotent replay and 404 dispatch");
 }catch(error){
   console.error(error);
   process.exitCode=1;
