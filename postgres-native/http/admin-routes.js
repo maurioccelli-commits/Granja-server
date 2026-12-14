@@ -64,17 +64,67 @@ function validTelegramUrl(value){
 async function audit(client,action,detail,now,playerId=null){
  await client.query("INSERT INTO admin_audit(occurred_at,actor,action,player_id,detail) VALUES($1,'admin',$2,$3,$4::jsonb)",[now,action,playerId,JSON.stringify(detail)]);
 }
-export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={},adsConfig=publicStateConfig.adsConfig||{},now=()=>Date.now()}={}){
+export function createPostgresAdminHttpHandler({pool,service,secret,publicStateConfig={},adsConfig=publicStateConfig.adsConfig||{},now=()=>Date.now()}={}){
  if(!pool||typeof pool.query!=="function")throw new TypeError("Se requiere pool PostgreSQL");
  return async function handleAdmin(req,res,url=new URL(req.url||"/","http://localhost")){
   const path=url.pathname;
-  const known=new Set(["/admin/stats","/admin/monetizacion","/admin/community","/admin/community/channel","/admin/community/sponsor","/admin/community/channel/delete","/admin/community/toggle","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos","/admin/mgr/readonly-status","/admin/mgr/test-wallet-status","/admin/mgr/dashboard","/admin/mgr/players","/admin/mgr/withdrawals","/admin/mgr/wallets","/admin/mgr/ledger","/admin/dar","/admin/suspender","/admin/cosmeticos","/admin/granjero","/admin/eventos","/admin/evento","/admin/evento/accion","/admin/codigos","/admin/codigo","/admin/codigo/auto","/admin/codigo/accion"]);
+  const known=new Set(["/admin/stats","/admin/monetizacion","/admin/community","/admin/community/channel","/admin/community/sponsor","/admin/community/channel/delete","/admin/community/toggle","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos","/admin/mgr/readonly-status","/admin/mgr/test-wallet-status","/admin/mgr/dashboard","/admin/mgr/players","/admin/mgr/withdrawals","/admin/mgr/wallets","/admin/mgr/ledger","/admin/dar","/admin/suspender","/admin/cosmeticos","/admin/granjero","/admin/eventos","/admin/evento","/admin/evento/accion","/admin/codigos","/admin/codigo","/admin/codigo/auto","/admin/codigo/accion","/admin/mercado","/admin/mercado/abuso","/admin/mercado/decisiones","/admin/mercado/jugador","/admin/mercado/riesgo","/admin/mercado/restricciones","/admin/mercado/jugador/decision","/admin/mercado/jugador/nota","/admin/mercado/riesgo/revisar","/admin/mercado/restringir","/admin/mercado/restriccion/levantar"]);
   if(!known.has(path))return false;
   if(!authorized(req,secret)){json(res,401,{error:"No autorizado"});return true;}
-  const readOnly=["/admin/eventos","/admin/codigos","/admin/stats","/admin/monetizacion","/admin/community","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos","/admin/mgr/readonly-status","/admin/mgr/test-wallet-status","/admin/mgr/dashboard","/admin/mgr/players","/admin/mgr/withdrawals","/admin/mgr/wallets","/admin/mgr/ledger"].includes(path);
+  const readOnly=["/admin/mercado","/admin/mercado/abuso","/admin/mercado/decisiones","/admin/mercado/jugador","/admin/mercado/riesgo","/admin/mercado/restricciones","/admin/eventos","/admin/codigos","/admin/stats","/admin/monetizacion","/admin/community","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos","/admin/mgr/readonly-status","/admin/mgr/test-wallet-status","/admin/mgr/dashboard","/admin/mgr/players","/admin/mgr/withdrawals","/admin/mgr/wallets","/admin/mgr/ledger"].includes(path);
   if((readOnly&&req.method!=="GET")||(!readOnly&&req.method!=="POST")){json(res,405,{error:"Método no permitido"});return true;}
   try{
    const timestamp=now();
+   const marketAdminPaths=["/admin/mercado","/admin/mercado/abuso","/admin/mercado/decisiones","/admin/mercado/jugador","/admin/mercado/riesgo","/admin/mercado/restricciones","/admin/mercado/jugador/decision","/admin/mercado/jugador/nota","/admin/mercado/riesgo/revisar","/admin/mercado/restringir","/admin/mercado/restriccion/levantar"];
+   if(marketAdminPaths.includes(path)){
+    if(!service){json(res,503,{error:"Administración del mercado no configurada"});return true;}
+    if(path==="/admin/mercado"||path==="/admin/mercado/decisiones"||path==="/admin/mercado/riesgo"||path==="/admin/mercado/restricciones"){
+     const snapshot=await service.adminMercado({actorId:"admin",now:timestamp});
+     if(path==="/admin/mercado"){json(res,200,snapshot);return true;}
+     if(path==="/admin/mercado/decisiones"){json(res,200,{decisions:snapshot.decisions||[]});return true;}
+     if(path==="/admin/mercado/restricciones"){json(res,200,{restrictions:snapshot.restrictions||[]});return true;}
+     const totals={};
+     for(const event of snapshot.risks||[]){const key=String(event.kind||"unknown");totals[key]=(totals[key]||0)+1;}
+     json(res,200,{demoEnabled:false,events:snapshot.risks||[],totals,reviewOnly:true,windowDays:30});return true;
+    }
+    if(path==="/admin/mercado/abuso"){
+     const [events,totals]=await Promise.all([
+      pool.query("SELECT player_id,route,reason,occurred_at AS occurred FROM market_abuse_events ORDER BY occurred_at DESC LIMIT 100"),
+      pool.query("SELECT COUNT(*)::int AS total,COUNT(DISTINCT player_id)::int AS players FROM market_abuse_events WHERE occurred_at>=$1",[timestamp-30*24*HOUR]),
+     ]);
+     json(res,200,{events:events.rows||[],totals:totals.rows[0]||{total:0,players:0},retentionDays:30});return true;
+    }
+    if(path==="/admin/mercado/jugador"){
+     const id=String(url.searchParams.get("id")||"");if(!/^[1-9][0-9]{0,14}$/.test(id))fail("Id de jugador inválido");
+     const [player,notes,decisions,restriction,activity]=await Promise.all([
+      pool.query("SELECT id,name,banned,updated_at FROM players WHERE id=$1",[id]),
+      pool.query("SELECT id,note,created_at FROM market_player_notes WHERE player_id=$1 ORDER BY created_at DESC LIMIT 50",[id]),
+      pool.query("SELECT id,decision,rationale,created_at FROM market_admin_decisions WHERE player_id=$1 ORDER BY created_at DESC LIMIT 50",[id]),
+      pool.query("SELECT expires_at,reason FROM market_restrictions WHERE player_id=$1 AND expires_at>$2",[id,timestamp]),
+      pool.query("SELECT id,kind,item_type,item_id,item_qty,pay_type,pay_id,pay_qty,fee,created_at FROM market_ledger WHERE actor_id=$1 OR counterparty_id=$1 ORDER BY created_at DESC LIMIT 50",[id]),
+     ]);
+     if(!player.rowCount){json(res,404,{error:"Jugador no encontrado"});return true;}
+     json(res,200,{player:player.rows[0],notes:notes.rows||[],decisions:decisions.rows||[],restriction:restriction.rows[0]||null,activity:activity.rows||[]});return true;
+    }
+    const body=await readBody(req);
+    if(path==="/admin/mercado/jugador/nota"){
+     const playerId=String(body.playerId||"");if(!/^[1-9][0-9]{0,14}$/.test(playerId))fail("Id de jugador inválido");
+     const result=await service.adminNotaMercado({actorId:"admin",playerId,note:body.note,now:timestamp});json(res,201,result);return true;
+    }
+    if(path==="/admin/mercado/jugador/decision"){
+     const playerId=String(body.playerId||"");if(!/^[1-9][0-9]{0,14}$/.test(playerId))fail("Id de jugador inválido");
+     const result=await service.adminDecisionMercado({actorId:"admin",playerId,decision:body.decision,rationale:body.rationale,now:timestamp});json(res,201,result);return true;
+    }
+    if(path==="/admin/mercado/riesgo/revisar"){
+     const result=await service.adminRevisarRiesgoMercado({actorId:"admin",id:Number(body.id),status:String(body.status||""),note:body.note,now:timestamp});json(res,200,result);return true;
+    }
+    if(path==="/admin/mercado/restringir"){
+     const result=await service.adminRestringirMercado({actorId:"admin",playerId:String(body.playerId||""),durationHours:Number(body.durationHours),reason:body.reason,now:timestamp});json(res,200,result);return true;
+    }
+    if(path==="/admin/mercado/restriccion/levantar"){
+     const result=await service.adminLevantarRestriccionMercado({actorId:"admin",playerId:String(body.playerId||""),now:timestamp});json(res,200,result);return true;
+    }
+   }
    if(path==="/admin/mgr/dashboard"){
     json(res,200,{
      schemaVersion:0,migration:{status:"postgresql_not_migrated",integrity:"No aplicable en PostgreSQL"},
