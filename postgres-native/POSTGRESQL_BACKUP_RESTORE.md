@@ -50,3 +50,15 @@ The script refuses to restore without the explicit CONFIRM_POSTGRES_RESTORE=YES 
 - Document final-delta capture, freeze window, rollback point and restore owner.
 
 The CI workflow includes a PostgreSQL 16 custom-format backup/restore rehearsal into a separate database. A CI restore pass is not an offsite R2 restore drill and does not establish production RPO/RTO.
+
+
+## Optional full-snapshot R2 rehearsal in GitHub Actions
+
+The temporary full-snapshot import workflow can perform an offsite upload and restore of the normalized native database when these repository Actions secrets are configured:
+
+- PG_R2_ENDPOINT
+- PG_R2_BUCKET (use a dedicated PostgreSQL backup bucket)
+- PG_R2_ACCESS_KEY_ID
+- PG_R2_SECRET_ACCESS_KEY
+
+The workflow uploads the full imported 13-player PostgreSQL snapshot under a run-specific prefix, downloads the archive and manifest from R2, verifies SHA-256, restores into a separate database, and reruns the table-hash and public-state golden checks. The step is skipped when any secret is absent. Do not put credential values in workflow files or logs.
