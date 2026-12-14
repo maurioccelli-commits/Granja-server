@@ -68,7 +68,7 @@ async function community(){
  $("sp-save").onclick=async()=>{try{await api("community/sponsor",{id:$("sp-id").value.trim(),title:$("sp-title").value.trim(),url:$("sp-url").value.trim()});$("sp-msg").textContent="Patrocinador registrado. El enlace quedó guardado y oculto en la tarjeta del jugador.";$("sp-url").value="";reload()}catch(e){$("sp-msg").textContent=e.message}};
 }
 
-const k=(t,v)=>`<div class="k"><small>${t}</small><b>${v}</b>`;
+const k=(t,v)=>`<div class="k"><small>${t}</small><b>${v}</b></div>`;
 window.__MGRA={ $, api, esc, n, fecha, k, srvState, srvQS, srvLast, srvNav };
 async function actualizarResumenSalud(){
  const set=(id,estado,detalle,clase="ok")=>{const el=$(id);if(!el)return;el.innerHTML='<b class="'+clase+'">'+esc(estado)+'</b><br><span class="mut">'+esc(detalle)+'</span>';};
