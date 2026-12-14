@@ -45,7 +45,7 @@ try{
   const unauthenticated=await fetch(base+"/api/estado");
   if(unauthenticated.status!==401)throw new Error(`/api/estado expected 401 without Telegram initData, got ${unauthenticated.status}`);
   const now=Date.now(),playerId="900000001";
-  const legacyRow={id:playerId,created:now,last_seen:now,collect_t:0,nt_at:0,extra:"{}",seeds:JSON.stringify(Array(25).fill(0)),stakes:JSON.stringify(Array(25).fill(0)),earned:JSON.stringify(Array(25).fill(0)),plots:JSON.stringify([null,null,null]),collects:"[]",animals:null,harv:1000,stake_t:0,seed:0,stake:0,stake_earned:0,name:"Runtime smoke",banned:0};
+  const legacyRow={id:playerId,created:now,last_seen:now,collect_t:0,nt_at:0,extra:JSON.stringify({dc:["girasoles"]}),seeds:JSON.stringify(Array(25).fill(0)),stakes:JSON.stringify(Array(25).fill(0)),earned:JSON.stringify(Array(25).fill(0)),plots:JSON.stringify([null,null,null]),collects:"[]",animals:null,harv:10000,stake_t:0,seed:0,stake:0,stake_earned:0,name:"Runtime smoke",banned:0};
   const player=legacyPlayerRowToRecord(legacyRow);
   await smokePool.query("INSERT INTO players(id,telegram_user_id,name,banned,state,created_at,updated_at) VALUES($1,$1,$2,FALSE,$3::jsonb,$4,$5) ON CONFLICT(id) DO UPDATE SET telegram_user_id=EXCLUDED.telegram_user_id,name=EXCLUDED.name,banned=FALSE,state=EXCLUDED.state,created_at=EXCLUDED.created_at,updated_at=EXCLUDED.updated_at",[playerId,player.name,JSON.stringify(player.state),player.created_at,player.updated_at]);
   const botToken="postgres-runtime-smoke-token";
@@ -84,6 +84,14 @@ try{
   if(water.status!==200)throw new Error(`Water stock purchase failed: ${water.status}`);
   const notices=await fetch(base+"/api/avisos",{method:"POST",headers:{...authHeaders,"x-request-id":"00000000-0000-4000-8000-000000000107"},body:JSON.stringify({on:false})});
   if(notices.status!==200)throw new Error(`Notification preference update failed: ${notices.status}`);
+  const themeBuy=await fetch(base+"/api/tema/comprar",{method:"POST",headers:{...authHeaders,"x-request-id":"00000000-0000-4000-8000-000000000108"},body:JSON.stringify({theme:"otono"})});
+  if(themeBuy.status!==200)throw new Error(`Theme purchase failed: ${themeBuy.status}`);
+  const themeUse=await fetch(base+"/api/tema/usar",{method:"POST",headers:{...authHeaders,"x-request-id":"00000000-0000-4000-8000-000000000109"},body:JSON.stringify({theme:"pradera"})});
+  if(themeUse.status!==200)throw new Error(`Theme activation failed: ${themeUse.status}`);
+  const decorPlace=await fetch(base+"/api/adorno/colocar",{method:"POST",headers:{...authHeaders,"x-request-id":"00000000-0000-4000-8000-000000000110"},body:JSON.stringify({slot:0,did:"girasoles"})});
+  if(decorPlace.status!==200)throw new Error(`Decoration placement failed: ${decorPlace.status}`);
+  const decorRemove=await fetch(base+"/api/adorno/retirar",{method:"POST",headers:{...authHeaders,"x-request-id":"00000000-0000-4000-8000-000000000111"},body:JSON.stringify({slot:0})});
+  if(decorRemove.status!==200)throw new Error(`Decoration removal failed: ${decorRemove.status}`);
   const plantId="00000000-0000-4000-8000-000000000102";
   const plant=await fetch(base+"/api/sembrar",{method:"POST",headers:{...authHeaders,"x-request-id":plantId},body:JSON.stringify({plot:0,crop:0})});
   const planted=await plant.json();
@@ -94,7 +102,7 @@ try{
   if(JSON.stringify(replayed.plots[0])!==JSON.stringify(planted.plots[0]))throw new Error("Idempotent sow replay changed the planted crop");
   const missing=await fetch(base+"/api/not-a-real-route");
   if(missing.status!==404)throw new Error(`unknown route expected 404, got ${missing.status}`);
-  console.log("POSTGRES_RUNTIME_SMOKE_OK: boot, migrations, static Mini App/admin, TON manifest, traversal guard, authenticated admin stats/community, Telegram auth, public state and ranking, seed purchase, farmer trial/config/seed transfer, water inventory, notification preference, sowing, idempotent replay and 404 dispatch");
+  console.log("POSTGRES_RUNTIME_SMOKE_OK: boot, migrations, static Mini App/admin, TON manifest, traversal guard, authenticated admin stats/community, Telegram auth, public state and ranking, seed purchase, farmer trial/config/seed transfer, water inventory, notification preference, themes, decorations, sowing, idempotent replay and 404 dispatch");
 }catch(error){
   console.error(error);
   process.exitCode=1;
