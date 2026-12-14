@@ -19,7 +19,7 @@ export const RAILWAY_THRESHOLDS = Object.freeze({ warn: 0.8, critical: 0.9 });
 const ENDPOINT = "https://backboard.railway.com/graphql/v2";
 const MEASUREMENTS = ["CPU_USAGE", "CPU_LIMIT", "MEMORY_USAGE_GB", "MEMORY_LIMIT_GB", "NETWORK_RX_GB", "NETWORK_TX_GB", "DISK_USAGE_GB"];
 const METRICS_QUERY = `query($environmentId:String!,$serviceId:String!,$startDate:DateTime!,$measurements:[MetricMeasurement!]!,$groupBy:[MetricTag]!,$sampleRateSeconds:Int,$averagingWindowSeconds:Int){
-  metrics(environmentId:$environmentId,serviceId:$serviceId,startDate:$startDate,measurements:$measurements,groupBy:$groupBy,sampleRateSeconds:$sampleRateSeconds,averagingWindowSeconds:$averagingWindowSeconds){measurement tags{serviceId deploymentId region} values{ts value}}`;
+  metrics(environmentId:$environmentId,serviceId:$serviceId,startDate:$startDate,measurements:$measurements,groupBy:$groupBy,sampleRateSeconds:$sampleRateSeconds,averagingWindowSeconds:$averagingWindowSeconds){measurement tags{serviceId deploymentId region} values{ts value}}}`;
 
 
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
