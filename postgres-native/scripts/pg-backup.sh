@@ -85,7 +85,8 @@ case "$mode" in
     echo "BACKUP_VERIFY_OK"
     ;;
   restore)
-    file="$2"
+    file=""
+    if [ "$#" -ge 2 ]; then file="$2"; fi
     if [ -z "$file" ] || [ ! -f "$file" ]; then usage; exit 2; fi
     if [ -z "$PG_RESTORE_TARGET_URL" ]; then echo "PG_RESTORE_TARGET_URL is required" >&2; exit 2; fi
     if [ "$CONFIRM_POSTGRES_RESTORE" != "YES" ]; then
