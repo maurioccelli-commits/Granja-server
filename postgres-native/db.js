@@ -10,8 +10,17 @@ function positiveInt(value, fallback, max = 10000) {
 export function createPool(env = process.env) {
   if (!env.DATABASE_URL) throw new Error("Falta DATABASE_URL");
   const max = positiveInt(env.PG_POOL_MAX, 5, 100);
+  let connectionString = env.DATABASE_URL;
+  if (env.PG_DATABASE_OVERRIDE) {
+    if (!/^[a-z0-9_]+$/.test(env.PG_DATABASE_OVERRIDE)) {
+      throw new Error("PG_DATABASE_OVERRIDE contiene caracteres no permitidos");
+    }
+    const url = new URL(connectionString);
+    url.pathname = "/" + env.PG_DATABASE_OVERRIDE;
+    connectionString = url.toString();
+  }
   return new Pool({
-    connectionString: env.DATABASE_URL,
+    connectionString,
     max,
     idleTimeoutMillis: positiveInt(env.PG_IDLE_TIMEOUT_MS, 30_000),
     connectionTimeoutMillis: positiveInt(env.PG_CONNECT_TIMEOUT_MS, 5_000),
