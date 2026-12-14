@@ -13,8 +13,8 @@ Production Railway project `triumphant-wholeness` and its SQLite database remain
 - A disposable import rehearsal loaded 40 tables / 3,958 rows into isolated PostgreSQL; 22 indexes were present and importer reconciliation reported `IMPORT_OK`.
 - The isolated PostgreSQL database is not connected to live players.
 - Test branch: `test/postgresql-full-suite-20261214`.
-- Latest completed full workflow with checksum verification, admin event/code routes and market moderation routes (run 49197764170) passed legacy regression, MGR exchange regression, PostgreSQL native integration (419 tests, 0 failures), actual server runtime smoke, PostgreSQL backup/restore rehearsal, and frontend syntax checks.
-- Runtime smoke exercised PostgreSQL boot/migrations, static Mini App/admin/TON manifest, path traversal guard, authenticated admin stats/community, MGR read-only/locked transactions, Telegram auth, public state/ranking, event gift claim, seed purchase, farmer trial/config/seed transfer, water inventory, notification preference, themes, decorations, sowing, idempotent replay and 404 dispatch.
+- Latest completed full workflow with checksum verification, admin event/code routes, market moderation and expanded runtime smoke (run 49197997368) passed legacy regression, MGR exchange regression, PostgreSQL native integration (419 tests, 0 failures), actual server runtime smoke, PostgreSQL backup/restore rehearsal, and frontend syntax checks.
+- Runtime smoke exercised PostgreSQL boot/migrations, static Mini App/admin/TON manifest, path traversal guard, authenticated admin stats/community/events/codes/market moderation, MGR read-only/locked transactions, Telegram auth, public state/ranking, event gift claim, seed purchase, farmer trial/config/seed transfer, water inventory, notification preference, themes, decorations, sowing, idempotent replay and 404 dispatch.
 - Player administration is partially ported: search/detail, referrals, alerts, audit/Stars history, resource grants, cosmetics, farmer days, suspension/reactivation. Admin grants mark seed provenance excluded from MGR conversion.
 - MGR admin view exposes a zeroed PostgreSQL state. MGR wallet proof, conversion, withdrawal and transaction actions remain disabled; no MGR balances or ledger were migrated.
 - Production Railway exposes 36 variable names through the connected API, but values are redacted. No secret values were exported through this integration.
@@ -26,7 +26,7 @@ Production Railway project `triumphant-wholeness` and its SQLite database remain
 3. **Lifecycle parity:** the server configures the ordered lifecycle from PostgreSQL adapters and startup fails closed if required hooks are absent. Still prove it runs exactly once for authenticated reads, mutations, callbacks and secondary-player cooperative actions, including farmer offline replay and weekly/referral effects, against the SQLite oracle.
 4. **Provider rehearsal:** test Telegram Stars invoice/pre-checkout/successful-payment and Adsgram/Monetag callbacks against provider-shaped signed requests, with duplicate delivery, retries and DB-failure recovery. Keep external calls outside DB transactions.
 5. **Concurrency and idempotency:** run multi-session races for final stock, seed/provenance, code redemption, cooperative two-player actions, market expiry/purchase, Stars and provider callbacks. Verify deterministic locks and durable request replay.
-6. **PostgreSQL backup and restore:** no PostgreSQL-native backup/restore drill or measured RPO/RTO is recorded. Design encrypted offsite backups, retention, restore verification and a rollback runbook before cutover.
+6. **PostgreSQL backup and restore:** guarded PostgreSQL custom-format backup/verify/restore script and runbook are present. CI passed archive creation, SHA-256 manifest verification, archive listing and restore into a separate database (39 public tables / 1 synthetic player). This is not the full 3,958-row rehearsal database. Offsite R2 restore, retention/versioning, measured RPO/RTO and a production restore drill remain pending.
 7. **Production environment migration:** export the 36 production variable values from an owner-authenticated Railway CLI session to a secure local file; map preserved provider secrets and replace only DB/pool/PG settings. Do not paste secrets into chat or commit them. Verify all required variables in the isolated service.
 8. **Capacity/operations:** measure pool saturation, latency, connection recovery, leases, job ownership, memory and restart recovery under expected concurrency.
 9. **Full migration rehearsal:** repeat the import from a fresh source snapshot into a fresh PostgreSQL target, compare table/row counts, constraints, sequences, indexes and canonical row hashes, then run gameplay regression against the imported data.
@@ -44,7 +44,7 @@ Production Railway project `triumphant-wholeness` and its SQLite database remain
 
 1. Finish the remaining route ports and exact frontend contract tests.
 2. Complete 46-field golden comparisons and lifecycle/callback/concurrency tests.
-3. Implement and rehearse PostgreSQL backup/restore and operational monitoring.
+3. Complete the offsite R2 restore drill, retention/versioning, measured RPO/RTO and operational monitoring.
 4. Run a fresh full-data import rehearsal and reconciliation.
 5. Export/map production variables securely and prepare the owner-reviewed cutover/rollback runbook.
 6. Present the evidence and request explicit cutover authorization only after all gates are green.
