@@ -9,6 +9,11 @@ import {createLegacyPublicStateConfig} from "../application/legacy-public-state-
 import {createFarmApplicationService} from "../application/farm-service.js";
 
 const {Pool}=pg;
+const SOURCE_MAPPED_TABLES=[
+ "players","referrals","weekly","monthly","codes","redemptions","events","farm_activity",
+ "community_channels","community_sponsors","community_claims","alerts","admin_log",
+ "monetag_tickets","monetag_rewards","monetag_events","ad_log",
+];
 const SOURCE_EXCLUDED_TABLES=[
  "coops","coop_members","coop_help_log","payments","market_listings","market_ledger","market_requests",
  "market_reviews","market_rate_limits","market_abuse_events","market_risk_events","market_restrictions",
@@ -69,8 +74,8 @@ async function main(){
  if(!preflight.ready)throw new Error("SQLite preflight failed");
  const snapshot=readSqliteSnapshot(file),expected=expectedRows(snapshot),pool=new Pool({connectionString,max:4,connectionTimeoutMillis:8000});
  const sourceTables=snapshot.map(item=>item.table).sort();
- const accountedTables=[...INSERT_ORDER,...SOURCE_EXCLUDED_TABLES].sort();
- assert.deepEqual(sourceTables,accountedTables,"Source SQLite inventory has unaccounted or unexpected tables");
+ const accountedTables=[...SOURCE_MAPPED_TABLES,...SOURCE_EXCLUDED_TABLES].sort();
+ assert.deepEqual(sourceTables,accountedTables,"Source SQLite inventory has unaccounted or unexpected legacy tables");
  const excludedCounts=Object.fromEntries(SOURCE_EXCLUDED_TABLES.map(table=>[table,(snapshot.find(item=>item.table===table)?.rows||[]).length]));
  try{
   const report=[];
