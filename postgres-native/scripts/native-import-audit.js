@@ -33,8 +33,21 @@ function canonical(value){
  }
  return value;
 }
+const NUMERIC_FIELDS=new Set(["score","estimated_price"]);
+function canonicalRow(row){
+ const out={};
+ for(const key of Object.keys(row).sort()){
+  const value=row[key];
+  if(NUMERIC_FIELDS.has(key)&&value!==null&&value!==undefined){
+   const numeric=Number(value);
+   if(!Number.isFinite(numeric))throw new Error("Invalid numeric value in "+key);
+   out[key]=String(numeric);
+  }else out[key]=canonical(value);
+ }
+ return out;
+}
 function digest(rows){
- const serialized=rows.map(row=>JSON.stringify(canonical(row))).sort();
+ const serialized=rows.map(row=>JSON.stringify(canonicalRow(row))).sort();
  return createHash("sha256").update(serialized.join("\n")).digest("hex");
 }
 function expectedRows(snapshot){
@@ -58,8 +71,8 @@ async function main(){
    assert.equal(actual.length,wanted.length,"Row count mismatch in "+table);
    const sourceHash=digest(wanted),targetHash=digest(actual);
    if(targetHash!==sourceHash){
-    const sourceRows=wanted.map(row=>JSON.stringify(canonical(row))).sort();
-    const targetRows=actual.map(row=>JSON.stringify(canonical(row))).sort();
+    const sourceRows=wanted.map(row=>JSON.stringify(canonicalRow(row))).sort();
+    const targetRows=actual.map(row=>JSON.stringify(canonicalRow(row))).sort();
     let first=0;while(first<sourceRows.length&&sourceRows[first]===targetRows[first])first++;
     throw new Error("Canonical row hash mismatch in "+table+" at sorted row "+first+": source="+(sourceRows[first]||"<missing>")+" target="+(targetRows[first]||"<missing>"));
    }
