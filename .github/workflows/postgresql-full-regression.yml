@@ -100,8 +100,9 @@ jobs:
           NATIVE_RESTORE_URL="postgres://granja_test:granja_test@localhost:5432/granja_native_restore_test"
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "CREATE DATABASE granja_native_restore_test"
           PG_RESTORE_TARGET_URL="$NATIVE_RESTORE_URL" CONFIRM_POSTGRES_RESTORE=YES bash postgres-native/scripts/pg-backup.sh restore "$NATIVE_BACKUP_FILE"
-          PG_URL="$NATIVE_RESTORE_URL" node postgres-native/scripts/native-import-audit.js postgres-native/test-fixtures/mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite
-          PG_URL="$NATIVE_RESTORE_URL" node postgres-native/scripts/native-import-golden.js postgres-native/test-fixtures/mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite
+          git show FETCH_HEAD:postgres-native/test-fixtures/mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite > /tmp/legacy-native-restore-oracle.sqlite
+          PG_URL="$NATIVE_RESTORE_URL" node postgres-native/scripts/native-import-audit.js /tmp/legacy-native-restore-oracle.sqlite
+          PG_URL="$NATIVE_RESTORE_URL" node postgres-native/scripts/native-import-golden.js /tmp/legacy-native-restore-oracle.sqlite
           echo "POSTGRES_FULL_NATIVE_BACKUP_RESTORE_OK"
         env:
           DATABASE_URL: postgres://granja_test:granja_test@localhost:5432/granja_test
