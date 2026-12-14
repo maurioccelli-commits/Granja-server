@@ -42,7 +42,7 @@ test("composed game, animal and market routes are dispatched instead of falling 
  assert.equal((await request("/api/mercado/estado","POST")).status,401);
 });
 
-test("native farm service boots with the complete legacy lifecycle and PostgreSQL catalogs",async()=>{
+test("native farm service fails closed when the legacy farmer lifecycle is incomplete",async()=>{
  const {createFarmApplicationService}=await import("../application/farm-service.js");
  const {createLegacyPublicStateConfig}=await import("../application/legacy-public-state-config.js");
  const pool={query:async()=>({rows:[]}),connect:async()=>{throw new Error("No DB access expected during composition");}};
@@ -52,10 +52,10 @@ test("native farm service boots with the complete legacy lifecycle and PostgreSQ
   crops:config.crops,animals:config.animals,themes:config.themes,decor:config.decor,
   adsConfig:config.adsConfig,referralsEnabled:config.referralsEnabled,appLink:config.appLink,
  });
- assert.equal(service.legacyLifecycleReady,true);
+ assert.equal(service.legacyLifecycleReady,false);
  assert.equal(typeof service.mutate,"function");
  assert.equal(typeof service.readState,"function");
- assert.equal(typeof service.telegramStars.confirmPayment,"function");
+ assert.equal(service.telegramStars,null);
  assert.equal(typeof service.adsgramCallback,"function");
  assert.equal(typeof service.mercadoComprar,"function");
 });
@@ -66,7 +66,7 @@ test("Stars HTTP endpoints stay unmounted when the PostgreSQL feature flag is di
  const pool={query:async()=>({rows:[]}),connect:async()=>{throw new Error("No DB access expected during composition");}};
  const config=createLegacyPublicStateConfig({});
  const service=createFarmApplicationService({pool,publicStateConfig:config,farmerOffline:{},legacyLifecycle:{},starsEnabled:false});
- assert.equal(service.legacyLifecycleReady,true);
+ assert.equal(service.legacyLifecycleReady,false);
  assert.equal(service.telegramStars,null);
  const app=createPostgresHttpApplication({pool,service,botToken:"test-token"});
  let status=0;
