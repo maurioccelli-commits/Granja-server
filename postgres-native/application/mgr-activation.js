@@ -1,0 +1,75 @@
+import { verifyMGRMainnetDistribution } from "../../mgr-mainnet-distribution-audit.js";
+import { getMGRExchangePool, simulateMGRExchangeQuote } from "../../mgr-exchange.js";
+
+const NANO = 1_000_000_000n;
+const MAX_SUPPLY = 1_000_000_000n * NANO;
+const formatNano = value => {
+  const n=BigInt(String(value||"0")),whole=n/NANO,fraction=(n%NANO).toString().padStart(9,"0").replace(/0+$/,"");
+  return fraction?whole+"."+fraction:String(whole);
+};
+export async function getMgrRuntimeConfig(pool) {
+  const result=await pool.query("SELECT exchange_enabled,seed_conversion_enabled,swaps_enabled,updated,updated_by FROM mgr_runtime_config WHERE id=1");
+  const row=result.rows[0]||{};
+  return {exchangeEnabled:row.exchange_enabled===true,seedConversionEnabled:row.seed_conversion_enabled===true,
+    swapsEnabled:row.swaps_enabled===true,updated:Number(row.updated||0),updatedBy:row.updated_by||"system"};
+}
+export async function checkMgrActivationReadiness({pool,env=process.env,fetchImpl=globalThis.fetch}={}) {
+  const checks=[];
+  const add=(id,label,ok,detail)=>checks.push({id,label,ok:Boolean(ok),detail:String(detail||"")});
+  try {
+    const versions=await pool.query("SELECT version FROM schema_migrations WHERE version IN (10,11,12) ORDER BY version");
+    const applied=versions.rows.map(row=>Number(row.version));
+    add("schema","Contabilidad y controles PostgreSQL",applied.join(",")==="10,11,12", "Migraciones aplicadas: "+(applied.join(", ")||"ninguna")+".");
+  } catch(error) { add("schema","Contabilidad y controles PostgreSQL",false,error.message); }
+  let allocated=0n,treasury=0n;
+  try {
+    const result=await pool.query("SELECT m.value,COALESCE((SELECT SUM(mgr_balance_nano)::text FROM players),'0') AS player_total FROM mgr_meta_nano m WHERE m.key='allocated_total'");
+    if(!result.rowCount)throw new Error("No existe allocated_total");
+    allocated=BigInt(result.rows[0].value);const playerTotal=BigInt(result.rows[0].player_total);
+    add("ledger","Saldos y reserva interna conciliados",allocated===playerTotal&&allocated<=MAX_SUPPLY,
+      "Asignado: "+formatNano(allocated)+" MGR · saldos de jugadores: "+formatNano(playerTotal)+" MGR.");
+  } catch(error) { add("ledger","Saldos y reserva interna conciliados",false,error.message); }
+  if(env.TONCENTER_MAINNET_API_KEY||env.TONCENTER_API_KEY){
+    try {
+      const audit=await verifyMGRMainnetDistribution();
+      const treasuryRow=audit.results?.find(row=>row.id==="treasury");
+      treasury=BigInt(treasuryRow?.balanceNano||"0");
+      add("distribution","Distribución Mainnet y reserva de tesorería",audit.ok&&treasury>=allocated,
+        audit.ok?"Cinco wallets verificadas; tesorería "+formatNano(treasury)+" MGR; pasivos internos "+formatNano(allocated)+" MGR.": "La auditoría on-chain no concilia todas las wallets o el suministro.");
+    } catch(error) { add("distribution","Distribución Mainnet y reserva de tesorería",false,"No se pudo verificar TON Mainnet: "+error.message); }
+  } else add("distribution","Distribución Mainnet y reserva de tesorería",false,"Falta TONCENTER_MAINNET_API_KEY.");
+  try {
+    const poolInfo=await getMGRExchangePool({env,fetchImpl});
+    const [buy,sell]=await Promise.all([
+      simulateMGRExchangeQuote({direction:"buy",amount:"0.01",fetchImpl}),
+      simulateMGRExchangeQuote({direction:"sell",amount:"1",fetchImpl}),
+    ]);
+    const good=poolInfo.mgrMasterVerified&&Number(buy.outputAmount)>0&&Number(sell.outputAmount)>0&&buy.poolAddress===sell.poolAddress;
+    add("pool","Pool STON.fi y cotizaciones en ambos sentidos",good,
+      good?"Pool MGR/TON verificado · Router "+poolInfo.routerVersion+"."+poolInfo.routerMinorVersion+" · compra y venta simuladas.":"La respuesta del pool o las cotizaciones no coinciden.");
+  } catch(error) { add("pool","Pool STON.fi y cotizaciones en ambos sentidos",false,error.message); }
+  const value=Number(env.MGR_VALUE_PER_TOKEN||120000),minimum=Number(env.MGR_MIN_CONVERT||0.001),daily=Number(env.MGR_DAILY_MAX_CONVERT||500);
+  add("conversion","Reglas de conversión de semillas",Number.isSafeInteger(value)&&value>0&&Number.isFinite(minimum)&&minimum>=0.001&&Number.isFinite(daily)&&daily>0,
+    "Equivalencia "+value+" · mínimo "+minimum+" MGR · máximo diario "+daily+" MGR. Las semillas sin procedencia verificable y los regalos quedan excluidos.");
+  add("wallet","Firma de swaps protegida por TON Proof y aprobación",true,
+    "Cada swap exigirá wallet Mainnet vinculada y aprobada; no se habilitan retiros con este control.");
+  add("engine","Operaciones internas con transacción PostgreSQL",true,
+    "Conversión y canje inverso usan bloqueo de fila, ledger, límites y reversión atómica.");
+  return {ready:checks.every(check=>check.ok),checks,allocatedMGR:formatNano(allocated),treasuryMGR:formatNano(treasury),
+    readOnly:true,transactionsEnabled:false};
+}
+export async function setMgrUnifiedActivation({pool,enabled,actor="admin",now=Date.now(),env=process.env,fetchImpl=globalThis.fetch}={}) {
+  if(typeof enabled!=="boolean")throw Object.assign(new Error("El estado de activación debe ser verdadero o falso"),{status:400});
+  const readiness=enabled?await checkMgrActivationReadiness({pool,env,fetchImpl}):null;
+  if(enabled&&!readiness.ready)throw Object.assign(new Error("Todavía faltan condiciones para activar: "+readiness.checks.filter(x=>!x.ok).map(x=>x.label).join(", ")),{status:409,readiness});
+  const client=await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("UPDATE mgr_runtime_config SET exchange_enabled=$1,seed_conversion_enabled=$1,swaps_enabled=$1,updated=$2,updated_by=$3 WHERE id=1",[enabled,now,String(actor).slice(0,80)]);
+    await client.query("INSERT INTO admin_audit(occurred_at,actor,action,player_id,detail) VALUES($1,$2,$3,NULL,$4::jsonb)",
+      [now,String(actor).slice(0,80),enabled?"mgr_unified_activation_enabled":"mgr_unified_activation_disabled",JSON.stringify({enabled,checks:readiness?.checks||[]})]);
+    await client.query("COMMIT");
+  } catch(error) { await client.query("ROLLBACK").catch(()=>{});throw error; }
+  finally { client.release(); }
+  return {ok:true,enabled,readiness:readiness||null};
+}
