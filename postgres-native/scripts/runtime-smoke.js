@@ -11,7 +11,7 @@ const child=spawn(process.execPath,["--no-warnings","postgres-native/server.js"]
   env:{...process.env,PORT:String(port),BOT_TOKEN:"postgres-runtime-smoke-token",MGR_ADMIN_SECRET:"postgres-admin-smoke-secret",STARS_ENABLED:"false",MARKET_ENABLED:"false"},
   stdio:["ignore","pipe","pipe"],
 });
-let output="";
+let output="",smokeEventId=null;
 child.stdout.on("data",chunk=>{output+=chunk.toString();});
 child.stderr.on("data",chunk=>{output+=chunk.toString();});
 const base=`http://127.0.0.1:${port}`;
@@ -48,6 +48,8 @@ try{
   const legacyRow={id:playerId,created:now,last_seen:now,collect_t:0,nt_at:0,extra:JSON.stringify({dc:["girasoles"]}),seeds:JSON.stringify(Array(25).fill(0)),stakes:JSON.stringify(Array(25).fill(0)),earned:JSON.stringify(Array(25).fill(0)),plots:JSON.stringify([null,null,null]),collects:"[]",animals:null,harv:10000,stake_t:0,seed:0,stake:0,stake_earned:0,name:"Runtime smoke",banned:0};
   const player=legacyPlayerRowToRecord(legacyRow);
   await smokePool.query("INSERT INTO players(id,telegram_user_id,name,banned,state,created_at,updated_at) VALUES($1,$1,$2,FALSE,$3::jsonb,$4,$5) ON CONFLICT(id) DO UPDATE SET telegram_user_id=EXCLUDED.telegram_user_id,name=EXCLUDED.name,banned=FALSE,state=EXCLUDED.state,created_at=EXCLUDED.created_at,updated_at=EXCLUDED.updated_at",[playerId,player.name,JSON.stringify(player.state),player.created_at,player.updated_at]);
+  const eventInsert=await smokePool.query("INSERT INTO game_events(type,title,description,params,status,duration_ms,ends_at,remaining_ms,starts_at,created_at,updated_at) VALUES('regalo','Runtime smoke','Gift smoke',$1::jsonb,'active',86400000,$2,86400000,$3,$3,$3) RETURNING id",[JSON.stringify({crop:0,qty:2,harv:100}),now+86400000,now]);
+  smokeEventId=String(eventInsert.rows[0].id);
   const botToken="postgres-runtime-smoke-token";
   const params=new URLSearchParams({auth_date:String(Math.floor(now/1000)),user:JSON.stringify({id:Number(playerId),first_name:"Runtime smoke"})});
   const checkString=[...params.entries()].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([key,value])=>`${key}=${value}`).join("\n");
@@ -69,6 +71,9 @@ try{
   const rankingResponse=await fetch(base+"/api/ranking",{method:"POST",headers:authHeaders,body:"{}"});
   const rankingBody=await rankingResponse.json();
   if(rankingResponse.status!==200||!Array.isArray(rankingBody.weekly?.top)||!Array.isArray(rankingBody.monthly?.top)||!Array.isArray(rankingBody.staked?.top))throw new Error(`Authenticated ranking failed ${rankingResponse.status}: ${JSON.stringify(rankingBody)}`);
+  const eventClaim=await fetch(base+"/api/evento/reclamar",{method:"POST",headers:authHeaders,body:JSON.stringify({id:Number(smokeEventId)})});
+  const eventResult=await eventClaim.json();
+  if(eventClaim.status!==200||eventResult.actionResult?.ok!==true||eventResult.actionResult?.seedQty!==2)throw new Error(`Event gift claim failed ${eventClaim.status}: ${JSON.stringify(eventResult)}`);
   const buyId="00000000-0000-4000-8000-000000000101";
   const buy=await fetch(base+"/api/comprar-semilla",{method:"POST",headers:{...authHeaders,"x-request-id":buyId},body:JSON.stringify({crop:0,qty:2})});
   const bought=await buy.json();
@@ -102,7 +107,7 @@ try{
   if(JSON.stringify(replayed.plots[0])!==JSON.stringify(planted.plots[0]))throw new Error("Idempotent sow replay changed the planted crop");
   const missing=await fetch(base+"/api/not-a-real-route");
   if(missing.status!==404)throw new Error(`unknown route expected 404, got ${missing.status}`);
-  console.log("POSTGRES_RUNTIME_SMOKE_OK: boot, migrations, static Mini App/admin, TON manifest, traversal guard, authenticated admin stats/community, Telegram auth, public state and ranking, seed purchase, farmer trial/config/seed transfer, water inventory, notification preference, themes, decorations, sowing, idempotent replay and 404 dispatch");
+  console.log("POSTGRES_RUNTIME_SMOKE_OK: boot, migrations, static Mini App/admin, TON manifest, traversal guard, authenticated admin stats/community, Telegram auth, public state and ranking, event gift claim, seed purchase, farmer trial/config/seed transfer, water inventory, notification preference, themes, decorations, sowing, idempotent replay and 404 dispatch");
 }catch(error){
   console.error(error);
   process.exitCode=1;
@@ -110,6 +115,7 @@ try{
   child.kill("SIGTERM");
   await Promise.race([once(child,"exit"),new Promise(resolve=>setTimeout(resolve,5000))]);
   if(child.exitCode===null)child.kill("SIGKILL");
+  if(smokeEventId)await smokePool.query("DELETE FROM game_events WHERE id=$1",[smokeEventId]).catch(()=>{});
   await smokePool.query("DELETE FROM players WHERE id=$1",[ "900000001" ]).catch(()=>{});
   await smokePool.end();
 }
