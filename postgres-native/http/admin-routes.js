@@ -158,6 +158,79 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
     json(res,200,{channels:channels.rows||[],sponsors:sponsors.rows||[]});return true;
    }
    const body=await readBody(req);
+   if(path==="/admin/dar"){
+    const id=String(body.id||""),harv=Number(body.harv||0),qty=Number(body.qty||0),crop=Number(body.crop),aguas=Number(body.aguas||0),remedios=Number(body.remedios||0),animal=Number(body.animal),aqty=Number(body.aqty||0),nota=String(body.nota||"").slice(0,200);
+    if(!/^\\d+$/.test(id)||![harv,qty,aguas,remedios,aqty].every(Number.isSafeInteger)||![harv,qty,aguas,remedios,aqty].some(value=>value!==0))fail("Ingresá cantidades enteras válidas");
+    const definitions=publicStateConfig.animals||[],crops=publicStateConfig.crops||[];
+    if(qty!==0&&(!Number.isInteger(crop)||crop<0||crop>=crops.length))fail("Cultivo inválido");
+    if(aqty!==0&&(!Number.isInteger(animal)||animal<0||animal>=definitions.length))fail("Animal inválido");
+    await withTransaction(pool,async client=>{
+     const found=await client.query("SELECT state FROM players WHERE id=$1 FOR UPDATE",[id]);
+     if(!found.rowCount)fail("Jugador no encontrado");
+     const state=found.rows[0].state||{},extra=state.extra||(state.extra={}),ledger=[];
+     if(harv){const next=(Number(state.harv)||0)+harv;if(next<0)fail("El jugador no tiene suficiente cosecha");state.harv=next;ledger.push(["harvest",harv,{}]);}
+     if(qty>0){addSeedLot(state,crop,qty,"excluded");ledger.push([`seed:${crop}`,qty,{source:"admin",eligible:false}]);}
+     else if(qty<0){takeSeedLot(state,crop,-qty,"excluded");ledger.push([`seed:${crop}`,qty,{source:"admin"}]);}
+     if(aguas){const next=(Number(extra.ag)||0)+aguas;if(next<0)fail("El jugador no tiene suficiente agua");extra.ag=next;ledger.push(["water",aguas,{}]);}
+     if(remedios){const next=(Number(extra.rm)||0)+remedios;if(next<0)fail("El jugador no tiene suficientes remedios");extra.rm=next;ledger.push(["medicine",remedios,{}]);}
+     if(aqty){
+      const group=state.animals[animal],definition=definitions[animal];
+      if(!group)fail("Grupo animal no disponible");
+      if(aqty>0){
+       if((Number(group.n)||0)+aqty>Number(definition.max||0))fail("Se supera el máximo de animales de esta especie");
+       for(let n=0;n<aqty;n++)addAnimal(group,timestamp);
+      }else{
+       if((Number(group.n)||0)<-aqty)fail("El jugador no tiene tantos animales");
+       for(let n=0;n< -aqty;n++){group.an.pop();group.n--;}
+       normalizeAnimal(group,timestamp);
+      }
+      ledger.push([`animal:${animal}`,aqty,{}]);
+     }
+     await client.query("UPDATE players SET state=$2::jsonb,updated_at=$3 WHERE id=$1",[id,JSON.stringify(state),timestamp]);
+     for(const [resource,delta,metadata] of ledger)await client.query("INSERT INTO game_ledger(player_id,kind,resource,delta,reference,metadata,created_at) VALUES($1,'admin_grant',$2,$3,$4,$5::jsonb,$6)",[id,resource,delta,randomUUID(),JSON.stringify({...metadata,note:nota}),timestamp]);
+     await audit(client,"player_grant",{harv,qty,crop:qty?crop:null,aguas,remedios,animal:aqty?animal:null,aqty,nota,seedEligibility:qty>0?"excluded":null},timestamp);
+    });
+    json(res,200,{ok:true});return true;
+   }
+   if(path==="/admin/suspender"){
+    const id=String(body.id||""),suspender=body.suspender;
+    if(!/^\\d+$/.test(id)||typeof suspender!=="boolean")fail("Datos de suspensión inválidos");
+    await withTransaction(pool,async client=>{
+     const changed=await client.query("UPDATE players SET banned=$2,updated_at=$3 WHERE id=$1 RETURNING id",[id,suspender,timestamp]);
+     if(!changed.rowCount)fail("Jugador no encontrado");
+     await audit(client,suspender?"player_suspend":"player_reactivate",{suspender},timestamp);
+    });
+    json(res,200,{ok:true,suspendido:suspender});return true;
+   }
+   if(path==="/admin/cosmeticos"){
+    const id=String(body.id||""),type=String(body.tipo||""),item=String(body.item||""),action=String(body.accion||""),note=String(body.nota||"").slice(0,200);
+    if(!/^\\d+$/.test(id)||!["tema","adorno"].includes(type)||!["dar","quitar"].includes(action))fail("Datos cosméticos inválidos");
+    const defs=type==="tema"?(publicStateConfig.themes||[]):(publicStateConfig.decor||[]);
+    if(!defs.some(value=>value.id===item))fail("Elemento cosmético inexistente");
+    await withTransaction(pool,async client=>{
+     const found=await client.query("SELECT state FROM players WHERE id=$1 FOR UPDATE",[id]);if(!found.rowCount)fail("Jugador no encontrado");
+     const state=found.rows[0].state||{},extra=state.extra||(state.extra={}),key=type==="tema"?"th":"dc",owned=Array.isArray(extra[key])?extra[key]:(extra[key]=[]);
+     if(action==="dar"){if(!owned.includes(item))owned.push(item);}
+     else{extra[key]=owned.filter(value=>value!==item);if(type==="tema"&&extra.ta===item)extra.ta="pradera";if(type==="adorno"&&Array.isArray(extra.dp))extra.dp=extra.dp.filter(value=>value.id!==item);}
+     await client.query("UPDATE players SET state=$2::jsonb,updated_at=$3 WHERE id=$1",[id,JSON.stringify(state),timestamp]);
+     await audit(client,"player_cosmetic",{type,item,action,note},timestamp);
+    });
+    json(res,200,{ok:true});return true;
+   }
+   if(path==="/admin/granjero"){
+    const id=String(body.id||""),days=Number(body.dias||0),remove=body.quitar===true;
+    if(!/^\\d+$/.test(id)||(!remove&&(!Number.isSafeInteger(days)||days===0||Math.abs(days)>3650)))fail("Cantidad de días inválida");
+    await withTransaction(pool,async client=>{
+     const found=await client.query("SELECT state FROM players WHERE id=$1 FOR UPDATE",[id]);if(!found.rowCount)fail("Jugador no encontrado");
+     const state=found.rows[0].state||{},extra=state.extra||(state.extra={}),fm=extra.fm||(extra.fm=createFarmerState(timestamp,publicStateConfig.crops?.length||25));
+     if(remove)fm.until=timestamp;
+     else fm.until=Math.max(timestamp,Number(fm.until)||timestamp)+days*24*HOUR;
+     fm.lt=timestamp;
+     await client.query("UPDATE players SET state=$2::jsonb,updated_at=$3 WHERE id=$1",[id,JSON.stringify(state),timestamp]);
+     await audit(client,"player_farmer_days",{days,remove,until:fm.until},timestamp);
+    });
+    json(res,200,{ok:true});return true;
+   }
    if(path==="/admin/community/channel"){
     const id=String(body.id||""),title=String(body.title||"").trim(),link=String(body.url||""),chatId=String(body.chatId||"");
     if(!validId(id)||!title||title.length>80||!/^https:\/\/(t\.me|telegram\.me)\/[A-Za-z0-9_+/-]+$/.test(link)||!(/^(?:@[A-Za-z0-9_]{5,}|-100\d{5,})$/.test(chatId)))fail("Datos de canal inválidos");
