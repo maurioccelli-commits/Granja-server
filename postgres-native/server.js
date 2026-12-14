@@ -9,6 +9,7 @@ import {createLegacyPublicStateConfig} from "./application/legacy-public-state-c
 import {createPostgresHttpApplication} from "./http/application.js";
 import {processCodePublicationBatch} from "./application/code-publisher.js";
 import {createCodeAdminHandlers} from "./application/code-admin.js";
+import {startPostgresR2BackupScheduler} from "./application/r2-backup-scheduler.js";
 import {randomUUID} from "node:crypto";
 
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
@@ -139,7 +140,9 @@ const server=http.createServer(async(req,res)=>{
   }
 });
 
+let stopR2BackupScheduler=()=>{};
 async function shutdown(signal){
+  stopR2BackupScheduler();
   console.log(`Recibida señal ${signal}; cerrando servidor y pool`);
   server.close(async()=>{await pool.end();process.exit(0);});
   setTimeout(()=>process.exit(1),10_000).unref();
@@ -150,6 +153,7 @@ process.once("SIGINT",()=>shutdown("SIGINT"));
 try{
   await migrate(pool);
   if(!service.legacyLifecycleReady)throw new Error("El ciclo completo del juego no está configurado; se cancela el arranque fail-closed");
+  stopR2BackupScheduler=startPostgresR2BackupScheduler({pool,scriptPath:path.join(ROOT,"postgres-native/scripts/pg-backup.sh"),env:process.env});
   server.listen(port,"0.0.0.0",()=>console.log(`Mini Granja PostgreSQL escuchando en ${port}`));
 
 if(process.env.BOT_TOKEN&&process.env.CODES_CHAT){
