@@ -39,7 +39,7 @@ R2_BUCKET_NAME="mini-granja-backups" \
 R2_ACCESS_KEY_ID="access-test" \
 R2_SECRET_ACCESS_KEY="secret-test" \
 AWS_CALLS_LOG="$TMP/aws-calls.log" \
-bash "$ROOT/scripts/pg-backup.sh" backup "$TMP/backups"
+bash "$ROOT/postgres-native/scripts/pg-backup.sh" backup "$TMP/backups"
 
 grep -F -- '--endpoint-url https://account123.r2.cloudflarestorage.com' "$TMP/aws-calls.log" >/dev/null
 grep -F 's3://mini-granja-backups/postgresql/' "$TMP/aws-calls.log" >/dev/null
