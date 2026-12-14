@@ -8,7 +8,7 @@ Reference: `server.js` on `main`, dispatcher under `/api/*`. The legacy dispatch
 - `http/animal-routes.js`: animal-specific adapter including individual/bulk care and care dashboard.
 - `http/telegram-stars-routes.js`: secret-protected Telegram Stars webhook adapter with pre-checkout and successful-payment handling.
 - `http/telegram-stars-invoice-routes.js`: authenticated invoice-link adapter for all legacy Stars product routes. It obtains a locked quote, runs the full lifecycle on a detached player state, rolls back all DB effects from the quote, then calls Telegram `createInvoiceLink` outside the transaction. Pre-checkout validates again against current state.\n- `http/ads-callback-routes.js`: secret-protected adapters for legacy `/ads/reward` and `/ads/monetag` provider callbacks; both fail closed until the complete lifecycle is ready.
-- None of these adapters is mounted by `postgres-native/server.js`. The server currently exposes only `/health` and `/ready`; all gameplay paths still return 404. This is deliberate until the public projection and complete lifecycle are ready.
+- `postgres-native/http/application.js` is now the composition root and mounts the game, animal, market, Ads callback and Telegram Stars adapters. `postgres-native/server.js` creates the PostgreSQL farm service, configures the explicit legacy lifecycle adapters, runs migrations, and dispatches through that composition root. Startup and `/ready` fail closed if the complete lifecycle is unavailable. This wiring does not imply that every legacy route family is implemented.
 
 ## Implemented application actions
 
@@ -50,7 +50,7 @@ The animal-specific adapter additionally maps `animal/alimentar-individual`, `an
 | Ranking and reads | `ranking`, plus the state projections for orders, periods, calendar and monthly/weekly prizes |
 | TON and MGR | `ton/status`, `ton/proof-payload`, `ton/wallet`, `ton/convertir`, `ton/intercambiar`, `ton/retirar`, `exchange/mgr/proof-payload`, `exchange/mgr/trial-status`, `exchange/mgr/verify-wallet`, `exchange/mgr/pool`, `exchange/mgr/quote`, `exchange/mgr/transaction` |
 
-The isolated marketplace HTTP adapter now implements all five legacy endpoints (`/api/mercado/estado`, `publicar`, `comprar`, `cancelar`, `calificar`) with Telegram WebApp authentication, server-derived player identity, bounded JSON bodies and request IDs. Marketplace status runs the player lifecycle before returning the listing view. Persistent PostgreSQL rate limits preserve the legacy global and per-route windows and write abuse events when blocked. The adapter remains unmounted pending full parity and lifecycle validation.
+The marketplace HTTP adapter is mounted by the composition root and implements all five legacy endpoints (`/api/mercado/estado`, `publicar`, `comprar`, `cancelar`, `calificar`) with Telegram WebApp authentication, server-derived player identity, bounded JSON bodies and request IDs. Marketplace status runs the player lifecycle before returning the listing view. Persistent PostgreSQL rate limits preserve the legacy global and per-route windows and write abuse events when blocked. End-to-end parity and the market feature flag still require validation.
 
 Some families above have domain/schema foundations but not complete application handlers. MGR/TON actions must remain feature-gated and must not be enabled by this route inventory.
 
