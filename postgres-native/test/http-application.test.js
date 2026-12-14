@@ -70,7 +70,7 @@ test("Stars HTTP endpoints stay unmounted when the PostgreSQL feature flag is di
  assert.equal(service.telegramStars,null);
  const app=createPostgresHttpApplication({pool,service,botToken:"test-token"});
  let status=0;
- const req={url:"/api/telegram/stars/invoice",method:"POST",headers:{}};
+ const req={url:"/api/acelerar",method:"POST",headers:{}};
  const res={writeHead(code){status=code;},end(){}};
  assert.equal(await app(req,res),false);
 });
