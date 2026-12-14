@@ -7,6 +7,9 @@ const mgrAudit=spawnSync(process.execPath,["--no-warnings","test-mgr-mainnet-dis
 if(mgrAudit.error)throw mgrAudit.error;
 if(mgrAudit.status!==0)throw new Error("Auditoría Mainnet MGR detenida (código "+mgrAudit.status+").");
 process.stdout.write("POSTGRESQL_ADMIN_ROUTE_TESTS_OK\\n");
+const exchangeTest=spawnSync(process.execPath,["--no-warnings","test-mgr-exchange.mjs"],{cwd:process.cwd(),env:process.env,stdio:"inherit"});
+if(exchangeTest.error)throw exchangeTest.error;
+if(exchangeTest.status!==0)throw new Error("Prueba de compatibilidad STON.fi MGR/TON detenida (código "+exchangeTest.status+").");
 
 const scripts=["postgres-native/scripts/railway-staging-import.js"];
 if(process.env.PG_R2_RESTORE_DRILL_ON_DEPLOY==="true"){
