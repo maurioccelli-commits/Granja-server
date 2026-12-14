@@ -1,0 +1,68 @@
+import {extractTelegramInitData,validateTelegramInitData} from "../auth/telegram.js";
+
+const HOUR=3_600_000,DAY=24*HOUR,ARGENTINA_OFFSET=3*HOUR,LIMIT=25;
+const json=(res,status,data)=>{res.writeHead(status,{"content-type":"application/json; charset=utf-8","cache-control":"no-store"});res.end(JSON.stringify(data));};
+const datePattern=/^(\d{4})-(\d{2})-(\d{2})$/;
+
+export function createLegacyReadHttpHandler({pool,service,botToken,now=()=>Date.now()}={}){
+ if(!pool||typeof pool.query!=="function")throw new TypeError("Se requiere pool PostgreSQL");
+ if(typeof service?.mutate!=="function")throw new TypeError("Se requiere servicio de ciclo de jugador");
+ if(typeof botToken!=="string"||!botToken)throw new TypeError("Se requiere BOT_TOKEN");
+ return async function handleLegacyRead(req,res,url=new URL(req.url||"/","http://localhost")){
+  const path=url.pathname;
+  if(path!=="/api/mi-granja"&&path!=="/api/community/estado")return false;
+  if(path==="/api/mi-granja"&&req.method!=="GET"){json(res,405,{error:"Método no permitido"});return true;}
+  if(path==="/api/community/estado"&&!["GET","POST"].includes(req.method)){json(res,405,{error:"Método no permitido"});return true;}
+  try{
+   const requestNow=now(),user=validateTelegramInitData(extractTelegramInitData(req.headers),botToken,{now:requestNow});
+   if(!user){json(res,401,{error:"No autorizado"});return true;}
+   const found=await pool.query("SELECT id,banned FROM players WHERE telegram_user_id=$1",[user.id]);
+   const player=found.rows?.[0];
+   if(!player){json(res,404,{error:"Jugador no encontrado"});return true;}
+   if(player.banned){json(res,403,{error:"Cuenta suspendida"});return true;}
+   const playerId=String(player.id);
+   const displayName=[user.first_name,user.last_name].filter(v=>typeof v==="string"&&v.trim()).join(" ").trim()||String(user.username||"").trim();
+   await service.mutate({playerId,requestId:cryptoRandomId(),route:"estado",payload:{},now:requestNow,displayName,trustedStartParam:user.startParam||""});
+   if(path==="/api/mi-granja"){
+    const rawDate=url.searchParams.get("date"),beforeRaw=url.searchParams.get("before");
+    let from=requestNow-DAY,to=requestNow,selectedDate=null;
+    if(rawDate!==null){
+     const match=datePattern.exec(rawDate);
+     if(!match){json(res,400,{error:"Fecha inválida. Usá AAAA-MM-DD."});return true;}
+     const y=Number(match[1]),month=Number(match[2]),day=Number(match[3]),check=new Date(Date.UTC(y,month-1,day));
+     if(check.getUTCFullYear()!==y||check.getUTCMonth()!==month-1||check.getUTCDate()!==day){json(res,400,{error:"La fecha indicada no existe."});return true;}
+     from=Date.UTC(y,month-1,day)+ARGENTINA_OFFSET;to=from+DAY;selectedDate=rawDate;
+    }
+    let before=null;
+    if(beforeRaw!==null){before=Number(beforeRaw);if(!Number.isSafeInteger(before)||before<=0){json(res,400,{error:"Cursor inválido."});return true;}}
+    const result=before===null
+     ? await pool.query("SELECT id,event_type,description,created_at AS created FROM farm_activity WHERE player_id=$1 AND created_at >= $2 AND created_at < $3 ORDER BY id DESC LIMIT $4",[playerId,from,to,LIMIT+1])
+     : await pool.query("SELECT id,event_type,description,created_at AS created FROM farm_activity WHERE player_id=$1 AND created_at >= $2 AND created_at < $3 AND id < $4 ORDER BY id DESC LIMIT $5",[playerId,from,to,String(before),LIMIT+1]);
+    const rows=result.rows||[],hasMore=rows.length>LIMIT,items=rows.slice(0,LIMIT);
+    json(res,200,{items,nextCursor:hasMore&&items.length?String(items[items.length-1].id):null,selectedDate,range:{from,to},limit:LIMIT});
+    return true;
+   }
+   const day=Math.floor((requestNow+ARGENTINA_OFFSET)/DAY);
+   const [channels,sponsors,claims]=await Promise.all([
+    pool.query("SELECT id,title,url FROM community_channels WHERE enabled=TRUE ORDER BY created_at,id"),
+    pool.query("SELECT id,title FROM community_sponsors WHERE enabled=TRUE ORDER BY created_at,id"),
+    pool.query("SELECT kind,item_id FROM community_claims WHERE player_id=$1 AND day_key=$2",[playerId,day]),
+   ]);
+   const claimed=new Set((claims.rows||[]).map(row=>row.kind+":"+row.item_id));
+   json(res,200,{
+    channels:(channels.rows||[]).map(row=>({...row,claimed:claimed.has("channel:"+row.id),reward:"1 semilla de zanahoria"})),
+    sponsors:(sponsors.rows||[]).map(row=>({...row,claimed:claimed.has("sponsor:"+row.id),reward:"25 cosechas"})),
+    day,
+   });
+   return true;
+  }catch(error){
+   const status=Number.isInteger(error?.status)&&error.status>=400&&error.status<=599?error.status:500;
+   if(status>=500)console.error("Error en lecturas legacy:",error);
+   json(res,status,{error:status>=500?"No se pudo cargar la información":String(error?.message||"Error").slice(0,200)});
+   return true;
+  }
+ };
+}
+function cryptoRandomId(){
+ return "legacy-read-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
+}
