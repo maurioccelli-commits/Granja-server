@@ -3,9 +3,9 @@ export const MAX_FEED_H = 24;
 export const ANIMAL_RULES = Object.freeze({ neglectH: 12, sickDieH: 72, newPlotWaterH: 12, startWaterH: 24, maxWaterH: 24, levelPercent: 0.1 });
 const animalDefinitions = (beeStars=150) => Object.freeze([
  {id:0,name:"Gallina",lv:true,product:"Huevo",icon:"🥚",price:600,feed:30,rate:0.5,value:7.5,max:10},
- {id:1,name:"Oveja",product:"Lana",icon:"🧶",price:2400,feed:120,rate:0.25,value:60,max:10},
- {id:2,name:"Vaca",product:"Leche",icon:"🥛",price:6000,feed:300,rate:0.5,value:75,max:10},
- {id:3,name:"Cerdo",product:"Trufa",icon:"🍄",price:15000,feed:750,rate:0.25,value:375,max:10},
+ {id:1,name:"Oveja",lv:true,product:"Lana",icon:"🧶",price:2400,feed:120,rate:0.25,value:60,max:10},
+ {id:2,name:"Vaca",lv:true,product:"Leche",icon:"🥛",price:6000,feed:300,rate:0.5,value:75,max:10},
+ {id:3,name:"Cerdo",lv:true,product:"Trufa",icon:"🍄",price:15000,feed:750,rate:0.25,value:375,max:10},
  {id:4,name:"Abeja dorada",product:"Miel",icon:"🍯",price:0,stars:beeStars,feed:60,rate:0.5,value:20,max:5}
 ]);
 export const createAnimalCatalog = ({beeStars=150}={}) => animalDefinitions(beeStars);
