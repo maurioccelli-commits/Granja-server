@@ -41,6 +41,8 @@ const service=createFarmApplicationService({
 const handleApplication=createPostgresHttpApplication({
   pool,service,botToken:process.env.BOT_TOKEN,
   webhookSecret:process.env.WEBHOOK_SECRET,
+  adminSecret:process.env.MGR_ADMIN_SECRET,
+  publicStateConfig,
 });
 
 const json=(res,status,body)=>{
