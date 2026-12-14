@@ -41,6 +41,7 @@ R2_BUCKET="$(printenv R2_BUCKET || printenv R2_BUCKET_NAME || true)"
 R2_PREFIX="$(printenv R2_PREFIX || true)"
 AWS_ACCESS_KEY_ID="$(printenv AWS_ACCESS_KEY_ID || printenv R2_ACCESS_KEY_ID || true)"
 AWS_SECRET_ACCESS_KEY="$(printenv AWS_SECRET_ACCESS_KEY || printenv R2_SECRET_ACCESS_KEY || true)"
+export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
 CONFIRM_POSTGRES_RESTORE="$(printenv CONFIRM_POSTGRES_RESTORE || true)"
 mode="$1"
 case "$mode" in
