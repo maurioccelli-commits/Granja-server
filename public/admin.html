@@ -57,7 +57,7 @@ function entrar(){KEY=$("key").value||KEY;api("stats").then(()=>{sessionStorage.
 $("enter").onclick=entrar;$("out").onclick=()=>{sessionStorage.removeItem("k");location.reload()};if(KEY)entrar();
 document.querySelectorAll(".tabs [data-p]").forEach((b)=>b.onclick=()=>go(b.dataset.p));
 function go(p){document.querySelectorAll(".tabs [data-p]").forEach((b)=>{const active=b.dataset.p===p;b.classList.toggle("on",active);if(active)b.scrollIntoView({behavior:"smooth",block:"nearest",inline:"center"})});
- for(const s of["stats","community","players","ref","market","ev","cod","log","mgr"])$("p-"+s).hidden=s!==p;({stats,community,players,ref:referidos,market:mercado,ev:eventos,cod:codigos,log,mgr})[p]()}
+ for(const s of["stats","community","players","ref","market","ev","cod","log","mgr"])$("p-"+s).hidden=s!==p;({stats,community,players,ref:referidos,market:mercado,ev:eventos,cod:codigos,log,mgr:()=>window.mgr?.()})[p]()}
 
 async function community(){
  const root=$("p-community");
