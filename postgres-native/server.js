@@ -12,6 +12,7 @@ const service=createFarmApplicationService({
   pool,
   publicStateConfig,
   farmerOffline:{},
+  legacyLifecycle:{},
   crops:publicStateConfig.crops,
   animals:publicStateConfig.animals,
   themes:publicStateConfig.themes,
