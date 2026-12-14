@@ -82,6 +82,7 @@ const service=createFarmApplicationService({
     gainMax:Number(process.env.GAIN_MAX||2),
   },
   marketActive:process.env.MARKET_ENABLED==="true",
+  authorizeAdmin:async({actorId,action})=>String(actorId)==="admin"&&String(action).startsWith("market."),
 });
 const handleApplication=createPostgresHttpApplication({
   pool,service,botToken:process.env.BOT_TOKEN,
