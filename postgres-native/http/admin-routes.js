@@ -1,6 +1,7 @@
 import {timingSafeEqual} from "node:crypto";
 import {withTransaction} from "../db.js";
 import {getMGRExchangePool} from "../../mgr-exchange.js";
+import {verifyMGRMainnetDistribution} from "../../mgr-mainnet-distribution-audit.js";
 import {randomUUID} from "node:crypto";
 import {addSeedLot,takeSeedLot} from "../domains/seeds.js";
 import {addAnimal,normalizeAnimal} from "../domains/animals.js";
@@ -101,13 +102,22 @@ export function createPostgresAdminHttpHandler({pool,service,secret,publicStateC
  const getRailwayUsage=createRailwayUsage({env});
  return async function handleAdmin(req,res,url=new URL(req.url||"/","http://localhost")){
   const path=url.pathname;
-  const known=new Set(["/admin/stats","/admin/monetizacion","/admin/community","/admin/community/channel","/admin/community/sponsor","/admin/community/channel/delete","/admin/community/toggle","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos","/admin/mgr/readonly-status","/admin/mgr/ston-pool-read-only","/admin/mgr/test-wallet-status","/admin/mgr/dashboard","/admin/mgr/players","/admin/mgr/withdrawals","/admin/mgr/wallets","/admin/mgr/ledger","/admin/dar","/admin/suspender","/admin/cosmeticos","/admin/granjero","/admin/eventos","/admin/evento","/admin/evento/accion","/admin/codigos","/admin/codigo","/admin/codigo/auto","/admin/codigo/accion","/admin/db/backups","/admin/db/backups/r2-health","/admin/railway-consumo","/admin/mercado","/admin/mercado/abuso","/admin/mercado/decisiones","/admin/mercado/jugador","/admin/mercado/riesgo","/admin/mercado/restricciones","/admin/mercado/jugador/decision","/admin/mercado/jugador/nota","/admin/mercado/riesgo/revisar","/admin/mercado/restringir","/admin/mercado/restriccion/levantar"]);
+  const known=new Set(["/admin/stats","/admin/monetizacion","/admin/community","/admin/community/channel","/admin/community/sponsor","/admin/community/channel/delete","/admin/community/toggle","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos","/admin/mgr/readonly-status","/admin/mgr/ston-pool-read-only","/admin/mgr/audit-distribution","/admin/mgr/test-wallet-status","/admin/mgr/dashboard","/admin/mgr/players","/admin/mgr/withdrawals","/admin/mgr/wallets","/admin/mgr/ledger","/admin/dar","/admin/suspender","/admin/cosmeticos","/admin/granjero","/admin/eventos","/admin/evento","/admin/evento/accion","/admin/codigos","/admin/codigo","/admin/codigo/auto","/admin/codigo/accion","/admin/db/backups","/admin/db/backups/r2-health","/admin/railway-consumo","/admin/mercado","/admin/mercado/abuso","/admin/mercado/decisiones","/admin/mercado/jugador","/admin/mercado/riesgo","/admin/mercado/restricciones","/admin/mercado/jugador/decision","/admin/mercado/jugador/nota","/admin/mercado/riesgo/revisar","/admin/mercado/restringir","/admin/mercado/restriccion/levantar"]);
   if(!known.has(path))return false;
   if(!authorized(req,secret)){json(res,401,{error:"No autorizado"});return true;}
-  const readOnly=["/admin/db/backups","/admin/db/backups/r2-health","/admin/railway-consumo","/admin/mercado","/admin/mercado/abuso","/admin/mercado/decisiones","/admin/mercado/jugador","/admin/mercado/riesgo","/admin/mercado/restricciones","/admin/eventos","/admin/codigos","/admin/stats","/admin/monetizacion","/admin/community","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos","/admin/mgr/readonly-status","/admin/mgr/ston-pool-read-only","/admin/mgr/test-wallet-status","/admin/mgr/dashboard","/admin/mgr/players","/admin/mgr/withdrawals","/admin/mgr/wallets","/admin/mgr/ledger"].includes(path);
+  const readOnly=["/admin/db/backups","/admin/db/backups/r2-health","/admin/railway-consumo","/admin/mercado","/admin/mercado/abuso","/admin/mercado/decisiones","/admin/mercado/jugador","/admin/mercado/riesgo","/admin/mercado/restricciones","/admin/eventos","/admin/codigos","/admin/stats","/admin/monetizacion","/admin/community","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos","/admin/mgr/readonly-status","/admin/mgr/ston-pool-read-only","/admin/mgr/audit-distribution","/admin/mgr/test-wallet-status","/admin/mgr/dashboard","/admin/mgr/players","/admin/mgr/withdrawals","/admin/mgr/wallets","/admin/mgr/ledger"].includes(path);
   if((readOnly&&req.method!=="GET")||(!readOnly&&req.method!=="POST")){json(res,405,{error:"Método no permitido"});return true;}
   try{
    const timestamp=now();
+   if(path==="/admin/mgr/audit-distribution"){
+    try{
+     const audit=await verifyMGRMainnetDistribution();
+     json(res,Array.isArray(audit.results)?200:503,audit);
+    }catch(error){
+     json(res,502,{ok:false,readOnly:true,operation:"mainnet_distribution_balance_audit",network:"mainnet",status:"verification_internal_error",error:String(error?.message||"No se pudo auditar la distribución").slice(0,240),balancesChanged:false,ledgerChanged:false,withdrawalsChanged:false,transactionsEnabled:false});
+    }
+    return true;
+   }
    if(path==="/admin/mgr/ston-pool-read-only"){
     try{
      const p=await getMGRExchangePool({env});
