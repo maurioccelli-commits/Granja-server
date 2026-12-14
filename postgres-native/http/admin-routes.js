@@ -128,6 +128,7 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
      await audit(client,"community_"+kind+"_toggle",{id,enabled},timestamp);
     });
     json(res,200,{ok:true,enabled});return true;
+   }
   }catch(error){
    const status=Number.isInteger(error?.status)&&error.status>=400&&error.status<=599?error.status:500;
    if(status>=500)console.error("Error en administración PostgreSQL:",error);
