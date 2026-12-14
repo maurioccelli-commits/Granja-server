@@ -18,8 +18,8 @@ export const RAILWAY_COST_NOTICE = "Gasto por servicio no disponible con el toke
 export const RAILWAY_THRESHOLDS = Object.freeze({ warn: 0.8, critical: 0.9 });
 const ENDPOINT = "https://backboard.railway.com/graphql/v2";
 const MEASUREMENTS = ["CPU_USAGE", "CPU_LIMIT", "MEMORY_USAGE_GB", "MEMORY_LIMIT_GB", "NETWORK_RX_GB", "NETWORK_TX_GB", "DISK_USAGE_GB"];
-const METRICS_QUERY = `query($projectId:String!,$environmentId:String!,$serviceId:String!,$startDate:DateTime!,$measurements:[MetricMeasurement!]!,$sampleRateSeconds:Int,$averagingWindowSeconds:Int){
-  metrics(projectId:$projectId,environmentId:$environmentId,serviceId:$serviceId,startDate:$startDate,measurements:$measurements,sampleRateSeconds:$sampleRateSeconds,averagingWindowSeconds:$averagingWindowSeconds){measurement tags{serviceId volumeId} values{ts value}}}`;
+const METRICS_QUERY = `query($projectId:String!,$environmentId:String!,$serviceId:String!,$startDate:DateTime!,$measurements:[MetricMeasurement!]!,$groupBy:[MetricTag]!,$sampleRateSeconds:Int,$averagingWindowSeconds:Int){
+  metrics(projectId:$projectId,environmentId:$environmentId,serviceId:$serviceId,startDate:$startDate,measurements:$measurements,groupBy:$groupBy,sampleRateSeconds:$sampleRateSeconds,averagingWindowSeconds:$averagingWindowSeconds){measurement tags{serviceId volumeId} values{ts value}}}`;
 
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const round = (v, d = 4) => (v == null ? null : Math.round(v * 10 ** d) / 10 ** d);
@@ -67,7 +67,14 @@ async function gql(fetchImpl, auth, query, variables) {
   const res = await fetchImpl(ENDPOINT, { method: "POST", headers: { "content-type": "application/json", ...auth }, body: JSON.stringify({ query, variables }), signal: AbortSignal.timeout(15000) });
   if (!res.ok) throw new Error(`Railway API respondió ${res.status}`);
   const body = await res.json();
-  if (body.errors?.length) throw new Error("Railway API rechazó la consulta");
+  if (body.errors?.length) {
+    const details = body.errors.map((e) => {
+      const code = e?.extensions?.code || "GRAPHQL_ERROR";
+      const trace = e?.extensions?.traceId ? ` (traceId ${e.extensions.traceId})` : "";
+      return `${code}: ${String(e?.message || "Error GraphQL").slice(0, 240)}${trace}`;
+    }).join("; ");
+    throw new Error(`Railway API rechazó la consulta: ${details}`);
+  }
   return body.data;
 }
 export function railwayAuthHeaders(env = process.env) {
@@ -102,7 +109,7 @@ export function createRailwayUsage({ env = process.env, fetchImpl = globalThis.f
       let metrics = [];
       try {
         const d = await gql(fetchImpl, auth, METRICS_QUERY, { projectId: RAILWAY_TARGET.projectId, environmentId: RAILWAY_TARGET.environmentId, serviceId: svc.serviceId,
-          startDate: new Date(t - cfg.ms).toISOString(), measurements: MEASUREMENTS, sampleRateSeconds: cfg.sample, averagingWindowSeconds: cfg.window });
+          startDate: new Date(t - cfg.ms).toISOString(), measurements: MEASUREMENTS, groupBy: ["SERVICE_ID"], sampleRateSeconds: cfg.sample, averagingWindowSeconds: cfg.window });
         metrics = d?.metrics || [];
       } catch (e) { errors.push(`${svc.label}: ${e.message}`); }
       return buildServiceReport(svc, metrics, null);
