@@ -1,7 +1,7 @@
 // Consumo de Railway (solo lectura) para Mini Granja.
 // Mide únicamente el servicio PostgreSQL que usan los jugadores reales.
-// Usa un token de Railway OPCIONAL ya existente en el entorno del servidor (RAILWAY_API_TOKEN o
-// RAILWAY_PROJECT_TOKEN). Nunca crea credenciales, nunca escribe en Railway y nunca devuelve ni registra el token.
+// Usa el API Token de Railway ya existente. Por compatibilidad, acepta su variable actual
+// RAILWAY_PROJECT_TOKEN aunque el valor sea un API Token. Nunca registra ni devuelve el secreto.
 export const RAILWAY_TARGET = Object.freeze({
   projectId: "f717f75a-e8eb-4bd2-be23-8b9935e55f5b",
   environmentId: "baf76134-fae4-4835-955e-f17175f0cc06",
@@ -78,9 +78,8 @@ async function gql(fetchImpl, auth, query, variables) {
   return body.data;
 }
 export function railwayAuthHeaders(env = process.env) {
-  if (env.RAILWAY_PROJECT_TOKEN) return { "Project-Access-Token": env.RAILWAY_PROJECT_TOKEN };
-  if (env.RAILWAY_API_TOKEN) return { authorization: `Bearer ${env.RAILWAY_API_TOKEN}` };
-  return null;
+  const token = env.RAILWAY_API_TOKEN || env.RAILWAY_PROJECT_TOKEN;
+  return token ? { authorization: `Bearer ${token}` } : null;
 }
 
 // Cache breve por período; "force" (refresco manual) respeta un mínimo entre consultas reales.
@@ -98,12 +97,11 @@ export function createRailwayUsage({ env = process.env, fetchImpl = globalThis.f
         detail: "El desglose monetario por servicio se consulta en Railway Usage mediante la CLI o el panel del workspace. No se incorpora una credencial de workspace al servidor de Mini Granja; este panel no estima importes ni atribuye el crédito mensual." },
       thresholds: RAILWAY_THRESHOLDS, cached: false,
     };
-    const hasProjectToken = Boolean(env.RAILWAY_PROJECT_TOKEN);
-    const hasApiToken = Boolean(env.RAILWAY_API_TOKEN);
+    const hasApiToken = Boolean(env.RAILWAY_API_TOKEN || env.RAILWAY_PROJECT_TOKEN);
     // Diagnóstico seguro: solo registra presencia booleana; nunca valores, longitud ni fragmentos.
-    console.info("Railway consumo: credencial presente", { projectToken: hasProjectToken, apiToken: hasApiToken });
+    console.info("Railway consumo: API Token presente", { apiToken: hasApiToken });
     const auth = railwayAuthHeaders(env);
-    if (!auth) return { ...base, available: false, credentialStatus: { projectToken: hasProjectToken, apiToken: hasApiToken }, reason: "No informado: el proceso de Mini Granja no recibió ninguna variable de credencial Railway", services: RAILWAY_TARGET.services.map((s) => buildServiceReport(s, [], null)) };
+    if (!auth) return { ...base, available: false, credentialStatus: { apiToken: hasApiToken }, reason: "No informado: el proceso de Mini Granja no recibió ninguna variable de credencial Railway", services: RAILWAY_TARGET.services.map((s) => buildServiceReport(s, [], null)) };
     const errors = [];
     const services = await Promise.all(RAILWAY_TARGET.services.map(async (svc) => {
       let metrics = [];
