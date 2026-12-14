@@ -10,6 +10,18 @@ Last reconciled: 2026-12-10
 - The owner reports four outgoing allocations completed in Gram Wallet and confirms the Treasury balance is 595,000,000 MGR.
 - The detailed owner-reported wallet registry contains all four full transaction hashes supplied by the owner and their explicit allocation mapping: Liquidity 170M, Prizes 100M, Creator 50M, Development 85M. See [mgr-mainnet-wallet-registry.md](mgr-mainnet-wallet-registry.md).
 
+## STON.fi Mainnet liquidity pool
+
+The owner confirmed the MGR/GRAM pool is active on STON.fi Mainnet. The latest recorded snapshot (2026-12-12) reported:
+
+- Pair: MGR / GRAM; LP fee: 0.2%.
+- Pool reserves: 3,460,412 MGR and 5.90459 GRAM.
+- LP position: 4,516.63591; reported share: 100%.
+- Reported TVL: USD 8.75.
+- Five buys recorded, totaling 3.5046 GRAM.
+
+These are historical reported values, not a live quote or independently refreshed balance. The application must query STON.fi for current pool values. The existence of this pool is distinct from enabling in-app swaps, player conversions, withdrawals, or payouts.
+
 ## Application integration status
 
 The Production application has the MGR integration present but intentionally locked:
