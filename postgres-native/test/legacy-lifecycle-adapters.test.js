@@ -11,7 +11,7 @@ test("legacy lifecycle initializes and validates the persisted player aggregate"
  const adapters=createLegacyLifecycleAdapters();
  const player=basePlayer();delete player.extra;
  adapters.initializePlayer({},player);
- assert.deepEqual(player.extra,{});
+ assert.deepEqual(player.extra,{gxp:0,gmax:0});
  assert.throws(()=>adapters.initializePlayer({},{}),/Estado de jugador incompleto/);
 });
 
