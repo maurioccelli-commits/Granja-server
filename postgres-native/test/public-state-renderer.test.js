@@ -31,7 +31,7 @@ function client(){
   throw new Error("Consulta inesperada en renderer: "+sql);
  }};
 }
-test("full public renderer returns all 46 legacy fields without mutating the stored aggregate",async()=>{
+test("full public renderer returns all legacy fields including community presence without mutating the stored aggregate",async()=>{
  const renderer=createLegacyPublicStateRenderer(config),playerState=state(),before=structuredClone(playerState),db=client();
  const result=await renderer(playerState,{client:db,player:{id:"123",name:"Tester",created_at:1000},playerId:"123",now});
  assert.deepEqual(Object.keys(result).sort(),[...LEGACY_PUBLIC_VIEW_KEYS].sort());
