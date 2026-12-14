@@ -255,7 +255,7 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
      motivo=!item?"El código ya no está disponible":item.status!=="active"?"El código fue desactivado":Number(item.ends_at)>0&&Number(item.ends_at)<=timestamp?"El código venció y no se volverá a publicar":"La publicación sigue pendiente de reintento";
     }
     const cultivos=(publicStateConfig.crops||[]).map(item=>item.name);
-    json(res,200,{canal:false,auto:false,autoCfg:null,error:error?{ts:Number(error.occurred_at),detail:detail.error||"",code,historico,motivo}:null,publicacion:lastPublished.rows[0]?{ts:Number(lastPublished.rows[0].occurred_at),detail:lastPublished.rows[0].detail}:null,cultivos,codigos:listed.items,...listed,page,pages:Math.max(1,Math.ceil(listed.total/limit))});return true;
+    json(res,200,{canal:!!(process.env.BOT_TOKEN&&process.env.CODES_CHAT),auto:false,autoCfg:null,error:error?{ts:Number(error.occurred_at),detail:detail.error||"",code,historico,motivo}:null,publicacion:lastPublished.rows[0]?{ts:Number(lastPublished.rows[0].occurred_at),detail:lastPublished.rows[0].detail}:null,cultivos,codigos:listed.items,...listed,page,pages:Math.max(1,Math.ceil(listed.total/limit))});return true;
    }
    const body=await readBody(req);
    if(path==="/admin/evento"){
@@ -297,13 +297,13 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
     json(res,200,{ok:true});return true;
    }
    if(path==="/admin/codigo"){
-    if(body.publicar===true)fail("La publicación en canal requiere habilitar el worker de Telegram; el código no fue creado.");
+    if(body.publicar===true&&!(process.env.BOT_TOKEN&&process.env.CODES_CHAT))fail("La publicación en canal no está configurada; el código no fue creado.");
     let code;
     await withTransaction(pool,async client=>{code=await CODE_ADMIN.crear({client,actor:"admin",now:timestamp,requestId:randomUUID()}, {...body,publicar:false});});
     json(res,200,{ok:true,code});return true;
    }
    if(path==="/admin/codigo/accion"){
-    if(body.accion==="publicar")fail("La publicación en canal requiere habilitar el worker de Telegram.");
+    if(body.accion==="publicar"&&!(process.env.BOT_TOKEN&&process.env.CODES_CHAT))fail("La publicación en canal no está configurada.");
     await withTransaction(pool,async client=>{await CODE_ADMIN.accion({client,actor:"admin",now:timestamp,requestId:randomUUID()},{code:body.code,accion:body.accion});});
     json(res,200,{ok:true});return true;
    }
