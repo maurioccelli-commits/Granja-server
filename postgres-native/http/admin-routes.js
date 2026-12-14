@@ -40,13 +40,29 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
  if(!pool||typeof pool.query!=="function")throw new TypeError("Se requiere pool PostgreSQL");
  return async function handleAdmin(req,res,url=new URL(req.url||"/","http://localhost")){
   const path=url.pathname;
-  const known=new Set(["/admin/stats","/admin/monetizacion","/admin/community","/admin/community/channel","/admin/community/sponsor","/admin/community/channel/delete","/admin/community/toggle","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos","/admin/mgr/readonly-status","/admin/mgr/test-wallet-status","/admin/dar","/admin/suspender","/admin/cosmeticos","/admin/granjero"]);
+  const known=new Set(["/admin/stats","/admin/monetizacion","/admin/community","/admin/community/channel","/admin/community/sponsor","/admin/community/channel/delete","/admin/community/toggle","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos","/admin/mgr/readonly-status","/admin/mgr/test-wallet-status","/admin/mgr/dashboard","/admin/mgr/players","/admin/mgr/withdrawals","/admin/mgr/wallets","/admin/mgr/ledger","/admin/dar","/admin/suspender","/admin/cosmeticos","/admin/granjero"]);
   if(!known.has(path))return false;
   if(!authorized(req,secret)){json(res,401,{error:"No autorizado"});return true;}
-  const readOnly=["/admin/stats","/admin/monetizacion","/admin/community","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos","/admin/mgr/readonly-status","/admin/mgr/test-wallet-status"].includes(path);
+  const readOnly=["/admin/stats","/admin/monetizacion","/admin/community","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos","/admin/mgr/readonly-status","/admin/mgr/test-wallet-status","/admin/mgr/dashboard","/admin/mgr/players","/admin/mgr/withdrawals","/admin/mgr/wallets","/admin/mgr/ledger"].includes(path);
   if((readOnly&&req.method!=="GET")||(!readOnly&&req.method!=="POST")){json(res,405,{error:"Método no permitido"});return true;}
   try{
    const timestamp=now();
+   if(path==="/admin/mgr/dashboard"){
+    json(res,200,{
+     schemaVersion:0,migration:{status:"postgresql_not_migrated",integrity:"No aplicable en PostgreSQL"},
+     totals:{withdrawalsPending:0,ledgerEntries:0,wallets:0},
+     distributions:[],ledger:[],dailyConversions:[],dailyMaximumConversion:500,
+     day:new Date(timestamp).toISOString().slice(0,10),
+     provenancePolicy:{eligible:"Semillas ganadas de forma elegible; contabilidad MGR aún no migrada.",excluded:"Regalos y semillas otorgadas por administración."},
+     readOnly:true,transactionsEnabled:false,
+    });return true;
+   }
+   if(path==="/admin/mgr/players"||path==="/admin/mgr/withdrawals"||path==="/admin/mgr/wallets"||path==="/admin/mgr/ledger"){
+    const page=pageParam(url,"page",1,100000),limit=pageParam(url,"limit",25,100);
+    if(path==="/admin/mgr/wallets")json(res,200,{items:[],total:0,page,pages:1,limit,counts:{}});
+    else json(res,200,{items:[],total:0,page,pages:1,limit});
+    return true;
+   }
    if(path==="/admin/mgr/readonly-status"){
     json(res,200,{
      network:"mainnet",tokenEnabled:false,transactionsEnabled:false,
