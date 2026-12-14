@@ -42,11 +42,11 @@ The community reward action uses the daily claim uniqueness constraint and game 
 | Route family | Legacy routes |
 |---|---|
 | State and activity | `GET /api/mi-granja` and `GET|POST /api/community/estado` are mounted; `GET /api/estado` is mounted separately |
-| Time simulation and farmer | `test/advance-time`, `granjero/prueba`, `granjero/config`, `granjero/semillas`, `avisos`; `granjero/alquilar` invoice-link route is mounted only when `STARS_ENABLED=true` |
+| Time simulation and farmer | `granjero/prueba`, `granjero/config`, `granjero/semillas`, `avisos` and offline farmer lifecycle are mounted; `granjero/alquilar` invoice-link route is mounted only when `STARS_ENABLED=true`; `test/advance-time` remains Botanical Preview-only and unavailable by default |
 | Events and community | `community/estado`, `community/reclamar-canal` and `community/abrir-patrocinador` are mounted; channel claims verify membership through Telegram and atomically grant an excluded seed, sponsor clicks atomically grant the daily 25-harvest reward; `evento/reclamar` remains pending |
 | Market | Player-facing five legacy endpoints are mounted; admin/risk routes and complete response/rate-limit parity remain to validate |
 | Ads and acceleration | `anuncio/inicio` and `anuncio/reclamar` action adapters are mounted, but provider ticket creation/client polling parity remains pending; `acelerar` invoice-link route is mounted only when `STARS_ENABLED=true` |
-| Water and Stars invoices | `agua/comprar` remains pending; `agua/comprar-stars`, `regar-stars`, `animal/regar-stars`, `remedio/comprar-stars`, `adorno/comprar-stars`, `bienvenida/comprar-stars`, `animal/comprar-stars`, and `comprar-semillas` invoice links are mounted only when `STARS_ENABLED=true` |
+| Water and Stars invoices | `agua/comprar` harvest-funded stock purchase is mounted; `agua/comprar-stars`, `regar-stars`, `animal/regar-stars`, `remedio/comprar-stars`, `adorno/comprar-stars`, `bienvenida/comprar-stars`, `animal/comprar-stars`, and `comprar-semillas` invoice links are mounted only when `STARS_ENABLED=true` |
 | Cooperatives | No remaining legacy membership/help route; the full seven-route set is wired. Cooperative public view is exposed as a service projection; full player-state composition remains pending. |
 | Decorations and themes | `adorno/colocar`, `adorno/retirar`, `tema/comprar`, `tema/usar` remain pending; `adorno/comprar-stars` invoice link is feature-gated with Stars |
 | Ranking and reads | Authenticated `POST /api/ranking` is mounted with weekly, monthly and staked leaderboards; public-state renderer projects orders, periods, calendar and monthly/weekly prize state, and prize-claim actions are mounted |
