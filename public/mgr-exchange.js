@@ -3,7 +3,7 @@
   const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
   const fmt = (value, digits = 6) => Number.isFinite(Number(value)) ? new Intl.NumberFormat("es-AR", { maximumFractionDigits: digits }).format(Number(value)) : "—";
   const short = value => value ? String(value).slice(0, 8) + "…" + String(value).slice(-6) : "—";
-  let pool = null, direction = "buy", loading = false, quoteTimer = null, quoteSeq = 0;
+  let pool = null, direction = "buy", loading = false, quoteTimer = null, quoteSeq = 0, exchangeTonConnect = null, walletStatus = null, swapBusy = false;
   const nav = document.querySelector(".tabs");
   if (!nav || document.getElementById("viewExchange")) return;
   const tab = document.createElement("button");
@@ -69,9 +69,9 @@
       <div class="ex-row"><span>Presupuesto de gas</span><b id="exGasBudget">—</b></div>
       <div class="ex-status" id="exQuoteStatus" role="status">Ingresá una cantidad para consultar la simulación oficial.</div>
       <p class="ex-note">La cotización proviene del simulador oficial de STON.fi con tolerancia del 1 %. Necesitás TON nativo para el gas de red. La wallet solo firma cuando confirmás.</p>
-      <div class="ex-disabled" role="status">🔒 Solo consulta: no se conecta ninguna wallet ni se ejecutan intercambios.</div>
+      <div class="ex-status" id="exWalletStatus" role="status">Verificando acceso a la wallet…</div><button class="ex-disabled" id="exConnectWallet" type="button">🔗 Conectar / verificar wallet Mainnet</button><button class="ex-disabled" id="exExecute" type="button" disabled>Confirmar intercambio en TON Connect</button>
     </div>
-    <p class="ex-note" style="margin:12px 3px">El Exchange está en modo solo lectura. Las demás funciones de Mini Granja permanecen activas.</p>
+    <p class="ex-note" style="margin:12px 3px">El Exchange se habilita junto con la conversión de semillas desde la consola administrativa. Los retiros MGR se gestionan por separado.</p>
   `;
   const mgrView = document.getElementById("viewMgr");
   if (mgrView?.parentNode) mgrView.parentNode.insertBefore(view, mgrView.nextSibling);
@@ -114,6 +114,59 @@
       }
     }, 350);
   }
+  function renderAccess(){
+    const enabled=walletStatus?.features?.swapsEnabled===true;
+    const approved=walletStatus?.wallet?.network==="mainnet"&&walletStatus?.wallet?.status==="approved";
+    const connected=Boolean(exchangeTonConnect?.wallet?.account?.address);
+    $("exConnectWallet").disabled=!window.TON_CONNECT_UI?.TonConnectUI;
+    $("exExecute").disabled=!enabled||!approved||!connected||!pool||swapBusy;
+    $("exExecute").textContent=swapBusy?"Preparando intercambio…":"Confirmar intercambio en TON Connect";
+    if(!enabled)$("exWalletStatus").textContent="🔒 El Exchange está bloqueado. Se habilita junto con la conversión desde el panel administrativo.";
+    else if(!approved)$("exWalletStatus").textContent="🔐 Conectá tu wallet Mainnet con TON Proof y esperá la aprobación administrativa.";
+    else if(!connected)$("exWalletStatus").textContent="Wallet aprobada. Conectala en esta pantalla o en la pestaña MGR para firmar intercambios.";
+    else $("exWalletStatus").textContent="Wallet Mainnet aprobada y conectada: "+short(walletStatus.wallet.address)+".";
+  }
+  async function refreshAccess(){
+    try{walletStatus=await window.api("ton/status",{});}catch(error){walletStatus=null;$("exWalletStatus").textContent="No se pudo consultar el estado de la wallet: "+error.message;}
+    renderAccess();
+  }
+  async function connectWallet(){
+    if(!window.TON_CONNECT_UI?.TonConnectUI)throw new Error("TON Connect no está disponible.");
+    if(!exchangeTonConnect){
+      exchangeTonConnect=new window.TON_CONNECT_UI.TonConnectUI({manifestUrl:location.origin+"/tonconnect-manifest.json"});
+      exchangeTonConnect.uiOptions={language:"es",theme:"DARK"};
+      exchangeTonConnect.setConnectionNetwork("-239");
+      exchangeTonConnect.onStatusChange(async wallet=>{
+        if(!wallet?.account?.address)return;
+        const item=wallet.connectItems?.tonProof;
+        if(item&&("proof" in item)){
+          try{
+            await window.api("ton/wallet",{address:wallet.account.address,chain:String(wallet.account.chain),public_key:wallet.account.publicKey,proof:item.proof,state_init:wallet.account.walletStateInit});
+          }catch(error){$("exWalletStatus").textContent="No se pudo registrar TON Proof: "+error.message;return;}
+        }
+        await refreshAccess();
+      });
+    }
+    const challenge=await window.api("ton/proof-payload",{});
+    exchangeTonConnect.setConnectRequestParameters({state:"ready",value:{tonProof:challenge.payload}});
+    await exchangeTonConnect.openModal();
+    await refreshAccess();
+  }
+  async function executeSwap(){
+    if(swapBusy)return;
+    const amount=String($("exAmount").value||"").trim();
+    if(!amount||!Number.isFinite(Number(amount))||Number(amount)<=0)throw new Error("Ingresá una cantidad válida.");
+    await refreshAccess();
+    if(walletStatus?.features?.swapsEnabled!==true)throw new Error("El Exchange todavía está bloqueado por el administrador.");
+    if(walletStatus?.wallet?.status!=="approved"||walletStatus?.wallet?.network!=="mainnet")throw new Error("La wallet debe estar aprobada en TON Mainnet.");
+    if(!exchangeTonConnect?.wallet?.account?.address)throw new Error("Conectá primero la wallet TON en esta pantalla.");
+    const prepared=await window.api("exchange/mgr/transaction",{direction,amount,walletAddress:exchangeTonConnect.wallet.account.address});
+    swapBusy=true;renderAccess();
+    try{
+      await exchangeTonConnect.sendTransaction({validUntil:prepared.validUntil,messages:prepared.messages});
+      $("exQuoteStatus").textContent="TON Connect devolvió la solicitud firmada y enviada. Verificá la confirmación final en el historial de tu wallet.";
+    }finally{swapBusy=false;renderAccess();}
+  }
   function renderPool() {
     if (!pool) return;
     $("exPrice").textContent = "1 TON ≈ " + fmt(pool.priceMGRPerGRAM, 4) + " MGR";
@@ -134,7 +187,7 @@
       if (!result || result.ok !== true || !Number.isFinite(Number(result.priceMGRPerGRAM)) || !Number.isFinite(Number(result.reserveMGR)) || !Number.isFinite(Number(result.reserveGRAM))) {
         throw new Error(result?.error || "La respuesta del pool llegó incompleta desde el servidor.");
       }
-      pool = result; renderPool();
+      pool = result; renderPool(); await refreshAccess();
     } catch (e) {
       const errorMessage = e?.message || "Error desconocido al consultar el pool.";
       $("exPrice").textContent = "No disponible";
@@ -158,7 +211,7 @@
     const dock = document.getElementById("dock"); if (dock) dock.hidden = true;
     document.body.className = "v-exchange";
     window.scrollTo(0, 0);
-    if (!pool) refresh();
+    if (!pool) refresh(); else refreshAccess();
   }, true);
   document.addEventListener("click", event => {
     const otherTab = event.target.closest(".tabs .tab");
@@ -168,5 +221,8 @@
   $("exSell").addEventListener("click", () => setDirection("sell"));
   $("exAmount").addEventListener("input", renderQuote);
   $("exRefresh").addEventListener("click", refresh);
+  $("exConnectWallet").addEventListener("click",()=>connectWallet().catch(error=>{$("exWalletStatus").textContent=error.message;}));
+  $("exExecute").addEventListener("click",()=>executeSwap().catch(error=>{$("exQuoteStatus").textContent=error.message;}));
+  refreshAccess();
 
 })();
