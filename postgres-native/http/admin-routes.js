@@ -46,6 +46,37 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
   if((readOnly&&req.method!=="GET")||(!readOnly&&req.method!=="POST")){json(res,405,{error:"Método no permitido"});return true;}
   try{
    const timestamp=now();
+   if(path==="/admin/jugador"){
+    const id=String(url.searchParams.get("id")||"");
+    if(!/^\\d+$/.test(id)){json(res,400,{error:"ID de jugador inválido"});return true;}
+    const found=await pool.query("SELECT id,name,banned,state,created_at,updated_at FROM players WHERE id=$1",[id]);
+    const player=found.rows?.[0];if(!player){json(res,404,{error:"Jugador no encontrado"});return true;}
+    const state=player.state||{},extra=state.extra||{},plots=Array.isArray(state.plots)?state.plots:[],groups=Array.isArray(state.animals)?state.animals:[];
+    const [videos,payments]=await Promise.all([
+     pool.query("SELECT COUNT(*)::int AS total,COUNT(*) FILTER(WHERE provider='monetag')::int AS mon,COUNT(*) FILTER(WHERE provider='monetag' AND occurred_at>$1)::int AS mon24,COUNT(*) FILTER(WHERE occurred_at>$1)::int AS h24,COUNT(*) FILTER(WHERE occurred_at>$2)::int AS d7,MAX(occurred_at) AS ultimo FROM ad_log WHERE player_id=$3",[timestamp-24*HOUR,timestamp-7*24*HOUR,id]),
+     pool.query("SELECT amount AS stars,external_id AS charge_id,created_at AS created FROM payment_events WHERE player_id=$1 AND provider='telegram_stars' AND status='completed' ORDER BY created_at DESC LIMIT 20",[id]),
+    ]);
+    const animalDefs=publicStateConfig.animals||[],cropDefs=publicStateConfig.crops||[],fm=extra.fm||{},orderInfo=extra.pedidos||{};
+    const sickPlots=plots.filter(plot=>plot&&(plot.en||plot.sick)).length;
+    const sickAnimals=groups.reduce((sum,group)=>sum+(group.an||[]).filter(animal=>animal.en).length,0);
+    const daysInMonth=new Date(timestamp+3*HOUR).getUTCMonth()===11?31:new Date(Date.UTC(new Date(timestamp+3*HOUR).getUTCFullYear(),new Date(timestamp+3*HOUR).getUTCMonth()+1,0)).getUTCDate();
+    const video=videos.rows[0]||{};
+    json(res,200,{
+     id:String(player.id),name:player.name||"",suspendido:!!player.banned,
+     semillas:state.seeds||Array(25).fill(0),stakes:state.stakes||Array(25).fill(0),cultivos:cropDefs.map(item=>item.name),
+     harv:Number(state.harv)||0,plantadas:plots.filter(plot=>plot&&(plot.crop!==undefined||plot.c!==undefined)).length,parcelas:plots.length,
+     racha:Number(extra.racha??extra.streak)||0,activo:Number(player.updated_at)||0,creado:Number(player.created_at)||0,
+     animales:animalDefs.map((_,index)=>Number(groups[index]?.n)||0),animalesInfo:animalDefs.map(item=>({name:item.name,max:item.max})),
+     videos:{total:Number(video.total)||0,mon:Number(video.mon)||0,mon24:Number(video.mon24)||0,h24:Number(video.h24)||0,d7:Number(video.d7)||0,ultimo:video.ultimo==null?null:Number(video.ultimo)},
+     aguas:Number(extra.ag)||0,remedios:Number(extra.rm)||0,enfermos:{parcelas:sickPlots,animales:sickAnimals},
+     secas:plots.filter(plot=>plot&&(plot.dry||plot.dead)).length,
+     stock:Array.isArray(extra.stock)?extra.stock:[],pedidos:{hechos:Number(orderInfo.hechos)||0,total:Number(orderInfo.total)||0},
+     calendario:Number(extra.calendario)||0,diasMes:daysInMonth,pagos:payments.rows||[],
+     themes:{owned:Array.isArray(extra.th)?extra.th:[],active:extra.ta||"pradera",defs:publicStateConfig.themes||[]},
+     decor:{owned:Array.isArray(extra.dc)?extra.dc:[],defs:publicStateConfig.decor||[]},
+     granjero:{activo:Number(fm.until)>timestamp,hasta:Number(fm.until)||0},
+    });return true;
+   }
    if(path==="/admin/jugadores"){
     const q=String(url.searchParams.get("q")||"").trim().slice(0,100),page=pageParam(url,"page",1,100000),limit=pageParam(url,"limit",25,100),offset=(page-1)*limit;
     const pattern="%"+q.replace(/[\\%_]/g,character=>"\\"+character)+"%";
