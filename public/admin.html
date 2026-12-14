@@ -118,29 +118,29 @@ async function cargarPoolMGR(){
  }catch(e){host.innerHTML='<p class="bad">No se pudo consultar STON.fi: '+esc(e.message)+'</p><p class="mut">No se modificaron fondos ni registros contables.</p>'}
 }
 async function cargarDashboardMgr(){
- const ids=["mgr-readonly","mgr-conversions","mgr-withdrawals","mgr-treasury","mgr-accounting","mgr-wallets-onchain","mgr-pool-status"];
+ const ids=["mgr-readonly","mgr-conversions","mgr-withdrawals","mgr-treasury","mgr-accounting","mgr-wallets-onchain"];
  ids.forEach(id=>{if($(id))$(id).textContent="Actualizando…"});
  try{
   const [d,r]=await Promise.all([api("mgr/dashboard?compact=1"),api("mgr/readonly-status")]);
   MGR_DASHBOARD=d;MGR_SUPPLY=Number(r.maxSupply)||null;
   if(d.accountingAvailable!==true||r.accountingAvailable!==true){
-   const notice='<div class="card"><b>Contabilidad MGR no migrada a PostgreSQL</b><p class="mut">No hay una fuente contable PostgreSQL conectada. Los saldos, wallets, conversiones y retiros no se informan como cero porque todavía no pueden consultarse aquí.</p><p class="mut">Red configurada: '+esc(r.network)+' · Suministro fijo del token: '+n(r.maxSupply)+' MGR · Decimales: '+n(r.decimals)+' · Conversión: deshabilitada · Retiros: deshabilitados · Pool: no habilitado.</p><p class="mut">Las semillas regaladas o entregadas por administración seguirán excluidas de cualquier conversión.</p></div>';
+   const notice='<div class="card"><b>Contabilidad MGR no migrada a PostgreSQL</b><p class="mut">No hay una fuente contable PostgreSQL conectada. Los saldos, wallets, conversiones y retiros no se informan como cero porque todavía no pueden consultarse aquí.</p><p class="mut">Red configurada: '+esc(r.network)+' · Suministro fijo del token: '+n(r.maxSupply)+' MGR · Decimales: '+n(r.decimals)+' · Conversión: bloqueada hasta conectar la contabilidad interna · Retiros: bloqueados hasta conectar la contabilidad interna · Pool MGR/GRAM Mainnet: activo, consulta disponible.</p><p class="mut">Las semillas regaladas o entregadas por administración seguirán excluidas de cualquier conversión.</p></div>';
    $("mgr-readonly").innerHTML=notice;
    $("mgr-conversions").innerHTML='<p class="mut">No disponible: la contabilidad MGR todavía no está migrada.</p>';
    $("mgr-withdrawals").innerHTML='<p class="mut">No disponible: no se consultan retiros históricos ni pendientes desde PostgreSQL.</p>';
-   $("mgr-treasury").innerHTML='<p class="mut">Tesorería no conectada. No se muestran asignaciones como si fueran saldos reales.</p>';
+   $("mgr-treasury").innerHTML='<p class="mut">La wallet de Tesorería Mainnet existe. Actualizá la auditoría on-chain para consultar su saldo real; no se confunde la asignación registrada con un balance verificado.</p>';
    $("mgr-accounting").innerHTML='<p class="mut">Ledger y contabilidad diaria no migrados. Sin cifras provisionales.</p>';
-   $("mgr-wallets-onchain").innerHTML='<p class="mut">La consulta de wallets de distribución permanece deshabilitada hasta conectar la configuración Mainnet.</p>';
-   $("mgr-pool-status").innerHTML='<p class="mut">Pool de liquidez no habilitado. No se consulta ni se modifica.</p>';
+   $("mgr-wallets-onchain").innerHTML='<p class="mut">Mainnet está desplegada. La auditoría de las cinco wallets de asignación es independiente de la contabilidad de jugadores y puede ejecutarse en modo de solo lectura.</p>';
+   // El pool MGR/GRAM Mainnet ya existe: conservar el resultado de la consulta STON.fi de solo lectura.
    $("mgr-player-results").innerHTML='<p class="mut">La consulta de wallets y balances de jugadores no está disponible mientras no se migre la contabilidad.</p>';
    $("mgr-wallets-list").innerHTML='<p class="mut">Wallets MGR: fuente PostgreSQL no conectada.</p>';
    $("mgr-ledger-list").innerHTML='<p class="mut">Ledger MGR: fuente PostgreSQL no conectada.</p>';
    $("mgr-player-count").textContent="Consulta deshabilitada hasta conectar la contabilidad.";
    $("mgr-wallets-count").textContent="No disponible";
-   $("mgr-distribution-msg").textContent="Auditoría on-chain deshabilitada hasta configurar y validar Mainnet.";
-   $("mgr-liquidity-msg").textContent="La liquidez no está habilitada.";
+   $("mgr-distribution-msg").textContent="Mainnet desplegada. Auditoría de wallets disponible en modo de solo lectura.";
+   $("mgr-liquidity-msg").textContent="Pool MGR/GRAM Mainnet activo. La verificación de transferencia es de solo lectura.";
    $("mgr-liquidity-report").textContent="";
-   for(const id of ["mgr-distribution-audit","mgr-treasury-refresh","mgr-liquidity-verify","mgr-pool-refresh"])if($(id))$(id).disabled=true;
+   // Mantener habilitadas las consultas on-chain de solo lectura; no habilita swaps, conversiones ni retiros.
    return;
   }
  }catch(e){
