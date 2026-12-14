@@ -70,7 +70,7 @@ test("admin community writes validate input and record audit in the same Postgre
  const {handler,calls}=setup();
  const req=request("/admin/community/channel","POST",{id:"canal_nuevo",title:"Canal nuevo",url:"https://t.me/canal_nuevo",chatId:"@canal_nuevo"}),res=response();
  await handler(req,res,url(req.url));assert.equal(res.status,200);
- assert.equal(calls.filter(x=>x.scope==="tx").length,3);
+ assert.equal(calls.filter(x=>x.scope==="tx").length,4);
  assert.ok(calls.some(x=>x.sql.includes("INSERT INTO admin_audit")));
 });
 
