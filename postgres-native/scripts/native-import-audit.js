@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {createHash,randomUUID} from "node:crypto";
+import {createHash} from "node:crypto";
 import pg from "pg";
 import {readSqliteSnapshot} from "./sqlite-archive.js";
 import {inspectLegacySqlite} from "./sqlite-preflight.js";
@@ -76,7 +76,6 @@ async function main(){
   for(const player of players.rows){
    const playerId=String(player.id);
    if(player.banned){banned.push(playerId);continue;}
-   await service.mutate({playerId,requestId:randomUUID(),route:"estado",payload:{},now:fixedNow});
    const view=await service.readState(playerId,{now:fixedNow});
    assert.equal(Object.keys(view).length,46,"Public state key count mismatch for player "+playerId);
    rendered.push(playerId);
