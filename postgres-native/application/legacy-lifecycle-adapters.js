@@ -2,6 +2,7 @@
 import {ANIMALS,animalFeedQuota} from "../domains/animals.js";
 import {ensureWeeklyOrders} from "../domains/orders.js";
 import {REFERRAL_RULES} from "../domains/referrals.js";
+import {farmerLevel} from "../domains/farmer.js";
 
 export function createLegacyLifecycleAdapters({
  rng=Math.random,
@@ -18,6 +19,8 @@ export function createLegacyLifecycleAdapters({
    }
    if(!player.extra||typeof player.extra!=="object"||Array.isArray(player.extra))player.extra={};
    if(!Number.isFinite(Number(player.harv)))throw new TypeError("Saldo de cosecha inválido");
+   // Legacy act() runs nivelGranjero(p) before policy checks and every action.
+   farmerLevel(player);
   },
   enforceAccountPolicy(context){
    if(context.player?.banned)throw Object.assign(new Error("Cuenta suspendida"),{status:403});
