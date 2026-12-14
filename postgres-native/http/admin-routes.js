@@ -117,7 +117,7 @@ export function createPostgresAdminHttpHandler({pool,service,secret,publicStateC
     if(path==="/admin/db/backups"){
      json(res,200,{backups:catalog.backups,external:{configured:catalog.configured,bucket:catalog.bucket,catalog:catalog.catalog||{available:false,discovered:0,error:catalog.error}},source:catalog.source||"cloudflare_r2_postgresql"});return true;
     }
-    json(res,200,{configured:catalog.configured,bucket:catalog.bucket,catalog:catalog.catalog||{available:false,discovered:0,error:catalog.error},scheduler:{enabled:process.env.PG_R2_BACKUP_SCHEDULER!=="false"&&catalog.configured,intervalHours:Number(process.env.PG_BACKUP_INTERVAL_HOURS||6)}});return true;
+    json(res,200,{configured:catalog.configured,bucket:catalog.bucket,catalog:catalog.catalog||{available:false,discovered:0,error:catalog.error},latestBackup:catalog.backups?.[0]?{name:catalog.backups[0].name,createdAt:catalog.backups[0].createdAt,size:catalog.backups[0].size}:null,scheduler:{enabled:process.env.PG_R2_BACKUP_SCHEDULER!=="false"&&catalog.configured,intervalHours:Number(process.env.PG_BACKUP_INTERVAL_HOURS||6)}});return true;
    }
 
    const marketAdminPaths=["/admin/mercado","/admin/mercado/abuso","/admin/mercado/decisiones","/admin/mercado/jugador","/admin/mercado/riesgo","/admin/mercado/restricciones","/admin/mercado/jugador/decision","/admin/mercado/jugador/nota","/admin/mercado/riesgo/revisar","/admin/mercado/restringir","/admin/mercado/restriccion/levantar"];
