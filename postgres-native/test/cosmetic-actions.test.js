@@ -12,9 +12,9 @@ test("decoration placement preserves one slot per decoration and validates path 
  await actions["adorno/colocar"](ctx,state,{slot:0,did:"girasoles"});
  await actions["adorno/colocar"](ctx,state,{slot:1,did:"rosas"});
  await assert.rejects(()=>actions["adorno/colocar"](ctx,state,{slot:2,did:"girasoles"}),/ya está colocado/);
- await actions["adorno/colocar"](ctx,state,{slot:0,did:"rosas"});
- assert.deepEqual(state.extra.dp,[{slot:0,id:"rosas"},{slot:1,id:"rosas"}]);
+ await assert.rejects(()=>actions["adorno/colocar"](ctx,state,{slot:0,did:"rosas"}),/ya está colocado/);
  await actions["adorno/retirar"](ctx,state,{slot:1});
+ await actions["adorno/colocar"](ctx,state,{slot:0,did:"rosas"});
  assert.deepEqual(state.extra.dp,[{slot:0,id:"rosas"}]);
 });
 
