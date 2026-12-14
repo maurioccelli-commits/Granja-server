@@ -1353,14 +1353,45 @@ let adCtl = null;
 // Monetag se carga solo si está configurado; el SDK crea la función show_<zona>
 let monetagListo = null;
 function cargarMonetag() {
-  const m = S.ads.monetag; if (!m) return Promise.reject(new Error("sin Monetag"));
+  const m = S?.ads?.monetag;
+  if (!m || !m.zone || !m.sdk) return Promise.reject(new Error("Monetag no está configurado"));
+  const nombre = "show_" + m.zone;
+  if (typeof window[nombre] === "function") return Promise.resolve();
   if (monetagListo) return monetagListo;
-  return (monetagListo = new Promise((ok, mal) => {
-    const sc = document.createElement("script"); sc.src = m.sdk; sc.dataset.zone = m.zone; sc.dataset.sdk = "show_" + m.zone;
-    sc.onload = () => (window["show_" + m.zone] ? ok() : mal(new Error("Monetag no cargó")));
-    sc.onerror = () => { monetagListo = null; mal(new Error("Monetag no cargó")); };
+  monetagListo = new Promise((ok, mal) => {
+    const sc = document.createElement("script");
+    let espera = null, limite = null, finalizado = false;
+    const limpiar = (error) => {
+      if (finalizado) return;
+      finalizado = true;
+      if (espera) clearInterval(espera);
+      if (limite) clearTimeout(limite);
+      sc.onload = null;
+      sc.onerror = null;
+      if (error) {
+        sc.remove();
+        monetagListo = null;
+        mal(error);
+      } else {
+        ok();
+      }
+    };
+    const comprobar = () => {
+      if (typeof window[nombre] === "function") limpiar();
+    };
+    sc.async = true;
+    sc.src = m.sdk;
+    sc.dataset.zone = m.zone;
+    sc.dataset.sdk = nombre;
+    sc.onload = () => {
+      comprobar();
+      if (!finalizado) espera = setInterval(comprobar, 50);
+    };
+    sc.onerror = () => limpiar(new Error("No se pudo descargar el SDK de Monetag. Reintentá en unos segundos."));
+    limite = setTimeout(() => limpiar(new Error("Monetag tardó demasiado en inicializar. Reintentá en unos segundos.")), 10000);
     document.head.appendChild(sc);
-  }));
+  });
+  return monetagListo;
 }
 async function mostrarVideo(prov, ymid) {
   if (prov === "adsgram") {
