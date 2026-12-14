@@ -5,7 +5,7 @@ Reference: `server.js` on `main`, dispatcher under `/api/*`. The legacy dispatch
 ## Available isolated HTTP adapters
 
 - `http/game-routes.js`: Telegram-authenticated adapter for implemented actions plus `GET /api/estado`. The state endpoint runs the lifecycle-only `estado` action, then reads the 46-field public projection at the same timestamp. It resolves the player exclusively from signed Telegram initData, forwards only signed `start_param`, and validates request IDs/body size/content type. Every game route returns 503 until the complete legacy lifecycle is configured.
-- `http/animal-routes.js`: animal-specific adapter including individual/bulk care and care dashboard; mounted by the HTTP composition root.
+- `http/animal-routes.js`: animal-specific adapter including individual/bulk care and care dashboard; mounted by the HTTP composition root.\n- `http/legacy-read-routes.js`: authenticated `GET /api/mi-granja` cursor/date-filtered activity history and `GET|POST /api/community/estado`; both run the player lifecycle before querying PostgreSQL.
 - `http/telegram-stars-routes.js`: secret-protected Telegram Stars webhook adapter with pre-checkout and successful-payment handling; mounted only when Stars are enabled and `WEBHOOK_SECRET` is configured.
 - `http/telegram-stars-invoice-routes.js`: authenticated invoice-link adapter for all legacy Stars product routes. It obtains a locked quote, runs the full lifecycle on a detached player state, rolls back all DB effects from the quote, then calls Telegram `createInvoiceLink` outside the transaction. Pre-checkout validates again against current state. Mounted only when `STARS_ENABLED=true`.\n- `http/ads-callback-routes.js`: secret-protected adapters for legacy `/ads/reward` and `/ads/monetag` provider callbacks; both fail closed until the complete lifecycle is ready.
 - `postgres-native/http/application.js` is now the composition root and mounts the game, animal, market, Ads callback and Telegram Stars adapters. `postgres-native/server.js` creates the PostgreSQL farm service, configures the explicit legacy lifecycle adapters, runs migrations, and dispatches through that composition root. Startup and `/ready` fail closed if the complete lifecycle is unavailable. This wiring does not imply that every legacy route family is implemented.
@@ -39,7 +39,7 @@ The animal-specific adapter additionally maps `animal/alimentar-individual`, `an
 
 | Route family | Legacy routes |
 |---|---|
-| State and activity | `mi-granja`, `community/estado` (`GET /api/estado` is mounted) |
+| State and activity | `GET /api/mi-granja` and `GET|POST /api/community/estado` are mounted; `GET /api/estado` is mounted separately |
 | Time simulation and farmer | `test/advance-time`, `granjero/prueba`, `granjero/config`, `granjero/semillas`, `granjero/alquilar`, `avisos` |
 | Events and community | `evento/reclamar`, `community/reclamar-canal`, `community/abrir-patrocinador` |
 | Market | Player-facing five legacy endpoints are mounted; admin/risk routes and complete response/rate-limit parity remain to validate |
@@ -59,7 +59,7 @@ Some families above have domain/schema foundations but not complete application 
 Do not approve cutover or enable player-facing production traffic until all of the following are true:
 
 1. The 46-field `renderState` exists and is wired by explicit legacy config; golden comparisons against all 13 source players and fixed timestamps must still pass.
-2. The authenticated state endpoint intentionally performs the full ordered lifecycle exactly once before returning the projection; pure reads remain side-effect free. Game mutations require lifecycle readiness; provider callbacks require provider authentication and idempotency.
+2. Authenticated state, activity-history and community reads intentionally perform the full ordered lifecycle exactly once before returning their projection; pure domain projections remain side-effect free. Game mutations require lifecycle readiness; provider callbacks require provider authentication and idempotency.
 3. Each action's request/response contract and error status are compared with the legacy frontend contract.
 4. Provider callbacks are authenticated and idempotent; external Telegram calls happen outside DB transactions.
 5. Multi-player actions use deterministic player lock order and one transaction for all affected aggregates and ledgers.
