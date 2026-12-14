@@ -300,7 +300,7 @@ body[data-wx=lluvia]::before{content:"";position:fixed;inset:0;pointer-events:no
 .plot .wt.dry{color:#ffb4a8;font-weight:700}
 .mini.w{background:#4aa8ff33;color:#d6efff}
 #sheet{position:fixed;inset:0;z-index:30;background:#000a;display:flex;align-items:flex-end;justify-content:center}
-#sheet .in{width:100%;max-width:520px;background:linear-gradient(#27573a,#183b27);border-radius:22px 22px 0 0;border:1px solid #5aa466;padding:16px 14px calc(18px + env(safe-area-inset-bottom))}
+#sheet .in{width:100%;max-width:520px;max-height:calc(100vh - 12px);max-height:calc(100dvh - 12px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;box-sizing:border-box;background:linear-gradient(#27573a,#183b27);border-radius:22px 22px 0 0;border:1px solid #5aa466;padding:16px 14px calc(18px + env(safe-area-inset-bottom))}
 .mkdis .mkbox{opacity:.55}.mkdis button,.mkdis input,.mkdis select{pointer-events:none}
 .helpb{font-size:20px;color:inherit;padding:0!important;line-height:1}
 .hl{animation:hlp .9s 5;outline:3px solid #ffd54f;outline-offset:3px;border-radius:14px}@keyframes hlp{50%{outline-color:#fff6;box-shadow:0 0 18px 4px #ffd54faa}}
