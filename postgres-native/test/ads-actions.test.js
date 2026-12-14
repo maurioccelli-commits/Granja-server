@@ -35,11 +35,11 @@ test("ad start falls back to Monetag when Adsgram is not configured",async()=>{
  const out=await actions["anuncio/inicio"]({...ctx,client:db},player(),{tipo:"agua"});
  assert.deepEqual(out.orden,["monetag"]);assert.ok(out.ymids.monetag);
 });
-test("ad start rotates to Monetag and rejects a recent pending Monetag ticket",async()=>{
+test("ad start falls back to Adsgram when Monetag already has a pending ticket",async()=>{
  const db=client();db.query=async(sql,params)=>{db.calls.push({sql,params});if(sql.includes("AS day_count"))return {rows:[{day_count:0,hour_count:0,last_any:null}],rowCount:1};if(sql.includes("SELECT 1 FROM ad_tickets"))return {rows:[{}],rowCount:1};return {rows:[],rowCount:1};};
  const actions=createAdsActionHandlers({config:cfg});const p=player();p.extra.adProviderLast="adsgram";
- await assert.rejects(()=>actions["anuncio/inicio"]({...ctx,client:db},p,{tipo:"agua"}),/video Monetag pendiente/);
- assert.ok(db.calls.some(x=>x.sql.includes("created_at>$2")));
+ const out=await actions["anuncio/inicio"]({...ctx,client:db},p,{tipo:"agua"});
+ assert.deepEqual(out.orden,["adsgram"]);assert.ok(out.ymids.adsgram);assert.ok(db.calls.some(x=>x.sql.includes("created_at>$2")));
 });
 test("provider limits and shared cooldown are enforced before issuing tickets",async()=>{
  const actions=createAdsActionHandlers({config:cfg});
@@ -115,14 +115,15 @@ test("video remedy rewards apply the active multiplier and persist inventory",as
  const p=player();const out=await actions["ad/reward"]({...ctx,client:db},p,{provider:"monetag",ymid:ticket.ymid});
  assert.equal(out.reward.qty,2);assert.equal(p.extra.rm,2);assert.equal(ledger[0].resource,"remedy");
 });
-test("non-valued tickets cannot grant rewards and unconfigured provider rotation fails",async()=>{
+test("non-valued tickets cannot grant rewards and an Adsgram-only setup remains usable",async()=>{
  const ticket={ymid:"123_abcdef",player_id:"123",provider:"monetag",reward_type:"agua",created_at:NOW-1000,expires_at:NOW+48*HOUR,status:"non_valued"};
  const db=client({ticket}),actions=createAdsActionHandlers({config:cfg}),p=player();
  const out=await actions["ad/reward"]({...ctx,client:db},p,{provider:"monetag",ymid:ticket.ymid});
  assert.equal(out.notRewarded,true);assert.equal(p.extra.ag,undefined);
  const adsOnly=createAdsActionHandlers({config:{adsBlockId:"block"}});
  const p2=player();p2.extra.adProviderLast="adsgram";
- await assert.rejects(()=>adsOnly["anuncio/inicio"]({...ctx,client:client()},p2,{tipo:"agua"}),/no está configurado/);
+ const fallback=await adsOnly["anuncio/inicio"]({...ctx,client:client()},p2,{tipo:"agua"});
+ assert.deepEqual(fallback.orden,["adsgram"]);assert.ok(fallback.ymids.adsgram);
 });
 test("90 percent daily usage creates a video-limit alert",async()=>{
  const ticket={ymid:"123_abcdef",player_id:"123",provider:"adsgram",reward_type:"agua",plot_index:null,created_at:NOW-1000,expires_at:NOW+600000,status:"pending"};
