@@ -28,11 +28,22 @@ EOF
 command -v pg_dump >/dev/null || { echo "pg_dump is required" >&2; exit 2; }
 command -v pg_restore >/dev/null || { echo "pg_restore is required" >&2; exit 2; }
 
+if [ "$#" -lt 1 ]; then usage; exit 2; fi
+DATABASE_URL="$(printenv DATABASE_URL || true)"
+PG_RESTORE_TARGET_URL="$(printenv PG_RESTORE_TARGET_URL || true)"
+PG_BACKUP_DIR="$(printenv PG_BACKUP_DIR || true)"
+R2_ENDPOINT="$(printenv R2_ENDPOINT || true)"
+R2_BUCKET="$(printenv R2_BUCKET || true)"
+R2_PREFIX="$(printenv R2_PREFIX || true)"
+AWS_ACCESS_KEY_ID="$(printenv AWS_ACCESS_KEY_ID || true)"
+AWS_SECRET_ACCESS_KEY="$(printenv AWS_SECRET_ACCESS_KEY || true)"
+CONFIRM_POSTGRES_RESTORE="$(printenv CONFIRM_POSTGRES_RESTORE || true)"
 mode="$1"
 case "$mode" in
   backup)
     if [ -z "$DATABASE_URL" ]; then echo "DATABASE_URL is required" >&2; exit 2; fi
-    out_dir="$2"
+    out_dir=""
+    if [ "$#" -ge 2 ]; then out_dir="$2"; fi
     if [ -z "$out_dir" ]; then out_dir="$PG_BACKUP_DIR"; fi
     if [ -z "$out_dir" ]; then out_dir="./postgres-backups"; fi
     mkdir -p "$out_dir"
@@ -66,7 +77,8 @@ case "$mode" in
     printf 'BACKUP_OK=%s\nSHA256=%s\n' "$file" "$checksum"
     ;;
   verify)
-    file="$2"
+    file=""
+    if [ "$#" -ge 2 ]; then file="$2"; fi
     if [ -z "$file" ] || [ ! -f "$file" ]; then usage; exit 2; fi
     pg_restore --list "$file" >/dev/null
     sha256sum "$file"
