@@ -4,6 +4,7 @@ import {withTransaction} from "../db.js";
 const HOUR=3_600_000;
 const json=(res,status,data)=>{res.writeHead(status,{"content-type":"application/json; charset=utf-8","cache-control":"no-store"});res.end(JSON.stringify(data));};
 const fail=message=>{throw Object.assign(new Error(message),{status:400});};
+const pageParam=(url,key,fallback,max)=>{const value=Number(url.searchParams.get(key));return Number.isFinite(value)?Math.max(1,Math.min(max,Math.floor(value))):fallback;};
 function authorized(req,secret){
  if(typeof secret!=="string"||!secret)return false;
  const provided=String(req.headers?.["x-mgr-admin-secret"]||"");
@@ -42,7 +43,7 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
   try{
    const timestamp=now();
    if(path==="/admin/jugadores"){
-    const q=String(url.searchParams.get("q")||"").trim().slice(0,100),page=Math.max(1,Math.min(100000,Number(url.searchParams.get("page"))||1)),limit=Math.max(1,Math.min(100,Number(url.searchParams.get("limit"))||25)),offset=(page-1)*limit;
+    const q=String(url.searchParams.get("q")||"").trim().slice(0,100),page=pageParam(url,"page",1,100000),limit=pageParam(url,"limit",25,100),offset=(page-1)*limit;
     const pattern="%"+q.replace(/[\\%_]/g,character=>"\\"+character)+"%";
     const [count,items]=await Promise.all([
      pool.query("SELECT COUNT(*)::int AS total FROM players WHERE $1='' OR id::text ILIKE $2 OR COALESCE(name,'') ILIKE $2",[q,pattern]),
@@ -52,7 +53,7 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
     json(res,200,{items:items.rows||[],total,page,pages:Math.max(1,Math.ceil(total/limit)),limit});return true;
    }
    if(path==="/admin/alertas"){
-    const q=String(url.searchParams.get("q")||"").trim().slice(0,100),page=Math.max(1,Math.min(100000,Number(url.searchParams.get("page"))||1)),limit=Math.max(1,Math.min(100,Number(url.searchParams.get("limit"))||25)),offset=(page-1)*limit,pattern="%"+q+"%";
+    const q=String(url.searchParams.get("q")||"").trim().slice(0,100),page=pageParam(url,"page",1,100000),limit=pageParam(url,"limit",25,100),offset=(page-1)*limit,pattern="%"+q+"%";
     const [count,items]=await Promise.all([
      pool.query("SELECT COUNT(*)::int AS total FROM alerts a LEFT JOIN players p ON p.id=a.player_id WHERE $1='' OR a.kind ILIKE $2 OR a.detail ILIKE $2 OR COALESCE(p.name,'') ILIKE $2 OR a.player_id::text ILIKE $2",[q,pattern]),
      pool.query("SELECT a.id,a.kind,COALESCE(p.name,'(jugador no disponible)') AS name,a.player_id,a.detail,a.occurred_at AS ts FROM alerts a LEFT JOIN players p ON p.id=a.player_id WHERE $1='' OR a.kind ILIKE $2 OR a.detail ILIKE $2 OR COALESCE(p.name,'') ILIKE $2 OR a.player_id::text ILIKE $2 ORDER BY a.occurred_at DESC,a.id DESC LIMIT $3 OFFSET $4",[q,pattern,limit,offset]),
@@ -61,7 +62,7 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
     json(res,200,{items:items.rows||[],total,page,pages:Math.max(1,Math.ceil(total/limit)),limit});return true;
    }
    if(path==="/admin/registro"){
-    const logQ=String(url.searchParams.get("logQ")||"").trim().slice(0,100),logPage=Math.max(1,Number(url.searchParams.get("logPage"))||1),logLimit=Math.max(1,Math.min(100,Number(url.searchParams.get("logLimit"))||25)),pagosPage=Math.max(1,Number(url.searchParams.get("pagosPage"))||1),pagosLimit=Math.max(1,Math.min(100,Number(url.searchParams.get("pagosLimit"))||25)),pattern="%"+logQ+"%";
+    const logQ=String(url.searchParams.get("logQ")||"").trim().slice(0,100),logPage=pageParam(url,"logPage",1,100000),logLimit=pageParam(url,"logLimit",25,100),pagosPage=pageParam(url,"pagosPage",1,100000),pagosLimit=pageParam(url,"pagosLimit",25,100),pattern="%"+logQ+"%";
     const [logCount,logs,paymentCount,payments]=await Promise.all([
      pool.query("SELECT COUNT(*)::int AS total FROM admin_audit WHERE $1='' OR action ILIKE $2 OR actor ILIKE $2 OR detail::text ILIKE $2 OR COALESCE(player_id::text,'') ILIKE $2",[logQ,pattern]),
      pool.query("SELECT action,player_id,detail::text AS detail,occurred_at AS ts FROM admin_audit WHERE $1='' OR action ILIKE $2 OR actor ILIKE $2 OR detail::text ILIKE $2 OR COALESCE(player_id::text,'') ILIKE $2 ORDER BY occurred_at DESC,id DESC LIMIT $3 OFFSET $4",[logQ,pattern,logLimit,(logPage-1)*logLimit]),
