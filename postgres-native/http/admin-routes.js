@@ -4,6 +4,7 @@ import {randomUUID} from "node:crypto";
 import {addSeedLot,takeSeedLot} from "../domains/seeds.js";
 import {addAnimal,normalizeAnimal} from "../domains/animals.js";
 import {createFarmerState} from "../domains/farmer.js";
+import {REFERRAL_RULES} from "../domains/referrals.js";
 
 const HOUR=3_600_000;
 const json=(res,status,data)=>{res.writeHead(status,{"content-type":"application/json; charset=utf-8","cache-control":"no-store"});res.end(JSON.stringify(data));};
@@ -39,13 +40,25 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
  if(!pool||typeof pool.query!=="function")throw new TypeError("Se requiere pool PostgreSQL");
  return async function handleAdmin(req,res,url=new URL(req.url||"/","http://localhost")){
   const path=url.pathname;
-  const known=new Set(["/admin/stats","/admin/monetizacion","/admin/community","/admin/community/channel","/admin/community/sponsor","/admin/community/channel/delete","/admin/community/toggle","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/dar","/admin/suspender","/admin/cosmeticos","/admin/granjero"]);
+  const known=new Set(["/admin/stats","/admin/monetizacion","/admin/community","/admin/community/channel","/admin/community/sponsor","/admin/community/channel/delete","/admin/community/toggle","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos","/admin/dar","/admin/suspender","/admin/cosmeticos","/admin/granjero"]);
   if(!known.has(path))return false;
   if(!authorized(req,secret)){json(res,401,{error:"No autorizado"});return true;}
-  const readOnly=["/admin/stats","/admin/monetizacion","/admin/community","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador"].includes(path);
+  const readOnly=["/admin/stats","/admin/monetizacion","/admin/community","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos"].includes(path);
   if((readOnly&&req.method!=="GET")||(!readOnly&&req.method!=="POST")){json(res,405,{error:"Método no permitido"});return true;}
   try{
    const timestamp=now();
+   if(path==="/admin/referidos"){
+    const q=String(url.searchParams.get("q")||"").trim().slice(0,40),pattern="%"+q+"%";
+    const [totals,rows]=await Promise.all([
+     pool.query("SELECT COUNT(*)::int AS total,COALESCE(SUM(qualified::int),0)::int AS qualified FROM referrals"),
+     pool.query("SELECT r.invitee_id,r.inviter_id,r.referred_at,r.qualified,i.name AS invitee_name,i.state->'extra' AS invitee_extra,v.name AS inviter_name FROM referrals r JOIN players i ON i.id=r.invitee_id LEFT JOIN players v ON v.id=r.inviter_id WHERE $1='' OR r.invitee_id::text ILIKE $2 OR COALESCE(i.name,'') ILIKE $2 OR r.inviter_id::text ILIKE $2 OR COALESCE(v.name,'') ILIKE $2 ORDER BY r.referred_at DESC,r.invitee_id DESC LIMIT 500",[q,pattern]),
+    ]);
+    const aggregate=totals.rows[0]||{},referidos=(rows.rows||[]).map(row=>{
+     const extra=row.invitee_extra&&typeof row.invitee_extra==="object"?row.invitee_extra:{},progress=Number(extra.lc?.h)||0;
+     return {invitado:{id:String(row.invitee_id),nombre:row.invitee_name||"(sin nombre)"},invitador:{id:String(row.inviter_id),nombre:row.inviter_name||"(cuenta no encontrada)"},fecha:Number(row.referred_at)||0,calificado:!!row.qualified,progreso:Math.min(REFERRAL_RULES.meta,progress)};
+    });
+    json(res,200,{total:Number(aggregate.total)||0,calificados:Number(aggregate.qualified)||0,meta:REFERRAL_RULES.meta,referidos});return true;
+   }
    if(path==="/admin/jugador"){
     const id=String(url.searchParams.get("id")||"");
     if(!/^\d+$/.test(id)){json(res,400,{error:"ID de jugador inválido"});return true;}
