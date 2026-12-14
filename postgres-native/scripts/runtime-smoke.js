@@ -68,6 +68,14 @@ try{
   if(stateResponse.status!==200)throw new Error(`Authenticated /api/estado failed ${stateResponse.status}: ${JSON.stringify(stateBody)}`);
   if(!stateBody||typeof stateBody!=="object"||!Array.isArray(stateBody.plots)||!Array.isArray(stateBody.animals))throw new Error("Authenticated /api/estado returned an incomplete player projection");
   const authHeaders={"x-telegram-init-data":params.toString(),"content-type":"application/json"};
+  const mgrStatusResponse=await fetch(base+"/api/ton/status",{method:"POST",headers:authHeaders,body:"{}"});
+  const mgrStatus=await mgrStatusResponse.json();
+  if(mgrStatusResponse.status!==200||mgrStatus.activo!==false||mgrStatus.transactionsEnabled!==false||mgrStatus.mgrBalance!=="0")throw new Error("MGR status is not explicitly read-only");
+  const mgrBlocked=await fetch(base+"/api/ton/convertir",{method:"POST",headers:authHeaders,body:JSON.stringify({crop:0,qty:1})});
+  if(mgrBlocked.status!==423)throw new Error(`MGR conversion should be locked, got ${mgrBlocked.status}`);
+  const mgrTrialResponse=await fetch(base+"/api/exchange/mgr/trial-status",{method:"POST",headers:authHeaders,body:"{}"});
+  const mgrTrial=await mgrTrialResponse.json();
+  if(mgrTrialResponse.status!==200||mgrTrial.trialEnabled!==false||mgrTrial.authorized!==false)throw new Error("MGR exchange trial was not disabled");
   const rankingResponse=await fetch(base+"/api/ranking",{method:"POST",headers:authHeaders,body:"{}"});
   const rankingBody=await rankingResponse.json();
   if(rankingResponse.status!==200||!Array.isArray(rankingBody.weekly?.top)||!Array.isArray(rankingBody.monthly?.top)||!Array.isArray(rankingBody.staked?.top))throw new Error(`Authenticated ranking failed ${rankingResponse.status}: ${JSON.stringify(rankingBody)}`);
@@ -107,7 +115,7 @@ try{
   if(JSON.stringify(replayed.plots[0])!==JSON.stringify(planted.plots[0]))throw new Error("Idempotent sow replay changed the planted crop");
   const missing=await fetch(base+"/api/not-a-real-route");
   if(missing.status!==404)throw new Error(`unknown route expected 404, got ${missing.status}`);
-  console.log("POSTGRES_RUNTIME_SMOKE_OK: boot, migrations, static Mini App/admin, TON manifest, traversal guard, authenticated admin stats/community, Telegram auth, public state and ranking, event gift claim, seed purchase, farmer trial/config/seed transfer, water inventory, notification preference, themes, decorations, sowing, idempotent replay and 404 dispatch");
+  console.log("POSTGRES_RUNTIME_SMOKE_OK: boot, migrations, static Mini App/admin, TON manifest, traversal guard, authenticated admin stats/community, MGR read-only and locked transactions, Telegram auth, public state and ranking, event gift claim, seed purchase, farmer trial/config/seed transfer, water inventory, notification preference, themes, decorations, sowing, idempotent replay and 404 dispatch");
 }catch(error){
   console.error(error);
   process.exitCode=1;
