@@ -299,7 +299,7 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
    if(path==="/admin/codigo"){
     if(body.publicar===true&&!(process.env.BOT_TOKEN&&process.env.CODES_CHAT))fail("La publicación en canal no está configurada; el código no fue creado.");
     let code;
-    await withTransaction(pool,async client=>{code=await CODE_ADMIN.crear({client,actor:"admin",now:timestamp,requestId:randomUUID()}, {...body,publicar:false});});
+    await withTransaction(pool,async client=>{code=await CODE_ADMIN.crear({client,actor:"admin",now:timestamp,requestId:randomUUID()}, {...body,publicar:body.publicar===true});});
     json(res,200,{ok:true,code});return true;
    }
    if(path==="/admin/codigo/accion"){
