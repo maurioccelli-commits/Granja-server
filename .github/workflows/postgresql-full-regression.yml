@@ -26,6 +26,26 @@ jobs:
         with:
           node-version: 22
       - run: npm install --ignore-scripts
+      - name: Full native import and 13-player SQLite oracle rehearsal
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin test/sqlite-native-import-20261214
+          mkdir -p postgres-native/test-fixtures
+          git show FETCH_HEAD:postgres-native/test-fixtures/mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite > postgres-native/test-fixtures/mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite
+          echo "SOURCE_SQLITE_SHA256=$(sha256sum postgres-native/test-fixtures/mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite | cut -d' ' -f1)"
+          node --input-type=module <<'NODE'
+          import pg from "pg";
+          const client=new pg.Client({connectionString:process.env.DATABASE_URL});
+          await client.connect();
+          await client.query("CREATE DATABASE granja_native_import");
+          await client.end();
+          NODE
+          PG_IMPORT_TARGET=isolated-staging PG_URL="$PG_URL" node postgres-native/scripts/sqlite-import.js postgres-native/test-fixtures/mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite --apply
+          PG_URL="$PG_URL" node postgres-native/scripts/native-import-audit.js postgres-native/test-fixtures/mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite
+          PG_URL="$PG_URL" node postgres-native/scripts/native-import-golden.js postgres-native/test-fixtures/mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite
+        env:
+          DATABASE_URL: postgres://granja_test:granja_test@localhost:5432/granja_test
+          PG_URL: postgres://granja_test:granja_test@localhost:5432/granja_native_import
       - name: Legacy full regression suite
         run: npm test
       - name: MGR exchange regression suite
