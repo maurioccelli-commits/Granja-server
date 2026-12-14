@@ -146,7 +146,8 @@ export function createLegacyPublicStateRenderer(config={}){
   const activeTheme=themes.some(theme=>theme.id===extra.ta)?extra.ta:"pradera";
   const orders=buildOrdersView(state,now,{definitions:animals,rules:orderRules,animalMultiplier:mods.ani,ensure:false});
   const farmer=farmerView(state,now,{trialDays:number(rules.farmer?.trialDays),plans:rules.farmer?.plans||{}});
-  const weather=weatherView(now,{enabled:weatherEnabled});
+  const weatherRaw=weatherView(now,{enabled:weatherEnabled});
+  const weather={k:weatherRaw.k,icon:weatherRaw.icon,name:weatherRaw.name,desc:weatherRaw.desc,until:weatherRaw.until,next:weatherRaw.next,forecast:weatherRaw.forecast};
   return {
    harv:floor(state.harv),now,weekEnds:(weekOf(now)*7-3+7)*24*HOUR+TZ_OFFSET,
    rules,crops,
