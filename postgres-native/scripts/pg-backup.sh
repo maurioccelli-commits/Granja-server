@@ -81,7 +81,13 @@ case "$mode" in
     if [ "$#" -ge 2 ]; then file="$2"; fi
     if [ -z "$file" ] || [ ! -f "$file" ]; then usage; exit 2; fi
     pg_restore --list "$file" >/dev/null
-    sha256sum "$file"
+    actual="$(sha256sum "$file" | awk '{print $1}')"
+    manifest="$file.manifest"
+    if [ -f "$manifest" ]; then
+      expected="$(sed -n 's/^sha256=//p' "$manifest")"
+      if [ "$actual" != "$expected" ]; then echo "Backup checksum does not match manifest" >&2; exit 4; fi
+    fi
+    printf 'SHA256=%s\\n' "$actual"
     echo "BACKUP_VERIFY_OK"
     ;;
   restore)
