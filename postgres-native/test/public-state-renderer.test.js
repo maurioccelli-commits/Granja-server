@@ -26,6 +26,7 @@ function client(){
   if(sql.includes("FROM monthly_scores s"))return {rows:[]};
   if(sql.includes("FROM ad_log"))return {rows:[{day_count:0,hour_count:0,last_any:null}]};
   if(sql.includes("FROM code_redemptions"))return {rows:[{n:0}]};
+  if(sql.includes("COUNT(*)::int AS total")&&sql.includes("last_seen_at"))return {rows:[{total:13,active:1}]};
   if(sql.includes("FROM game_events"))return {rows:[]};
   throw new Error("Consulta inesperada en renderer: "+sql);
  }};
