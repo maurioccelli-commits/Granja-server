@@ -11,9 +11,9 @@ const formatNano = value => {
 function cropConfig(crops, crop) {
   if (!Number.isSafeInteger(crop) || crop < 0 || crop >= crops.length) fail("Cultivo inválido");
   const item = crops[crop] || {};
-  const price = Number(item.price), reward = Number(item.reward);
-  if (!Number.isSafeInteger(price) || price < 1 || !Number.isSafeInteger(reward) || reward < 1) fail("La equivalencia de este cultivo no está configurada");
-  return { name: String(item.name || "Cultivo"), price, reward };
+  const price = Number(item.price);
+  if (!Number.isSafeInteger(price) || price < 1) fail("La equivalencia de este cultivo no está configurada");
+  return { name: String(item.name || "Cultivo"), price };
 }
 function conversionConfig(env) {
   const valuePerToken = Number(env.MGR_VALUE_PER_TOKEN || 120000);
@@ -69,7 +69,7 @@ function dayKey(now) { return Number(new Date(now).toISOString().slice(0, 10).re
 export async function convertEligibleSeedsToMgr({ pool, playerId, crop, qty, crops, env = process.env, now = Date.now(), reference = randomUUID() }) {
   if (!Number.isSafeInteger(qty) || qty < 1) fail("Ingresá una cantidad entera de semillas válida");
   const item = cropConfig(crops, crop), cfg = conversionConfig(env);
-  const numerator = BigInt(qty) * BigInt(item.reward) * NANO;
+  const numerator = BigInt(qty) * BigInt(item.price) * NANO;
   const amount = (numerator + BigInt(cfg.valuePerToken) / 2n) / BigInt(cfg.valuePerToken);
   if (amount < cfg.minNano) fail("La conversión no alcanza el mínimo de " + cfg.minMgr + " MGR");
   return transaction(pool, async client => {
@@ -92,7 +92,7 @@ export async function convertEligibleSeedsToMgr({ pool, playerId, crop, qty, cro
       "INSERT INTO mgr_daily_conversions(player_id,day,amount_nano) VALUES($1,$2,$3) ON CONFLICT(player_id,day) DO UPDATE SET amount_nano=mgr_daily_conversions.amount_nano+EXCLUDED.amount_nano",
       [playerId, day, amount.toString()]);
     await appendLedger(client, { playerId, kind: "convert", delta: amount, seedsDelta: -qty,
-      reference: "seed_to_mgr_" + String(reference).slice(0, 64), created: now, detail: qty + " × " + item.name });
+      reference: "seed_to_mgr_" + String(playerId) + "_" + String(reference).slice(0, 48), created: now, detail: qty + " × " + item.name });
     return { ok: true, convertedSeeds: qty, crop: item.name, amountMGR: formatNano(amount), balanceMGR: formatNano(balance + amount) };
   });
 }
@@ -114,7 +114,7 @@ export async function exchangeMgrForSeeds({ pool, playerId, crop, qty, crops, en
     state.seedLots[crop] = { eligible, excluded: Math.max(0, total - eligible) + qty };
     await savePlayer(client, playerId, state, balance - amount);
     await appendLedger(client, { playerId, kind: "exchange_seeds", delta: -amount, seedsDelta: qty,
-      reference: "mgr_to_seed_" + String(reference).slice(0, 64), created: now, detail: qty + " × " + item.name + " (semillas excluidas de conversión)" });
+      reference: "mgr_to_seed_" + String(playerId) + "_" + String(reference).slice(0, 48), created: now, detail: qty + " × " + item.name + " (semillas excluidas de conversión)" });
     return { ok: true, receivedSeeds: qty, crop: item.name, spentMGR: formatNano(amount), balanceMGR: formatNano(balance - amount), seedProvenance: "excluded" };
   });
 }
