@@ -15,8 +15,8 @@ function setup(){
    if(sql.includes("FROM ad_log"))return {rows:[{total:8,h24:2,ads_total:5,ads_h24:1,mon_total:3,mon_h24:1}]};
    if(sql.includes("FROM community_channels"))return {rows:[{id:"canal",title:"Canal",url:"https://t.me/canal",chat_id:"@canal",enabled:true,created:1,updated:2}]};
    if(sql.includes("FROM community_sponsors"))return {rows:[{id:"sponsor",title:"Sponsor",url:"https://t.me/app?startapp=x",enabled:true,created:1,updated:2}]};
-   if(sql.includes("FROM ad_events")&&sql.includes("COUNT(*)"))return {rows:[{events:3,impressions:2,clicks:1,valued:2,non_valued:1,revenue:"0.004",nonValued:1}]};
    if(sql.includes("FROM ad_events")&&sql.includes("GROUP BY"))return {rows:[{player_id:"77",name:"Tester",videos:1,impressions:2,clicks:1,revenue:"0.004"}]};
+   if(sql.includes("FROM ad_events")&&sql.includes("COUNT(*)"))return {rows:[{events:3,impressions:2,clicks:1,valued:2,non_valued:1,revenue:"0.004",nonValued:1}]};
    if(sql.includes("FROM ad_events")&&sql.includes("ORDER BY"))return {rows:[{player_id:"77",name:"Tester",ymid:"77_ticket",event_type:"impression",reward_event_type:"valued",estimated_price:"0.004",received_at:now}]};
    throw new Error("Unexpected pool query: "+sql);
   },
