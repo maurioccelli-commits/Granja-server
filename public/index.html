@@ -1481,7 +1481,7 @@ async function loadMgr() {
 function mgrPreview() {
   if (!M || !S) return;
   const c = S.crops[+$("mgrCrop").value || 0], q = Math.floor(Number($("mgrQty").value));
-  const per = c.price / M.conversion.valuePerToken, min = Math.ceil(M.conversion.minMgr / per - 1e-9);
+  const per = c.reward / M.conversion.valuePerToken, min = Math.ceil(M.conversion.minMgr / per - 1e-9);
   $("mgrPrev").textContent = q > 0 ? `${num(q)} × ${c.name} ${EMOJI[c.id]} = ${num(q * per, 6)} MGR` : `1 semilla de ${c.name} = ${num(per, 6)} MGR · mínimo ${num(min)} semillas`;
 }
 function mgrBuyPreview() {
@@ -1489,10 +1489,10 @@ function mgrBuyPreview() {
   const crop = S.crops[+$("mgrBuyCrop").value || 0];
   const qty = Math.floor(Number($("mgrBuyQty").value));
   if (qty > 0 && Number.isSafeInteger(qty)) {
-    const nano = Math.ceil(qty * crop.price * 1_000_000_000 / M.conversion.valuePerToken);
+    const nano = Math.ceil(qty * crop.reward * 1_000_000_000 / M.conversion.valuePerToken);
     $("mgrBuyPrev").textContent = `${num(qty)} × ${crop.name} ${EMOJI[crop.id]} = ${num(nano / 1_000_000_000, 9)} MGR`;
   } else {
-    $("mgrBuyPrev").textContent = `1 semilla de ${crop.name} = ${num(crop.price / M.conversion.valuePerToken, 9)} MGR`;
+    $("mgrBuyPrev").textContent = `1 semilla de ${crop.name} = ${num(crop.reward / M.conversion.valuePerToken, 9)} MGR`;
   }
 }
 function renderMgr() {
@@ -1570,7 +1570,7 @@ $("mgrQty").oninput = mgrPreview;
 document.querySelectorAll("[data-q]").forEach((b) => b.onclick = () => {
   if (!M) return;
   const c = S.crops[+$("mgrCrop").value || 0];
-  $("mgrQty").value = b.dataset.q === "all" ? M.seeds[c.id] : Math.ceil(M.conversion.minMgr * M.conversion.valuePerToken / c.price - 1e-9);
+  $("mgrQty").value = b.dataset.q === "all" ? M.seeds[c.id] : Math.ceil(M.conversion.minMgr * M.conversion.valuePerToken / c.reward - 1e-9);
   mgrPreview(); buzz("light");
 });
 $("mgrConvert").onclick = async () => {
