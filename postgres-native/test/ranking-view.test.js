@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {buildLegacyRankingView} from "../application/ranking-view.js";
+import {weekOf,HOUR,TZ_OFFSET} from "../domains/missions.js";
 
 const now=Date.UTC(2026,11,14,12);
 function fixture(){
@@ -38,7 +39,7 @@ test("legacy ranking projection returns weekly, monthly and staked leaderboards 
  assert.deepEqual(result.monthly.me,{rank:1,score:300});
  assert.deepEqual(result.staked.top.map(x=>x.name),["Player Nine","Player Seven","Player Eight"]);
  assert.deepEqual(result.staked.me,{rank:2,score:500});
- assert.equal(result.weekEnds,(Math.floor((now-10_800_000)/(24*3_600_000))+3>=0?result.weekEnds:0));
+ assert.equal(result.weekEnds,(weekOf(now)*7-3+7)*24*HOUR+TZ_OFFSET);
  assert.ok(calls.length>=7);
 });
 
