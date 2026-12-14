@@ -16,20 +16,23 @@ async function refreshActivation(){
  try{
   const result=await api("mgr/activation-status");activationState=result;
   const checks=result.readiness?.checks||[];
-  host.innerHTML='<div class="li"><b>Estado</b><b class="'+(result.exchangeEnabled&&result.seedConversionEnabled?"ok":"mut")+'">'+(result.exchangeEnabled&&result.seedConversionEnabled?"ACTIVO":"BLOQUEADO")+'</b></div>'+checks.map(item=>'<div class="li"><span><b>'+esc(item.label)+'</b><br><span class="mut">'+esc(item.detail)+'</span></span><b class="'+(item.ok?"ok":"bad")+'">'+(item.ok?"OK":"FALTA")+'</b></div>').join("");
-  const enabled=result.exchangeEnabled&&result.seedConversionEnabled;
-  button.disabled=!enabled&&!result.readiness?.ready;
-  button.textContent=enabled?"Desactivar Exchange + conversión":"Activar Exchange + conversión";
+  const allEnabled=result.exchangeEnabled===true&&result.seedConversionEnabled===true&&result.swapsEnabled===true;
+  const anyEnabled=result.exchangeEnabled===true||result.seedConversionEnabled===true||result.swapsEnabled===true;
+  const stateLabel=allEnabled?"ACTIVO":anyEnabled?"ESTADO PARCIAL · BLOQUEAR TODO":"BLOQUEADO";
+  host.innerHTML='<div class="li"><b>Estado</b><b class="'+(allEnabled?"ok":anyEnabled?"bad":"mut")+'">'+stateLabel+'</b></div>'+checks.map(item=>'<div class="li"><span><b>'+esc(item.label)+'</b><br><span class="mut">'+esc(item.detail)+'</span></span><b class="'+(item.ok?"ok":"bad")+'">'+(item.ok?"OK":"FALTA")+'</b></div>').join("");
+  button.disabled=!anyEnabled&&!result.readiness?.ready;
+  button.textContent=allEnabled?"Desactivar Exchange + conversión + swaps":anyEnabled?"Bloquear todas las funciones MGR":"Activar Exchange + conversión + swaps";
   message.textContent=result.readiness?.ready?"Todas las comprobaciones están aprobadas. El botón activa ambas funciones juntas.":"No se puede activar todavía: se habilitará cuando todas las comprobaciones estén aprobadas.";
  }catch(error){activationState=null;host.innerHTML='<p class="bad">'+esc(error.message)+'</p>';button.disabled=true;button.textContent="No disponible";message.textContent="No se pudo verificar el estado. Las operaciones siguen bloqueadas."; }
 }
 async function toggleActivation(){
  if(!activationState)return;
- const enabled=!(activationState.exchangeEnabled&&activationState.seedConversionEnabled);
+ const anyEnabled=activationState.exchangeEnabled===true||activationState.seedConversionEnabled===true||activationState.swapsEnabled===true;
+ const enabled=!anyEnabled;
  if(enabled&&!activationState.readiness?.ready)return;
- if(!window.confirm(enabled?"¿Activar conjuntamente el Exchange MGR/GRAM y la conversión de semillas?":"¿Bloquear conjuntamente el Exchange MGR/GRAM y la conversión de semillas?"))return;
+ if(!window.confirm(enabled?"¿Activar conjuntamente el Exchange MGR/GRAM, los swaps y la conversión de semillas?":"¿Bloquear conjuntamente todas las funciones MGR?"))return;
  const button=$("mgr-activation-toggle");button.disabled=true;button.textContent="Aplicando…";
- try{await api("mgr/activation",{enabled});await refreshActivation();$("mgr-activation-msg").textContent=enabled?"Ambas funciones quedaron habilitadas.":"Ambas funciones quedaron bloqueadas."; }
+ try{await api("mgr/activation",{enabled});await refreshActivation();$("mgr-activation-msg").textContent=enabled?"Exchange, swaps y conversión quedaron habilitados.":"Todas las funciones MGR quedaron bloqueadas."; }
  catch(error){$("mgr-activation-msg").textContent=error.message;await refreshActivation();}
 }
 async function refreshDistribution(){const current=++treasuryRefresh;const result=await auditDistribution();if(current===treasuryRefresh)renderTreasury(result);return result;}
