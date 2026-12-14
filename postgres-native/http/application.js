@@ -18,10 +18,12 @@ export function createPostgresHttpApplication({
   if(!service || typeof service.mutate!=="function") throw new TypeError("Se requiere servicio PostgreSQL integrado");
   if(typeof botToken!=="string" || !botToken) throw new TypeError("Se requiere BOT_TOKEN");
 
-  const handlers=[
-    createTelegramStarsHttpHandler({paymentService:service.telegramStars,webhookSecret,botToken,fetchImpl}),
-    createTelegramStarsInvoiceHttpHandler({pool,service:service.telegramStars,botToken,fetchImpl,now}),
-    createAdsCallbackHttpHandler({service,now}),
+  const handlers=[];
+  if(service.telegramStars) {
+    if(webhookSecret) handlers.push(createTelegramStarsHttpHandler({paymentService:service.telegramStars,webhookSecret,botToken,fetchImpl}));
+    handlers.push(createTelegramStarsInvoiceHttpHandler({pool,service:service.telegramStars,botToken,fetchImpl,now}));
+  }
+  handlers.push(createAdsCallbackHttpHandler({service,now}));
     createAnimalHttpHandler({pool,service,botToken,now}),
     createMarketHttpHandler({pool,service,botToken,now}),
     createGameActionHttpHandler({pool,service,botToken,now}),
