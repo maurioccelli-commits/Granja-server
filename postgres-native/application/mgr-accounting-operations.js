@@ -100,7 +100,7 @@ export async function convertEligibleSeedsToMgr({ pool, playerId, crop, qty, cro
 export async function exchangeMgrForSeeds({ pool, playerId, crop, qty, crops, env = process.env, now = Date.now(), reference = randomUUID() }) {
   if (!Number.isSafeInteger(qty) || qty < 1) fail("Ingresá una cantidad entera de semillas válida");
   const item = cropConfig(crops, crop), cfg = conversionConfig(env);
-  const numerator = BigInt(qty) * BigInt(item.price) * NANO;
+  const numerator = BigInt(qty) * BigInt(item.reward) * NANO;
   const amount = (numerator + BigInt(cfg.valuePerToken) - 1n) / BigInt(cfg.valuePerToken);
   if (amount < cfg.minNano) fail("El canje mínimo es " + cfg.minMgr + " MGR");
   return transaction(pool, async client => {
