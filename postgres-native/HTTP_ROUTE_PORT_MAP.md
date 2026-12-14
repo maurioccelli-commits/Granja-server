@@ -58,13 +58,13 @@ Some families above have domain/schema foundations but not complete application 
 
 ## Administrative and static-server surfaces still missing
 
-The PostgreSQL listener now serves `/`, `/index.html`, `/admin`, `/admin.html` and static assets from `public/`, with path traversal protection and MIME types. The admin HTTP API itself is still not mounted.
+The PostgreSQL listener now serves `/`, `/index.html`, `/admin`, `/admin.html` and static assets from `public/`, with path traversal protection and MIME types. The admin HTTP API is partially mounted behind constant-time `MGR_ADMIN_SECRET` verification: `/admin/stats`, `/admin/monetizacion`, `/admin/community`, and community channel/sponsor create, delete and toggle operations are implemented with PostgreSQL reads/writes and audit entries. Runtime smoke verifies denied unauthenticated access and authenticated stats/community reads.
 
-The following legacy administrative route families are not mounted in the PostgreSQL server:
+The following legacy administrative route families are still not mounted in the PostgreSQL server:
 
-- Admin overview and operations: `/admin/stats`, `/admin/monetizacion`, `/admin/jugadores`, `/admin/jugador`, `/admin/referidos`, `/admin/registro`, `/admin/alertas`.
+- Admin overview and operations: `/admin/stats` and `/admin/monetizacion` are mounted; `/admin/jugadores`, `/admin/jugador`, `/admin/referidos`, `/admin/registro`, `/admin/alertas` remain pending.
 - Codes, events and player management: `/admin/eventos`, `/admin/evento`, `/admin/evento/accion`, `/admin/codigos`, `/admin/codigo`, `/admin/codigo/auto`, `/admin/codigo/accion`, `/admin/dar`, `/admin/cosmeticos`, `/admin/granjero`, `/admin/suspender`.
-- Community configuration: `/admin/community`, `/admin/community/channel`, `/admin/community/sponsor`, `/admin/community/channel/delete`, `/admin/community/toggle`.
+- Community configuration: `/admin/community`, `/admin/community/channel`, `/admin/community/sponsor`, `/admin/community/channel/delete`, `/admin/community/toggle` are mounted; create/update/toggle/delete mutations are audited in `admin_audit`.
 - Market moderation: `/admin/mercado`, `/admin/mercado/abuso`, `/admin/mercado/decisiones`, `/admin/mercado/jugador`, `/admin/mercado/jugador/decision`, `/admin/mercado/jugador/nota`, `/admin/mercado/riesgo/*`, `/admin/mercado/restricciones`, `/admin/mercado/restringir`, `/admin/mercado/restriccion/levantar`.
 - MGR admin review and wallet operations: `/admin/mgr/*` and `/admin/mgr-wallet/*`. Keep these unavailable or read-only until the PostgreSQL MGR accounting and approval workflows are independently ported and reconciled.
 - Backup and Railway operations: `/admin/db/backups/*`, `/admin/railway-consumo`. SQLite backup endpoints must not be reused for PostgreSQL; implement and rehearse PostgreSQL-native backup/restore with explicit RPO/RTO before cutover.
