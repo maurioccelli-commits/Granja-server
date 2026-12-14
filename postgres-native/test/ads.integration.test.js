@@ -28,7 +28,7 @@ test("Adsgram and Monetag rewards are durable, provenance-safe and idempotent in
   const start1=await service.mutate({playerId:id,requestId:randomUUID(),route:"anuncio/inicio",payload:{tipo:"semillas"},now});
   assert.equal(start1.result.orden[0],"adsgram");
   const claimId=randomUUID();
-  const claim=await service.mutate({playerId:id,requestId:claimId,route:"anuncio/reclamar",payload:{prov:"adsgram",ymid:start1.result.ymids.adsgrams.adsgram},now:now+11_000});
+  const claim=await service.mutate({playerId:id,requestId:claimId,route:"anuncio/reclamar",payload:{prov:"adsgram",ymid:start1.result.ymids.adsgram},now:now+11_000});
   assert.equal(claim.result.reward.qty,1);
   const afterAdsgram=await getPlayer(pool,id);
   const crop=claim.result.reward.crop;
