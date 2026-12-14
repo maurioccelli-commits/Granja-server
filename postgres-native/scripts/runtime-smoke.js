@@ -8,7 +8,7 @@ const port=Number(process.env.POSTGRES_SMOKE_PORT||34123);
 const smokePool=new pg.Pool({connectionString:process.env.DATABASE_URL,max:1});
 const child=spawn(process.execPath,["--no-warnings","postgres-native/server.js"],{
   cwd:process.cwd(),
-  env:{...process.env,PORT:String(port),BOT_TOKEN:"postgres-runtime-smoke-token",STARS_ENABLED:"false",MARKET_ENABLED:"false"},
+  env:{...process.env,PORT:String(port),BOT_TOKEN:"postgres-runtime-smoke-token",MGR_ADMIN_SECRET:"postgres-admin-smoke-secret",STARS_ENABLED:"false",MARKET_ENABLED:"false"},
   stdio:["ignore","pipe","pipe"],
 });
 let output="";
@@ -53,6 +53,14 @@ try{
   const checkString=[...params.entries()].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([key,value])=>`${key}=${value}`).join("\n");
   const secret=crypto.createHmac("sha256","WebAppData").update(botToken).digest();
   params.set("hash",crypto.createHmac("sha256",secret).update(checkString).digest("hex"));
+  const adminDenied=await fetch(base+"/admin/stats");
+  if(adminDenied.status!==401)throw new Error(`Admin API must reject missing secret, got ${adminDenied.status}`);
+  const adminStatsResponse=await fetch(base+"/admin/stats",{headers:{"x-mgr-admin-secret":"postgres-admin-smoke-secret"}});
+  const adminStats=await adminStatsResponse.json();
+  if(adminStatsResponse.status!==200||!adminStats.jugadores||!adminStats.economia)throw new Error(`Authenticated admin stats failed ${adminStatsResponse.status}: ${JSON.stringify(adminStats)}`);
+  const adminCommunityResponse=await fetch(base+"/admin/community",{headers:{"x-mgr-admin-secret":"postgres-admin-smoke-secret"}});
+  const adminCommunity=await adminCommunityResponse.json();
+  if(adminCommunityResponse.status!==200||!Array.isArray(adminCommunity.channels)||!Array.isArray(adminCommunity.sponsors))throw new Error("Admin community list did not return PostgreSQL collections");
   const stateResponse=await fetch(base+"/api/estado",{headers:{"x-telegram-init-data":params.toString()}});
   const stateBody=await stateResponse.json();
   if(stateResponse.status!==200)throw new Error(`Authenticated /api/estado failed ${stateResponse.status}: ${JSON.stringify(stateBody)}`);
@@ -72,7 +80,7 @@ try{
   if(JSON.stringify(replayed.plots[0])!==JSON.stringify(planted.plots[0]))throw new Error("Idempotent sow replay changed the planted crop");
   const missing=await fetch(base+"/api/not-a-real-route");
   if(missing.status!==404)throw new Error(`unknown route expected 404, got ${missing.status}`);
-  console.log("POSTGRES_RUNTIME_SMOKE_OK: boot, migrations, static Mini App/admin, TON manifest, traversal guard, Telegram auth, public state, seed purchase, sowing, idempotent replay and 404 dispatch");
+  console.log("POSTGRES_RUNTIME_SMOKE_OK: boot, migrations, static Mini App/admin, TON manifest, traversal guard, authenticated admin stats/community, Telegram auth, public state, seed purchase, sowing, idempotent replay and 404 dispatch");
 }catch(error){
   console.error(error);
   process.exitCode=1;
