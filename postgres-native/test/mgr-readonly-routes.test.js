@@ -25,6 +25,7 @@ function setup(fetchImpl=async()=>({ok:false,status:503})){
    if(sql.includes("FROM mgr_withdrawals"))return {rowCount:0,rows:[]};
    if(sql.includes("FROM mgr_ledger"))return {rowCount:0,rows:[]};
    if(sql.includes("FROM mgr_meta_nano"))return {rowCount:1,rows:[{value:"0"}]};
+   if(sql.includes("FROM mgr_runtime_config"))return {rowCount:1,rows:[{exchange_enabled:false,seed_conversion_enabled:false,swaps_enabled:false,updated:0,updated_by:"migration"}]};
    throw new Error("Unexpected query "+sql);
   },
   connect:async()=>({query:async(sql,args=[])=>{
