@@ -4,7 +4,7 @@ import {createPlayerApplicationService} from "../application/player-service.js";
 import {LEGACY_PUBLIC_VIEW_KEYS} from "../application/public-state-contract.js";
 
 const ARRAY_KEYS=new Set(["crops","plots","water","seeds","seedsF","stakes","earned","collects","animals","stock","animalDefs","niveles","achievements","milestones","events"]);
-const OBJECT_KEYS=new Set(["rules","level","ads","accel","referidos","weather","decor","welcome","themes","farmer","daily","mods","pedidos","periodicas","racha","tutorial"]);
+const OBJECT_KEYS=new Set(["rules","community","level","ads","accel","referidos","weather","decor","welcome","themes","farmer","daily","mods","pedidos","periodicas","racha","tutorial"]);
 const makeView=()=>Object.fromEntries(LEGACY_PUBLIC_VIEW_KEYS.map(key=>[key,ARRAY_KEYS.has(key)?[]:OBJECT_KEYS.has(key)?{}:["coop","prizeM","prize","lastAd","badge"].includes(key)?null:key==="avisos"?true:0]));
 test("async public renderer reads relational state in one read-only snapshot without mutating JSONB",async()=>{
  const state={harv:15,extra:{secret:"private"}},calls=[];
