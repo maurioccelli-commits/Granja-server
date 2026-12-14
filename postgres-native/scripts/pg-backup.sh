@@ -87,7 +87,7 @@ case "$mode" in
       expected="$(sed -n 's/^sha256=//p' "$manifest")"
       if [ "$actual" != "$expected" ]; then echo "Backup checksum does not match manifest" >&2; exit 4; fi
     fi
-    printf 'SHA256=%s\\n' "$actual"
+    printf 'SHA256=%s\n' "$actual"
     echo "BACKUP_VERIFY_OK"
     ;;
   restore)
