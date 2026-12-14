@@ -111,6 +111,15 @@ export function createPostgresAdminHttpHandler({pool,service,secret,publicStateC
   if((readOnly&&req.method!=="GET")||(!readOnly&&req.method!=="POST")){json(res,405,{error:"Método no permitido"});return true;}
   try{
    const timestamp=now();
+   if(path==="/admin/mgr/activation-status"){
+    const [config,readiness]=await Promise.all([getMgrRuntimeConfig(pool),checkMgrActivationReadiness({pool,env})]);
+    json(res,200,{...config,readiness,readOnly:true});return true;
+   }
+   if(path==="/admin/mgr/activation"){
+    const body=await readBody(req);
+    const result=await setMgrUnifiedActivation({pool,enabled:body.enabled,actor:"admin",now:timestamp,env});
+    json(res,200,result);return true;
+   }
    const mgrReadOnly=await readMgrAdminRoute({pool,path,url,env,now});
    if(mgrReadOnly){json(res,mgrReadOnly.status,mgrReadOnly.body);return true;}
    if(path==="/admin/mgr/audit-distribution"){
