@@ -93,7 +93,7 @@ jobs:
           echo "POSTGRES_BACKUP_RESTORE_OK tables=$RESTORED_TABLES players=$RESTORED_PLAYERS"
           NATIVE_BACKUP_DIR="/tmp/granja-pg-backups/full-native"
           mkdir -p "$NATIVE_BACKUP_DIR"
-          bash postgres-native/scripts/pg-backup.sh backup "$NATIVE_BACKUP_DIR"
+          DATABASE_URL="$PG_URL" bash postgres-native/scripts/pg-backup.sh backup "$NATIVE_BACKUP_DIR"
           NATIVE_BACKUP_FILE="$(find "$NATIVE_BACKUP_DIR" -name '*.dump' -print -quit)"
           test -n "$NATIVE_BACKUP_FILE"
           bash postgres-native/scripts/pg-backup.sh verify "$NATIVE_BACKUP_FILE"
