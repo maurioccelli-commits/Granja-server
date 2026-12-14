@@ -72,7 +72,7 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==="GET"||req.method==="HEAD"){
       let decoded;
       try{decoded=decodeURIComponent(url.pathname);}catch{json(res,400,{error:"Ruta inválida"});return;}
-      const relative=decoded==="/"?"index.html":decoded==="/admin"?"admin.html":decoded.replace(/^\\/+/, "");
+      const relative=decoded==="/"?"index.html":decoded==="/admin"?"admin.html":decoded.replace(/^\/+/, "");
       const file=path.resolve(PUBLIC_DIR,relative);
       if(file!==PUBLIC_DIR&&!file.startsWith(PUBLIC_DIR+path.sep)){json(res,404,{error:"No encontrado"});return;}
       let stat;
