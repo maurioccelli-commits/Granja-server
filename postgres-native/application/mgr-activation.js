@@ -1,5 +1,5 @@
-import { verifyMGRMainnetDistribution } from "../../mgr-mainnet-distribution-audit.js";
-import { getMGRExchangePool, simulateMGRExchangeQuote } from "../../mgr-exchange.js";
+import { MGR_MAINNET_DISTRIBUTION, verifyMGRMainnetDistribution } from "../../mgr-mainnet-distribution-audit.js";
+import { getMGRExchangePool, getMGRPoolLiquidityPosition, simulateMGRExchangeQuote } from "../../mgr-exchange.js";
 
 const NANO = 1_000_000_000n;
 const MAX_SUPPLY = 1_000_000_000n * NANO;
@@ -48,6 +48,11 @@ export async function checkMgrActivationReadiness({pool,env=process.env,fetchImp
     const good=poolInfo.mgrMasterVerified&&Number(buy.outputAmount)>0&&Number(sell.outputAmount)>0&&buy.poolAddress===sell.poolAddress;
     add("pool","Pool STON.fi y cotizaciones en ambos sentidos",good,
       good?"Pool MGR/TON verificado · Router "+poolInfo.routerVersion+"."+poolInfo.routerMinorVersion+" · compra y venta simuladas.":"La respuesta del pool o las cotizaciones no coinciden.");
+    const liquidityOwner=MGR_MAINNET_DISTRIBUTION.find(item=>item.id==="liquidity")?.owner;
+    const position=await getMGRPoolLiquidityPosition({poolAddress:poolInfo.poolAddress,ownerAddress:liquidityOwner,lpTotalSupplyRaw:poolInfo.lpTotalSupplyRaw,reserveMGR:poolInfo.reserveMGR,reserveGRAM:poolInfo.reserveGRAM,fetchImpl});
+    const lpReady=position.available===true&&BigInt(String(position.lpBalanceRaw||"0"))>0n&&Number(position.mgrAmount)>0&&Number(position.gramAmount)>0;
+    add("lp","Posición de liquidez de la wallet LIQUIDEZ",lpReady,
+      lpReady?"Posición LP verificada · participación "+position.sharePercent+"% · "+formatNano(BigInt(Math.round(position.mgrAmount*1e9)))+" MGR equivalentes en el pool.":"No se pudo demostrar una posición LP activa y respaldada en la wallet LIQUIDEZ.");
   } catch(error) { add("pool","Pool STON.fi y cotizaciones en ambos sentidos",false,error.message); }
   const value=Number(env.MGR_VALUE_PER_TOKEN||120000),minimum=Number(env.MGR_MIN_CONVERT||0.001),daily=Number(env.MGR_DAILY_MAX_CONVERT||500);
   const cropPricesValid=Array.isArray(crops)&&crops.length===25&&crops.every(crop=>Number.isSafeInteger(Number(crop?.price))&&Number(crop.price)>0);
