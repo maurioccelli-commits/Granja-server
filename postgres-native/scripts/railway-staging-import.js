@@ -3,6 +3,7 @@ import {createHash} from "node:crypto";
 import {readFileSync} from "node:fs";
 import pg from "pg";
 import {importLegacySqlite} from "./sqlite-import.js";
+import {migrate} from "../migrate.js";
 
 const file=path.resolve("postgres-native/test-fixtures/mini-granja-backup-20261214T035922Z-131316aced8b.sqlite");
 const expectedSha256="008a4bf46b7b91fbf85df1c2357bc134e7d08484153bf385706edf3b0c7368ba";
@@ -37,6 +38,7 @@ const targetUrl=new URL(parsedUrl);
 targetUrl.pathname="/"+targetDatabase;
 pool=new pg.Pool({connectionString:targetUrl.toString(),max:1,connectionTimeoutMillis:8000,statement_timeout:60000});
 try {
+ await migrate(pool);
  const marker=await pool.query("SELECT to_regclass('public.legacy_import_runs') AS table_name");
  let alreadyImported=false;
  if(marker.rows[0].table_name) {
