@@ -6,6 +6,8 @@ import {migrate} from "../migrate.js";
 import {createPlayer,getPlayer} from "../players.js";
 import {createFarmApplicationService} from "../application/farm-service.js";
 import {ANIMALS} from "../domains/animals.js";
+import {Readable} from "node:stream";
+import {createAdsCallbackHttpHandler} from "../http/ads-callback-routes.js";
 
 test("Adsgram and Monetag rewards are durable, provenance-safe and idempotent in PostgreSQL",{skip:!process.env.DATABASE_URL},async()=>{
  const pool=createPool(),id=(BigInt(Date.now())*100_000n+77n).toString();
@@ -58,6 +60,53 @@ test("Adsgram and Monetag rewards are durable, provenance-safe and idempotent in
   },now:now+44_000});
   assert.deepEqual(duplicateCallback,{ok:true,duplicate:true});
   assert.equal((await getPlayer(pool,id)).state.extra.ag,1);
+ }finally{
+  await pool.query("DELETE FROM ad_events WHERE player_id=$1",[id]).catch(()=>{});
+  await pool.query("DELETE FROM ad_rewards WHERE player_id=$1",[id]).catch(()=>{});
+  await pool.query("DELETE FROM ad_log WHERE player_id=$1",[id]).catch(()=>{});
+  await pool.query("DELETE FROM ad_tickets WHERE player_id=$1",[id]).catch(()=>{});
+  await pool.query("DELETE FROM farm_activity WHERE player_id=$1",[id]).catch(()=>{});
+  await pool.query("DELETE FROM game_ledger WHERE player_id=$1",[id]).catch(()=>{});
+  await pool.query("DELETE FROM players WHERE id=$1",[id]).catch(()=>{});
+  await pool.end();
+ }
+});
+
+test("Ads provider HTTP callbacks validate secrets and grant each real PostgreSQL ticket once",{skip:!process.env.DATABASE_URL},async()=>{
+ const pool=createPool(),id=(BigInt(Date.now())*100_000n+78n).toString(),now=Date.now();
+ const initial={
+  level:25,harv:0,seeds:Array(25).fill(0),seedLots:Array.from({length:25},()=>({eligible:0,excluded:0})),
+  stakes:Array(25).fill(0),stakeLots:Array.from({length:25},()=>({eligible:0,excluded:0})),
+  earned:Array(25).fill(0),earnedLots:Array.from({length:25},()=>({eligible:0,excluded:0})),
+  collects:Array(25).fill(0),stake_t:now,plots:[null],
+  animals:ANIMALS.map(()=>({n:0,fu:0,pt:0,st:0,wa:0,an:[]})),
+  extra:{wa:[0],gxp:0},
+ };
+ const makeResponse=()=>({status:0,body:"",writeHead(status){this.status=status;},end(body=""){this.body=body;}});
+ const invoke=async(handler,url)=>{
+  const req=Readable.from([]);req.url=url;req.method="GET";const res=makeResponse();
+  await handler(req,res);return {status:res.status,body:JSON.parse(res.body||"{}")};
+ };
+ try{
+  await migrate(pool);
+  await createPlayer(pool,{id,name:"Ads HTTP integration",initialState:initial});
+  const service=createFarmApplicationService({pool,adsConfig:{adsBlockId:"ads-block",adsSecret:"ads-http-secret",monetagZone:"mon-zone",monetagSecret:"mon-http-secret",adMinWatchSec:10}});
+  assert.equal(service.legacyLifecycleReady,true);
+  const handler=createAdsCallbackHttpHandler({service,now:()=>now+20_000});
+  const adsTicket=await service.mutate({playerId:id,requestId:randomUUID(),route:"anuncio/inicio",payload:{tipo:"semillas"},now});
+  const wrongSecret=await invoke(handler,"/ads/reward?secret=wrong&userid="+id);
+  assert.equal(wrongSecret.status,401);
+  const adsResult=await invoke(handler,"/ads/reward?secret=ads-http-secret&userid="+id);
+  assert.equal(adsResult.status,200);assert.equal(adsResult.body.ok,true);
+  assert.equal((await pool.query("SELECT status FROM ad_tickets WHERE ymid=$1",[adsTicket.result.ymid])).rows[0].status,"rewarded");
+  assert.equal((await pool.query("SELECT COUNT(*)::int n FROM ad_rewards WHERE ymid=$1",[adsTicket.result.ymid])).rows[0].n,1);
+  const monetagTicket=await service.mutate({playerId:id,requestId:randomUUID(),route:"anuncio/inicio",payload:{tipo:"agua"},now:now+30_000});
+  const monetagUrl="/ads/monetag?secret=mon-http-secret&ymid="+encodeURIComponent(monetagTicket.result.ymid)+"&event_type=impression&reward_event_type=valued";
+  const [first,duplicate]=await Promise.all([invoke(handler,monetagUrl),invoke(handler,monetagUrl)]);
+  assert.equal(first.status,200);assert.equal(duplicate.status,200);
+  assert.equal([first.body,duplicate.body].filter(body=>body.recompensado===true).length,1);
+  assert.equal([first.body,duplicate.body].filter(body=>body.duplicate===true).length,1);
+  assert.equal((await pool.query("SELECT COUNT(*)::int n FROM ad_rewards WHERE ymid=$1",[monetagTicket.result.ymid])).rows[0].n,1);
  }finally{
   await pool.query("DELETE FROM ad_events WHERE player_id=$1",[id]).catch(()=>{});
   await pool.query("DELETE FROM ad_rewards WHERE player_id=$1",[id]).catch(()=>{});
