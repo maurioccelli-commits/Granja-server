@@ -1,11 +1,11 @@
 # Reconciliation against the current main branch
 
-Audit date: 2026-12-13. This is a read-only comparison; no main-branch file or production deployment was changed.
+Audit date: 2026-12-14. This is a read-only comparison; no main-branch file or production deployment was changed.
 
 ## Git ancestry
 
 - Merge base: `d4b79ee4405a1256814a8ce82c7d7d131f30e736`.
-- PostgreSQL work branch at audit: `rebuild/postgresql-native-v1`.
+- PostgreSQL work branch at audit: `rebuild/postgresql-native-v1`; current integration candidate is `test/postgresql-full-suite-20261214`.
 - Main was 11 commits ahead of the work branch's merge base. The work branch contains its own later implementations of the same PostgreSQL files, so a blind merge/cherry-pick would create add/add conflicts and could regress newer work.
 - The main-only commits reviewed were:
   - `bb7e2967e7f7ee7b7b43834f1554da9a0a8f76bc` — module inventory.
@@ -31,12 +31,12 @@ The current legacy source confirms that plot watering and animal-corral watering
 
 ## Do not merge blindly
 
-The branch is intentionally kept separate from production. A normal merge of the 11 main-only commits is not the correct operation because the branch already has independent, more complete versions of the same added files. Before any eventual PR, compare the reconciled tree and tests, then resolve history in a controlled integration branch. No merge into `main`, deployment, data import or cutover is authorized by this audit.
+The integration candidate still diverges from `main` by the 11 main-only commits listed above; the compared tree confirms the PG-native implementation is additive and independently developed. The main-only XP cap/helper, offline farmer, Stars catalogue, validation/reward and webhook behavior have corresponding PostgreSQL ports/tests. The isolated server mounts Stars invoice/webhook routes only when `STARS_ENABLED=true`; they remain disabled by default and require provider rehearsal. The current test branch passes 419 PostgreSQL integration tests plus full legacy/exchange/runtime/backup CI. This does not prove all 46 public-state fields against all 13 source players or full provider parity. Do not blindly merge/cherry-pick. Before any eventual PR, compare the reconciled tree and tests, then resolve history in a controlled integration branch. No merge into `main`, production deployment, data import or cutover is authorized by this audit.
 
 ## Remaining release blockers
 
-- Complete the public `view(p)` contract, including DB-backed ads, referrals, events, weather, coops, admin and marketplace fields.
-- Implement and mount the complete authenticated HTTP route surface; currently the new server only exposes health/readiness and returns 404 for gameplay routes. Generic action, cooperative, animal, Stars invoice/webhook and marketplace adapters are isolated and unmounted. The marketplace adapter now covers all five legacy endpoints with Telegram auth and bounded request bodies; the state endpoint invokes the player lifecycle before reading listings.
+- Complete the 46-field public `view(p)` golden comparison for all 13 source players at fixed timestamps. The renderer and route projections are wired; the source-player golden proof remains outstanding.
+- Finish remaining HTTP parity: admin market moderation, events and codes are now mounted; manual/automatic code publication uses a leased Telegram outbox worker. Verify exact frontend contracts for all legacy routes, provider callbacks, and remaining operational endpoints. The marketplace adapter now covers all five legacy endpoints with Telegram auth and bounded request bodies; the state endpoint invokes the player lifecycle before reading listings.
 - Cooperative membership, list, visit, help and weekly reward workflows are now wired; visit/help lock both players in ascending BIGINT order, run the legacy pre-action lifecycle for the second player and commit both states/help log/ledger atomically. Marketplace application methods and all five isolated HTTP routes exist; legacy response parity, rate-limit parity and full player lifecycle behavior still need validation.
 - Port event/admin/community/theme/decorative/TON/MGR read-only and action surfaces with feature gates.
 - Build golden fixtures from legacy `view(p)` and each action; compare outputs and side effects field-by-field.
