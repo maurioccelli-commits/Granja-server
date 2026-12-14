@@ -104,7 +104,7 @@ export function createPostgresAdminHttpHandler({pool,service,secret,publicStateC
  const getRailwayUsage=createRailwayUsage({env});
  return async function handleAdmin(req,res,url=new URL(req.url||"/","http://localhost")){
   const path=url.pathname;
-  const known=new Set(["/admin/stats","/admin/monetizacion","/admin/community","/admin/community/channel","/admin/community/sponsor","/admin/community/channel/delete","/admin/community/toggle","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos","/admin/mgr/readonly-status","/admin/mgr/ston-pool-read-only","/admin/mgr/audit-distribution","/admin/mgr/test-wallet-status","/admin/mgr/dashboard","/admin/mgr/players","/admin/mgr/withdrawals","/admin/mgr/wallets","/admin/mgr/ledger","/admin/mgr/activation-status","/admin/mgr/activation","/admin/dar","/admin/suspender","/admin/cosmeticos","/admin/granjero","/admin/eventos","/admin/evento","/admin/evento/accion","/admin/codigos","/admin/codigo","/admin/codigo/auto","/admin/codigo/accion","/admin/db/backups","/admin/db/backups/r2-health","/admin/railway-consumo","/admin/mercado","/admin/mercado/abuso","/admin/mercado/decisiones","/admin/mercado/jugador","/admin/mercado/riesgo","/admin/mercado/restricciones","/admin/mercado/jugador/decision","/admin/mercado/jugador/nota","/admin/mercado/riesgo/revisar","/admin/mercado/restringir","/admin/mercado/restriccion/levantar"]);
+  const known=new Set(["/admin/stats","/admin/monetizacion","/admin/community","/admin/community/channel","/admin/community/sponsor","/admin/community/channel/delete","/admin/community/toggle","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos","/admin/mgr/readonly-status","/admin/mgr/ston-pool-read-only","/admin/mgr/audit-distribution","/admin/mgr/test-wallet-status","/admin/mgr/dashboard","/admin/mgr/players","/admin/mgr/withdrawals","/admin/mgr/wallets","/admin/mgr/ledger","/admin/mgr/activation-status","/admin/mgr/activation","/admin/mgr/wallets/decision","/admin/dar","/admin/suspender","/admin/cosmeticos","/admin/granjero","/admin/eventos","/admin/evento","/admin/evento/accion","/admin/codigos","/admin/codigo","/admin/codigo/auto","/admin/codigo/accion","/admin/db/backups","/admin/db/backups/r2-health","/admin/railway-consumo","/admin/mercado","/admin/mercado/abuso","/admin/mercado/decisiones","/admin/mercado/jugador","/admin/mercado/riesgo","/admin/mercado/restricciones","/admin/mercado/jugador/decision","/admin/mercado/jugador/nota","/admin/mercado/riesgo/revisar","/admin/mercado/restringir","/admin/mercado/restriccion/levantar"]);
   if(!known.has(path))return false;
   if(!authorized(req,secret)){json(res,401,{error:"No autorizado"});return true;}
   const readOnly=["/admin/db/backups","/admin/db/backups/r2-health","/admin/railway-consumo","/admin/mercado","/admin/mercado/abuso","/admin/mercado/decisiones","/admin/mercado/jugador","/admin/mercado/riesgo","/admin/mercado/restricciones","/admin/eventos","/admin/codigos","/admin/stats","/admin/monetizacion","/admin/community","/admin/jugadores","/admin/alertas","/admin/registro","/admin/jugador","/admin/referidos","/admin/mgr/readonly-status","/admin/mgr/ston-pool-read-only","/admin/mgr/audit-distribution","/admin/mgr/test-wallet-status","/admin/mgr/dashboard","/admin/mgr/players","/admin/mgr/withdrawals","/admin/mgr/wallets","/admin/mgr/ledger","/admin/mgr/activation-status"].includes(path);
@@ -119,6 +119,25 @@ export function createPostgresAdminHttpHandler({pool,service,secret,publicStateC
     const body=await readBody(req);
     const result=await setMgrUnifiedActivation({pool,enabled:body.enabled,actor:"admin",now:timestamp,env});
     json(res,200,result);return true;
+   }
+   if(path==="/admin/mgr/wallets/decision"){
+    const body=await readBody(req),playerId=Number(body.playerId),decision=String(body.decision||"");
+    if(!Number.isSafeInteger(playerId)||playerId<=0||!["approved","rejected"].includes(decision)){json(res,400,{error:"Decisión o jugador inválido"});return true;}
+    const client=await pool.connect();
+    try{
+     await client.query("BEGIN");
+     const current=await client.query("SELECT address,network,status FROM mgr_wallets WHERE player_id=$1 FOR UPDATE",[playerId]);
+     const wallet=current.rows[0];
+     if(!wallet){await client.query("ROLLBACK");json(res,404,{error:"No existe una wallet vinculada para ese jugador"});return true;}
+     if(wallet.network!=="mainnet"||wallet.status!=="pending"){await client.query("ROLLBACK");json(res,409,{error:"Solo se pueden decidir wallets Mainnet pendientes"});return true;}
+     await client.query("UPDATE mgr_wallets SET status=$1,updated=$2 WHERE player_id=$3",[decision,timestamp,playerId]);
+     await client.query("INSERT INTO admin_audit(occurred_at,actor,action,player_id,detail) VALUES($1,'admin',$2,$3,$4::jsonb)",
+      [timestamp,"mgr_wallet_"+decision,playerId,JSON.stringify({address:wallet.address,network:wallet.network})]);
+     await client.query("COMMIT");
+     json(res,200,{ok:true,playerId,status:decision,updated:timestamp});
+    }catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}
+    finally{client.release();}
+    return true;
    }
    const mgrReadOnly=await readMgrAdminRoute({pool,path,url,env,now});
    if(mgrReadOnly){json(res,mgrReadOnly.status,mgrReadOnly.body);return true;}
