@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import {createPool} from "../db.js";
+import {migrate} from "../migrate.js";
+import {convertEligibleSeedsToMgr,exchangeMgrForSeeds} from "../application/mgr-accounting-operations.js";
+const pool=createPool();
+const playerId="987654321",now=Date.UTC(2026,11,14,12);
+const env={MGR_VALUE_PER_TOKEN:"120000",MGR_MIN_CONVERT:"0.001",MGR_DAILY_MAX_CONVERT:"500"};
+const crops=[{id:0,name:"Zanahoria",price:120,reward:120}];
+try{
+ await migrate(pool);
+ await pool.query("DELETE FROM mgr_ledger WHERE player_id=$1",[playerId]);
+ await pool.query("DELETE FROM players WHERE id=$1",[playerId]);
+ await pool.query("INSERT INTO players(id,telegram_user_id,name,state,created_at,updated_at) VALUES($1,$1,$2,$3::jsonb,1,1)",[playerId,"MGR integration player",JSON.stringify({seeds:[10],seedLots:[{eligible:8,excluded:2}]})]);
+ const config=await pool.query("SELECT exchange_enabled,seed_conversion_enabled,swaps_enabled FROM mgr_runtime_config WHERE id=1");
+ assert.deepEqual(config.rows[0],{exchange_enabled:false,seed_conversion_enabled:false,swaps_enabled:false});
+ const converted=await convertEligibleSeedsToMgr({pool,playerId,crop:0,qty:1,crops,env,now,reference:"conversion-1"});
+ assert.equal(converted.amountMGR,"0.001");
+ let player=await pool.query("SELECT state,mgr_balance_nano FROM players WHERE id=$1",[playerId]);
+ assert.equal(String(player.rows[0].mgr_balance_nano),"1000000");
+ assert.deepEqual(player.rows[0].state.seedLots[0],{eligible:7,excluded:2});
+ await assert.rejects(()=>convertEligibleSeedsToMgr({pool,playerId,crop:0,qty:8,crops,env,now,reference:"conversion-ineligible"}),/Solo podés convertir/);
+ const swapped=await exchangeMgrForSeeds({pool,playerId,crop:0,qty:1,crops,env,now,reference:"exchange-1"});
+ assert.equal(swapped.spentMGR,"0.001");
+ player=await pool.query("SELECT state,mgr_balance_nano FROM players WHERE id=$1",[playerId]);
+ assert.equal(String(player.rows[0].mgr_balance_nano),"0");
+ assert.deepEqual(player.rows[0].state.seedLots[0],{eligible:7,excluded:3});
+ const totals=await pool.query("SELECT COALESCE(SUM(mgr_delta_nano),0)::text AS ledger_total,(SELECT value FROM mgr_meta_nano WHERE key='allocated_total') AS allocated FROM mgr_ledger WHERE player_id=$1",[playerId]);
+ assert.equal(totals.rows[0].ledger_total,"0");
+ assert.equal(totals.rows[0].allocated,"0");
+ await pool.query("DELETE FROM mgr_ledger WHERE player_id=$1",[playerId]);
+ await pool.query("DELETE FROM players WHERE id=$1",[playerId]);
+ console.log("MGR_POSTGRES_ATOMIC_SEED_CONVERSION_OK");
+}finally{await pool.end();}
