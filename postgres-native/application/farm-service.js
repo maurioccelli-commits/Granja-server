@@ -166,7 +166,7 @@ export function createFarmApplicationService(options={}){
   });
   const afterAction=legacyHooks?.afterAction??options.afterAction??[];
   let telegramStars=null,telegramStarsCatalog=null;
-  if(legacyHooks){
+  if(legacyHooks && options.starsEnabled!==false){
     telegramStarsCatalog=createTelegramStarsCatalog(options.starsConfig||{});
     const prepareStarsPlayer=async({client,player,state,now})=>{
       const context={client,player,playerId:String(player.id),requestId:randomUUID(),now,route:"telegram_stars",displayName:String(player.name||"")};
