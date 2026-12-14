@@ -7,14 +7,14 @@ function fakePool(){
  const client={released:false,async query(sql,args=[]){
   if(sql==="BEGIN ISOLATION LEVEL READ COMMITTED"||sql==="COMMIT"||sql==="ROLLBACK")return {rows:[],rowCount:0};
   if(sql.includes("SELECT id FROM players"))return {rows:[{id:String(args[0])}],rowCount:1};
-  if(sql.includes("SELECT window_start,request_count FROM market_rate_limits")){
+  if(sql.includes("SELECT window_start,request_count FROM request_rate_limits")){
    const row=rows.get(String(args[0])+":"+args[1]);return {rows:row?[{...row}]:[],rowCount:row?1:0};
   }
-  if(sql.includes("INSERT INTO market_rate_limits")){
+  if(sql.includes("INSERT INTO request_rate_limits")){
    rows.set(String(args[0])+":"+args[1],{window_start:args[2],request_count:args[3]});return {rows:[],rowCount:1};
   }
-  if(sql.includes("INSERT INTO market_abuse_events")){abuse.push(args);return {rows:[],rowCount:1};}
-  if(sql.includes("DELETE FROM market_abuse_events"))return {rows:[],rowCount:0};
+  if(sql.includes("INSERT INTO request_abuse_events")){abuse.push(args);return {rows:[],rowCount:1};}
+  if(sql.includes("DELETE FROM request_abuse_events"))return {rows:[],rowCount:0};
   throw new Error("Unexpected SQL: "+sql);
  },release(){this.released=true;}};
  return {rows,abuse,pool:{connect:async()=>client}};
