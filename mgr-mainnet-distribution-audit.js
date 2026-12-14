@@ -12,6 +12,36 @@ export const MGR_MAINNET_MASTER = "0:945da96a0027ed7c48e7e121711482937b37981c937
 export const MGR_MAINNET_POOL_CONTRIBUTION_NANO = "8500000000000000";
 const MAINNET_API = "https://toncenter.com/api/v2";
 
+// Toncenter Mainnet limita las consultas por segundo. Compartir una cola evita
+// que auditorías simultáneas disparadas desde el panel se pisen entre sí.
+let toncenterQueue = Promise.resolve();
+let toncenterNextRequestAt = 0;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function runToncenterMethod(client, ...args) {
+  const execute = async () => {
+    for (let attempt = 0; ; attempt += 1) {
+      const wait = Math.max(0, toncenterNextRequestAt - Date.now());
+      if (wait) await sleep(wait);
+      toncenterNextRequestAt = Date.now() + 1200;
+      try {
+        return await client.runMethod(...args);
+      } catch (error) {
+        const status = Number(error?.response?.status || error?.status || error?.statusCode);
+        if (status !== 429 || attempt >= 3) throw error;
+        const retryAfter = Number(error?.response?.headers?.["retry-after"] || error?.response?.headers?.get?.("retry-after"));
+        const backoff = Number.isFinite(retryAfter) && retryAfter > 0
+          ? Math.min(retryAfter * 1000, 30000)
+          : Math.min(2500 * (2 ** attempt), 20000);
+        toncenterNextRequestAt = Math.max(toncenterNextRequestAt, Date.now() + backoff);
+      }
+    }
+  };
+  const pending = toncenterQueue.then(execute, execute);
+  toncenterQueue = pending.then(() => undefined, () => undefined);
+  return pending;
+}
+
 function formatNano(value) {
   const n = BigInt(value);
   const whole = n / 1_000_000_000n;
@@ -37,11 +67,11 @@ export async function verifyMGRMainnetDistribution({
 
   for (const item of MGR_MAINNET_DISTRIBUTION) {
     const owner = Address.parse(item.owner);
-    const derived = await client.runMethod(master, "get_wallet_address", [
+    const derived = await runToncenterMethod(client, master, "get_wallet_address", [
       { type: "slice", cell: beginCell().storeAddress(owner).endCell() },
     ]);
     const jettonWallet = derived.stack.readAddress();
-    const data = await client.runMethod(jettonWallet, "get_wallet_data");
+    const data = await runToncenterMethod(client, jettonWallet, "get_wallet_data");
     const balance = data.stack.readBigNumber();
     const actualOwner = data.stack.readAddress();
     const actualMaster = data.stack.readAddress();
