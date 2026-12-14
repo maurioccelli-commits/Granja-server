@@ -10,6 +10,7 @@ import {REFERRAL_RULES} from "../domains/referrals.js";
 import {createCodeAdminHandlers} from "../application/code-admin.js";
 import {spawnSync} from "node:child_process";
 import {createRailwayUsage} from "../../railway-usage.js";
+import {readMgrAdminRoute} from "../application/mgr-admin-readonly.js";
 
 const HOUR=3_600_000;
 function postgresR2Config(env=process.env){
@@ -109,6 +110,8 @@ export function createPostgresAdminHttpHandler({pool,service,secret,publicStateC
   if((readOnly&&req.method!=="GET")||(!readOnly&&req.method!=="POST")){json(res,405,{error:"Método no permitido"});return true;}
   try{
    const timestamp=now();
+   const mgrReadOnly=await readMgrAdminRoute({pool,path,url,env,now});
+   if(mgrReadOnly){json(res,mgrReadOnly.status,mgrReadOnly.body);return true;}
    if(path==="/admin/mgr/audit-distribution"){
     try{
      const audit=await verifyMGRMainnetDistribution();
