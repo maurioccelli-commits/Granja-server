@@ -13,20 +13,7 @@ Before persistence, legacy `put(p)` validates seed provenance for seeds, stakes,
 
 ## 2. Ordered preparation contract
 
-The legacy mutation wrapper is not just a handler. It runs the player's time-dependent lifecycle before the requested action. The observed ordering is:
-
-1. Load/create player and apply the supplied display name.
-2. Run premium farmer automation (`granjeroTrabaja`) from its stored last-tick to the bounded current time. It can perform many individual actions and itself calls accrual while replaying historical timestamps.
-3. Accrue staking rewards and update the staking timestamp.
-4. Advance plots, including growth, water depletion, sickness and death.
-5. Accrue animal production per individual animal, applying food/water limits, sickness and death.
-6. Roll daily streak and daily quests when the local game day changes.
-7. Clean/refresh farmer warning state where applicable.
-8. For actions that depend on orders, regenerate/update weekly orders after animal ownership changes.
-9. For referral-related actions, evaluate referral progress/rewards in the handler's legacy flow.
-10. Execute the requested domain action.
-11. Persist the player aggregate and all related relational records atomically.
-12. Build the returned state projection after the mutation has committed.
+The legacy mutation wrapper is not just a handler. It runs the player's time-dependent lifecycle before the requested action. The observed legacy wrapper order is: load/create player; optional Botanical Preview-only mutation; run nivelGranjero; enforce banned-account policy; sync the supplied display name; run premium farmer automation from its stored last-tick to the bounded current time (including its own historical accrual); accrue staking; advance plots; accrue animal production per individual animal; roll daily streak/quests; clean farmer warnings; execute the requested action; regenerate/update weekly orders; qualify referrals; mark last-seen; persist the aggregate and related relational records atomically; commit; then build the returned state projection. The PostgreSQL lifecycle adapter now invokes farmerLevel() during initializePlayer(), preserving the legacy nivelGranjero initialization of gxp/gmax before policy checks. Botanical Preview is not enabled in the production runtime.
 
 Important: the exact legacy order varies for specialized multi-player operations (market and cooperative help) and must be ported per action rather than blindly wrapped in one generic hook. Market purchase prepares buyer and seller, in stable transactional context; cooperative help prepares both helper and owner.
 
@@ -73,10 +60,10 @@ Do not replace this with a partial projection and mount the new frontend against
 
 ## 7. Current PostgreSQL branch status
 
-The PostgreSQL branch now includes the synchronous offline-farmer replay, a preloaded historical weather/event timeline, current modifiers for normal crop/animal/ads actions, transaction-scoped lifecycle adapters, player bootstrap defaults, individual animal care, progression/weekly-order handlers, relational referral linking/claims based only on HMAC-verified Telegram `start_param`, and product-specific Telegram Stars validation/reward application. Stars webhook HTTP adapter is tested but unmounted. Cooperative membership, leaderboard, weekly claim, visit and help application handlers are now connected; multi-player help/visit lock both player rows in ascending BIGINT order, use the legacy pre-action lifecycle on the second player, and persist both states and help/ledger records atomically. It still does **not** have the complete legacy public-state projection, the full event/market/ads/admin HTTP routes mounted, or golden-fixture parity for every legacy action.
+The PostgreSQL test branch includes synchronous offline-farmer replay, a preloaded historical weather/event timeline, the complete ordered lifecycle hooks (including farmer level initialization), PostgreSQL player locking and durable idempotent request replay, individual animal care, progression/weekly-order handlers, HMAC-verified referral start parameters, Stars invoice/pre-checkout/successful-payment services, Adsgram/Monetag ticket creation and callback handlers, event/code/admin routes, market moderation, and co-op visit/help transactions with both player locks acquired in ascending BIGINT order. The composition root mounts game, animal, market, legacy-read, Ads callback, admin, and feature-gated Stars routes. MGR/TON state is read-only and transaction paths are locked. CI run 49197997368 passed 419 PostgreSQL integration tests, the actual runtime smoke, backup/restore rehearsal and frontend syntax checks. This does **not** prove all 46 public-state fields against all 13 source players, provider-signed end-to-end delivery, full concurrency parity or offsite restore.
 
 Consequently:
-- keep the animal routes unmounted until lifecycle + state projection are complete;
 - do not point the Railway service at this branch yet;
-- do not import production SQLite data or perform a cutover;
+- do not perform a production import or cutover;
+- complete 46-field golden fixtures for all 13 source players, provider callback replay, concurrency/rollback and offsite restore drills;
 - continue using legacy source as the behavioral oracle and build golden tests before declaring parity.
