@@ -40,10 +40,23 @@ jobs:
           DATABASE_URL: postgres://granja_test:granja_test@localhost:5432/granja_test
       - name: PostgreSQL backup and restore rehearsal
         run: |
-          sudo apt-get update
-          sudo apt-get install -y postgresql-client
+          mkdir -p /tmp/pg-tools /tmp/granja-pg-backups
+          cat > /tmp/pg-tools/pg_dump <<'EOF'
+          #!/usr/bin/env bash
+          exec docker run --rm --network host -v /tmp/granja-pg-backups:/tmp/granja-pg-backups postgres:16 pg_dump "$@"
+          EOF
+          cat > /tmp/pg-tools/pg_restore <<'EOF'
+          #!/usr/bin/env bash
+          exec docker run --rm --network host -v /tmp/granja-pg-backups:/tmp/granja-pg-backups postgres:16 pg_restore "$@"
+          EOF
+          cat > /tmp/pg-tools/psql <<'EOF'
+          #!/usr/bin/env bash
+          exec docker run --rm --network host postgres:16 psql "$@"
+          EOF
+          chmod +x /tmp/pg-tools/*
+          export PATH="/tmp/pg-tools:$PATH"
+          docker run --rm postgres:16 pg_dump --version
           bash -n postgres-native/scripts/pg-backup.sh
-          mkdir -p /tmp/granja-pg-backups
           bash postgres-native/scripts/pg-backup.sh backup /tmp/granja-pg-backups
           BACKUP_FILE="$(find /tmp/granja-pg-backups -name '*.dump' -print -quit)"
           test -n "$BACKUP_FILE"
