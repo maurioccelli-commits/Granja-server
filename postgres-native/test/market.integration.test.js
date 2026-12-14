@@ -127,3 +127,37 @@ test("marketplace risk monitor flags eight repeated trades within ten minutes wi
   await pool.query("DELETE FROM players WHERE id=ANY($1::bigint[])",[[sellerId,buyerId]]).catch(()=>{});await pool.end();
  }
 });
+
+test("concurrent buyers cannot oversell the final marketplace unit",{skip:!process.env.DATABASE_URL},async()=>{
+ const pool=createPool(),base=BigInt(Date.now())*100000n+997n,sellerId=base.toString(),buyerA=(base+1n).toString(),buyerB=(base+2n).toString(),now=Date.now();
+ let listingId;
+ try{
+  await migrate(pool);
+  await createPlayer(pool,{id:sellerId,name:"Race seller",initialState:state({seeds:1,eligible:1})});
+  await createPlayer(pool,{id:buyerA,name:"Race buyer A",initialState:state({harv:500})});
+  await createPlayer(pool,{id:buyerB,name:"Race buyer B",initialState:state({harv:500})});
+  const market=createMarketApplicationService({pool,active:true,crops:Array.from({length:25},(_,i)=>({name:"Crop "+i})),animals:[]});
+  const published=await market.publish({playerId:sellerId,requestId:randomUUID(),payload:{itemType:"seed",itemId:0,qty:1,payType:"harv",payId:0,unitPrice:100},now});
+  listingId=published.result.listingId;
+  const results=await Promise.allSettled([
+   market.buy({playerId:buyerA,requestId:randomUUID(),payload:{listingId,qty:1},now:now+1}),
+   market.buy({playerId:buyerB,requestId:randomUUID(),payload:{listingId,qty:1},now:now+1}),
+  ]);
+  assert.equal(results.filter(result=>result.status==="fulfilled").length,1);
+  assert.equal(results.filter(result=>result.status==="rejected").length,1);
+  const listing=(await pool.query("SELECT status,qty_left FROM market_listings WHERE id=$1",[listingId])).rows[0];
+  assert.equal(Number(listing.qty_left),0);
+  assert.equal(listing.status,"sold");
+  const ledger=await pool.query("SELECT kind,item_qty FROM market_ledger WHERE listing_id=$1 ORDER BY id",[listingId]);
+  assert.deepEqual(ledger.rows.map(row=>row.kind),["published","purchase"]);
+  assert.equal(Number(ledger.rows[1].item_qty),1);
+  const buyers=await Promise.all([getPlayer(pool,buyerA),getPlayer(pool,buyerB)]);
+  assert.equal(buyers.filter(player=>player.state.seeds[0]===1).length,1);
+  assert.equal(buyers.filter(player=>player.state.harv===400).length,1);
+ }finally{
+  if(listingId){await pool.query("DELETE FROM market_reviews WHERE listing_id=$1",[listingId]).catch(()=>{});await pool.query("DELETE FROM market_ledger WHERE listing_id=$1",[listingId]).catch(()=>{});await pool.query("DELETE FROM market_listings WHERE id=$1",[listingId]).catch(()=>{});}
+  await pool.query("DELETE FROM market_requests WHERE actor_id=ANY($1::bigint[])",[[sellerId,buyerA,buyerB]]).catch(()=>{});
+  await pool.query("DELETE FROM players WHERE id=ANY($1::bigint[])",[[sellerId,buyerA,buyerB]]).catch(()=>{});
+  await pool.end();
+ }
+});
