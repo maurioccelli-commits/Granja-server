@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import {Readable} from "node:stream";
 import {createLegacyReadHttpHandler} from "../http/legacy-read-routes.js";
 
 const token="legacy-read-test",now=Date.UTC(2026,11,14,12);
@@ -18,17 +19,22 @@ function setup(){
   calls.push({sql,args});
   if(sql.includes("SELECT id,banned FROM players"))return {rows:[{id:"77",banned:false}]};
   if(sql.includes("FROM farm_activity"))return {rows:[{id:"25",event_type:"cosecha",description:"Cosechaste trigo",created:now-1000}]};
+  if(sql.includes("SELECT chat_id FROM community_channels"))return {rowCount:1,rows:[{chat_id:"@test_channel"}]};
+  if(sql.includes("SELECT url FROM community_sponsors"))return {rowCount:1,rows:[{url:"https://t.me/app?startapp=promo"}]};
   if(sql.includes("FROM community_channels"))return {rows:[{id:"canal",title:"Canal",url:"https://t.me/test"}]};
   if(sql.includes("FROM community_sponsors"))return {rows:[{id:"sponsor",title:"Patrocinador"}]};
   if(sql.includes("FROM community_claims"))return {rows:[{kind:"channel",item_id:"canal"}]};
   throw new Error("Unexpected query: "+sql);
  }};
  const service={mutate:async args=>{calls.push({lifecycle:args});return {ok:true};},rankingView:async(playerId,at)=>{calls.push({rankingView:{playerId,at}});return {weekly:{top:[],me:null},monthly:{top:[],me:null},staked:{top:[],me:null}};}};
- return {handler:createLegacyReadHttpHandler({pool,service,botToken:token,now:()=>now}),calls};
+ return {handler:createLegacyReadHttpHandler({pool,service,botToken:token,fetchImpl:async(_url,options)=>({ok:true,json:async()=>({ok:true,result:{status:"member"}})}),now:()=>now}),calls};
 }
 const url=path=>new URL(path,"http://localhost");
-function req(path,method="GET",auth=true){
- return {url:path,method,headers:auth?{"x-telegram-init-data":initData()}:{}};
+function req(path,method="GET",auth=true,body){
+ const bytes=body===undefined?Buffer.alloc(0):Buffer.from(JSON.stringify(body));
+ const request=Readable.from(bytes.length?[bytes]:[]);
+ request.url=path;request.method=method;request.headers={...(auth?{"x-telegram-init-data":initData()}:{}),"content-type":"application/json","content-length":String(bytes.length)};
+ return request;
 }
 
 test("GET /api/mi-granja runs lifecycle and returns legacy cursor pagination",async()=>{
@@ -73,4 +79,19 @@ test("POST /api/ranking runs one authenticated lifecycle and returns the Postgre
  const body=JSON.parse(res.body);assert.deepEqual(body.weekly,{top:[],me:null});
  assert.equal(calls.filter(x=>x.lifecycle).length,1);
  assert.deepEqual(calls.find(x=>x.rankingView).rankingView,{playerId:"77",at:now});
+});
+
+test("channel reward verifies Telegram membership and grants excluded seed through PostgreSQL action",async()=>{
+ const {handler,calls}=setup(),request=req("/api/community/reclamar-canal","POST",true,{channelId:"canal"}),res=response();
+ await handler(request,res,url(request.url));assert.equal(res.status,200);
+ assert.equal(JSON.parse(res.body).playerId,"77");
+ const action=calls.find(x=>x.lifecycle?.route==="community/reward");
+ assert.equal(action.lifecycle.payload.kind,"channel");assert.equal(action.lifecycle.payload.itemId,"canal");
+});
+
+test("sponsor click grants daily reward and returns trusted configured URL",async()=>{
+ const {handler,calls}=setup(),request=req("/api/community/abrir-patrocinador","POST",true,{sponsorId:"sponsor"}),res=response();
+ await handler(request,res,url(request.url));assert.equal(res.status,200);
+ assert.deepEqual(JSON.parse(res.body),{ok:true,duplicate:false,reward:25,currency:"harvest",url:"https://t.me/app?startapp=promo"});
+ assert.equal(calls.find(x=>x.lifecycle?.route==="community/reward").lifecycle.payload.kind,"sponsor");
 });
