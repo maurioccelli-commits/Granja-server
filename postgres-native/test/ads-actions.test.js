@@ -13,6 +13,7 @@ function client({usage={day_count:0,hour_count:0,last_any:null},ticket=null,clai
  return {calls,query:async(sql,params)=>{
   calls.push({sql,params});
   if(sql.includes("AS day_count"))return {rows:[usage],rowCount:1};
+  if(sql.includes("SELECT 1 FROM ad_tickets"))return {rows:[],rowCount:0};
   if(sql.includes("SELECT * FROM ad_tickets"))return {rows:ticket?[ticket]:[],rowCount:ticket?1:0};
   if(sql.includes("INSERT INTO ad_rewards"))return {rows:claim?[{ymid:params[0]}]:[],rowCount:claim?1:0};
   if(sql.includes("SELECT COUNT(*)::int AS count FROM ad_log"))return {rows:[{count}],rowCount:1};
