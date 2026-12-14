@@ -34,6 +34,14 @@ try{
   await waitForReady();
   const health=await fetch(base+"/health");
   if(health.status!==200)throw new Error(`/health returned ${health.status}`);
+  const home=await fetch(base+"/");
+  if(home.status!==200||!(await home.text()).includes("<html"))throw new Error(`Mini App static entry failed: ${home.status}`);
+  const admin=await fetch(base+"/admin");
+  if(admin.status!==200||!(await admin.text()).includes("<html"))throw new Error(`Admin static entry failed: ${admin.status}`);
+  const manifest=await fetch(base+"/tonconnect-manifest.json");
+  if(manifest.status!==200||!String(manifest.headers.get("content-type")).includes("application/json"))throw new Error(`TON Connect manifest failed: ${manifest.status}`);
+  const traversal=await fetch(base+"/..%2F..%2Fpackage.json");
+  if(traversal.status!==404)throw new Error(`Static path traversal was not blocked: ${traversal.status}`);
   const unauthenticated=await fetch(base+"/api/estado");
   if(unauthenticated.status!==401)throw new Error(`/api/estado expected 401 without Telegram initData, got ${unauthenticated.status}`);
   const now=Date.now(),playerId="900000001";
@@ -64,7 +72,7 @@ try{
   if(JSON.stringify(replayed.plots[0])!==JSON.stringify(planted.plots[0]))throw new Error("Idempotent sow replay changed the planted crop");
   const missing=await fetch(base+"/api/not-a-real-route");
   if(missing.status!==404)throw new Error(`unknown route expected 404, got ${missing.status}`);
-  console.log("POSTGRES_RUNTIME_SMOKE_OK: boot, migrations, Telegram auth, public state, seed purchase, sowing, idempotent replay and 404 dispatch");
+  console.log("POSTGRES_RUNTIME_SMOKE_OK: boot, migrations, static Mini App/admin, TON manifest, traversal guard, Telegram auth, public state, seed purchase, sowing, idempotent replay and 404 dispatch");
 }catch(error){
   console.error(error);
   process.exitCode=1;
