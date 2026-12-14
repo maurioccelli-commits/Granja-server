@@ -37,7 +37,7 @@ try{
   const unauthenticated=await fetch(base+"/api/estado");
   if(unauthenticated.status!==401)throw new Error(`/api/estado expected 401 without Telegram initData, got ${unauthenticated.status}`);
   const now=Date.now(),playerId="900000001";
-  const legacyRow={id:playerId,created:now,last_seen:now,collect_t:0,nt_at:0,extra:"{}",seeds:JSON.stringify(Array(25).fill(0)),stakes:JSON.stringify(Array(25).fill(0)),earned:JSON.stringify(Array(25).fill(0)),plots:"[]",collects:"[]",animals:null,harv:0,stake_t:0,seed:0,stake:0,stake_earned:0,name:"Runtime smoke",banned:0};
+  const legacyRow={id:playerId,created:now,last_seen:now,collect_t:0,nt_at:0,extra:"{}",seeds:JSON.stringify(Array(25).fill(0)),stakes:JSON.stringify(Array(25).fill(0)),earned:JSON.stringify(Array(25).fill(0)),plots:JSON.stringify([null,null,null]),collects:"[]",animals:null,harv:1000,stake_t:0,seed:0,stake:0,stake_earned:0,name:"Runtime smoke",banned:0};
   const player=legacyPlayerRowToRecord(legacyRow);
   await smokePool.query("INSERT INTO players(id,telegram_user_id,name,banned,state,created_at,updated_at) VALUES($1,$1,$2,FALSE,$3::jsonb,$4,$5) ON CONFLICT(id) DO UPDATE SET telegram_user_id=EXCLUDED.telegram_user_id,name=EXCLUDED.name,banned=FALSE,state=EXCLUDED.state,created_at=EXCLUDED.created_at,updated_at=EXCLUDED.updated_at",[playerId,player.name,JSON.stringify(player.state),player.created_at,player.updated_at]);
   const botToken="postgres-runtime-smoke-token";
@@ -49,9 +49,22 @@ try{
   const stateBody=await stateResponse.json();
   if(stateResponse.status!==200)throw new Error(`Authenticated /api/estado failed ${stateResponse.status}: ${JSON.stringify(stateBody)}`);
   if(!stateBody||typeof stateBody!=="object"||!Array.isArray(stateBody.plots)||!Array.isArray(stateBody.animals))throw new Error("Authenticated /api/estado returned an incomplete player projection");
+  const authHeaders={"x-telegram-init-data":params.toString(),"content-type":"application/json"};
+  const buyId="00000000-0000-4000-8000-000000000101";
+  const buy=await fetch(base+"/api/comprar-semilla",{method:"POST",headers:{...authHeaders,"x-request-id":buyId},body:JSON.stringify({crop:0,qty:1})});
+  const bought=await buy.json();
+  if(buy.status!==200||bought.actionResult?.ok!==true)throw new Error(`Authenticated seed purchase failed ${buy.status}: ${JSON.stringify(bought)}`);
+  const plantId="00000000-0000-4000-8000-000000000102";
+  const plant=await fetch(base+"/api/sembrar",{method:"POST",headers:{...authHeaders,"x-request-id":plantId},body:JSON.stringify({plot:0,crop:0})});
+  const planted=await plant.json();
+  if(plant.status!==200||planted.actionResult?.ok!==true||!planted.plots?.[0])throw new Error(`Authenticated sow action failed ${plant.status}: ${JSON.stringify(planted)}`);
+  const replay=await fetch(base+"/api/sembrar",{method:"POST",headers:{...authHeaders,"x-request-id":plantId},body:JSON.stringify({plot:0,crop:0})});
+  const replayed=await replay.json();
+  if(replay.status!==200||!replayed.plots?.[0])throw new Error(`Idempotent sow replay failed ${replay.status}: ${JSON.stringify(replayed)}`);
+  if(JSON.stringify(replayed.plots[0])!==JSON.stringify(planted.plots[0]))throw new Error("Idempotent sow replay changed the planted crop");
   const missing=await fetch(base+"/api/not-a-real-route");
   if(missing.status!==404)throw new Error(`unknown route expected 404, got ${missing.status}`);
-  console.log("POSTGRES_RUNTIME_SMOKE_OK: server boot, migrations, readiness, auth guard and 404 dispatch");
+  console.log("POSTGRES_RUNTIME_SMOKE_OK: boot, migrations, Telegram auth, public state, seed purchase, sowing, idempotent replay and 404 dispatch");
 }catch(error){
   console.error(error);
   process.exitCode=1;
