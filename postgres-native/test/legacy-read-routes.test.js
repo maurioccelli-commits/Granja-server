@@ -23,7 +23,7 @@ function setup(){
   if(sql.includes("FROM community_claims"))return {rows:[{kind:"channel",item_id:"canal"}]};
   throw new Error("Unexpected query: "+sql);
  }};
- const service={mutate:async args=>{calls.push({lifecycle:args});return {ok:true};}};
+ const service={mutate:async args=>{calls.push({lifecycle:args});return {ok:true};},rankingView:async(playerId,at)=>{calls.push({rankingView:{playerId,at}});return {weekly:{top:[],me:null},monthly:{top:[],me:null},staked:{top:[],me:null}};}};
  return {handler:createLegacyReadHttpHandler({pool,service,botToken:token,now:()=>now}),calls};
 }
 const url=path=>new URL(path,"http://localhost");
@@ -65,4 +65,12 @@ test("legacy read endpoints require signed Telegram identity and ignore unrelate
  const {handler}=setup();
  const bad=req("/api/mi-granja","GET",false),badRes=response();await handler(bad,badRes,url(bad.url));assert.equal(badRes.status,401);
  const unknown=req("/api/not-implemented"),unknownRes=response();assert.equal(await handler(unknown,unknownRes,url(unknown.url)),false);
+});
+
+test("POST /api/ranking runs one authenticated lifecycle and returns the PostgreSQL leaderboard",async()=>{
+ const {handler,calls}=setup(),request=req("/api/ranking","POST"),res=response();
+ assert.equal(await handler(request,res,url(request.url)),true);assert.equal(res.status,200);
+ const body=JSON.parse(res.body);assert.deepEqual(body.weekly,{top:[],me:null});
+ assert.equal(calls.filter(x=>x.lifecycle).length,1);
+ assert.deepEqual(calls.find(x=>x.rankingView).rankingView,{playerId:"77",at:now});
 });
