@@ -303,6 +303,7 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
     json(res,200,{ok:true,code});return true;
    }
    if(path==="/admin/codigo/accion"){
+    if(body.accion==="publicar")fail("La publicación en canal requiere habilitar el worker de Telegram.");
     await withTransaction(pool,async client=>{await CODE_ADMIN.accion({client,actor:"admin",now:timestamp,requestId:randomUUID()},{code:body.code,accion:body.accion});});
     json(res,200,{ok:true});return true;
    }
