@@ -58,7 +58,7 @@ Some families above have domain/schema foundations but not complete application 
 
 ## Administrative and static-server surfaces still missing
 
-The PostgreSQL listener currently dispatches API adapters plus `/health` and `/ready`; it does not yet serve the legacy static Mini App or admin UI. A cutover would therefore break the web entry points even if the API suites pass.
+The PostgreSQL listener now serves `/`, `/index.html`, `/admin`, `/admin.html` and static assets from `public/`, with path traversal protection and MIME types. The admin HTTP API itself is still not mounted.
 
 The following legacy administrative route families are not mounted in the PostgreSQL server:
 
@@ -68,7 +68,7 @@ The following legacy administrative route families are not mounted in the Postgr
 - Market moderation: `/admin/mercado`, `/admin/mercado/abuso`, `/admin/mercado/decisiones`, `/admin/mercado/jugador`, `/admin/mercado/jugador/decision`, `/admin/mercado/jugador/nota`, `/admin/mercado/riesgo/*`, `/admin/mercado/restricciones`, `/admin/mercado/restringir`, `/admin/mercado/restriccion/levantar`.
 - MGR admin review and wallet operations: `/admin/mgr/*` and `/admin/mgr-wallet/*`. Keep these unavailable or read-only until the PostgreSQL MGR accounting and approval workflows are independently ported and reconciled.
 - Backup and Railway operations: `/admin/db/backups/*`, `/admin/railway-consumo`. SQLite backup endpoints must not be reused for PostgreSQL; implement and rehearse PostgreSQL-native backup/restore with explicit RPO/RTO before cutover.
-- Static entry points and assets: `/`, `/index.html`, `/admin`, `/admin.html`, and the rest of `public/` are not served by `postgres-native/server.js` yet.
+- Static entry points and assets: `/`, `/index.html`, `/admin`, `/admin.html`, `tonconnect-manifest.json` and the rest of `public/` are served by `postgres-native/server.js`; the runtime smoke test verifies the Mini App/admin HTML, TON manifest and traversal guard.
 
 These are cutover blockers, not optional cleanup. Admin authentication/authorization and audit logging must be preserved; never expose an admin handler merely because its URL is mounted.
 
