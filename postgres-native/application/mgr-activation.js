@@ -3,6 +3,7 @@ import { getMGRExchangePool, simulateMGRExchangeQuote } from "../../mgr-exchange
 
 const NANO = 1_000_000_000n;
 const MAX_SUPPLY = 1_000_000_000n * NANO;
+const TREASURY_ALLOCATION_CAP = 595_000_000n * NANO;
 const formatNano = value => {
   const n=BigInt(String(value||"0")),whole=n/NANO,fraction=(n%NANO).toString().padStart(9,"0").replace(/0+$/,"");
   return fraction?whole+"."+fraction:String(whole);
@@ -23,19 +24,19 @@ export async function checkMgrActivationReadiness({pool,env=process.env,fetchImp
   } catch(error) { add("schema","Contabilidad y controles PostgreSQL",false,error.message); }
   let allocated=0n,treasury=0n;
   try {
-    const result=await pool.query("SELECT m.value,COALESCE((SELECT SUM(mgr_balance_nano)::text FROM players),'0') AS player_total FROM mgr_meta_nano m WHERE m.key='allocated_total'");
+    const result=await pool.query("SELECT m.value,COALESCE((SELECT SUM(mgr_balance_nano)::text FROM players),'0') AS player_total,COALESCE((SELECT SUM(mgr_delta_nano)::text FROM mgr_ledger),'0') AS ledger_total FROM mgr_meta_nano m WHERE m.key='allocated_total'");
     if(!result.rowCount)throw new Error("No existe allocated_total");
-    allocated=BigInt(result.rows[0].value);const playerTotal=BigInt(result.rows[0].player_total);
-    add("ledger","Saldos y reserva interna conciliados",allocated===playerTotal&&allocated<=MAX_SUPPLY,
-      "Asignado: "+formatNano(allocated)+" MGR · saldos de jugadores: "+formatNano(playerTotal)+" MGR.");
+    allocated=BigInt(result.rows[0].value);const playerTotal=BigInt(result.rows[0].player_total),ledgerTotal=BigInt(result.rows[0].ledger_total);
+    add("ledger","Saldos, libro y reserva interna conciliados",allocated===playerTotal&&playerTotal===ledgerTotal&&allocated<=MAX_SUPPLY&&allocated<=TREASURY_ALLOCATION_CAP,
+      "Asignado: "+formatNano(allocated)+" MGR · saldos: "+formatNano(playerTotal)+" MGR · libro: "+formatNano(ledgerTotal)+" MGR · límite respaldado por tesorería: 595.000.000 MGR.");
   } catch(error) { add("ledger","Saldos y reserva interna conciliados",false,error.message); }
   if(env.TONCENTER_MAINNET_API_KEY||env.TONCENTER_API_KEY){
     try {
       const audit=await verifyMGRMainnetDistribution();
       const treasuryRow=audit.results?.find(row=>row.id==="treasury");
       treasury=BigInt(treasuryRow?.balanceNano||"0");
-      add("distribution","Distribución Mainnet y reserva de tesorería",audit.ok&&treasury>=allocated,
-        audit.ok?"Cinco wallets verificadas; tesorería "+formatNano(treasury)+" MGR; pasivos internos "+formatNano(allocated)+" MGR.": "La auditoría on-chain no concilia todas las wallets o el suministro.");
+      add("distribution","Distribución Mainnet y reserva de tesorería",audit.ok&&treasury>=TREASURY_ALLOCATION_CAP,
+        audit.ok?"Cinco wallets verificadas; tesorería "+formatNano(treasury)+" MGR; capacidad interna máxima 595.000.000 MGR.": "La auditoría on-chain no concilia todas las wallets o el suministro.");
     } catch(error) { add("distribution","Distribución Mainnet y reserva de tesorería",false,"No se pudo verificar TON Mainnet: "+error.message); }
   } else add("distribution","Distribución Mainnet y reserva de tesorería",false,"Falta TONCENTER_MAINNET_API_KEY.");
   try {
@@ -51,8 +52,11 @@ export async function checkMgrActivationReadiness({pool,env=process.env,fetchImp
   const value=Number(env.MGR_VALUE_PER_TOKEN||120000),minimum=Number(env.MGR_MIN_CONVERT||0.001),daily=Number(env.MGR_DAILY_MAX_CONVERT||500);
   add("conversion","Reglas de conversión de semillas",Number.isSafeInteger(value)&&value>0&&Number.isFinite(minimum)&&minimum>=0.001&&Number.isFinite(daily)&&daily>0,
     "Equivalencia "+value+" · mínimo "+minimum+" MGR · máximo diario "+daily+" MGR. Las semillas sin procedencia verificable y los regalos quedan excluidos.");
-  add("wallet","Firma de swaps protegida por TON Proof y aprobación",true,
-    "Cada swap exigirá wallet Mainnet vinculada y aprobada; no se habilitan retiros con este control.");
+  try {
+    const wallets=await pool.query("SELECT COUNT(*)::int AS total,COUNT(*) FILTER (WHERE network='mainnet' AND status IN ('pending','approved','rejected'))::int AS valid FROM mgr_wallets");
+    add("wallet","Registro de wallets TON Proof",wallets.rows[0]?.total===wallets.rows[0]?.valid,
+      "Wallets registradas: "+Number(wallets.rows[0]?.total||0)+". Las operaciones de cada jugador exigirán aprobación Mainnet.");
+  } catch(error) { add("wallet","Registro de wallets TON Proof",false,error.message); }
   add("engine","Operaciones internas con transacción PostgreSQL",true,
     "Conversión y canje inverso usan bloqueo de fila, ledger, límites y reversión atómica.");
   return {ready:checks.every(check=>check.ok),checks,allocatedMGR:formatNano(allocated),treasuryMGR:formatNano(treasury),
