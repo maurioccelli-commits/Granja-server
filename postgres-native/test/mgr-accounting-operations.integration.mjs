@@ -15,6 +15,7 @@ try{
  assert.deepEqual(config.rows[0],{exchange_enabled:false,seed_conversion_enabled:false,swaps_enabled:false});
  const converted=await convertEligibleSeedsToMgr({pool,playerId,crop:0,qty:1,crops,env,now,reference:"conversion-1"});
  assert.equal(converted.amountMGR,"0.001");
+ await assert.rejects(()=>convertEligibleSeedsToMgr({pool,playerId,crop:0,qty:1,crops,env,now,reference:"conversion-1"}),/duplicate key/);
  let player=await pool.query("SELECT state,mgr_balance_nano FROM players WHERE id=$1",[playerId]);
  assert.equal(String(player.rows[0].mgr_balance_nano),"1000000");
  assert.deepEqual(player.rows[0].state.seedLots[0],{eligible:7,excluded:2});
