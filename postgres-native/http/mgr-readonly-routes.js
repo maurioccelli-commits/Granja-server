@@ -94,6 +94,11 @@ export function createMgrReadOnlyHttpHandler({pool,service,botToken,env=process.
     json(res,200,await readTonStatus(pool,playerId,env));
     return true;
    }
+   if(url.pathname==="/api/exchange/mgr/pool"){
+    try{const result=await getMGRExchangePool({env,fetchImpl});json(res,200,{...result,transactionsEnabled:false,trialEnabled:false,trialAuthorized:false,readOnly:true});}
+    catch(error){json(res,502,{ok:false,readOnly:true,transactionsEnabled:false,error:String(error?.message||"No se pudo consultar STON.fi").slice(0,200)});}
+    return true;
+   }
    if(url.pathname==="/api/exchange/mgr/quote"){
     try{const result=await simulateMGRExchangeQuote({direction:body.direction,amount:body.amount,fetchImpl});json(res,200,{...result,readOnly:true,transactionsEnabled:false});}
     catch(error){json(res,422,{ok:false,readOnly:true,transactionsEnabled:false,error:String(error?.message||"No se pudo cotizar").slice(0,200)});}
