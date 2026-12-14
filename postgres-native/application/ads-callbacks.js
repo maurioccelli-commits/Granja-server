@@ -65,7 +65,10 @@ export function createAdsProviderCallbacks({pool,mutate,config={}}={}){
     return {ok:true,registrado:true,recompensa:false};
    const already=await pool.query("SELECT 1 FROM ad_rewards WHERE ymid=$1",[ymid]);
    if(already.rowCount)return {ok:true,duplicate:true};
-   await mutate({playerId:String(ticket.player_id),requestId:randomUUID(),route:"ad/reward",payload:{provider:"monetag",ymid,source:"monetag_callback"},now});
+   const mutation=await mutate({playerId:String(ticket.player_id),requestId:randomUUID(),route:"ad/reward",payload:{provider:"monetag",ymid,source:"monetag_callback"},now});
+   const outcome=mutation?.result??mutation;
+   if(outcome?.duplicate)return {ok:true,duplicate:true};
+   if(outcome?.notRewarded||outcome?.expired)return {ok:true,registrado:true,recompensa:false};
    return {ok:true,recompensado:true};
   },
  });
