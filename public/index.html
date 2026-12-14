@@ -1505,7 +1505,9 @@ function renderMgr() {
   const w = M.wallet;
   $("mgrWallet").textContent = w ? `${w.address} · ${w.network} · Estado: ${w.status === "approved" ? "Aprobada" : w.status === "rejected" ? "Rechazada" : "Pendiente de revisión"}` : "Todavía no conectaste una wallet.";
   $("mgrWithdraw").disabled = true;
-  $("mgrConnect").disabled = M.conversion?.accountingAvailable !== true;\n  $("mgrConvert").disabled = $("mgrBuySeeds").disabled = true;\n  $("mgrCrop").disabled = $("mgrQty").disabled = $("mgrBuyCrop").disabled = $("mgrBuyQty").disabled = $("mgrWithdrawAmount").disabled = true;
+  $("mgrConnect").disabled = M.conversion?.accountingAvailable !== true;
+  $("mgrConvert").disabled = $("mgrBuySeeds").disabled = true;
+  $("mgrCrop").disabled = $("mgrQty").disabled = $("mgrBuyCrop").disabled = $("mgrBuyQty").disabled = $("mgrWithdrawAmount").disabled = true;
   const sel$ = $("mgrCrop"), keep = sel$.value;
   sel$.innerHTML = S.crops.map((c) => `<option value="${c.id}">${EMOJI[c.id]} ${c.name} · tenés ${num(M.seeds[c.id])} · 🌾${num(c.price)} c/u</option>`).join("");
   if (keep) sel$.value = keep;
