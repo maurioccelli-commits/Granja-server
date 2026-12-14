@@ -123,7 +123,7 @@
     $("exExecute").textContent=swapBusy?"Preparando intercambio…":"Confirmar intercambio en TON Connect";
     if(!enabled)$("exWalletStatus").textContent="🔒 El Exchange está bloqueado. Se habilita junto con la conversión desde el panel administrativo.";
     else if(!approved)$("exWalletStatus").textContent="🔐 Conectá tu wallet Mainnet con TON Proof y esperá la aprobación administrativa.";
-    else if(!connected)$("exWalletStatus").textContent="Wallet aprobada. Conectala en esta pantalla o en la pestaña MGR para firmar intercambios.";
+    else if(!connected)$("exWalletStatus").textContent="Wallet aprobada. Conectala en esta pantalla para firmar intercambios.";
     else $("exWalletStatus").textContent="Wallet Mainnet aprobada y conectada: "+short(walletStatus.wallet.address)+".";
   }
   async function refreshAccess(){
