@@ -76,6 +76,8 @@ export function createAdsActionHandlers({config={},modifiers=()=>({}),rng=Math.r
   if(!claimed.rowCount)return {ok:true,duplicate:true,ymid:ticket.ymid};
   const {reward,ledger}=applyReward(state,ticket,provider,ctx.now,{rng,config:cfg,modifiers:()=>modifiers(ctx,state)});
   await ctx.client.query("UPDATE ad_tickets SET status='rewarded',rewarded_at=$2 WHERE ymid=$1",[ticket.ymid,ctx.now]);
+  // Invalida el ticket alternativo de esta misma solicitud para evitar callbacks tardíos.
+  await ctx.client.query("UPDATE ad_tickets SET status='expired' WHERE player_id=$1 AND status='pending' AND ymid<>$2 AND created_at BETWEEN $3 AND $4",[String(ctx.playerId),ticket.ymid,Number(ticket.created_at)-1000,Number(ticket.created_at)+1000]);
   await ctx.client.query("INSERT INTO ad_log(player_id,provider,event_key,occurred_at) VALUES($1,$2,$3,$4)",[String(ctx.playerId),provider,ticket.ymid,ctx.now]);
   if(source!=="client")await ctx.client.query("INSERT INTO farm_activity(player_id,event_type,description,created_at) VALUES($1,'video','Recibiste la recompensa de un video',$2)",[String(ctx.playerId),ctx.now]);
   await track(ctx,state,"video");
@@ -88,21 +90,26 @@ export function createAdsActionHandlers({config={},modifiers=()=>({}),rng=Math.r
  return Object.freeze({
   "anuncio/inicio":async(ctx,state,{tipo,plot}={})=>{
    if(!AD_REWARD_TYPES.includes(tipo))fail("Tipo de video inválido");
-   const provider=nextAdProvider(state.extra?.adProviderLast||"");
-   if(provider==="monetag"?!cfg.monetagZone:!cfg.adsBlockId)fail("Ese proveedor de videos no está configurado");
-   if(provider==="monetag"&&!cfg.monetagSecret)fail("Monetag necesita MONETAG_SECRET configurado para confirmar videos de forma segura");
-   await checkAdAllowed(ctx.client,ctx.playerId,provider,ctx.now,cfg);
    if(tipo==="acelerar"&&!isGrowing(Number.isInteger(plot)?state.plots?.[plot]:null))fail("Esa parcela no tiene un cultivo creciendo");
-   if(provider==="monetag"){
-    const pending=await ctx.client.query("SELECT 1 FROM ad_tickets WHERE player_id=$1 AND provider='monetag' AND status='pending' AND created_at>$2 AND expires_at>$3 LIMIT 1",[String(ctx.playerId),ctx.now-2*60_000,ctx.now]);
-    if(pending.rowCount)fail("Ya tenés un video Monetag pendiente de confirmación. Esperá unos segundos y volvé a intentar.");
-   }else{
-    await ctx.client.query("UPDATE ad_tickets SET status='expired' WHERE player_id=$1 AND provider='adsgram' AND status='pending'",[String(ctx.playerId)]);
+   const configured={adsgram:!!cfg.adsBlockId,monetag:!!(cfg.monetagZone&&cfg.monetagSecret)};
+   const preferred=nextAdProvider(state.extra?.adProviderLast||"");
+   const order=[preferred,preferred==="adsgram"?"monetag":"adsgram"].filter(provider=>configured[provider]);
+   const ymids={};let lastError=null;
+   for(const provider of order){
+    try{
+     await checkAdAllowed(ctx.client,ctx.playerId,provider,ctx.now,cfg);
+     if(provider==="monetag"){
+      const pending=await ctx.client.query("SELECT 1 FROM ad_tickets WHERE player_id=$1 AND provider='monetag' AND status='pending' AND created_at>$2 AND expires_at>$3 LIMIT 1",[String(ctx.playerId),ctx.now-2*60_000,ctx.now]);
+      if(pending.rowCount){lastError=new Error("Ya tenés un video Monetag pendiente de confirmación. Esperá unos segundos y volvé a intentar.");continue;}
+     }
+     const ymid=String(ctx.playerId)+"_"+randomBytes(12).toString("hex"),ttl=provider==="monetag"?48*HOUR:10*60_000;
+     await ctx.client.query("INSERT INTO ad_tickets(ymid,player_id,provider,reward_type,plot_index,created_at,expires_at,status) VALUES($1,$2,$3,$4,$5,$6,$7,'pending')",[ymid,String(ctx.playerId),provider,tipo,Number.isInteger(plot)?plot:null,ctx.now,ctx.now+ttl]);
+     ymids[provider]=ymid;
+    }catch(error){lastError=error;}
    }
-   const ymid=String(ctx.playerId)+"_"+randomBytes(12).toString("hex");
-   const ttl=provider==="monetag"?48*HOUR:10*60_000;
-   await ctx.client.query("INSERT INTO ad_tickets(ymid,player_id,provider,reward_type,plot_index,created_at,expires_at,status) VALUES($1,$2,$3,$4,$5,$6,$7,'pending')",[ymid,String(ctx.playerId),provider,tipo,Number.isInteger(plot)?plot:null,ctx.now,ctx.now+ttl]);
-   return {ok:true,orden:[provider],ymid};
+   const orden=order.filter(provider=>ymids[provider]);
+   if(!orden.length){if(lastError)throw lastError;fail("No hay proveedores de videos configurados");}
+   return {ok:true,orden,ymids};
   },
   "anuncio/reclamar":async(ctx,state,{prov,ymid}={})=>{
    if(prov==="monetag"){
@@ -114,7 +121,7 @@ export function createAdsActionHandlers({config={},modifiers=()=>({}),rng=Math.r
    }
    if(prov!=="adsgram"||!cfg.adsBlockId)fail("Ese proveedor de videos no está configurado");
    if(cfg.adsSecret)return {pending:true};
-   const result=await ctx.client.query("SELECT * FROM ad_tickets WHERE player_id=$1 AND provider='adsgram' AND status='pending' AND created_at>$2 AND expires_at>$3 ORDER BY created_at DESC LIMIT 1 FOR UPDATE",[String(ctx.playerId),ctx.now-10*60_000,ctx.now]);
+   const result=await ctx.client.query("SELECT * FROM ad_tickets WHERE ymid=$1 AND player_id=$2 AND provider='adsgram' AND status='pending' AND created_at>$3 AND expires_at>$4 FOR UPDATE",[String(ymid||""),String(ctx.playerId),ctx.now-10*60_000,ctx.now]);
    const ticket=result.rows[0];if(!ticket)fail("Primero tenés que ver el video");
    if(ctx.now-Number(ticket.created_at)<num(cfg.adMinWatchSec)*1000)fail("El video no se vio completo");
    return applyTicket(ctx,state,ticket,"adsgram");
