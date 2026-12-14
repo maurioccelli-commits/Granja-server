@@ -113,17 +113,15 @@ export function createAdsActionHandlers({config={},modifiers=()=>({}),rng=Math.r
    return {ok:true,orden,ymids};
   },
   "anuncio/reclamar":async(ctx,state,{prov,ymid}={})=>{
-   if(prov==="monetag"){
-    const result=await ctx.client.query("SELECT * FROM ad_tickets WHERE ymid=$1 AND player_id=$2 AND provider='monetag'",[String(ymid||""),String(ctx.playerId)]);
-    const ticket=result.rows[0];if(!ticket)fail("No existe una solicitud pendiente para este video");
-    if(ticket.status==="non_valued")return {notRewarded:true,ymid};
-    if(ticket.status==="rewarded")return {ok:true,duplicate:true,ymid};
-    return {pending:true,ymid};
-   }
-   if(prov!=="adsgram"||!cfg.adsBlockId)fail("Ese proveedor de videos no está configurado");
-   if(cfg.adsSecret)return {pending:true};
-   const result=await ctx.client.query("SELECT * FROM ad_tickets WHERE ymid=$1 AND player_id=$2 AND provider='adsgram' AND status='pending' AND created_at>$3 AND expires_at>$4 FOR UPDATE",[String(ymid||""),String(ctx.playerId),ctx.now-10*60_000,ctx.now]);
-   const ticket=result.rows[0];if(!ticket)fail("Primero tenés que ver el video");
+   if(!["adsgram","monetag"].includes(prov)|| (prov==="adsgram"&&!cfg.adsBlockId))fail("Ese proveedor de videos no está configurado");
+   const selected=await ctx.client.query("SELECT * FROM ad_tickets WHERE ymid=$1 AND player_id=$2 AND provider=$3 FOR UPDATE",[String(ymid||""),String(ctx.playerId),prov]);
+   const ticket=selected.rows[0];if(!ticket)fail("No existe una solicitud pendiente para este video");
+   if(ticket.status==="non_valued")return {notRewarded:true,ymid};
+   if(ticket.status==="rewarded")return {ok:true,rewarded:true,duplicate:true,ymid};
+   if(ticket.status==="expired"||Number(ticket.expires_at)<=ctx.now)return {ok:true,expired:true,ymid};
+   if(prov==="monetag")return {pending:true,ymid};
+   if(cfg.adsSecret)return {pending:true,ymid};
+   if(ticket.status!=="pending"||Number(ticket.created_at)<=ctx.now-10*60_000)fail("Primero tenés que ver el video");
    if(ctx.now-Number(ticket.created_at)<num(cfg.adMinWatchSec)*1000)fail("El video no se vio completo");
    return applyTicket(ctx,state,ticket,"adsgram");
   },
