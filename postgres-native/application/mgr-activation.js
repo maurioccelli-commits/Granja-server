@@ -52,7 +52,7 @@ export async function checkMgrActivationReadiness({pool,env=process.env,fetchImp
     const position=await getMGRPoolLiquidityPosition({poolAddress:poolInfo.poolAddress,ownerAddress:liquidityOwner,lpTotalSupplyRaw:poolInfo.lpTotalSupplyRaw,reserveMGR:poolInfo.reserveMGR,reserveGRAM:poolInfo.reserveGRAM,fetchImpl});
     const lpReady=position.available===true&&BigInt(String(position.lpBalanceRaw||"0"))>0n&&Number(position.mgrAmount)>0&&Number(position.gramAmount)>0;
     add("lp","Posición de liquidez de la wallet LIQUIDEZ",lpReady,
-      lpReady?"Posición LP verificada · participación "+position.sharePercent+"% · "+formatNano(BigInt(Math.round(position.mgrAmount*1e9)))+" MGR equivalentes en el pool.":"No se pudo demostrar una posición LP activa y respaldada en la wallet LIQUIDEZ.");
+      lpReady?"Posición LP verificada · participación "+position.sharePercent+"% · "+Number(position.mgrAmount).toFixed(4)+" MGR equivalentes en el pool.":"No se pudo demostrar una posición LP activa y respaldada en la wallet LIQUIDEZ.");
   } catch(error) { add("pool","Pool STON.fi y cotizaciones en ambos sentidos",false,error.message); }
   const value=Number(env.MGR_VALUE_PER_TOKEN||120000),minimum=Number(env.MGR_MIN_CONVERT||0.001),daily=Number(env.MGR_DAILY_MAX_CONVERT||500);
   const cropPricesValid=Array.isArray(crops)&&crops.length===25&&crops.every(crop=>Number.isSafeInteger(Number(crop?.price))&&Number(crop.price)>0);
