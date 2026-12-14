@@ -48,7 +48,7 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
    const timestamp=now();
    if(path==="/admin/jugador"){
     const id=String(url.searchParams.get("id")||"");
-    if(!/^\\d+$/.test(id)){json(res,400,{error:"ID de jugador inválido"});return true;}
+    if(!/^\d+$/.test(id)){json(res,400,{error:"ID de jugador inválido"});return true;}
     const found=await pool.query("SELECT id,name,banned,state,created_at,updated_at FROM players WHERE id=$1",[id]);
     const player=found.rows?.[0];if(!player){json(res,404,{error:"Jugador no encontrado"});return true;}
     const state=player.state||{},extra=state.extra||{},plots=Array.isArray(state.plots)?state.plots:[],groups=Array.isArray(state.animals)?state.animals:[];
@@ -160,7 +160,7 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
    const body=await readBody(req);
    if(path==="/admin/dar"){
     const id=String(body.id||""),harv=Number(body.harv||0),qty=Number(body.qty||0),crop=Number(body.crop),aguas=Number(body.aguas||0),remedios=Number(body.remedios||0),animal=Number(body.animal),aqty=Number(body.aqty||0),nota=String(body.nota||"").slice(0,200);
-    if(!/^\\d+$/.test(id)||![harv,qty,aguas,remedios,aqty].every(Number.isSafeInteger)||![harv,qty,aguas,remedios,aqty].some(value=>value!==0))fail("Ingresá cantidades enteras válidas");
+    if(!/^\d+$/.test(id)||![harv,qty,aguas,remedios,aqty].every(Number.isSafeInteger)||![harv,qty,aguas,remedios,aqty].some(value=>value!==0))fail("Ingresá cantidades enteras válidas");
     const definitions=publicStateConfig.animals||[],crops=publicStateConfig.crops||[];
     if(qty!==0&&(!Number.isInteger(crop)||crop<0||crop>=crops.length))fail("Cultivo inválido");
     if(aqty!==0&&(!Number.isInteger(animal)||animal<0||animal>=definitions.length))fail("Animal inválido");
@@ -195,7 +195,7 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
    }
    if(path==="/admin/suspender"){
     const id=String(body.id||""),suspender=body.suspender;
-    if(!/^\\d+$/.test(id)||typeof suspender!=="boolean")fail("Datos de suspensión inválidos");
+    if(!/^\d+$/.test(id)||typeof suspender!=="boolean")fail("Datos de suspensión inválidos");
     await withTransaction(pool,async client=>{
      const changed=await client.query("UPDATE players SET banned=$2,updated_at=$3 WHERE id=$1 RETURNING id",[id,suspender,timestamp]);
      if(!changed.rowCount)fail("Jugador no encontrado");
@@ -205,7 +205,7 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
    }
    if(path==="/admin/cosmeticos"){
     const id=String(body.id||""),type=String(body.tipo||""),item=String(body.item||""),action=String(body.accion||""),note=String(body.nota||"").slice(0,200);
-    if(!/^\\d+$/.test(id)||!["tema","adorno"].includes(type)||!["dar","quitar"].includes(action))fail("Datos cosméticos inválidos");
+    if(!/^\d+$/.test(id)||!["tema","adorno"].includes(type)||!["dar","quitar"].includes(action))fail("Datos cosméticos inválidos");
     const defs=type==="tema"?(publicStateConfig.themes||[]):(publicStateConfig.decor||[]);
     if(!defs.some(value=>value.id===item))fail("Elemento cosmético inexistente");
     await withTransaction(pool,async client=>{
@@ -220,7 +220,7 @@ export function createPostgresAdminHttpHandler({pool,secret,publicStateConfig={}
    }
    if(path==="/admin/granjero"){
     const id=String(body.id||""),days=Number(body.dias||0),remove=body.quitar===true;
-    if(!/^\\d+$/.test(id)||(!remove&&(!Number.isSafeInteger(days)||days===0||Math.abs(days)>3650)))fail("Cantidad de días inválida");
+    if(!/^\d+$/.test(id)||(!remove&&(!Number.isSafeInteger(days)||days===0||Math.abs(days)>3650)))fail("Cantidad de días inválida");
     await withTransaction(pool,async client=>{
      const found=await client.query("SELECT state FROM players WHERE id=$1 FOR UPDATE",[id]);if(!found.rowCount)fail("Jugador no encontrado");
      const state=found.rows[0].state||{},extra=state.extra||(state.extra={}),fm=extra.fm||(extra.fm=createFarmerState(timestamp,publicStateConfig.crops?.length||25));
