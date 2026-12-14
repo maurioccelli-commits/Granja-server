@@ -42,14 +42,14 @@ The animal-specific adapter additionally maps `animal/alimentar-individual`, `an
 | Route family | Legacy routes |
 |---|---|
 | State and activity | `GET /api/mi-granja` and `GET|POST /api/community/estado` are mounted; `GET /api/estado` is mounted separately |
-| Time simulation and farmer | `test/advance-time`, `granjero/prueba`, `granjero/config`, `granjero/semillas`, `granjero/alquilar`, `avisos` |
-| Events and community | `evento/reclamar`, `community/reclamar-canal`, `community/abrir-patrocinador` |
+| Time simulation and farmer | `test/advance-time`, `granjero/prueba`, `granjero/config`, `granjero/semillas`, `avisos`; `granjero/alquilar` invoice-link route is mounted only when `STARS_ENABLED=true` |
+| Events and community | `community/estado` is mounted; `evento/reclamar`, `community/reclamar-canal`, `community/abrir-patrocinador` remain pending |
 | Market | Player-facing five legacy endpoints are mounted; admin/risk routes and complete response/rate-limit parity remain to validate |
-| Ads and acceleration | `acelerar`, plus provider ticket creation and client polling; Adsgram/Monetag postback adapters are mounted; authenticated ticket creation/client polling remain pending |
-| Water and Stars invoices | `agua/comprar`, `agua/comprar-stars`, `regar-stars`, `animal/regar-stars`, `remedio/comprar-stars`, `adorno/comprar-stars`, `bienvenida/comprar-stars`, `animal/comprar-stars` |
+| Ads and acceleration | `anuncio/inicio` and `anuncio/reclamar` action adapters are mounted, but provider ticket creation/client polling parity remains pending; `acelerar` invoice-link route is mounted only when `STARS_ENABLED=true` |
+| Water and Stars invoices | `agua/comprar` remains pending; `agua/comprar-stars`, `regar-stars`, `animal/regar-stars`, `remedio/comprar-stars`, `adorno/comprar-stars`, `bienvenida/comprar-stars`, `animal/comprar-stars`, and `comprar-semillas` invoice links are mounted only when `STARS_ENABLED=true` |
 | Cooperatives | No remaining legacy membership/help route; the full seven-route set is wired. Cooperative public view is exposed as a service projection; full player-state composition remains pending. |
-| Decorations and themes | `adorno/colocar`, `adorno/retirar`, `tema/comprar`, `tema/usar` |
-| Ranking and reads | `ranking`, plus the state projections for orders, periods, calendar and monthly/weekly prizes |
+| Decorations and themes | `adorno/colocar`, `adorno/retirar`, `tema/comprar`, `tema/usar` remain pending; `adorno/comprar-stars` invoice link is feature-gated with Stars |
+| Ranking and reads | `ranking` leaderboard endpoint remains pending; the public-state renderer already projects orders, periods, calendar and monthly/weekly prize state, and the prize-claim actions are mounted |
 | TON and MGR | `ton/status`, `ton/proof-payload`, `ton/wallet`, `ton/convertir`, `ton/intercambiar`, `ton/retirar`, `exchange/mgr/proof-payload`, `exchange/mgr/trial-status`, `exchange/mgr/verify-wallet`, `exchange/mgr/pool`, `exchange/mgr/quote`, `exchange/mgr/transaction` |
 
 The marketplace HTTP adapter is mounted by the composition root and implements all five legacy endpoints (`/api/mercado/estado`, `publicar`, `comprar`, `cancelar`, `calificar`) with Telegram WebApp authentication, server-derived player identity, bounded JSON bodies and request IDs. Marketplace status runs the player lifecycle before returning the listing view. Persistent PostgreSQL rate limits preserve the legacy global and per-route windows and write abuse events when blocked. End-to-end parity and the market feature flag still require validation.
