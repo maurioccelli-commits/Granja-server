@@ -76,7 +76,7 @@ try{
   const farmerTrial=await fetch(base+"/api/granjero/prueba",{method:"POST",headers:{...authHeaders,"x-request-id":"00000000-0000-4000-8000-000000000103"},body:"{}"});
   const farmerTrialBody=await farmerTrial.json();
   if(farmerTrial.status!==200||farmerTrialBody.actionResult?.ok!==true||!farmerTrialBody.farmer?.active)throw new Error("Farmer free trial did not activate");
-  const farmerConfig=await fetch(base+"/api/granjero/config",{method:"POST",headers:{...authHeaders,"x-request-id":"00000000-0000-4000-8000-000000000104"},body:JSON.stringify({crop:0,on:{pl:true,co:true}})});
+  const farmerConfig=await fetch(base+"/api/granjero/config",{method:"POST",headers:{...authHeaders,"x-request-id":"00000000-0000-4000-8000-000000000104"},body:JSON.stringify({crop:0,on:{pl:false,co:false,re:false,al:false,cu:false}})});
   if(farmerConfig.status!==200)throw new Error(`Farmer configuration failed: ${farmerConfig.status}`);
   const farmerSeeds=await fetch(base+"/api/granjero/semillas",{method:"POST",headers:{...authHeaders,"x-request-id":"00000000-0000-4000-8000-000000000105"},body:JSON.stringify({crop:0,qty:1})});
   if(farmerSeeds.status!==200)throw new Error(`Farmer seed transfer failed: ${farmerSeeds.status}`);
