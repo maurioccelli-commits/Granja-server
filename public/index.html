@@ -1379,14 +1379,20 @@ async function verAnuncio(tipo, plot) {
     const ini = await api("anuncio/inicio", { tipo, plot });
     const empezo = Date.now() + offset;
     let usado = null, ultimo = null;
-    for (const prov of ini.orden || []) {   // alterna Adsgram / Monetag; si uno no tiene videos, prueba el otro
-      try { await mostrarVideo(prov, ini.ymid); usado = prov; break; } catch (e) { ultimo = e; if (e.incompleto) throw e; }
+    for (const prov of ini.orden || []) {   // cada proveedor tiene su propio ticket; si uno falla, prueba el siguiente
+      const ymid = ini.ymids?.[prov];
+      if (!ymid) continue;
+      try {
+        await mostrarVideo(prov, ymid);
+        usado = prov;
+        const reclamo = await api("anuncio/reclamar", { prov: usado, ymid });
+        if (reclamo?.pending) toast("Video visto. Monetag está confirmando la recompensa…");
+        else if (reclamo?.notRewarded) throw new Error("Monetag no validó la recompensa de este video");
+        else setState(reclamo);
+        break;
+      } catch (e) { ultimo = e; if (e.incompleto) throw e; }
     }
     if (!usado) throw ultimo || new Error("No hay videos disponibles ahora, probá más tarde");
-    const reclamo = await api("anuncio/reclamar", { prov: usado, ymid: ini.ymid });
-    if (reclamo?.pending) toast("Video visto. Monetag está confirmando la recompensa…");
-    else if (reclamo?.notRewarded) throw new Error("Monetag no validó la recompensa de este video");
-    else setState(reclamo);
     avisoVideo(tipo, empezo);
     // La confirmación de Monetag puede llegar después de cerrar el reproductor.
     setTimeout(async () => { await refrescar(); avisoVideo(tipo, empezo); }, 3000);
@@ -2056,7 +2062,7 @@ function renderFarm() {
   { const mx = S.plots.length >= S.rules.maxPlots; $("bPlot2").textContent = mx ? "Máximo" : `＋ Parcela · ${num(S.rules.plotBaseCost * S.plots.length)} 🌾`; $("bPlot2").classList.toggle("off", mx); }
   $("plotsTitle").textContent = `Tu granja · ${S.plots.length}/${S.rules.maxPlots}`;
   const mo = a.monetag;
-  const videosDisponibles = !!(a.enabled && mo);
+  const videosDisponibles = !!(a.enabled || mo);
   const vb = (id, on, txt) => { const b = $(id); b.style.display = on ? "" : "none"; if (on) b.innerHTML = `<span>${txt.icon}</span>${txt.label}`; return on ? 1 : 0; };
   const nv = vb("adbtn", videosDisponibles, { icon: "🌱", label: "1 semilla" })
     + vb("adbtnW", videosDisponibles, { icon: "💧", label: "1 agua" })
@@ -2309,7 +2315,7 @@ function renderShopW() {
   $("bPlot").classList.toggle("off", S.plots.length >= S.rules.maxPlots);
   $("shWStock").textContent = num(S.aguas);
   $("shWSub").textContent = `${num(S.aguas * 12)} horas de riego guardadas`;
-  const videosDisponibles = !!(a.enabled && a.monetag);
+  const videosDisponibles = !!(a.enabled || a.monetag);
   $("shVidW").style.display = videosDisponibles ? "" : "none";
   $("shVidW").innerHTML = "📺 1 agua";
   $("shVidS").style.display = videosDisponibles ? "" : "none";
