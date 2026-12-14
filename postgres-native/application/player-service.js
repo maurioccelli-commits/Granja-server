@@ -55,6 +55,8 @@ export function createPlayerApplicationService({
   }
 
   async function readState(playerId, { now = Date.now() } = {}) {
+    // Presence is recorded separately; the public-state snapshot itself remains read-only.
+    await pool.query("UPDATE players SET last_seen_at=$2 WHERE id=$1",[String(playerId),now]);
     const client=await pool.connect();
     let begun=false;
     try{
