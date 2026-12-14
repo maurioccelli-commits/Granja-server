@@ -99,6 +99,8 @@ export function createMgrReadOnlyHttpHandler({pool,service,botToken,crops=[],env
    if(url.pathname==="/api/ton/convertir"||url.pathname==="/api/ton/intercambiar"){
     const features=await getMgrRuntimeConfig(pool);
     if(!features.seedConversionEnabled){json(res,423,DISABLED);return true;}
+    const approved=await pool.query("SELECT 1 FROM mgr_wallets WHERE player_id=$1 AND network='mainnet' AND status='approved'",[playerId]);
+    if(!approved.rowCount){json(res,403,{error:"Vinculá tu wallet TON Mainnet y esperá la aprobación administrativa antes de operar con MGR."});return true;}
     const requestId=String(req.headers?.["x-request-id"]||body.requestId||randomUUID());
     const operation=url.pathname==="/api/ton/convertir"?convertEligibleSeedsToMgr:exchangeMgrForSeeds;
     const result=await operation({pool,playerId,crop:Number(body.crop),qty:Number(body.qty),crops,env,now:timestamp,reference:requestId});
