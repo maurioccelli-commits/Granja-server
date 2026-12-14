@@ -27,7 +27,7 @@ function setup(){
    if(sql.includes("FROM ad_events")&&sql.includes("ORDER BY"))return {rows:[{player_id:"77",name:"Tester",ymid:"77_ticket",event_type:"impression",reward_event_type:"valued",estimated_price:"0.004",received_at:now}]};
    throw new Error("Unexpected pool query: "+sql);
   },
-  async connect(){return {query:async(sql,args=[])=>{calls.push({scope:"tx",sql,args});if(sql.startsWith("DELETE FROM community_channels")||sql.startsWith("UPDATE community_channels"))return {rowCount:1,rows:[{id:args[0]}]};return {rowCount:1,rows:[]};},release(){}};}
+  async connect(){return {query:async(sql,args=[])=>{calls.push({scope:"tx",sql,args});if(sql.startsWith("SELECT state FROM players"))return {rowCount:1,rows:[{state:{harv:100,seeds:Array(25).fill(0),seedLots:Array.from({length:25},()=>({eligible:0,excluded:0})),stakes:Array(25).fill(0),plots:Array(25).fill(null),animals:Array.from({length:5},()=>({n:0,an:[]})),extra:{}}}]};if(sql.startsWith("DELETE FROM community_channels")||sql.startsWith("UPDATE community_channels"))return {rowCount:1,rows:[{id:args[0]}]};return {rowCount:1,rows:[]};},release(){}};}
  };
  return {handler:createPostgresAdminHttpHandler({pool,secret,publicStateConfig:{crops:[{price:100},{price:200}]},adsConfig:{adsBlockId:"ads",monetagZone:"zone",monetagSecret:"secret"},now:()=>now}),calls};
 }
@@ -104,4 +104,38 @@ test("admin alerts and audit history use PostgreSQL tables with independent pagi
  await handler(log,logRes,url(log.url));assert.equal(logRes.status,200);
  const logBody=JSON.parse(logRes.body);assert.equal(logBody.log[0].action,"community_channel_upsert");
  assert.equal(logBody.pagos[0].charge_id,"charge-1");assert.equal(logBody.pagosPage.total,1);
+});
+
+test("admin grants seeds as excluded, harvest and water atomically with audit",async()=>{
+ const {handler,calls}=setup(),req=request("/admin/dar","POST",{id:"77",qty:3,crop:0,harv:5,aguas:2,nota:"compensación"}),res=response();
+ await handler(req,res,url(req.url));assert.equal(res.status,200,res.body);
+ assert.ok(calls.some(x=>x.sql.includes("INSERT INTO game_ledger")&&x.args[2]===3));
+ const seedLedger=calls.find(x=>x.sql.includes("INSERT INTO game_ledger")&&x.args[1]==="seed:0");
+ assert.equal(JSON.parse(seedLedger.args[4]).eligible,false);
+ assert.ok(calls.some(x=>x.sql.includes("UPDATE players SET state")));
+ assert.ok(calls.some(x=>x.sql.includes("INSERT INTO admin_audit")&&x.args[1]==="player_grant"&&x.args[2]==="77"));
+});
+
+test("admin suspension, cosmetics and farmer grants are transactionally audited",async()=>{
+ const {handler,calls}=setup();
+ for(const [path,body] of [
+  ["/admin/suspender",{id:"77",suspender:true}],
+  ["/admin/cosmeticos",{id:"77",tipo:"tema",item:"pradera",accion:"dar"}],
+  ["/admin/granjero",{id:"77",dias:7}],
+ ]){
+  const req=request(path,"POST",body),res=response();await handler(req,res,url(req.url));assert.equal(res.status,200,String(path)+": "+res.body);
+ }
+ const actions=calls.filter(x=>x.sql.includes("INSERT INTO admin_audit")).map(x=>x.args[1]);
+ assert.ok(actions.includes("player_suspend"));assert.ok(actions.includes("player_cosmetic"));assert.ok(actions.includes("player_farmer_days"));
+});
+
+test("admin rejects invalid player IDs and impossible resource grants",async()=>{
+ const {handler}=setup();
+ for(const [path,body] of [
+  ["/admin/dar",{id:"abc",qty:1,crop:0}],
+  ["/admin/suspender",{id:"abc",suspender:true}],
+  ["/admin/granjero",{id:"77",dias:0}],
+ ]){
+  const req=request(path,"POST",body),res=response();await handler(req,res,url(req.url));assert.equal(res.status,400,path);
+ }
 });
