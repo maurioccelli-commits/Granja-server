@@ -41,3 +41,21 @@ test("composed game, animal and market routes are dispatched instead of falling 
  assert.equal((await request("/api/animal/cuidado","GET")).status,401);
  assert.equal((await request("/api/mercado/estado","POST")).status,401);
 });
+
+test("native farm service boots with the complete legacy lifecycle and PostgreSQL catalogs",async()=>{
+ const {createFarmApplicationService}=await import("../application/farm-service.js");
+ const {createLegacyPublicStateConfig}=await import("../application/legacy-public-state-config.js");
+ const pool={query:async()=>({rows:[]}),connect:async()=>{throw new Error("No DB access expected during composition");}};
+ const config=createLegacyPublicStateConfig({});
+ const service=createFarmApplicationService({
+  pool,publicStateConfig:config,farmerOffline:{},
+  crops:config.crops,animals:config.animals,themes:config.themes,decor:config.decor,
+  adsConfig:config.adsConfig,referralsEnabled:config.referralsEnabled,appLink:config.appLink,
+ });
+ assert.equal(service.legacyLifecycleReady,true);
+ assert.equal(typeof service.mutate,"function");
+ assert.equal(typeof service.readState,"function");
+ assert.equal(typeof service.telegramStars.confirmPayment,"function");
+ assert.equal(typeof service.adsgramCallback,"function");
+ assert.equal(typeof service.mercadoComprar,"function");
+});
