@@ -5,6 +5,17 @@ const HOUR=3_600_000,DAY=24*HOUR,ARGENTINA_OFFSET=3*HOUR,LIMIT=25;
 const json=(res,status,data)=>{res.writeHead(status,{"content-type":"application/json; charset=utf-8","cache-control":"no-store"});res.end(JSON.stringify(data));};
 const datePattern=/^(\d{4})-(\d{2})-(\d{2})$/;
 
+async function readJson(req){
+ const declared=Number(req.headers?.["content-length"]||0);
+ if(declared>16*1024)throw Object.assign(new Error("El cuerpo supera el tamaño permitido"),{status:413});
+ const chunks=[];let size=0;
+ for await(const chunk of req){size+=chunk.length;if(size>16*1024)throw Object.assign(new Error("El cuerpo supera el tamaño permitido"),{status:413});chunks.push(chunk);}
+ if(!size)return {};
+ let body;try{body=JSON.parse(Buffer.concat(chunks).toString("utf8"));}catch{throw Object.assign(new Error("JSON inválido"),{status:400});}
+ if(!body||typeof body!=="object"||Array.isArray(body))throw Object.assign(new Error("El cuerpo debe ser un objeto JSON"),{status:400});
+ return body;
+}
+
 export function createLegacyReadHttpHandler({pool,service,botToken,fetchImpl=globalThis.fetch,now=()=>Date.now()}={}){
  if(!pool||typeof pool.query!=="function")throw new TypeError("Se requiere pool PostgreSQL");
  if(typeof service?.mutate!=="function")throw new TypeError("Se requiere servicio de ciclo de jugador");
