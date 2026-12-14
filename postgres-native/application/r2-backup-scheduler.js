@@ -12,7 +12,7 @@ function latestProductionBackup(env){
  const bucket=env.R2_BUCKET||env.R2_BUCKET_NAME;
  const prefix="postgresql-production/";
  const childEnv={...env,AWS_ACCESS_KEY_ID:env.AWS_ACCESS_KEY_ID||env.R2_ACCESS_KEY_ID,AWS_SECRET_ACCESS_KEY:env.AWS_SECRET_ACCESS_KEY||env.R2_SECRET_ACCESS_KEY};
- const result=spawnSync("aws",["--endpoint-url",endpoint,"--region","auto","s3api","list-objects-v2","--bucket",bucket,"--prefix",prefix,"--max-items","50","--output","json"],{env:childEnv,encoding:"utf8",timeout:20000,maxBuffer:1024*1024});
+ const result=spawnSync("aws",["--endpoint-url",endpoint,"--region","auto","s3api","list-objects-v2","--bucket",bucket,"--prefix",prefix,"--max-items","500","--output","json"],{env:childEnv,encoding:"utf8",timeout:20000,maxBuffer:1024*1024});
  if(result.error||result.status!==0)throw new Error(String(result.stderr||result.error?.message||"No se pudo comprobar el último respaldo R2").slice(0,1000));
  const contents=JSON.parse(result.stdout||"{}").Contents||[];
  return contents.filter(x=>String(x.Key||"").endsWith(".dump")).reduce((latest,x)=>Math.max(latest,Date.parse(x.LastModified||"")||0),0);
@@ -46,7 +46,7 @@ export function startPostgresR2BackupScheduler({pool,scriptPath,env=process.env,
     return;
    }
    directory=await mkdtemp(path.join(tmpdir(),"mini-granja-r2-backup-"));
-   const childEnv={...env,DATABASE_URL:env.DATABASE_URL,R2_PREFIX:env.R2_PREFIX||"postgresql-production"};
+   const childEnv={...env,DATABASE_URL:env.DATABASE_URL,R2_PREFIX:"postgresql-production"};
    await new Promise((resolve,reject)=>{
     const child=spawn("bash",[scriptPath,"backup",directory],{env:childEnv,stdio:["ignore","pipe","pipe"]});
     let stdout="",stderr="";

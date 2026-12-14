@@ -20,7 +20,7 @@ function postgresR2Config(env=process.env){
 function listPostgresR2Backups(env=process.env){
  const cfg=postgresR2Config(env);
  if(!cfg.configured)return {configured:false,bucket:null,backups:[],error:"Configuración R2 incompleta"};
- const prefixes=[env.R2_PREFIX||"postgresql-production","postgresql/","postgresql-migration-20261214/"];
+ const prefixes=["postgresql-production",env.R2_PREFIX||"postgresql-production","postgresql/","postgresql-migration-20261214/"];
  const unique=[...new Set(prefixes.map(x=>String(x).replace(/^\/+|\/+$/g,"")+"/"))];
  const backups=[];
  const childEnv={...env,AWS_ACCESS_KEY_ID:cfg.access,AWS_SECRET_ACCESS_KEY:cfg.secret};
