@@ -95,7 +95,7 @@ async function mgr(){
  $("mgr-treasury-refresh").onclick=auditarDistribucionMgr;
  $("mgr-liquidity-verify").onclick=verificarLiquidezMgr;
  $("mgr-pool-refresh").onclick=cargarPoolMGR;
- await Promise.all([cargarDashboardMgr(),cargarPoolMGR()]);
+ await Promise.allSettled([cargarDashboardMgr(),cargarPoolMGR(),auditarDistribucionMgr()]);
 }
 async function cargarPoolMGR(){
  const host=$("mgr-pool-status");if(!host)return;
@@ -104,13 +104,13 @@ async function cargarPoolMGR(){
   const r=await api("mgr/ston-pool-read-only");
   const pct=v=>v==null?"Sin dato":Number(v).toLocaleString("es-AR",{maximumFractionDigits:4})+"%";
   const usd=v=>v==null?"Sin dato":"$"+n(v,2),qty=(v,d=6)=>v==null?"Sin dato":n(v,d);
-  const periods=(r.periods||[]).map(p=>`<div class="card"><b>${esc(p.label)}</b><div class="grid">${k("Volumen MGR",p.available?qty(p.volumeMGR,3)+" MGR":"Sin dato")}${k("Volumen GRAM",p.available?qty(p.volumeGram,6)+" GRAM":"Sin dato")}${k("Wallets únicas",p.uniqueWalletsAvailable?n(p.uniqueWallets,0):"No informado")}${k("APY informado",pct(p.apy))}</div></div>`).join("");
-  const l=r.liquidity||{},external=l.outsideOurWalletSharePercent;
+  const periods=(Array.isArray(r.periods)?r.periods:[]).map(p=>`<div class="card"><b>${esc(p?.label||"Período")}</b><div class="grid">${k("Volumen MGR",p?.available?qty(p.volumeMGR,3)+" MGR":"Sin dato")}${k("Volumen GRAM",p?.available?qty(p.volumeGram,6)+" GRAM":"Sin dato")}${k("Wallets únicas",p?.uniqueWalletsAvailable?n(p.uniqueWallets,0):"No informado")}${k("APY informado",pct(p?.apy))}</div></div>`).join("")||'<p class="mut">STON.fi no proporciona desglose histórico por período en esta consulta.</p>';
+  const l=r?.liquidity||{},pos=r?.position||{},t0=r?.token0||{},t1=r?.token1||{},external=l.outsideOurWalletSharePercent;
   const msg=external==null?"No se pudo calcular la participación externa: suministro LP no informado.":l.outsideWalletLpDetected?"Hay tokens LP fuera de la wallet LIQUIDEZ; pueden pertenecer a otro proveedor o a una dirección de custodia.":"No se detectan tokens LP fuera de la wallet LIQUIDEZ.";
-  host.innerHTML=`<p class="mut"><b>Fuente:</b> STON.fi · <b>Par:</b> ${esc(r.pair)} · <b>Última consulta:</b> ${fecha(r.updatedAt)}</p>
+  host.innerHTML=`<p class="mut"><b>Fuente:</b> STON.fi · <b>Par:</b> ${esc(r?.pair||"MGR/GRAM")} · <b>Última consulta:</b> ${fecha(r?.updatedAt)}</p>
    <div class="grid">${k("Precio",r.priceMGRPerGram==null?"Sin dato":n(r.priceMGRPerGram,6)+" MGR / GRAM")}${k("TVL",usd(r.tvlUsd))}${k("Volumen 24 h",usd(r.volume24hUsd))}${k("Comisión LP",pct(r.lpFeePercent))}${k("Comisión protocolo",pct(r.protocolFeePercent))}${k("APY 24 h",pct(r.apy1d))}${k("APY 7 días",pct(r.apy7d))}${k("APY 30 días",pct(r.apy30d))}</div>
-   <h3>Reservas actuales</h3><div class="grid">${k("Reserva "+esc(r.token0.symbol),qty(r.token0.reserve))}${k("Reserva "+esc(r.token1.symbol),qty(r.token1.reserve))}</div>
-   <h3>Participación de LIQUIDEZ</h3><div class="grid">${k("Participación del pool",pct(r.position.sharePercent))}${k("MGR estimados",qty(r.position.mgrAmount))}${k("GRAM estimados",qty(r.position.gramAmount))}${k("LP fuera de nuestra wallet",pct(external))}${k("Wallets proveedoras externas","No informado")}</div>
+   <h3>Reservas actuales</h3><div class="grid">${k("Reserva "+esc(t0.symbol||"MGR"),qty(t0.reserve))}${k("Reserva "+esc(t1.symbol||"GRAM"),qty(t1.reserve))}</div>
+   <h3>Participación de LIQUIDEZ</h3><div class="grid">${k("Participación del pool",pct(pos.sharePercent))}${k("MGR estimados",qty(pos.mgrAmount))}${k("GRAM estimados",qty(pos.gramAmount))}${k("LP fuera de nuestra wallet",pct(external))}${k("Wallets proveedoras externas","No informado")}</div>
    <div class="card"><b>¿Hay otros proveedores de liquidez?</b><p>${esc(msg)}</p><p class="mut">La participación externa indica LP fuera de la wallet LIQUIDEZ; no es un recuento de personas.</p></div>
    <h3>Actividad por período</h3>${periods}
    <div class="card"><b>Compras y ventas</b><p>STON.fi informa volumen agregado y wallets únicas, pero este panel no separa compras de ventas. No mostramos una división estimada.</p></div>
@@ -150,6 +150,7 @@ async function cargarDashboardMgr(){
 }
 async function auditarDistribucionMgr(){
  const btn=$("mgr-distribution-audit"),msg=$("mgr-distribution-msg");
+ if(!btn||!msg)return;
  btn.disabled=true;msg.textContent="Consultando cinco Jetton Wallets en TON Mainnet…";
  try{
   const r=await api("mgr/audit-distribution");
@@ -165,7 +166,7 @@ async function auditarDistribucionMgr(){
    return `<div class="card"><b>${esc(w.label)}</b><div class="grid">${k("Saldo actual",known?n(w.balanceMGR,9)+" MGR":"No informado")}${k("% del supply",known?pct.toFixed(4)+"%":"No informado")}${k(allocationLabel,w.id==="liquidity"?"161.500.000 MGR (170M originales) · 8.5M en pool":n(w.expectedMGR,9)+" MGR")}${k("Estado",esc(w.status))}</div><p class="mut">${w.ownerMatches&&w.masterMatches?"Identidad verificada":"Revisar identidad"} · ${balanceMatches?"Saldo coincide con la asignación ajustada":"Revisar diferencia de saldo"}</p></div>`;
   }).join("")+`<p class="mut">Total observado: ${r.observedTotalMGR==null?"No informado":n(r.observedTotalMGR,9)+" MGR"} de ${n(r.expectedTotalMGR,9)} MGR esperados.</p>`;
   $("mgr-treasury").innerHTML=renderTreasuryMgr(r.results);
- }catch(e){msg.textContent="No se pudo consultar la distribución: "+e.message}
+ }catch(e){msg.textContent="No se pudo consultar la distribución: "+e.message;const box=$("mgr-wallets-onchain");if(box)box.innerHTML='<p class="bad">La auditoría de las cinco wallets no pudo completarse: '+esc(e.message)+'</p>';const treasury=$("mgr-treasury");if(treasury)treasury.innerHTML='<p class="mut">No se muestran saldos estimados como si fueran saldos verificados. Reintentá la auditoría.</p>'}
  finally{btn.disabled=false}
 }
 function renderTreasuryMgr(results){
