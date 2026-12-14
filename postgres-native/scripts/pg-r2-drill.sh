@@ -57,5 +57,3 @@ dropdb --if-exists --maintenance-db="$DATABASE_URL" "$drill_db"
 trap - EXIT
 echo "RESTORE_DRILL_DATABASE_CLEANED"
 echo "POSTGRES_R2_BACKUP_DOWNLOAD_RESTORE_DRILL_OK"
-touch /tmp/ready
-exec python3 -m http.server 8080 --directory /tmp
