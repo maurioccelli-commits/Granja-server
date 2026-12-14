@@ -147,3 +147,14 @@ test("admin referrals reports qualified progress from PostgreSQL referral record
  const body=JSON.parse(res.body);assert.equal(body.total,1);assert.equal(body.calificados,1);
  assert.equal(body.referidos[0].invitado.id,"77");assert.equal(body.referidos[0].progreso,12);
 });
+
+test("admin MGR status is visible but accounting, wallet proof and transactions remain disabled",async()=>{
+ const {handler}=setup();
+ for(const [path,expected] of [
+  ["/admin/mgr/readonly-status",{transactionsEnabled:false,tokenEnabled:false,accountingSchema:0}],
+  ["/admin/mgr/test-wallet-status",{transactionsEnabled:false,walletProofTestEnabled:false,walletStorage:false}],
+ ]){
+  const req=request(path),res=response();await handler(req,res,url(req.url));assert.equal(res.status,200,res.body);
+  const body=JSON.parse(res.body);for(const [key,value] of Object.entries(expected))assert.equal(body[key],value);
+ }
+});
