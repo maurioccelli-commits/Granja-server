@@ -27,3 +27,17 @@ test("PostgreSQL HTTP composition root rejects missing application dependencies"
  assert.throws(()=>createPostgresHttpApplication({pool:{query(){}},service:{},botToken:"x"}),/servicio PostgreSQL integrado/);
  assert.throws(()=>createPostgresHttpApplication({pool:{query(){}},service:{mutate(){}},botToken:""}),/BOT_TOKEN/);
 });
+
+test("composed game, animal and market routes are dispatched instead of falling through to 404",async()=>{
+ const app=createPostgresHttpApplication(fixture());
+ async function request(url,method){
+  let status=0,body="";
+  const req={url,method,headers:{}};
+  const res={writeHead(code){status=code;},end(value){body=String(value||"");}};
+  assert.equal(await app(req,res),true);
+  return {status,body:JSON.parse(body)};
+ }
+ assert.equal((await request("/api/estado","GET")).status,401);
+ assert.equal((await request("/api/animal/cuidado","GET")).status,401);
+ assert.equal((await request("/api/mercado/estado","POST")).status,401);
+});
