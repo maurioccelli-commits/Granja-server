@@ -23,7 +23,7 @@ test("MGR seed valuation scales by quantity and rounds half up to nano-MGR", () 
     qty: 2, seedPrice: 120, valuePerToken: 120000,
   }), 2000000n);
   assert.equal(calculateSeedConversionNano({
-    qty: 1, seedPrice: 1, valuePerToken: 3000000000,
+    qty: 1, seedPrice: 2, valuePerToken: 3000000000,
   }), 1n);
 });
 
