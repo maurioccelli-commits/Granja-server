@@ -24,14 +24,16 @@ test("ad crop selection and provider rotation preserve the legacy distribution",
  assert.equal(nextAdProvider("adsgram"),"monetag");assert.equal(nextAdProvider("monetag"),"adsgram");assert.equal(nextAdProvider(""),"adsgram");
  assert.deepEqual(adUsage({day:2,hour:1,last:NOW-1000},{dailyLimit:10,hourlyLimit:5,cooldownSeconds:30,now:NOW}),{leftDay:8,leftHour:4,left:4,cooldown:29});
 });
-test("ad start rotates to Adsgram, checks provider configuration and persists a ten-minute ticket",async()=>{
- const db=client();let rngCalls=0;
- const actions=createAdsActionHandlers({config:cfg,rng:()=>{rngCalls++;return 0;}});
- const p=player();const out=await actions["anuncio/inicio"]({...ctx,client:db},p,{tipo:"semillas"});
- assert.deepEqual(out.orden,["adsgram"]);assert.match(out.ymid,/^123_[a-f0-9]{24}$/);
- assert.ok(db.calls.some(x=>x.sql.includes("INSERT INTO ad_tickets")&&x.params[2]==="adsgram"));
- assert.ok(db.calls.some(x=>x.sql.includes("UPDATE ad_tickets SET status='expired'")));
- assert.equal(rngCalls,0);
+test("ad start issues provider-specific tickets for both configured providers in rotation order",async()=>{
+ const db=client();let rngCalls=0;const actions=createAdsActionHandlers({config:cfg,rng:()=>{rngCalls++;return 0;}});
+ const out=await actions["anuncio/inicio"]({...ctx,client:db},player(),{tipo:"semillas"});
+ assert.deepEqual(out.orden,["adsgram","monetag"]);assert.match(out.ymids.adsgram,/^123_[a-f0-9]{24}$/);assert.match(out.ymids.monetag,/^123_[a-f0-9]{24}$/);
+ assert.ok(db.calls.some(x=>x.sql.includes("INSERT INTO ad_tickets")&&x.params[2]==="adsgram"));assert.ok(db.calls.some(x=>x.sql.includes("INSERT INTO ad_tickets")&&x.params[2]==="monetag"));assert.equal(rngCalls,0);
+});
+test("ad start falls back to Monetag when Adsgram is not configured",async()=>{
+ const db=client(),actions=createAdsActionHandlers({config:{monetagZone:"zone",monetagSecret:"secret"}});
+ const out=await actions["anuncio/inicio"]({...ctx,client:db},player(),{tipo:"agua"});
+ assert.deepEqual(out.orden,["monetag"]);assert.ok(out.ymids.monetag);
 });
 test("ad start rotates to Monetag and rejects a recent pending Monetag ticket",async()=>{
  const db=client();db.query=async(sql,params)=>{db.calls.push({sql,params});if(sql.includes("AS day_count"))return {rows:[{day_count:0,hour_count:0,last_any:null}],rowCount:1};if(sql.includes("SELECT 1 FROM ad_tickets"))return {rows:[{}],rowCount:1};return {rows:[],rowCount:1};};
@@ -44,6 +46,12 @@ test("provider limits and shared cooldown are enforced before issuing tickets",a
  await assert.rejects(()=>actions["anuncio/inicio"]({...ctx,client:client({usage:{day_count:120,hour_count:0,last_any:null}})},player(),{tipo:"semillas"}),/límite de videos de hoy/);
  await assert.rejects(()=>actions["anuncio/inicio"]({...ctx,client:client({usage:{day_count:0,hour_count:30,last_any:null}})},player(),{tipo:"semillas"}),/límite de videos por hora/);
  await assert.rejects(()=>actions["anuncio/inicio"]({...ctx,client:client({usage:{day_count:0,hour_count:0,last_any:NOW-1000}})},player(),{tipo:"semillas"}),/Esperá 29 s/);
+});
+test("Adsgram claim is bound to the exact provider-specific ticket id",async()=>{
+ const ticket={ymid:"123_exact",player_id:"123",provider:"adsgram",reward_type:"agua",plot_index:null,created_at:NOW-11_000,expires_at:NOW+600_000,status:"pending"};
+ const db=client({ticket}),actions=createAdsActionHandlers({config:cfg});
+ await actions["anuncio/reclamar"]({...ctx,client:db},player(),{prov:"adsgram",ymid:ticket.ymid});
+ assert.ok(db.calls.some(x=>x.sql.includes("WHERE ymid=$1 AND player_id=$2 AND provider='adsgram'")&&x.params[0]===ticket.ymid));
 });
 test("Adsgram client claim waits for minimum watch and awards one eligible seed",async()=>{
  const ticket={ymid:"123_abcdef",player_id:"123",provider:"adsgram",reward_type:"semillas",plot_index:null,created_at:NOW-11_000,expires_at:NOW+600_000,status:"pending"};
