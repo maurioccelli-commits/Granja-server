@@ -315,15 +315,29 @@ async function stats(){const s=await api("stats"),j=s.jugadores,e=s.economia,m=a
  cargarConsumoRailway();
  await cargarAlertas()}
 
+let paginaBackupsR2=0;
+const TAM_PAGINA_BACKUPS_R2=10;
+let catalogoBackupsR2=[];
+function renderizarPaginaBackupsR2(){
+ const list=$("backups-list");
+ const total=catalogoBackupsR2.length,paginas=Math.max(1,Math.ceil(total/TAM_PAGINA_BACKUPS_R2));
+ paginaBackupsR2=Math.min(Math.max(0,paginaBackupsR2),paginas-1);
+ const inicio=paginaBackupsR2*TAM_PAGINA_BACKUPS_R2;
+ const visibles=catalogoBackupsR2.slice(inicio,inicio+TAM_PAGINA_BACKUPS_R2);
+ list.innerHTML=total?visibles.map(x=>'<div class="li"><span><b>'+esc(fecha(x.createdAt))+'</b><br><span class="mut">'+n(x.size)+' bytes · '+esc(x.name)+' · '+esc(x.kind)+'</span></span><span class="mut">'+esc(x.prefix)+'</span></div>').join("")+'<div class="row" style="align-items:center;justify-content:space-between;margin-top:10px"><button class="s" '+(paginaBackupsR2===0?'disabled':'')+' onclick="cambiarPaginaBackupsR2(-1)">← Anteriores</button><span class="mut">Página '+(paginaBackupsR2+1)+' de '+paginas+' · '+total+' copias</span><button class="s" '+(paginaBackupsR2>=paginas-1?'disabled':'')+' onclick="cambiarPaginaBackupsR2(1)">Siguientes →</button></div>':'<p class="mut">No hay respaldos PostgreSQL listados en los prefijos consultados de R2. Los ensayos de migración se identifican por separado.</p>';
+}
+function cambiarPaginaBackupsR2(delta){paginaBackupsR2+=delta;renderizarPaginaBackupsR2()}
 async function cargarBackups(){
  const status=$("r2-status"),list=$("backups-list");
  try{
   const [r,h]=await Promise.all([api("db/backups"),api("db/backups/r2-health")]);
   const cfg=r.external||{},scheduler=h.scheduler||{};
+  catalogoBackupsR2=Array.isArray(r.backups)?r.backups:[];
+  paginaBackupsR2=0;
   status.textContent=cfg.configured
    ? "Cloudflare R2 conectado · bucket "+(cfg.bucket||"configurado")+" · catálogo PostgreSQL "+(cfg.catalog?.available?"disponible ("+n(cfg.catalog.discovered||0)+" copias)":"sin verificar")+" · respaldo automático "+(scheduler.enabled?"cada "+n(scheduler.intervalHours||6)+" horas":"deshabilitado")
    : "Cloudflare R2 no está configurado para PostgreSQL: "+(cfg.catalog?.error||"revisá la configuración del servicio");
-  list.innerHTML=r.backups?.length?r.backups.map(x=>'<div class="li"><span><b>'+esc(fecha(x.createdAt))+'</b><br><span class="mut">'+n(x.size)+' bytes · '+esc(x.name)+' · '+esc(x.kind)+'</span></span><span class="mut">'+esc(x.prefix)+'</span></div>').join(""):'<p class="mut">No hay respaldos PostgreSQL listados en los prefijos consultados de R2. Los ensayos de migración se identifican por separado.</p>';
+  renderizarPaginaBackupsR2();
  }catch(e){status.textContent="No se pudo consultar el catálogo PostgreSQL de R2: "+e.message;list.innerHTML=""}
 }
 async function crearBackupIncremental(){
