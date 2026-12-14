@@ -34,8 +34,8 @@ export function createMgrReadOnlyHttpHandler({pool,service,botToken,env=process.
     const state=result.rows[0]?.state||{};
     json(res,200,{
      activo:false,seeds:(state.seeds||Array(25).fill(0)).map(value=>Math.floor(Number(value)||0)),
-     mgrBalance:"0",wallet:null,withdrawals:[],history:[],
-     conversion:{valuePerToken:Number(env.MGR_VALUE_PER_TOKEN||120000),minMgr:Number(env.MGR_MIN_CONVERT||0.001),maxSupply:1_000_000_000,allocated:"0",network:"mainnet"},
+     mgrBalance:null,wallet:null,withdrawals:[],history:[],
+     conversion:{valuePerToken:Number(env.MGR_VALUE_PER_TOKEN||120000),minMgr:Number(env.MGR_MIN_CONVERT||0.001),maxSupply:1_000_000_000,allocated:null,network:"mainnet",accountingAvailable:false},
      readOnly:true,transactionsEnabled:false,
     });
     return true;
