@@ -127,7 +127,8 @@ const server=http.createServer(async(req,res)=>{
       let stat;
       try{stat=await fs.promises.stat(file);}catch{stat=null;}
       if(!stat?.isFile()){json(res,404,{error:"No encontrado"});return;}
-      res.writeHead(200,{"content-type":MIME_TYPES[path.extname(file).toLowerCase()]||"application/octet-stream","x-content-type-options":"nosniff"});
+      const adminAsset=decoded==="/admin"||decoded==="/admin.html"||decoded.startsWith("/mgr/");
+      res.writeHead(200,{"content-type":MIME_TYPES[path.extname(file).toLowerCase()]||"application/octet-stream","x-content-type-options":"nosniff",...(adminAsset?{"cache-control":"no-store, no-cache, must-revalidate","pragma":"no-cache","expires":"0"}:{})});
       if(req.method==="HEAD"){res.end();return;}
       fs.createReadStream(file).pipe(res);
       return;
