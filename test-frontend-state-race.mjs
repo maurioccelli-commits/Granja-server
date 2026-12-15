@@ -21,7 +21,7 @@ test("frontend invalidates a pending background refresh when a player action sta
 
 test("the real state guard rejects a late response after a newer action", async () => {
   const html = await readFile(new URL("./public/index.html", import.meta.url), "utf8");
-  const helper = html.match(/function setStateIfCurrent\\(s, versionAtStart\\) \\{[^}]+\\}/)?.[0];
+  const helper = html.match(/function setStateIfCurrent\(s, versionAtStart\) \{[^}]+\}/)?.[0];
   assert.ok(helper, "setStateIfCurrent must exist in the frontend");
   const outcome = runInNewContext(`
     let stateVersion = 0, busy = false, visible = "estado inicial";
