@@ -427,3 +427,88 @@ Cuando dos fuentes regionales difieran:
 - EEAOC, *Gacetilla Nº 80*, descripción de Citrandarin X639 y compatibilidad con Eureka/Lisboa: https://www.eeaoc.gob.ar/wp-content/uploads/2018/12/G80.pdf
 - EEAOC, *Libro de la limonicultura* (2026), capítulos de portainjertos y mejoramiento: https://www.eeaoc.gob.ar/wp-content/uploads/2026/02/Lib-mer-21.pdf
 
+
+
+## 27. Portainjertos de peral: compatibilidad comprobada en Alto Valle
+
+### 27.1. Diferencias entre membrillero y patrones de *Pyrus*
+
+El ensayo de INTA Alto Valle publicado por De Angelis, Calvo, Raffo y Menni evaluó durante varias temporadas las combinaciones:
+- Williams sobre Franco, BP1 y membrillero Sydo.
+- Abate Fetel sobre Franco, BP1, MC, BA29 y Sydo.
+- Beurré D’Anjou sobre Franco, BP1, MC, BA29 y Sydo.
+
+En las condiciones del ensayo, los patrones Franco y BP1 mostraron uniones sin los problemas observados en varias combinaciones con membrillero. Los membrilleros presentaron incompatibilidad de intensidad variable, discontinuidades en la unión y mayor mortalidad; el comportamiento fue particularmente desfavorable para Williams sobre Sydo. El estudio concluye que el uso de membrillero en esa región entraña riesgo y requiere tecnologías de manejo apropiadas, entre ellas filtros/interinjertos y riego cuidadoso.
+
+El resultado no significa que membrillero sea malo en toda región: Agrarias UNR documenta perales sobre membrillero Angers A en suelos arcillosos de su predio, con menor vigor y adaptación favorable a esas condiciones. La diferencia obliga a registrar región, suelo, cultivar y combinación, no a elegir un único patrón nacional.
+
+### 27.2. Reglas para el catálogo de perales
+
+- **Franco de peral (*Pyrus*):** patrón intraespecífico de referencia en el ensayo del Alto Valle, con buen comportamiento para los cultivares allí estudiados. No asignar automáticamente el mismo vigor, precocidad o adaptación a todos los francos: el material de semilla puede ser heterogéneo.
+- **BP1:** patrón de peral evaluado en Alto Valle, con comportamiento de unión favorable frente a membrilleros en las combinaciones del ensayo. Faltan datos suficientes para convertirlo en recomendación general fuera de esa zona.
+- **Membrillero MC, BA29 y Sydo (*Cydonia oblonga*):** pueden conferir menor vigor y precocidad en determinados sistemas, pero la compatibilidad con peral es cultivar- y región-dependiente. En Alto Valle se observaron problemas en Williams, Abate Fetel y Beurré D’Anjou, con severidad variable.
+- **Filtros/interinjertos:** Beurré Hardy, Passe Crassane y Comice aparecen como materiales con mayor afinidad con membrillero en la bibliografía regional consultada. Deben registrarse como un tercer componente real de la planta, no como una etiqueta cosmética. No habilitar sin evidencia de combinación, sanidad y técnica de vivero.
+- **Sanidad:** la fuente del manual Williams señala que la presencia de virus puede incidir en la incompatibilidad y que patrón, filtro y variedad deben disponer de condición sanitaria certificada. El juego registra trazabilidad/estado sanitario simulado, sin emitir certificaciones oficiales.
+
+### 27.3. Consecuencia para el vivero
+
+El pasaporte de peral injertado debe guardar copa/cultivar, patrón y selección, filtro si existe, región de evidencia, procedencia y estado sanitario. La combinación explícitamente problemática en la región de referencia queda bloqueada para generación/publicación salvo que exista una solución técnica validada para esa combinación. Una recomendación de otra región no anula una incompatibilidad observada localmente.
+
+## 28. Portainjertos de ciruelo: evidencia argentina y límites actuales
+
+### 28.1. Separación taxonómica y de uso
+
+El catálogo debe distinguir como mínimo:
+- Ciruelo europeo: *Prunus domestica*, incluyendo cultivares de industria como D’Agen y cultivares europeos de mesa.
+- Ciruelo japonés: *Prunus salicina* y sus híbridos, con cultivares y calendarios propios.
+
+No se debe asumir que la compatibilidad, vigor, requerimiento de frío o comportamiento de un patrón observado con D’Agen se aplica a ciruelo japonés, ni viceversa.
+
+### 28.2. Ensayo argentino con D’Agen 707 en Mendoza
+
+El trabajo presentado por INTA en el IX Encuentro Latinoamericano Prunus sin Fronteras (2022) evaluó D’Agen 707 sobre Nemared, Mariana 2624, Mariana GF 8/1, Citation, Mirobolano 29C, Hansen 2168, GxN 3 y Monegro. El ensayo se implantó en 2011 en suelo franco a franco-arenoso superficial, con horizonte más fino en profundidad, riego superficial y conducción tradicional en vaso.
+
+Hallazgos informados:
+- Los híbridos almendro × duraznero Hansen 2168, Monegro y GxN 3 indujeron los mayores valores de sección de tronco y vigor.
+- Mariana 2624, Mariana GF 8/1 y Mirobolano 29C también indujeron vigor superior a Citation.
+- Citation y Nemared retrasaron la floración respecto de otros patrones.
+- Los rendimientos más altos del resumen se observaron en híbridos almendro × duraznero y Mirobolano 29C, con valores informados de 40–50 t/ha.
+- Citation produjo frutos de mayor peso y mayor eficiencia productiva según los indicadores presentados.
+
+Estos resultados corresponden a D’Agen 707, a ese suelo, marco, riego y conducción. No demuestran compatibilidad ni superioridad universal para otros cultivares o regiones.
+
+### 28.3. Evaluación posterior de D’Agen para deshidratado en Mendoza
+
+El resumen de INTA EEA Rama Caída publicado en el 42° Congreso Argentino de Horticultura (2024) describe la evolución del uso de patrones en Mendoza: históricamente duraznero franco/Nemaguard y mirabolán de semilla; en la actualidad, principalmente Mariana 2624 y mirabolanes (de semilla y Miro 29C).
+
+En una evaluación de ocho materiales en condiciones típicas del área productora, con resultados de las campañas 2022 y 2023:
+- Garnem y Cadaman sostuvieron producciones elevadas y buen tamaño de fruto en las campañas informadas.
+- Mariana GF 8/1, Mariana 2624, Miro 29C y Yumir mostraron respuestas intermedias o variables según campaña.
+- Citation y Monpol estuvieron entre los materiales de menor producción en parte de los resultados, aunque Citation presentó el mayor peso de 100 frutos en 2023.
+- El propio resumen señala diferencias de vigor y persistencia de estructura de ramas.
+
+Hay una discrepancia editorial interna en el resumen 2023 sobre la ubicación de Mariana GF 8/1 en los grupos de rendimiento; no corregirla por inferencia. Mantener los datos originales y solicitar el artículo/tabla completa antes de parametrizar diferencias finas.
+
+### 28.4. Compatibilidad: no convertir patrones usados en compatibilidad universal
+
+La literatura técnica internacional consultada advierte que algunas variedades europeas, en particular ciertos materiales del grupo Reina Claudia, pueden presentar incompatibilidad con Mirobolán y Mariana. Otros patrones clonales (San Julián, Adesoto, Penta, Tetra, Rootpac, Isthara y otros) muestran rangos de vigor diferentes, pero su disponibilidad y comportamiento deben verificarse localmente.
+
+Esta información internacional sirve para identificar combinaciones que requieren evaluación, no para declarar compatibles o incompatibles todos los cultivares argentinos. Tampoco debe extrapolarse una matriz de ciruelo europeo a ciruelo japonés.
+
+### 28.5. Reglas para el vivero MGR
+
+- Registrar especie/grupo de la copa, cultivar exacto, especie/selección del patrón, región y fuente de evidencia.
+- Registrar vigor inducido como rango contextual, no como valor absoluto.
+- Separar vigor de precocidad, productividad, tamaño/calidad del fruto, fecha de floración y estabilidad de la unión.
+- Registrar emisión de sierpes/rebrotes de raíz cuando exista evidencia para ese patrón.
+- No inferir tolerancia a nematodos, salinidad, asfixia, calcáreo o enfermedades a partir del nombre genérico «ciruelo».
+- Si la compatibilidad de la combinación copa–patrón no está documentada, mantenerla pendiente y no permitir que el vivero la genere como combinación validada.
+
+## 29. Fuentes específicas de perales y ciruelos
+
+- De Angelis, V.; Calvo, P.; Raffo, D.; Menni, M. F. (2015), *Comportamiento productivo de diferentes combinaciones cultivar-portainjerto de peral en el Alto Valle de Río Negro y Neuquén*, Revista de Investigaciones Agropecuarias 41(1): https://dialnet.unirioja.es/descarga/articulo/5052350.pdf
+- INTA/UNCo, *Pera Williams: Manual para el productor y el empacador*, sección de portainjertos e incompatibilidad en Alto Valle: https://rdi.uncoma.edu.ar/bitstream/handle/uncomaid/15809/manual_pera_williams.pdf?isAllowed=y&sequence=1
+- Facultad de Ciencias Agrarias, Universidad Nacional de Rosario, subsector de fruticultura y perales sobre membrillero Angers A: https://fcagr.unr.edu.ar/fruticultura/
+- Weibel et al. (2023), *Comportamiento de diferentes patrones sobre el ciruelo de industria cv. D’Agen 707*, IX Encuentro Latinoamericano Prunus sin Fronteras, libro de resúmenes, pp. 68–69: https://fca.unju.edu.ar/media/publicaciones/Libro_de_Res%C3%BAmenes_IX_Encuentro_Latinoamericano_PRONUS_SIN_FRONETRA_2022_-_hpEHBzc.pdf
+- Lázaro, H.; Leoncelli, G.; Nahuel, G.; Martínez, L. (2024), *Evaluación de portainjertos para ciruelo de deshidratado*, INTA EEA Rama Caída, 42° Congreso Argentino de Horticultura, p. 445: https://asaho.org/wp-content/uploads/2024/09/LIBRO-DE-RESUMENES_42-CONGRESO-DE-HORTICULTURA.pdf
+- Iglesias, I. (2021), *Nuevos modelos agronómicos para una producción eficiente y sostenible de ciruelo europeo y japonés*, referencia comparativa internacional de vigor y compatibilidad: https://www.agromillora.com/es-cl/nuevos-modelos-agronomicos-para-una-produccion-eficiente-y-sostenible-de-ciruelo-europeo-y-japones-2/
