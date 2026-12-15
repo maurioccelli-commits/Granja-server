@@ -10,7 +10,6 @@ import {
   validateMgrFarmParcelNo,
   validateMgrFarmPlanting,
   validateMgrFarmPurchase,
-  validateMgrFarmSpecies,
 } from "../domains/mgr-farm/rules.js";
 
 test("Granja MGR has exactly the nine approved species", () => {
@@ -57,6 +56,7 @@ test("inventory changes cannot create negative or unsafe quantities", () => {
 
 test("MGR purchases require a positive safe price and sufficient safe balance", () => {
   assert.equal(validateMgrFarmPurchase({ priceNano: 250n, balanceNano: 500n }), 250n);
+  assert.equal(validateMgrFarmPurchase({ priceNano: 9007199254740993000n, balanceNano: 9007199254740994000n }), 1000n);
   assert.throws(() => validateMgrFarmPurchase({ priceNano: 0n, balanceNano: 500n }), /Precio MGR inválido/);
   assert.throws(() => validateMgrFarmPurchase({ priceNano: 501n, balanceNano: 500n }), /Saldo MGR insuficiente/);
   assert.throws(() => validateMgrFarmPurchase({ priceNano: 1n, balanceNano: -1n }), /Saldo MGR inválido/);
