@@ -73,7 +73,7 @@ El registro obligatorio de decisiones y estado del proyecto es `GRANJA_MGR_DECIS
 - Módulo 6: pérgolas y espalderas.
 - Módulo 7: suelo abierto para plantas y arbustos.
 
-Los dos primeros reutilizan el patrón de parcelas ya desplegado en Mini Granja; los otros cinco son superficies nuevas. No modificar la granja común.
+Los dos primeros son diez parcelas MGR nuevas e independientes; los otros cinco son familias de superficies nuevas. La granja común puede servir solo como referencia visual si resulta útil: no se reutilizan su geometría, estado, código, tablas ni reglas. No modificar la granja común.
 
 ## Plantas vivas comerciables
 El alcance se amplía desde semillas/cosechas hacia ejemplares vegetales individuales con identidad, edad biológica, método de propagación, cultivar, salud, historial y propietario. El jugador podrá criar plantas y venderlas a otros jugadores en distintas etapas; el comprador continúa el desarrollo del mismo ejemplar. La arquitectura debe admitir frutales, pequeños frutos, flores, ornamentales y futuras familias. Ver `GRANJA_MGR_MERCADO_PLANTAS_VIVAS.md`.
