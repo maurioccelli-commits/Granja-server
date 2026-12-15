@@ -1,0 +1,243 @@
+# Granja MGR — Diseño físico de los siete módulos V1
+
+**Estado:** diseño conceptual y paramétrico; no es implementación ni autorización para modificar producción.  
+**Rama:** `feature/granja-mgr-core-model-20261215`  
+**Objetivo:** definir cómo se representan los espacios de cultivo, cómo se calcula su capacidad y qué validaciones impiden ubicar una planta en un espacio inadecuado, sin inventar dimensiones ni capacidades.
+
+## 1. Principios obligatorios
+
+1. La granja MGR es independiente del sistema agrícola común. No migrar ni reutilizar plantaciones, inventarios o IDs de plantas anteriores.
+2. Una planta individual conserva su `plant_id`, edad biológica, origen e historial al trasplantarse, cambiar de módulo o venderse.
+3. La capacidad se calcula a partir de geometría útil, accesos, separación adulta y sistema de conducción; nunca mediante un cupo arbitrario.
+4. La ficha de cada taxón/cultivar determina dónde puede plantarse. No heredar automáticamente los requisitos de otra especie del mismo grupo comercial.
+5. Un espacio no apto no se vuelve apto por cambiar una etiqueta. Las mejoras de suelo, drenaje o estructura deben ser objetos/atributos verificables y quedar registradas.
+6. Los valores desconocidos permanecen pendientes. No se transforman en valores por defecto silenciosos.
+7. La interfaz puede mostrar una capacidad estimada, pero la operación de plantación debe recalcular y validar la capacidad en servidor dentro de una transacción.
+
+## 2. Escala física: pendiente de definición
+
+No se encontró en la documentación revisada una escala común del terreno MGR ni dimensiones confirmadas para los cinco módulos nuevos. Por tanto, esta versión **no fija metros cuadrados, largos, anchos, alturas, número de filas ni cupos**.
+
+Cada módulo nuevo tendrá geometría configurable y versionada:
+- ancho y largo del área cultivable;
+- orientación del eje principal;
+- bordes no cultivables y zonas de seguridad;
+- pasillos de acceso y mantenimiento;
+- zonas ocupadas por soportes, postes, anclajes o instalaciones;
+- unidades y precisión de medida;
+- versión del plano y fecha de vigencia.
+
+Las medidas deben expresarse en unidades físicas consistentes (preferentemente metros y metros cuadrados). No mezclar celdas visuales de interfaz con medidas agronómicas.
+
+### 2.1 Área útil
+
+La superficie bruta no equivale a superficie plantable.
+
+`área_útil = área_bruta - pasillos - bordes - instalaciones - zonas_no_plantables`
+
+La geometría real puede ser rectangular o componerse de polígonos/segmentos. Para una primera versión se recomienda admitir rectángulos y franjas rectangulares; polígonos irregulares quedan como extensión, sin falsear la capacidad.
+
+### 2.2 Capacidad por especie y sistema
+
+La capacidad se deriva de la distribución real y de la huella adulta del ejemplar:
+- distancia entre plantas en la fila;
+- distancia entre filas;
+- margen a bordes;
+- tamaño adulto previsto y forma de conducción;
+- acceso para poda, cosecha y mantenimiento;
+- volumen/estructura de soporte cuando corresponda.
+
+Como estimación inicial para una retícula rectangular regular:
+
+`filas = floor((ancho_útil - 2 × margen_lateral) / distancia_entre_filas) + 1`
+
+`plantas_por_fila = floor((largo_útil - 2 × margen_cabecera) / distancia_en_fila) + 1`
+
+`capacidad_estimada = filas × plantas_por_fila`
+
+Esta fórmula solo se aplica si la geometría, márgenes y espaciamientos están completos y validados. No se aplica a una pérgola, una hilera lineal o un árbol aislado sin adaptar el modelo. Los espacios de paso y maniobra nunca se cuentan como superficie de plantación.
+
+La capacidad disponible debe descontar posiciones ocupadas, reservadas o bloqueadas. Una planta retirada o trasladada libera su posición solo cuando la operación queda confirmada.
+
+## 3. Módulos 1 y 2 — Diez parcelas de árboles
+
+### Módulo 1
+- Conserva las parcelas arbóreas 1 a 5 del patrón funcional existente.
+- No rediseñar desde cero compra, propiedad, visualización ni comportamiento de las parcelas existentes.
+- Cada parcela debe representar una posición de cultivo individual compatible con el tamaño adulto y el perfil de la especie.
+- No asumir que todas las especies admitidas tienen igual copa, raíz, vigor, altura o necesidad de polinización.
+
+### Módulo 2
+- Incorpora las parcelas 6 a 10 con el mismo patrón funcional que el módulo 1.
+- Mantiene compra definitiva; no alquiler.
+- Debe compartir reglas de validación y trazabilidad con el módulo 1, sin compartir estado de la granja común.
+
+### Reglas comunes
+- Una parcela admite un único ejemplar arbóreo vigente, salvo que una ficha agronómica documente expresamente un sistema distinto.
+- El sistema debe comprobar especie, cultivar, patrón/portainjerto cuando exista, porte adulto, clima y condiciones de suelo.
+- El espacio debe poder mostrar árbol juvenil y adulto sin que el crecimiento cambie la identidad ni genere duplicados.
+- La capacidad total de estos módulos es diez posiciones por la decisión funcional aprobada; no se deduce de metros cuadrados.
+- La distancia física real entre parcelas, su orientación y los márgenes del conjunto quedan pendientes de inspeccionar el plano/sistema de parcelas ya desplegado. No inventarlos ni alterarlos en esta fase.
+
+## 4. Módulo 3 — Camellones con soporte
+
+**Uso:** cultivos que se benefician o requieren conducción en hileras y soporte lineal; la asignación final depende de la ficha de cada taxón y cultivar.
+
+Representación:
+- uno o más camellones con eje/orientación;
+- longitud y ancho cultivable;
+- separación entre camellones;
+- pasillos de servicio;
+- tipo de soporte, altura útil, puntos de anclaje y carga admisible;
+- posiciones de plantación a lo largo de cada hilera.
+
+Validaciones:
+- no plantar si el soporte requerido no existe o no está habilitado;
+- comprobar altura, capacidad y sistema de conducción compatible;
+- comprobar que la separación permita ventilación, mantenimiento y cosecha;
+- registrar si el cultivo es conducido, tutorado o necesita reposición de soporte;
+- no asignar automáticamente aquí a toda planta trepadora: cada ficha define su sistema adecuado.
+
+## 5. Módulo 4 — Camellones de suelo ácido
+
+**Uso:** especies acidófilas que requieren un medio de cultivo con pH y propiedades adecuados. No es una etiqueta decorativa ni garantiza por sí sola la aptitud.
+
+Representación:
+- camellón/cama con dimensiones y volumen de sustrato;
+- perfil de sustrato y rango de pH objetivo por especie/cultivar;
+- drenaje y capacidad de retención de agua;
+- fuente y fecha de caracterización del sustrato;
+- historial de enmiendas y mediciones;
+- acceso para riego y mantenimiento.
+
+Validaciones:
+- comparar el rango medido/registrado con el rango admitido por la ficha biológica;
+- si no hay medición o el dato está vencido/no confiable, marcar aptitud como pendiente y bloquear nuevas plantaciones que dependan de ese dato;
+- no asumir que todas las especies llamadas arándano o grosella comparten requisitos idénticos;
+- registrar las enmiendas como eventos; no cambiar el historial de forma retroactiva;
+- controlar drenaje: pH adecuado no compensa anegamiento o falta de aireación radicular.
+
+Los rangos numéricos específicos se incorporarán por especie y perfil regional cuando estén respaldados. Esta versión no fija un único pH universal.
+
+## 6. Módulo 5 — Hileras de arbustos
+
+**Uso:** arbustos y especies de porte bajo/medio que se organizan en filas sin necesitar una estructura aérea permanente, siempre que su ficha lo permita.
+
+Representación:
+- filas independientes con longitud;
+- distancia entre plantas y entre filas;
+- margen lateral y cabeceras;
+- pasillos de cosecha/mantenimiento;
+- método de conducción o poda si aplica;
+- posiciones individuales de plantación.
+
+Validaciones:
+- separar distancias entre plantas de distancias entre filas;
+- usar porte adulto y cultivar, no el tamaño del plantín;
+- contemplar expansión por hijuelos, rizomas o crecimiento lateral cuando la especie lo presente;
+- impedir solapamiento incompatible entre copas/raíces o invasión de pasillos;
+- no forzar en este módulo especies que necesiten soporte obligatorio o condiciones de suelo distintas.
+
+## 7. Módulo 6 — Pérgolas y espalderas
+
+**Uso:** trepadoras y cultivos cuyo sistema de conducción requiera estructura aérea. Pérgola y espaldera son tipos distintos de estructura, no nombres intercambiables.
+
+Representación:
+- tipo de estructura y geometría;
+- largo, ancho y altura útil;
+- orientación;
+- separación y posición de postes/anclajes;
+- material y capacidad de carga documentada;
+- líneas/cables o planos de conducción;
+- posiciones de plantación y zona radicular asociada.
+
+Validaciones:
+- la ficha de la especie/cultivar define si requiere pérgola, espaldera u otro soporte;
+- la estructura debe estar construida y habilitada antes de plantar;
+- capacidad de carga y dimensiones deben admitir el crecimiento y manejo previsto;
+- no sobreocupar la estructura por el mero hecho de que haya suelo libre debajo;
+- comprobar polinización, sexo y presencia de ejemplares compatibles cuando la biología de la especie lo requiera;
+- una planta que no fructifica por falta de polinizador no debe recibir producción ficticia.
+
+Kiwi, granadilla, curuba/taxo y otras trepadoras candidatas no se asignan automáticamente a una estructura idéntica: la decisión queda vinculada a su identidad botánica y ficha de cultivo.
+
+## 8. Módulo 7 — Suelo abierto para plantas y arbustos
+
+**Uso:** plantas y arbustos que admiten cultivo directo en suelo abierto, sin camellón ácido especializado ni soporte aéreo obligatorio.
+
+Representación:
+- parcelas o franjas de suelo delimitadas;
+- textura/drenaje/condición de suelo cuando sea relevante;
+- posiciones individuales o distribución por hileras;
+- distancia adulta y márgenes;
+- acceso para mantenimiento y cosecha;
+- zonas de exclusión o rotación, si la especie lo requiere.
+
+Validaciones:
+- no tratar todo suelo abierto como suelo universal;
+- comprobar clima, drenaje, luz y suelo contra la ficha de cada especie;
+- separar plantas de porte arbustivo, herbáceo o semiarbustivo cuando sus huellas difieran;
+- respetar expansión vegetativa y propagación lateral;
+- una especie experimental o de identidad no resuelta no queda habilitada para plantación productiva por tener espacio libre.
+
+## 9. Reglas transversales de compatibilidad
+
+La plantación requiere compatibilidad simultánea en:
+1. Identidad taxonómica y material vegetal suficientemente resueltos.
+2. Estado de habilitación de la especie/cultivar.
+3. Módulo y tipo de superficie admitidos.
+4. Clima y perfil regional compatibles.
+5. Suelo, pH y drenaje cuando sean relevantes.
+6. Luz y disponibilidad hídrica según ficha.
+7. Espaciamiento y porte adulto.
+8. Soporte y conducción cuando sean necesarios.
+9. Polinización/sexo/compatibilidad cuando corresponda.
+10. Capacidad física disponible y ausencia de solapamientos.
+
+Resultados posibles:
+- **Apto:** todos los requisitos críticos comprobados.
+- **Apto con condición:** solo si la condición se representa y verifica (por ejemplo, sustrato preparado o soporte instalado).
+- **Pendiente:** falta un dato no crítico para explorar, pero sí necesario antes de confirmar plantación.
+- **Bloqueado:** incompatibilidad o falta de un requisito crítico.
+
+La interfaz debe explicar el motivo concreto; no basta con un mensaje genérico de error.
+
+## 10. Crecimiento y ocupación
+
+- La posición se reserva para un ejemplar individual con ID permanente.
+- La edad biológica y el estado de crecimiento avanzan sin crear nuevos ejemplares.
+- La huella adulta se considera desde la plantación, aunque el ejemplar sea juvenil.
+- El sistema puede mostrar visualmente el tamaño actual, pero no debe permitir ocupar el espacio que necesitará otro ejemplar al alcanzar su porte previsto.
+- Poda/conducción solo modifican la huella prevista si la ficha y el sistema de manejo documentan que ese sistema es viable.
+- Trasplante libera la posición de origen y ocupa la de destino en una sola operación consistente; si falla, no debe quedar la planta duplicada ni sin ubicación.
+
+## 11. Parámetros pendientes antes de fijar capacidades
+
+1. Inspeccionar las dimensiones y geometría reales de las parcelas arbóreas ya desplegadas, sin modificarlas.
+2. Definir la escala física del terreno para los módulos 3 a 7.
+3. Definir dimensiones iniciales de cada módulo nuevo o permitir que el jugador las adquiera/amplíe mediante unidades configurables.
+4. Establecer catálogo de estructuras y límites de carga/altura con evidencia técnica.
+5. Completar espaciamientos por especie/cultivar y sistema de conducción, contextualizados por región.
+6. Determinar qué mediciones de suelo serán ingresadas por el jugador, derivadas de un perfil regional o representadas como atributos de juego; no fingir análisis de laboratorio.
+7. Definir la política de ampliación, subdivisión y rediseño de módulos, preservando posiciones e historial.
+
+## 12. Fuera de alcance de esta versión
+
+- No se crean tablas, migraciones, SQL, endpoints ni interfaces.
+- No se modifica la granja común ni sus parcelas.
+- No se asignan precios, costes MGR, rendimientos ni recompensas.
+- No se fijan cantidades máximas para los módulos 3 a 7.
+- No se simula química de suelo ni fisiología vegetal avanzada.
+- No se usan GPS ni datos de ubicación del dispositivo sin consentimiento.
+- No se habilitan automáticamente especies que siguen en estado experimental o con identidad pendiente.
+
+## 13. Criterio de aceptación del diseño
+
+El diseño se considerará listo para convertirse en especificación técnica cuando:
+- la escala y dimensiones estén definidas o el mecanismo de adquisición/configuración quede aprobado;
+- las parcelas existentes estén inspeccionadas y sus dimensiones no se hayan supuesto;
+- cada especie habilitada tenga módulo compatible y reglas mínimas de espaciamiento;
+- la capacidad pueda explicarse y recalcularse;
+- las condiciones de suelo y soporte sean verificables;
+- ninguna operación pueda duplicar, perder o mover una planta parcialmente;
+- las incertidumbres estén visibles y no se sustituyan por constantes inventadas.
