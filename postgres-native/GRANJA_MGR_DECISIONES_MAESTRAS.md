@@ -791,3 +791,14 @@ Para árboles, la dimensión final debe cubrir la huella adulta acreditada del m
 Para pequeños frutos, 200 m² sigue siendo una unidad inicial razonable de diseño, pero no establece un número universal de plantas. El área útil y las necesidades de filas, soportes y polinizadores determinan la capacidad.
 
 No se sustituye 200 m² por otra cifra sin evidencia suficiente. Este cierre es documental: no modifica código, SQL, base de datos, producción ni despliegues.
+
+
+## 47. Cambio de superficie patrón arbórea a 20 × 20 m — 400 m²
+
+Por decisión del usuario, la parcela arbórea patrón pasa a ser **20 m × 20 m = 400 m² brutos**, sustituyendo la referencia provisional de 200 m².
+
+La evidencia comparada permite adoptar 400 m² como base de diseño para los nueve cultivos arbóreos iniciales con materiales compatibles y sin poda reductora. Se mantiene una reserva de verificación para paltos asilvestrados de vigor excepcional y combinaciones de cítricos/portainjertos de vigor desconocido. La parcela no contiene necesariamente todas las raíces; el límite de 20 × 20 m se refiere al módulo físico del juego, no a confinamiento radicular real.
+
+El kiwi ocupa estructura de conducción y debe conservar sus requisitos de polinización. Papaya es un cultivo arborescente y no un árbol leñoso de gran copa.
+
+La evaluación detallada está en la sección 37 del documento de fuentes biológicas. No hay cambios de código, base de datos, SQL ni despliegues.
