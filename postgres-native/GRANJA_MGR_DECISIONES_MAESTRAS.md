@@ -207,3 +207,13 @@ Documento detallado: `GRANJA_MGR_MERCADO_PLANTAS_VIVAS.md`.
 7. Diseñar módulos UI 1–7 y flujos de vivero/mercado.
 8. Implementar por fases en rama feature, con pruebas automatizadas y PostgreSQL aislado de pruebas.
 9. Solo después de revisión y autorización, planificar cualquier despliegue.
+
+
+## 13. Identidad digital de cada planta y tokenización futura — decisión aprobada
+
+- Cada planta comercializable será un ejemplar individual con un identificador interno único y permanente, similar conceptualmente a un NFT por su identidad y trazabilidad, pero **sin acuñación ni tokenización blockchain en la etapa actual**.
+- La identidad del ejemplar no cambia cuando cambia de propietario. La transferencia conserva edad biológica, especie, variedad/cultivar, método y fecha de propagación, estado actual e historial de acontecimientos.
+- El registro interno de Mini Granja será la fuente de verdad para identidad, propiedad, estado e historial. La trazabilidad registrará acontecimientos relevantes (por ejemplo, propagación, trasplante, cambio de ubicación, hitos de desarrollo, venta y transferencia), sin exigir registrar cada variación menor o cada actualización diaria.
+- No se requiere NFT en TON, contrato individual, transacción on-chain ni pago de gas por planta. Evitar costos de acuñación, despliegue, operación y complejidad innecesaria.
+- La tokenización queda como posibilidad futura, no como requisito ni compromiso. Solo se reconsiderará si el mercado de plantas vivas demuestra actividad suficiente y existe justificación económica y operativa para asumir la inversión.
+- La arquitectura interna debe mantener IDs estables y trazabilidad auditable para no cerrar la posibilidad de una futura representación/tokenización, pero no debe incorporar ahora dependencias blockchain ni diseñarse alrededor de una tokenización hipotética.
