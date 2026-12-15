@@ -505,3 +505,21 @@ Resoluciones:
 - Los rangos ambientales citados proceden de regiones y sistemas productivos específicos; quedan como evidencia contextual, no parámetros universales del juego.
 
 Estado: addendum documental creado en rama feature. Sin cambios de código, SQL, DB, catálogo activo, economía, producción o Railway.
+
+
+## 28. Evidencia inicial de árboles frutales aprobados — 2026-12-15
+
+Se creó `postgres-native/GRANJA_MGR_ADDENDUM_ARBOLES_FRUTALES_V1.md`, con revisión inicial de naranjo, limonero, peral, ciruelo, granado, higuera, aguacatero, papaya y kiwi.
+
+Resoluciones:
+- **Cítricos:** el ejemplar debe registrar copa/cultivar y portainjerto por separado. El pie modifica adaptación y sanidad; las combinaciones pueden diferir en susceptibilidad a tristeza. En Argentina la producción/comercialización de plantas cítricas está sujeta a fiscalización y trazabilidad de INASE; el juego no simulará certificación oficial.
+- **Peral:** requerimiento de frío y polinización dependen del cultivar y región. Williams puede producir partenocárpicamente, pero la polinización compatible puede mejorar características del fruto. La coincidencia de floración debe comprobarse regionalmente.
+- **Ciruelo:** separar tipos europeos/japoneses y cultivares. Silvana INTA es un ejemplo documentado de material japonés con unas 510 horas de frío y autoincompatibilidad; no extrapolar a todos los ciruelos.
+- **Granado:** existe guía técnica argentina INTA 2025; antes de fijar parámetros hay que extraer y revisar el texto íntegro. Se dejan valores productivos pendientes.
+- **Higuera:** distinguir higuera común, San Pedro, Esmirna y cabrahiguera. Brevas e higos se producen sobre cohortes de madera diferentes; poda y necesidad de caprificación dependen del tipo/cultivar.
+- **Aguacatero:** registrar cultivar, tipo floral A/B y portainjerto; la sincronía floral depende de temperatura. La evidencia argentina recuperada no alcanza todavía para fijar un perfil local cuantitativo.
+- **Papaya:** especie tropical; INTA Argentina documenta sensibilidad al frío, preferencia por buen drenaje y tipos florales. Sexo/tipo floral individual se mantiene desconocido hasta que pueda observarse y confirmarse.
+- **Kiwi:** separar especies y cultivares de *Actinidia*. Hayward es femenino y requiere polinizadores masculinos compatibles; las cifras de frío consultadas corresponden al sudeste bonaerense y no son universales. Exige soporte y drenaje con suministro hídrico suficiente.
+- Todos los datos quedan contextualizados por taxón, cultivar, portainjerto, procedencia y región. Donde falte evidencia crítica, el atributo queda pendiente y la operación dependiente se bloquea.
+
+Estado: addendum documental creado en rama feature. No se modificaron código, SQL, DB, catálogo ejecutable, economía, producción ni Railway.
