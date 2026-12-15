@@ -248,7 +248,7 @@ export function createFarmApplicationService(options={}){
     pool,active:options.marketActive===true,crops:options.crops||[],animals:options.animals||[],authorizeAdmin:options.authorizeAdmin,
     preparePlayer:async(ctx,state,player)=>{for(const hook of beforeAction)await hook({...ctx,player},state,{});},
   });
-  return Object.freeze({...service,mutate,legacyLifecycleReady:!!legacyHooks,...adsCallbacks,telegramStars,telegramStarsCatalog,progressionView,rankingView,referralView,coopView,coopList,animalCareView:(state,now=Date.now())=>buildAnimalCareView(state,now),animalCareDashboard:(state,now=Date.now())=>buildAnimalCareDashboard(state,now),
+  return Object.freeze({...service,mutate,legacyLifecycleReady:!!legacyHooks,marketEnabled:options.marketActive===true,...adsCallbacks,telegramStars,telegramStarsCatalog,progressionView,rankingView,referralView,coopView,coopList,animalCareView:(state,now=Date.now())=>buildAnimalCareView(state,now),animalCareDashboard:(state,now=Date.now())=>buildAnimalCareDashboard(state,now),
     mercadoPublicar:market.publish,mercadoComprar:market.buy,mercadoCancelar:market.cancel,
     mercadoCalificar:market.review,mercadoEstado:market.marketState,expireMarketListings:market.expireListings,
     adminMercado:market.adminSnapshot,adminRestringirMercado:market.setRestriction,
