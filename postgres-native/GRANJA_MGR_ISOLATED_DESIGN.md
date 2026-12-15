@@ -59,3 +59,21 @@ Cambios solo en `feature/granja-mgr-isolated-foundation-20261215`. No ejecutar m
 La ubicación de cada granja será elegida y confirmada por su jugador; no se asignará arbitrariamente ni se tomará el GPS del dispositivo sin consentimiento separado. El perfil combinará climatología histórica regional, variabilidad meteorológica y calendario local. Se contemplan hemisferio, estacionalidad, temperatura, precipitación, humedad, radiación, evapotranspiración, heladas y requerimientos de frío cuando haya datos adecuados. Los proveedores serán intercambiables y los perfiles estarán cacheados/versionados para que la granja no dependa de una API en cada acción. Las reglas biológicas se definirán por especie y, cuando sea relevante, cultivar y método de propagación. La especificación completa está en `GRANJA_MGR_CLIMA_REAL_Y_CALENDARIO.md`.
 
 El reloj agrícola mantiene la regla acordada de un día real por mes de juego, pero el avance se calcula por especie y condiciones; no se copia literalmente un pronóstico corto como si representara un mes. Los efectos climáticos serán graduales, explicables y mitigables. La compatibilidad climática también se mostrará al comerciar plantas vivas.
+
+
+## Registro maestro y continuidad
+El registro obligatorio de decisiones y estado del proyecto es `GRANJA_MGR_DECISIONES_MAESTRAS.md`. Antes de modificar catálogo, reglas, esquema o UX, revisar ese documento y actualizarlo al cerrar cada bloque.
+
+## Siete módulos aprobados
+- Módulo 1: árboles, parcelas 1–5.
+- Módulo 2: árboles, parcelas 6–10.
+- Módulo 3: camellones con soporte.
+- Módulo 4: camellones de suelo ácido.
+- Módulo 5: hileras de arbustos.
+- Módulo 6: pérgolas y espalderas.
+- Módulo 7: suelo abierto para plantas y arbustos.
+
+Los dos primeros reutilizan el patrón de parcelas ya desplegado en Mini Granja; los otros cinco son superficies nuevas. No modificar la granja común.
+
+## Plantas vivas comerciables
+El alcance se amplía desde semillas/cosechas hacia ejemplares vegetales individuales con identidad, edad biológica, método de propagación, cultivar, salud, historial y propietario. El jugador podrá criar plantas y venderlas a otros jugadores en distintas etapas; el comprador continúa el desarrollo del mismo ejemplar. La arquitectura debe admitir frutales, pequeños frutos, flores, ornamentales y futuras familias. Ver `GRANJA_MGR_MERCADO_PLANTAS_VIVAS.md`.
