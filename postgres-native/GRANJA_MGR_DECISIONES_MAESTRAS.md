@@ -681,3 +681,27 @@ Se creó `postgres-native/GRANJA_MGR_REGLAS_HABILITACION_CATALOGO_V1.md`.
 - Toda transición de habilitación queda auditada con motivo, actor, fecha, evidencia y alcance.
 
 Estado: especificación documental en rama feature. Sin cambios de código ejecutable, SQL, DB, inventarios, ofertas, economía, balances, contrato, Railway o producción. No se ejecutaron pruebas ni despliegues.
+
+## 40. Diseño del vivero administrativo — 2026-12-15
+
+Se creó `postgres-native/GRANJA_MGR_DISENO_VIVERO_ADMINISTRATIVO_V1.md`.
+
+- Se definen cuatro tipos de material: lotes de semillas, plantines individuales, árboles/arbustos juveniles y material vegetativo de propagación.
+- El administrador puede elegir solo edades y etapas juveniles permitidas por la ficha biológica; la edad exacta se deriva de origen verificable y nunca se inventa.
+- Se prohíbe generar o publicar plantas productivas. La validación contrasta edad, etapa, eventos de floración/cuaja/fruto/cosecha e historial; no confía en una etiqueta editable.
+- La creación de ejemplares y el consumo de semillas deben ser atómicos e idempotentes para impedir duplicados o pérdidas por reintentos.
+- La creación, edición, habilitación y publicación son acciones separadas con permisos y auditoría.
+- Publicar en mercado no es automático y no se fijan precios, comisiones ni pagos.
+
+## 41. Ciclo de vida del material de vivero y mercado — 2026-12-15
+
+Se creó `postgres-native/GRANJA_MGR_CICLO_VIDA_MATERIAL_VIVERO_MERCADO_V1.md`.
+
+- Se separan lotes por cantidad, ejemplares individuales y ofertas comerciales.
+- Se definen estados de lote, ejemplar y oferta sin confundir venta con identidad biológica.
+- Las ofertas apuntan al mismo ejemplar/lote; la compra transfiere titularidad y conserva ID, edad, origen e historial.
+- Se contemplan reservas con vencimiento, concurrencia, idempotencia y consistencia entre inventario, propiedad y confirmación económica.
+- Trasplante cambia ubicación, venta cambia propietario; ninguno reinicia edad ni identidad.
+- El diseño no implementa pagos ni modifica la economía MGR.
+
+Estado: documentación funcional en rama feature. No se creó SQL, DB, inventario, oferta, saldo ni transacción; no se modificó producción, Railway, contrato MGR o granja común. No se ejecutaron pruebas ni despliegues.
