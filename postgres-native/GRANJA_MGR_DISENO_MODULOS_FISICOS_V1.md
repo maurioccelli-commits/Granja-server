@@ -339,3 +339,14 @@ Fuentes de referencia inicial: RHS, UC ANR, Arizona Cooperative Extension, Ontar
 ### 15.4 Estado
 
 La superficie patrón de 200 m² queda aprobada como decisión de diseño. La forma, orientación, área útil y capacidad numérica por especie siguen pendientes de diseño y validación. Este bloque es documental: no crea tablas, migraciones, SQL, servicios ni UI, y no modifica producción. No se ejecutaron pruebas ni despliegues.
+
+
+## 16. Dictamen tras la investigación integral del catálogo — 2026-12-15
+
+La investigación documental de las nueve parcelas arbóreas y los dieciséis candidatos de pequeños frutos está consolidada en el documento de fuentes biológicas, sección 36.
+
+**Corrección de estado:** los 200 m² dejan de considerarse una medida final confirmada para todas las parcelas arbóreas. Se conservan solo como superficie de referencia provisional. La evidencia disponible no permite garantizar que todas las combinaciones de árboles adultos puedan desarrollarse sin poda reductora y con márgenes operativos dentro de cualquier geometría de 200 m².
+
+La superficie final se determinará por geometría y huella adulta acreditada del material de mayor ocupación, con margen explícito y sin reducir artificialmente el porte. Las parcelas de pequeños frutos pueden conservar 200 m² como unidad de módulo inicial, pero su capacidad dependerá del área útil, filas, soportes, accesos y requisitos de polinización.
+
+No se fija aún una nueva cifra arbitraria. No se implementa ni despliega nada con este dictamen documental.
