@@ -35,8 +35,8 @@ export async function checkMgrActivationReadiness({pool,env=process.env,fetchImp
       const audit=await verifyMGRMainnetDistribution();
       const treasuryRow=audit.results?.find(row=>row.id==="treasury");
       treasury=BigInt(treasuryRow?.balanceNano||"0");
-      add("distribution","Distribución Mainnet y reserva de tesorería",audit.ok&&treasury>=TREASURY_ALLOCATION_CAP,
-        audit.ok?"Cinco wallets verificadas; tesorería "+formatNano(treasury)+" MGR; capacidad interna máxima 595.000.000 MGR.": "La auditoría on-chain no concilia todas las wallets o el suministro.");
+      add("distribution","Distribución Mainnet y respaldo de los compromisos",audit.ok&&treasury>=allocated,
+        audit.ok?"Cinco wallets y suministro fijo verificados; tesorería "+formatNano(treasury)+" MGR frente a "+formatNano(allocated)+" MGR comprometidos con jugadores.":"La auditoría on-chain no verifica las identidades de las wallets, el suministro fijo o el estado no mintable.");
     } catch(error) { add("distribution","Distribución Mainnet y reserva de tesorería",false,"No se pudo verificar TON Mainnet: "+error.message); }
   } else add("distribution","Distribución Mainnet y reserva de tesorería",false,"Falta TONCENTER_MAINNET_API_KEY.");
   try {
