@@ -400,3 +400,19 @@ Hallazgos de diseño:
 Se registraron fuentes técnicas y científicas, con contexto geográfico y advertencia de no extrapolar cifras regionales. Los parámetros de juego (edades, rendimientos, distancias, dosis, horas de frío, precios y ciclos) siguen pendientes. El usuario indicó que las mecánicas de sexo, injertos, herramientas y objetos se diseñarán después de consolidar la biología.
 
 Estado: documentación e investigación solamente. No se modificó código, SQL, DB, catálogo activo, balances, configuración ni producción; no se ejecutaron pruebas ni despliegues.
+
+
+## 22. Resoluciones taxonómicas de pequeños frutos — 2026-12-15
+
+Documento: `postgres-native/GRANJA_MGR_RESOLUCIONES_TAXONOMICAS_PEQUENOS_FRUTOS_ADDENDUM_V1.md`.
+
+Se profundizó la revisión de nombres regionales y especies:
+- *Vaccinium meridionale* corresponde a agraz y también mortiño colombiano en distintas regiones; *Vaccinium floribundum* es otra especie llamada mortiño en el uso andino. No se deben fusionar ni crear duplicados por alias.
+- Curuba de Castilla se asocia a *Passiflora tripartita* var. *mollissima* (sinónimo histórico *P. mollissima*). “Taxo” puede ser alias regional, pero *P. tarminiana* es otra especie y requiere ficha propia si se incluye.
+- Rosa mosqueta agrupa varias especies de *Rosa*. *R. rubiginosa* está registrada como introducida e invasora en Argentina; exigir identificación taxonómica y evaluación regional de bioseguridad.
+- Se conserva la separación de grosellas (*Ribes nigrum*, *R. rubrum* y *R. uva-crispa*).
+- Saúco permanece como grupo provisional hasta seleccionar especie/cultivar de *Sambucus*.
+
+El documento incluye fuentes botánicas, institucionales y de biodiversidad. No se fijaron parámetros de juego ni se habilitaron cultivos. La investigación continúa para comparar especies y cultivares regionales.
+
+Estado: documentación únicamente; sin código, SQL, DB, catálogo ejecutable, balances, producción, pruebas ni despliegues.
