@@ -967,3 +967,36 @@ La evidencia argentina nueva obliga a reforzar estas distinciones:
 5. **Cálculo posterior:** para los árboles de copa libre se requerirá diámetro adulto y margen operativo. Para trepadoras se requerirá superficie de estructura. Para sistemas de cultivo intensivo se registrará expresamente la poda y conducción que los hacen posibles.
 
 No se cambia la decisión del usuario: 200 m² siguen siendo la superficie patrón aprobada para la etapa de diseño, pero su suficiencia para todas las especies todavía no está demostrada.
+
+
+## 36. Cierre de investigación de ocupación del catálogo inicial — 2026-12-15
+
+### Alcance revisado
+Se revisaron las nueve entradas de parcelas arbóreas (naranjo, limonero, peral, ciruelo, granado, higuera, aguacatero, papaya y kiwi) y los dieciséis candidatos de pequeños frutos/superficies (frambuesa, zarzamora, arándano, grosella, uchuva, agraz, mortiño, murtilla, maqui, calafate, rosa mosqueta, saúcos, curuba, lulo, taxo y granadilla). Se mantuvieron separados los taxones, grupos varietales, sistemas de cultivo y niveles de evidencia ya registrados en las secciones anteriores.
+
+### Evidencia adicional y límites
+- La revisión regional argentina de fruta fina de INTA/IPAF Patagonia (encuesta 2022–2023, informe 2024) confirma producción real y diversidad de especies cultivadas y recolectadas en la Comarca Andina. Es evidencia de presencia productiva regional, no una fuente de dimensiones adultas universales. URL: https://repositorio.inta.gob.ar/bitstream/handle/20.500.12123/23772/INTA_CIPAF_IPAFRegionPatagonia_Ejarque_M_Infografias_sobre_la_produccion_de_fruta_fina.pdf?isAllowed=y&sequence=1
+- La tesis de factibilidad técnica de frutas finas en Santa Cruz aporta experiencias de densidad y producción para frambuesa, grosellas, cassis y corinto; se conserva como evidencia de sistemas productivos regionales, no como tamaño natural de arbustos. URL: https://repositorio.inta.gob.ar/bitstream/handle/20.500.12123/4091/INTA_CRPatagoniaSur_EEASantaCruz_Birgi_JA_agricultura_familiar_Santa_Cruz_frutas_finas.pdf?isAllowed=y&sequence=1
+- El relevamiento de árboles frutales nativos de INTA Montecarlo/Misiones estudió 13 parcelas forestales de 1 ha y detectó variación entre ambientes, frecuencias y densidades. Es evidencia de diversidad y distribución natural, pero no reemplaza mediciones de copa adulta de ejemplares aislados. URL: https://repositorio.inta.gob.ar/xmlui/bitstream/handle/20.500.12123/9598/INTA_CRMisiones_EEAMontecarlo_Barth_SR_Relevamiento_flor%C3%ADstico_preliminar_de_especies.pdf?isAllowed=y&sequence=1
+- La investigación argentina de clones de maqui confirma que el material sigue en domesticación experimental local; no habilita una huella productiva definitiva. URL: https://repositorio.inta.gob.ar/xmlui/bitstream/handle/20.500.12123/14716/INTA_CRPatagoniaNorte_EEABariloche_Roldan_CS_Crecimiento_diferencial_de_clones_de_maqui.pdf?isAllowed=y&sequence=1
+- Las fuentes de extensión y arboricultura para peral y higuera muestran variación importante entre especie botánica, cultivar, ambiente y forma de cultivo. La ficha RHS de peral común describe una amplitud general menor que algunas referencias de peral estándar sin competencia; la ficha RHS de higuera describe ejemplares de jardín mucho menores que árboles de ambientes favorables. No se promedian valores incompatibles ni se convierte una ficha de jardín en límite máximo biológico. Referencias: https://www.rhs.org.uk/plants/14227/pyrus-communis-f/details ; https://www.rhs.org.uk/plants/7199/ficus-carica-f/details ; https://www.csla-aapc.ca/sites/csla-aapc.ca/files/hirons-and-sjoman-2019-tree-species-selection-for-green-infrastructure-v13.pdf
+- La evidencia argentina de palto sin intervención documenta árboles muy altos, pero el resumen disponible no proporciona los diámetros individuales de copa. No se calcula ancho a partir de altura o volumen cuando faltan las dimensiones originales.
+- Para cítricos, la copa depende de combinación variedad/portainjerto, suelo y ambiente; los marcos comerciales no son el tamaño natural del ejemplar.
+- Para kiwi, granadilla, curuba y taxo, el área ocupada se define por estructura y conducción; no se equipara una superficie de soporte con el diámetro de copa de un árbol.
+- Rosa mosqueta mantiene restricción territorial por invasividad; mortiño y maqui continúan experimentales o en domesticación; taxo permanece pendiente de identidad. La existencia de 200 m² libres no levanta esas restricciones.
+
+### Dictamen de superficie de 200 m²
+**No se valida 200 m² como dimensión definitiva y universal para cada parcela arbórea.** La investigación no demuestra que esa superficie, cualquiera sea su forma, garantice el desarrollo adulto sin poda reductora de todos los materiales que podrían ingresar al catálogo.
+
+La superficie por sí sola no determina la capacidad: una parcela cuadrada de 200 m² mide aproximadamente 14,14 × 14,14 m; una parcela rectangular de la misma área puede tener un ancho mucho menor. Las fuentes de porte adulto disponibles presentan diferencias entre materiales y contextos, y faltan mediciones de copa libre para varias combinaciones locales. Además, la superficie total debe dejar margen operativo, acceso y separación respecto de parcelas vecinas.
+
+**Decisión recomendada para el diseño:**
+1. Retirar 200 m² del estado de “medida final aprobada” y conservarla como referencia provisional de comparación.
+2. No reducir el porte adulto ni exigir poda reductora para encajar un ejemplar.
+3. Dimensionar la parcela arbórea por el ejemplar adulto de mayor huella acreditada, usando su combinación taxón/cultivar/portainjerto y región; añadir margen operativo explícito.
+4. Si un material supera el módulo, aumentar la parcela o limitar la selección de materiales a los que caben naturalmente; nunca falsear su tamaño.
+5. Para pequeños frutos, 200 m² puede conservarse como unidad de módulo inicial, pero la capacidad de cada especie se calcula con área útil, filas, márgenes, soportes y composición de polinizadores. No se fija un cupo común.
+6. Antes de publicar un número final, cerrar geometría (largo × ancho), pasillos y distancia entre parcelas; el área total aislada no basta.
+
+### Estado de cierre
+La revisión documental del catálogo inicial queda cerrada para esta etapa: se identificaron fuentes disponibles, límites y huecos relevantes, sin rellenarlos con cifras inventadas. La conclusión espacial para las parcelas arbóreas es **200 m² no confirmado y no debe implementarse como dimensión universal final**. No se ejecutaron pruebas, migraciones, SQL, cambios de código ni despliegues.
