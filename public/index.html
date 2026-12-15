@@ -1481,12 +1481,17 @@ function mgrPreview() {
   const per = c.reward / M.conversion.valuePerToken, min = Math.ceil(M.conversion.minMgr / per - 1e-9);
   $("mgrPrev").textContent = q > 0 ? `${num(q)} × ${c.name} ${EMOJI[c.id]} = ${num(q * per, 6)} MGR` : `1 semilla de ${c.name} = ${num(per, 6)} MGR · mínimo ${num(min)} semillas`;
 }
+function parseMgrNanoAmount(amount) {
+  const value = String(amount || '').trim();
+  if (!/^(?:0|[1-9]\d*)(?:\.\d{1,9})?$/.test(value) || !/[1-9]/.test(value)) return null;
+  const [whole, fraction = ''] = value.split('.');
+  return BigInt(whole) * 1_000_000_000n + BigInt((fraction + '000000000').slice(0, 9));
+}
 function mgrBuyPreview() {
   if (!M || !S) return;
   const crop = S.crops[+$('mgrBuyCrop').value || 0];
-  const amount = String($('mgrBuyQty').value || '').trim();
-  if (/^(?:0|[1-9]\d*)(?:\.\d{1,9})?$/.test(amount) && /[1-9]/.test(amount)) {
-    const nano = BigInt(amount.replace('.', '').padEnd(amount.includes('.') ? amount.indexOf('.') + 10 : amount.length + 9, '0'));
+  const nano = parseMgrNanoAmount($('mgrBuyQty').value);
+  if (nano !== null) {
     const seeds = nano * BigInt(M.conversion.valuePerToken) / (BigInt(crop.price) * 1_000_000_000n);
     $('mgrBuyPrev').textContent = seeds > 0n ? '3. Recibirás: ' + Number(seeds).toLocaleString('es-AR') + ' semillas de ' + crop.name + ' ' + EMOJI[crop.id] : '3. Recibirás: 0 semillas · el importe no alcanza para ' + crop.name + '.';
   } else {
@@ -1586,8 +1591,8 @@ $("mgrBuyCrop").onchange = mgrBuyPreview;
 $("mgrBuyQty").oninput = mgrBuyPreview;
 $("mgrBuySeeds").onclick = async () => {
   const crop = +$('mgrBuyCrop').value, amount = String($('mgrBuyQty').value || '').trim(), item = S.crops[crop];
-  if (!/^(?:0|[1-9]\d*)(?:\.\d{1,9})?$/.test(amount) || !/[1-9]/.test(amount)) return toast('Escribí una cantidad válida de MGR (hasta 9 decimales)', true);
-  const nano = BigInt(amount.replace('.', '').padEnd(amount.includes('.') ? amount.indexOf('.') + 10 : amount.length + 9, '0'));
+  const nano = parseMgrNanoAmount(amount);
+  if (nano === null) return toast('Escribí una cantidad válida de MGR (hasta 9 decimales)', true);
   const qtyBig = nano * BigInt(M.conversion.valuePerToken) / (BigInt(item.price) * 1_000_000_000n);
   if (qtyBig < 1n || qtyBig > BigInt(Number.MAX_SAFE_INTEGER)) return toast('El importe no alcanza para una semilla o supera el límite permitido', true);
   const qty = Number(qtyBig);
