@@ -322,3 +322,26 @@ La identidad universal descrita en `GRANJA_MGR_IDENTIDAD_VEGETAL_UNIVERSAL.md` q
 Próximo criterio técnico: revisar el prototipo de la rama y diseñar una base MGR instalable desde cero en un entorno de pruebas vacío. No ejecutar la migración 014 ni SQL hasta cerrar el nuevo diseño y verificar su estado solo en entornos de desarrollo/prueba. No tocar producción.
 
 Estado de esta corrección: documentación solamente; no se modificó código, DB, datos ni servicios; no se ejecutaron pruebas, merge ni despliegue.
+
+
+
+## 19. Arquitectura del núcleo independiente — 2026-12-15
+
+Nueva especificación técnica: `postgres-native/GRANJA_MGR_ARQUITECTURA_NUCLEO_INDEPENDIENTE.md`.
+
+Se consolidó el modelo limpio de datos:
+- Catálogo botánico y perfiles biológicos versionados.
+- Lotes cuantitativos de semillas con ledger propio.
+- Identidad universal `mgr_plants` para ejemplares individuales.
+- Historial append-only de eventos biológicos, ubicación y propiedad.
+- Parcelas definitivas, superficies y relaciones de cultivo enlazadas al mismo `plant_id`.
+- Vivero administrativo y mercado como dominios separados que referencian el mismo ejemplar.
+- Inventario separado para frutos, fertilizantes, herramientas y materiales.
+
+Se definieron invariantes de integridad, concurrencia, idempotencia y contabilidad, además de criterios de aceptación para una futura instalación limpia en PostgreSQL de pruebas.
+
+**Corrección operativa importante:** la migración `014_mgr_farm.sql` y el código existente son prototipos. No representan datos que deban preservarse ni deben ejecutarse automáticamente. No hay migración de plantas antiguas. Antes de decidir el número o contenido de la migración limpia, se debe comprobar el estado de 014 únicamente en un entorno de pruebas aislado autorizado.
+
+Rama nueva de trabajo: `feature/granja-mgr-core-model-20261215`, creada desde `feature/granja-mgr-isolated-foundation-20261215`.
+
+Estado de este bloque: documentación técnica añadida y registrada en Git. No se creó SQL ni código ejecutable; no se ejecutaron pruebas ni consultas a bases de datos; no se tocó producción, Railway, balances ni datos de jugadores; no hubo merge ni despliegue.
