@@ -1,4 +1,4 @@
-import { getMgrFarmSpecies, MGR_FARM_LIMITS } from "./catalog.js";
+import { getMgrFarmTreeSpecies, MGR_FARM_LIMITS } from "./catalog.js";
 
 function reject(message) {
   const error = new Error(message);
@@ -7,15 +7,15 @@ function reject(message) {
 }
 
 export function validateMgrFarmParcelNo(parcelNo) {
-  if (!Number.isInteger(parcelNo) || parcelNo < 1 || parcelNo > MGR_FARM_LIMITS.parcelsPerPlayer) {
+  if (!Number.isInteger(parcelNo) || parcelNo < 1 || parcelNo > MGR_FARM_LIMITS.treeParcelsPerPlayer) {
     reject("Parcela MGR inválida");
   }
   return parcelNo;
 }
 
 export function validateMgrFarmSpecies(speciesCode) {
-  const species = getMgrFarmSpecies(speciesCode);
-  if (!species) reject("Frutal MGR inválido");
+  const species = getMgrFarmTreeSpecies(speciesCode);
+  if (!species) reject("Frutal MGR inválido para parcela de árboles");
   return species;
 }
 
@@ -37,8 +37,6 @@ export function validateMgrFarmInventoryChange({ quantity, delta }) {
 }
 
 export function validateMgrFarmPurchase({ priceNano, balanceNano }) {
-  // PostgreSQL BIGINT values can exceed Number.MAX_SAFE_INTEGER. Keep nano-MGR
-  // as BigInt end-to-end; callers must pass integer strings or BigInts.
   let price;
   let balance;
   try {
