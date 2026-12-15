@@ -523,3 +523,24 @@ Resoluciones:
 - Todos los datos quedan contextualizados por taxón, cultivar, portainjerto, procedencia y región. Donde falte evidencia crítica, el atributo queda pendiente y la operación dependiente se bloquea.
 
 Estado: addendum documental creado en rama feature. No se modificaron código, SQL, DB, catálogo ejecutable, economía, producción ni Railway.
+
+
+## 29. Evidencia ampliada de palta y granado — 2026-12-15
+
+Se amplió `postgres-native/GRANJA_MGR_ADDENDUM_ARBOLES_FRUTALES_V1.md` con las secciones 13–16.
+
+**Palta — *Persea americana*:**
+- Se incorporó el manual argentino INTA/UNNE de 2025, EEA Reconquista.
+- Diferencia las razas hortícolas antillana, mexicana y guatemalteca; los cultivares comerciales pueden ser híbridos, por lo que no se deduce la raza solo del nombre.
+- Registra ejemplos de cultivares tipo A (Hass, Lula, Reed, Duke, Mexicola) y tipo B (Fuerte, Bacon, Ettinger, Edranol, Zutano). La fase floral es hermafrodita y dicógama, no árboles masculinos/femeninos separados. La temperatura regional puede alterar la sincronía.
+- Los insectos polinizadores son relevantes; la comunidad local argentina requiere caracterización. No reducir polinización a la presencia obligatoria de un árbol del grupo opuesto.
+- Se documentan sensibilidad radicular al anegamiento, necesidad de drenaje/oxígeno, diferencias de agua por raza, riesgos térmicos, viento, daño solar y variación de fenología.
+- Se registran portainjertos clonales y de semilla evaluados por productividad, tamaño y tolerancias. Las calificaciones se mantienen asociadas a la fuente, sin universalizarlas.
+- Las fechas fenológicas y de cosecha citadas para Corrientes son referencias regionales, no constantes del juego.
+
+**Granado — *Punica granatum*:**
+- Se confirmó la guía técnica INTA 2025, de las EEA Concepción del Uruguay y Paraná, pero el acceso de esta revisión solo permitió verificar metadatos, no extraer el texto íntegro; no se le atribuyen parámetros no comprobados.
+- Se incorporó evidencia argentina UNJu/INTA Yuto: ensayo comercial de Wonderful, 116 y Acco durante 2013–2015. Wonderful presentó diferencias morfométricas respecto de las otras variedades y dos floraciones con diferencias entre cohortes de frutos.
+- Cultivar y cohorte de floración deben quedar individualizados. Requerimientos de frío, agua, polinización, poda, rendimiento y calendario siguen pendientes de fuente primaria completa.
+
+Estado: addendum actualizado y registro maestro documentado en rama feature. Sin cambios de código, SQL, DB, catálogo activo, economía, producción o Railway.
