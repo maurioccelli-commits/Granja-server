@@ -29,3 +29,14 @@ No se requiere NFT, token on-chain, contrato por planta ni pago de gas. La arqui
 
 ## Próximo trabajo técnico
 Diseñar el esquema relacional mínimo que permita que `mgr_farm_trees` y `mgr_farm_plantings` apunten al mismo concepto de ejemplar, definir los eventos permitidos y revisar las consecuencias sobre las operaciones actuales. Solo después preparar una propuesta de migración nueva o una corrección de la 014, según confirme el estado de aplicación. No ejecutar SQL en entornos conectados sin autorización.
+
+
+## 4. Propuesta aprobada en concepto: vivero administrativo
+
+El usuario propone abastecer el mercado desde la pestaña administrativa mediante generación de semillas, plantines de distintas edades/etapas y árboles/plantas de distintas edades. Los ejemplares vegetales individuales deben tener origen administrativo auditable y recibir ID permanente.
+
+Restricción no negociable: el vivero administrativo no puede crear ejemplares que ya estén dando frutos ni que hayan ingresado en etapa productiva. Solo semillas y plantas preproductivas podrán formar parte de este stock. Validar al crear y al publicar; no confiar únicamente en una etiqueta de estado editable.
+
+Semillas pueden manejarse por lote/cantidad. Cada plantín o árbol individual recibe su propio ID, edad/fecha de propagación y etapa inicial. El origen debe registrar que fue generado por el vivero administrativo, actor y fecha. La venta conserva el mismo ejemplar y su historial.
+
+Pendiente de definición: precios, límites/cupos, frecuencia de generación y publicación automática o confirmación administrativa. No se modifica la economía MGR ni se crea saldo por generar stock.
