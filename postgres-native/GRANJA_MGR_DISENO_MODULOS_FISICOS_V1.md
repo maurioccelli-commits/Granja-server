@@ -241,3 +241,53 @@ El diseño se considerará listo para convertirse en especificación técnica cu
 - las condiciones de suelo y soporte sean verificables;
 - ninguna operación pueda duplicar, perder o mover una planta parcialmente;
 - las incertidumbres estén visibles y no se sustituyan por constantes inventadas.
+
+
+## 14. Auditoría del código MGR existente — 2026-12-15
+
+Se revisaron estáticamente `014_mgr_farm.sql`, `domains/mgr-farm/catalog.js`, `rules.js` y `persistence.js` en la rama feature. No se ejecutaron pruebas ni se aplicó la migración.
+
+### 14.1 Parcelas arbóreas
+
+La migración 014 define `mgr_farm_parcels` con clave por jugador y número de parcela (1–10), compra definitiva y referencia/precio/fecha. `mgr_farm_trees` admite un único cultivo por parcela y conserva un ID técnico de árbol.
+
+Lo que el código ya garantiza:
+- diez números de parcela por jugador;
+- compra definitiva;
+- una plantación arbórea por parcela;
+- catálogo inicial de nueve entradas (naranjo, limonero, peral, ciruelo, granado, higuera, aguacatero, papaya y kiwi);
+- compra y plantación transaccionales/idempotentes en los servicios revisados.
+
+Lo que **no** define:
+- largo, ancho, área, orientación ni separación entre parcelas;
+- huella adulta, volumen radicular o distancia de seguridad;
+- zonas de paso o acceso;
+- orientación solar, pendiente, drenaje o características del suelo;
+- geometría propia para kiwi, papaya u otros materiales con portes diferentes;
+- cultivar, portainjerto, método de propagación, fecha biológica de origen ni pasaporte universal.
+
+Por tanto, los números 1–10 son posiciones lógicas/propiedad, no medidas físicas. No hay base para afirmar que cada parcela tenga una dimensión determinada ni para importar medidas de las parcelas de la granja común.
+
+### 14.2 Cinco superficies nuevas
+
+La migración 014 define cinco familias de superficie y un campo `capacity_units` entero positivo. Las plantaciones declaran `units_used`; la validación comprueba compatibilidad por una única asignación de especie a tipo de superficie y que la suma de unidades no supere la capacidad.
+
+Esto es un **límite abstracto de unidades de juego**, no una capacidad geométrica ni un área física. El catálogo actual asigna cada especie de superficie a un solo tipo, lo que sirve como primera regla simple, pero no alcanza para representar variantes de cultivar, sistemas de conducción, preparación de suelo, ecotipos ni condiciones regionales.
+
+No existe en el esquema revisado una geometría de filas/camas, medidas, posiciones, distancia entre plantas, separación entre filas, volumen de sustrato, pH medido, altura/carga de soporte ni zonas de paso. Tampoco existe un servicio completo de plantación de superficies en el archivo de persistencia inspeccionado.
+
+### 14.3 Decisión de evolución
+
+- Mantener `capacity_units` como mecanismo provisional de capacidad abstracta solo para prototipos internos; no presentarlo al jugador como metros, metros cuadrados o número real de plantas.
+- Antes de habilitar compras/plantaciones de superficies en producción, reemplazar o complementar esa abstracción con perfiles geométricos y reglas de espaciamiento validadas.
+- No reinterpretar retroactivamente registros de unidades como dimensiones físicas.
+- En parcelas arbóreas, conservar la estructura lógica 1–10 y añadir un perfil físico/versionado por parcela o por modelo de parcela cuando la escala esté aprobada. No asignar medidas por intuición.
+- Separar posición lógica (parcela 1–10) de geometría del terreno. El plano visual puede ser ilustrativo hasta que existan medidas reales.
+- Las reglas de especie/superficie deben evolucionar de una asignación fija a una matriz de compatibilidad versionada, sin habilitar combinaciones no investigadas.
+- El código actual de plantación usa `planted_at` y `mature_at`; no debe confundirse `planted_at` con edad desde semilla/propagación. La identidad biológica universal y la edad real se resolverán en su propio bloque antes de una migración.
+- Kiwi necesita soporte; el hecho de que figure en el catálogo de parcelas no significa que el soporte esté modelado o construido. La misma regla aplica a cualquier cultivo cuya ficha exija estructura.
+
+### 14.4 Corrección de alcance sobre la granja común
+
+La independencia MGR prevalece. La granja común puede servir únicamente como referencia visual de navegación si resulta útil; no se reutilizan su estado, código de parcelas, geometría no documentada, reglas, tablas ni mecanismos de cultivo. Las diez parcelas arbóreas MGR son entidades nuevas y propias.
+
