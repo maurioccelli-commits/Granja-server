@@ -576,3 +576,15 @@ Hallazgos relevantes:
 Las restricciones y recomendaciones del catálogo corresponden al contexto de Concordia/Río Uruguay y deben validarse antes de extrapolar a otras regiones argentinas. Los datos ausentes permanecen pendientes; no se crean compatibilidades por defecto.
 
 Estado: documentación en rama feature; sin cambios de código, SQL, DB, catálogo ejecutable, economía, balances, contrato, Railway o producción. No se ejecutaron pruebas ni despliegues.
+
+
+## 32. Evidencia regional complementaria de portainjertos cítricos — 2026-12-15
+
+Se amplió el addendum de árboles frutales con las secciones 25–26:
+- **Cleopatra (*Citrus reshni*):** INTA describe árboles de vigor medio, entrada productiva tardía, adaptación relativa a suelos pesados/arcillosos y salinos, con fruta de buena calidad y tamaño generalmente menor. No se equipara salinidad con tolerancia al anegamiento.
+- **X639:** EEAOC documenta el híbrido Cleopatra × trifolio, compatibilidad con Eureka/Lisboa en contexto tucumano, vigor semienano y susceptibilidad moderada a *Phytophthora* y a exocortis.
+- **Flying Dragon:** EEAOC documenta reducción de tamaño y alta eficiencia en limoneros tucumanos; el catálogo de Concordia desaconseja Eureka sobre ese pie. Las fuentes no se promedian: se conserva región y combinación exacta.
+- **Materiales EEAOC:** se registran nombres concretos de selecciones e híbridos liberados o difundidos (Citrandarin 61 AA3, Citrumelo 75 AB/79 AC, 81 G220/81 G513, Benton, C35, Rubidoux, 16/6, Sunki y X639), pendientes de fichas completas por combinación.
+- Se establece procedimiento para resolver discrepancias regionales sin inventar compatibilidad universal.
+
+Estado: documentación en rama feature; sin código, SQL, DB, catálogo ejecutable, economía, balances, contrato, Railway o producción.
