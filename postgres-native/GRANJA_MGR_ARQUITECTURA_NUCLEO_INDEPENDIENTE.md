@@ -199,3 +199,37 @@ Estos valores deben residir en perfiles/configuración versionados una vez aprob
 - Tests demuestran que las rutas MGR solo usan entidades propias más identidad/saldo compartidos autorizados.
 
 **Estado actual:** documento de arquitectura añadido a la rama de desarrollo. No se creó SQL, no se aplicaron migraciones, no se ejecutaron pruebas contra PostgreSQL, no se tocaron datos ni servicios y no hubo despliegue.
+
+
+## 8. Jerarquía del catálogo botánico: grupos, especies y tipos
+
+El catálogo se organiza en niveles, evitando tratar cada nombre común como una especie o cada cultivar como una especie distinta:
+
+1. **Grupo de cultivo / familia comercial:** nombre con el que el jugador encuentra el cultivo (por ejemplo, Saúco, Grosella, Arándano o Rosa mosqueta). Es una agrupación de navegación y presentación; no constituye por sí misma una identidad biológica.
+2. **Especie o taxón:** identidad botánica concreta dentro del grupo (por ejemplo, una especie de *Sambucus*). Cada taxón mantiene su propia ficha, perfil biológico, fuentes y requisitos de validación.
+3. **Subespecie, variedad botánica, tipo horticultural o grupo:** se registra cuando la distinción tiene relevancia taxonómica o agronómica y está respaldada. No confundir variedad botánica con cultivar.
+4. **Cultivar, selección o clon:** material seleccionado dentro del taxón, con sus características propias cuando estén documentadas.
+5. **Ejemplar individual:** planta viva con ID permanente, vinculada a una identidad taxonómica y, si se conoce, al cultivar/selección. El ejemplar conserva su historial y perfil biológico aplicable.
+
+### Reglas
+
+- El jugador puede navegar primero por el grupo de cultivo y luego elegir especie y tipo/cultivar disponible.
+- Cada especie dentro de un grupo conserva ficha y cuidados propios; no hereda automáticamente parámetros de otra especie del mismo grupo.
+- Cada cultivar o tipo agronómico puede añadir requisitos o diferencias sobre el perfil de su especie. Las reglas heredadas solo se aplican cuando la evidencia permite hacerlo.
+- Los alias regionales se guardan como nombres alternativos ligados al taxón correcto. Un alias no crea una especie ni un producto duplicado.
+- Si un nombre común abarca varias especies, el sistema exige identificar la especie antes de crear semillas, plantines o ejemplares. Si no se conoce, permanece como material no identificado y no se habilita para simulación que dependa de esa identidad.
+- Las fichas deben distinguir hechos confirmados, variación por región y datos aún desconocidos. No completar vacíos con cuidados genéricos inventados.
+- La interfaz puede presentar un grupo unificado, pero los cuidados, compatibilidad, propagación, polinización, suelo, clima, poda, etapas y cosecha se calculan desde el perfil taxonómico y cultivar del ejemplar.
+- Cambiar el nombre de presentación o agregar un alias nunca cambia la identidad botánica de un ejemplar existente.
+
+### Ejemplo: Saúco
+
+**Saúco** es el grupo de cultivo. Dentro se mostrarán las especies de *Sambucus* que se investiguen y aprueben (por ejemplo, *Sambucus nigra* y *Sambucus canadensis*, si ambas se seleccionan). Dentro de cada especie se podrán distinguir subespecies, tipos y cultivares con diferencias propias. Cada una tendrá sus cuidados documentados; no se supondrá que comparten clima, poda, polinización, propagación o calendario.
+
+### Ejemplo: grosellas y arándanos
+
+- **Grosella** agrupa especies distintas de *Ribes*, cada una con su ficha y, después, cultivares.
+- **Arándano** agrupa los tipos/especies de *Vaccinium* que se seleccionen; highbush, rabbiteye y otros grupos no deben recibir una única ficha universal.
+- Agraz y mortiño se muestran como nombres comunes/alias según región, ligados a la especie identificada; no se duplican por el nombre.
+
+La jerarquía es conceptual y de catálogo. Los nombres concretos de tablas/relaciones y el SQL definitivo se resolverán al diseñar la implementación; este apartado no autoriza crear ni ejecutar migraciones.
