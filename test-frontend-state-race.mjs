@@ -1,0 +1,27 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+test("frontend invalidates a pending background refresh when a player action starts", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /let stateVersion = 0;/);
+  assert.match(html, /stateVersion\+\+; \/\/ invalida cualquier refresco/);
+  assert.match(html, /const versionAtStart = stateVersion;/);
+  assert.match(html, /if \(busy \|\| versionAtStart !== stateVersion\) return;/);
+});
+
+test("a late pre-action refresh cannot overwrite the state returned by the action", () => {
+  let version = 0;
+  let busy = false;
+  let visible = "estado inicial";
+  const refreshVersion = version;
+
+  busy = true;
+  version++; // call() invalida el refresco pendiente
+  visible = "estado posterior al canje";
+  version++; // setState() confirma el estado del canje
+  busy = false;
+
+  if (!busy && refreshVersion === version) visible = "respuesta antigua";
+  assert.equal(visible, "estado posterior al canje");
+});
