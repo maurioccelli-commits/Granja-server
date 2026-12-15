@@ -242,3 +242,16 @@ Decisión de diseño para mantenerlo simple:
 7. Ofertas y operaciones de venta se añadirán como módulo separado cuando se implemente el mercado. La venta deberá bloquear el ejemplar y transferir saldo/propiedad de forma atómica e idempotente.
 
 La forma concreta de integrar la identidad universal con `mgr_farm_trees` y `mgr_farm_plantings` debe definirse antes de una nueva migración. No duplicar IDs paralelos ni aplicar cambios a la migración 014 ya desplegada; la migración 014 sigue sin aplicarse según el estado conocido. Toda evolución permanece en feature hasta revisión y autorización.
+
+
+## 15. Vivero administrativo y abastecimiento inicial del mercado — propuesta aprobada en concepto
+
+El usuario propone que desde la pestaña administrativa se puedan generar existencias para el mercado de jugadores: semillas; plantines en diferentes edades/etapas de maduración; árboles y otras plantas en diferentes edades/etapas de desarrollo.
+
+Regla obligatoria: el vivero administrativo nunca podrá generar ejemplares que ya estén dando frutos ni que hayan entrado en etapa productiva. Los ejemplares generados se destinarán a la venta en el mercado de jugadores. La restricción se aplica al momento de generación y debe volver a validarse al publicar la oferta; no debe poder eludirse cambiando manualmente el estado.
+
+Semillas pueden ser existencias cuantitativas/lotes; cada plantín o árbol creado como ejemplar individual recibe un ID permanente y pasaporte. La edad/etapa inicial se registra como parte de su origen y no se reinicia al venderse. Debe quedar identificado que el origen fue vivero administrativo, quién lo generó y cuándo, con auditoría de la acción administrativa.
+
+El sistema debe diferenciar stock de semillas (lotes/cantidades) de ejemplares vegetales individuales (plantines/árboles). Las plantas administrativas se publican como stock del vivero/mercado y se venden a jugadores; no se confunden con regalos administrativos ni con plantas productivas. No se ha decidido aún el precio, límite de stock, frecuencia de generación ni si la publicación será automática o requerirá confirmación administrativa; no inventar esos parámetros.
+
+La operación debe respetar la economía MGR existente y los controles del mercado. No crear MGR, no modificar balances por generar plantas y no aplicar la distribución 10/30/60 hasta que exista una compra elegible y se confirme que esa regla aplica al tipo de venta. No dar por aprobada una comisión ni un precio.
