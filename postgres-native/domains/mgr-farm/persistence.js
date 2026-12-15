@@ -112,7 +112,7 @@ export async function purchaseMgrFarmParcel(pool, {
 }
 
 
-import { getMgrFarmSpecies } from "./catalog.js";
+import { getMgrFarmTreeSpecies } from "./catalog.js";
 import { validateMgrFarmPlanting } from "./rules.js";
 
 function toPositiveDuration(value, label) {
@@ -138,7 +138,7 @@ export async function plantMgrFarmTree(pool, {
 }) {
   const ownerId = toPositivePlayerId(playerId);
   validateMgrFarmParcelNo(parcelNo);
-  const species = getMgrFarmSpecies(speciesCode);
+  const species = getMgrFarmTreeSpecies(speciesCode);
   if (!species) fail("Frutal MGR inválido");
   const growDuration = toPositiveDuration(maturationMs, "Tiempo de maduración");
   const plantedAt = toTimestamp(now, "Fecha de plantación");
@@ -229,7 +229,7 @@ export async function harvestMgrFarmTree(pool, {
     );
     if (!selected.rows.length) fail("Frutal MGR no encontrado", 404);
     const tree = selected.rows[0];
-    const species = getMgrFarmSpecies(tree.species_code);
+    const species = getMgrFarmTreeSpecies(tree.species_code);
     if (!species) fail("Frutal MGR inválido");
     const matureAt = Number(tree.mature_at);
     const nextAt = tree.next_harvest_at === null ? null : Number(tree.next_harvest_at);
