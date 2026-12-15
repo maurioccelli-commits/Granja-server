@@ -350,3 +350,16 @@ La investigación documental de las nueve parcelas arbóreas y los dieciséis ca
 La superficie final se determinará por geometría y huella adulta acreditada del material de mayor ocupación, con margen explícito y sin reducir artificialmente el porte. Las parcelas de pequeños frutos pueden conservar 200 m² como unidad de módulo inicial, pero su capacidad dependerá del área útil, filas, soportes, accesos y requisitos de polinización.
 
 No se fija aún una nueva cifra arbitraria. No se implementa ni despliega nada con este dictamen documental.
+
+
+## 17. Nueva parcela arbórea patrón: 20 × 20 m — 400 m²
+
+Se adopta **20 m × 20 m (400 m² brutos)** como nueva parcela arbórea patrón de diseño, sustituyendo la referencia provisional anterior de 200 m².
+
+La comparación de las envolventes adultas documentadas respalda esta superficie para el catálogo inicial bajo selección de material compatible. La referencia de peral estándar sin competencia y las referencias de copa de higuera y palto caben geométricamente en 20 m. Se conserva validación pendiente para paltos asilvestrados de vigor excepcional y combinaciones de cítricos/portainjertos no identificadas.
+
+La parcela no implica que las raíces queden confinadas dentro de 400 m². Tampoco autoriza poda reductora para encajar árboles. La geometría y el área bruta deben conservarse; accesos, drenajes y estructuras se planifican dentro del módulo sin invadir la huella adulta.
+
+El kiwi se considera sistema trepador con estructura y requisito de polinización, no árbol de copa libre. La suficiencia de 20 × 20 m para el soporte no elimina ese requisito biológico.
+
+No se modifica código ni se despliega. Antes de implementación, trasladar el parámetro de 20 × 20 m a los modelos físicos y calcular capacidades de los otros módulos respecto de esta unidad.
