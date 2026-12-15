@@ -544,3 +544,15 @@ Se amplió `postgres-native/GRANJA_MGR_ADDENDUM_ARBOLES_FRUTALES_V1.md` con las 
 - Cultivar y cohorte de floración deben quedar individualizados. Requerimientos de frío, agua, polinización, poda, rendimiento y calendario siguen pendientes de fuente primaria completa.
 
 Estado: addendum actualizado y registro maestro documentado en rama feature. Sin cambios de código, SQL, DB, catálogo activo, economía, producción o Railway.
+
+
+## 30. Evidencia varietal ampliada: cítricos, perales y ciruelos — 2026-12-15
+
+Se amplió `GRANJA_MGR_ADDENDUM_ARBOLES_FRUTALES_V1.md` con las secciones 17–22.
+
+- **Cítricos:** se documentaron cultivares registrados por INTA San Pedro en material de incremento 2019: New Hall, Lane Late, Valencia Late, Washington, Montenegrina, Murcott, Marsh, Flame, Nagami, Tahití, Génova, Okitsu y Sutil. Se distingue naranja, mandarina, tangor, satsuma, pomelo, kumquat, lima y limón. Se amplió la revisión de portainjertos: trifolio Concordia, citrange Troyer y nuevos híbridos evaluados en Bella Vista. No se fija pie universal; copa, pie, compatibilidad, suelo, clima y sanidad deben evaluarse conjuntamente.
+- **Peral:** se confirma la relevancia argentina de Williams, Packham's Triumph y Beurré D'Anjou. Williams y Packham's son autoincompatibles; Williams puede presentar partenocarpia, pero eso no equivale a autocompatibilidad. D'Anjou presenta cierto grado de autocompatibilidad según la fuente INTA, aunque se recomiendan polinizantes. Floración y cosecha varían por genotipo, campaña y microzona.
+- **Ciruelo:** INTA San Pedro diferencia grupos europeos y japoneses por destino y características del fruto; la mayoría requiere polinización cruzada compatible y floración superpuesta. Silvana INTA se mantiene como ejemplo varietal japonés de unas 510 horas de frío y autoincompatibilidad, sin extrapolarlo a otros cultivares.
+- Se incorporaron fuentes INTA/UNNE y se ampliaron pendientes sobre portainjertos, sanidad, requerimientos térmicos y perfiles varietales.
+
+Estado: documentación e investigación en rama feature. No se modificó código, SQL, DB, catálogo ejecutable, economía, balances, contrato, Railway ni producción. No se ejecutaron pruebas ni despliegues.
