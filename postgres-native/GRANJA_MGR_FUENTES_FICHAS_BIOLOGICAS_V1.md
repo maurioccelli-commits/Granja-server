@@ -591,3 +591,180 @@ La revisión confirma que los marcos comerciales dependen de fertilidad del suel
 - Peral (*Pyrus communis*): primera ficha de porte adulto y portainjertos documentada. No cerrar aún el tamaño definitivo de la parcela.
 - Próximos candidatos: ciruelo, higuera, granado y aguacatero; después cítricos, kiwi y papaya. Para cada uno se buscará porte adulto sin poda, arquitectura de copa, sistema radicular, diferencias de cultivar/portainjerto y adaptación regional.
 - No convertir marcos comerciales podados en tamaño natural. No calcular capacidad final hasta tener geometría y área útil de parcela.
+
+
+## 21. Ciruelo (*Prunus* spp.): separar grupos antes de calcular parcela
+
+**Fuentes institucionales:**
+- Utah State University Extension, “How to Grow Plums in Your Home Garden”: https://extension.usu.edu/yardandgarden/research/plums-in-the-home-garden
+- University of Connecticut Extension, “Plums”: https://homegarden.cahnr.uconn.edu/factsheets/plums/
+- University of Illinois Extension, “Plums”: https://extension.illinois.edu/fruit-trees/plums
+- RHS, “How to Prune Plum Trees”: https://www.rhs.org.uk/fruit/plums/pruning
+
+### 21.1 Identidad y arquitectura
+No usar una única ficha indiferenciada para todos los ciruelos:
+- Europeo (*Prunus domestica*): porte más erguido, copa de tendencia vasiforme; muchos cultivares son autofértiles, aunque el polinizador puede mejorar producción.
+- Japonés (*Prunus salicina*): copa más redondeada y extendida; muchos cultivares requieren polinización cruzada compatible.
+- Ciruelos americanos y sus híbridos pueden ser árboles o arbustos según material.
+- Los híbridos interespecíficos comerciales (plumcot, pluot, aprium) no deben recibir automáticamente el perfil de *P. domestica* o *P. salicina*.
+
+### 21.2 Tamaño y marcos: evidencia contextual
+USU recomienda espaciar árboles de ciruelo 18–22 pies (≈5,49–6,71 m), sin que ese marco constituya por sí mismo una medición de copa adulta libre. UConn indica árboles estándar de 16–20 pies (≈4,9–6,1 m) de altura y semienanos de unos 14 pies (≈4,27 m), con separación orientativa de 20 pies para estándar y 10 pies para semienanos. USU también indica que el radio de espacio para ciruelos en su contexto suele ser 10–12 pies (≈3,05–3,66 m). Illinois publica marcos comerciales para material estándar y portainjertos específicos, que no se deben confundir con un árbol aislado sin poda.
+
+RHS muestra que el portainjerto modifica fuertemente el tamaño: ‘Pixy’ produce árboles de alrededor de 3 m; ‘St. Julien A’, 3,6–4,5 m; ‘Brompton’ y ‘Myrobalan B’, alrededor de 6 m. Son alturas de combinaciones concretas, no diámetros de copa.
+
+### 21.3 Aplicación MGR
+- Mantener perfiles separados para ciruelo europeo, japonés y otros grupos solo cuando haya material identificado.
+- Registrar cultivar, portainjerto, vigor, polinizador compatible y sistema de formación.
+- No usar el marco de 18–22 pies como diámetro de copa; sí como indicio de que un ejemplar estándar puede requerir bastante más que un módulo pequeño.
+- La superficie de 200 m² puede ser un patrón holgado para combinaciones moderadas, pero no queda certificada para todos los ciruelos vigorosos sin poda. No cerrar capacidad hasta disponer de copa adulta medida por combinación.
+- El requisito de polinización debe modelarse por cultivar: no asumir que todos son autofértiles.
+
+**Estado:** documentado con contexto para grupos, alturas de combinaciones y marcos orientativos; pendiente de medición regional de copa y raíces de ejemplares adultos sin poda.
+
+## 22. Higuera (*Ficus carica*): copa amplia y raíces expansivas
+
+**Fuentes institucionales:**
+- University of Florida IFAS, “The Fig”: https://ask.ifas.ufl.edu/publication/MG214
+- University of Arizona Cooperative Extension, “Growing Figs in Arizona”: https://extension.arizona.edu/sites/default/files/2025-01/az2106-2024.pdf
+- Virginia Tech Extension, “Backyard Figs in Virginia: A Grower’s Guide”: https://ext.vt.edu/content/pubs_ext_vt_edu/en/SPES/spes-760.html
+
+### 22.1 Porte y raíces
+La guía de Arizona informa que higueras adultas pueden alcanzar aproximadamente 10–30 pies (3,05–9,14 m) tanto de altura como de anchura, dependiendo de las condiciones y del manejo. IFAS advierte expresamente que las raíces pueden extenderse mucho más allá de la proyección de la copa. La higuera tiende a formar varios troncos y numerosos rebrotes basales; puede producir sin poda estructural intensiva.
+
+### 22.2 Marcos publicados
+IFAS informa marcos de huerto de 10–16 pies (3,05–4,88 m) entre plantas y 13–20 pies (3,96–6,10 m) entre filas, y recomienda mantener separaciones similares en jardines domésticos. Virginia Tech distingue:
+- Forma arbustiva: 10 pies entre plantas y 15 pies entre filas.
+- Forma de árbol: 15–20 pies entre plantas y 20 pies entre filas.
+
+Son marcos regionales de cultivo, no un radio radicular máximo. No reducir el tamaño adulto a esos marcos.
+
+### 22.3 Aplicación MGR
+- Reservar el espacio para una copa potencialmente ancha y multitruncal.
+- No ubicarla junto a cimientos, cañerías o pavimentos sensibles sin resolver el diseño radicular.
+- Registrar si el ejemplar se desarrolla como árbol o mata; la forma arbustiva no equivale a una higuera estándar.
+- No se confirma todavía que 200 m² cubran el extremo superior de 9 m de anchura más márgenes y accesos. Mantener el patrón, pero marcar el perfil grande como pendiente de validación.
+
+**Estado:** documentado con contexto para porte y advertencia radicular; pendiente de fuente argentina que cuantifique copa y raíces de higueras adultas libres.
+
+## 23. Granado (*Punica granatum*): arbusto grande o pequeño árbol
+
+**Fuentes institucionales:**
+- University of Georgia Cooperative Extension, “Pomegranate Production”, Circular 997: https://fieldreport.caes.uga.edu/publications/C997/pomegranate-production/
+- University of Florida IFAS, “Growing Pomegranates in Florida: Establishment Costs and Production Practices”: https://ask.ifas.ufl.edu/publication/fe1024
+
+### 23.1 Porte, estructura y reproducción
+UGA describe el granado como arbusto denso, caducifolio y multirramificado, normalmente de 10–12 pies (≈3,05–3,66 m) de altura; puede conducirse como pequeño árbol de tronco único, pero el porte natural es frecuentemente de varios tallos. Las ramas pueden ser finas y espinosas. Es autofértil; los insectos y colibríes participan en la polinización. Los frutos se forman principalmente sobre madera de dos y tres años.
+
+### 23.2 Marcos
+UGA señala que el espaciamiento óptimo aún no estaba determinado para la producción en el sudeste estadounidense. Presenta 18 × 18 pies (≈5,49 × 5,49 m) como marco tradicional y menciona densidades más estrechas que requieren entrenamiento y poda diligentes. IFAS documenta un ensayo/plantación comercial a 12 × 18 pies y explica que árboles conducidos a un tronco ocupan menos espacio que los arbustivos, de copa más amplia. No extrapolar el marco intensivo a un granado sin poda.
+
+### 23.3 Aplicación MGR
+- La ficha debe distinguir granado multitruncal natural y árbol conducido a tronco único.
+- No interpretar la poda anual descrita por UGA como permiso para reducir la copa hasta hacer caber cualquier ejemplar.
+- El marco de 18 × 18 pies es referencia de huerto, no medida exacta de copa.
+- Es probable que el módulo de 200 m² sea suficiente para muchos materiales, pero queda pendiente validar el diámetro adulto máximo por cultivar y sistema.
+
+**Estado:** documentado con contexto para porte, hábito multitruncal, autofertilidad y marcos; pendiente de cuantificar copa libre por cultivar en condiciones argentinas.
+
+## 24. Aguacatero/palto (*Persea americana*): vigor, clima y raíces superficiales
+
+**Fuentes:**
+- INTA EEA Concepción del Uruguay, “Cultivo del palto”: https://repositorio.inta.gob.ar/bitstream/handle/20.500.12123/23684/INTA_CREntreRios_EEAConcepciondelUruguay_Londra_B_Cultivo_del_palto.pdf?isAllowed=y&sequence=1
+- UC ANR, “Training and Pruning Avocado Trees”: https://ipm.ucanr.edu/home-and-landscape/training-and-pruning-avocado-trees/
+- UC Master Gardeners, “Avocado: A Unique Fruit”: https://ucanr.edu/site/uc-master-gardeners-san-luis-obispo-county/avocado-unique-fruit
+- International Avocado Canopy Management Survey: https://ucanr.edu/blogs/Topics/blogfiles/95558.pdf
+
+### 24.1 Porte y sistema radicular
+La ficha técnica de INTA Entre Ríos indica que el palto puede alcanzar hasta 12 m de altura, es sensible a heladas y a suelos mal drenados, y requiere considerar cortinas rompeviento. UC ANR indica que el sistema radicular del aguacate es superficial, con la mayor parte de las raíces en los primeros 8 pulgadas (≈20 cm) del suelo. No confundir raíces superficiales con raíces pequeñas: requieren suelo aireado, riego apropiado y protección frente a compactación y encharcamiento.
+
+### 24.2 Cultivar, floración y manejo
+INTA enumera materiales como Hass, Lula, Torres, Ettinger, Pinkerton y Fuerte, con grupos florales A y B; recomienda considerar floración cruzada e intercalar variedades compatibles. UC ANR señala que no hace falta podar o aclarar para mantener la productividad; si se poda para restringir tamaño, se modifica deliberadamente el desarrollo. La encuesta internacional muestra que los marcos usados varían mucho por región y sistema: por ejemplo, en Chile se citan marcos desde 3 × 3 m en alta densidad hasta 6 × 3 m, mientras otros países usan 7 × 7 o 9 × 9 m. Esos son sistemas productivos manejados, no dimensiones naturales universales.
+
+### 24.3 Aplicación MGR
+- No fijar una copa única para “palto”: cultivar, portainjerto, clima, suelo y viento alteran vigor.
+- Registrar grupo floral y cultivar; no asumir que un árbol aislado siempre dará la misma producción que un bloque con polinizadores.
+- El marco 7 × 5 m de INTA corresponde a un planteo intensivo que incluye poda y manejo; no define el espacio de un árbol adulto libre.
+- Un ejemplar vigoroso de hasta 12 m de altura necesita validación de copa. No certificar aún que 200 m² sean suficientes para todos los materiales.
+
+**Estado:** documentado con contexto para altura potencial, sensibilidad ambiental, raíz superficial y variación de marcos; pendiente de diámetro de copa adulta sin poda para cultivares argentinos.
+
+## 25. Cítricos: no existe una sola dimensión para el grupo
+
+**Fuentes institucionales:**
+- University of Florida IFAS, “2026–2029 Florida Citrus Production Guide: Rootstock and Scion Selection”: https://ask.ifas.ufl.edu/publication/HS1308
+- University of Florida IFAS, “Florida Citrus Rootstock Selection Guide”: https://ask.ifas.ufl.edu/publication/HS1260
+- UC Master Gardeners, “Growing Great Citrus”: https://ucanr.edu/site/uc-master-gardeners-santa-clara-county/growing-great-citrus
+
+### 25.1 Porte y portainjertos
+Los cítricos deben dividirse por especie y combinación variedad-portainjerto: limonero, naranjo dulce, mandarino, pomelo y otros no son equivalentes. IFAS explica que el portainjerto afecta vigor, arquitectura de copa, calidad, tolerancia a estrés y tamaño final. En su guía, algunos portainjertos inducen árboles pequeños (menos de 8 pies, ≈2,44 m de altura), intermedios (8–14 pies, ≈2,44–4,27 m) y grandes (comparables a Cleopatra o limón rugoso, aproximadamente 14–20 pies, ≈4,27–6,10 m).
+
+### 25.2 Marcos y cautelas
+IFAS propone para portainjertos pequeños 6–8 pies entre plantas y 15 pies entre filas; para muchos portainjertos de vigor medio 8–12 pies en la fila; y 12–15 pies para combinaciones más vigorosas. UC Master Gardeners indica como referencia de jardín al menos 12 × 12 pies para árboles de tamaño completo, 8 × 8 pies para semienanos y 4–8 pies de altura para el verdadero enanizante ‘Flying Dragon’. Son referencias de regiones y combinaciones concretas, no un estándar global.
+
+### 25.3 Aplicación MGR
+- Crear perfiles separados por especie cítrica, cultivar y portainjerto.
+- Registrar tamaño adulto de copa del portainjerto, no solo el nombre del cítrico.
+- No usar marcos comerciales de Florida como diámetro de copa libre ni trasladarlos directamente a Argentina.
+- Los 200 m² parecen un módulo amplio para muchas combinaciones de cítricos, pero no debe afirmarse que todos los árboles vigorosos ocupan el mismo espacio. Queda pendiente una tabla local de combinaciones argentinas y copas adultas.
+
+**Estado:** documentado con contexto para efecto del portainjerto y clases de vigor; pendiente de dimensionamiento local por especie/cultivar/portainjerto.
+
+## 26. Kiwi (*Actinidia* spp.): trepadora perenne, no árbol de copa libre
+
+**Fuentes institucionales:**
+- Oregon State University Extension, “Growing Kiwifruit in Your Home Garden”: https://extension.oregonstate.edu/catalog/em-9322-growing-kiwifruit-your-home-garden
+- Oregon State University Extension, “Growing Kiwifruit: A Guide to Kiwiberries and Fuzzy Kiwifruit for Pacific Northwest Producers”: https://extension.oregonstate.edu/catalog/pub/pnw507
+- Cornell University, “Kiwifruit”: https://www.hort.cornell.edu/fruit/mfruit/kiwifruit.html
+
+### 26.1 Biología y soporte
+El kiwi es una liana vigorosa, no un árbol autónomo. Sus brotes pueden crecer 6–12 pies (≈1,83–3,66 m) por año y ocasionalmente más; necesita una estructura permanente y resistente para soportar madera y cosecha. OSU describe pérgola y T-bar, con alambres tensados y anclajes. La pérgola ocupa una superficie horizontal completa y debe contabilizarse dentro del módulo.
+
+La mayoría de los kiwis son dioicos: hay plantas masculinas y femeninas separadas. OSU describe una proporción comercial regional aproximada de un macho por ocho hembras, pero el diseño doméstico puede necesitar al menos un macho y una hembra compatibles. Hay cultivares autofértiles; deben identificarse por nombre y no presumirse.
+
+### 26.2 Espacio
+OSU indica aproximadamente 15 pies (4,57 m) de espacio por planta en jardín doméstico y dos plantas separadas unos 15 pies; para sistemas comerciales describe marcos comunes de 15 × 15 pies (≈4,57 × 4,57 m). Las filas de pérgola pueden espaciarse 15–20 pies. Cornell publica una separación de 10 pies y proporción de un macho por nueve hembras para su contexto. No promediar esas cifras: dependen de especie, cultivar, clima y estructura.
+
+### 26.3 Aplicación MGR
+- El módulo debe ser de trepadora con estructura, no una parcela de árbol frutal.
+- Contabilizar pérgola/T-bar, postes, anclajes, pasillos y zona de acceso.
+- El espacio de una planta incluye la superficie de conducción de sus brazos; no contar cada brote o caña como una planta.
+- La cantidad por parcela depende del sistema y de si se reserva espacio para macho y hembra. No asignar una capacidad universal.
+- Las especies de kiwi y cultivares deben separarse; no todos comparten tolerancia al frío, vigor o polinización.
+
+**Estado:** documentado con contexto para soporte, vigor, distancias y dioecia; pendiente de adaptar el sistema y la estructura a la región y a la geometría MGR.
+
+## 27. Papaya (*Carica papaya*): cultivo de porte arborescente, ciclo y sexo floral
+
+**Fuentes institucionales:**
+- Texas A&M AgriLife Extension, “Papaya”: https://aggie-horticulture.tamu.edu/fruit-nut/fact-sheets/papaya/
+- University of Hawai‘i CTAHR, “Papaya General Information”: https://cms.ctahr.hawaii.edu/ckm/Home/Crops/Fruits-and-Nuts/Papaya/Papaya-General-Information
+- Ministerio de Agricultura de Trinidad y Tobago, “Papaya Production Manual”: https://agriculture.gov.tt/wp-content/uploads/2017/11/Papaya-_Production_Manual.pdf
+
+### 27.1 Biología y espacio
+La papaya es una planta arborescente de tallo generalmente único y crecimiento rápido, no un árbol leñoso de copa comparable al peral o al palto. El espacio productivo se determina por variedad, densidad, hojas grandes, luz y acceso. El manual de Trinidad y Tobago cita 2–2,5 m entre plantas y 2,5–3 m entre filas; Texas A&M indica plantas a 8–10 pies (≈2,44–3,05 m) en su contexto. Hawai publica marcos de 5–7 pies entre plantas y 8–11 pies entre filas para sistemas comerciales específicos. No combinar ni promediar estos marcos sin seleccionar sistema y cultivar.
+
+### 27.2 Sexo y selección de plantas
+Texas A&M explica que, al florecer las plántulas, se ralea para dejar una planta femenina o bisexual por sitio; cuando no hay plantas bisexuales, se conserva un macho por cada ocho a diez hembras. El manual de Trinidad y Tobago también distingue los tipos sexuales. Por ello, el catálogo debe modelar sexo floral y cultivar; no se debe tratar cada plántula como una planta productiva definitiva.
+
+### 27.3 Aplicación MGR
+- La papaya queda dentro de los nueve árboles comunes por decisión del usuario, pero su módulo debe clasificarse como cultivo arborescente de ciclo relativamente corto, no como árbol perenne de gran copa.
+- La capacidad de una parcela de 200 m² puede ser superior a un ejemplar, pero se calculará según marco seleccionado, cultivar, sexo, drenaje y acceso.
+- No fijar número final hasta decidir si MGR usa marco intensivo, semiintensivo o jardín.
+- La duración del cultivo y la reposición de plantas deben formar parte del ciclo de parcela.
+
+**Estado:** documentado con contexto para marcos, sexo floral y manejo de población; pendiente de adaptar cultivar y sistema a las condiciones argentinas.
+
+## 28. Síntesis de esta tanda y pendientes comunes
+
+| Cultivo | Evidencia de porte/ocupación | Riesgo de extrapolación |
+|---|---|---|
+| Ciruelo | Marcos y alturas por grupo/portainjerto | Alto: grupos y portainjertos distintos |
+| Higuera | Copa adulta potencial de 3–9 m; raíces pueden exceder copa | Alto: región y forma arbustiva/arbórea |
+| Granado | 3–3,7 m de altura típica; arbusto multitruncal | Medio-alto: copa y conducción |
+| Aguacatero | Hasta 12 m de altura; raíz mayormente superficial | Alto: cultivar, clima y poda |
+| Cítricos | Clases de vigor y altura por portainjerto | Muy alto: no es una sola especie |
+| Kiwi | Liana con pérgola/T-bar; distancias y proporción sexual | Alto: estructura y cultivar |
+| Papaya | Marcos de 1,5–3 m según sistema | Alto: cultivar, sexo y ciclo |
+
+**Regla común:** estos datos amplían la base documental, pero todavía no autorizan a fijar el número de plantas por parcela. Antes se debe decidir geometría de los 200 m², área útil real y márgenes operativos. Para cada combinación se calculará la ocupación de copa o estructura adulta, no el tamaño de la planta joven. Los marcos comerciales se conservarán como evidencia contextual, nunca como sustituto automático del porte natural.
