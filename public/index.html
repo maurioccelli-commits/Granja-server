@@ -1490,8 +1490,8 @@ function mgrBuyPreview() {
   const amount = String($('mgrBuyQty').value || '').trim();
   if (/^(?:0|[1-9]\d*)(?:\.\d{1,9})?$/.test(amount) && /[1-9]/.test(amount)) {
     const nano = BigInt(amount.replace('.', '').padEnd(amount.includes('.') ? amount.indexOf('.') + 10 : amount.length + 9, '0'));
-    const seeds = nano * BigInt(M.conversion.valuePerToken) / (BigInt(crop.reward) * 1_000_000_000n);
-    const costNano = (seeds * BigInt(crop.reward) * 1_000_000_000n + BigInt(M.conversion.valuePerToken) - 1n) / BigInt(M.conversion.valuePerToken);
+    const seeds = nano * BigInt(M.conversion.valuePerToken) / (BigInt(crop.price) * 1_000_000_000n);
+    const costNano = (seeds * BigInt(crop.price) * 1_000_000_000n + BigInt(M.conversion.valuePerToken) - 1n) / BigInt(M.conversion.valuePerToken);
     $('mgrBuyPrev').textContent = seeds > 0n ? Number(seeds).toLocaleString('es-AR') + ' semillas de ' + crop.name + ' · costo exacto: ' + num(Number(costNano) / 1_000_000_000, 9) + ' MGR' : 'Ese importe no alcanza para 1 semilla de ' + crop.name + '.';
   } else {
     $('mgrBuyPrev').textContent = '1 semilla de ' + crop.name + ' = ' + num(crop.reward / M.conversion.valuePerToken, 9) + ' MGR';
@@ -1592,10 +1592,10 @@ $("mgrBuySeeds").onclick = async () => {
   const crop = +$('mgrBuyCrop').value, amount = String($('mgrBuyQty').value || '').trim(), item = S.crops[crop];
   if (!/^(?:0|[1-9]\d*)(?:\.\d{1,9})?$/.test(amount) || !/[1-9]/.test(amount)) return toast('Escribí una cantidad válida de MGR (hasta 9 decimales)', true);
   const nano = BigInt(amount.replace('.', '').padEnd(amount.includes('.') ? amount.indexOf('.') + 10 : amount.length + 9, '0'));
-  const qtyBig = nano * BigInt(M.conversion.valuePerToken) / (BigInt(item.reward) * 1_000_000_000n);
+  const qtyBig = nano * BigInt(M.conversion.valuePerToken) / (BigInt(item.price) * 1_000_000_000n);
   if (qtyBig < 1n || qtyBig > BigInt(Number.MAX_SAFE_INTEGER)) return toast('El importe no alcanza para una semilla o supera el límite permitido', true);
   const qty = Number(qtyBig);
-  const costNano = (qtyBig * BigInt(item.reward) * 1_000_000_000n + BigInt(M.conversion.valuePerToken) - 1n) / BigInt(M.conversion.valuePerToken);
+  const costNano = (qtyBig * BigInt(item.price) * 1_000_000_000n + BigInt(M.conversion.valuePerToken) - 1n) / BigInt(M.conversion.valuePerToken);
   const requestId = globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : undefined;
   $("mgrBuySeeds").disabled = true;
   try {
