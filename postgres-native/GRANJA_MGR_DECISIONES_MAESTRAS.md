@@ -802,3 +802,22 @@ La evidencia comparada permite adoptar 400 m² como base de diseño para los nue
 El kiwi ocupa estructura de conducción y debe conservar sus requisitos de polinización. Papaya es un cultivo arborescente y no un árbol leñoso de gran copa.
 
 La evaluación detallada está en la sección 37 del documento de fuentes biológicas. No hay cambios de código, base de datos, SQL ni despliegues.
+
+
+## 48. Potencial individual de tamaño y crecimiento real — 2026-12-15
+
+Se aprueba que cada ejemplar vegetal de Granja MGR reciba al generarse un **potencial individual de tamaño máximo**, asignado mediante sorteo controlado dentro de límites biológicos documentados para su especie y, cuando corresponda, variedad/cultivar y procedencia.
+
+El modelo distingue obligatoriamente:
+- potencial individual asignado al crear el ejemplar (estable, no se vuelve a sortear);
+- tamaño actual realmente desarrollado;
+- desarrollo alcanzado respecto de su potencial;
+- condición y vigor actuales, variables según cuidados, ambiente, edad y estrés.
+
+El potencial no garantiza que el ejemplar alcance ese tamaño. Los cuidados adecuados permiten acercarse al techo individual; los cuidados deficientes ralentizan, limitan o detienen el crecimiento y pueden causar deterioro según la biología de cada especie. No se altera retroactivamente el potencial por mal cuidado.
+
+El sorteo nunca podrá salir de rangos biológicamente plausibles ni producir tamaños incompatibles con la parcela y el material vegetal habilitado. Para las parcelas arbóreas de 20 × 20 m, solo se habilitarán materiales cuyo sobre adulto de diseño sea compatible con el módulo, salvo decisión posterior explícita. La métrica de tamaño se adaptará a árboles, arbustos, matas y trepadoras; no se reducirá todo a altura.
+
+Cada especie conserva cuidados propios y, cuando el cultivar o procedencia cambien el comportamiento, también tendrá reglas diferenciadas. La definición de rangos requiere fuentes verificables; donde falte evidencia, el valor quedará provisional y no se inventará.
+
+Documento de diseño: postgres-native/GRANJA_MGR_DISENO_MODULOS_FISICOS_V1.md, sección 18. Esta aprobación no autoriza cambios de código, SQL, migraciones, base de datos ni despliegues; esos trabajos quedan pendientes de completar primero la matriz biológica.
