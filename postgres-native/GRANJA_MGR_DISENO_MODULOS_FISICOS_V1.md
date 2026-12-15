@@ -363,3 +363,39 @@ La parcela no implica que las raíces queden confinadas dentro de 400 m². Tampo
 El kiwi se considera sistema trepador con estructura y requisito de polinización, no árbol de copa libre. La suficiencia de 20 × 20 m para el soporte no elimina ese requisito biológico.
 
 No se modifica código ni se despliega. Antes de implementación, trasladar el parámetro de 20 × 20 m a los modelos físicos y calcular capacidades de los otros módulos respecto de esta unidad.
+
+
+## 18. Potencial individual de tamaño y desarrollo condicionado — 2026-12-15
+
+Se incorpora como regla general que cada ejemplar vegetal recibe, al generarse dentro del juego, un **potencial individual de tamaño máximo** determinado mediante sorteo controlado. El sorteo no es libre: opera dentro del intervalo biológico documentado para la especie, especie botánica, cultivar/variedad, procedencia y material de propagación que correspondan.
+
+### 18.1 Valores separados por ejemplar
+
+Cada individuo debe distinguir, como mínimo:
+
+1. **Potencial individual asignado:** techo de tamaño que ese ejemplar podría alcanzar en condiciones adecuadas. Se determina una sola vez al crear el individuo y queda registrado; no se vuelve a sortear por cambios de cuidado, trasplantes o recargas.
+2. **Tamaño actual:** dimensiones efectivamente desarrolladas en el estado de juego (por ejemplo, altura y extensión de copa o, cuando corresponda, longitud/volumen de guía y ocupación del soporte).
+3. **Desarrollo alcanzado:** proporción del potencial expresada por el crecimiento real, sin asumir que todos los individuos alcanzan el 100 %.
+4. **Condición/vigor actual:** estado dinámico que refleja cuidados, ambiente, edad, estrés, daños y recuperación. No debe confundirse con el potencial genético.
+
+### 18.2 Sorteo biológicamente acotado
+
+- El intervalo de sorteo se define por material vegetal validado y fuentes contextualizadas; no se usa un único rango genérico para todo un género o grupo comercial.
+- Si no hay evidencia suficiente para fijar el intervalo de una especie/cultivar, el potencial queda provisional o usa un perfil conservador explícitamente marcado; no se inventan extremos.
+- El sorteo debe ser reproducible/auditable mediante el registro del valor asignado y la versión de reglas/datos usada al crear el ejemplar.
+- La variación individual representa diferencias plausibles entre ejemplares; no debe crear mutantes gigantes ni tamaños incompatibles con la parcela y el material aprobado.
+- Para árboles de la parcela patrón, el potencial sorteado debe respetar el sobre de tamaño admitido por el catálogo de materiales compatibles con 20 × 20 m. Si un material excede ese sobre, no se habilita en esa parcela sin una decisión de diseño explícita.
+
+### 18.3 Desarrollo según cuidados
+
+El tamaño alcanzado evoluciona con el tiempo y depende de la calidad y continuidad de los cuidados, la adecuación del ambiente, disponibilidad de recursos, edad y eventos adversos. Cuidados adecuados permiten acercarse al potencial; cuidados insuficientes pueden ralentizar, detener o reducir el desarrollo. El mal cuidado no debe cambiar retroactivamente el potencial asignado.
+
+La falta de cuidados no debe traducirse automáticamente en muerte: sus efectos se modelan por especie y pueden incluir crecimiento reducido, estrés, pérdida de vigor, daños o deterioro, según la biología documentada. La recuperación tampoco debe ser instantánea ni borrar el historial.
+
+### 18.4 Diferencias entre formas de crecimiento
+
+El tamaño no se representa solo con altura. El modelo debe elegir métricas adecuadas a la forma biológica: altura y copa para árboles; altura, anchura y expansión de mata/seto para arbustos; longitud de guías, cobertura y estructura ocupada para trepadoras; y dimensiones arborescentes específicas para papaya. La unidad de parcela y el límite de ocupación deben usar esas métricas pertinentes.
+
+### 18.5 Estado y alcance
+
+Esta decisión es de diseño biológico y documental. No implementa todavía algoritmo, generador aleatorio, columnas SQL, migraciones, interfaz ni cambios de producción. Antes de programar se deben completar rangos documentados por especie/material, definir las métricas de tamaño aplicables y acordar cómo se computan cuidados y ambiente.
