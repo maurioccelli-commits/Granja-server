@@ -52,7 +52,7 @@ test("Adsgram claim is bound to the exact provider-specific ticket id",async()=>
  const ticket={ymid:"123_exact",player_id:"123",provider:"adsgram",reward_type:"agua",plot_index:null,created_at:NOW-11_000,expires_at:NOW+600_000,status:"pending"};
  const db=client({ticket}),actions=createAdsActionHandlers({config:cfg});
  await actions["anuncio/reclamar"]({...ctx,client:db},player(),{prov:"adsgram",ymid:ticket.ymid});
- assert.ok(db.calls.some(x=>x.sql.includes("WHERE ymid=$1 AND player_id=$2 AND provider='adsgram'")&&x.params[0]===ticket.ymid));
+ assert.ok(db.calls.some(x=>x.sql.includes("WHERE ymid=$1 AND player_id=$2 AND provider=$3")&&x.params[0]===ticket.ymid&&x.params[2]==="adsgram"));
 });
 test("Adsgram client claim waits for minimum watch and awards one eligible seed",async()=>{
  const ticket={ymid:"123_abcdef",player_id:"123",provider:"adsgram",reward_type:"semillas",plot_index:null,created_at:NOW-11_000,expires_at:NOW+600_000,status:"pending"};
@@ -65,14 +65,15 @@ test("Adsgram client claim waits for minimum watch and awards one eligible seed"
 });
 test("Adsgram with provider callback secret waits for the authenticated server callback",async()=>{
  const actions=createAdsActionHandlers({config:{...cfg,adsSecret:"callback-secret"}});
- const db=client();const out=await actions["anuncio/reclamar"]({...ctx,client:db},player(),{prov:"adsgram"});
+ const ticket={ymid:"123_callback",player_id:"123",provider:"adsgram",reward_type:"agua",created_at:NOW-11_000,expires_at:NOW+600_000,status:"pending"};
+ const db=client({ticket});const out=await actions["anuncio/reclamar"]({...ctx,client:db},player(),{prov:"adsgram"});
  assert.deepEqual(out,{pending:true});assert.equal(db.calls.length,0);
 });
 test("Monetag claim reports non-valued, rewarded and pending ticket states",async()=>{
  const actions=createAdsActionHandlers({config:cfg});
  const nonValued=client({ticket:{status:"non_valued"}}),rewarded=client({ticket:{status:"rewarded"}}),pending=client({ticket:{status:"pending"}});
  assert.deepEqual(await actions["anuncio/reclamar"]({...ctx,client:nonValued},player(),{prov:"monetag",ymid:"123_x"}),{notRewarded:true,ymid:"123_x"});
- assert.deepEqual(await actions["anuncio/reclamar"]({...ctx,client:rewarded},player(),{prov:"monetag",ymid:"123_x"}),{ok:true,duplicate:true,ymid:"123_x"});
+ assert.deepEqual(await actions["anuncio/reclamar"]({...ctx,client:rewarded},player(),{prov:"monetag",ymid:"123_x"}),{ok:true,rewarded:true,duplicate:true,ymid:"123_x"});
  assert.deepEqual(await actions["anuncio/reclamar"]({...ctx,client:pending},player(),{prov:"monetag",ymid:"123_x"}),{pending:true,ymid:"123_x"});
 });
 test("Monetag reward applies water, records reward once and handles duplicate provider callbacks",async()=>{
