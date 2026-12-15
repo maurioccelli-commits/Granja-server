@@ -401,3 +401,74 @@ La revisión indica que el mortiño andino no se encontraba domesticado ni culti
 - Taxo: bloqueado para capacidad y ficha agronómica unificada hasta seleccionar taxón/material inequívoco; *P. mollissima*, *P. tripartita* var. *mollissima* y *P. tarminiana* no se fusionan.
 - Mortiño: experimental; la revisión de 2025 confirma que la domesticación y propagación siguen siendo un área de investigación incipiente.
 - No se calculan capacidades definitivas de parcela con estos datos. Los marcos experimentales o regionales no sustituyen la medición del porte adulto, el diseño de soporte, la superficie útil ni la compatibilidad reproductiva.
+
+
+## 15. Investigación complementaria: murtilla, agraz, granadilla y rosa mosqueta
+
+### 15.1 Murtilla / murta — *Ugni molinae* Turcz.
+
+**Fuente institucional de innovación agraria:** Observatorio para la Innovación Agraria, Agroalimentaria y Forestal (OPIA/FIA), “Manual técnico de producción de la murtilla (*Ugni molinae*): La gran promesa de la fruticultura chilena”, publicación del 30/05/2017.
+URL: https://opia.fia.cl/601/w3-article-81742.html
+
+La publicación informa que en estado natural se encuentran plantas de 0,3 a 1,70 m, excepcionalmente por encima de 3 m. Resume una prospección de 36 sitios y describe suelos naturales de baja fertilidad, pH observado entre 5,6 y 6,0; hay variación genética y de fruto importante entre ecotipos. La domesticación productiva chilena comenzó con colecta de germoplasma en 1996 y derivó en selección de materiales y obtención de dos variedades. Para establecimiento comercial recomienda camellones de 60–100 cm de ancho y unos 50 cm de alto, con 1,2 m sobre hilera y 3 m entre hileras (2.777 plantas/ha), análisis de suelo y orientación norte-sur cuando sea posible. La plantación debe tener buen drenaje; los suelos compactados requieren corrección física.
+
+**Fuente complementaria de descripción botánica:** Corporación Chilena de la Madera (CORMA), guía de arbustos, entrada *Ugni molinae*.
+URL: https://www.corma.cl/wp-content/uploads/2020/03/arbustos-para-web.pdf
+
+Describe un arbusto siempreverde de hasta 2 m de altura y 1,5 m de diámetro, excepcionalmente 4 m; requiere humedad y buen drenaje, y atrae abejas. Esta medida es una descripción botánica de porte observado, no una garantía de diámetro para todos los ecotipos ni un marco de plantación.
+
+**Aplicación MGR:** estado “documentado con contexto”. Mantener 1,2 × 3 m como marco productivo chileno de referencia y 1,5 m de diámetro como dato descriptivo de la fuente botánica, sin confundirlos. La capacidad debe reservar pasillos y camellones; el ecotipo/cultivar y la región de adaptación deben acompañar la ficha. No convertir el pH observado en hábitat natural en un requisito absoluto para todos los materiales.
+
+### 15.2 Agraz — *Vaccinium meridionale* Sw.
+
+**Fuente primaria institucional:** Samanta Castro-Sanabria, Instituto de Investigación de Recursos Biológicos Alexander von Humboldt y Fundación Swisscontact, “Protocolo de manejo sostenible de frutos de agraz (*Vaccinium meridionale*) en la jurisdicción de la CAR”, Bogotá, 2024, 82 páginas.
+URL: https://colombiamascompetitiva.com/wp-content/uploads/2026/03/Protocolo-de-manejo-sostenible-de-grutos-de-agraz.pdf
+
+El protocolo reúne datos primarios y secundarios, trabajo de campo y observación participativa en la jurisdicción de Cundinamarca. Registra una gran variabilidad estructural según cobertura y microambiente: existen adultos productivos de hasta 7 m en ambientes de sombra parcial de robledal, mientras que en pastizales y herbazales expuestos al sol se observan formas de bajo porte e incluso rastreras. Por ello, no es válido asignar una única altura o diámetro adulto universal.
+
+La especie es monoica, con flores hermafroditas y sistema reproductivo mixto: polinización cruzada, autopolinización y apomixis. El protocolo señala que los frutos derivados de autopolinización/apomixis pueden sufrir mayor aborto, y destaca la importancia de los polinizadores; se registran abejas solitarias, abejas melíferas, abejorros, avispas, moscas, mariposas y polillas. La producción se relaciona con el área de copa. En las coberturas estudiadas, el inicio de producción y la altura de los individuos varían notablemente.
+
+Se identificaron pequeños cultivos ex situ en Chiquinquirá, Ráquira y San Miguel de Sema, con marcos de 2 m entre plantas × 2,5 m entre surcos. El protocolo indica que el cultivo en esa jurisdicción debe registrarse ante la autoridad ambiental CAR. También informa dificultades de trasplante cuando se dañan raíces, y recomienda conservar una porción amplia de suelo.
+
+**Aplicación MGR:** estado “documentado con contexto”. El marco 2 × 2,5 m es una referencia de pequeñas plantaciones de Cundinamarca, no una densidad universal. El porte potencial de hasta 7 m en sombra parcial obliga a distinguir ecotipo, cobertura, luz y manejo. No definir el espacio de la parcela con el porte bajo de ejemplares expuestos al sol. Incluir polinizadores, sistema mixto de reproducción, expansión clonal por rizomas y procedencia del material. La regulación CAR es jurisdiccional y no debe trasladarse automáticamente a Argentina.
+
+### 15.3 Granadilla — *Passiflora ligularis* Juss.
+
+**Fuente institucional primaria:** Instituto Colombiano Agropecuario (ICA), “Manejo fitosanitario del cultivo de la granadilla (*Passiflora ligularis*) — Medidas para la temporada invernal”, Bogotá, 2011.
+URL: https://www.ica.gov.co/getattachment/ee408b8b-fd44-4cca-bf0b-44b6c34972e9/-
+
+El ICA registra marcos habituales en emparrado de 4 × 4 m (625 plantas/ha), 5 × 5 m (400 plantas/ha) y 6 × 6 m (aprox. 277 plantas/ha). La fuente cita 5 × 5 m como configuración asociada a buen rendimiento, desarrollo y longevidad en el contexto referido. El emparrado necesita postes de unos 3 m enterrados aproximadamente 1 m, dejando 2 m útiles de altura, además de refuerzos y malla de alambres. El soporte es una parte importante de la inversión y de la superficie ocupada. La guía también recomienda analizar suelo, topografía, disponibilidad de agua y riesgos fitosanitarios antes de establecer el cultivo.
+
+**Fuente técnica complementaria:** Embrapa, “Pasifloras cultivadas en el mundo”, capítulo de granadilla, *P. ligularis*.
+URL: https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1124051/1/Livro-pasiflora-cultivadas-en-el-mundo.pdf
+
+Describe requerimientos de suelos francos y bien drenados, profundidad efectiva y sensibilidad al encharcamiento; aporta contexto climático tropical que no debe copiarse directamente a una región templada.
+
+**Aplicación MGR:** pasa a “documentado con contexto” para identidad, emparrado y marcos de plantación. Adoptar 5 × 5 m solo como referencia productiva inicial para el sistema colombiano descrito, no como regla global. La parcela debe contabilizar postes, malla superior, accesos de mantenimiento y expansión de la liana. La compatibilidad del material, polinización y adaptación climática local requieren completar la ficha antes de fijar capacidad final.
+
+### 15.4 Rosa mosqueta — *Rosa rubiginosa* L.
+
+**Fuente oficial argentina:** Sistema de Información de Biodiversidad (SIB), Administración de Parques Nacionales, ficha de *Rosa rubiginosa*.
+URL: https://sib.gob.ar/especies/rosa-rubiginosa
+
+El SIB la identifica como especie exótica invasora, categoría 2 (uso controlado) según Resolución MAyDS 109/2021. Describe su expansión agresiva en ambientes patagónicos, formación de matorrales espinosos densos y desplazamiento de especies nativas. Sus frutos son aprovechados, pero el uso productivo debe evitar la expansión espontánea.
+
+**Marco regulatorio oficial:** Argentina.gob.ar, “Lista oficial de especies exóticas invasoras”.
+URL: https://www.argentina.gob.ar/ambiente/biodiversidad/exoticas-invasoras/lista
+
+La categoría 2 corresponde a especies de uso controlado que pueden invadir ambientes naturales; requiere planes de manejo y prácticas que minimicen la expansión. No equivale a una prohibición general automática, pero tampoco habilita un cultivo sin control.
+
+**Fuente productiva regional:** INTA, “Bases para el manejo de bosques nativos”, capítulo de aspectos ambientales.
+URL: https://repositorio.inta.gob.ar/bitstream/handle/20.500.12123/9579/INTA_CRBsAsSur_EEABalcarce_Rusch_VE_Aspectos_ambientales.pdf?isAllowed=y&sequence=1#page=28
+
+Identifica *R. rubiginosa* como invasora en ambientes disturbados y recomienda control cuando está presente en predios productivos.
+
+**Aplicación MGR:** estado “bloqueado para cultivo ordinario en la versión inicial”. No calcular capacidad ni habilitar compra/plantación sin definir jurisdicción, contención, prevención de dispersión y manejo de residuos/frutos. Si se conserva en el catálogo por valor histórico o productivo, debe mostrarse como especie de uso controlado, con alerta ambiental y reglas específicas. No confundir *R. rubiginosa* con otras especies de rosa mosqueta.
+
+## 16. Estados actualizados y pendientes
+
+- Murtilla (*Ugni molinae*): documentado con contexto; marco productivo 1,2 × 3 m y camellones, porte natural variable y ecotipos diferenciados.
+- Agraz (*Vaccinium meridionale*): documentado con contexto; marco observado 2 × 2,5 m en pequeños cultivos de Cundinamarca, gran plasticidad de porte, polinización mixta y expansión clonal. No universalizar alturas ni regulación local.
+- Granadilla (*Passiflora ligularis*): documentado con contexto; marcos de emparrado 4 × 4, 5 × 5 y 6 × 6 m en guía ICA, soporte estructural imprescindible.
+- Rosa mosqueta (*Rosa rubiginosa*): bloqueado para cultivo ordinario inicial por condición de exótica invasora de uso controlado en Argentina; requiere decisión ambiental y territorial.
+- Ningún marco de esta sección se convierte automáticamente en capacidad final de parcela de 200 m². La capacidad exige definir área útil, forma, pasillos, soportes, orientación, material vegetal y adaptación regional.
