@@ -46,3 +46,15 @@ No define precios, tiempos de maduración, rendimiento, frecuencia de cosecha, c
 ## Entorno y despliegue
 
 Este trabajo vive en la rama de características `feature/granja-mgr-isolated-foundation-20261215`. No desplegar en el servicio PostgreSQL de producción ni fusionar a la rama conectada a Railway hasta completar implementación, pruebas y revisión de migraciones.
+
+
+## Dominio de ciclo de vida añadido
+
+El módulo puro `domains/mgr-farm.js` define el catálogo exclusivo y prepara operaciones de plantación/cosecha sin fijar precios ni parámetros comerciales. Recibe tiempos y rendimientos como configuración explícita; no introduce valores económicos por defecto.
+
+- Plantación: exige parcela propia (1–10), parcela vacía y al menos un plantín; devuelve fechas y códigos de inventario que la capa transaccional deberá persistir.
+- Cosecha: exige árbol productor, madurez y fecha de próxima cosecha cumplida; prepara incremento de frutos y contador/versionado.
+- Reintentos: las referencias únicas deben imponerse también en PostgreSQL; la validación pura no sustituye la idempotencia de base de datos.
+- Precisión: conversión decimal a nano-MGR mediante `BigInt`, sin redondeo de decimales superiores a nueve.
+
+Pruebas unitarias añadidas en `test/mgr-farm.test.js`. La suite está preparada para el comando existente `npm run test:postgres-native`; aún debe ejecutarse en un entorno Node con las dependencias del repositorio. No se ha ejecutado SQL ni se ha desplegado.
