@@ -763,3 +763,18 @@ Se aprueba una superficie total patrón de **200 m² por parcela** para el dise�
 - Frambuesa y zarzamora requieren modelar setos, expansión por brotes y sistema de conducción; kiwi, curuba y granadilla requieren soporte y superficie estructural; polinización y composición varietal pueden limitar la plantación aunque exista espacio.
 
 Se documentó el primer estudio en postgres-native/GRANJA_MGR_DISENO_MODULOS_FISICOS_V1.md, sección 15. La superficie de 200 m² está aprobada como decisión de diseño; geometría exacta, superficie útil y capacidades individuales siguen pendientes. No se implementó código, SQL, migraciones ni despliegues.
+
+
+## 45. Fuentes fidedignas y fichas públicas verificables — 2026-12-15
+
+Se crea `postgres-native/GRANJA_MGR_FUENTES_FICHAS_BIOLOGICAS_V1.md` como política obligatoria para documentar y exponer las fichas de cada ejemplar.
+
+- Toda afirmación agronómica relevante debe asociarse a una fuente concreta, con autor/institución, título, fecha, URL/DOI, región, taxón/material, sistema de cultivo y página/sección/tabla cuando corresponda.
+- Priorizar organismos públicos, institutos nacionales de investigación, universidades, extensión agraria y artículos científicos revisados por pares. Tesis e informes locales son válidos para especies poco estudiadas si se declara su alcance; no se generalizan fuera de su contexto.
+- La ficha del jugador tendrá resumen legible y una sección desplegable de fuentes/notas técnicas. Los datos provisionales y pendientes deben identificarse claramente.
+- Separar mediciones, rangos observados, recomendaciones, inferencias de diseño y reglas del juego. No confundir espaciamiento comercial con tamaño de copa o raíz, ni sistemas podados con porte natural sin poda.
+- Se documentó evidencia inicial para frambuesa, zarzamora, arándano, grosellas, agraz, mortiño, murtilla y curuba. Granadilla, uchuva, maqui, calafate, rosa mosqueta, saúco, taxo y lulo conservan investigaciones pendientes o contextuales.
+- Mortiño permanece experimental; taxo mantiene identidad por confirmar; saúcos se separan por especie; grosellas y arándanos mantienen grupos/taxones separados; las fuentes no autorizan extrapolar automáticamente entre especies del mismo género.
+- La superficie total patrón de cada parcela sigue siendo 200 m². Los marcos publicados son antecedentes de investigación y no capacidades definitivas; se debe descontar área no plantable y diseñar filas, pasillos y soportes.
+
+La política y las fuentes iniciales están en `GRANJA_MGR_FUENTES_FICHAS_BIOLOGICAS_V1.md`. No se implementó código, SQL, migraciones, interfaz ni despliegue.
