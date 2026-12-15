@@ -640,3 +640,16 @@ Se creó `postgres-native/GRANJA_MGR_FICHAS_PEQUENOS_FRUTOS_V1.md` como catálog
 - El documento define reglas mínimas para etapas, arquitectura de crecimiento, polinización, ambiente, cosecha y trazabilidad, sin introducir un simulador complejo.
 
 Estado: documentación en rama feature. No se modificó código ejecutable, SQL, DB, inventarios, economía, balances, contrato, Railway ni producción. No se ejecutaron pruebas ni despliegues.
+
+## 37. Esquema común de ficha biológica, ejemplar e historial — 2026-12-15
+
+Se creó `postgres-native/GRANJA_MGR_ESQUEMA_FICHA_BIOLOGICA_V1.md` para unificar la estructura sin uniformar artificialmente la biología.
+
+- Se separan perfil biológico del catálogo, estado del ejemplar individual e historial cronológico de eventos.
+- El perfil común contempla identidad taxonómica, nombres regionales, cultivar, forma de crecimiento, ambiente, etapas, producción, polinización, propagación, cuidados, alcance regional y respaldo de evidencia.
+- El ejemplar conserva ID permanente, origen, edad biológica, etapa, condición, estado productivo, ubicación y propietario.
+- Los eventos relevantes registran germinación, cambios de etapa, trasplante, cuidados, floración, cosecha, daños, injertos, propagación, transferencia y baja.
+- Los valores desconocidos se distinguen de los no aplicables; no se convierten en cero o falso. Las operaciones dependientes de datos críticos no validados permanecen bloqueadas.
+- El documento es diseño conceptual, no SQL ni autorización de implementación.
+
+Estado: documentación en rama feature. Sin cambios de código ejecutable, SQL, DB, inventarios, economía, balances, contrato, Railway o producción. No se ejecutaron pruebas ni despliegues.
