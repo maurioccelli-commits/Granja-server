@@ -233,3 +233,16 @@ El catálogo se organiza en niveles, evitando tratar cada nombre común como una
 - Agraz y mortiño se muestran como nombres comunes/alias según región, ligados a la especie identificada; no se duplican por el nombre.
 
 La jerarquía es conceptual y de catálogo. Los nombres concretos de tablas/relaciones y el SQL definitivo se resolverán al diseñar la implementación; este apartado no autoriza crear ni ejecutar migraciones.
+
+
+### Regla obligatoria de fidelidad biológica y cuidados por especie
+
+Cada especie/taxón tendrá un perfil biológico propio y sus cuidados deberán respetar sus necesidades documentadas. La pertenencia a un mismo grupo de cultivo no autoriza compartir automáticamente parámetros ni rutinas.
+
+El perfil debe distinguir, cuando la evidencia lo requiera: clima y rango de adaptación, temperatura, frío/calor, luz, fotoperiodo, suelo, pH, textura, drenaje, humedad y riego, nutrición, poda, conducción/soporte, propagación, polinización y compatibilidad, fenología, reposo, etapas, plagas/enfermedades relevantes y cosecha.
+
+Los cultivares, subespecies o tipos pueden especializar o ajustar el perfil de especie si existe evidencia. La procedencia y las condiciones regionales también se consideran. Las reglas comunes solo se reutilizan cuando su validez para ese taxón está respaldada; no se copian por conveniencia de programación.
+
+Cada dato debe registrar fuente, región/contexto, nivel de confianza y fecha de revisión. Si falta información crítica, el sistema no inventará un cuidado ni simulará una respuesta precisa: marcará el dato como pendiente y bloqueará únicamente las acciones que dependan de él, hasta completar la investigación y aprobación.
+
+La fidelidad agronómica prevalece sobre la simplificación técnica. La implementación podrá abstraer datos compartidos, pero nunca borrar diferencias biológicas reales.
