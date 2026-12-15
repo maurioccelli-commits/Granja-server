@@ -653,3 +653,17 @@ Se creó `postgres-native/GRANJA_MGR_ESQUEMA_FICHA_BIOLOGICA_V1.md` para unifica
 - El documento es diseño conceptual, no SQL ni autorización de implementación.
 
 Estado: documentación en rama feature. Sin cambios de código ejecutable, SQL, DB, inventarios, economía, balances, contrato, Railway o producción. No se ejecutaron pruebas ni despliegues.
+
+## 38. Catálogo maestro taxonómico y jerarquía de identidad — 2026-12-15
+
+Se creó `postgres-native/GRANJA_MGR_CATALOGO_MAESTRO_TAXONOMICO_V1.md`.
+
+- Se establece jerarquía: grupo de navegación → taxón → subtaxón/material botánico → cultivar/selección/clon → lote de propagación → ejemplar individual.
+- Alias, sinónimos y nombres regionales no crean especies ni inventarios duplicados.
+- Los registros distinguen identidad confirmada, provisional y no resuelta. Las operaciones que dependen de identidad precisa se bloquean si falta confirmación.
+- Se documenta el catálogo aprobado de árboles/frutales y pequeños frutos, con notas sobre grupos que requieren separación taxonómica y materiales que aún deben identificarse.
+- Mango y frutilla permanecen fuera de las novedades exclusivas MGR; taxo no se duplica con curuba; los dos saúcos y los tres grupos de grosella conservan fichas distintas.
+- Se define la relación conceptual del catálogo con lotes de semillas, vivero, ejemplares individuales y mercado, sin crear stock ni transacciones.
+- Se proponen claves legibles estables; no son todavía IDs de base de datos ni seeds ejecutables.
+
+Estado: documentación en rama feature. No se modificó código ejecutable, SQL, DB, inventarios, economía, balances, contrato, Railway o producción. No se ejecutaron pruebas ni despliegues.
