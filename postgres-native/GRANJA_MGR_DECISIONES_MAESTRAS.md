@@ -363,3 +363,15 @@ Se realizó una primera investigación botánica para naranjo, limonero, peral, 
 Se separaron hechos respaldados de parámetros pendientes. No se copiaron tiempos, temperaturas, horas de frío, rendimientos ni distancias regionales como constantes universales. Granado y los cultivares concretos de cítricos requieren investigación adicional antes de habilitar sus fichas productivas.
 
 Estado: investigación/documentación solamente. No se modificó catálogo ejecutable, SQL, base de datos, balances, servicios ni producción; no se ejecutaron pruebas ni despliegues.
+
+
+### Addendum de investigación botánica — 2026-12-15
+
+Se amplió `GRANJA_MGR_FICHAS_BOTANICAS_PARCELAS_V1.md` con evidencia adicional:
+- Granado (*Punica granatum*) es generalmente autofértil/autopolinizante; visitantes florales pueden contribuir a la transferencia de polen. Puede conducirse como arbusto o arbolito. La propagación vegetativa por esqueje conserva mejor el tipo que la semilla.
+- En cítricos, la propagación por injerto de yema conserva la identidad varietal y puede adelantar la entrada en producción frente a plantas de semilla. Mantener copa/cultivar y portainjerto como datos separados.
+- No se incorporaron cifras regionales de clima, espaciamiento, producción ni fertilización como constantes universales.
+
+Fuentes: University of Georgia Cooperative Extension, Utah State University Extension, University of Arizona y University of Minnesota Extension (URLs detalladas en el documento botánico).
+
+Estado: documentación e investigación; sin cambios de código, SQL, DB, balances, producción ni despliegues.
