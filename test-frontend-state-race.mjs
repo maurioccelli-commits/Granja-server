@@ -67,16 +67,16 @@ test("the actual refrescar() discards a response that arrives after codigo/canje
     ${guardFn}
     ${callFn}
     ${refreshFn}
-    globalThis.result = { refrescar, call, finish: value => { seed.resolveRefresh(value); }, getState: () => S };
+    globalThis.result = { refrescar, call, getState: () => S };
   `;
   context.finishRefresh = null;
   const sandbox = { seed: context, globalThis: {}, Date, Promise };
   runInNewContext(script, sandbox);
-  const { refrescar, call, finish, getState } = sandbox.globalThis.result;
+  const { refrescar, call, getState } = sandbox.globalThis.result;
   const pendingRefresh = refrescar();
   await Promise.resolve();
   await call("codigo/canjear", { code: "TEST" });
-  finish({ animals: [], now: 1 });
+  finishRefresh({ animals: [], now: 1 });
   await pendingRefresh;
   assert.deepEqual(Array.from(getState().animals), ["oveja vigente"]);
 });
