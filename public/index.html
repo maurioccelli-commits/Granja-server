@@ -1325,10 +1325,14 @@ function renderCommunityCounts(data) {
   $("activeFarmers").textContent = num(c.active);
   $("totalFarmers").textContent = num(c.total);
 }
-function setState(s) { S = s; offset = s.now - Date.now(); document.body.dataset.theme = s.themes ? s.themes.active : "pradera"; renderCommunityCounts(s); render(); }
+// Versionado monotónico: una respuesta antigua nunca puede pisar un estado más reciente.
+let stateVersion = 0;
+function setState(s) { stateVersion++; S = s; offset = s.now - Date.now(); document.body.dataset.theme = s.themes ? s.themes.active : "pradera"; renderCommunityCounts(s); render(); }
 async function call(path, body = {}) {
   if (busy) return;
-  busy = true; buzz();
+  busy = true;
+  stateVersion++; // invalida cualquier refresco que haya comenzado antes de esta acción
+  buzz();
   const requestId = globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : undefined;
   try { setState(await api(path, body, requestId)); return true; }
   catch (e) { toast(e.message, true); buzz("heavy"); return false; }
@@ -3216,7 +3220,13 @@ $("stClaim").onclick = async () => {
 
 async function refrescar() { // actualización silenciosa (sin vibración ni avisos)
   if (busy) return;
-  try { setState(await api("estado")); } catch (e) {}
+  const versionAtStart = stateVersion;
+  try {
+    const freshState = await api("estado");
+    // Si comenzó una acción o se aplicó otro estado mientras esperábamos, descartar esta respuesta vieja.
+    if (busy || versionAtStart !== stateVersion) return;
+    setState(freshState);
+  } catch (e) {}
 }
 // Los canales oficiales se gestionan desde la pestaña Comunidad.
 // Enlace del canal de códigos (?startapp=c_CODIGO): abre directamente Sociales, en la caja de canje, con el código ya escrito
