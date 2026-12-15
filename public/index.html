@@ -1552,7 +1552,7 @@ async function initTonConnect() {
           state_init: wallet.account.walletStateInit,
         });
         renderMgr();
-        toast("Titularidad verificada · wallet pendiente de aprobación administrativa");
+        toast(M.wallet?.status === "approved" ? "Wallet Mainnet verificada y ya aprobada. No necesitás otra aprobación." : "Titularidad verificada · wallet pendiente de aprobación administrativa");
       } catch (e) {
         toast(e.message, true);
         try { await tonConnectUI.disconnect(); } catch {}
