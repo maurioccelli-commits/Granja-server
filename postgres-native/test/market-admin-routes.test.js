@@ -15,6 +15,7 @@ test("PostgreSQL market admin endpoints are authorized and read current PostgreS
  const calls=[];
  const pool={async query(sql){calls.push(sql);return {rows:[],rowCount:0};}};
  const service={
+  marketEnabled:true,
   async adminMercado(){return snapshot;},
   async adminNotaMercado(){return {ok:true,id:1};},
   async adminDecisionMercado(){return {ok:true,id:2};},
@@ -44,4 +45,14 @@ test("market admin mutations stay protected by the admin secret",async()=>{
  const req=Readable.from([]);req.url="/admin/mercado/restringir";req.method="POST";req.headers={};
  const res=response();await handler(req,res,new URL(req.url,"http://localhost"));
  assert.equal(res.status,401);
+});
+
+test("excluded market admin module fails closed when market is disabled",async()=>{
+ const pool={async query(){throw new Error("disabled market must not query");}};
+ const service={marketEnabled:false};
+ const handler=createPostgresAdminHttpHandler({pool,service,secret:"market-admin-route-secret"});
+ const res=response();
+ await handler(request("/admin/mercado"),res,new URL("/admin/mercado","http://localhost"));
+ assert.equal(res.status,503);
+ assert.match(JSON.parse(res.body).error,/no está habilitada/);
 });
