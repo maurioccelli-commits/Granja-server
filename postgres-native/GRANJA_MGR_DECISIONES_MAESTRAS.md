@@ -299,3 +299,26 @@ Estrategia de migración pendiente:
 - No consultar ni modificar producción para esta tarea.
 
 Estado: solo diseño/documentación. No hubo cambios de código, migraciones, DB, tests, merge ni despliegue.
+
+
+## 18. Aclaración definitiva: Granja MGR es un sistema agrícola nuevo — 2026-12-15
+
+El usuario aclaró expresamente que no existen plantas que deban migrarse: las plantas y árboles del sistema agrícola anterior pertenecen a otro sistema. **Granja MGR será un sistema nuevo e independiente.**
+
+Esta decisión reemplaza cualquier plan previo de adaptar, enlazar, reconciliar o migrar las filas de `mgr_farm_trees` y `mgr_farm_plantings` del prototipo o de cualquier sistema agrícola anterior.
+
+Reglas:
+- Cero migración de plantas, árboles, plantaciones, semillas, frutos, cosechas o inventarios del sistema anterior.
+- Cero backfill, importación o conversión de IDs agrícolas antiguos.
+- La identidad universal de cada planta se crea nativamente en el dominio MGR.
+- Las tablas y el código preliminar de la rama feature son prototipos técnicos que pueden rediseñarse/reemplazarse antes de implementar; no representan datos heredados que haya que preservar.
+- MGR tendrá su propio catálogo botánico, lotes de semillas, plantas, ubicaciones, superficies, vivero, eventos, inventarios, mercado y servicios.
+- Las únicas integraciones compartidas previstas son identidad/cuenta del jugador y saldo MGR canónico/ledger financiero autorizado. No dependerá del sistema agrícola anterior.
+
+Modelo lógico limpio: `postgres-native/GRANJA_MGR_MODELO_DATOS_NUEVO_INDEPENDIENTE.md`.
+
+La identidad universal descrita en `GRANJA_MGR_IDENTIDAD_VEGETAL_UNIVERSAL.md` queda corregida por su sección 10: ya no se propone conectar ni hacer backfill desde registros agrícolas anteriores.
+
+Próximo criterio técnico: revisar el prototipo de la rama y diseñar una base MGR instalable desde cero en un entorno de pruebas vacío. No ejecutar la migración 014 ni SQL hasta cerrar el nuevo diseño y verificar su estado solo en entornos de desarrollo/prueba. No tocar producción.
+
+Estado de esta corrección: documentación solamente; no se modificó código, DB, datos ni servicios; no se ejecutaron pruebas, merge ni despliegue.
