@@ -849,3 +849,121 @@ Hallazgos del catálogo:
 4. **Cítricos:** usar el catálogo de portainjertos de INTA Concordia como base argentina de vigor relativo. No convertir las clases cualitativas a medidas exactas sin fuente adicional.
 5. **Regla de parcela:** ningún marco productivo argentino citado aquí se transforma en “diámetro adulto libre”. Si la fuente no mide copa sin poda, esa dimensión queda pendiente.
 
+
+
+## 31. Kiwi (*Actinidia* spp.): dimensionamiento con evidencia argentina de INTA y EEAOC
+
+**Fuente principal argentina:** David, M. Á.; Yommi, A.; Sánchez, E. (2020), *Elección del terreno y plantación del cultivo de kiwi*, Ediciones INTA, EEA Balcarce, ISBN 978-987-8333-45-8.  
+URL: https://www.researchgate.net/publication/343290232_Eleccion_del_terreno_y_plantacion_del_cultivo_de_kiwi
+
+Hallazgos específicos:
+- Marcos más utilizados: 5 × 2 m, 5 × 2,5 m y 5 × 3 m (hileras × plantas), equivalentes a 1.000, 800 y 666 plantas/ha.
+- En parral se citan también 5 × 4 m y 4,5 × 4 m; el ancho entre hileras puede bajar a 4–4,5 m según el sistema.
+- En T-Bar no se recomienda bajar de 5 m entre hileras por circulación y labores.
+- Para marcos de 2,5 o 3 m entre plantas, se forman dos brazos de 1,25 o 1,5 m; a 5 × 2 m se forma un solo brazo de 2 m. Esto evidencia que el espacio asignado a cada planta es una superficie de conducción diseñada, no una copa libre circular.
+- En polinización manual se indica 12–15% de machos (uno cada 7 u 8 hembras). En polinización natural por abejas y viento se describe distribución supernumeraria de un macho cada tres hembras, ocupando aproximadamente 15–20% de la superficie productiva.
+- La alta densidad GDC cercana a 2.000 plantas/ha adelantó producción, pero en el sudeste bonaerense el crecimiento excesivo y la competencia desde el año 7–8 perjudicaron labores y producción; algunos productores redujeron densidad o cambiaron a parral.
+- El libro insiste en que se diseñen conjuntamente cortinas forestales, marco, estructura, distribución de sexos y sistema de conducción.
+
+**Fuente regional complementaria:** EEAOC, “Kiwi: una alternativa productiva viable en Tucumán”, *Avance Agroindustrial* 44-4.  
+URL: https://www.eeaoc.gob.ar/wp-content/uploads/2024/11/AA-44-4-kiwi.pdf
+- En Tafí del Valle/Rodeo Grande se documenta marco de 5 m entre bordos y 1 m entre plantas en un ensayo regional.
+- Requiere suelos profundos, permeables y bien drenados, humedad adecuada, protección de media sombra superior y lateral frente a sol y viento, y estructura de soporte.
+- La EEAOC recomienda un macho cada 5–7 hembras para el esquema descrito.
+- Es una experiencia de Tucumán, no trasladar automáticamente su marco a Balcarce u otras regiones.
+
+**Consecuencia MGR:**
+- La parcela de kiwi se debe representar como módulo de parral/T-Bar/GDC con área horizontal reservada y estructura, no como un número de lianas por metro cuadrado.
+- En 200 m² brutos, un marco de 5 × 2 m no se traduce sin más a 20 plantas: primero se descuentan bordes, pasillos, anclajes, orientación y estructura; además hay que distribuir polinizadores.
+- Para un diseño de jugador con pocas plantas, el mínimo biológico debe incluir hembra y macho compatibles o un sistema alternativo de polinización justificado. El macho no es un ejemplar ornamental opcional.
+- No asumir que la proporción comercial de machos se puede aplicar a una parcela pequeña sin estudiar el método de polinización.
+- El sistema GDC de alta densidad no será la opción por defecto de MGR: la experiencia argentina muestra problemas de competencia al madurar.
+- No existe aquí una medida de “diámetro natural de copa”: la extensión aérea se define por la estructura y la conducción.
+
+**Estado:** documentado con contexto argentino para marcos, brazos, estructura, polinizadores y riesgo de alta densidad. La ocupación MGR queda pendiente de seleccionar sistema de conducción y geometría de parcela.
+
+## 32. Palto/aguacatero (*Persea americana*): mediciones argentinas de ejemplares sin intervención
+
+### 32.1 Fuente local de extensión INTA
+Londra, B.; Alá, J.; Gorelik Zonis, Y. (2025), *Cultivo del Palto*, INTA EEA Concepción del Uruguay, Serie de extensión 02.  
+URL: https://repositorio.inta.gob.ar/bitstream/handle/20.500.12123/23684/INTA_CREntreRios_EEAConcepciondelUruguay_Londra_B_Cultivo_del_palto.pdf?isAllowed=y&sequence=1
+
+- Describe al palto como árbol perenne de hasta 12 m.
+- Distingue cultivares y grupos florales: Hass (A), Lula (A), Torres (A), Ettinger (B), Pinkerton (A) y Fuerte (B).
+- Recomienda considerar portainjertos tolerantes a hongos del suelo o al frío, camellones en suelos arcillosos, cortinas de viento, protección de plantas jóvenes y alternancia de grupos florales A/B.
+- El marco de 7 × 5 m (285 plantas/ha) se acompaña de poda para controlar la copa y mejorar producción; por tanto, no representa un ejemplar libre sin poda.
+
+### 32.2 Fuente de investigación UNNE: plantas asilvestradas no intervenidas
+Almirón, V. A. (2022), “Caracterización vegetativa de plantas asilvestradas de palta (*Persea americana* Mill) con valor potencial para su cultivo en la región”, XXVII Comunicaciones Científicas y Tecnológicas, Universidad Nacional del Nordeste.  
+URL: https://repositoriosdigitales.sicyt.gob.ar/vufind/Record/RIUNNE_477477d036858ff8fd75d988abe9654f
+
+- Se estudiaron nueve ejemplares de Bella Vista (INTA EEA), Corrientes Capital y UNNE, en buen estado sanitario y **sin intervenciones agronómicas**.
+- Se midieron diámetro de tronco, altura, diámetro de copa y volumen de copa.
+- La altura observada varió desde 11 m hasta 20,2 m; el ejemplar CETEPRO 3 fue el de mayor vigor. Los volúmenes de copa calculados oscilaron entre 22,35 y 125,88 m³.
+- El resumen publicado no transcribe los valores individuales de diámetro de copa, por lo que no se debe inferir un ancho exacto a partir del volumen.
+- Son ejemplares asilvestrados de diversidad genética y razas/híbridos no uniformes; no representan una variedad comercial injertada específica. La altura máxima de 20,2 m es un registro de ese ejemplar, no un máximo biológico universal ni una recomendación de diseño.
+
+### 32.3 Consecuencia MGR
+- Se confirma que un palto sin intervención en el NEA puede superar ampliamente la altura comercial controlada; no usar el marco de 7 × 5 m para simular porte natural.
+- El catálogo debe separar raza hortícola, cultivar, portainjerto y origen del material.
+- Para un ejemplar de crecimiento libre, 200 m² no pueden declararse suficientes por la sola referencia de altura: falta el diámetro de copa numérico de los ejemplares UNNE y la proyección de copa de materiales injertados.
+- La ficha debe incluir grupo floral A/B, pero no asumir que disponer de dos grupos garantiza coincidencia de floración en todas las regiones.
+- La raíz y la tolerancia al suelo deben tratarse aparte de la proyección de copa.
+
+**Estado:** documentado con contexto argentino para altura, vigor y volumen de copa de ejemplares sin poda; pendiente de recuperar valores numéricos de diámetro de copa y relacionarlos con cultivares comerciales.
+
+## 33. Granado (*Punica granatum*): nueva guía argentina INTA localizada
+
+**Fuente primaria:** Londra, B.; Alá, J.; Gorelik Zonis, Y. (2025), *Cultivo del Granado: Punica granatum*, INTA EEA Concepción del Uruguay, Serie de extensión/AER Gualeguaychú 01.  
+Registro institucional: https://repositoriosdigitales.sicyt.gob.ar/vufind/Record/INTADig_c7915d427d757af64046903b7afdd91e  
+Handle: http://hdl.handle.net/20.500.12123/22770
+
+El registro institucional confirma que se trata de un informe técnico publicado en 2025 por la EEA Concepción del Uruguay, con acceso abierto. El contenido completo del PDF no quedó disponible en la consulta de esta revisión; por ello no se atribuyen al manual marcos, alturas, variedades o medidas que no se hayan podido verificar en el texto.
+
+**Fuente complementaria de contexto botánico:** FAO, *Especies frutales forestales*, ficha *Punica granatum* L.  
+URL: https://www.fao.org/4/t0006s/t0006s00.pdf
+- Describe un árbol pequeño o arbusto que puede alcanzar alrededor de 6 m en condiciones favorables.
+- Frecuentemente multicaulinar, con tronco ausente o muy corto; ramas débiles y a veces espinosas.
+- Esta descripción respalda el hábito natural multitruncal, pero no fija diámetro de copa para un cultivar productivo.
+
+**Consecuencia MGR:**
+- Mantener la descripción de granado como arbusto grande/árbol pequeño multitruncal, con potencial de alrededor de 6 m de altura en condiciones favorables.
+- No tratar el marco productivo como diámetro natural.
+- La guía argentina INTA 2025 pasa a ser fuente prioritaria para completar suelo, clima, cultivares, poda, sanidad y manejo cuando se pueda consultar el PDF íntegro.
+- La dimensión de copa adulta libre sigue pendiente; no certificar todavía que 200 m² sean necesarios ni suficientes para todos los materiales.
+
+**Estado:** documentado con contexto para hábito y altura potencial; fuente técnica argentina identificada pero pendiente de lectura íntegra; dimensión de copa libre pendiente.
+
+## 34. Ciruelo europeo de industria (*Prunus domestica*): ensayos argentinos de portainjertos
+
+**Fuentes primarias:**
+- Weibel, A. et al. (2022), “Comportamiento de diferentes patrones sobre el ciruelo de industria cv. ‘D’Agen’ 707”, INTA, en *IX Encuentro Latinoamericano Prunus sin Fronteras*, UNJu.  
+URL: https://fca.unju.edu.ar/media/publicaciones/Libro_de_Res%C3%BAmenes_IX_Encuentro_Latinoamericano_PRONUS_SIN_FRONETRA_2022_-_hpEHBzc.pdf
+- Lázaro, H. et al. (2024), “Evaluación de portainjertos para ciruelo de deshidratado”, INTA EEA Rama Caída, *42.º Congreso Argentino de Horticultura*.  
+URL: https://asaho.org/wp-content/uploads/2024/09/LIBRO-DE-RESUMENES_42-CONGRESO-DE-HORTICULTURA.pdf
+
+Hallazgos:
+- En Mendoza, principal región argentina de ciruela para industria, se han probado portainjertos Nemared, Mariana 2624, Mariana GF 8/1, Citation, Mirobolano 29C, Hansen 2168, GxN 3 y Monegro para ‘D’Agen 707’.
+- Un ensayo fue plantado a 5,0 × 3,2 m y conducido en vaso tradicional.
+- Otro ensayo con ocho patrones fue implantado a 4 × 3 m.
+- El resumen de INTA señala que el portainjerto se evalúa precisamente por su efecto sobre adaptación a suelo, manejo y diseño de plantación.
+
+**Consecuencia MGR:**
+- Los marcos de 5 × 3,2 y 4 × 3 m describen ensayos productivos en vaso, no la extensión de copa de un árbol libre.
+- No se deben convertir en una cifra de parcela para ciruelo europeo estándar.
+- El perfil del ciruelo de industria ‘D’Agen’ debe ser independiente de los ciruelos japoneses de consumo fresco.
+- La dimensión adulta libre sigue pendiente; conservar portainjerto como atributo obligatorio de cada ejemplar.
+
+**Estado:** documentado con contexto argentino para combinaciones y marcos productivos; pendiente para copa y raíces sin poda.
+
+## 35. Consecuencias para el módulo patrón de 200 m²
+
+La evidencia argentina nueva obliga a reforzar estas distinciones:
+
+1. **Kiwi:** el módulo representa superficie de estructura y conducción. El número de plantas se deriva del sistema de brazos, marco y proporción de machos, no de un diámetro de copa.
+2. **Palto:** existen ejemplares argentinos sin intervención que alcanzan alturas de 11–20,2 m, con volúmenes de copa medidos de 22,35–125,88 m³. No asignar diámetro sin los datos primarios completos; no afirmar que 200 m² bastan para el extremo vigoroso.
+3. **Granado:** hay manual INTA argentino 2025; falta leer el PDF íntegro. Se mantiene el hábito multitruncal y altura potencial contextual de hasta unos 6 m, sin fijar ancho.
+4. **Ciruelo D’Agen:** los ensayos argentinos de 4 × 3 y 5 × 3,2 m son marcos manejados; no equivalen a árboles sin poda.
+5. **Cálculo posterior:** para los árboles de copa libre se requerirá diámetro adulto y margen operativo. Para trepadoras se requerirá superficie de estructura. Para sistemas de cultivo intensivo se registrará expresamente la poda y conducción que los hacen posibles.
+
+No se cambia la decisión del usuario: 200 m² siguen siendo la superficie patrón aprobada para la etapa de diseño, pero su suficiencia para todas las especies todavía no está demostrada.
