@@ -522,3 +522,72 @@ El proyecto señala que *S. australis* es árbol o arbusto nativo, con frutos ne
 - Maqui (*Aristotelia chilensis*): documentado con contexto para marco frutal experimental de 3,5 × 1,5 m, dioecia, polinización predominantemente por viento y fructificación sobre madera de un año. Proporción de machos y porte natural adulto pendientes.
 - Saúco sudamericano (*Sambucus australis*): identidad y uso alimentario documentados; existe investigación argentina de domesticación y biología reproductiva. Marco, porte y compatibilidad reproductiva pendientes. No extrapolar datos de *S. nigra*.
 - Las tres especies conservan atributos y estados de evidencia independientes. No se calculan capacidades finales para 200 m² hasta definir geometría, área útil, pasillos, soportes y criterios de ocupación adulta.
+
+
+## 19. Árboles frutales: primera investigación de porte adulto — peral
+
+Fecha de consulta: 2026-12-15. Esta sección separa el tamaño de un árbol estándar sin competencia del tamaño de árboles de huerto comercial conducidos y podados. No fija todavía la dimensión final de la parcela arbórea MGR.
+
+### 19.1 Peral europeo — *Pyrus communis* L.: porte y portainjerto
+
+**Fuente principal de extensión universitaria:** David Whiting, Colorado State University Extension, “Growing Tree Fruit in Colorado Gardens”, Peer-Reviewed Garden Notes, publicado en junio de 2018 y revisado en mayo de 2023.
+URL: https://extension.colostate.edu/resource/growing-tree-fruit-in-colorado-gardens/
+
+La tabla 1 distingue tamaño típico podado y tamaño sin podar y sin competencia. Para peral estándar registra una extensión sin competencia de aproximadamente 40 pies y altura de 25 pies; para peral enano registra 25 × 15 pies. La fuente advierte que los frutales pueden ser grandes si no se conducen y podan cuidadosamente, y que el tamaño depende del portainjerto. También señala que los perales enanos no han demostrado resultados suficientemente satisfactorios en el contexto de Colorado y no los recomienda para jardinería doméstica allí.
+
+Conversión del dato del peral estándar: 40 pies ≈ 12,19 m de extensión; 25 pies ≈ 7,62 m de altura. La publicación no especifica que la extensión de 40 pies sea una medición universal de todos los cultivares y ambientes; debe conservarse como referencia contextual de árbol estándar sin competencia.
+
+**Fuente universitaria complementaria:** Utah State University Extension, “How to Grow Pears in Your Home Orchard”.
+URL: https://extension.usu.edu/yardandgarden/research/growing-pears-in-the-home-garden
+
+La guía indica que los perales injertados suelen alcanzar alrededor de 25 pies de altura y propone reservar 150 pies cuadrados para un peral maduro. También señala que, según portainjerto y sistema de conducción, el radio maduro puede estar entre 8 y 10 pies. Estos valores no coinciden directamente con la tabla de Colorado; no deben promediarse. Se conservan como una referencia de extensión para huerto doméstico, con sus propios supuestos de manejo y portainjerto.
+
+**Fuente técnica de arquitectura radicular:** Jackson, J. E. (2009), capítulo “Apple and pear root systems: induction, development, structure and function”, en *The Biology of Apples and Pears*, Cambridge University Press.
+URL: https://www.cambridge.org/core/books/abs/biology-of-apples-and-pears/apple-and-pear-root-systems-induction-development-structure-and-function/415D5CF7AAEFE525E45CB62A3C57FCBB
+
+Describe en árboles adultos de manzano y peral un sistema de raíces estructurales permanentes que se extienden en general horizontalmente, usualmente a menos de 50 cm de profundidad, junto con raíces verticales (“sinkers”) que descienden hasta capas impermeables o la napa. La arquitectura y distribución radicular de árboles de huerto dependen de propagación, portainjerto, establecimiento, suelo, riego y manejo. Esta fuente describe arquitectura, no un radio radicular fijo aplicable a cualquier ejemplar.
+
+### 19.2 Evidencia argentina: peral comercial en Alto Valle
+
+**Fuente académica argentina:** Dolores del Brio (2023), tesis doctoral, Facultad de Ciencias Agrarias, Universidad Nacional de Rosario, con trabajos desarrollados en INTA EEA Alto Valle entre 2018 y 2023.
+URL: https://rephip.unr.edu.ar/server/api/core/bitstreams/5f427862-fb59-4400-b01d-6f91d546f604/content
+
+La tesis documenta una parcela de peral cv. ‘Williams’ sobre portainjerto franco, con conducción en espaldera modificada (palmeta), marco de 4 m entre filas × 2 m entre plantas y manejo comercial que incluye poda, fertilización, desmalezado y raleo. Es evidencia local importante sobre una combinación cultivar-portainjerto y sistema productivo argentino, pero no representa un árbol aislado de crecimiento libre: el marco y la palmeta forman parte de un huerto manejado.
+
+La misma tesis cita ensayos del INTA Alto Valle con cultivares Williams, Abate Fetel y Beurré d’Anjou sobre portainjertos franco, BA29, BP1, MC y Sydo, plantados a 4 × 2 m y conducidos en eje central. Los resultados evalúan diferencias vegetativas y productivas entre combinaciones cultivar-portainjerto. Por tanto, no se debe atribuir el comportamiento de una combinación a todos los perales.
+
+### 19.3 Diferencias entre portainjertos
+
+**Fuente de síntesis técnica universitaria:** University of California Agriculture and Natural Resources, “Pear rootstocks and related fruit rootstock notes”.
+URL: https://ucanr.edu/sites/default/files/2022-03/364814.pdf
+
+La tabla para peral ‘Bartlett’ clasifica:
+- *Pyrus betulifolia* y *P. calleryana* de semilla: vigorosos, tamaño aproximado 125 % del estándar.
+- Plántulas de ‘Winter Nelis’ y ‘Bartlett’: estándar, 100 %.
+- ‘Bartlett’ sobre sus propias raíces y algunos portainjertos Old Home × Farmingdale: semienanos, 75–85 %.
+- Membrillero ‘Quince A’ y ‘Provence’: enanos, 30–40 %.
+
+Los porcentajes son comparaciones relativas para las combinaciones descritas, no factores exactos para calcular diámetro de copa o extensión de raíces en MGR.
+
+**Fuente de revisión científica:** “Training Systems and Sustainable Orchard Management for European Pear (*Pyrus communis* L.) in the Mediterranean Area: A Review”, *Agronomy* 11(9), 1765 (2021).
+URL: https://www.mdpi.com/2073-4395/11/9/1765
+
+La revisión confirma que los marcos comerciales dependen de fertilidad del suelo, vigor de la combinación cultivar-portainjerto y sistema de conducción. Los portainjertos de membrillero han permitido reducir tamaño y aumentar densidad, mientras que los sistemas de alta densidad exigen portainjertos enanizantes y conducción específica. Esos marcos de huerto intensivo no son referencias del tamaño natural de un peral estándar.
+
+### 19.4 Aplicación provisional a la parcela arbórea MGR de 200 m²
+
+- El dato de Colorado de 40 pies (≈12,19 m) de extensión del peral estándar sin competencia es una referencia relevante para dimensionar un árbol grande; no equivale a una regla universal ni a una garantía de copa circular perfecta.
+- La hipótesis inicial de 15 × 5 m (75 m²) no queda validada como espacio suficiente para un peral estándar de crecimiento libre. La extensión documentada por Colorado es mayor que 5 m y se aproxima a 12,2 m en su dimensión indicada.
+- Una parcela cuadrada de 200 m² tendría unos 14,14 m por lado. Geométricamente podría alojar una proyección de copa de unos 12,2 m dejando un margen total limitado; todavía habría que resolver accesos, límites, orientación, drenaje y zona de raíces.
+- La referencia de Utah (radio de 8–10 pies) representa un escenario diferente y no se usa para rebajar el requisito del ejemplar grande.
+- Las raíces no se limitan a la proyección de copa: hay raíces estructurales horizontales superficiales y raíces verticales profundas. No asignar un radio radicular numérico sin estudio específico.
+- Para el catálogo MGR, cada ejemplar debe registrar cultivar, portainjerto, vigor esperado y sistema de conducción. Si no se conoce el portainjerto, no se puede asegurar que el árbol pertenezca al perfil estándar.
+- No imponer poda reductora para que el árbol quepa. La poda de mantenimiento sanitaria o de formación puede existir como práctica opcional, pero el diseño de parcela debe reservar el espacio adulto de referencia.
+
+**Estado de evidencia:** “documentado con contexto” para tamaño de peral estándar sin competencia según CSU Extension; “documentado con contexto” para tamaño doméstico según Utah State University; “documentado con contexto” para arquitectura radicular general; “documentado con contexto” para huertos comerciales argentinos de Alto Valle. Queda pendiente una fuente argentina que mida diámetro de copa y extensión radicular de perales estándar adultos sin poda reductora.
+
+## 20. Estado y próximos árboles
+
+- Peral (*Pyrus communis*): primera ficha de porte adulto y portainjertos documentada. No cerrar aún el tamaño definitivo de la parcela.
+- Próximos candidatos: ciruelo, higuera, granado y aguacatero; después cítricos, kiwi y papaya. Para cada uno se buscará porte adulto sin poda, arquitectura de copa, sistema radicular, diferencias de cultivar/portainjerto y adaptación regional.
+- No convertir marcos comerciales podados en tamaño natural. No calcular capacidad final hasta tener geometría y área útil de parcela.
