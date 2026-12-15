@@ -315,8 +315,10 @@ Referencias iniciales consultadas:
 - Zarzamora: la separación depende de porte erecto, semierecto o rastrero; los tipos rastreros vigorosos pueden necesitar aproximadamente 1,8–2,4 m entre plantas y 2,4–3 m entre filas.
 - Arándano alto: referencias cercanas a 1,5 m entre plantas y 1,8–2,4 m entre filas, según variedad y sistema.
 - Grosellas: referencias cercanas a 0,9–1,5 m entre plantas y 2,4–3 m entre filas; distinguir negra, roja y espinosa.
+- Uchuva/aguaymanto: las referencias argentinas consultadas describen conducción en espaldera con 1 m entre plantas y 1,5 m entre camellones; otras guías comerciales documentan marcos más amplios, de 2 × 3 m o 3 × 2 m. La capacidad dependerá del sistema y del vigor, y el soporte debe computarse.
 - Murtilla: manual técnico chileno indica 1,2 m sobre hilera y 3 m entre hileras.
 - Maqui: para producción de fruto se documenta 2 × 2 m; la densidad para producción de hojas es distinta y no debe reutilizarse.
+- Calafate: una referencia técnica de domesticación en Patagonia indica 2 m entre filas por 1 m entre plantas; requiere validar el material y el ambiente de cultivo antes de convertirlo en regla universal.
 - Saúco: las referencias para huerto comercial y seto varían; una fuente técnica para Sambucus nigra sugiere 2,1–2,4 m entre plantas y 3–3,6 m entre filas. No extrapolar automáticamente a S. australis.
 - Curuba: requiere espaldera o emparrado; una guía técnica describe postes a 4–6 m en la hilera y 2–4 m entre filas para espaldera, con sistemas alternativos de emparrado.
 - Granadilla: se documentan sistemas de emparrado de 4 × 4, 5 × 5 y 6 × 6 m; el soporte forma parte de la ocupación.
