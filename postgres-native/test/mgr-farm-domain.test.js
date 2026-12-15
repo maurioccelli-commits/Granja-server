@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   MGR_FARM_LIMITS,
-  MGR_FARM_SPECIES,
+  MGR_FARM_TREE_SPECIES,
+  MGR_FARM_PLANT_SPECIES,
+  MGR_FARM_SURFACE_TYPES,
   getMgrFarmSpecies,
 } from "../domains/mgr-farm/catalog.js";
 import {
@@ -12,19 +14,31 @@ import {
   validateMgrFarmPurchase,
 } from "../domains/mgr-farm/rules.js";
 
-test("Granja MGR has exactly the nine approved species", () => {
-  assert.equal(MGR_FARM_SPECIES.length, 9);
-  assert.deepEqual(MGR_FARM_SPECIES.map(({ name }) => name), [
+test("tree parcel catalogue remains the nine approved fruit species", () => {
+  assert.equal(MGR_FARM_TREE_SPECIES.length, 9);
+  assert.deepEqual(MGR_FARM_TREE_SPECIES.map(({ name }) => name), [
     "Naranjo", "Limonero", "Peral", "Ciruelo", "Granado",
     "Higuera", "Aguacatero", "Papaya", "Kiwi",
   ]);
   assert.equal(getMgrFarmSpecies("kiwi_vine").growthForm, "vine");
   assert.equal(getMgrFarmSpecies("papaya_plant").growthForm, "plant");
   assert.equal(getMgrFarmSpecies("mango_tree"), null);
-  assert.equal(MGR_FARM_LIMITS.parcelsPerPlayer, 10);
+  assert.equal(MGR_FARM_LIMITS.treeParcelsPerPlayer, 10);
 });
 
-test("parcel validation only accepts parcel numbers 1 through 10", () => {
+test("cultivation catalogue uses exactly five independent surface families", () => {
+  assert.equal(MGR_FARM_SURFACE_TYPES.length, 5);
+  assert.deepEqual(MGR_FARM_SURFACE_TYPES.map(({ code }) => code), [
+    "supported_bed", "acidic_bed", "shrub_rows", "trellis", "open_ground",
+  ]);
+  assert.equal(MGR_FARM_PLANT_SPECIES.length, 15);
+  assert.equal(getMgrFarmSpecies("raspberry").surfaceType, "supported_bed");
+  assert.equal(getMgrFarmSpecies("blueberry").surfaceType, "acidic_bed");
+  assert.equal(getMgrFarmSpecies("curuba").surfaceType, "trellis");
+  assert.equal(getMgrFarmSpecies("taxo"), null);
+});
+
+test("tree parcel validation only accepts parcel numbers 1 through 10", () => {
   assert.equal(validateMgrFarmParcelNo(1), 1);
   assert.equal(validateMgrFarmParcelNo(10), 10);
   for (const value of [0, 11, 1.5, "1", null]) {
@@ -32,7 +46,7 @@ test("parcel validation only accepts parcel numbers 1 through 10", () => {
   }
 });
 
-test("planting requires a purchased, empty MGR parcel and its own seed", () => {
+test("tree planting requires a purchased, empty MGR parcel and its own seed", () => {
   const input = {
     parcelNo: 2,
     parcelPurchased: true,
@@ -44,6 +58,7 @@ test("planting requires a purchased, empty MGR parcel and its own seed", () => {
   assert.throws(() => validateMgrFarmPlanting({ ...input, parcelPurchased: false }), /comprar esta parcela/);
   assert.throws(() => validateMgrFarmPlanting({ ...input, parcelOccupied: true }), /ya tiene un frutal/);
   assert.throws(() => validateMgrFarmPlanting({ ...input, seedQuantity: 0 }), /plantín MGR/);
+  assert.throws(() => validateMgrFarmPlanting({ ...input, speciesCode: "raspberry" }), /Frutal MGR inválido/);
   assert.throws(() => validateMgrFarmPlanting({ ...input, speciesCode: "mango_tree" }), /Frutal MGR inválido/);
 });
 
@@ -54,7 +69,7 @@ test("inventory changes cannot create negative or unsafe quantities", () => {
   assert.throws(() => validateMgrFarmInventoryChange({ quantity: 1, delta: 0 }), /Movimiento/);
 });
 
-test("MGR purchases require a positive safe price and sufficient safe balance", () => {
+test("MGR purchases require a positive price and sufficient balance using BigInt", () => {
   assert.equal(validateMgrFarmPurchase({ priceNano: 250n, balanceNano: 500n }), 250n);
   assert.equal(validateMgrFarmPurchase({ priceNano: 9007199254740993000n, balanceNano: 9007199254740994000n }), 1000n);
   assert.throws(() => validateMgrFarmPurchase({ priceNano: 0n, balanceNano: 500n }), /Precio MGR inválido/);
