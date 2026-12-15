@@ -375,3 +375,28 @@ Se amplió `GRANJA_MGR_FICHAS_BOTANICAS_PARCELAS_V1.md` con evidencia adicional:
 Fuentes: University of Georgia Cooperative Extension, Utah State University Extension, University of Arizona y University of Minnesota Extension (URLs detalladas en el documento botánico).
 
 Estado: documentación e investigación; sin cambios de código, SQL, DB, balances, producción ni despliegues.
+
+
+## 21. Fichas botánicas preliminares de pequeños frutos — 2026-12-15
+
+Documento: `postgres-native/GRANJA_MGR_FICHAS_BOTANICAS_PEQUENOS_FRUTOS_V1.md`.
+
+Se documentaron los 16 nombres aprobados: frambuesa, zarzamora, arándano, grosella, uchuva, agraz, mortiño, murtilla/murta, maqui, calafate, rosa mosqueta, saúco, curuba, lulo/naranjilla, taxo y granadilla.
+
+Hallazgos de diseño:
+- Frambuesa y zarzamora necesitan cohortes/edades de cañas propias (primocañas/floricañas); la edad de la planta madre no sustituye la edad de sus tallos.
+- Arándano comercial requiere suelo/sustrato ácido y húmedo pero aireado; se deben seleccionar grupos/cultivares y sus necesidades de frío, no asumir una especie genérica.
+- Grosella debe separar *Ribes nigrum*, *R. rubrum* y *R. uva-crispa*.
+- Uchuva (*Physalis peruviana*) tiene flores hermafroditas; hay evidencia de autopolinización y cruzada, no de necesidad de plantas macho/hembra.
+- Agraz y mortiño pueden ser nombres regionales de *Vaccinium meridionale*; no crear dos cultivos duplicados por el nombre común.
+- Murtilla (*Ugni molinae*) es un arbusto perenne y la polinización cruzada/visitantes florales favorecen producción en las fuentes técnicas consultadas.
+- Maqui (*Aristotelia chilensis*) es generalmente dioico; para producción fiable hay que registrar individuos femeninos y masculinos, pero literatura describe dioecia incompleta.
+- Calafate (*Berberis microphylla*) presenta propagación por semilla y rizoma, dormancia y polinización por insectos; no asumir valores universales.
+- Rosa mosqueta requiere identificar especie exacta y evaluar riesgo ecológico/invasividad antes de habilitarla.
+- Saúco requiere definir especie/cultivar; esquejes permiten conservar material seleccionado, mientras semilla genera variabilidad.
+- Curuba y taxo pueden ser nombres regionales de *Passiflora tripartita* var. *mollissima*; se mantienen como una ficha provisional hasta identificar un taxón distinto.
+- Granadilla (*Passiflora ligularis*) es especie distinta; lulo (*Solanum quitoense*) es planta de porte herbáceo/arbustivo y la polinización por vibración puede ser relevante.
+
+Se registraron fuentes técnicas y científicas, con contexto geográfico y advertencia de no extrapolar cifras regionales. Los parámetros de juego (edades, rendimientos, distancias, dosis, horas de frío, precios y ciclos) siguen pendientes. El usuario indicó que las mecánicas de sexo, injertos, herramientas y objetos se diseñarán después de consolidar la biología.
+
+Estado: documentación e investigación solamente. No se modificó código, SQL, DB, catálogo activo, balances, configuración ni producción; no se ejecutaron pruebas ni despliegues.
