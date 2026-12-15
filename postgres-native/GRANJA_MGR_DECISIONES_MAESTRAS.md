@@ -722,3 +722,28 @@ Se documentó el diseño físico de los siete módulos sin inventar escala, dime
 - Quedan pendientes la escala física del terreno, dimensiones de los módulos nuevos, inspección geométrica de parcelas existentes, parámetros de soporte y espaciamientos por especie/cultivar.
 
 Esta documentación no crea tablas, migraciones, SQL, servicios ni UI; no modifica producción, parcelas comunes ni economía MGR. La simplificación biológica progresiva permanece vigente: los parámetros específicos se incorporan por especie y con respaldo contextual.
+
+
+## 43. Auditoría de geometría y capacidad del código MGR — 2026-12-15
+
+Se revisaron estáticamente la migración `014_mgr_farm.sql` y los módulos `domains/mgr-farm/catalog.js`, `rules.js` y `persistence.js` de la rama feature. No se ejecutaron pruebas ni se aplicó SQL.
+
+Hallazgos:
+- Las diez parcelas arbóreas MGR son registros propios numerados 1–10 por jugador, comprados definitivamente; cada una admite un cultivo arbóreo. No contienen dimensiones físicas, área, orientación, separación, huella adulta ni pasillos.
+- Las parcelas comunes no son las parcelas MGR y no deben utilizarse como fuente de geometría o lógica.
+- Las cinco familias de superficies MGR guardan `capacity_units` y cada plantación `units_used`. Es una capacidad abstracta, no una medida física ni un número real de plantas.
+- La regla actual asigna cada especie de superficie a un único tipo de superficie. Es una primera clasificación provisional, no una matriz agronómica completa por especie/cultivar/región.
+- El esquema revisado no modela geometría de camas/filas, espaciamiento, volumen y pH de sustrato, altura/carga de soporte ni accesos.
+- La persistencia inspeccionada incluye compra/plantación arbórea y cosecha, pero no se encontró un servicio completo de plantación para superficies.
+- Kiwi aparece en el catálogo arbóreo, pero la estructura de soporte requerida no está modelada. La ficha del cultivo debe condicionar su habilitación.
+
+Decisiones:
+1. Mantener las diez parcelas como posiciones lógicas MGR independientes. No atribuirles medidas ni copiar geometría de la granja común.
+2. Mantener `capacity_units` como abstracción interna provisional; nunca mostrarla como metros, superficie o cupo agronómico real.
+3. Antes de habilitar superficies a jugadores, definir perfiles geométricos versionados y capacidad calculada por huella adulta, separación, pasillos, soporte y condiciones de suelo.
+4. No reinterpretar unidades ya guardadas como medidas físicas.
+5. Evolucionar la compatibilidad fija actual a una matriz versionada por taxón/material/cultivar y perfil regional, sin inventar compatibilidades.
+6. Resolver identidad/edad biológica antes de usar `planted_at` como si representara fecha de germinación o propagación.
+7. No implementar ni migrar todavía: esta revisión es documental y estática.
+
+Documento detallado: `postgres-native/GRANJA_MGR_DISENO_MODULOS_FISICOS_V1.md`, sección 14. Se corrigió además `GRANJA_MGR_ISOLATED_DESIGN.md` para aclarar que la granja común no aporta geometría ni lógica reutilizable.
