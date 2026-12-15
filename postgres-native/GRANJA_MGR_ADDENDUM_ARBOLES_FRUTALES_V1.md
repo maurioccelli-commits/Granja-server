@@ -226,3 +226,75 @@ El granado tiene evidencia de cultivo y comparación varietal en Argentina, pero
 
 ## 16. Límite actualizado
 La palta cuenta ahora con una base técnica argentina detallada, pero sus valores siguen asociados a raza, cultivar, portainjerto y región. El granado cuenta con evidencia de variedades y floraciones en Yuto y con una guía INTA 2025 identificada, pero falta revisar el contenido completo de esta última. Ninguno de estos documentos habilita por sí mismo el catálogo ejecutable, el vivero, mercado, código, SQL, DB, economía, contrato MGR, Railway o producción.
+
+
+## 17. Cítricos: cultivares argentinos, portainjertos y contexto regional
+
+### 17.1. Cultivares documentados en San Pedro
+El informe regional de INTA San Pedro (campaña 2019) registra material de incremento de: naranjas New Hall, Lane Late, Valencia Late y Washington; mandarino Montenegrina; tangor Murcott; pomelos Marsh y Flame; kumquat Nagami; limas ácidas Tahití y Sutil; limón Génova; y satsuma Okitsu. Es evidencia de disponibilidad/multiplicación regional en ese período, no un catálogo nacional actual ni garantía de disponibilidad comercial presente. El sistema debe registrar especie/tipo botánico y cultivar por separado: tangor, satsuma y kumquat no se deben etiquetar simplemente como naranja o limón.
+
+El mismo informe documenta el uso de *Poncirus trifoliata* selección Concordia y citrange Troyer como material de portainjerto certificado en San Pedro. Un trabajo INTA/UNNE de Bella Vista (2021) evaluó híbridos de portainjertos: Cleopatra × trifolio, citrange Troyer × trifolio × mandarino común, y naranjo agrio × Cleopatra. Sus resultados de propagación y germinación no equivalen por sí solos a una recomendación agronómica final para cualquier copa/suelo.
+
+### 17.2. El pie debe ser una elección contextual
+El Catálogo de portainjertos cítricos de INTA (Garavello, Beltrán y Kornowski, 2019) es la fuente primaria prioritaria para construir fichas individuales de cada pie. Como evidencia regional histórica, una publicación técnica sobre citricultura argentina documenta uso de trifolio en Delta del Paraná y San Pedro por su adaptación a suelos pesados/húmedos y resistencia al frío. No extrapolar ese comportamiento a otros pies ni asumir que el mismo pie sirve para todas las copas.
+
+La tristeza de los cítricos impide usar naranjo agrio como pie universal. Las combinaciones copa/pie y las cepas del patógeno cambian el riesgo. La selección final debe cruzar compatibilidad, suelo, drenaje, frío, salinidad, vigor, enfermedades y zona productiva. Los datos de Florida u otras regiones pueden orientar preguntas, pero no reemplazan validación argentina.
+
+### 17.3. Fenología, cosecha y sanidad
+El lote de 34 variedades que INTA San Pedro comenzó a manejar en 2023 cubre una ventana de cosecha informada de mayo a octubre. Es una estrategia local de mercado de cercanía y no el calendario universal de cada cultivar. La simulación debe guardar fecha de floración, cuaja, maduración y cosecha por cultivar y ambiente, sin asignar una única estación a todos los cítricos.
+
+La sanidad de viveros y el movimiento de plantas cítricas requieren trazabilidad y cumplimiento de las reglas oficiales INASE/SENASA. La ficha del juego no debe presentarse como certificado sanitario ni habilitación legal.
+
+### 17.4. Pendientes por cultivar y portainjerto
+Extraer del catálogo INTA de portainjertos los perfiles de vigor, afinidad, suelo, agua, frío, salinidad y sanidad; verificar con ensayos de cada región. Completar también necesidades de frío/calor, alternancia, partenocarpia, autocompatibilidad, polinizadores y calendario para cada cultivar. Hasta entonces, la especie/cultivar puede existir como ficha de identidad, pero no recibe parámetros cuantitativos universales.
+
+## 18. Peral: cultivares argentinos y polinización
+
+El documento técnico de INTA/EEA Concordia sobre variedades y portainjertos de uso público identifica Williams, Packham's Triumph y Beurré D'Anjou como las tres variedades que ocupan la mayor superficie de peral en el Alto Valle en el contexto descrito. Sus perfiles reproductivos difieren:
+- **Williams / Williams Bon Chrétien / Bartlett:** autoincompatible, con tendencia a partenocarpia; se recomienda fuente de polen para optimizar producción.
+- **Packham's Triumph:** autoincompatible; requiere polinizantes.
+- **Beurré D'Anjou:** el documento describe cierto grado de autocompatibilidad, pero también recomienda polinizantes para optimizar producción.
+
+Esto precisa la ficha anterior: Williams no debe modelarse como simplemente autofértil por presentar partenocarpia. La partenocarpia permite cuaja sin fecundación en ciertas condiciones, pero no elimina la autoincompatibilidad genética ni la ventaja de una polinización compatible.
+
+### 18.1. Floración y cosecha regional
+El banco de germoplasma de INTA Alto Valle clasifica la floración por genotipo y registra categorías desde muy temprana a tardía; sus ventanas de referencia se definen en fechas locales de septiembre/octubre. La misma metodología usa cinco temporadas para evaluar el momento óptimo de cosecha por genotipo. En una campaña reciente, INTA observó dispersión de floración entre chacras y zonas, lo que refuerza que el calendario no debe ser una fecha fija solo por cultivar.
+
+Para Williams, Packham's y D'Anjou, el sistema debe mantener ventanas de floración observadas en la región, compatibilidad genética, solapamiento efectivo y actividad de polinizadores. No aceptar una pareja polinizadora por compartir el mismo mes nominal.
+
+### 18.2. Portainjerto y pendientes
+El pie de membrillero o un patrón de peral cambia vigor, adaptación y compatibilidad; ciertas combinaciones requieren intermediario. No se ha cerrado una matriz argentina completa por cultivar/pie. Mantener la elección pendiente de fuente técnica regional y no asignar un pie automático. Completar requerimientos de frío por cultivar con método de cálculo explícito y respuesta por zona.
+
+## 19. Ciruelo: grupos, polinización y selección regional
+
+La guía INTA San Pedro de recomendaciones para montes frutales separa ciruelos europeos y japoneses: los primeros se destinan con frecuencia a secado por su mayor contenido de sólidos solubles y menor contenido de agua; los japoneses suelen ser más jugosos y orientados al consumo fresco. La misma guía señala que la mayoría de las variedades son autoincompatibles y requieren al menos dos variedades compatibles con floración superpuesta. Esto es una regla general de manejo del grupo, no una excepción universal: cada cultivar debe conservar su estado de autocompatibilidad respaldado.
+
+La guía recomienda considerar la fecha de maduración y la presión regional de plagas/enfermedades; en climas templado-húmedos, las heladas tardías pueden afectar flor y fruto recién cuajado. En el noreste bonaerense describe al ciruelo como relativamente plástico en suelos y capaz de tolerar excesos transitorios de humedad mejor que el duraznero, pero esto no autoriza a simular anegamiento permanente como condición inocua.
+
+**Silvana INTA** sigue siendo un caso varietal específico: ciruelo japonés, derivado de polinización libre de Letizia, con referencia publicada de aproximadamente 510 horas de frío y autoincompatibilidad. La cifra no se extiende a todos los ciruelos ni a todos los modelos de horas de frío. La polinizadora debe ser compatible y coincidir realmente en floración local.
+
+Pendiente: recuperar el cuadro completo de cultivares sugeridos en el documento INTA San Pedro, perfiles de portainjertos, susceptibilidad sanitaria y requerimientos térmicos por variedad. No habilitar una ficha productiva de “ciruelo” sin resolver el grupo europeo/japonés y el cultivar.
+
+## 20. Actualización de reglas de simulación
+
+- Los cultivares de cítricos deben distinguirse incluso cuando pertenezcan a grupos comerciales cercanos (naranja, mandarina, tangor, satsuma, pomelo, kumquat, lima y limón).
+- En cítricos injertados, copa y pie son entidades separadas con trazabilidad propia; la compatibilidad y el ambiente condicionan el comportamiento.
+- En peral, partenocarpia no equivale a autocompatibilidad genética. La simulación de cuaja debe contemplar ambos procesos por separado.
+- En peral y ciruelo, compatibilidad de polen y coincidencia de floración se calculan por cultivar y región, no por coincidencia de nombres o mes.
+- La fenología observada puede variar entre campañas y microzonas; el clima de juego debe producir resultados reproducibles con datos regionales y conservar la fuente del perfil.
+- Las enfermedades nuevas o emergentes se incorporan como riesgos documentados con fecha y región, no como plagas universales.
+
+## 21. Fuentes adicionales de esta ampliación
+- INTA San Pedro, *Informe regional de la citricultura. Provincia de Buenos Aires* (2020; datos de material de incremento 2019): https://repositorio.inta.gob.ar/xmlui/bitstream/handle/20.500.12123/7505/INTA_CRBsAsNorte_EEASanPedro_Angel_AN-etal_Informe_citricultura_provBsAs_v1.pdf?isAllowed=y&sequence=2
+- INTA, Garavello, Beltrán y Kornowski, *Catálogo de portainjertos cítricos* (2019): http://hdl.handle.net/20.500.12123/5761
+- INTA/UNNE, Cegelski et al., *Evaluación de parámetros para la propagación de tres nuevos portainjertos híbridos de cítricos con potencial uso comercial* (2021): https://repositorio.inta.gob.ar/bitstream/handle/20.500.12123/10095/INTA_CRCorrientes_EEABellaVista_Cegelski_etal_Evaluaci%C3%B3n_propagaci%C3%B3n_portainjertos_h%C3%ADbridos_c%C3%ADtricos.pdf?isAllowed=y&sequence=1
+- INTA San Pedro, *Manejo alternativo de lote de cítricos para mercado de cercanía* (2024): https://repositoriosdigitales.sicyt.gob.ar/vufind/Record/INTADig_19d25e7f086fb917238d0f2fc3d64689
+- INTA/EEA Concordia, Anderson, *Variedades y portainjertos de frutales de uso público*, capítulo pera: https://repositorio.inta.gob.ar/bitstream/handle/20.500.12123/15705/INTA_CREntreRios_EEAConcordia_Anderson_CM_Variedades_portainjertos_frutales_uso_publico.pdf?isAllowed=y
+- INTA Alto Valle, *Metodología para la caracterización de los genotipos de peral del banco de germoplasma*: https://repositorio.inta.gob.ar/bitstream/handle/20.500.12123/18627/INTA_CRPatagoniaNorte_EEAAltoValle_Calvo_PC_Metodolog%C3%ADa_caracterizaci%C3%B3n_genotipos_peral_banco.pdf?isAllowed=y&sequence=1
+- INTA Alto Valle, *Cosecha de peras y manzana, temporada 2023-2024* (2024): https://repositorio.inta.gob.ar/bitstream/handle/20.500.12123/18013/INTA_CRPatagoniaNorte_EEAAltoValle_Calvo_G_Cosecha_peras_manzanas_temporada_2023-2024.pdf?isAllowed=y&sequence=3
+- INTA San Pedro, *Recomendaciones para el manejo de cítricos y frutales de carozo a nivel familiar* (2018): https://repositorio.inta.gob.ar/xmlui/bitstream/handle/20.500.12123/2409/INTA_CRBsAsNorte_EEASanPedro_Angel_LopezSerrano_Recomendaciones_monte_frutal_2018.pdf?isAllowed=y&sequence=1
+- INTA San Pedro, Silvana INTA: https://www.sanpedroinforma.com.ar/news-126818-desde-san-pedro-presentan-una-nueva-variedad-de-ciruelo-de-alta-calidad
+- INTA/CONICET, *Chilling and Heat Requirements of Temperate Stone Fruit Trees (Prunus sp.)* (revisión comparativa; no sustituye datos argentinos): https://www.mdpi.com/2073-4395/10/3/409
+
+## 22. Límites de esta ampliación
+Esta revisión amplía identidad varietal y reproducción de cítricos, perales y ciruelos, pero no cierra dosis, pH, riego, fertilización, distancias, rendimientos, edades productivas ni calendario universal. El catálogo INTA de portainjertos cítricos y los cuadros varietales completos de frutales de carozo deben revisarse en profundidad antes de generar fichas operativas. No se habilitan cultivos ni operaciones dependientes de parámetros aún no validados.
