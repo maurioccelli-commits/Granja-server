@@ -73,7 +73,7 @@ async function storeWalletProof({pool,playerId,body,domain,now,verify=verifyTonP
   await client.query("COMMIT");begun=false;
  }catch(error){if(begun)await client.query("ROLLBACK").catch(()=>{});if(error?.code==="23505")throw Object.assign(new Error("Esta wallet ya está vinculada a otra cuenta"),{status:409});throw error;}
  finally{client.release();}
- return {ok:true,wallet:{address,network:"mainnet",status:"pending",updated:now},readOnly:true,transactionsEnabled:false};
+ return {ok:true,wallet:{address,network:"mainnet",status:nextStatus,updated:now},readOnly:true,transactionsEnabled:false};
 }
 export function createMgrReadOnlyHttpHandler({pool,service,botToken,crops=[],env=process.env,fetchImpl=globalThis.fetch,now=()=>Date.now(),verifyProof=verifyTonProof}={}){
  if(!pool||typeof pool.query!=="function"||typeof service?.mutate!=="function")throw new TypeError("Se requiere pool y servicio PostgreSQL");
