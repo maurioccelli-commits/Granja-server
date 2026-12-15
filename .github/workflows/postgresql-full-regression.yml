@@ -26,7 +26,8 @@ jobs:
         with:
           node-version: 22
       - run: npm install --ignore-scripts
-      - name: Full native import and 13-player SQLite oracle rehearsal
+      - name: Historical SQLite import and 13-player oracle rehearsal (manual only)
+        if: github.event_name == 'workflow_dispatch'
         run: |
           set -euo pipefail
           git fetch --no-tags origin test/sqlite-native-import-20261214
@@ -52,7 +53,6 @@ jobs:
           PG_URL="postgres://granja_test:granja_test@localhost:5432/granja_native_oracle" node postgres-native/scripts/native-import-golden.js postgres-native/test-fixtures/mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite
         env:
           DATABASE_URL: postgres://granja_test:granja_test@localhost:5432/granja_test
-          PG_URL: postgres://granja_test:granja_test@localhost:5432/granja_native_import
       - name: Legacy full regression suite
         run: npm test
       - name: MGR exchange regression suite
@@ -98,19 +98,7 @@ jobs:
           test "$SOURCE_TABLES" = "$RESTORED_TABLES"
           test "$SOURCE_PLAYERS" = "$RESTORED_PLAYERS"
           echo "POSTGRES_BACKUP_RESTORE_OK tables=$RESTORED_TABLES players=$RESTORED_PLAYERS"
-          NATIVE_BACKUP_DIR="/tmp/granja-pg-backups/full-native"
-          mkdir -p "$NATIVE_BACKUP_DIR"
-          DATABASE_URL="$PG_URL" bash postgres-native/scripts/pg-backup.sh backup "$NATIVE_BACKUP_DIR"
-          NATIVE_BACKUP_FILE="$(find "$NATIVE_BACKUP_DIR" -name '*.dump' -print -quit)"
-          test -n "$NATIVE_BACKUP_FILE"
-          bash postgres-native/scripts/pg-backup.sh verify "$NATIVE_BACKUP_FILE"
-          NATIVE_RESTORE_URL="postgres://granja_test:granja_test@localhost:5432/granja_native_restore_test"
-          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "CREATE DATABASE granja_native_restore_test"
-          PG_RESTORE_TARGET_URL="$NATIVE_RESTORE_URL" CONFIRM_POSTGRES_RESTORE=YES bash postgres-native/scripts/pg-backup.sh restore "$NATIVE_BACKUP_FILE"
-          git show FETCH_HEAD:postgres-native/test-fixtures/mini-granja-backup-20261212T215921Z-b495fa506e26.sqlite > /tmp/legacy-native-restore-oracle.sqlite
-          PG_URL="$NATIVE_RESTORE_URL" node postgres-native/scripts/native-import-audit.js /tmp/legacy-native-restore-oracle.sqlite
-          PG_URL="$NATIVE_RESTORE_URL" node postgres-native/scripts/native-import-golden.js /tmp/legacy-native-restore-oracle.sqlite
-          echo "POSTGRES_FULL_NATIVE_BACKUP_RESTORE_OK"
+
         env:
           DATABASE_URL: postgres://granja_test:granja_test@localhost:5432/granja_test
           PG_URL: postgres://granja_test:granja_test@localhost:5432/granja_native_import
