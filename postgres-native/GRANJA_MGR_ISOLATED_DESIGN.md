@@ -53,3 +53,9 @@ No asignar valores económicos ni productivos por suposición. Los tiempos de cu
 
 ## Seguridad de despliegue
 Cambios solo en `feature/granja-mgr-isolated-foundation-20261215`. No ejecutar migraciones, desplegar, fusionar ni tocar la base PostgreSQL de producción sin autorización explícita. La migración 014 aún no ha sido aplicada.
+
+## Ubicación y clima real
+
+La ubicación de cada granja será elegida y confirmada por su jugador; no se asignará arbitrariamente ni se tomará el GPS del dispositivo sin consentimiento separado. El perfil combinará climatología histórica regional, variabilidad meteorológica y calendario local. Se contemplan hemisferio, estacionalidad, temperatura, precipitación, humedad, radiación, evapotranspiración, heladas y requerimientos de frío cuando haya datos adecuados. Los proveedores serán intercambiables y los perfiles estarán cacheados/versionados para que la granja no dependa de una API en cada acción. Las reglas biológicas se definirán por especie y, cuando sea relevante, cultivar y método de propagación. La especificación completa está en `GRANJA_MGR_CLIMA_REAL_Y_CALENDARIO.md`.
+
+El reloj agrícola mantiene la regla acordada de un día real por mes de juego, pero el avance se calcula por especie y condiciones; no se copia literalmente un pronóstico corto como si representara un mes. Los efectos climáticos serán graduales, explicables y mitigables. La compatibilidad climática también se mostrará al comerciar plantas vivas.
