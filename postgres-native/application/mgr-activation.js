@@ -22,11 +22,11 @@ export async function checkMgrActivationReadiness({pool,env=process.env,fetchImp
     const applied=versions.rows.map(row=>Number(row.version));
     add("schema","Contabilidad y controles PostgreSQL",applied.join(",")==="10,11,12,13", "Migraciones aplicadas: "+(applied.join(", ")||"ninguna")+".");
   } catch(error) { add("schema","Contabilidad y controles PostgreSQL",false,error.message); }
-  let allocated=0n,treasury=0n;
+  let allocated=0n,treasury=0n,prizeReserved=0n;
   try {
     const result=await pool.query("SELECT m.value,COALESCE((SELECT SUM(mgr_balance_nano)::text FROM players),'0') AS player_total,COALESCE((SELECT SUM(mgr_delta_nano)::text FROM mgr_ledger),'0') AS ledger_total,COALESCE((SELECT SUM(amount_nano) FILTER (WHERE action='allocate')-SUM(amount_nano) FILTER (WHERE action IN ('release','award_paid')) FROM mgr_prize_fund_ledger),0)::text AS prize_reserved FROM mgr_meta_nano m WHERE m.key='allocated_total'");
     if(!result.rowCount)throw new Error("No existe allocated_total");
-    allocated=BigInt(result.rows[0].value);const playerTotal=BigInt(result.rows[0].player_total),ledgerTotal=BigInt(result.rows[0].ledger_total),prizeReserved=BigInt(result.rows[0].prize_reserved||"0");
+    allocated=BigInt(result.rows[0].value);const playerTotal=BigInt(result.rows[0].player_total),ledgerTotal=BigInt(result.rows[0].ledger_total);prizeReserved=BigInt(result.rows[0].prize_reserved||"0");
     add("ledger","Saldos, libro y reserva interna conciliados",allocated===playerTotal&&playerTotal===ledgerTotal&&allocated<=MAX_SUPPLY&&allocated<=TREASURY_ALLOCATION_CAP,
       "Asignado a jugadores: "+formatNano(allocated)+" MGR · fondo de premios reservado: "+formatNano(prizeReserved)+" MGR · saldos: "+formatNano(playerTotal)+" MGR · libro: "+formatNano(ledgerTotal)+" MGR · límite respaldado por tesorería: 595.000.000 MGR.");
   } catch(error) { add("ledger","Saldos y reserva interna conciliados",false,error.message); }
