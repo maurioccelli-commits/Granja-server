@@ -18,7 +18,7 @@ La unidad real de cultivo no será siempre la especie a secas: cuando la biolog�
 
 - **Hábito:** árbol frutal perenne, siempreverde.
 - **Identidad de cultivo:** registrar cultivar y portainjerto por separado (copa/injerto y patrón).
-- **Propagación:** para conservar fielmente un cultivar comercial, usar propagación vegetativa/injerto o yema; una planta de semilla no debe etiquetarse como clon del cultivar madre.
+- **Propagación:** para conservar fielmente un cultivar comercial, usar propagación vegetativa/injerto o yema; una planta de semilla no debe etiquetarse como clon del cultivar madre. La propagación por semilla puede producir plantas distintas y, en cítricos, raramente garantiza un árbol que florezca/fructifique de forma equivalente al cultivar.
 - **Relación patrón-copa:** el patrón modifica vigor, arquitectura de copa, rendimiento, tamaño/calidad de fruto y tolerancia a estrés biótico y abiótico. La selección depende de suelo, pH, plagas, enfermedades y clima.
 - **Polinización:** no imponer una regla universal de pareja sin conocer cultivar; documentar cultivar, compatibilidad y sistema reproductivo antes de simular cuajado.
 - **Ambiente:** evaluar heladas, calor, agua, drenaje y suelo en relación con patrón y cultivar.
@@ -29,7 +29,7 @@ La unidad real de cultivo no será siempre la especie a secas: cuando la biolog�
 
 - **Hábito:** árbol perenne siempreverde.
 - **Identidad:** cultivar y portainjerto son datos obligatorios para una simulación fiel.
-- **Propagación:** distinguir planta de semilla de clon injertado/enraizado. No atribuir al árbol de semilla las características varietales de un cultivar nombrado.
+- **Propagación:** distinguir planta de semilla de clon injertado/enraizado. No atribuir al árbol de semilla las características varietales de un cultivar nombrado. El injerto de yema conserva la identidad varietal y puede adelantar la entrada en producción frente a una planta de semilla.
 - **Ambiente:** sensibilidad al frío y respuesta productiva dependen del material vegetal y del sitio; evaluar exposición, microclima, viento, drenaje y agua.
 - **Floración/fructificación:** no convertir la floración en un único evento anual fijo; registrar los ciclos observados para el cultivar y el ambiente elegido.
 - **Pendiente:** validar cultivares, patrón, comportamiento de floración y cuajado, y calendario regional. No fijar temperatura crítica ni rendimiento universal.
@@ -59,9 +59,11 @@ La unidad real de cultivo no será siempre la especie a secas: cuando la biolog�
 - **Hábito:** arbusto grande o arbolito caducifolio/semi-caducifolio según clima y manejo; puede conducirse con varios troncos o como árbol.
 - **Identidad:** cultivar importa por calidad, tamaño, color, dureza de semilla, maduración y adaptación.
 - **Propagación:** investigar y diferenciar esquejes leñosos, acodo y semilla; las plantas de semilla no garantizan fidelidad varietal.
-- **Reproducción:** modelar floración, tipos de flores y cuajado como procesos distintos; no convertir todas las flores en frutos.
-- **Ambiente:** calor y duración de estación influyen en maduración; heladas, humedad, lluvia y condiciones durante floración/fructificación pueden afectar producción y calidad.
-- **Pendiente:** fuentes de extensión específicas para tipos florales, autocompatibilidad/polinización, poda, propagación, tolerancia climática y cultivares aptos para las regiones seleccionables.
+- **Reproducción:** el granado es generalmente autofértil/autopolinizante, aunque insectos y otros visitantes florales pueden contribuir a transferir polen. Aun así, floración, cuajado y retención del fruto son fases diferentes; no convertir todas las flores en frutos.
+- **Propagación:** los esquejes vegetativos conservan mejor las características del cultivar; la semilla no garantiza descendencia fiel al tipo.
+- **Ambiente:** se adapta a climas cálidos, desde semiáridos a subtropicales; calor y duración de estación influyen en maduración. Drenaje, agua disponible, heladas, humedad y lluvia pueden afectar producción y calidad.
+- **Arquitectura:** puede crecer como arbusto multirramificado o conducirse como arbolito; la elección cambia poda, huella y manejo.
+- **Pendiente:** validar tipos florales y diferencias varietales, fechas fenológicas, tolerancia climática, poda, sanidad y cultivares aptos para las regiones seleccionables.
 
 ### 2.6 Higuera — *Ficus carica*
 
@@ -137,7 +139,9 @@ Si faltan datos críticos para simular una etapa, la especie queda en estado de 
 - UF/IFAS, *2026–2029 Florida Citrus Production Guide: Rootstock and Scion Selection*: https://ask.ifas.ufl.edu/publication/HS1308  
   Evidencia: efecto del patrón sobre vigor, arquitectura, rendimiento, calidad y tolerancia a estrés; selección dependiente de suelo, pH, plagas, enfermedades y clima.
 - University of Arizona, *Budding Citrus Trees*: https://extension.arizona.edu/sites/default/files/2024-08/az1146.pdf  
-  Evidencia: el injerto de yema conserva el cultivar y adelanta la entrada en producción respecto de sembrar semilla. Es una publicación regional/técnica; no fija tiempos para el juego.
+  Evidencia: el injerto de yema conserva la identidad varietal y produce antes que un árbol de semilla. Es una publicación técnica; no fija tiempos universales para el juego.
+- University of Minnesota Extension, *Growing citrus indoors*: https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-in-minnesota/growing-citrus-indoors  
+  Evidencia complementaria: las plantas de semilla pueden no ser fieles al parental y raramente alcanzan floración/fructificación en ese contexto.
 
 ### Peral
 - Oregon State University Extension, *Are Asian and European pears compatible?*: https://extension.oregonstate.edu/ask-extension/featured/are-asian-european-pears-compatible  
@@ -158,6 +162,12 @@ Si faltan datos críticos para simular una etapa, la especie queda en estado de 
   Evidencia: tipos caprifigo, Smyrna, San Pedro y común, con necesidades de polinización distintas.
 - Alabama Cooperative Extension, *Fig Production Guide*: https://www.aces.edu/blog/topics/crop-production/fig-production-guide/  
   Evidencia: distinción entre tipos persistentes/comunes, Smyrna y San Pedro.
+
+### Granado
+- University of Georgia Cooperative Extension, *Pomegranate Production*: https://extension.uga.edu/publications/files/pdf/C%20997_4.PDF  
+  Evidencia: autofertilidad y polinización por visitantes florales; la floración puede darse en varias oleadas según variedad y región.
+- Utah State University Extension, *Pomegranate, Fruit of the Desert*: https://extension.usu.edu/yardandgarden/research/pomegranate-fruit-of-the-desert  
+  Evidencia: hábito arbustivo o arbolito conducido, autopolinización, adaptación semiárida/subtropical y propagación por esquejes para mantener el tipo.
 
 ### Aguacate
 - UC ANR, *Avocado Flowering and Cross-Pollination*: https://ucanr.edu/sites/default/files/2016-09/166371.pdf  
@@ -188,3 +198,17 @@ Si faltan datos críticos para simular una etapa, la especie queda en estado de 
 - Naranjo y limonero requieren fichas por cultivar/portainjerto y región; la evidencia de patrón-copa no sustituye la ficha agronómica de cada cítrico.
 - No se fijaron parámetros de juego, edades, rendimientos, espaciamientos, dosis ni temperaturas críticas.
 - No se creó ni modificó código ejecutable, SQL, base de datos, catálogo activo, balances ni configuración. No se ejecutaron pruebas ni despliegues.
+
+
+## 7. Addendum de validación — granado y propagación de cítricos
+
+La investigación complementaria permite precisar dos puntos que estaban abiertos:
+- **Granado:** las fuentes de University of Georgia y Utah State describen la especie como autofértil/autopolinizante y señalan la participación de insectos/visitantes florales. La floración puede presentarse en oleadas según variedad y ambiente. El hábito puede ser arbustivo o conducido como arbolito. Los esquejes son una vía vegetativa para conservar el tipo; las plantas de semilla no son necesariamente fieles al cultivar.
+- **Naranjo y limonero:** el injerto de yema conserva el cultivar y puede entrar en producción antes que un ejemplar de semilla. El patrón y la copa deben seguir identificados por separado. Las fuentes consultadas no justifican aún fijar un único calendario o regla de polinización para todos los cultivares de ambos cítricos.
+
+Fuentes añadidas:
+- University of Georgia Cooperative Extension, *Pomegranate Production*: https://extension.uga.edu/publications/files/pdf/C%20997_4.PDF
+- Utah State University Extension, *Pomegranate, Fruit of the Desert*: https://extension.usu.edu/yardandgarden/research/pomegranate-fruit-of-the-desert
+- University of Minnesota Extension, *Growing citrus indoors*: https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-in-minnesota/growing-citrus-indoors
+
+La guía de Utah State contiene cifras y recomendaciones para el suroeste semiárido de Estados Unidos; no se importan como parámetros universales de la granja.
