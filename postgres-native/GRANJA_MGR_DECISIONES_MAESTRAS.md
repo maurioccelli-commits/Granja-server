@@ -778,3 +778,16 @@ Se crea `postgres-native/GRANJA_MGR_FUENTES_FICHAS_BIOLOGICAS_V1.md` como polít
 - La superficie total patrón de cada parcela sigue siendo 200 m². Los marcos publicados son antecedentes de investigación y no capacidades definitivas; se debe descontar área no plantable y diseñar filas, pasillos y soportes.
 
 La política y las fuentes iniciales están en `GRANJA_MGR_FUENTES_FICHAS_BIOLOGICAS_V1.md`. No se implementó código, SQL, migraciones, interfaz ni despliegue.
+
+
+## 46. Cierre de la investigación de superficies — 2026-12-15
+
+Se consolidó la investigación de ocupación para las nueve parcelas arbóreas y los dieciséis candidatos de pequeños frutos en el documento de fuentes biológicas, sección 36.
+
+**Dictamen:** 200 m² no queda validado como dimensión definitiva universal de las parcelas arbóreas. La superficie se conserva como referencia provisional, no como parámetro listo para código. Faltan dimensiones de copa libre para varias combinaciones regionales y una geometría de parcela que permita calcular márgenes, accesos y separación.
+
+Para árboles, la dimensión final debe cubrir la huella adulta acreditada del material elegido sin exigir poda reductora, más margen operativo. Si el material mayor necesita más superficie, se ampliará el módulo o se limitará el catálogo a materiales compatibles; no se falseará el porte.
+
+Para pequeños frutos, 200 m² sigue siendo una unidad inicial razonable de diseño, pero no establece un número universal de plantas. El área útil y las necesidades de filas, soportes y polinizadores determinan la capacidad.
+
+No se sustituye 200 m² por otra cifra sin evidencia suficiente. Este cierre es documental: no modifica código, SQL, base de datos, producción ni despliegues.
