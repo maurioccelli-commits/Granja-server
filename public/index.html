@@ -1325,10 +1325,15 @@ function renderCommunityCounts(data) {
   $("activeFarmers").textContent = num(c.active);
   $("totalFarmers").textContent = num(c.total);
 }
-function setState(s) { S = s; offset = s.now - Date.now(); document.body.dataset.theme = s.themes ? s.themes.active : "pradera"; renderCommunityCounts(s); render(); }
+// Versionado monotónico: una respuesta antigua nunca puede pisar un estado más reciente.
+let stateVersion = 0;
+function setState(s) { stateVersion++; S = s; offset = s.now - Date.now(); document.body.dataset.theme = s.themes ? s.themes.active : "pradera"; renderCommunityCounts(s); render(); }
+function setStateIfCurrent(s, versionAtStart) { if (busy || versionAtStart !== stateVersion) return false; setState(s); return true; }
 async function call(path, body = {}) {
   if (busy) return;
-  busy = true; buzz();
+  busy = true;
+  stateVersion++; // invalida cualquier refresco que haya comenzado antes de esta acción
+  buzz();
   const requestId = globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : undefined;
   try { setState(await api(path, body, requestId)); return true; }
   catch (e) { toast(e.message, true); buzz("heavy"); return false; }
@@ -1421,14 +1426,17 @@ async function verAnuncio(tipo, plot) {
 
       // Los dos proveedores confirman la recompensa mediante callback del servidor.
       // Consultamos el estado del ticket hasta que el servidor confirme la acreditación.
+      let claimVersion = stateVersion;
       let reclamo = await api("anuncio/reclamar", { prov, ymid });
+      setStateIfCurrent(reclamo, claimVersion);
       let resultado = reclamo.actionResult || reclamo;
       for (let intento = 0; resultado?.pending && intento < 20; intento++) {
         await new Promise(resolve => setTimeout(resolve, 1500));
+        claimVersion = stateVersion;
         reclamo = await api("anuncio/reclamar", { prov, ymid });
+        setStateIfCurrent(reclamo, claimVersion);
         resultado = reclamo.actionResult || reclamo;
       }
-      setState(reclamo);
       if (resultado?.notRewarded) throw new Error("El proveedor no validó la recompensa de este video");
       if (resultado?.expired) throw new Error("El plazo de confirmación venció. Contactá al soporte antes de volver a reclamar.");
       if (resultado?.pending) {
@@ -3216,7 +3224,12 @@ $("stClaim").onclick = async () => {
 
 async function refrescar() { // actualización silenciosa (sin vibración ni avisos)
   if (busy) return;
-  try { setState(await api("estado")); } catch (e) {}
+  const versionAtStart = stateVersion;
+  try {
+    const freshState = await api("estado");
+    // Si comenzó una acción o se aplicó otro estado mientras esperábamos, descartar esta respuesta vieja.
+    setStateIfCurrent(freshState, versionAtStart);
+  } catch (e) {}
 }
 // Los canales oficiales se gestionan desde la pestaña Comunidad.
 // Enlace del canal de códigos (?startapp=c_CODIGO): abre directamente Sociales, en la caja de canje, con el código ya escrito
@@ -3229,7 +3242,7 @@ refrescar().then(() => {
 });
 // Enlace de invitación (?startapp=r_ID): vincula al jugador nuevo con quien lo invitó (el servidor ignora el enlace si los referidos están apagados)
 { const sp = String(tgw?.initDataUnsafe?.start_param || new URLSearchParams(location.search).get("sp") || "");
-  if (/^r_\d{1,15}$/.test(sp)) api("referido/vincular", { sp }).then((v) => { setState(v); if (v.premio) toast(`🎁 ¡Bienvenido! Recibiste ${v.premio}`); }).catch(() => {}); }
+  if (/^r_\d{1,15}$/.test(sp)) { const versionAtStart = stateVersion; api("referido/vincular", { sp }).then((v) => { if (setStateIfCurrent(v, versionAtStart) && v.premio) toast(`🎁 ¡Bienvenido! Recibiste ${v.premio}`); }).catch(() => {}); } }
 setInterval(tick, 1000);
 setInterval(refrescar, 60000); // por si algo cambió afuera (video, pago)
 </script>
