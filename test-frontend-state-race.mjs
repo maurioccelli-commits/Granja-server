@@ -67,7 +67,7 @@ test("the actual refrescar() discards a response that arrives after codigo/canje
     ${guardFn}
     ${callFn}
     ${refreshFn}
-    globalThis.result = { refrescar, call, finish: value => { finishRefresh(value); }, getState: () => S };
+    globalThis.result = { refrescar, call, finish: value => { seed.resolveRefresh(value); }, getState: () => S };
   `;
   context.finishRefresh = null;
   const sandbox = { seed: context, globalThis: {}, Date, Promise };
