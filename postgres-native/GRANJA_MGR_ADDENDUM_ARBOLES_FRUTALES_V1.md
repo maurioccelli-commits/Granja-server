@@ -392,3 +392,38 @@ Quedan pendientes la revisión completa de los perfiles de Cleopatra, X639, citr
 - Cegelski, Beltrán, Gaiad y Alayón Luaces (2021), *Evaluación de parámetros para la propagación de tres nuevos portainjertos híbridos de cítricos con potencial uso comercial*, Bonplandia 30(2): https://doi.org/10.30972/bon.3025105
 - Garavello et al. (2025), *Identificación y selección de portainjertos tetraploides de cítricos por medio de citometría de flujo y análisis de colorimetría de hojas*, Bonplandia: https://doi.org/10.30972/bon.3428556
 - Herbario Virtual de Fitopatología UBA, *Tristeza de los cítricos (Citrus tristeza virus, CTV)*: https://herbariofitopatologia.agro.uba.ar/?page_id=4063
+
+
+## 25. Ampliación de portainjertos: Cleopatra, X639 y diferencias entre regiones
+
+### 25.1. Mandarino Cleopatra — *Citrus reshni*
+El capítulo de cítricos de INTA (Anderson, 2012) describe que la mayoría de las copas comerciales injertadas sobre Cleopatra generan árboles medianamente vigorosos, de gran tamaño y con entrada en producción poco precoz. Se adapta mejor que otros pies a suelos pesados/arcillosos y salinos en el contexto descrito, y puede producir fruta de buena calidad interna y externa, aunque de tamaño generalmente menor. El material se registra en la colección Concordia (CCC 912/938 según selección citada).
+
+No debe confundirse adaptación a suelos arcillosos/salinos con tolerancia a encharcamiento prolongado ni con tolerancia universal a cualquier composición de sales. Se deben separar salinidad del suelo, calidad del agua, drenaje, sodicidad y presencia de iones específicos.
+
+### 25.2. Citrandarin X639
+La EEAOC describe X639 como híbrido de mandarino Cleopatra × trifolio. En la documentación tucumana consultada se informa compatibilidad con limoneros tipo Eureka y Lisboa, vigor semienano y susceptibilidad moderada a *Phytophthora* y susceptibilidad a exocortis. Este resultado es especialmente importante porque el catálogo de Concordia advierte contra Flying Dragon con Eureka, mientras que la EEAOC documenta X639 como alternativa compatible con limoneros tipo Eureka en sus condiciones.
+
+No es una contradicción directa: son portainjertos diferentes, evaluados por instituciones y regiones diferentes. La combinación exacta copa–pie y su procedencia son esenciales. X639 no se convierte en sustituto universal ni su recomendación tucumana se extrapola sin validación.
+
+### 25.3. Flying Dragon y el riesgo de generalizar
+La EEAOC documenta ensayos de limoneros en Tucumán donde Flying Dragon redujo marcadamente el tamaño de copa y permitió sistemas de mayor densidad con eficiencia productiva elevada. El catálogo INTA Concordia también lo describe como enanizante y útil con copa de limón, pero desaconseja específicamente Eureka. El uso productivo observado en Tucumán no invalida esa restricción para la combinación regional descrita en Concordia; obliga a registrar el cultivar exacto y la fuente regional antes de habilitarla.
+
+### 25.4. Nuevos pies desarrollados en Tucumán
+La publicación institucional EEAOC 2026 enumera portainjertos difundidos en limonicultura tucumana, entre ellos Citrange Benton, C35, Rubidoux, 16/6, mandarina Sunki y Citrandarin X639, además de pies tradicionales. También describe materiales híbridos liberados desde 2006 (Citrandarin 61 AA3, Citrumelo 75 AB, 79 AC —Cleopatra × Citrumelo Swingle— y selecciones 81 G220/81 G513, de Volkameriano × Cleopatra), asociados a reducción de desarrollo de copa, eficiencia productiva y calibre en el contexto de evaluación tucumano.
+
+Estas denominaciones deben conservarse como selecciones/genotipos concretos, no fusionarse con el progenitor ni con otro híbrido de nombre parecido. La fuente institucional informa su historia de mejoramiento y liberación, pero cada combinación requiere consultar la ficha técnica completa antes de simular compatibilidad, resistencia sanitaria, tolerancia a suelos o rendimiento.
+
+### 25.5. Regla de resolución de diferencias entre fuentes
+Cuando dos fuentes regionales difieran:
+1. verificar si se trata del mismo clon/selección y no solo del mismo nombre común;
+2. comprobar cultivar de copa, edad, tipo de suelo, clima, riego y presión sanitaria;
+3. distinguir ensayo, recomendación técnica y liberación comercial;
+4. conservar ambas recomendaciones con su contexto, sin promediar ni escoger una como verdad universal;
+5. bloquear la combinación fuera de su contexto si no hay evidencia transferible.
+
+## 26. Fuentes adicionales de portainjertos
+- Anderson (2012), INTA, capítulo de cítricos y Cleopatra: https://repositorio.inta.gob.ar/bitstream/handle/20.500.12123/15705/INTA_CREntreRios_EEAConcordia_Anderson_CM_Variedades_portainjertos_frutales_uso_publico.pdf?isAllowed=y&sequence=1
+- EEAOC, *Gacetilla Nº 80*, descripción de Citrandarin X639 y compatibilidad con Eureka/Lisboa: https://www.eeaoc.gob.ar/wp-content/uploads/2018/12/G80.pdf
+- EEAOC, *Libro de la limonicultura* (2026), capítulos de portainjertos y mejoramiento: https://www.eeaoc.gob.ar/wp-content/uploads/2026/02/Lib-mer-21.pdf
+
