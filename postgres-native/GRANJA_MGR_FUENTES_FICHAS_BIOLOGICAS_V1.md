@@ -768,3 +768,84 @@ Texas A&M explica que, al florecer las plántulas, se ralea para dejar una plant
 | Papaya | Marcos de 1,5–3 m según sistema | Alto: cultivar, sexo y ciclo |
 
 **Regla común:** estos datos amplían la base documental, pero todavía no autorizan a fijar el número de plantas por parcela. Antes se debe decidir geometría de los 200 m², área útil real y márgenes operativos. Para cada combinación se calculará la ocupación de copa o estructura adulta, no el tamaño de la planta joven. Los marcos comerciales se conservarán como evidencia contextual, nunca como sustituto automático del porte natural.
+
+
+## 29. Validación argentina: higuera, mamón/papaya, ciruelo y cítricos
+
+Esta sección incorpora documentación argentina de INTA para evitar que las referencias extranjeras sean tratadas como reglas universales. Los marcos productivos se registran como tales: no se convierten automáticamente en diámetros de copa adulta libre.
+
+### 29.1 Higuera (*Ficus carica*): evidencia INTA Alto Valle
+
+**Fuente primaria:** Nievas, W.; Villarreal, P.; Rodríguez, A.; Gómez, G. (2021), *El cultivo de la higuera (Ficus carica): aspectos ambientales y económicos para el Alto Valle del río Negro*, INTA Ediciones, EEA Alto Valle.  
+URL: https://repositorio.inta.gob.ar/xmlui/bitstream/handle/20.500.12123/8833/INTA_CRPatagoniaNorte_EEAAltoValle_%20Nievas_WE_El_cultivo_de_la_higuera.pdf
+
+Hallazgos:
+- El INTA caracteriza la higuera como cultivo de clima subtropical a templado, marginal en Alto Valle por heladas y temperaturas; no generalizar la adaptación a toda Argentina.
+- El documento explica que los huertos modernos usan marcos desde 5 × 3 m hasta 4 × 1 m para mantener plantas bajas y manejables. La conducción en vaso se forma con poda desde el momento de plantación, conserva una estructura permanente y requiere poda de fructificación.
+- El topping frecuente se recomienda para limitar la altura y facilitar cosecha desde el suelo.
+- Para análisis económicos se citan marcos productivos distintos: 4 × 5 m en un modelo de Santa Fe y 3 × 6 m en San Pedro (Buenos Aires). Son sistemas productivos, no medidas de copa libre.
+- El documento informa que la higuera no necesita polinizadores ni colmenas en el contexto de las variedades cultivadas.
+- En la síntesis se destaca que no requiere estructuras de apoyo y que las densidades son menores que las de otros frutales.
+
+**Consecuencia MGR:** la higuera no puede recibir como dimensión natural adulta los marcos de 3 × 6 m o 4 × 5 m, porque los modelos incluyen conducción, poda y manejo. El valor internacional de copa amplia sigue como referencia contextual; la dimensión libre en Argentina queda pendiente. Mantener separadas las formas de vaso podado y ejemplar de crecimiento libre.
+
+**Estado:** documentado con contexto para cultivo argentino y sistemas de conducción; pendiente para copa y raíces de ejemplar libre sin poda reductora.
+
+### 29.2 Mamón/papaya (*Carica papaya*): fuente argentina INTA Reconquista
+
+**Fuente primaria:** Ybran, R. y Alayón Luaces, P., *Manual de cultivo de mamón*, INTA EEA Reconquista, Santa Fe.  
+URL: https://repositorio.inta.gob.ar/xmlui/bitstream/handle/20.500.12123/24536/INTA_CRSantaFe_EEAReconquista_Ybran_RG_Manual_de_cultivo_de_mam%C3%B3n.pdf
+
+Hallazgos:
+- El manual describe al mamón como planta herbácea plurianual de tallo hueco, con copa abierta y redondeada; no es un árbol leñoso convencional.
+- Las hojas pueden alcanzar cerca de un metro de limbo. La raíz pivotante puede llegar a un metro de profundidad; las raíces absorbentes se concentran en los primeros 20 cm y la especie no tolera anegamiento.
+- El INTA documenta marcos frecuentes de 2 × 4 m (1.250 plantas/ha), sistemas intensivos bajo invernadero de 2 × 2 m en tresbolillo (2.906 plantas/ha) y 1,7 × 1,7 m para variedades de menor porte (4.032 plantas/ha).
+- El marco depende del tamaño final de la planta, que varía según variedad y posibilidad de mecanización. El documento no declara que esos marcos sean diámetros de copa adulta libre.
+- En plantaciones de semilla desconocida pueden colocarse dos o tres plantines por sitio y ralear al florecer; el sexado identifica tipos femeninos, masculinos y hermafroditas. Cuando el origen es conocido se recomienda un solo plantín por hoyo.
+- El cultivo requiere drenaje; se recomiendan camellones cuando el terreno acumula agua.
+
+**Consecuencia MGR:** se confirma que la papaya necesita un módulo distinto de los árboles leñosos y que su capacidad puede ser de varios individuos por parcela. No se fijará todavía un número: se debe escoger cultivar, tamaño final y marco. La ocupación incluirá la proyección de hojas grandes, no solo el diámetro del tallo.
+
+**Estado:** documentado con contexto argentino para morfología, raíces, sexo floral, drenaje y marcos productivos.
+
+### 29.3 Ciruelo (*Prunus domestica* y *Prunus salicina*): material varietal argentino
+
+**Fuente primaria:** Anderson, C. M. (2012), *Variedades y portainjertos de frutales de uso público*, INTA Ediciones, EEA Concordia y aportes de EEA Mendoza, San Pedro, Alto Valle y otras estaciones.  
+URL: https://repositorio.inta.gob.ar/bitstream/handle/20.500.12123/15705/INTA_CREntreRios_EEAConcordia_Anderson_CM_Variedades_portainjertos_frutales_uso_publico.pdf
+
+Hallazgos:
+- INTA separa explícitamente ciruelo europeo (*P. domestica*) y japonés (*P. salicina*), con destinos y características de fruto distintos.
+- Registra cultivares argentinos de ciruelo japonés para consumo fresco, entre ellos Red Beaut, Ambra, Santa Rosa, Royal Garnet, Black Amber, Black Gold, Frontier, Rose Mary, Calita, Simka, Laroda, Nubiana, Linda Rosa, Autumn Rose, Fortune, Friar, Larry Ann, Royal Diamond, Angeleno, Rainbow y Roy Sun.
+- El documento es una fuente de identidad y comportamiento varietal, pero no proporciona diámetros de copa adulta sin poda ni un marco de plantación que permita determinar la superficie de un ejemplar libre.
+
+**Consecuencia MGR:** queda confirmada la necesidad de mantener fichas separadas para ciruelo europeo y japonés. No asignar todavía capacidad física por cultivar usando solo este catálogo. El marco de parcela debe esperar evidencia de vigor y copa adulta por combinación cultivar-portainjerto.
+
+**Estado:** documentado con contexto para identidad y materiales; pendiente para dimensión adulta y raíces.
+
+### 29.4 Cítricos: portainjertos argentinos y efecto sobre el tamaño
+
+**Fuente primaria:** Anderson, C. M. (2012), *Variedades y portainjertos de frutales de uso público*, INTA Ediciones, EEA Concordia. URL indicada en 29.3.
+
+Hallazgos del catálogo:
+- Troyer y Carrizo inducen plantas vigorosas de tamaño intermedio.
+- Limonero rugoso produce plantas vigorosas y grandes.
+- Cleopatra produce plantas medianamente vigorosas y grandes, con precocidad baja.
+- Trifolio induce plantas de menor tamaño que portainjertos vigorosos como limonero rugoso.
+- Flying Dragon induce plantas de muy pequeño porte y se usa en alta densidad.
+- Macrophylla y Volkameriano inducen plantas vigorosas y grandes.
+- Rangpur se recomienda en zonas cálidas y húmedas y es sensible al frío.
+- INTA Informa (4/1/2022) explica que el portainjerto permite adaptar el sistema radicular a suelo y clima, mientras la yema injertada define la copa frutal.
+  URL: https://intainforma.inta.gob.ar/citricos-pautas-para-realizar-injertos-y-lograr-plasticidad/
+
+**Consecuencia MGR:** la ficha cítrica debe identificar dos componentes independientes: variedad/copa y portainjerto/raíces. No basta con decir “limonero” o “naranjo”. Para calcular ocupación se necesita la combinación exacta y su vigor. Los términos “intermedio”, “grande” y “muy pequeño” del catálogo INTA son clases cualitativas; no equivalen a metros de diámetro.
+
+**Estado:** documentado con contexto argentino para efecto relativo de portainjertos; pendiente de dimensiones adultas en metros por combinación.
+
+## 30. Correcciones y criterios reforzados tras la revisión argentina
+
+1. **Higuera:** retirar cualquier interpretación de marcos de 3 × 6 m, 4 × 5 m o 5 × 3 m como tamaño natural de árbol libre. La fuente INTA describe sistemas conducidos y podados. El módulo libre queda sin dimensión cuantificada.
+2. **Papaya/mamón:** reemplazar la anterior referencia extranjera genérica como fuente principal por el manual argentino INTA Reconquista. La capacidad será varietal y puede superar un ejemplar por parcela, pero no se fija todavía.
+3. **Ciruelo:** el catálogo INTA argentino confirma la separación de *P. domestica* y *P. salicina* y ofrece cultivares, pero no resuelve el diámetro adulto; no inventar esa cifra.
+4. **Cítricos:** usar el catálogo de portainjertos de INTA Concordia como base argentina de vigor relativo. No convertir las clases cualitativas a medidas exactas sin fuente adicional.
+5. **Regla de parcela:** ningún marco productivo argentino citado aquí se transforma en “diámetro adulto libre”. Si la fuente no mide copa sin poda, esa dimensión queda pendiente.
+
