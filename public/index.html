@@ -1013,9 +1013,9 @@ body[data-theme=otono] .scene-theme,body[data-theme=atardecer] .scene-theme{colo
 
   <div class="mgrbox">
     <h2>Intercambiar MGR por semillas</h2>
-    <p class="note" style="margin-top:0">Elegí la planta y la cantidad. Se descuenta el MGR equivalente al precio actual de las semillas. Las semillas recibidas quedan excluidas de futuras conversiones a MGR.</p>
+    <p class="note" style="margin-top:0">Elegí la planta e ingresá cuánto MGR querés gastar. El sistema calcula cuántas semillas enteras recibís según su precio actual. Las semillas recibidas quedan excluidas de futuras conversiones a MGR.</p>
     <select id="mgrBuyCrop"></select>
-    <input id="mgrBuyQty" type="number" inputmode="numeric" min="1" step="1" placeholder="Cantidad de semillas a recibir">
+    <input id="mgrBuyQty" type="number" inputmode="decimal" min="0.001" step="0.000000001" placeholder="Cantidad de MGR a gastar">
     <div class="mgrprev" id="mgrBuyPrev">—</div>
     <button class="mgrbtn" id="mgrBuySeeds" disabled>Intercambiar MGR por semillas</button>
     <p class="note">El canje inverso se habilita junto con la conversión de semillas cuando el administrador activa el sistema.</p>
@@ -1486,13 +1486,14 @@ function mgrPreview() {
 }
 function mgrBuyPreview() {
   if (!M || !S) return;
-  const crop = S.crops[+$("mgrBuyCrop").value || 0];
-  const qty = Math.floor(Number($("mgrBuyQty").value));
-  if (qty > 0 && Number.isSafeInteger(qty)) {
-    const nano = Math.ceil(qty * crop.reward * 1_000_000_000 / M.conversion.valuePerToken);
-    $("mgrBuyPrev").textContent = `${num(qty)} × ${crop.name} ${EMOJI[crop.id]} = ${num(nano / 1_000_000_000, 9)} MGR`;
+  const crop = S.crops[+$('mgrBuyCrop').value || 0];
+  const amount = String($('mgrBuyQty').value || '').trim();
+  if (/^(?:0|[1-9]\\d*)(?:\\.\\d{1,9})?$/.test(amount) && /[1-9]/.test(amount)) {
+    const nano = BigInt(amount.replace('.', '').padEnd(amount.includes('.') ? amount.indexOf('.') + 10 : amount.length + 9, '0'));
+    const seeds = nano * BigInt(M.conversion.valuePerToken) / (BigInt(crop.price) * 1_000_000_000n);
+    $('mgrBuyPrev').textContent = seeds > 0n ? Number(seeds).toLocaleString('es-AR') + ' semillas de ' + crop.name + ' por ' + amount + ' MGR' : 'Ese importe no alcanza para 1 semilla de ' + crop.name + '.';
   } else {
-    $("mgrBuyPrev").textContent = `1 semilla de ${crop.name} = ${num(crop.reward / M.conversion.valuePerToken, 9)} MGR`;
+    $('mgrBuyPrev').textContent = '1 semilla de ' + crop.name + ' = ' + num(crop.reward / M.conversion.valuePerToken, 9) + ' MGR';
   }
 }
 function renderMgr() {
@@ -1587,15 +1588,19 @@ $("mgrConvert").onclick = async () => {
 $("mgrBuyCrop").onchange = mgrBuyPreview;
 $("mgrBuyQty").oninput = mgrBuyPreview;
 $("mgrBuySeeds").onclick = async () => {
-  const crop = +$("mgrBuyCrop").value, qty = Math.floor(Number($("mgrBuyQty").value)), item = S.crops[crop];
-  if (!(qty > 0) || !Number.isSafeInteger(qty)) return toast("Escribí una cantidad válida de semillas", true);
+  const crop = +$('mgrBuyCrop').value, amount = String($('mgrBuyQty').value || '').trim(), item = S.crops[crop];
+  if (!/^(?:0|[1-9]\\d*)(?:\\.\\d{1,9})?$/.test(amount) || !/[1-9]/.test(amount)) return toast('Escribí una cantidad válida de MGR (hasta 9 decimales)', true);
+  const nano = BigInt(amount.replace('.', '').padEnd(amount.includes('.') ? amount.indexOf('.') + 10 : amount.length + 9, '0'));
+  const qtyBig = nano * BigInt(M.conversion.valuePerToken) / (BigInt(item.price) * 1_000_000_000n);
+  if (qtyBig < 1n || qtyBig > BigInt(Number.MAX_SAFE_INTEGER)) return toast('El importe no alcanza para una semilla o supera el límite permitido', true);
+  const qty = Number(qtyBig);
   const requestId = globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : undefined;
   $("mgrBuySeeds").disabled = true;
   try {
     M = await api("ton/intercambiar", { crop, qty, requestId }, requestId);
     $("mgrBuyQty").value = "";
     await refrescar(); renderMgr();
-    toast(`Intercambiaste MGR por ${num(qty)} semillas de ${item.name}. No serán convertibles a MGR.`);
+    toast('Intercambiaste ' + num(amount, 9) + ' MGR por ' + num(qty) + ' semillas de ' + item.name + '. No serán convertibles a MGR.');
   } catch (e) { toast(e.message, true); buzz("heavy"); }
   finally { renderMgr(); }
 };
