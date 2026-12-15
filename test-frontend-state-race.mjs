@@ -35,5 +35,6 @@ test("the real state guard rejects a late response after a newer action", async 
     const applied = setStateIfCurrent("respuesta antigua", refreshVersion);
     ({ applied, visible });
   `);
-  assert.deepEqual(outcome, { applied: false, visible: "estado posterior al canje" });
+  assert.equal(outcome.applied, false);
+  assert.equal(outcome.visible, "estado posterior al canje");
 });
