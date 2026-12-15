@@ -459,3 +459,20 @@ Regla fundamental:
 Esta regla se aplica a todos los grupos de Granja MGR: árboles, arbustos, pequeños frutos, trepadoras y futuras incorporaciones.
 
 Estado: decisión de diseño/documentación; no modifica catálogo activo, código, SQL, DB, economía, Railway ni producción.
+
+
+## 25. Matriz agronómica inicial de cuidados por especie — 2026-12-15
+
+Se creó `postgres-native/GRANJA_MGR_MATRIZ_CUIDADOS_PEQUENOS_FRUTOS_V1.md`, con una matriz comparativa inicial para pequeños frutos y arbustos, fuentes técnicas y pendientes de investigación.
+
+Criterios:
+- Los perfiles se separan por taxón: highbush, rabbiteye, southern highbush y lowbush no son una receta única de arándano; *Ribes nigrum*, *R. rubrum* y *R. uva-crispa* requieren fichas distintas.
+- En *Rubus*, la planta madre/corona y las cañas tienen edades y ciclos distintos; la poda depende de si el cultivar fructifica en primocaña o floricaña y de su hábito.
+- Uchuva (*Physalis peruviana*) no recibe sexos masculino/femenino como regla general.
+- Agraz (*Vaccinium meridionale*) no hereda parámetros de arándano alto.
+- Murtilla, maqui, calafate y especies nativas requieren procedencia/ecotipo y validación regional.
+- Saúco permanece como grupo sin especie/cultivar definitivo; rosa mosqueta y taxo también quedan condicionados a identidad taxonómica/material.
+- Cada recomendación conserva su región/sistema de origen. No se convierte una pauta regional en constante global.
+- Si faltan datos críticos, se deja pendiente y se bloquean las operaciones dependientes; no se inventan cuidados.
+
+Estado: matriz documental V1 creada en rama feature. No se modificó código, SQL, DB, producción, economía ni despliegue. La matriz no habilita todavía ningún cultivo.
