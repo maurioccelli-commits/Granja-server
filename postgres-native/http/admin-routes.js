@@ -177,7 +177,7 @@ export function createPostgresAdminHttpHandler({pool,service,secret,publicStateC
 
    const marketAdminPaths=["/admin/mercado","/admin/mercado/abuso","/admin/mercado/decisiones","/admin/mercado/jugador","/admin/mercado/riesgo","/admin/mercado/restricciones","/admin/mercado/jugador/decision","/admin/mercado/jugador/nota","/admin/mercado/riesgo/revisar","/admin/mercado/restringir","/admin/mercado/restriccion/levantar"];
    if(marketAdminPaths.includes(path)){
-    if(!service){json(res,503,{error:"Administración del mercado no configurada"});return true;}
+    if(!service||service.marketEnabled!==true){json(res,503,{error:"Administración del mercado no está habilitada"});return true;}
     if(path==="/admin/mercado"||path==="/admin/mercado/decisiones"||path==="/admin/mercado/riesgo"||path==="/admin/mercado/restricciones"){
      const snapshot=await service.adminMercado({actorId:"admin",now:timestamp});
      if(path==="/admin/mercado"){json(res,200,snapshot);return true;}
