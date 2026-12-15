@@ -210,3 +210,138 @@ Prioridad para completar las 16 entradas aprobadas:
 ## 10. Estado
 
 Este documento fija la política de evidencia y conserva referencias iniciales. No declara completas las fichas ni las capacidades. No crea tablas, migraciones, SQL, servicios, UI ni datos de jugadores; no modifica producción ni economía MGR. No se ejecutaron pruebas ni despliegues.
+
+
+## 11. Segunda tanda de investigación: especies regionales y cultivos complementarios
+
+Fecha de consulta: 2026-12-15. Los marcos que siguen son referencias de sistemas concretos; no equivalen automáticamente al diámetro natural de copa ni a la capacidad final de una parcela MGR de 200 m².
+
+### 11.1 Uchuva — *Physalis peruviana*
+
+**Fuente principal:** CORPOICA/AGROSAVIA, “Manejo sostenible del cultivo de la uchuva (*Physalis peruviana* L.) en el municipio de Apía, Risaralda”, sección “Distancias de siembra”, p. 18 del PDF.
+URL: https://repository.agrosavia.co/bitstream/20.500.12324/2058/1/110860_67832.pdf
+
+La publicación registra marcos de 2 × 3 m (1.650 plantas/ha), 2 × 4 m (1.250/ha), 3 × 3 m (1.089/ha) y 3 × 4 m (825/ha), expresados como distancia entre plantas × entre surcos. Explica que la pendiente, fertilidad, agua, vigor y nivel tecnológico modifican la separación; en terrenos inclinados se amplían las distancias. También diferencia el cultivo en campo del establecido bajo invernadero.
+
+**Fuente complementaria:** AGROSAVIA, “Buenas prácticas agrícolas y de manufactura en cultivos de uchuva” (2023), DOI https://doi.org/10.21930/agrosavia.manual.7406993
+Página: https://editorial.agrosavia.co/index.php/publicaciones/catalog/book/376
+
+**Aplicación MGR:** estado “documentado con contexto”. Registrar sistema de conducción/tutorado, ambiente (campo o invernadero), pendiente y vigor esperado. Los marcos citados son alternativas de producción en Apía, Colombia, no dimensiones universales de la planta ni valores definitivos para cualquier región.
+
+### 11.2 Calafate — *Berberis microphylla*
+
+**Fuente de contexto de domesticación:** publicación de CONICET “NUS Argentina contra el hambre”, ficha de calafate, p. 25 del PDF.
+URL: https://laplata.conicet.gov.ar/wp-content/uploads/sites/97/2026/01/Libro-NUS-Argentina-contra-el-Hambre_compressed.pdf
+
+Registra ensayos de plantación en Tierra del Fuego con 2 m entre filas y 1 m entre plantas. Describe un arbusto espinoso de hasta aproximadamente 1,50 m. La recomendación se refiere a plantaciones experimentales y a una estrategia de aprovechamiento sustentable, no a un diámetro máximo de copa ni a una densidad universal.
+
+**Fuente científica complementaria:** Contardi, L. T.; Urretavizcaya, M. F.; Alonso, V., “Desarrollo de calafate (*Berberis microphylla* G. Forst.) en etapa de vivero con diferentes niveles de fertilización inorgánica”, Universidad Nacional de La Plata/CONICET. DOI: https://doi.org/10.24215/16699513e142
+URL: https://revistas.unlp.edu.ar/revagro/article/view/15039
+
+**Identidad y distribución:** Sistema de Información de Biodiversidad, Administración de Parques Nacionales, ficha *Berberis microphylla*.
+URL: https://sib.gob.ar/index.php/especies/berberis-microphylla
+
+**Aplicación MGR:** estado “documentado con contexto”. Conservar 1 m sobre hilera × 2 m entre filas como marco de referencia experimental de Tierra del Fuego. La altura descrita no sustituye la medición de anchura de copa adulta; esa dimensión continúa pendiente.
+
+### 11.3 Saúco sudamericano — *Sambucus australis*
+
+**Fuente científica de fruto:** Sosa, A. V.; Povilonis, I. S.; Arena, M.; Radice, S. (2023), “Cambios en las propiedades fisicoquímicas durante el crecimiento y la maduración de los frutos de *Sambucus australis* ‘sauco’”, Universidad de Morón/CONICET, *Investigación Joven*, volumen 10, número 2.
+URL: https://sedici.unlp.edu.ar/handle/10915/166762
+
+El estudio describe la especie como arbusto o árbol pequeño dioico y analiza frutos de ejemplares de la Reserva Ecológica Costanera Sur, CABA. En el estudio los frutos pasan por estados de color verde, verde-rojo, rojo y morado durante maduración.
+
+**Fuente fenológica:** Radice, S.; Sosa, A. V.; Arena, M. E. (2026), “Floral Morphology and Phenology Traits of *Sambucus australis* Cham. & Schltdl. Growing Spontaneously on the Buenos Aires Waterfront”, *Horticulturae* 12(2), 166. DOI: https://doi.org/10.3390/horticulturae12020166
+URL: https://www.mdpi.com/2311-7524/12/2/166
+
+Estudia desarrollo floral, fenología y visitantes florales potencialmente polinizadores en la Reserva Ecológica Costanera Sur, bajo condiciones agroecológicas locales.
+
+**Fuente de porte:** Ministerio de Ambiente de la Provincia de Buenos Aires, “Nativas Bonaerenses”, ficha técnica de saúco, *Sambucus australis*.
+URL: https://aulavirtual.agro.unlp.edu.ar/pluginfile.php/149395/mod_resource/content/1/Catalogo_Nativas_2023_web.pdf
+
+La ficha informa porte aproximado de 3–6 m y copa globosa. Es una descripción de flora nativa/uso paisajístico, no un marco de plantación frutícola.
+
+**Aplicación MGR:** separar taxonómicamente *S. australis* de *S. nigra*. Registrar sexo del ejemplar como atributo biológico relevante y contemplar polinización. Estado: identidad y biología reproductiva documentadas; marco de plantación productivo y compatibilidad de polinización entre ejemplares aún pendientes. No fijar capacidad por parcela a partir de la altura sola.
+
+### 11.4 Saúco europeo — *Sambucus nigra*
+
+**Fuente científica:** revisión “Cultivation, Phytochemistry, Health Claims, and Genetic Diversity of *Sambucus nigra*, a Versatile Plant with Many Beneficial Properties” (2023), *Horticulturae* 9(4), 488.
+URL: https://www.mdpi.com/2311-7524/9/4/488
+
+La revisión recoge marcos orientativos de 2,1–2,4 m entre plantas y 3,0–3,6 m entre filas, variables por cultivar y maquinaria. Describe hábito arbustivo extendido y copas cuyo radio puede rondar 0,9–1,2 m según cultivar. También refiere poda de reposo para retirar ramas dañadas y renovar madera vieja en sistemas comerciales.
+
+**Fuente complementaria:** guía para productores “Las bayas de saúco”, sobre *Sambucus nigra* y *S. nigra* subsp. *canadensis*.
+URL: https://www.savannainstitute.org/wp-content/uploads/2024/04/2021-SI-Elderberry-Report_spanish.pdf
+
+**Aplicación MGR:** usar solo para el perfil *S. nigra* y mantener sus datos separados de *S. australis*. Los marcos comerciales no describen necesariamente ejemplares sin poda ni se trasladan automáticamente a otras especies del género.
+
+### 11.5 Rosa mosqueta — *Rosa rubiginosa*
+
+**Fuente principal:** Sistema de Información de Biodiversidad, Administración de Parques Nacionales, ficha de *Rosa rubiginosa*.
+URL: https://sib.gob.ar/especies/rosa-rubiginosa
+
+La ficha la identifica como especie introducida y exótica invasora, categoría 2 (uso controlado) según Resolución MAyDS 109/2021. Describe arbusto de ramas largas, arqueadas y espinosas, de hasta aproximadamente 2,5 m; advierte que invade ambientes naturales y desplaza especies nativas.
+
+**Normativa nacional:** Argentina.gob.ar, “Lista oficial de especies exóticas en Argentina”.
+URL: https://www.argentina.gob.ar/ambiente/biodiversidad/exoticas-invasoras/lista
+
+La categoría 2 implica uso controlado y necesidad de prácticas productivas que minimicen expansión espontánea e impactos. La aplicación concreta debe verificarse por jurisdicción y norma vigente.
+
+**Fuente regional complementaria:** Gobierno de Neuquén, “Manual de buenas prácticas — Plan Ganadero Bovino Provincial”, apartado sobre control de especies exóticas invasoras.
+URL: https://produccioneindustria.neuquen.gov.ar/wp-content/uploads/2021/03/manual-de-buenas-practicas-plan-ganadero-bovino-provincial.pdf
+
+**Aplicación MGR:** no habilitar cultivo genérico sin control de dispersión. La ficha debe mostrar condición invasora y uso controlado, y el sistema debe revisar restricciones según jurisdicción. La capacidad agronómica queda pendiente; primero debe definirse si el cultivo es legal y admisible en el entorno representado.
+
+### 11.6 Lulo — *Solanum quitoense*
+
+**Fuente de material comercial:** AGROSAVIA, ficha comercial “Lulo La Selva”.
+URL: https://www.agrosavia.co/media/xwknk53q/2-ficha-tecnica_lulo_laselvavf.pdf
+
+La ficha indica adaptación entre 1.200 y 2.000 m s. n. m. y distancia de 3 m entre surcos × 2 m entre plantas (1.666 plantas/ha). Informa periodo vegetativo y datos de producción experimental del material comercial descrito; esos valores no deben generalizarse a todos los lulos.
+
+**Fuente fitosanitaria oficial:** Instituto Colombiano Agropecuario (ICA), “Manejo fitosanitario del cultivo de lulo”.
+URL: https://www.ica.gov.co/getattachment/de9f2f66-898a-45b8-848d-0c49a23ca70c/manejo-fitosanitario-del-cultivo-de-lulo-%28solanum.aspx
+
+La guía recomienda 3 × 3 m en su contexto técnico, indicando que favorece aireación, estructura y sanidad; también relaciona la densidad con nutrientes y pendiente.
+
+**Aplicación MGR:** estado “documentado con contexto”. Conservar ambos marcos como referencias regionales distintas (AGROSAVIA: 2 × 3 m; ICA: 3 × 3 m). La capacidad debe vincularse al material/cultivar y al sistema, sin promediar ambos valores.
+
+### 11.7 Granadilla — *Passiflora ligularis*
+
+**Fuente técnica secundaria:** Intagri, “Granadilla (*Passiflora ligularis*)”.
+URL: https://www.intagri.com/articulos/frutales/granadilla-pasiflora-ligularis
+
+Describe la granadilla como trepadora que requiere soporte y detalla estructuras tipo emparrado, incluyendo postes y cama de conducción. La información sirve para confirmar que el soporte es parte integral del sistema, pero la fuente consultada no basta por sí sola para fijar una capacidad universal de parcela.
+
+**Fuente académica de caracterización:** “Granadilla (*Passiflora ligularis* Juss): caracterización ecofisiológica del cultivo”.
+URL: https://www.academia.edu/41275930/GRANADILLA_Passiflora_ligularis_Juss_CARACTERIZACI%C3%93N_ECOFISIOL%C3%93GICA_DEL_CULTIVO
+
+Recoge un rango recomendado de 5–6 m en cuadro para el sistema y contexto que describe, con emparrado cercano a 2 m de altura. Al tratarse de una fuente académica alojada en plataforma secundaria, el dato queda contextualizado y pendiente de corroboración con el documento primario citado (Castro, 2009/ICA, 2011).
+
+**Aplicación MGR:** estado provisional/documentado con contexto para necesidad de emparrado; capacidad definitiva pendiente de corroboración de fuente primaria y sistema de soporte.
+
+### 11.8 Curuba / taxonomía de *Passiflora tripartita*
+
+**Fuente botánica institucional:** Catálogo de plantas invasoras de los humedales de Bogotá, Universidad Nacional de Colombia, entrada *Passiflora tripartita*.
+URL: https://oab.ambientebogota.gov.co/wp-content/uploads/dlm_uploads/2018/11/CatlogodeplantasInvasorasdelosHumedalesdebogot.pdf
+
+La publicación registra curuba y curuba de Castilla como nombres comunes, y aclara que referencias históricas a *Passiflora mollissima* pueden corresponder a *Passiflora tripartita* var. *mollissima*; también diferencia *P. tarminiana*, especie descrita posteriormente. Describe hábito trepador herbáceo o leñoso.
+
+**Aplicación MGR:** no fusionar automáticamente todos los nombres “curuba”, *P. mollissima*, *P. tripartita* y *P. tarminiana*. Cada ficha debe resolver la identidad del material antes de asignar arquitectura, soporte o capacidad. Mantener la referencia de marcos del manual colombiano de pasifloráceas de la sección 7.8 como contextual, pendiente de asociar a un taxón/material inequívoco.
+
+## 12. Actualización de estados y próximos pendientes
+
+- Uchuva: pasa de “provisional” a “documentado con contexto” para marcos de plantación y dependencia de pendiente/sistema; falta cerrar tutorado y adaptación a región de juego.
+- Calafate: pasa a “documentado con contexto” para marco experimental 1 × 2 m en Tierra del Fuego; porte de copa adulta aún pendiente.
+- *Sambucus australis*: identidad, condición dioica, maduración y fenología respaldadas por estudios argentinos; marco productivo y compatibilidad de polinización pendientes.
+- *Sambucus nigra*: marco comercial documentado en revisión científica; mantener separado de *S. australis*.
+- *Rosa rubiginosa*: identidad y condición invasora/uso controlado documentadas; decisión de inclusión sujeta a jurisdicción y contención.
+- Lulo: pasa a “documentado con contexto” con dos marcos regionales publicados, asociados a fuentes/materiales diferentes.
+- Granadilla: soporte/emparrado documentado; densidad queda provisional hasta corroborar fuente primaria.
+- Curuba: taxonomía y sinónimos requieren resolver material antes de fijar capacidad.
+- Maqui: pendiente localizar resultados agronómicos de ensayos frutales y requerimientos de polinización.
+- Taxo: pendiente identificación botánica regional precisa y fuente agronómica del taxón correcto.
+- Mortiño: permanece experimental.
+- Murtilla: falta extracción y registro detallado del informativo INIA ya citado en la sección 7.7.
+- Agraz: falta validar la fuente primaria y el alcance del protocolo regional citado en 7.5.
+
+No se han calculado todavía capacidades definitivas de parcela a partir de estos marcos. Para ello falta definir área útil, geometría, pasillos, orientación, soportes y criterio de espacio adulto por taxón/cultivar.
