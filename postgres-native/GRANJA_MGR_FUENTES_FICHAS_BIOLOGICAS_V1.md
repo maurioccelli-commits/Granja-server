@@ -1000,3 +1000,33 @@ La superficie por sí sola no determina la capacidad: una parcela cuadrada de 20
 
 ### Estado de cierre
 La revisión documental del catálogo inicial queda cerrada para esta etapa: se identificaron fuentes disponibles, límites y huecos relevantes, sin rellenarlos con cifras inventadas. La conclusión espacial para las parcelas arbóreas es **200 m² no confirmado y no debe implementarse como dimensión universal final**. No se ejecutaron pruebas, migraciones, SQL, cambios de código ni despliegues.
+
+
+## 37. Evaluación de parcela arbórea 20 × 20 m — 400 m²
+
+### Dictamen
+Se evalúa la nueva geometría solicitada: **20 m × 20 m = 400 m² brutos** para una parcela arbórea individual.
+
+La evidencia disponible respalda que esta dimensión es una mejora sustancial y **sí resulta adecuada como parcela patrón de diseño para los nueve cultivos arbóreos iniciales**, siempre que se seleccione material/cultivar/portainjerto compatible y se mantenga la regla de no exigir poda reductora. No equivale a garantizar que cualquier genotipo excepcional, en cualquier ambiente, quede contenido dentro de sus límites.
+
+### Contraste de envolventes documentadas
+- Peral estándar sin competencia: la referencia de Colorado State University Extension registra una extensión aproximada de 40 × 25 pies (12,2 × 7,6 m). Cabe dentro de 20 × 20 m con margen amplio. Fuente: https://extension.colostate.edu/resource/growing-tree-fruit-in-colorado-gardens/
+- Higuera: referencias de extensión y arboricultura describen copas adultas del orden de 5–10 m de ancho según ambiente y cultivar; cabe en 20 m. La guía INTA de Alto Valle describe marcos comerciales podados, que no se usan como prueba de copa libre. Fuentes: https://www.researchgate.net/publication/273960317_Higuera ; https://sma.gob.mx/wp-content/uploads/2024/03/ATT00004.pdf
+- Palto: una referencia botánica secundaria consultada describe diámetros de copa naturales de hasta aproximadamente 14 m, que caben geométricamente en 20 m. Sin embargo, la investigación argentina UNNE de nueve ejemplares sin intervención incluye alturas de hasta 20,2 m y volúmenes de copa amplios, pero el resumen no informa sus diámetros individuales. Por eso 20 × 20 m es una base razonable, no garantía absoluta para todo material asilvestrado de vigor excepcional. Fuentes: https://repositoriosdigitales.sicyt.gob.ar/vufind/Record/RIUNNE_477477d036858ff8fd75d988abe9654f ; https://es.scribd.com/document/660288901/MARITZA-TESIS-2-3
+- Ciruelo: referencias de extensión sitúan el espacio de árboles estándar habitualmente por debajo de 20 m de diámetro; las cifras son espaciamientos orientativos, no mediciones universales de copa. Fuente: https://extension.usu.edu/productionhort/small-acreage/fruit/faq
+- Granado: las guías de extensión lo describen como arbusto grande/árbol pequeño, con tamaños habituales muy inferiores a 20 m. Fuente: https://ask.ifas.ufl.edu/publication/hs1372
+- Cítricos: el tamaño cambia notablemente por portainjerto y variedad; la parcela 20 × 20 m admite los tamaños de copa publicados para árboles estándar comunes, pero el catálogo debe identificar combinaciones de vigor excepcional. Fuente: https://ask.ifas.ufl.edu/publication/hs1260
+- Papaya: por su porte arborescente y ciclo biológico no representa el límite espacial de esta parcela; no debe confundirse con un árbol leñoso de copa amplia.
+- Kiwi: 20 × 20 m ofrece superficie suficiente para una estructura individual de conducción tipo parral/T-bar, pero la estructura, anclajes, accesos y necesidad de polinizadores deben diseñarse dentro del módulo. No es un árbol de copa libre y no se certifica una sola planta aislada como sistema reproductivo completo salvo cultivar autofértil o polinización alternativa demostrada.
+- Naranjo y limonero: quedan cubiertos por el criterio de cítricos, condicionado a variedad y portainjerto.
+
+### Márgenes y límites
+- En una parcela cuadrada de 20 m, una copa circular de 14 m deja aproximadamente 3 m libres por lado si se centra. Una envolvente de 12,2 m deja aproximadamente 3,9 m por lado.
+- Esos márgenes son geométricos, no una garantía de que no haya raíces fuera del lote. Las raíces de árboles pueden extenderse más allá de la proyección de copa y dependen de suelo, agua y portainjerto.
+- Los 400 m² son superficie bruta. El acceso de mantenimiento, drenaje, anclajes o soportes deben resolverse en el plano interno; no se debe reducir la huella adulta para ganar pasillos.
+- Si una combinación documentada supera la envolvente de diseño, se deberá asignar una parcela mayor o no ofrecer esa combinación en el módulo estándar.
+
+### Decisión MGR
+**Adoptar 20 × 20 m (400 m²) como nueva parcela arbórea patrón de diseño.** Es suficiente para las dimensiones de copa adultas documentadas que pueden contrastarse hoy y brinda margen mucho más razonable que 200 m². Mantener una reserva de validación para paltos asilvestrados/genotipos excepcionales y para combinaciones de cítricos/portainjertos de vigor no especificado.
+
+Este dictamen es de diseño documental. No modifica código, base de datos, SQL, migraciones ni producción.
