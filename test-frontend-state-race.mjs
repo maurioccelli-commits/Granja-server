@@ -7,11 +7,11 @@ test("frontend invalidates a pending background refresh when a player action sta
   assert.match(html, /let stateVersion = 0;/);
   assert.match(html, /stateVersion\+\+; \/\/ invalida cualquier refresco/);
   assert.match(html, /const versionAtStart = stateVersion;/);
-  assert.match(html, /if \\(busy \\|\\| versionAtStart !== stateVersion\\) return;/);
+  assert.ok(html.includes("if (busy || versionAtStart !== stateVersion) return;"));
   // El canje manual/deep-link debe pasar por call(), que invalida refrescos anteriores.
-  assert.match(html, /call\\("codigo\\/canjear", \\{ code: v \\}\\)/);
+  assert.ok(html.includes('call("codigo/canjear", { code: v })'));
   // El parámetro de Telegram solo precarga el código; no lo canjea fuera del flujo protegido.
-  assert.match(html, /if \\(sp.length > 2\\) \\$\\("codeIn"\\)\\.value = sp\\.slice\\(2\\)\\.toUpperCase\\(\\);/);
+  assert.ok(html.includes('if (sp.length > 2) $("codeIn").value = sp.slice(2).toUpperCase();'));
 });
 
 test("a late pre-action refresh cannot overwrite the state returned by the action", () => {
