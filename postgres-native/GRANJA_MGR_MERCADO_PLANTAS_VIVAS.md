@@ -153,3 +153,33 @@ No crear tablas hasta revisar el esquema y definir transacciones, índices, inte
 - Política para semillas/lotes frente a IDs individuales.
 
 No fijar precios ni ventajas económicas arbitrarias. La compraventa mueve MGR entre jugadores, pero no crea TON ni liquidez externa por sí misma.
+
+
+## 13. Simplificación aprobada: cuándo nace el ID individual
+
+Para evitar una complejidad innecesaria, no se asignará un NFT ni un ID comercial a cada semilla almacenada. Las semillas pueden permanecer como cantidades en inventario. El ID único se crea cuando nace un ejemplar vegetal jugable por germinación/propagación, o cuando se recibe un plantín individual de vivero.
+
+Desde ese momento, el ejemplar tiene un pasaporte permanente:
+- ID único estable;
+- especie y variedad/cultivar si se conoce;
+- método y fecha de propagación, cuando corresponda;
+- edad biológica derivada de la fecha de propagación, separada de la fecha de plantación/trasplante;
+- propietario actual, ubicación y estado;
+- historial breve de acontecimientos relevantes.
+
+El historial registra hechos importantes (creación, trasplante, cambio de ubicación, hitos biológicos relevantes, tratamiento significativo, listado, venta y transferencia). No se guardará cada variación cotidiana de vigor, clima o crecimiento como evento individual: esos valores pertenecen al estado actual/simulación y se actualizan según corresponda.
+
+La transferencia conserva el mismo ID y la fecha original de propagación. No se crea una planta nueva al venderla ni al moverla entre vivero y parcela.
+
+Para evitar duplicación de complejidad, la primera versión utilizará el registro de acontecimientos para auditar cambios de propietario; no se exige una segunda tabla redundante de historial de propietarios si los eventos cubren esa necesidad. Las ofertas y ventas sí tendrán registros transaccionales propios cuando se implemente el mercado.
+
+## 14. Auditoría de la fundación actual
+
+La fundación revisada tiene IDs técnicos en `mgr_farm_trees` y `mgr_farm_plantings`, pero todavía no implementa una identidad universal:
+- el árbol está asociado al propietario y parcela actuales;
+- la persistencia de árbol filtra por propietario y no implementa transferencia;
+- la plantación de superficie no conserva todavía un pasaporte vegetal completo;
+- `planted_at` no sustituye a `propagated_at`, porque trasplantar no debe reiniciar la edad;
+- no existen todavía eventos de vida, viveros, listados ni compraventa.
+
+Antes de implementar mercado se debe introducir una identidad vegetal central y hacer que los registros de ubicación/producción apunten al mismo ejemplar, evitando IDs duplicados o plantas paralelas. No crear una nueva migración ni alterar la 014 hasta cerrar este diseño y revisar el estado de despliegue.
