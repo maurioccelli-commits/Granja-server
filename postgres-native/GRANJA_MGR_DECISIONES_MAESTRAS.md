@@ -747,3 +747,19 @@ Decisiones:
 7. No implementar ni migrar todavía: esta revisión es documental y estática.
 
 Documento detallado: `postgres-native/GRANJA_MGR_DISENO_MODULOS_FISICOS_V1.md`, sección 14. Se corrigió además `GRANJA_MGR_ISOLATED_DESIGN.md` para aclarar que la granja común no aporta geometría ni lógica reutilizable.
+
+
+## 44. Superficie patrón de parcelas y capacidad agronómica — 2026-12-15
+
+Se aprueba una superficie total patrón de **200 m² por parcela** para el diseño físico MGR.
+
+- Las diez parcelas arbóreas conservan su identidad lógica independiente y cada una admite un único ejemplar.
+- Las demás parcelas usan los mismos 200 m² como referencia, calculando la capacidad por especie/material, porte adulto, sistema de cultivo, filas, pasillos y soportes.
+- Los 200 m² son superficie total; no equivalen automáticamente a superficie plantable. Deben descontarse accesos, márgenes, drenajes, instalaciones y estructuras.
+- La forma geométrica queda pendiente; 14,14 × 14,14 m es solo una representación cuadrada posible.
+- Los ejemplares juveniles reservan desde la plantación su espacio adulto previsto. La poda queda a elección del jugador y no será requisito para que la parcela admita el ejemplar.
+- No se establece un límite universal de cinco plantas por parcela. Algunas especies pueden admitir más; otras, especialmente trepadoras o arbustos vigorosos, requieren más espacio y estructuras.
+- Las separaciones publicadas son referencias contextualizadas, no cupos definitivos. Las fichas de cada especie/cultivar y el plano útil determinarán la capacidad real.
+- Frambuesa y zarzamora requieren modelar setos, expansión por brotes y sistema de conducción; kiwi, curuba y granadilla requieren soporte y superficie estructural; polinización y composición varietal pueden limitar la plantación aunque exista espacio.
+
+Se documentó el primer estudio en postgres-native/GRANJA_MGR_DISENO_MODULOS_FISICOS_V1.md, sección 15. La superficie de 200 m² está aprobada como decisión de diseño; geometría exacta, superficie útil y capacidades individuales siguen pendientes. No se implementó código, SQL, migraciones ni despliegues.
