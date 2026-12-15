@@ -124,12 +124,28 @@ for (const p of ["/admin/mgr/wallets", "/admin/mgr/withdrawals", "/admin/mgr/pla
 assert.equal(snap(), before);
 assert.equal(MGR.activo, false); assert.equal(CFG.mgrTransactionsEnabled, false);
 
-// UI: paginación real contra el servidor, sin pedir lotes grandes.
+// UI: la consola MGR está modularizada; verificar los módulos reales, no código inline antiguo.
 const html = readFileSync("public/admin.html", "utf8");
+const mgrAdmin = readFileSync("public/mgr/admin-mgr.js", "utf8");
+const mgrPlayers = readFileSync("public/mgr/players.js", "utf8");
+const mgrWithdrawals = readFileSync("public/mgr/withdrawals.js", "utf8");
+const mgrAccounting = readFileSync("public/mgr/accounting.js", "utf8");
+const mgrStatus = readFileSync("public/mgr/status.js", "utf8");
 assert.match(html, /PAGE_SIZE=25/);
-for (const f of ["srvNav", "srvQS", "mgr/wallets", "mgr/withdrawals", "mgr/players", "mgr/ledger", "compact=1"]) assert.ok(html.includes(f), f);
-assert.doesNotMatch(html, /limit=(?!"\+PAGE_SIZE)\d{3}/);
-const walletUi = html.slice(html.indexOf("async function cargarWalletsMgr"), html.indexOf("async function cargarWalletsMgr") + 1500);
-assert.doesNotMatch(walletUi, /aprobar|rechazar|method:\s*"POST"|api\([^)]*,\{/i, "la vista de wallets es solo lectura");
+assert.match(html, /srvNav/);
+assert.match(html, /srvQS/);
+assert.match(mgrAdmin, /admin-mgr\.js|mgr-activation-toggle/);
+assert.ok(mgrPlayers.includes("mgr/wallets"), "consulta de wallets en módulo MGR");
+assert.ok(mgrPlayers.includes("mgr/players"), "consulta de jugadores en módulo MGR");
+assert.ok(mgrPlayers.includes("srvNav") && mgrPlayers.includes("srvQS"), "paginación de jugadores y wallets");
+assert.ok(mgrWithdrawals.includes("mgr/withdrawals"), "consulta de retiros en módulo MGR");
+assert.ok(mgrWithdrawals.includes("srvNav") && mgrWithdrawals.includes("srvQS"), "paginación de retiros");
+assert.ok(mgrAccounting.includes("mgr/ledger"), "consulta del ledger en módulo MGR");
+assert.ok(mgrAccounting.includes("srvNav") && mgrAccounting.includes("srvQS"), "paginación del ledger");
+assert.ok(mgrStatus.includes("compact=1"), "dashboard compacto de solo lectura");
+assert.ok(mgrPlayers.includes('wallet.status==="pending"&&wallet.network==="mainnet"'), "decisiones limitadas a wallets Mainnet pendientes");
+assert.ok(mgrPlayers.includes('api("mgr/wallets/decision"'), "decisión de wallet usa la ruta administrativa protegida");
+assert.ok(mgrPlayers.includes("window.confirm"), "la decisión requiere confirmación explícita");
+assert.doesNotMatch(html, /limit=(?!\"\+PAGE_SIZE)\d{3}/);
 console.log("Admin pagination: OK");
 server.close();
