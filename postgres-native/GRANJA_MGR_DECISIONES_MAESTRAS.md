@@ -611,3 +611,20 @@ Se amplió `GRANJA_MGR_ADDENDUM_ARBOLES_FRUTALES_V1.md` con las secciones 28 y 2
 - La compatibilidad no documentada para una combinación copa–patrón queda pendiente y no puede publicarse como validada.
 
 Estado: documentación e investigación en rama feature. Sin cambios de código, SQL, DB, catálogo ejecutable, economía, balances, contrato, Railway o producción. No se ejecutaron pruebas ni despliegues.
+
+
+## 35. Simplificación progresiva de la simulación biológica — 2026-12-15
+
+Se adopta un criterio de implementación gradual para Granja MGR:
+
+- Cada especie tendrá una ficha inicial breve: identidad, ambiente, crecimiento, producción, reproducción y manejo esencial.
+- El primer motor no será una enciclopedia ni un simulador fisiológico completo. Modelará solo variables que cambien decisiones del jugador, resultados productivos o diferencias relevantes entre especies.
+- Variables base: edad/etapa, estado general, ambiente resumido, estado productivo y eventos/cuidados del historial.
+- Los detalles específicos (variedades, portainjertos, polinización, enfermedades, nutrición, poda especializada y parámetros regionales) se incorporarán por etapas.
+- La simplificación no autoriza a inventar datos. Lo desconocido se etiqueta como provisional/pendiente; las operaciones que dependan de un dato crítico no validado permanecen bloqueadas.
+- La identidad y trazabilidad del ejemplar no se alteran al ampliar su ficha o su comportamiento.
+- No se desarrollará ahora un simulador químico, fisiológico o fitopatológico complejo.
+
+Se incorporaron las primeras fichas simplificadas de granado, higuera, aguacatero y papaya en el addendum de árboles frutales, sección 30.
+
+Estado: decisión de diseño y documentación en rama feature. Sin cambios de código ejecutable, SQL, DB, economía, balances, contrato, Railway ni producción.
