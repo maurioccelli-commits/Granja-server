@@ -8,6 +8,10 @@ test("frontend invalidates a pending background refresh when a player action sta
   assert.match(html, /stateVersion\+\+; \/\/ invalida cualquier refresco/);
   assert.match(html, /const versionAtStart = stateVersion;/);
   assert.ok(html.includes("if (busy || versionAtStart !== stateVersion) return;"));
+  assert.ok(html.includes("function setStateIfCurrent(s, versionAtStart)"));
+  assert.ok(html.includes("setStateIfCurrent(reclamo, claimVersion)"));
+  assert.ok(html.includes("setStateIfCurrent(v, versionAtStart)"));
+  assert.ok(html.includes("setStateIfCurrent(freshState, versionAtStart)"));
   // El canje manual/deep-link debe pasar por call(), que invalida refrescos anteriores.
   assert.ok(html.includes('call("codigo/canjear", { code: v })'));
   // El parámetro de Telegram solo precarga el código; no lo canjea fuera del flujo protegido.
