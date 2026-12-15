@@ -37,8 +37,18 @@ export function validateMgrFarmInventoryChange({ quantity, delta }) {
 }
 
 export function validateMgrFarmPurchase({ priceNano, balanceNano }) {
-  if (!Number.isSafeInteger(priceNano) || priceNano <= 0) reject("Precio MGR inválido");
-  if (!Number.isSafeInteger(balanceNano) || balanceNano < 0) reject("Saldo MGR inválido");
-  if (balanceNano < priceNano) reject("Saldo MGR insuficiente");
-  return balanceNano - priceNano;
+  // PostgreSQL BIGINT values can exceed Number.MAX_SAFE_INTEGER. Keep nano-MGR
+  // as BigInt end-to-end; callers must pass integer strings or BigInts.
+  let price;
+  let balance;
+  try {
+    price = typeof priceNano === "bigint" ? priceNano : BigInt(priceNano);
+    balance = typeof balanceNano === "bigint" ? balanceNano : BigInt(balanceNano);
+  } catch {
+    reject("Importe MGR inválido");
+  }
+  if (price <= 0n) reject("Precio MGR inválido");
+  if (balance < 0n) reject("Saldo MGR inválido");
+  if (balance < price) reject("Saldo MGR insuficiente");
+  return balance - price;
 }
