@@ -6,6 +6,20 @@ let cachedPool = null, cachedPoolUntil = 0;
 const MGR_MASTER_RAW = "0:945da96a0027ed7c48e7e121711482937b37981c937aa3f8aac4942e294dcaf3";
 const TON_NATIVE_ADDRESS = "EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c";
 const rawAddress = value => Address.parse(String(value || "")).toRawString().toLowerCase();
+const DEFAULT_MAX_PRICE_IMPACT_PERCENT = 3;
+export function getMGRMaxPriceImpactPercent(env = process.env) {
+  const configured = env.MGR_MAX_PRICE_IMPACT_PERCENT;
+  const value = configured == null || String(configured).trim() === "" ? DEFAULT_MAX_PRICE_IMPACT_PERCENT : Number(configured);
+  if (!Number.isFinite(value) || value <= 0 || value > 20) throw new Error("MGR_MAX_PRICE_IMPACT_PERCENT debe ser mayor que 0 y no superar 20.");
+  return value;
+}
+export function assertMGRPriceImpactAllowed(quote, env = process.env) {
+  const maximum = getMGRMaxPriceImpactPercent(env);
+  const impact = Number(quote?.priceImpactPercent);
+  if (!Number.isFinite(impact) || impact < 0) throw new Error("STON.fi no devolvió un impacto de precio válido; se bloqueó la operación por seguridad.");
+  if (impact > maximum) throw Object.assign(new Error("Esta operación supera el límite de impacto del " + maximum + "%. Reducí la cantidad e intentá nuevamente. Impacto estimado: " + impact.toFixed(3) + "%."), { status: 422, code: "MGR_PRICE_IMPACT_LIMIT", priceImpactPercent: impact, maxPriceImpactPercent: maximum });
+  return { allowed: true, priceImpactPercent: impact, maxPriceImpactPercent: maximum };
+}
 
 const friendlyAddress = value => /^(?:EQ|UQ)[A-Za-z0-9_-]{40,60}$/.test(String(value || "").trim());
 const assetData = response => response?.asset || response || {};
@@ -222,9 +236,10 @@ export async function simulateMGRExchangeQuote({ direction, amount, fetchImpl = 
   }
   const feePercent = Number(simulation.fee_percent);
   const priceImpactPercent = Number(simulation.price_impact) * 100;
-  if (!Number.isFinite(feePercent) || !Number.isFinite(priceImpactPercent)) {
+  if (!Number.isFinite(feePercent) || !Number.isFinite(priceImpactPercent) || feePercent < 0 || priceImpactPercent < 0) {
     throw new Error("STON.fi devolvió una comisión o impacto de precio inválidos.");
   }
+  const maxPriceImpactPercent = getMGRMaxPriceImpactPercent(process.env);
   return {
     ok: true,
     readOnly: true,
@@ -235,6 +250,8 @@ export async function simulateMGRExchangeQuote({ direction, amount, fetchImpl = 
     minOutputAmount: fromAtomicUnits(simulation.recommended_min_ask_units || simulation.min_ask_units, askDecimals),
     feePercent,
     priceImpactPercent,
+    maxPriceImpactPercent,
+    priceImpactAllowed: priceImpactPercent <= maxPriceImpactPercent,
     slippageTolerance: Number(simulation.slippage_tolerance) * 100,
     gasBudgetTON: simulation.gas_params?.gas_budget ? fromAtomicUnits(simulation.gas_params.gas_budget, 9) : null,
     estimatedGasConsumptionTON: simulation.gas_params?.estimated_gas_consumption ? fromAtomicUnits(simulation.gas_params.estimated_gas_consumption, 9) : null,
@@ -278,6 +295,7 @@ export async function buildMGRExchangeTransaction({ direction, amount, walletAdd
   const owner = Address.parse(String(walletAddress));
   if (owner.workChain !== 0) throw new Error("La wallet debe pertenecer a TON Mainnet.");
   const quote = await simulateMGRExchangeQuote({ direction, amount });
+  assertMGRPriceImpactAllowed(quote, env);
   if (rawAddress(quote.routerInfo.address) !== rawAddress(quote.routerAddress)) throw new Error("El Router de la simulación no coincide con el Router verificado.");
   if (String(quote.gramAssetKind).toLowerCase() !== "ton" || rawAddress(quote.tokenGRAMAddress) !== rawAddress(TON_NATIVE_ADDRESS)) {
     throw new Error("El SDK no puede preparar la ruta: GRAM no coincide con el TON nativo verificado.");
