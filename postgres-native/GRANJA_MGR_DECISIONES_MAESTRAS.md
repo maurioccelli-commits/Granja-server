@@ -2,8 +2,8 @@
 
 **Propósito:** conservar decisiones, restricciones, pendientes y estado real del trabajo para que el proyecto pueda continuar entre conversaciones sin perder contexto.
 
-**Última actualización:** 2026-12-15 (diseño del vivero administrativo y mercado)
-**Rama de trabajo:** `feature/granja-mgr-isolated-foundation-20261215`  
+**Última actualización:** 2026-12-15 (fichas botánicas preliminares de las nueve especies de parcelas)
+**Rama de trabajo:** `feature/granja-mgr-core-model-20261215`  
 **Base conocida:** `7a7f3bc899e3c2c46249bbe0da5c44e8a67f306a`  
 **Commit previo al registro:** `bbe78950e6c4f1af49b699a32f19f40abd92dbaa`
 
@@ -345,3 +345,21 @@ Se definieron invariantes de integridad, concurrencia, idempotencia y contabilid
 Rama nueva de trabajo: `feature/granja-mgr-core-model-20261215`, creada desde `feature/granja-mgr-isolated-foundation-20261215`.
 
 Estado de este bloque: documentación técnica añadida y registrada en Git. No se creó SQL ni código ejecutable; no se ejecutaron pruebas ni consultas a bases de datos; no se tocó producción, Railway, balances ni datos de jugadores; no hubo merge ni despliegue.
+
+
+## 20. Fichas botánicas preliminares de las nueve especies de parcelas — 2026-12-15
+
+Documento: `postgres-native/GRANJA_MGR_FICHAS_BOTANICAS_PARCELAS_V1.md`.
+
+Se realizó una primera investigación botánica para naranjo, limonero, peral, ciruelo, granado, higuera, aguacatero, papaya y kiwi. Hallazgos que afectan directamente al modelo:
+- Naranjo y limonero requieren registrar cultivar y portainjerto; el patrón influye en vigor, arquitectura, rendimiento, calidad y tolerancia a estrés.
+- Peral debe distinguir grupos europeos y asiáticos, sus ventanas de floración y compatibilidad de polinización; también difieren en el punto de cosecha y maduración.
+- “Ciruelo” no es una unidad suficientemente precisa: se deben separar grupos europeos, japoneses y otros híbridos, con matrices de compatibilidad propias.
+- Higuera debe distinguir tipos común, Smyrna, San Pedro y caprifigo; sus requisitos de polinización son distintos.
+- Aguacate necesita ficha de cultivar, tipo floral A/B, polinizadores y drenaje; el anegamiento aumenta el riesgo de pudrición radicular.
+- Papaya es una planta herbácea arborescente, no un árbol leñoso; presenta plantas masculinas, femeninas y hermafroditas, y el sexo no debe asignarse arbitrariamente a una plántula.
+- Kiwi es una liana leñosa de conducción; muchas variedades son dioicas y requieren macho compatible, hembra y floración coincidente.
+
+Se separaron hechos respaldados de parámetros pendientes. No se copiaron tiempos, temperaturas, horas de frío, rendimientos ni distancias regionales como constantes universales. Granado y los cultivares concretos de cítricos requieren investigación adicional antes de habilitar sus fichas productivas.
+
+Estado: investigación/documentación solamente. No se modificó catálogo ejecutable, SQL, base de datos, balances, servicios ni producción; no se ejecutaron pruebas ni despliegues.
