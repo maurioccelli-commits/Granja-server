@@ -441,3 +441,21 @@ Reglas:
 Ejemplo: “Saúco” será el grupo; dentro se investigarán especies de *Sambucus*; dentro de cada especie se podrán distinguir tipos y cultivares. El catálogo no ha decidido todavía cuáles estarán disponibles. La misma jerarquía se aplicará a grosellas, arándanos, zarzamoras, cítricos y otros grupos diversos.
 
 La especificación de arquitectura y el addendum taxonómico incorporan esta jerarquía. Es una decisión de organización e investigación; no habilita cultivos ni autoriza código, SQL, DB, despliegue o cambios en producción.
+
+
+## 24. Cuidados fieles a la biología de cada especie — 2026-12-15
+
+El usuario confirmó expresamente que cada especie debe recibir sus propios cuidados y que el juego debe respetarlos.
+
+Regla fundamental:
+- Cada especie/taxón tendrá perfil biológico y cuidados propios, no heredados automáticamente del grupo comercial ni de otra especie cercana.
+- Los cultivares, subespecies y tipos tendrán ajustes adicionales cuando las diferencias estén respaldadas.
+- Las necesidades se investigarán en contexto regional y contemplarán, cuando corresponda, clima, temperatura, luz, suelo, pH, drenaje, agua, nutrición, poda, conducción, propagación, polinización, compatibilidad, fenología, reposo, sanidad y cosecha.
+- Se podrán compartir reglas técnicas entre especies solo cuando exista evidencia de que son aplicables a ambas; no por comodidad del código.
+- Cada dato conservará fuente, contexto geográfico, confianza y revisión.
+- Cuando falte evidencia crítica, no se inventarán valores ni cuidados. El atributo quedará pendiente y se bloquearán las operaciones que dependan de él hasta resolverlo.
+- La fidelidad biológica prevalece sobre la simplificación de implementación.
+
+Esta regla se aplica a todos los grupos de Granja MGR: árboles, arbustos, pequeños frutos, trepadoras y futuras incorporaciones.
+
+Estado: decisión de diseño/documentación; no modifica catálogo activo, código, SQL, DB, economía, Railway ni producción.
