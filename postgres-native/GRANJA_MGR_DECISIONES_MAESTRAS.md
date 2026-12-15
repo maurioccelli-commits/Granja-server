@@ -667,3 +667,17 @@ Se creó `postgres-native/GRANJA_MGR_CATALOGO_MAESTRO_TAXONOMICO_V1.md`.
 - Se proponen claves legibles estables; no son todavía IDs de base de datos ni seeds ejecutables.
 
 Estado: documentación en rama feature. No se modificó código ejecutable, SQL, DB, inventarios, economía, balances, contrato, Railway o producción. No se ejecutaron pruebas ni despliegues.
+
+## 39. Puertas de habilitación para vivero y mercado — 2026-12-15
+
+Se creó `postgres-native/GRANJA_MGR_REGLAS_HABILITACION_CATALOGO_V1.md`.
+
+- Se separan los estados en investigación, documentado, listo para vivero, listo para mercado, suspendido y retirado.
+- Se establecen puertas independientes de identidad, ficha jugable mínima, tipo de material, seguridad/normativa, trazabilidad y reglas de producción.
+- La autorización se aplica por operación concreta: una planta juvenil puede estar habilitada para venta aunque todavía no se pueda prometer cosecha.
+- Injertos, dioecia, polinización, taxones ambiguos y especies invasoras tienen controles específicos.
+- El vivero administrativo no puede generar plantas productivas ni ocultar historial; el control debe contrastar perfil, edad y eventos.
+- Suspender una oferta no borra ejemplares ni historial; una transferencia conserva el mismo ID.
+- Toda transición de habilitación queda auditada con motivo, actor, fecha, evidencia y alcance.
+
+Estado: especificación documental en rama feature. Sin cambios de código ejecutable, SQL, DB, inventarios, ofertas, economía, balances, contrato, Railway o producción. No se ejecutaron pruebas ni despliegues.
