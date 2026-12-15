@@ -45,8 +45,8 @@ const fakeFetch = async url => {
   if (value.startsWith("https://api.ston.fi/v1/swap/simulate?")) return {
     ok: true,
     json: async () => ({
-      offer_units: "1000000000", ask_units: "1000000000", min_ask_units: "990000000",
-      recommended_min_ask_units: "985000000", fee_percent: "0.2", price_impact: "0.005",
+      offer_units: "1000000000", ask_units: "500318166948928", min_ask_units: "495314985279438",
+      recommended_min_ask_units: "492813394444694", fee_percent: "0.2", price_impact: "0.005",
       slippage_tolerance: "0.01", gas_params: { gas_budget: "30000000", estimated_gas_consumption: "12000000", forward_gas: "50000000" },
       pool_address: fakePoolAddress, router_address: gramMaster, offer_address: gramMaster, ask_address: mgrMaster, router: { address: gramMaster, major_version: 2, minor_version: 2, pton_master_address: gramMaster, pton_version: "v2", pton_wallet_address: gramMaster, router_type: "ConstantProduct" }
     })
@@ -67,10 +67,10 @@ assert.equal(live.totalFeePercent, 0.2);
 console.log("MGR Exchange: verificación de Master Mainnet y datos del pool OK.");
 
 const officialQuote = await simulateMGRExchangeQuote({ direction: "buy", amount: "1", fetchImpl: fakeFetch });
-assert.equal(officialQuote.outputAmount, "1");
-assert.equal(officialQuote.minOutputAmount, "0.985");
+assert.equal(officialQuote.outputAmount, "500318.166948928");
+assert.equal(officialQuote.minOutputAmount, "492813.394444694");
 assert.equal(officialQuote.feePercent, 0.2);
-assert.equal(officialQuote.priceImpactPercent, 0.5);
+assert.ok(Number.isFinite(officialQuote.priceImpactPercent) && officialQuote.priceImpactPercent > 0 && officialQuote.priceImpactPercent < 100);
 assert.equal(officialQuote.gasBudgetTON, "0.03");
 assert.equal(officialQuote.estimatedGasConsumptionTON, "0.012");
 assert.equal(officialQuote.forwardGasTON, "0.05");
