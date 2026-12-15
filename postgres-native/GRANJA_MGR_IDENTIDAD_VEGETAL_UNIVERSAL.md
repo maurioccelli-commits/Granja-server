@@ -145,3 +145,22 @@ No existe aún SQL aprobado para `mgr_farm_plants`, `mgr_farm_plant_events` ni u
 ## 9. Estado de este trabajo
 
 Documento de diseño guardado en rama feature. No se modificó código, migraciones, datos ni servicios. No se ejecutaron tests ni SQL. No se realizó merge ni despliegue. La producción permanece fuera de este trabajo.
+
+
+## 10. Corrección de alcance — Granja MGR es un sistema nuevo e independiente
+
+**Esta sección reemplaza cualquier interpretación anterior de integración, adaptación, backfill o migración de plantas existentes descrita en las secciones 2, 3, 4 y 7 de este documento.**
+
+El usuario aclaró que no hay plantas que migrar: las plantas/árboles del sistema agrícola anterior pertenecen a otro sistema. Granja MGR será un sistema nuevo.
+
+En consecuencia:
+- No migrar ni importar plantas, árboles, plantaciones, semillas, cosechas o inventarios del sistema anterior.
+- No hacer backfill, reconciliación de propietarios ni conversión de IDs antiguos.
+- No enlazar `mgr_farm_plants` con las tablas agrícolas antiguas como fuente de identidad o datos.
+- La identidad universal se crea nativamente dentro de Granja MGR cuando nace un ejemplar jugable o se incorpora un plantín individual.
+- Los registros preliminares `mgr_farm_trees` y `mgr_farm_plantings` de la rama son prototipos técnicos revisables, no entidades heredadas que deban preservarse ni fuente de plantas.
+- Las únicas integraciones compartidas previstas son la identidad/cuenta del jugador y el saldo MGR canónico/ledger financiero autorizado. Todo el dominio agrícola será propio de MGR.
+
+El modelo limpio queda desarrollado en `postgres-native/GRANJA_MGR_MODELO_DATOS_NUEVO_INDEPENDIENTE.md`. La descripción anterior de enlazar árboles/plantaciones existentes mediante backfill queda descartada.
+
+Estado: corrección documental. No se modificó código, SQL, datos, base de datos ni servicios; no se ejecutaron pruebas ni despliegues.
