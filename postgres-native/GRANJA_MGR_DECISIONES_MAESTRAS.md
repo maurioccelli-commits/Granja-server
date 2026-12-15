@@ -628,3 +628,15 @@ Se adopta un criterio de implementación gradual para Granja MGR:
 Se incorporaron las primeras fichas simplificadas de granado, higuera, aguacatero y papaya en el addendum de árboles frutales, sección 30.
 
 Estado: decisión de diseño y documentación en rama feature. Sin cambios de código ejecutable, SQL, DB, economía, balances, contrato, Railway ni producción.
+
+## 36. Fichas iniciales simplificadas de pequeños frutos — 2026-12-15
+
+Se creó `postgres-native/GRANJA_MGR_FICHAS_PEQUENOS_FRUTOS_V1.md` como catálogo de fichas iniciales para frambuesa, zarzamora, arándanos, grosellas, uchuva, agraz, mortiño, murtilla, maqui, calafate, rosa mosqueta, saúcos, curuba, taxo, lulo y granadilla.
+
+- Las fichas siguen una estructura común: identidad, ambiente, crecimiento, producción, reproducción y manejo.
+- Se conservan diferencias reales entre especies y grupos: tipos de caña en frambuesa/zarzamora; grupos de arándano; tres perfiles separados de grosella; procedencia y domesticación pendiente de agraz/mortiño; ecotipos/cultivares de murtilla; dioecia del maqui; propagación por lote del calafate; riesgo invasor regional de rosa mosqueta; especies distintas de saúco; identidad taxonómica pendiente para taxo; y soporte/polinización específicos de pasifloras.
+- Los nombres regionales no crean especies ni inventarios duplicados. Los taxones ambiguos no habilitan propagación, cruces ni parámetros definitivos hasta confirmar identidad.
+- No se inventan calendarios, rendimientos, dosis ni umbrales universales. Los datos críticos pendientes bloquean la operación que dependa de ellos.
+- El documento define reglas mínimas para etapas, arquitectura de crecimiento, polinización, ambiente, cosecha y trazabilidad, sin introducir un simulador complejo.
+
+Estado: documentación en rama feature. No se modificó código ejecutable, SQL, DB, inventarios, economía, balances, contrato, Railway ni producción. No se ejecutaron pruebas ni despliegues.
