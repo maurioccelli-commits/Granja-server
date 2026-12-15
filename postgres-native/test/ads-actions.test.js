@@ -71,7 +71,7 @@ test("Adsgram with provider callback secret waits for the authenticated server c
 });
 test("Monetag claim reports non-valued, rewarded and pending ticket states",async()=>{
  const actions=createAdsActionHandlers({config:cfg});
- const nonValued=client({ticket:{status:"non_valued"}}),rewarded=client({ticket:{status:"rewarded"}}),pending=client({ticket:{status:"pending"}});
+ const nonValued=client({ticket:{status:"non_valued"}}),rewarded=client({ticket:{status:"rewarded"}}),pending=client({ticket:{ymid:"123_x",status:"pending"}});
  assert.deepEqual(await actions["anuncio/reclamar"]({...ctx,client:nonValued},player(),{prov:"monetag",ymid:"123_x"}),{notRewarded:true,ymid:"123_x"});
  assert.deepEqual(await actions["anuncio/reclamar"]({...ctx,client:rewarded},player(),{prov:"monetag",ymid:"123_x"}),{ok:true,rewarded:true,duplicate:true,ymid:"123_x"});
  assert.deepEqual(await actions["anuncio/reclamar"]({...ctx,client:pending},player(),{prov:"monetag",ymid:"123_x"}),{pending:true,ymid:"123_x"});
