@@ -1,0 +1,209 @@
+# Granja MGR — registro maestro de decisiones y continuidad
+
+**Propósito:** conservar decisiones, restricciones, pendientes y estado real del trabajo para que el proyecto pueda continuar entre conversaciones sin perder contexto.
+
+**Última actualización:** 2026-12-15  
+**Rama de trabajo:** `feature/granja-mgr-isolated-foundation-20261215`  
+**Base conocida:** `7a7f3bc899e3c2c46249bbe0da5c44e8a67f306a`  
+**Commit previo al registro:** `bbe78950e6c4f1af49b699a32f19f40abd92dbaa`
+
+## 1. Principio rector aprobado
+
+Granja MGR debe ser un ecosistema agrícola virtual lo más fiel posible a la realidad. No es solamente una lista de cultivos con tiempos arbitrarios. Debe representar ubicación, clima, estaciones, suelos, necesidades biológicas, propagación, crecimiento, floración, polinización, fructificación, cosecha, reposo, longevidad y comercialización de plantas vivas.
+
+La simulación debe ser realista pero jugable: explicar los riesgos, permitir mitigaciones y evitar pérdidas arbitrarias. Las simplificaciones de juego deben conservar relaciones biológicas y agronómicas razonables.
+
+La arquitectura debe admitir futuras familias vegetales, incluidas flores, ornamentales, aromáticas, medicinales y forestales, sin reconstruir los sistemas fundamentales.
+
+## 2. Integración y aislamiento
+
+- Granja MGR es una sección dentro de la Mini App Telegram Mini Granja existente; no es una aplicación separada.
+- Comparte identidad del jugador y saldo MGR canónico.
+- Mantiene separados parcelas, superficies, plantaciones, plantas vivas, semillas, frutos, insumos, cosechas y registros.
+- No reutiliza estado, tablas, handlers ni catálogos de la granja común.
+- No modificar la granja común ni sus cultivos sin aprobación expresa.
+- El mercado MGR usa el saldo MGR existente y operaciones contables auditables.
+- Cosechar frutos o flores no genera MGR automáticamente.
+
+## 3. Arquitectura espacial aprobada: siete módulos
+
+La organización acordada por el usuario es:
+
+1. **Módulo 1 — Árboles, parcelas 1 a 5.** Reutilizar como referencia el sistema de parcelas que ya está desplegado en Mini Granja.
+2. **Módulo 2 — Árboles, parcelas 6 a 10.** Mismo funcionamiento que el módulo 1; completa diez parcelas permanentes.
+3. **Módulo 3 — Camellones con soporte.**
+4. **Módulo 4 — Camellones de suelo ácido.**
+5. **Módulo 5 — Hileras de arbustos.**
+6. **Módulo 6 — Pérgolas y espalderas.**
+7. **Módulo 7 — Suelo abierto para plantas y arbustos.**
+
+Los módulos 1 y 2 reutilizan el patrón funcional/visual de parcelas existentes; no rediseñar desde cero el mecanismo de parcelas. Los módulos 3 a 7 son superficies nuevas y deben modelarse de acuerdo con huella, separación, suelo, soporte y capacidad real de las especies. No fijar capacidades arbitrarias antes de documentar dimensiones y espaciamientos.
+
+## 4. Catálogo vegetal inicial
+
+### Frutales/árboles y plantas de parcela
+- Naranjo.
+- Limonero.
+- Peral.
+- Ciruelo.
+- Granado.
+- Higuera.
+- Aguacatero.
+- Papaya.
+- Kiwi (trepadora; requiere soporte y considerar polinización/sexo y cultivar).
+
+Papaya se mantiene dentro de las nueve especies iniciales de la zona de árboles, según decisión anterior, aunque su forma biológica sea una planta/pequeño árbol y no un árbol leñoso convencional.
+
+### Pequeños frutos y arbustos aprobados como candidatos
+- Frambuesa.
+- Zarzamora.
+- Arándano.
+- Grosella.
+- Uchuva / uvilla / aguaymanto.
+- Agraz.
+- Mortiño.
+- Murtilla / murta.
+- Maqui.
+- Calafate.
+- Rosa mosqueta.
+- Saúco.
+- Curuba.
+- Lulo / naranjilla.
+- Taxo.
+- Granadilla.
+
+**Precaución taxonómica:** taxo y curuba pueden ser nombres regionales o entidades botánicas próximas/solapadas según región. No crear dos cultivos independientes hasta resolver identidad, especie y/o cultivar. La lista contiene candidatos aprobados, pero el mapeo final a códigos y superficies todavía requiere revisión.
+
+### Exclusiones/decisiones de la granja común
+- Frutilla y mango permanecen en la granja común. No retirarlos, renombrarlos ni alterar sus IDs.
+- No proponerlos como novedades exclusivas de MGR.
+- La auditoría previa en PostgreSQL no encontró inventario ni plantación de frutilla/mango entre los registros examinados; aun así, el usuario decidió dejarlos en el catálogo común para evitar riesgo técnico.
+- Catálogo común verificado anteriormente: 25 cultivos, IDs 0–24; frutilla ID 10 y mango ID 22. No modificar.
+
+## 5. Superficies y criterios agronómicos
+
+Las cinco superficies describen el tipo de preparación, disposición o estructura aérea; todas las plantas enraizan en suelo:
+- Camellones con soporte: cañas/ramas que requieren hileras y conducción.
+- Camellones de suelo ácido: sustrato y pH controlados para especies acidófilas.
+- Hileras de arbustos: separación entre filas y plantas, normalmente sin estructura aérea.
+- Pérgolas y espalderas: estructura obligatoria para trepadoras.
+- Suelo abierto: ejemplares con espacio individual o distribución según porte.
+
+Cada especie tendrá requisitos específicos y huella/espaciamiento. Una superficie podrá admitir varias plantas si el diseño real lo permite, pero la capacidad se calcula desde dimensiones y espaciamiento, no desde números arbitrarios.
+
+## 6. Ubicación y clima
+
+- El jugador elige y confirma la ubicación de su granja; no se le asigna una región arbitrariamente.
+- La ubicación es la ubicación ficticia de la granja y no equivale a la residencia del jugador.
+- No usar GPS del dispositivo sin consentimiento separado.
+- Guardar localidad, coordenadas confirmadas, elevación disponible, zona horaria, hemisferio, fuente, resolución y confianza.
+- Construir perfil con normales climáticas históricas y variabilidad; usar tiempo reciente/pronóstico solo para eventos acotados, no como sustituto del clima histórico.
+- Considerar temperatura mínima/media/máxima, lluvia, humedad, radiación/fotoperíodo, evapotranspiración, riesgo de heladas y horas de frío cuando corresponda.
+- En regiones tropicales modelar temporadas húmedas/secas además de estaciones convencionales.
+- Los datos regionales o de grilla no equivalen a microclima exacto de parcela; comunicar incertidumbre.
+- Fuentes candidatas: Open-Meteo y NASA POWER. Revisar cobertura, resolución, atribución, licencia y condiciones comerciales antes de producción.
+- Proveedores intercambiables, caché, perfiles versionados y operación degradada si una API falla. No consultar APIs en cada apertura, plantación o cosecha.
+- Clima real como referencia; variabilidad mensual simulada reproducible/auditable.
+
+Documento detallado: `GRANJA_MGR_CLIMA_REAL_Y_CALENDARIO.md`.
+
+## 7. Reloj agrícola y biología
+
+- Regla de juego conversada: **un día real equivale a un mes agrícola de juego**.
+- Mantener separado tiempo real del servidor y fecha agrícola simulada de cada granja.
+- No aplicar una suma de edad uniforme a todas las especies sin considerar dormancia, frío, temperatura, agua, fotoperíodo y fases biológicas.
+- Distinguir edad hasta primera producción de tiempo de floración/cuajado/maduración del fruto.
+- Diferenciar propagación por semilla, esqueje, división, plantín, injerto y portainjerto cuando alteren vigor, adaptación o edad productiva.
+- Árboles y arbustos tendrán etapa juvenil, producción inicial, producción adulta y declive gradual; no desaparecerán súbitamente por un límite arbitrario.
+- Las especies tendrán temporadas y ventanas de propagación/trasplante/cosecha propias.
+- Incluir polinización, variedades compatibles y ejemplares masculinos/femeninos cuando aplique.
+- Riesgos climáticos deben ser graduales, explicables y mitigables; no causar muerte aleatoria sin aviso.
+
+## 8. Mercado de plantas vivas — decisión aprobada
+
+Las plantas serán bienes vivos individuales comerciables entre jugadores, no simples semillas que cambian de nombre.
+
+Ejemplo expresado por el usuario: un jugador compra una semilla, la propaga y la vende cuando es plantín de 1 mes, 6 meses, 1 año o un naranjo de 2 años. El vendedor fija el precio que quiera; otro jugador compra para continuar el desarrollo y acercarse a la cosecha.
+
+El concepto se extiende a todas las familias vegetales, no solo frutales: flores, ornamentales, aromáticas, medicinales, forestales y futuras especies.
+
+Cada ejemplar debe conservar identidad e historial:
+- especie, variedad/cultivar, portainjerto cuando aplique;
+- método de propagación y origen;
+- fecha de propagación y edad biológica;
+- etapa, tamaño/vigor y estado sanitario;
+- ubicación de cultivo y trasplantes;
+- historial de propietario/ventas;
+- aclimatación y compatibilidad climática;
+- requisitos de polinización y sexo cuando aplique.
+
+El traslado de propiedad no rejuvenece, duplica ni reinicia la planta. Una planta plantada no se puede listar como inventario libre; extracción/trasplante debe tener reglas propias y posible estrés. El comprador ve compatibilidad y advertencias climáticas antes de comprar. La venta debe ser atómica, idempotente y protegida contra doble venta; precio libre fijado por vendedor, con saldo y registro transaccional. Comisiones/impuestos no están decididos.
+
+Documento detallado: `GRANJA_MGR_MERCADO_PLANTAS_VIVAS.md`.
+
+## 9. Economía MGR y límites
+
+- Parcelas de árboles: compra definitiva, no alquiler.
+- Semillas/plantines, superficies, abonos y herramientas de Granja MGR se compran con MGR.
+- Herramientas/insumos MGR solo afectan la zona MGR.
+- Cosechas MGR quedan en inventario MGR; no se convierten automáticamente en MGR.
+- Las compras internas elegibles ya acordadas pueden tener distribución: 10% quema real en Mainnet, 30% fondo de premios y 60% tesorería general. Esto solo aplica a compras elegibles, no a depósitos, saldos retenidos, retiros, cosechas ni ventas comunes.
+- No registrar una quema real con un mero asiento contable; la quema requiere transacción Mainnet.
+- No alterar contrato MGR, pool, suministro, tesorería ni reglas de retiro sin autorización expresa.
+- No fijar precios, rendimientos, recompensas o capacidades sin diseño y aprobación.
+- El mercado entre jugadores redistribuye MGR; por sí solo no crea TON ni garantiza liquidez externa.
+
+## 10. Estado técnico conocido (no confundir con diseño)
+
+### Rama
+`feature/granja-mgr-isolated-foundation-20261215`, separada de la rama/servicio que el usuario considera producción. Los cambios de esta línea son trabajo de diseño/feature; no se han desplegado.
+
+### Archivos de fundación previamente creados
+- `postgres-native/domains/mgr-farm/catalog.js`
+- `postgres-native/domains/mgr-farm/rules.js`
+- `postgres-native/domains/mgr-farm/persistence.js`
+- `postgres-native/migrations/014_mgr_farm.sql`
+- pruebas de dominio, ciclo de vida y persistencia bajo `postgres-native/test/`
+- `postgres-native/GRANJA_MGR_ISOLATED_DESIGN.md`
+- `postgres-native/GRANJA_MGR_CLIMA_REAL_Y_CALENDARIO.md`
+
+### Implementado parcialmente en rama
+- Catálogo provisional: nueve especies para parcelas de árboles y quince pequeños frutos.
+- Reglas básicas de compra/plantación de árboles y validación de superficie.
+- Persistencia transaccional parcial para compra de parcela, plantación de árbol y cosecha de fruta.
+- Esquema SQL preliminar de tablas MGR aisladas.
+
+### No implementado/no verificado
+- Módulos UI 1–7.
+- Sistema de ubicación, geocodificación y perfiles climáticos.
+- Integración Open-Meteo/NASA POWER.
+- Calendario y simulador agroclimático.
+- Fichas biológicas validadas por especie/cultivar.
+- Superficies 3–7 completas: compras, plantación, capacidad geométrica real.
+- Inventario universal de plantas vivas y viveros.
+- Mercado de compraventa y transferencia de propiedad.
+- Propagación, injertos, portainjertos, polinización y trasplante.
+- Adaptación climática, invernaderos y mitigaciones.
+- Pantallas/API, migraciones aplicadas, pruebas PostgreSQL reales.
+- Tests de la rama no deben darse por aprobados sin ejecutar y revisar resultados.
+
+## 11. Restricciones operativas y de producción
+
+- Servicio que el usuario identifica como producción: Railway `Mini-Granja-PostgreSQL`, rama `test/postgresql-full-suite-20261214`, PostgreSQL. No confundir con el servicio antiguo `Granja-server` en main/SQLite.
+- No desplegar, fusionar, aplicar migraciones, modificar base, datos, variables ni servicios Railway sin autorización explícita.
+- No borrar servicios, volúmenes ni backups.
+- No afirmar que algo está probado/desplegado si solo está documentado o escrito en una rama.
+- Mantener avances por lotes y evitar interrumpir al usuario con solicitudes repetidas de “continúa”.
+- El usuario quiere documentación exhaustiva y continuidad; al cerrar cada bloque, actualizar este registro y los documentos específicos.
+
+## 12. Próximos pasos priorizados
+
+1. Completar documentación del modelo universal de planta viva y mercado.
+2. Revisar el esquema actual de fundación y señalar brechas sin ejecutar migraciones.
+3. Definir catálogo botánico/varietal y superficies, incluyendo huella/espaciamiento real.
+4. Diseñar ubicación/clima con una prueba comparativa de cobertura para varias regiones y hemisferios.
+5. Diseñar reloj agrícola y simulación mensual reproducible.
+6. Elaborar fichas agronómicas de cada especie con fuentes y nivel de confianza.
+7. Diseñar módulos UI 1–7 y flujos de vivero/mercado.
+8. Implementar por fases en rama feature, con pruebas automatizadas y PostgreSQL aislado de pruebas.
+9. Solo después de revisión y autorización, planificar cualquier despliegue.
