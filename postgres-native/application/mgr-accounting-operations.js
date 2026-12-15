@@ -123,8 +123,13 @@ export async function exchangeMgrForSeeds({ pool, playerId, crop, qty, crops, en
     state.seeds[crop] = total + qty;
     state.seedLots[crop] = { eligible, excluded: Math.max(0, total - eligible) + qty };
     await savePlayer(client, playerId, state, balance - amount);
+    const ledgerReference = "mgr_to_seed_" + String(playerId) + "_" + String(reference).slice(0, 48);
     await appendLedger(client, { playerId, kind: "exchange_seeds", delta: -amount, seedsDelta: qty,
-      reference: "mgr_to_seed_" + String(playerId) + "_" + String(reference).slice(0, 48), created: now, detail: qty + " × " + item.name + " (semillas excluidas de conversión)" });
+      reference: ledgerReference, created: now, detail: qty + " × " + item.name + " (semillas excluidas de conversión)" });
+    await client.query(
+      "INSERT INTO mgr_prize_fund_ledger(action,amount_nano,reference,event_id,actor,created,detail) VALUES('allocate',$1,$2,NULL,$3,$4,$5)",
+      [amount.toString(), ledgerReference, "system:player_exchange", now, "Canje MGR por " + qty + " × " + item.name]
+    );
     return { ok: true, receivedSeeds: qty, crop: item.name, spentMGR: formatNano(amount), balanceMGR: formatNano(balance - amount), seedProvenance: "excluded" };
   });
 }
