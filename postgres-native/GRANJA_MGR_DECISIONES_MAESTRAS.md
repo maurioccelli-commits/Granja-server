@@ -2,7 +2,7 @@
 
 **Propósito:** conservar decisiones, restricciones, pendientes y estado real del trabajo para que el proyecto pueda continuar entre conversaciones sin perder contexto.
 
-**Última actualización:** 2026-12-15  
+**Última actualización:** 2026-12-15 (diseño del vivero administrativo y mercado)
 **Rama de trabajo:** `feature/granja-mgr-isolated-foundation-20261215`  
 **Base conocida:** `7a7f3bc899e3c2c46249bbe0da5c44e8a67f306a`  
 **Commit previo al registro:** `bbe78950e6c4f1af49b699a32f19f40abd92dbaa`
@@ -255,3 +255,23 @@ Semillas pueden ser existencias cuantitativas/lotes; cada plantín o árbol crea
 El sistema debe diferenciar stock de semillas (lotes/cantidades) de ejemplares vegetales individuales (plantines/árboles). Las plantas administrativas se publican como stock del vivero/mercado y se venden a jugadores; no se confunden con regalos administrativos ni con plantas productivas. No se ha decidido aún el precio, límite de stock, frecuencia de generación ni si la publicación será automática o requerirá confirmación administrativa; no inventar esos parámetros.
 
 La operación debe respetar la economía MGR existente y los controles del mercado. No crear MGR, no modificar balances por generar plantas y no aplicar la distribución 10/30/60 hasta que exista una compra elegible y se confirme que esa regla aplica al tipo de venta. No dar por aprobada una comisión ni un precio.
+
+
+## 16. Diseño funcional del vivero administrativo y abastecimiento del mercado — 2026-12-15
+
+Se documentó el flujo completo en `postgres-native/GRANJA_MGR_VIVERO_ADMINISTRATIVO_Y_FLUJO_MERCADO.md`.
+
+Principios y controles definidos:
+- Separar semillas almacenadas por lote/cantidad de plantines, arbustos y árboles juveniles como ejemplares individuales con ID permanente.
+- Todo ejemplar administrativo se origina como `admin_nursery`, con actor, fecha, método de propagación, edad/fecha de origen y versión de ficha biológica.
+- Regla estricta: nunca generar ni publicar ejemplares que hayan entrado en etapa productiva o tengan historial de fruto/cosecha.
+- Validación fail-closed: si faltan datos o ficha biológica suficiente, se rechaza la generación/publicación; no se presume que el ejemplar es juvenil.
+- La etapa biológica se deriva de datos y eventos verificables, no de una etiqueta editable por el administrador.
+- Separar inventario del vivero y oferta activa. La publicación vuelve a validar la elegibilidad y la custodia.
+- La oferta referencia el mismo ID de planta; la venta transfiere el mismo ejemplar y conserva edad, origen e historial.
+- Compra/transferencia futura debe ser atómica, idempotente y protegida contra doble venta/concurrencia.
+- Generar stock no crea MGR ni altera saldos. Los precios, cupos, comisiones, destino de ingresos y aplicación de 10/30/60 siguen sin decidirse.
+- Se propone una entidad de identidad vegetal universal, eventos append-only, lotes de semillas, ofertas y transacciones de mercado. No es SQL definitivo ni una orden de migración.
+
+Estado: solo documentación. No se creó código ni migración; no se ejecutaron pruebas; no se modificó base de datos; no hubo merge ni despliegue. Producción/Railway permanecen intactos.
+
