@@ -162,3 +162,67 @@ No completar datos faltantes con promedios del género. Si un dato es necesario 
 
 ## 12. Límites
 La documentación no define todavía el catálogo de cultivares habilitados ni fija rendimientos, precios, dosis, tiempos de juego o parámetros universales. No autoriza generación de árboles productivos, ventas, cambios de código, SQL, DB, balances, contrato MGR, Railway o producción. Los perfiles de granado y aguacatero, y varios perfiles varietales de los demás frutales, requieren ampliar la lectura de fuentes primarias antes de modelar sus cuidados.
+
+
+## 13. Ampliación argentina: aguacatero/palto — *Persea americana*
+
+### 13.1. Raza hortícola, ecotipo y cultivar no son equivalentes
+El manual INTA/UNNE de Alayón Luaces y Ybran (2025), elaborado desde EEA Reconquista, diferencia tres razas hortícolas de interés:
+- Antillana: origen de tierras bajas tropicales; sensibilidad elevada al frío y tolerancia relativamente alta a salinidad.
+- Mexicana: origen de zonas altas subtropicales; mayor tolerancia relativa al frío y tolerancia intermedia a salinidad.
+- Guatemalteca: origen de zonas altas; tolerancia intermedia a salinidad y comportamiento de vecería más intenso según el manual.
+La mayoría de cultivares comerciales son híbridos entre razas, por lo que no se puede asignar la respuesta de una raza pura solo por el nombre comercial del cultivar. Registrar raza/progenitores cuando estén documentados; si no, dejarlo como desconocido.
+
+### 13.2. Cultivares argentinos y grupos florales
+El manual enumera ejemplos concretos:
+- Tipo A: Hass, Lula, Reed, Duke y Mexicola.
+- Tipo B: Fuerte, Bacon, Ettinger, Edranol y Zutano.
+Hass y Lula son ejemplos tipo A; Fuerte y Bacon, tipo B. La tabla es una referencia de clasificación varietal, no una garantía de sincronía efectiva en cada región. La apertura floral y la fase funcional femenina/masculina dependen fuertemente de la temperatura y del cultivar. En ambientes del NEA el manual observa alteraciones del patrón diario que pueden permitir autopolinización en una misma planta. Por ello, el juego no debe imponer como ley que todo árbol A necesite un árbol B; debe simular ventanas florales y actividad de polinizadores en el ambiente regional.
+
+### 13.3. Polinización: los insectos importan
+Las flores son hermafroditas con dicogamia protogínica. El manual señala que solo una fracción muy pequeña de flores llega a fruto y que la polinización es un factor limitante de la producción comercial. Los insectos son fundamentales; la comunidad local de polinizadores argentinos todavía está poco caracterizada. Mantener márgenes/cubiertas con recursos florales y evitar insecticidas durante floración aparecen como prácticas favorables a los visitantes florales. No representar la polinización como una simple casilla «tiene árbol B / no tiene árbol B».
+
+### 13.4. Clima, agua y suelo: valores de referencia regional
+- El manual cita 18–24 °C como rango orientativo óptimo general, pero aclara que cambia con raza, cultivar, portainjerto y fase.
+- Por debajo de 0 °C puede haber daño por helada; la tolerancia cambia según raza, edad, fase y combinación copa/pie. Las referencias aproximadas del manual son más tolerantes para raza mexicana que para guatemalteca y mucho menos para antillana; no convertirlas en umbral fijo del juego.
+- Temperaturas altas, baja humedad y radiación intensa pueden causar deshidratación, daño solar, caída floral y daño de frutos. El documento recoge daños a partir de 33–35 °C y daño severo de órganos con extremos superiores, siempre como rangos orientativos y dependientes del estado hídrico y ambiente.
+- La demanda anual de agua del manual varía aproximadamente entre 650 y 1.800 mm según raza, con demanda estacional: menor durante receso, mayor en floración y crecimiento de fruto y durante brotación. Si la lluvia es insuficiente o irregular, se requiere riego; el exceso con drenaje deficiente genera hipoxia/anoxia y favorece *Phytophthora*.
+- Las raíces absorbentes son superficiales y muy sensibles al anegamiento. El suelo debe equilibrar retención de agua, aireación y drenaje; las texturas arcillosas, compactación, salinidad y mala percolación son riesgos.
+- Vientos fuertes pueden quebrar ramas y provocar caída de flores/frutos; prever cortinas rompevientos. En el NEA se describen protección antihelada y sombreo para plantas jóvenes como medidas regionales.
+
+### 13.5. Portainjertos
+El manual compara pies clonales D7, Toro Canyon, Dusa y Borchard, y pies de semilla Ashdot 17, Degania 117, Fairchild y Topa-Topa, con valoraciones relativas de productividad, tamaño, tolerancia a *Phytophthora*, sales, clorosis y frío. Estas calificaciones pertenecen a la tabla y contexto de la fuente; no deben transformarse en atributos absolutos sin recuperar metodología, procedencia y compatibilidad con la copa. El sistema debe conservar el portainjerto real del ejemplar y no asignar una resistencia genérica a todo palto injertado.
+
+### 13.6. Fenología y cosecha
+El manual documenta variación regional: en Corrientes, la floración se observa a fines de agosto/mediados de septiembre según localidad; para Hass, el inicio de cosecha local puede ubicarse a mediados de mayo y extenderse hasta fines de julio, condicionado al porcentaje de materia seca. Son ejemplos del NEA y no deben trasladarse al NOA ni a otras latitudes. La materia seca es un indicador de madurez; los requisitos comerciales y legales vigentes por cultivar deben verificarse antes de simular una cosecha comercial.
+
+### 13.7. Estado actualizado
+El palto ya dispone de una base técnica argentina sólida para modelar estructura de datos y relaciones: raza/ecotipo, cultivar, tipo floral, portainjerto, fenología, suelo/agua, riesgo térmico y polinizadores. Sin embargo, no habilitar todavía perfiles numéricos universales. La ficha final requiere escoger zona de cultivo y cultivar concreto, y revisar la tabla íntegra de portainjertos y recomendaciones del manual.
+
+## 14. Ampliación argentina: granado — *Punica granatum*
+
+### 14.1. Evidencia local confirmada
+Se confirma la existencia de una guía técnica INTA 2025, *Cultivo del Granado: Punica granatum*, de Londra, Ala y Gorelik Zonis, Serie de Extensión AER Gualeguaychú n.º 01, acceso abierto, elaborada por equipos de las EEA Concepción del Uruguay y Paraná. El repositorio confirma taxón, propósito de manejo de cultivo, autoría y procedencia institucional. En esta revisión, el repositorio expuso los metadatos pero no permitió extraer el texto íntegro del PDF; por eso no se atribuyen a esa guía valores de clima, riego o poda que no se pudieron comprobar directamente.
+
+### 14.2. Ensayo argentino de variedades en Yuto, Jujuy
+Un resumen científico de UNJu/INTA incluido en las XI Jornadas Científico-Técnicas (2018) documenta un ensayo en un lote comercial de 320 ha en Yuto, Jujuy. Comparó Wonderful (Wf), 116 y Acco durante tres campañas (2013–2015), midiendo características morfométricas y calidad interna. Wonderful presentó diferencias significativas respecto de 116 y Acco en longitud, diámetro ecuatorial y peso del fruto en los tres años. En Wonderful se observaron dos floraciones y diferencias significativas entre frutos de primera y segunda floración en varias variables morfométricas. La fuente indica que Wonderful cumplió los requisitos mínimos de mercado evaluados en ese ensayo.
+Esto confirma que Wonderful, 116 y Acco son materiales estudiados en una región productiva argentina; no demuestra que sean los únicos cultivares disponibles ni que sus fechas, calidad o rendimientos se reproduzcan en otras regiones.
+
+### 14.3. Consecuencias para el diseño
+- Registrar cultivar individual; Wonderful, 116 y Acco no deben compartir automáticamente fenología, tamaño, calidad o calendario de cosecha.
+- Registrar cohortes de floración separadas: una misma planta/cultivar puede presentar más de una floración y los frutos pueden diferir según la floración de origen.
+- La madurez debe ser atributo de cada lote de frutos y cultivar, no una fecha fija común a todo el árbol.
+- No asignar autofertilidad, compatibilidad, necesidad de polinizador, requerimiento de frío, tolerancia a heladas, pH, riego, poda, rendimiento ni edad de entrada en producción sin ficha técnica comprobada.
+- El granado no debe etiquetarse como «resistente a sequía» y luego recibir cero necesidades de agua: tolerancia/supervivencia y producción comercial son objetivos distintos. La bibliografía secundaria consultada señala que la regularidad hídrica y la fluctuación de humedad pueden influir en partidura; se mantiene como hipótesis a validar con fuentes primarias y región.
+- Antes de habilitar el perfil de cultivo, extraer y revisar íntegramente la guía INTA 2025 y contrastarla con datos de Yuto y otras zonas argentinas.
+
+### 14.4. Estado actualizado
+El granado tiene evidencia de cultivo y comparación varietal en Argentina, pero la ficha agronómica completa sigue pendiente. No habilitar simulación productiva detallada ni generación de ejemplares con perfiles inventados hasta recuperar la guía INTA y confirmar región/cultivar.
+
+## 15. Fuentes añadidas
+- Alayón Luaces, P. y Ybran, R. (2025), INTA/EEA Reconquista, *Cultivo de palta. Manual de etapas iniciales*: https://repositorio.inta.gob.ar/bitstream/handle/20.500.12123/24535/INTA_CRSantaFe_EEAReconquista_Ybran_RG_Cultivo_de_Palta_manual_pasos_iniciales.pdf?isAllowed=y&sequence=1
+- INTA Digital, registro bibliográfico de *Cultivo del Granado: Punica granatum* (2025): https://repositoriosdigitales.sicyt.gob.ar/vufind/Record/INTADig_c7915d427d757af64046903b7afdd91e
+- Armella, C. M.; Gómez Omil, A.; Aguirre, C. M.; Perondi, M. H. (2018), UNJu/INTA Yuto, *Propiedades físico-químicas de fruta de tres variedades de granada (Punica granatum L.)*, XI Jornadas Científico-Técnicas, pp. 42–43: https://www.fca.unju.edu.ar/media/publicaciones_cientificas/Libro_Res%C3%BAmenes_XI_Jor_MztQpcH.pdf
+
+## 16. Límite actualizado
+La palta cuenta ahora con una base técnica argentina detallada, pero sus valores siguen asociados a raza, cultivar, portainjerto y región. El granado cuenta con evidencia de variedades y floraciones en Yuto y con una guía INTA 2025 identificada, pero falta revisar el contenido completo de esta última. Ninguno de estos documentos habilita por sí mismo el catálogo ejecutable, el vivero, mercado, código, SQL, DB, economía, contrato MGR, Railway o producción.
