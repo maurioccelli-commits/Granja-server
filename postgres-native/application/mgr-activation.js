@@ -47,7 +47,7 @@ export async function checkMgrActivationReadiness({pool,env=process.env,fetchImp
     ]);
     const good=poolInfo.mgrMasterVerified&&Number(buy.outputAmount)>0&&Number(sell.outputAmount)>0&&buy.poolAddress===sell.poolAddress;
     add("pool","Pool STON.fi y cotizaciones en ambos sentidos",good,
-      good?"Pool MGR/TON verificado · Router "+poolInfo.routerVersion+"."+poolInfo.routerMinorVersion+" · compra y venta simuladas.":"La respuesta del pool o las cotizaciones no coinciden.");
+      good?"Pool MGR/GRAM (TON nativo) verificado · Router "+poolInfo.routerVersion+"."+poolInfo.routerMinorVersion+" · compra y venta simuladas.":"La respuesta del pool o las cotizaciones no coinciden.");
     try {
       const liquidityOwner=MGR_MAINNET_DISTRIBUTION.find(item=>item.id==="liquidity")?.owner;
       const position=await getMGRPoolLiquidityPosition({poolAddress:poolInfo.poolAddress,ownerAddress:liquidityOwner,lpTotalSupplyRaw:poolInfo.lpTotalSupplyRaw,reserveMGR:poolInfo.reserveMGR,reserveGRAM:poolInfo.reserveGRAM,fetchImpl});
