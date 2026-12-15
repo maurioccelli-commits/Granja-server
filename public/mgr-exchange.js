@@ -131,6 +131,7 @@
     renderAccess();
   }
   async function connectWallet(){
+    if(walletStatus?.features?.swapsEnabled!==true)throw new Error("El Exchange todavía está bloqueado por el administrador.");
     if(!window.TON_CONNECT_UI?.TonConnectUI)throw new Error("TON Connect no está disponible.");
     if(!exchangeTonConnect){
       exchangeTonConnect=new window.TON_CONNECT_UI.TonConnectUI({manifestUrl:location.origin+"/tonconnect-manifest.json"});
