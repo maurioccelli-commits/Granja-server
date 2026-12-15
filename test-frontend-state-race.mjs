@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 test("frontend invalidates a pending background refresh when a player action starts", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("./public/index.html", import.meta.url), "utf8");
   assert.match(html, /let stateVersion = 0;/);
   assert.match(html, /stateVersion\+\+; \/\/ invalida cualquier refresco/);
   assert.match(html, /const versionAtStart = stateVersion;/);
