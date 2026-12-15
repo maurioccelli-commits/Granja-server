@@ -238,7 +238,7 @@ export async function simulateMGRExchangeQuote({ direction, amount, fetchImpl = 
   // Se excluye la comisión para medir únicamente el movimiento del precio del pool.
   const feeText = String(simulation.fee_percent ?? "").trim();
   const feePercent = Number(feeText);
-  if (!/^(?:\\d+\\.?\\d*|\\.\\d+)$/.test(feeText) || !Number.isFinite(feePercent) || feePercent < 0 || feePercent >= 100) {
+  if (!/^(?:\d+\.?\d*|\.\d+)$/.test(feeText) || !Number.isFinite(feePercent) || feePercent < 0 || feePercent >= 100) {
     throw new Error("STON.fi no devolvió una comisión verificable para calcular el impacto.");
   }
   const inputAmount = Number(fromAtomicUnits(simulation.offer_units || units, offerDecimals));
