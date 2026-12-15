@@ -200,3 +200,10 @@ Los nombres comunes se usan para navegación. No crean especies duplicadas. Cuan
 ## 5. Estado de implementación
 
 Este documento es una especificación inicial. No crea tablas, migraciones, SQL, inventarios, semillas, plantas, precios ni transacciones MGR. No modifica la granja común, la economía, saldos, contrato, Railway ni producción. No se ejecutaron pruebas ni despliegues.
+
+
+## 6. Fuentes y validación documental
+
+La exposición pública de estas fichas queda sujeta a la política de fuentes de `postgres-native/GRANJA_MGR_FUENTES_FICHAS_BIOLOGICAS_V1.md`. Allí se registran las fuentes técnicas y científicas iniciales, el contexto de aplicación, las limitaciones y los datos de ocupación conocidos. Las distancias no son capacidades finales: cada ficha debe validarse por taxón/cultivar, procedencia, región y sistema de cultivo antes de convertirse en una regla de plantación.
+
+La ficha visible de cada ejemplar deberá ofrecer una sección de fuentes verificables. No se completarán huecos con cifras inventadas; los datos pendientes se mostrarán como pendientes y los casos experimentales o con identidad no resuelta mantendrán sus restricciones.
