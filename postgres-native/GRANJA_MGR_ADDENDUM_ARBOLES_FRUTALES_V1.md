@@ -512,3 +512,67 @@ Esta información internacional sirve para identificar combinaciones que requier
 - Weibel et al. (2023), *Comportamiento de diferentes patrones sobre el ciruelo de industria cv. D’Agen 707*, IX Encuentro Latinoamericano Prunus sin Fronteras, libro de resúmenes, pp. 68–69: https://fca.unju.edu.ar/media/publicaciones/Libro_de_Res%C3%BAmenes_IX_Encuentro_Latinoamericano_PRONUS_SIN_FRONETRA_2022_-_hpEHBzc.pdf
 - Lázaro, H.; Leoncelli, G.; Nahuel, G.; Martínez, L. (2024), *Evaluación de portainjertos para ciruelo de deshidratado*, INTA EEA Rama Caída, 42° Congreso Argentino de Horticultura, p. 445: https://asaho.org/wp-content/uploads/2024/09/LIBRO-DE-RESUMENES_42-CONGRESO-DE-HORTICULTURA.pdf
 - Iglesias, I. (2021), *Nuevos modelos agronómicos para una producción eficiente y sostenible de ciruelo europeo y japonés*, referencia comparativa internacional de vigor y compatibilidad: https://www.agromillora.com/es-cl/nuevos-modelos-agronomicos-para-una-produccion-eficiente-y-sostenible-de-ciruelo-europeo-y-japones-2/
+
+
+## 30. Fichas iniciales simplificadas: granado, higuera, aguacatero y papaya
+
+### 30.1. Regla de alcance
+
+Estas fichas son el primer nivel jugable, no modelos fisiológicos completos. Cada especie comienza con pocos requisitos esenciales y etapas comprensibles. Se podrán ampliar los parámetros sin cambiar la identidad ni el historial de los ejemplares. Los valores no documentados no se inventan: quedan como parámetros provisionales o pendientes.
+
+### 30.2. Granado — *Punica granatum*
+
+- **Ambiente inicial:** árbol/arbusto frutal de clima cálido a templado; priorizar sitio soleado y suelo con drenaje. La tolerancia concreta a frío, salinidad y sequía depende del cultivar y la región.
+- **Crecimiento:** establecimiento, desarrollo juvenil, adulto productivo y envejecimiento/renovación.
+- **Producción:** frutos en ramas de crecimiento; registrar floración, cuaja y cosecha como eventos separados. No fijar aún edad productiva ni rendimiento universal.
+- **Reproducción:** puede propagarse vegetativamente; el vivero conservará cultivar cuando el material de origen esté identificado.
+- **Manejo inicial:** riego según etapa y ambiente, poda de formación/renovación y seguimiento de floración/frutos. No simular todavía raleo obligatorio, fisiología de partidura ni fertilización cuantitativa.
+- **Pendiente:** extraer la guía INTA 2025 completa para ajustar los parámetros a las regiones argentinas y diferenciar cultivares.
+
+### 30.3. Higuera — *Ficus carica*
+
+- **Ambiente inicial:** frutal de clima templado a subtropical; necesita buen drenaje y protección frente a heladas fuertes en zonas marginales.
+- **Crecimiento:** juvenil, adulto y productivo; propagación inicial sencilla por estaca, acodo o renuevo, sin exigir injerto.
+- **Producción:** distinguir brevas (madera del año anterior) e higos (crecimiento del año) cuando el cultivar produzca ambos.
+- **Reproducción:** para el catálogo argentino común, las variedades habituales producen partenocárpicamente y no necesitan polinizador. No convertir esa regla en universal para todos los grupos botánicos de higuera.
+- **Manejo inicial:** poda sencilla, riego moderado según sitio, evitar anegamiento y registrar cosechas escalonadas.
+- **Pendiente:** cada cultivar debe declarar si produce brevas, higos o ambos; no simular los cuatro grupos botánicos con un único calendario.
+
+### 30.4. Aguacatero/palto — *Persea americana*
+
+- **Ambiente inicial:** frutal subtropical sensible a heladas; necesita suelo aireado y buen drenaje, con agua suficiente sin encharcamiento.
+- **Crecimiento:** juvenil, adulto y productivo. La semilla puede generar un patrón, pero no garantiza fidelidad varietal del fruto.
+- **Producción:** cultivar injertado para conservar identidad y características del fruto; registrar tipo floral A/B como atributo del cultivar cuando esté documentado.
+- **Reproducción:** distinguir patrón y copa como componentes separados. No generar combinaciones de injerto sin compatibilidad respaldada.
+- **Manejo inicial:** protección del frío, control del drenaje, riego estable y soporte/formación cuando corresponda.
+- **Pendiente:** variedades y patrones validados por región argentina, compatibilidad, requerimientos térmicos y comportamiento de polinización local. No usar una tabla extranjera como regla nacional.
+
+### 30.5. Papaya — *Carica papaya*
+
+- **Ambiente inicial:** especie tropical/subtropical; crecimiento rápido y sensibilidad al frío. Requiere suelo drenado y disponibilidad de agua.
+- **Crecimiento:** germinación, plántula, juvenil, floración, producción y declive/renovación. No modelarla como árbol perenne de larga vida.
+- **Producción:** depende del tipo floral/sexo del ejemplar y de la polinización; mantener el atributo desconocido hasta que pueda determinarse.
+- **Reproducción:** por semilla; la descendencia puede variar y no debe prometerse identidad varietal exacta salvo material controlado.
+- **Manejo inicial:** temperatura, agua, drenaje y estado floral son los controles principales. La exposición a virosis se registra como riesgo sanitario, sin crear un sistema complejo de patógenos en esta etapa.
+- **Pendiente:** diferenciar cultivares/tipos florales y ajustar la aptitud regional argentina, especialmente norte del país, antes de fijar calendarios y rendimientos.
+
+### 30.6. Implementación gradual
+
+Para la primera versión jugable, el motor necesita solamente:
+1. etapa/edad biológica;
+2. estado general (saludable, estresada, dañada o en recuperación);
+3. ambiente resumido (frío, calor, agua, drenaje y luz, solo cuando sean relevantes);
+4. estado productivo (juvenil, floración/cuaja, fruto en desarrollo, cosechable, reposo);
+5. cuidados disponibles y eventos de historial.
+
+No implementar todavía un simulador químico o fisiológico. Incorporar una variable nueva solo cuando cambie una decisión del jugador, un resultado productivo o una diferencia real entre especies.
+
+### 30.7. Fuentes y límites
+
+- INTA, Londra, Ala y Gorelik Zonis (2025), *Cultivo del Granado: Punica granatum*, EEA Concepción del Uruguay: https://repositoriosdigitales.sicyt.gob.ar/vufind/Record/INTADig_c7915d427d757af64046903b7afdd91e
+- INTA EEA Alto Valle, *El cultivo de la higuera (Ficus carica)*: https://repositorio.inta.gob.ar/xmlui/bitstream/handle/20.500.12123/8833/INTA_CRPatagoniaNorte_EEAAltoValle_%20Nievas_WE_El_cultivo_de_la_higuera.pdf
+- Resolución 34/2016, protocolo argentino de calidad para brevas e higos, con descripción de grupos botánicos: https://www.argentina.gob.ar/normativa/nacional/resoluci%C3%B3n-34-2016-260683/texto
+- IICA, *Guía Técnica del Cultivo del Aguacate*, propagación y selección de patrones/cultivares: https://cria.iica.int/system/files/files/2025-03/Gui%CC%81a%20Tecnica%20Aguacate%20abril%202022.pdf
+- INTA, *Descripción y manejo de las principales enfermedades virales que afectan la papaya*: https://www.argentina.gob.ar/node/469254
+
+Las fuentes tienen contextos regionales distintos. Esta sección no establece recomendaciones universales ni reemplaza la revisión varietal y regional posterior.
