@@ -3,7 +3,7 @@
   const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
   const fmt = (value, digits = 6) => Number.isFinite(Number(value)) ? new Intl.NumberFormat("es-AR", { maximumFractionDigits: digits }).format(Number(value)) : "—";
   const short = value => value ? String(value).slice(0, 8) + "…" + String(value).slice(-6) : "—";
-  let pool = null, direction = "buy", loading = false, quoteTimer = null, quoteSeq = 0, exchangeTonConnect = null, walletStatus = null, swapBusy = false;
+  let pool = null, direction = "buy", loading = false, quoteTimer = null, quoteSeq = 0, exchangeTonConnect = null, walletStatus = null, swapBusy = false, currentQuote = null;
   const nav = document.querySelector(".tabs");
   if (!nav || document.getElementById("viewExchange")) return;
   const tab = document.createElement("button");
@@ -30,6 +30,7 @@
       #viewExchange .ex-row b{text-align:right;font-variant-numeric:tabular-nums}
       #viewExchange .ex-note{color:#b8d2bd;font-size:12px;line-height:1.5}
       #viewExchange .ex-status{padding:10px;border-radius:10px;background:#ffffff12;font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+      #viewExchange .ex-status.ex-warning{background:#6b271f;border:1px solid #ff8d78;color:#fff1ed;font-weight:800}
       #viewExchange .ex-disabled{width:100%;margin-top:12px;padding:13px;border-radius:11px;background:#ffffff20;color:#ffffffa8;font-weight:800}
     </style>
     <div class="ex-hero">
@@ -88,6 +89,8 @@
   function renderQuote() {
     const amount = String($("exAmount").value || "").trim();
     const seq = ++quoteSeq;
+    currentQuote = null;
+    renderAccess();
     clearTimeout(quoteTimer);
     $("exOutput").textContent = $("exFeeAmount").textContent = $("exImpact").textContent = $("exMinimum").textContent = $("exGasConsumption").textContent = $("exForwardGas").textContent = $("exGasBudget").textContent = "—";
     if (!pool || !amount || !/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(amount) || Number(amount) <= 0) {
@@ -107,10 +110,19 @@
         $("exGasConsumption").textContent = quote.estimatedGasConsumptionTON == null ? "No informado" : fmt(quote.estimatedGasConsumptionTON, 4) + " TON";
         $("exForwardGas").textContent = quote.forwardGasTON == null ? "No informado" : fmt(quote.forwardGasTON, 4) + " TON";
         $("exGasBudget").textContent = quote.gasBudgetTON == null ? "No informado" : fmt(quote.gasBudgetTON, 4) + " TON";
-        $("exQuoteStatus").textContent = "Simulación STON.fi correcta · Router v" + quote.routerVersion + " · tolerancia 1 % · solo lectura.";
+        currentQuote = quote;
+        const blocked = quote.priceImpactAllowed === false;
+        $("exQuoteStatus").classList.toggle("ex-warning", blocked);
+        $("exQuoteStatus").textContent = blocked
+          ? "⛔ INTERCAMBIO RECHAZADO: impacto estimado de " + fmt(quote.priceImpactPercent, 3) + "%; el máximo permitido es " + fmt(quote.maxPriceImpactPercent ?? 3, 3) + "%. Reducí la cantidad para continuar."
+          : "Simulación STON.fi correcta · Router v" + quote.routerVersion + " · impacto dentro del límite · solo lectura.";
+        renderAccess();
       } catch (e) {
         if (seq !== quoteSeq) return;
+        currentQuote = null;
+        $("exQuoteStatus").classList.remove("ex-warning");
         $("exQuoteStatus").textContent = "No se pudo cotizar: " + e.message;
+        renderAccess();
       }
     }, 350);
   }
@@ -119,7 +131,7 @@
     const approved=walletStatus?.wallet?.network==="mainnet"&&walletStatus?.wallet?.status==="approved";
     const connected=Boolean(exchangeTonConnect?.wallet?.account?.address);
     $("exConnectWallet").disabled=!window.TON_CONNECT_UI?.TonConnectUI;
-    $("exExecute").disabled=!enabled||!approved||!connected||!pool||swapBusy;
+    $("exExecute").disabled=!enabled||!approved||!connected||!pool||!currentQuote||currentQuote.priceImpactAllowed!==true||swapBusy;
     $("exExecute").textContent=swapBusy?"Preparando intercambio…":"Confirmar intercambio en TON Connect";
     if(!enabled)$("exWalletStatus").textContent="🔒 El Exchange está bloqueado. Se habilita junto con la conversión desde el panel administrativo.";
     else if(!approved)$("exWalletStatus").textContent="🔐 Conectá tu wallet Mainnet con TON Proof y esperá la aprobación administrativa.";
@@ -223,7 +235,7 @@
   $("exAmount").addEventListener("input", renderQuote);
   $("exRefresh").addEventListener("click", refresh);
   $("exConnectWallet").addEventListener("click",()=>connectWallet().catch(error=>{$("exWalletStatus").textContent=error.message;}));
-  $("exExecute").addEventListener("click",()=>executeSwap().catch(error=>{$("exQuoteStatus").textContent=error.message;}));
+  $("exExecute").addEventListener("click",()=>executeSwap().catch(error=>{const blocked=error?.code==="MGR_PRICE_IMPACT_LIMIT"||Number(error?.status)===422;$("exQuoteStatus").classList.toggle("ex-warning",blocked);$("exQuoteStatus").textContent=blocked?"⛔ INTERCAMBIO RECHAZADO: "+error.message:error.message;currentQuote=null;renderAccess();}));
   refreshAccess();
 
 })();
