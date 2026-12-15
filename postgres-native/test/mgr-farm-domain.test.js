@@ -11,7 +11,7 @@ import {
   validateMgrFarmInventoryChange,
   validateMgrFarmParcelNo,
   validateMgrFarmPlanting,
-  validateMgrFarmPurchase,
+  validateMgrFarmPurchase,\n  validateMgrFarmSurfacePlanting,
 } from "../domains/mgr-farm/rules.js";
 
 test("tree parcel catalogue remains the nine approved fruit species", () => {
@@ -36,6 +36,22 @@ test("cultivation catalogue uses exactly five independent surface families", () 
   assert.equal(getMgrFarmSpecies("blueberry").surfaceType, "acidic_bed");
   assert.equal(getMgrFarmSpecies("curuba").surfaceType, "trellis");
   assert.equal(getMgrFarmSpecies("taxo"), null);
+});
+
+test("surface planting enforces crop compatibility, seed and capacity", () => {
+  const input = {
+    surfaceType: "supported_bed",
+    speciesCode: "raspberry",
+    capacityUnits: 12,
+    occupiedUnits: 4,
+    unitsUsed: 2,
+    seedQuantity: 1,
+  };
+  assert.equal(validateMgrFarmSurfacePlanting(input).code, "raspberry");
+  assert.throws(() => validateMgrFarmSurfacePlanting({ ...input, surfaceType: "acidic_bed" }), /no es compatible/);
+  assert.throws(() => validateMgrFarmSurfacePlanting({ ...input, unitsUsed: 9 }), /No hay espacio/);
+  assert.throws(() => validateMgrFarmSurfacePlanting({ ...input, seedQuantity: 0 }), /plantín MGR/);
+  assert.throws(() => validateMgrFarmSurfacePlanting({ ...input, speciesCode: "mango_tree" }), /no es compatible/);
 });
 
 test("tree parcel validation only accepts parcel numbers 1 through 10", () => {
