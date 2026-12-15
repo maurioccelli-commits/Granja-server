@@ -298,3 +298,97 @@ Pendiente: recuperar el cuadro completo de cultivares sugeridos en el documento 
 
 ## 22. Límites de esta ampliación
 Esta revisión amplía identidad varietal y reproducción de cítricos, perales y ciruelos, pero no cierra dosis, pH, riego, fertilización, distancias, rendimientos, edades productivas ni calendario universal. El catálogo INTA de portainjertos cítricos y los cuadros varietales completos de frutales de carozo deben revisarse en profundidad antes de generar fichas operativas. No se habilitan cultivos ni operaciones dependientes de parámetros aún no validados.
+
+
+## 23. Matriz de compatibilidad copa–portainjerto cítrico (evidencia INTA Concordia)
+
+### 23.1. Alcance y advertencia regional
+Se revisó el catálogo INTA *Catálogo de portainjertos cítricos* (Garavello, Beltrán y Kornowski, 2019), con materiales de la Colección Concordia y recomendaciones explícitamente referidas a la zona del Río Uruguay. Es evidencia argentina primaria valiosa, pero no una matriz nacional completa: las recomendaciones deben conservar la procedencia, el año, el cultivar de copa y la región. No convertirlas en compatibilidades universales ni extrapolarlas automáticamente al NOA, NEA, San Pedro u otras zonas.
+
+### 23.2. Perfiles documentados y restricciones de combinación
+
+**Trifolio Concordia — *Poncirus trifoliata*, CCC 928**
+- El catálogo lo describe como muy resistente al frío, precoz y capaz de inducir mayor resistencia al frío y buena calidad de fruta.
+- Adaptación destacada a la zona del Río Uruguay.
+- El propio catálogo desaconseja su uso con mandarina Murcott, naranja New Hall y limón Eureka.
+- Tolerancia a salinidad: poca; alcalinidad: baja.
+- Implicación: no es un pie universal. La combinación copa/pie debe validarse antes de generar o vender el árbol.
+
+**Rubidoux — *Poncirus trifoliata*, CCC 522**
+- Selección de trifolio de flor pequeña.
+- El catálogo no recomienda usarlo con New Hall, Fukumoto, Murcott y W. Murcott.
+- Tolerancia a salinidad: poca; alcalinidad: baja.
+- No asumir que todas las selecciones de *Poncirus* tienen idéntico comportamiento o lista de compatibilidades.
+
+**Citrumelo 4475 — híbrido de pomelo Duncan × trifolio, CCC 702**
+- Resistente al frío, aunque menos que el trifolio.
+- El catálogo describe mejor comportamiento relativo que trifolio en suelos arcillosos, pobremente drenados y con pH alto; aun así, eso no significa tolerancia al anegamiento permanente.
+- Sensible a cancrosis según el documento.
+- No aconsejado para Murcott, naranja Roble, limoneros y limas en general.
+- Tolerancia a salinidad: poca; alcalinidad: baja.
+
+**Limonero rugoso — *Citrus jambhiri*, CCC 913**
+- Muy vigoroso y sensible al frío.
+- Recomendado por el catálogo para zonas húmedas y cálidas, con suelos arenosos profundos.
+- Puede producir fruta grande, pero con cáscara gruesa, menor jugo y calidad interna inferior; en mandarinas aumenta la tendencia a bufado y granulación.
+- Tolerancia a salinidad: intermedia; alcalinidad: alta.
+
+**Flying Dragon — *Poncirus trifoliata* var. *monstrosa*, CCC 572**
+- Portainjerto enanizante; mantiene calidad de fruta y resistencia al frío similares al trifolio.
+- El catálogo informa buen comportamiento con copa de limón, reduciendo tamaño y permitiendo mayor densidad de plantación.
+- No recomendado para limón Eureka; se informa mayor proporción de plantines fuera de tipo en vivero.
+- Tolerancia a salinidad: poca; alcalinidad: baja.
+- Implicación: su atributo de reducción de vigor no debe confundirse con menor edad, menor salud o menor productividad automática; depende de combinación y manejo.
+
+**Lima Rangpur — *Citrus limonia*, CCC 672**
+- Vigoroso y productivo; el catálogo describe tolerancia a salinidad y suelos calcáreos, pero poca tolerancia al frío.
+- Recomendado para regiones sin riesgo de heladas.
+- Tolerancia a salinidad: buena; alcalinidad: alta.
+- No asignarlo a regiones frías solo por su tolerancia a sales.
+
+**Naranjo agrio — *Citrus aurantium*, CCC 673**
+- El catálogo describe adaptación a suelos pesados, pH alto y salinidad, con buen comportamiento en suelos sin limitaciones nutricionales.
+- Sin embargo, es muy sensible a tristeza en combinaciones con copas dulces; la ficha UBA/fitopatología advierte sobre el riesgo de combinaciones susceptibles.
+- No ofrecerlo como pie genérico de naranjos dulces, mandarinos o pomelos. Cualquier combinación excepcional requiere respaldo fitosanitario y regional explícito.
+
+**Citrange Troyer — híbrido de naranjo dulce × trifolio, CCC 943**
+- El catálogo lo describe como vigoroso, apto para suelos arenosos y franco-arenosos, con vigor inferior al limonero rugoso.
+- Recomienda su consideración para variedades tropicales como Murcott o plantaciones destinadas a industria, con calidad aceptable de fruta.
+- Tolerancia a salinidad y alcalinidad: intermedia en la tabla del catálogo.
+- No inferir de esta recomendación compatibilidad automática con todos los cultivares de mandarina o con todos los suelos.
+
+### 23.3. Tristeza de los cítricos: compatibilidad y sanidad son dimensiones separadas
+La ficha de Fitopatología UBA describe que la tristeza puede causar daños graves en combinaciones de copas dulces, mandarinos o pomelos injertados sobre naranjo agrio. También enumera portainjertos descritos como tolerantes en el contexto argentino (entre ellos trifolio, mandarino Cleopatra, citranges y citrumelos), pero advierte de la variación entre razas del virus y combinaciones.
+
+Por tanto, el motor debe separar:
+1. compatibilidad hortícola copa–pie;
+2. adaptación del pie a suelo, clima y agua;
+3. susceptibilidad/tolerancia sanitaria frente a patógenos y cepas;
+4. calidad y vigor inducidos;
+5. condición sanitaria y trazabilidad del material de vivero.
+
+Que un pie sea tolerante a tristeza no demuestra que sea compatible con cualquier copa ni que tolere el suelo de la granja. La certificación y el movimiento legal de plantas son controles externos; el juego no emite certificados.
+
+### 23.4. Datos que debe exigir el pasaporte del cítrico injertado
+- Taxón y cultivar exactos de copa.
+- Taxón, selección/clon y código de colección del portainjerto, cuando exista.
+- Región de referencia de la combinación y fuente de compatibilidad.
+- Fecha/método de injerto y procedencia del material.
+- Vigor esperado y efecto documentado sobre tamaño/calidad, sin asumir un resultado garantizado.
+- Sensibilidad a frío, salinidad, alcalinidad, drenaje y enfermedades por pie.
+- Estado de compatibilidad: confirmada, desaconsejada, desconocida o pendiente.
+- Evidencia sanitaria y fecha de revisión.
+
+Si la combinación aparece expresamente desaconsejada por la fuente aplicable, el vivero administrativo no debe generarla ni publicarla en el mercado. Si no hay información, debe quedar pendiente y no asumir compatibilidad por pertenecer al mismo género.
+
+### 23.5. Nuevas líneas de investigación
+Un artículo argentino de 2025 identificó individuos tetraploides espontáneos entre Trifolio Concordia, Rubidoux, X639, Citrange Troyer y Citrumelo Swingle mediante citometría de flujo. Es investigación de selección genética y ploidía; no demuestra por sí sola mejor compatibilidad, mayor rendimiento o tolerancia superior en campo. Mantener ploidía como dato genético/experimental, no como bonificación productiva.
+
+Quedan pendientes la revisión completa de los perfiles de Cleopatra, X639, citrumelo Swingle y otros pies citados en el catálogo; ensayos modernos por copa/pie y zona; y datos de salinidad del agua, cloruros, boro, carbonatos, pH y drenaje en condiciones argentinas. No extrapolar categorías cualitativas del catálogo a umbrales numéricos de juego.
+
+## 24. Fuentes específicas de portainjertos cítricos
+- Garavello, Beltrán y Kornowski (2019), INTA, *Catálogo de portainjertos cítricos*: http://hdl.handle.net/20.500.12123/5761 (PDF: https://repositorio.inta.gob.ar/bitstream/handle/20.500.12123/5761/INTA_CREntreRios_EEAConcordia_Garavello_M_catalogo_de_variedades_de_portainjerto.pdf?isAllowed=y&sequence=1)
+- Anderson (2012), INTA, *Variedades y portainjertos de frutales de uso público*, capítulo de cítricos: https://repositorio.inta.gob.ar/bitstream/handle/20.500.12123/15705/INTA_CREntreRios_EEAConcordia_Anderson_CM_Variedades_portainjertos_frutales_uso_publico.pdf?isAllowed=y&sequence=1
+- Cegelski, Beltrán, Gaiad y Alayón Luaces (2021), *Evaluación de parámetros para la propagación de tres nuevos portainjertos híbridos de cítricos con potencial uso comercial*, Bonplandia 30(2): https://doi.org/10.30972/bon.3025105
+- Garavello et al. (2025), *Identificación y selección de portainjertos tetraploides de cítricos por medio de citometría de flujo y análisis de colorimetría de hojas*, Bonplandia: https://doi.org/10.30972/bon.3428556
+- Herbario Virtual de Fitopatología UBA, *Tristeza de los cítricos (Citrus tristeza virus, CTV)*: https://herbariofitopatologia.agro.uba.ar/?page_id=4063
