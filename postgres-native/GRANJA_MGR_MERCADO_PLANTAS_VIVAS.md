@@ -183,3 +183,28 @@ La fundación revisada tiene IDs técnicos en `mgr_farm_trees` y `mgr_farm_plant
 - no existen todavía eventos de vida, viveros, listados ni compraventa.
 
 Antes de implementar mercado se debe introducir una identidad vegetal central y hacer que los registros de ubicación/producción apunten al mismo ejemplar, evitando IDs duplicados o plantas paralelas. No crear una nueva migración ni alterar la 014 hasta cerrar este diseño y revisar el estado de despliegue.
+
+
+## 15. Vivero administrativo: generación de stock para el mercado
+
+Se incorpora el flujo propuesto por el usuario: desde la pestaña administrativa se podrá generar stock de vivero destinado a venderse en el mercado de jugadores. Tipos de stock:
+1. Semillas: existencias por especie/variedad y cantidad; no necesitan ID individual mientras permanezcan como semillas agrupadas.
+2. Plantines: ejemplares individuales de distintas edades o etapas de desarrollo.
+3. Árboles/plantas mayores: ejemplares individuales de distintas edades o etapas juveniles.
+
+### Restricción biológica absoluta
+El administrador no podrá generar una planta que ya esté dando frutos ni que haya alcanzado/ingresado a la etapa productiva. El stock administrativo se compone de semillas, plantines y ejemplares preproductivos. Esta condición se valida al crear el ejemplar y nuevamente al habilitar su publicación en el mercado. No basta con etiquetar como juvenil a una planta cuyo estado biológico real ya es productivo.
+
+### Identidad y trazabilidad
+Cada plantín/árbol individual recibe ID permanente al generarse. Su pasaporte registra origen admin_nursery, especie, variedad si corresponde, método/origen de propagación cuando se conozca, fecha de creación/propagación, edad y etapa inicial, actor administrativo responsable y eventos posteriores. Al venderlo conserva ID, edad e historial. Las semillas se registran por lote/cantidad hasta que germinen o se conviertan en un ejemplar individual.
+
+### Flujo funcional previsto
+- El administrador elige especie y tipo de stock.
+- Para plantines y árboles selecciona/define la edad o etapa inicial permitida por la ficha biológica de la especie.
+- El sistema valida que sea preproductivo.
+- Se crea el lote de semillas o ejemplar individual con origen administrativo y auditoría.
+- El stock se incorpora al vivero administrativo y se publica/ofrece en el mercado de jugadores según el flujo de publicación que se defina.
+- Tras la compra, el ejemplar se transfiere al jugador sin reiniciar su desarrollo.
+
+### Límites aún no decididos
+No se han definido precios, límites de generación, cupos, periodicidad, stock gratuito, distribución de ingresos ni publicación automática frente a aprobación manual. No asumir que el administrador puede crear plantas productivas, ni que la generación de stock produce MGR. Las decisiones económicas se mantienen separadas de la creación física del ejemplar.
