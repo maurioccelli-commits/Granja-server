@@ -234,10 +234,24 @@ export async function simulateMGRExchangeQuote({ direction, amount, fetchImpl = 
   } catch {
     throw new Error("La simulación de STON.fi no coincide con el pool o los tokens solicitados.");
   }
-  const feePercent = Number(simulation.fee_percent);
-  const priceImpactPercent = Number(simulation.price_impact) * 100;
-  if (!Number.isFinite(feePercent) || !Number.isFinite(priceImpactPercent) || feePercent < 0 || priceImpactPercent < 0) {
-    throw new Error("STON.fi devolvió una comisión o impacto de precio inválidos.");
+  // Calcular el impacto con las reservas actuales y la cotización real de STON.fi.
+  // Se excluye la comisión para medir únicamente el movimiento del precio del pool.
+  const feeText = String(simulation.fee_percent ?? "").trim();
+  const feePercent = Number(feeText);
+  if (!/^(?:\\d+\\.?\\d*|\\.\\d+)$/.test(feeText) || !Number.isFinite(feePercent) || feePercent < 0 || feePercent >= 100) {
+    throw new Error("STON.fi no devolvió una comisión verificable para calcular el impacto.");
+  }
+  const inputAmount = Number(fromAtomicUnits(simulation.offer_units || units, offerDecimals));
+  const outputAmount = Number(fromAtomicUnits(simulation.ask_units, askDecimals));
+  const reserveIn = buy ? pool.reserveGRAM : pool.reserveMGR;
+  const reserveOut = buy ? pool.reserveMGR : pool.reserveGRAM;
+  const spotPrice = reserveOut / reserveIn;
+  const inputAfterFee = inputAmount * (1 - feePercent / 100);
+  const executionPriceAfterFee = outputAmount / inputAfterFee;
+  const priceImpactPercent = Math.max(0, (1 - executionPriceAfterFee / spotPrice) * 100);
+  if (![inputAmount, outputAmount, spotPrice, inputAfterFee, executionPriceAfterFee, priceImpactPercent].every(Number.isFinite)
+      || inputAmount <= 0 || outputAmount <= 0 || spotPrice <= 0 || inputAfterFee <= 0 || executionPriceAfterFee <= 0) {
+    throw new Error("No se pudo calcular el impacto de precio con las reservas y la cotización actuales.");
   }
   const maxPriceImpactPercent = getMGRMaxPriceImpactPercent(process.env);
   return {
