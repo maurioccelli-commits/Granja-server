@@ -77,3 +77,12 @@ Los dos primeros reutilizan el patrón de parcelas ya desplegado en Mini Granja;
 
 ## Plantas vivas comerciables
 El alcance se amplía desde semillas/cosechas hacia ejemplares vegetales individuales con identidad, edad biológica, método de propagación, cultivar, salud, historial y propietario. El jugador podrá criar plantas y venderlas a otros jugadores en distintas etapas; el comprador continúa el desarrollo del mismo ejemplar. La arquitectura debe admitir frutales, pequeños frutos, flores, ornamentales y futuras familias. Ver `GRANJA_MGR_MERCADO_PLANTAS_VIVAS.md`.
+
+
+## Identidad universal y trazabilidad de ejemplares
+
+Los IDs actuales de árboles/plantaciones son identificadores técnicos de registros de ubicación/cultivo, no equivalen todavía al pasaporte universal aprobado. La evolución deberá introducir una identidad estable del ejemplar y vincular a ella la ubicación productiva, sin generar un ejemplar nuevo al trasplantar o transferir.
+
+Regla simplificada: semillas en inventario pueden ser cantidades; el ID individual nace cuando germina/entra al mundo jugable o cuando se incorpora un plantín individual. La ficha mantiene estado actual y el historial guarda acontecimientos relevantes, no cada variación diaria. La venta futura conservará el mismo ID y transferirá propietario de forma atómica.
+
+La integración concreta con las tablas actuales debe resolverse antes de crear una migración adicional. La migración 014 no se ha aplicado según el estado conocido y no debe alterarse ni aplicarse sin revisión/autorización.
