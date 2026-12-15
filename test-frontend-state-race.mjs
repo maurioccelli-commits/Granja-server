@@ -7,7 +7,7 @@ test("frontend invalidates a pending background refresh when a player action sta
   assert.match(html, /let stateVersion = 0;/);
   assert.match(html, /stateVersion\+\+; \/\/ invalida cualquier refresco/);
   assert.match(html, /const versionAtStart = stateVersion;/);
-  assert.ok(html.includes("if (busy || versionAtStart !== stateVersion) return;"));
+  assert.ok(html.includes("if (busy || versionAtStart !== stateVersion) return false;"));
   assert.ok(html.includes("function setStateIfCurrent(s, versionAtStart)"));
   assert.ok(html.includes("setStateIfCurrent(reclamo, claimVersion)"));
   assert.ok(html.includes("setStateIfCurrent(v, versionAtStart)"));
