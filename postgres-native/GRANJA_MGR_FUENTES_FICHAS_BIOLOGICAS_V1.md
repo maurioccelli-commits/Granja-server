@@ -1030,3 +1030,39 @@ La evidencia disponible respalda que esta dimensión es una mejora sustancial y 
 **Adoptar 20 × 20 m (400 m²) como nueva parcela arbórea patrón de diseño.** Es suficiente para las dimensiones de copa adultas documentadas que pueden contrastarse hoy y brinda margen mucho más razonable que 200 m². Mantener una reserva de validación para paltos asilvestrados/genotipos excepcionales y para combinaciones de cítricos/portainjertos de vigor no especificado.
 
 Este dictamen es de diseño documental. No modifica código, base de datos, SQL, migraciones ni producción.
+
+
+## 38. Evidencia comparada para la futura matriz de potencial individual — 2026-12-15
+
+Esta sección reúne evidencia de tamaño adulto y forma de crecimiento para avanzar hacia los límites del sorteo individual. **No constituye todavía los intervalos numéricos definitivos del generador**: antes de convertir cualquier rango en parámetro de juego deben fijarse especie botánica, variedad/cultivar, portainjerto cuando exista, procedencia y condiciones de referencia. Las fuentes no siempre miden el mismo sistema ni el mismo clima.
+
+### 38.1 Resultados por cultivo arbóreo inicial
+
+| Cultivo | Evidencia consultada | Consecuencia para el modelo |
+|---|---|---|
+| Peral | CSU Extension informa para peral estándar una envolvente sin competencia de aproximadamente 40 × 25 pies (12,2 × 7,6 m); el enanizante aparece con una envolvente menor. https://extension.colostate.edu/resource/growing-tree-fruit-in-colorado-gardens/ | Separar franco/estándar de portainjertos enanizantes. La referencia estándar consultada cabe en el módulo 20 × 20 m. No generalizar ese valor a todo cultivar o portainjerto. |
+| Ciruelo | CSU Extension distingue ciruelos europeos (aprox. 25 × 30 pies sin competencia) y japoneses (aprox. 25 × 30 pies en la tabla), con alturas y copas diferentes en condiciones podadas. https://extension.colostate.edu/resource/growing-tree-fruit-in-colorado-gardens/ | El perfil debe distinguir grupo europeo y japonés; no asignar un único potencial a todos los ciruelos. Las referencias consultadas caben en 20 × 20 m. |
+| Aguacatero/palto | UF/IFAS describe tamaños comunes de 30–40 pies de alto y 25–35 pies de extensión, y advierte que puede crecer bastante más según cultivar/variedad. https://ask.ifas.ufl.edu/publication/st435 | El sorteo debe estar limitado a cultivares/materiales seleccionados. Los 20 m admiten la copa común publicada, pero no justifican incluir genotipos excepcionales sin límite documentado. |
+| Higuera | NC State Extension informa que Ficus carica puede alcanzar 10–30 pies de alto y ancho; Clemson Extension también publica 15–30 pies para ejemplares con control de tamaño. https://plants.ces.ncsu.edu/plants/ficus-carica/ ; https://hgic.clemson.edu/factsheet/figs-how-to-grow-and-care-for-figs-in-south-carolina/ | La variación de cultivar y ambiente es amplia. El tamaño individual debe contemplar altura y extensión, además de la posible emisión de hijuelos. Las referencias habituales quedan dentro de 20 × 20 m. |
+| Granado | LSU AgCenter informa una extensión madura aproximada de 6–10 pies para el arbusto; el manual UC ANR advierte que árboles vigorosos bien regados y fertilizados pueden alcanzar hasta 9 m de altura y al menos 5 m de extensión de ramas. https://www.lsuagcenter.com/~/media/system/b/9/f/6/b9f6affdd66574d09054e751c2208eee/horticulture%20hints%20fall%202018pdf.pdf ; https://ucanr.edu/sites/default/files/2010-06/19305.pdf | No usar solo el tamaño compacto de huerto. Distinguir forma arbustiva, árbol formado y material vigoroso; el tamaño máximo individual no debe confundirse con el tamaño que maximiza producción. |
+| Naranjo | UF/IFAS publica para Citrus spp. una altura de 12–30 pies y extensión de 15–25 pies; la guía de portainjertos de Florida diferencia árboles pequeños (<8 pies), intermedios (8–14 pies) y grandes (aprox. 14–20 pies). https://ask.ifas.ufl.edu/publication/ST169 ; https://ask.ifas.ufl.edu/publication/hs1260 | La combinación copa/portainjerto determina el perfil. El juego debe identificar el portainjerto o usar un perfil de vigor explícitamente acotado. |
+| Limonero | La guía UF/IFAS de selección de portainjertos confirma que el patrón modifica vigor y tamaño final; UC ANR indica que los cítricos de tamaño completo necesitan más espacio que los semienanos y que Flying Dragon produce árboles enanos. https://ask.ifas.ufl.edu/publication/hs1308 ; https://ucanr.edu/site/uc-master-gardeners-santa-clara-county/growing-great-citrus | No asignar al limonero un número universal sin identificar patrón y cultivar. Mantenerlo en el grupo de cítricos con parámetros diferenciados por combinación. |
+| Papaya | UF/IFAS informa habitualmente 10–15 pies de altura y 5–7 pies de extensión; ejemplares viejos pueden alcanzar 20 pies o más, aunque muchos no viven lo suficiente para ello. La fuente clasifica la planta como arbusto, no árbol leñoso. https://ask.ifas.ufl.edu/publication/FP106 | El modelo debe reflejar crecimiento rápido, vida relativamente corta y porte de tallo único. No usar copa de árbol leñoso ni tratar la altura excepcional como tamaño típico. |
+| Kiwi | Oregon State University describe una enredadera que necesita soporte permanente robusto; UGA Extension recomienda sistemas T-bar y separaciones aproximadas de 15 pies entre plantas/estructuras. https://extension.oregonstate.edu/es/catalog/em-9322-growing-kiwifruit-your-home-garden ; https://fieldreport.caes.uga.edu/features/did-you-know-you-can-grow-kiwi/ | No sortear altura y copa como árbol. Sortear/definir longitud de guías, cobertura y volumen de soporte, con límite de estructura. Separar Actinidia deliciosa, A. chinensis y A. arguta y contemplar polinización. |
+
+### 38.2 Advertencias para la matriz
+
+- Las cifras de extensión publicadas son observaciones o descripciones de materiales y ambientes concretos, no límites genéticos universales.
+- Las cifras de plantación comercial, árboles podados o altura de mantenimiento no se deben convertir en tamaño adulto natural.
+- En cítricos, portainjerto y variedad son variables estructurales del tamaño; el dato de especie por sí solo no basta.
+- En palto, el rango común publicado no elimina la existencia de ejemplares mucho mayores; el catálogo debe seleccionar materiales compatibles con la parcela estándar.
+- En granado, una forma compacta y una forma vigorosa pueden diferir mucho. La regla de crecimiento debe respetar también el objetivo de producción y no solo la máxima biomasa.
+- En papaya, la edad, la vida útil y el recambio del ejemplar forman parte del modelo; no se debe simular como árbol perenne longevo.
+- En kiwi, el límite de crecimiento se expresa respecto de la estructura de conducción, y la parcela debe contemplar el sistema reproductivo.
+- La variación aleatoria entre ejemplares solo se habilitará dentro de un intervalo respaldado por fuentes compatibles con el material concreto. Si falta evidencia, el rango queda pendiente y el sorteo no se habilita para ese perfil.
+
+### 38.3 Estado de cierre
+
+Se dispone de evidencia inicial suficiente para definir las variables que debe contener cada ficha, pero **no para cerrar todos los rangos de sorteo por variedad y procedencia**. Próximo trabajo: completar la matriz de cultivares/portainjertos realmente ofrecidos en el catálogo MGR, validar la evidencia regional aplicable y recién entonces asignar intervalos de potencial individual.
+
+Este bloque es documental. No crea ni modifica algoritmos, columnas SQL, migraciones, interfaz, base de datos ni producción.
