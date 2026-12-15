@@ -1,4 +1,4 @@
-import { getMgrFarmTreeSpecies, MGR_FARM_LIMITS } from "./catalog.js";
+import { getMgrFarmTreeSpecies, getMgrFarmPlantSpecies, MGR_FARM_LIMITS, MGR_FARM_SURFACE_TYPES } from "./catalog.js";
 
 function reject(message) {
   const error = new Error(message);
@@ -49,4 +49,23 @@ export function validateMgrFarmPurchase({ priceNano, balanceNano }) {
   if (balance < 0n) reject("Saldo MGR inválido");
   if (balance < price) reject("Saldo MGR insuficiente");
   return balance - price;
+}
+
+export function validateMgrFarmSurfacePlanting({
+  surfaceType, speciesCode, capacityUnits, occupiedUnits, unitsUsed, seedQuantity,
+}) {
+  const surface = MGR_FARM_SURFACE_TYPES.find((item) => item.code === surfaceType);
+  if (!surface) reject("Superficie MGR inválida");
+  const species = getMgrFarmPlantSpecies(speciesCode);
+  if (!species || species.surfaceType !== surfaceType) reject("Esta planta no es compatible con esta superficie MGR");
+  for (const [value, label] of [
+    [capacityUnits, "Capacidad"], [occupiedUnits, "Ocupación"], [unitsUsed, "Espacio requerido"],
+  ]) {
+    if (!Number.isSafeInteger(value) || value < 0) reject(label + " de superficie MGR inválida");
+  }
+  if (capacityUnits < 1 || unitsUsed < 1 || occupiedUnits + unitsUsed > capacityUnits) {
+    reject("No hay espacio suficiente en esta superficie MGR");
+  }
+  if (!Number.isSafeInteger(seedQuantity) || seedQuantity < 1) reject("No tienes el plantín MGR necesario");
+  return species;
 }
