@@ -85,6 +85,9 @@ export async function getMGRExchangePool({ env = process.env, fetchImpl = fetch 
   }
   if (router.is_locked === true) throw new Error("El Router STON.fi está bloqueado.");
   if (!router.router_type) throw new Error("STON.fi no informó el tipo de Router.");
+  if (router.router_type !== "ConstantProduct") {
+    throw new Error("El cálculo de impacto configurado requiere un pool ConstantProduct; STON.fi informó " + router.router_type + ".");
+  }
   const symbol0 = String(asset0.symbol || asset0.display_name || "").toUpperCase();
   const symbol1 = String(asset1.symbol || asset1.display_name || "").toUpperCase();
   if (!([symbol0, symbol1].includes("MGR") && (isGram(symbol0) || isGram(symbol1)))) {
