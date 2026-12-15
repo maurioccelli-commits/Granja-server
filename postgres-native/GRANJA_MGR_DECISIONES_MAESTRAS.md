@@ -476,3 +476,17 @@ Criterios:
 - Si faltan datos críticos, se deja pendiente y se bloquean las operaciones dependientes; no se inventan cuidados.
 
 Estado: matriz documental V1 creada en rama feature. No se modificó código, SQL, DB, producción, economía ni despliegue. La matriz no habilita todavía ningún cultivo.
+
+
+## 26. Evidencia ampliada de especies andinas y patagónicas — 2026-12-15
+
+Se creó `postgres-native/GRANJA_MGR_ADDENDUM_NATIVAS_ANDINAS_PATAGONICAS_V1.md`, con revisión de agraz, mortiño, maqui, calafate y murtilla.
+
+Resoluciones:
+- *Vaccinium meridionale* (agraz) y *Vaccinium floribundum* (mortiño andino) son taxones diferentes aunque algunos nombres comunes se solapen. El agraz tiene experiencias de propagación y cultivos ex situ pequeños en Colombia, pero el manejo productivo sigue poco estandarizado. El mortiño andino presenta domesticación limitada y riesgos de conservación del páramo; no habilitar producción masiva con parámetros inventados.
+- *Aristotelia chilensis* (maqui) es generalmente dioico. Registrar sexo del ejemplar cuando esté confirmado y diseñar polinizantes compatibles. No fijar proporciones macho/hembra universales.
+- *Berberis microphylla* (calafate) se propaga por semilla y rizoma. Los protocolos de estratificación/germinación varían entre accesiones y estudios; registrar lote/procedencia/tratamiento, no una cantidad fija universal de horas de frío.
+- *Ugni molinae* (murtilla) cuenta con variedades seleccionadas Red Pearl INIA y South Pearl INIA, además de ecotipos. El manual FIA/INIA aporta recomendaciones comerciales regionales; diferenciar cultivar, procedencia y zona de adaptación.
+- Para las cuatro especies se mantienen pendientes de validación regional; la documentación no habilita todavía cultivos, parámetros de juego ni economía.
+
+Estado: addendum documental creado en rama feature. Sin cambios de código, SQL, DB, catálogo activo, producción o Railway.
