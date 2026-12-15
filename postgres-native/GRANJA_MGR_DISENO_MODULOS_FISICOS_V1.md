@@ -291,3 +291,49 @@ No existe en el esquema revisado una geometría de filas/camas, medidas, posicio
 
 La independencia MGR prevalece. La granja común puede servir únicamente como referencia visual de navegación si resulta útil; no se reutilizan su estado, código de parcelas, geometría no documentada, reglas, tablas ni mecanismos de cultivo. Las diez parcelas arbóreas MGR son entidades nuevas y propias.
 
+
+
+## 15. Superficie patrón de parcelas y primer estudio de capacidad — 2026-12-15
+
+### 15.1 Decisión de superficie
+
+Se establece **200 m² de superficie total por parcela** como dimensión patrón aprobada para el diseño MGR. La decisión aplica como unidad geométrica común para las parcelas arbóreas y para las parcelas de los demás módulos, salvo que una futura necesidad estructural documentada exija una configuración especial.
+
+- Las diez parcelas arbóreas siguen siendo diez posiciones lógicas independientes y cada una admite un solo ejemplar arbóreo.
+- Los 200 m² son superficie total de parcela, no se consideran automáticamente 200 m² plantables.
+- La superficie útil se calcula después de descontar márgenes, pasillos, accesos, drenajes, instalaciones y zonas ocupadas por estructuras.
+- La forma geométrica todavía no está cerrada. Un cuadrado de aproximadamente 14,14 × 14,14 m es una representación posible de 200 m², no una decisión de orientación o trazado.
+- El ejemplar juvenil reserva desde el inicio la ocupación prevista de su etapa adulta. La poda es decisión del jugador y no requisito para que el ejemplar quepa en la parcela.
+- La parcela arbórea debe admitir un ejemplar adulto de gran porte sin depender de poda reductora. Las fichas de las nueve especies arbóreas deben terminar de validarse para confirmar que 200 m² y su distribución dejan márgenes adecuados.
+
+### 15.2 Capacidad de los demás cultivos
+
+La capacidad de una parcela de 200 m² no se fija por un cupo universal de 1 a 5 ejemplares. Se calcula por especie, cultivar/material, porte adulto, sistema de cultivo y geometría de filas/soportes. La cantidad puede ser superior a cinco cuando la agronomía y la distribución física lo permitan.
+
+Referencias iniciales consultadas:
+- Frambuesa: referencias de 0,6–0,9 m entre plantas y aproximadamente 2–3 m entre filas en sistemas de producción; la planta forma una hilera/masa por emisión de brotes, por lo que no se debe contar cada caña como ejemplar individual.
+- Zarzamora: la separación depende de porte erecto, semierecto o rastrero; los tipos rastreros vigorosos pueden necesitar aproximadamente 1,8–2,4 m entre plantas y 2,4–3 m entre filas.
+- Arándano alto: referencias cercanas a 1,5 m entre plantas y 1,8–2,4 m entre filas, según variedad y sistema.
+- Grosellas: referencias cercanas a 0,9–1,5 m entre plantas y 2,4–3 m entre filas; distinguir negra, roja y espinosa.
+- Murtilla: manual técnico chileno indica 1,2 m sobre hilera y 3 m entre hileras.
+- Maqui: para producción de fruto se documenta 2 × 2 m; la densidad para producción de hojas es distinta y no debe reutilizarse.
+- Saúco: las referencias para huerto comercial y seto varían; una fuente técnica para Sambucus nigra sugiere 2,1–2,4 m entre plantas y 3–3,6 m entre filas. No extrapolar automáticamente a S. australis.
+- Curuba: requiere espaldera o emparrado; una guía técnica describe postes a 4–6 m en la hilera y 2–4 m entre filas para espaldera, con sistemas alternativos de emparrado.
+- Granadilla: se documentan sistemas de emparrado de 4 × 4, 5 × 5 y 6 × 6 m; el soporte forma parte de la ocupación.
+- Lulo/naranjilla: hay referencias productivas de 2 × 2 m y otras de 3 × 3 m, por lo que el perfil regional y el sistema deben determinar la regla habilitada.
+
+Fuentes de referencia inicial: RHS, UC ANR, Arizona Cooperative Extension, Ontario, FIA/OPIA Chile, Universidad de Talca, ICA Colombia y fichas técnicas de cultivo. Las separaciones citadas son antecedentes para investigación, no capacidades finales de juego.
+
+### 15.3 Reglas de cálculo y límites
+
+- No convertir automáticamente una separación comercial en huella universal de un ejemplar: las filas, pasillos, maquinaria, soportes, manejo y expansión vegetativa alteran el área real.
+- No calcular capacidad final dividiendo 200 m² por el producto de dos distancias sin descontar bordes, accesos y zonas no plantables.
+- En especies que forman setos o se expanden por hijuelos/raíces (por ejemplo, frambuesa), definir una unidad de ejemplar/cepa o mata y su zona de expansión; no contar tallos/cañas como individuos.
+- En trepadoras, reservar superficie de suelo y área/volumen de soporte; contar postes, anclajes, pasillos y carga estructural.
+- En especies de polinización cruzada, la capacidad física no sustituye la validación de composición de cultivares/sexos y sincronía floral.
+- Los datos insuficientes se marcan pendientes; no se inventan distancias ni cupos.
+- El máximo de cinco ejemplares no es una regla aprobada. La capacidad resultará de la ficha y del plano real de cada parcela.
+
+### 15.4 Estado
+
+La superficie patrón de 200 m² queda aprobada como decisión de diseño. La forma, orientación, área útil y capacidad numérica por especie siguen pendientes de diseño y validación. Este bloque es documental: no crea tablas, migraciones, SQL, servicios ni UI, y no modifica producción. No se ejecutaron pruebas ni despliegues.
