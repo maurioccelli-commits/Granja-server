@@ -66,7 +66,7 @@ test("Adsgram client claim waits for minimum watch and awards one eligible seed"
 test("Adsgram with provider callback secret waits for the authenticated server callback",async()=>{
  const actions=createAdsActionHandlers({config:{...cfg,adsSecret:"callback-secret"}});
  const ticket={ymid:"123_callback",player_id:"123",provider:"adsgram",reward_type:"agua",created_at:NOW-11_000,expires_at:NOW+600_000,status:"pending"};
- const db=client({ticket});const out=await actions["anuncio/reclamar"]({...ctx,client:db},player(),{prov:"adsgram"});
+ const db=client({ticket});const out=await actions["anuncio/reclamar"]({...ctx,client:db},player(),{prov:"adsgram",ymid:ticket.ymid});
  assert.deepEqual(out,{pending:true,ymid:ticket.ymid});assert.equal(db.calls.length,1);assert.ok(db.calls[0].sql.includes("SELECT * FROM ad_tickets"));
 });
 test("Monetag claim reports non-valued, rewarded and pending ticket states",async()=>{
