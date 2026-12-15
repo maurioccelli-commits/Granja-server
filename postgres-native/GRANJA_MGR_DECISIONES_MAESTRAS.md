@@ -416,3 +416,28 @@ Se profundizó la revisión de nombres regionales y especies:
 El documento incluye fuentes botánicas, institucionales y de biodiversidad. No se fijaron parámetros de juego ni se habilitaron cultivos. La investigación continúa para comparar especies y cultivares regionales.
 
 Estado: documentación únicamente; sin código, SQL, DB, catálogo ejecutable, balances, producción, pruebas ni despliegues.
+
+
+## 23. Jerarquía botánica del catálogo y cuidados por especie/tipo — 2026-12-15
+
+El usuario definió que un cultivo visible como “Saúco” puede agrupar distintas especies y que dentro de cada especie se distinguirán tipos/variedades/cultivares, cada uno con su identidad y cuidados propios.
+
+Se establece la jerarquía conceptual:
+1. Grupo de cultivo o familia comercial (nombre de navegación: Saúco, Grosella, Arándano, Rosa mosqueta, etc.).
+2. Especie/taxón botánico.
+3. Subespecie, variedad botánica o tipo agronómico, cuando corresponda.
+4. Cultivar, selección o clon, si está identificado.
+5. Ejemplar individual con ID permanente y pasaporte vegetal.
+
+Reglas:
+- El grupo es una agrupación de presentación, no una identidad taxonómica.
+- Cada especie tendrá ficha y cuidados propios; no hereda automáticamente los de otras especies agrupadas.
+- Los tipos/cultivares añaden diferencias cuando exista evidencia.
+- Alias regionales no crean especies ni inventarios duplicados.
+- La especie debe identificarse antes de habilitar generación de semillas, plantines o ejemplares que requieran perfil biológico.
+- Si la identidad es insuficiente, el material permanece pendiente y no se simula con parámetros genéricos inventados.
+- Los cuidados se derivan de taxón, tipo/cultivar, procedencia y condiciones regionales.
+
+Ejemplo: “Saúco” será el grupo; dentro se investigarán especies de *Sambucus*; dentro de cada especie se podrán distinguir tipos y cultivares. El catálogo no ha decidido todavía cuáles estarán disponibles. La misma jerarquía se aplicará a grosellas, arándanos, zarzamoras, cítricos y otros grupos diversos.
+
+La especificación de arquitectura y el addendum taxonómico incorporan esta jerarquía. Es una decisión de organización e investigación; no habilita cultivos ni autoriza código, SQL, DB, despliegue o cambios en producción.
