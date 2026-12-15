@@ -588,3 +588,26 @@ Se amplió el addendum de árboles frutales con las secciones 25–26:
 - Se establece procedimiento para resolver discrepancias regionales sin inventar compatibilidad universal.
 
 Estado: documentación en rama feature; sin código, SQL, DB, catálogo ejecutable, economía, balances, contrato, Railway o producción.
+
+
+## 33. Portainjertos de peral: compatibilidad dependiente de cultivar y región — 2026-12-15
+
+Se amplió `GRANJA_MGR_ADDENDUM_ARBOLES_FRUTALES_V1.md` con las secciones 27 y 29.
+
+- El ensayo INTA Alto Valle comparó Franco y BP1 (patrones de *Pyrus*) con membrilleros MC, BA29 y Sydo en Williams, Abate Fetel y Beurré D’Anjou. Franco y BP1 mostraron uniones más favorables en las combinaciones estudiadas; membrilleros presentaron incompatibilidad variable y mayor mortalidad, con especial riesgo en Williams/Sydo.
+- Se documenta que el clima cálido, ventoso y seco del Alto Valle puede agravar el estrés en la unión peral–membrillero.
+- No se generaliza la conclusión a toda Argentina: Agrarias UNR registra uso de membrillero Angers A en sus suelos arcillosos, con reducción de vigor y adaptación local favorable.
+- Beurré Hardy, Passe Crassane y Comice aparecen como posibles filtros/interinjertos para combinaciones determinadas; deben tratarse como tercer componente de la planta y no como garantía automática.
+- El pasaporte de peral debe registrar copa, patrón, filtro, región, procedencia y condición sanitaria. Las combinaciones sin evidencia quedan pendientes; las incompatibilidades documentadas en la región aplicable se bloquean salvo solución validada.
+
+## 34. Portainjertos de ciruelo: evidencia de Mendoza y límites de extrapolación — 2026-12-15
+
+Se amplió `GRANJA_MGR_ADDENDUM_ARBOLES_FRUTALES_V1.md` con las secciones 28 y 29.
+
+- Se separan ciruelo europeo (*Prunus domestica*) y japonés (*P. salicina* e híbridos); la respuesta de D’Agen 707 no se extrapola a otros cultivares.
+- Ensayos INTA en Mendoza con D’Agen 707 documentan diferencias importantes de vigor, floración, producción y tamaño de fruto entre Nemared, Mariana 2624, Mariana GF 8/1, Citation, Mirobolano 29C y varios híbridos de almendro/duraznero.
+- El resumen INTA/EEA Rama Caída 2024 aporta resultados adicionales en D’Agen para deshidratado; algunos grupos de rendimiento varían entre campañas y existe una inconsistencia editorial en la agrupación de Mariana GF 8/1 que debe resolverse con el trabajo completo.
+- No se declara un portainjerto universal ni se habilita compatibilidad automática. Vigor, precocidad, producción, tamaño/calidad de fruto, emisión de sierpes y estabilidad de la unión se registran como atributos separados.
+- La compatibilidad no documentada para una combinación copa–patrón queda pendiente y no puede publicarse como validada.
+
+Estado: documentación e investigación en rama feature. Sin cambios de código, SQL, DB, catálogo ejecutable, economía, balances, contrato, Railway o producción. No se ejecutaron pruebas ni despliegues.
