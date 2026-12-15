@@ -217,3 +217,28 @@ Documento detallado: `GRANJA_MGR_MERCADO_PLANTAS_VIVAS.md`.
 - No se requiere NFT en TON, contrato individual, transacción on-chain ni pago de gas por planta. Evitar costos de acuñación, despliegue, operación y complejidad innecesaria.
 - La tokenización queda como posibilidad futura, no como requisito ni compromiso. Solo se reconsiderará si el mercado de plantas vivas demuestra actividad suficiente y existe justificación económica y operativa para asumir la inversión.
 - La arquitectura interna debe mantener IDs estables y trazabilidad auditable para no cerrar la posibilidad de una futura representación/tokenización, pero no debe incorporar ahora dependencias blockchain ni diseñarse alrededor de una tokenización hipotética.
+
+
+## 14. Auditoría de la fundación de identidad vegetal — 2026-12-15
+
+Se revisaron en la rama feature el catálogo, las reglas, la persistencia, la migración 014 y la documentación del mercado. Esta revisión fue estática; no ejecutó pruebas ni aplicó SQL.
+
+Hallazgos:
+- El catálogo separa nueve especies de parcela y quince especies de superficies; todavía no define variedades/cultivares ni métodos de propagación.
+- `mgr_farm_trees` crea un ID para el árbol, pero su identidad está ligada al registro de parcela y al propietario actual. La persistencia consulta y modifica por `player_id`; no existe transferencia de propietario.
+- `mgr_farm_plantings` también tiene ID, pero carece de propietario transferible como entidad viva común, fecha de propagación, variedad, método de propagación, estado sanitario detallado e historial.
+- La edad productiva actual se representa con `planted_at` y `mature_at`; no conserva por separado la fecha de propagación. Un trasplante podría reiniciar incorrectamente la edad si se usa plantación como origen.
+- No existen todavía tablas/servicios para identidad universal, acontecimientos de vida, viveros, ofertas o compraventa.
+- La migración 014 contiene tablas de parcelas, árboles, superficies, plantaciones, inventario y ledger, pero no un pasaporte vegetal común.
+- El servicio de plantación en superficies y las operaciones completas de los módulos 3–7 no aparecen implementados en la persistencia revisada.
+
+Decisión de diseño para mantenerlo simple:
+1. El inventario de semillas puede seguir siendo cuantitativo, por lotes/cantidades.
+2. Cuando una semilla germina y nace un ejemplar jugable —o cuando se incorpora un plantín de vivero— se crea un único ID permanente para esa planta.
+3. Ese ID no cambia por crecimiento, trasplante, cambio de superficie ni venta.
+4. Una ficha central conserva identidad y estado actual; un historial append-only guarda solo acontecimientos relevantes. No se registra cada pequeño cambio diario.
+5. El propietario actual forma parte del estado de la planta. Los cambios de propietario se registran como acontecimientos auditables; no hace falta duplicar inicialmente el historial en varias tablas.
+6. Las ubicaciones (parcela arbórea, superficie, vivero/inventario o transporte) se modelan como ubicación actual del mismo ejemplar, no como plantas nuevas.
+7. Ofertas y operaciones de venta se añadirán como módulo separado cuando se implemente el mercado. La venta deberá bloquear el ejemplar y transferir saldo/propiedad de forma atómica e idempotente.
+
+La forma concreta de integrar la identidad universal con `mgr_farm_trees` y `mgr_farm_plantings` debe definirse antes de una nueva migración. No duplicar IDs paralelos ni aplicar cambios a la migración 014 ya desplegada; la migración 014 sigue sin aplicarse según el estado conocido. Toda evolución permanece en feature hasta revisión y autorización.
