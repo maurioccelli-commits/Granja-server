@@ -119,8 +119,8 @@ export function createAdsActionHandlers({config={},modifiers=()=>({}),rng=Math.r
    if(ticket.status==="non_valued")return {notRewarded:true,ymid};
    if(ticket.status==="rewarded")return {ok:true,rewarded:true,duplicate:true,ymid};
    if(ticket.status==="expired"||Number(ticket.expires_at)<=ctx.now)return {ok:true,expired:true,ymid};
-   if(prov==="monetag")return {pending:true,ymid};
-   if(cfg.adsSecret)return {pending:true,ymid};
+   if(prov==="monetag")return {pending:true,ymid:ticket.ymid};
+   if(cfg.adsSecret)return {pending:true,ymid:ticket.ymid};
    if(ticket.status!=="pending"||Number(ticket.created_at)<=ctx.now-10*60_000)fail("Primero tenés que ver el video");
    if(ctx.now-Number(ticket.created_at)<num(cfg.adMinWatchSec)*1000)fail("El video no se vio completo");
    return applyTicket(ctx,state,ticket,"adsgram");
