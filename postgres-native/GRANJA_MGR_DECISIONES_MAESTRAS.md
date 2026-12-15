@@ -705,3 +705,20 @@ Se creó `postgres-native/GRANJA_MGR_CICLO_VIDA_MATERIAL_VIVERO_MERCADO_V1.md`.
 - El diseño no implementa pagos ni modifica la economía MGR.
 
 Estado: documentación funcional en rama feature. No se creó SQL, DB, inventario, oferta, saldo ni transacción; no se modificó producción, Railway, contrato MGR o granja común. No se ejecutaron pruebas ni despliegues.
+
+
+## 42. Diseño físico paramétrico de los siete módulos — 2026-12-15
+
+Documento: `postgres-native/GRANJA_MGR_DISENO_MODULOS_FISICOS_V1.md`.
+
+Se documentó el diseño físico de los siete módulos sin inventar escala, dimensiones ni capacidades:
+
+- Módulos 1 y 2 conservan el patrón funcional de las diez parcelas arbóreas ya aprobado (parcelas 1–5 y 6–10). La geometría y dimensiones exactas de las parcelas existentes deben inspeccionarse antes de asignar distancias físicas; no se rediseña el mecanismo desplegado.
+- Módulos 3–7 se especifican como superficies paramétricas: camellones con soporte, camellones de suelo ácido, hileras de arbustos, pérgolas/espalderas y suelo abierto.
+- La capacidad deriva de geometría útil, pasillos, márgenes, separación adulta, sistema de conducción y posiciones ocupadas. No se fijan cupos arbitrarios.
+- La aptitud combina identidad vegetal, módulo, clima, suelo, drenaje, luz, agua, soporte, polinización y capacidad física. Estados: apto, apto con condición, pendiente o bloqueado.
+- Se establece que el tamaño juvenil no reduce el espacio que debe reservarse para el porte adulto.
+- Trasplantes y cambios de ubicación deben ser consistentes y conservar ID, edad e historial.
+- Quedan pendientes la escala física del terreno, dimensiones de los módulos nuevos, inspección geométrica de parcelas existentes, parámetros de soporte y espaciamientos por especie/cultivar.
+
+Esta documentación no crea tablas, migraciones, SQL, servicios ni UI; no modifica producción, parcelas comunes ni economía MGR. La simplificación biológica progresiva permanece vigente: los parámetros específicos se incorporan por especie y con respaldo contextual.
