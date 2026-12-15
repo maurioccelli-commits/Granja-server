@@ -472,3 +472,53 @@ Identifica *R. rubiginosa* como invasora en ambientes disturbados y recomienda c
 - Granadilla (*Passiflora ligularis*): documentado con contexto; marcos de emparrado 4 × 4, 5 × 5 y 6 × 6 m en guía ICA, soporte estructural imprescindible.
 - Rosa mosqueta (*Rosa rubiginosa*): bloqueado para cultivo ordinario inicial por condición de exótica invasora de uso controlado en Argentina; requiere decisión ambiental y territorial.
 - Ningún marco de esta sección se convierte automáticamente en capacidad final de parcela de 200 m². La capacidad exige definir área útil, forma, pasillos, soportes, orientación, material vegetal y adaptación regional.
+
+
+## 17. Investigación complementaria: uchuva, maqui y saúco sudamericano
+
+Fecha de consulta: 2026-12-15. Las distancias citadas describen sistemas de cultivo concretos y no constituyen capacidades definitivas de las parcelas MGR.
+
+### 17.1 Uchuva — *Physalis peruviana* L.
+
+**Fuente argentina principal:** Quiroga, R. J. y Kirschbaum, D. S. (2021), “Physalis (uchuva): especies frutales nativas de las Yungas subandinas con alto potencial de cultivo en Argentina”, *Horticultura Argentina* 40(102), 90–114. INTA EEA Famaillá y Universidad Nacional de Tucumán.
+URL: https://repositorio.inta.gob.ar/xmlui/bitstream/handle/20.500.12123/10670/INTA_CRTucuman-Santiago_EEAFamailla_Quiroga_RJ_Physalis_uchuva_especies_frutales_nativas.pdf?isAllowed=y&sequence=1
+Páginas relevantes: 98–101, especialmente sección 7.3 “Plantación y manejo”.
+
+La revisión recomienda para *P. peruviana* un sistema sobre camellones de aproximadamente 0,4 m de ancho y 0,5 m de alto, separados 1,5 m, con plantas a 1 m sobre la hilera. Por el mayor porte de esta especie respecto de *P. pubescens*, requiere conducción tipo espaldera; las ramas se atan a alambres instalados aproximadamente a 0,5, 1,0 y 1,5 m de altura. En el sistema descrito, el cultivo puede durar dos a tres años. La publicación distingue este manejo de *P. pubescens*, para la que describe otro sistema de hileras dobles y ciclo anual; no deben mezclarse las dos especies.
+
+La misma revisión indica suelos sueltos, pH 5,5–6,5 y buen drenaje; el encharcamiento durante más de cuatro días puede causar muerte del sistema radicular. Los ecotipos de *P. peruviana* presentan diferencias morfológicas y productivas, por lo que la ficha debe conservar identidad del material. La revisión señala que en Argentina se habían realizado pruebas de adaptación en INTA Famaillá.
+
+**Fuente institucional complementaria:** AGROSAVIA (2023), “Buenas prácticas agrícolas y de manufactura en cultivos de uchuva”. DOI: https://doi.org/10.21930/agrosavia.manual.7406993
+URL: https://editorial.agrosavia.co/index.php/publicaciones/catalog/book/376
+
+**Aplicación MGR:** estado “documentado con contexto” para marco argentino de referencia, camellón, espaldera, drenaje y duración del cultivo. Asignar al módulo de camellones con soporte. El espacio de postes, alambres, amarres, pasillos y acceso de cosecha forma parte de la ocupación. No usar automáticamente los marcos colombianos de otros ecotipos ni los parámetros de *P. pubescens*.
+
+### 17.2 Maqui — *Aristotelia chilensis* (Molina) Stuntz
+
+**Fuente universitaria principal:** Artacho, P. (2023), “Huertos de maqui en la zona sur de Chile: aspectos fisiológicos y de manejo para un establecimiento exitoso”, Facultad de Ciencias Agrarias y Alimentarias, Universidad Austral de Chile.
+URL: https://agrarias.uach.cl/huertos-de-maqui-en-la-zona-sur-de-chile-aspectos-fisiologicos-y-de-manejo-para-un-establecimiento-exitoso/
+PDF: https://agrarias.uach.cl/wp-content/uploads/2023/10/Articulo-maqui_Dra.-P.-Artacho-1.pdf
+
+El documento describe al maqui como árbol pequeño siempreverde y especie dioica. La polinización de las flores femeninas es predominantemente anemófila en los huertos del sur de Chile; por ello deben incorporarse plantas masculinas en proporción suficiente y distribuirlas homogéneamente. La floración regional de Los Ríos dura aproximadamente 10–15 días entre fines de octubre y principios de noviembre. Fructifica lateralmente sobre madera de un año.
+
+En ensayos con ecotipos seleccionados, manejo óptimo de riego y fertilización, conducción en vaso y marco de 3,5 m entre hileras × 1,5 m sobre hilera, se observó vigor elevado y cobertura de la sobrehilera. La producción se inició de manera importante en la tercera temporada; el promedio general informado fue de 4 kg por planta y el máximo de 8,5 kg por planta en el contexto experimental. La misma publicación advierte diferencias entre ecotipos y necesidad de validar rendimientos en temporadas posteriores. También señala que la poda se usa para optimizar la luz y mantener la fruta accesible; no aporta dimensiones universales de copa adulta sin poda.
+
+**Fuente de referencia de plantaciones:** tesis/revisión alojada por Universidad de Talca, que cita marcos alternativos para producción de hoja y fruto. URL: https://repositorio.utalca.cl/repositorio/bitstreams/394d21d1-62f9-4302-b0d2-6fc6ee9b63d6/download
+
+**Aplicación MGR:** estado “documentado con contexto” para dioecia, polinización, fenología regional y marco frutal experimental 3,5 × 1,5 m. No convertirlo en medida de copa ni en densidad universal. La parcela debe contemplar machos y hembras, distribución espacial de polinizadores y ecotipo/cultivar. La proporción exacta de machos por cultivar y el porte natural adulto siguen pendientes de validación.
+
+### 17.3 Saúco sudamericano — *Sambucus australis* Cham. & Schltdl.
+
+**Fuente argentina de investigación reproductiva y domesticación:** proyecto “Bioprospección y biología reproductiva del *Sambucus australis* Cham. & Schltdl. ‘sauco’, especie frutal nativa de Argentina para la evaluación de su potencial productivo e interés como alimento funcional”, CONICET–Universidad de Morón, desarrollado entre 2022 y 2025. Registro institucional del proyecto en el Sistema de Información de Biodiversidad, Administración de Parques Nacionales.
+URL: https://pruebas.sib.gob.ar/areas-protegidas/reserva-natural-otamendi
+
+El proyecto señala que *S. australis* es árbol o arbusto nativo, con frutos negros comestibles incorporados al Código Alimentario Argentino. Identifica como vacíos de conocimiento la bioprospección ecológica, morfofisiológica y química de poblaciones bonaerenses y la biología reproductiva. El estudio seleccionó y caracterizó genotipos adultos de poblaciones de Reserva Natural Costanera Sur, Reserva Natural Punta Lara y Parque Nacional Ciervo de los Pantanos.
+
+**Aplicación MGR:** identidad y relevancia como frutal nativo respaldadas; domesticación y caracterización reproductiva aún en desarrollo. Estado “documentado con contexto” para identidad y uso alimentario, pero “pendiente” para marco de plantación, diámetro de copa adulta, proporción sexual operativa, compatibilidad entre genotipos y sistema productivo. No asignar a *S. australis* el marco comercial de *S. nigra*. Mantener las fichas de ambas especies separadas.
+
+## 18. Estados actualizados y decisiones pendientes
+
+- Uchuva (*Physalis peruviana*): documentado con contexto mediante revisión argentina de INTA/UNT. Referencia de cultivo en camellón de 0,4 m, 1,5 m entre camellones, 1 m entre plantas y espaldera; diferenciar de *P. pubescens*.
+- Maqui (*Aristotelia chilensis*): documentado con contexto para marco frutal experimental de 3,5 × 1,5 m, dioecia, polinización predominantemente por viento y fructificación sobre madera de un año. Proporción de machos y porte natural adulto pendientes.
+- Saúco sudamericano (*Sambucus australis*): identidad y uso alimentario documentados; existe investigación argentina de domesticación y biología reproductiva. Marco, porte y compatibilidad reproductiva pendientes. No extrapolar datos de *S. nigra*.
+- Las tres especies conservan atributos y estados de evidencia independientes. No se calculan capacidades finales para 200 m² hasta definir geometría, área útil, pasillos, soportes y criterios de ocupación adulta.
