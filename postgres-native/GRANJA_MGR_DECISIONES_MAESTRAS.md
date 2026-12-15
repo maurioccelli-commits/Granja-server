@@ -275,3 +275,27 @@ Principios y controles definidos:
 
 Estado: solo documentación. No se creó código ni migración; no se ejecutaron pruebas; no se modificó base de datos; no hubo merge ni despliegue. Producción/Railway permanecen intactos.
 
+
+
+## 17. Identidad vegetal universal e integración de árboles/plantaciones — 2026-12-15
+
+Documento técnico: `postgres-native/GRANJA_MGR_IDENTIDAD_VEGETAL_UNIVERSAL.md`.
+
+Diseño recomendado:
+- Crear una entidad central `mgr_farm_plants`, una fila por ejemplar vivo, con ID permanente, especie/variedad, método y fecha de propagación, origen, etapa biológica, inicio productivo, estado sanitario y propietario/custodio actual.
+- La edad biológica se deriva de la fecha de propagación y calendario agrícola; `planted_at` representa ubicación/plantación, no nacimiento.
+- Mantener `mgr_farm_trees` y `mgr_farm_plantings` como registros especializados de cultivo (parcela/superficie y datos de cosecha), enlazados a un único `plant_id`. Sus IDs legacy no se reutilizan como identidad universal.
+- Una planta tiene una sola ubicación vigente y no puede estar a la vez en vivero, parcela y superficie.
+- Añadir historial append-only de acontecimientos relevantes; correcciones se registran, no borran silenciosamente hechos previos.
+- Semillas permanecen como lotes/cantidades; el ID individual nace al germinar o al incorporar un plantín individual.
+- Vivero y mercado referencian el mismo ejemplar. Generación y publicación validan etapa preproductiva; venta transfiere propiedad sin cambiar ID, edad ni historial.
+- La propiedad central debe reconciliarse con columnas legacy durante la transición; discrepancias provocan rechazo, no una elección silenciosa.
+- La baja de jugadores no debe borrar en cascada la identidad/historial de plantas que puedan cambiar de dueño.
+
+Estrategia de migración pendiente:
+- No se modificó ni aplicó SQL.
+- Antes de decidir 014 versus una migración nueva, comprobar su estado real en una base de pruebas aislada autorizada. El dato histórico de que 014 estaba pendiente no sustituye esa comprobación.
+- Preservar IDs legacy y hacer backfill auditado; detectar huérfanos/duplicados antes de imponer restricciones.
+- No consultar ni modificar producción para esta tarea.
+
+Estado: solo diseño/documentación. No hubo cambios de código, migraciones, DB, tests, merge ni despliegue.
