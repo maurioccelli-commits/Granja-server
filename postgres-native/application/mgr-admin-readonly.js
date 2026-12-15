@@ -2,7 +2,7 @@ import {MGR_MAINNET_DISTRIBUTION,MGR_MAINNET_MASTER} from "../../mgr-mainnet-dis
 
 const PATHS=new Set([
  "/admin/mgr/dashboard","/admin/mgr/players","/admin/mgr/withdrawals",
- "/admin/mgr/wallets","/admin/mgr/ledger","/admin/mgr/readonly-status",
+ "/admin/mgr/wallets","/admin/mgr/ledger","/admin/mgr/prize-fund","/admin/mgr/readonly-status",
 ]);
 const SUPPLY_NANO=1000000000000000000n;
 const TREASURY_OWNER="0:d14904e1f4e2f2d25b85699519e183960571efa25676355ad23b2386e64a4843";
@@ -48,6 +48,12 @@ async function schemaReady(pool){
 export async function readMgrAdminRoute({pool,path,url,env=process.env,now=()=>Date.now()}={}){
  if(!PATHS.has(path))return null;
  if(!(await schemaReady(pool)))return {status:503,body:{error:"Esquema contable MGR PostgreSQL no disponible",accountingAvailable:false,readOnly:true,transactionsEnabled:false}};
+ if(path==="/admin/mgr/prize-fund"){
+  const result=await pool.query("SELECT COALESCE(SUM(amount_nano) FILTER (WHERE action='allocate'),0)::text AS allocated,COALESCE(SUM(amount_nano) FILTER (WHERE action='release'),0)::text AS released,COALESCE(SUM(amount_nano) FILTER (WHERE action='award_paid'),0)::text AS paid,COUNT(*)::int AS entries,COUNT(*) FILTER (WHERE action='allocate')::int AS allocations FROM mgr_prize_fund_ledger");
+  const row=result.rows[0]||{},allocated=BigInt(row.allocated||"0"),released=BigInt(row.released||"0"),paid=BigInt(row.paid||"0");
+  const reserved=allocated-released-paid;
+  return {status:200,body:{ok:true,network:"mainnet",reservedMGR:formatNano(reserved),allocatedMGR:formatNano(allocated),releasedMGR:formatNano(released),awardedMGR:formatNano(paid),entries:Number(row.entries)||0,allocations:Number(row.allocations)||0,readOnly:true,transfersEnabled:false,note:"Reserva contable interna. No ejecuta transferencias ni crea tokens."}};
+ }
  if(path==="/admin/mgr/readonly-status"){
   const [meta,counts]=await Promise.all([
    pool.query("SELECT value FROM mgr_meta_nano WHERE key='allocated_total'"),
