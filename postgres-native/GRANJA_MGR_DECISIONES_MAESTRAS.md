@@ -556,3 +556,23 @@ Se amplió `GRANJA_MGR_ADDENDUM_ARBOLES_FRUTALES_V1.md` con las secciones 17–2
 - Se incorporaron fuentes INTA/UNNE y se ampliaron pendientes sobre portainjertos, sanidad, requerimientos térmicos y perfiles varietales.
 
 Estado: documentación e investigación en rama feature. No se modificó código, SQL, DB, catálogo ejecutable, economía, balances, contrato, Railway ni producción. No se ejecutaron pruebas ni despliegues.
+
+
+## 31. Compatibilidad copa–portainjerto cítrico — 2026-12-15
+
+Se amplió `GRANJA_MGR_ADDENDUM_ARBOLES_FRUTALES_V1.md` con las secciones 23–24, basadas en el catálogo INTA Concordia de 2019 y fuentes argentinas complementarias.
+
+Hallazgos relevantes:
+- Trifolio Concordia no se recomienda con Murcott, New Hall ni limón Eureka; Rubidoux no se recomienda con New Hall, Fukumoto, Murcott ni W. Murcott.
+- Citrumelo 4475 no se aconseja con Murcott, naranja Roble, limoneros ni limas en general; tiene sensibilidad a cancrosis documentada.
+- Flying Dragon es enanizante y puede reducir tamaño de copas de limón, pero no se recomienda con Eureka.
+- Limonero rugoso se recomienda en contextos húmedos/cálidos y suelos arenosos profundos; es sensible al frío y puede afectar calidad interna de fruta.
+- Rangpur tolera relativamente bien salinidad y suelos calcáreos, pero es poco tolerante al frío.
+- Naranjo agrio puede adaptarse a ciertos suelos difíciles, pero es muy sensible a tristeza en combinaciones con copas dulces; no usar como pie genérico.
+- Citrange Troyer tiene recomendación contextual para suelos arenosos/franco-arenosos y algunos usos industriales/Murcott.
+- Se separan compatibilidad hortícola, adaptación edáfica/climática, respuesta sanitaria, calidad/vigor y trazabilidad del vivero.
+- La investigación de tetraploidía de 2025 se documenta como selección genética, no como prueba de superioridad agronómica.
+
+Las restricciones y recomendaciones del catálogo corresponden al contexto de Concordia/Río Uruguay y deben validarse antes de extrapolar a otras regiones argentinas. Los datos ausentes permanecen pendientes; no se crean compatibilidades por defecto.
+
+Estado: documentación en rama feature; sin cambios de código, SQL, DB, catálogo ejecutable, economía, balances, contrato, Railway o producción. No se ejecutaron pruebas ni despliegues.
