@@ -119,3 +119,18 @@ Próximo trabajo: comparar *Sambucus nigra* (incluidas las formas/subespecies cu
 - No se realizan cambios en DB, balances, servicios, Railway o producción.
 
 **Siguiente etapa documental:** completar comparación específica de *Ribes* y *Sambucus*, revisar grupos de *Vaccinium* y seleccionar los taxones regionales que tienen sentido para la ubicación agrícola elegible del jugador.
+
+
+## 9. Jerarquía de presentación y ficha
+
+La resolución taxonómica anterior se integra en una jerarquía general del catálogo:
+
+**Grupo de cultivo → especie/taxón → subespecie o tipo agronómico (cuando corresponda) → cultivar/selección/clon → ejemplar individual.**
+
+“Saúco”, “grosella”, “arándano” y “rosa mosqueta” pueden funcionar como grupos de navegación que reúnen especies distintas. Dentro de cada especie podrán aparecer tipos o cultivares con diferencias propias. Cada nivel conserva su identidad correcta; un nombre regional alternativo se registra como alias y no crea un duplicado.
+
+Cada especie y cultivar/tipo que afecte al manejo tendrá una ficha diferenciada. Los cuidados del ejemplar se derivarán de la combinación de taxón, material seleccionado, procedencia y condiciones regionales, sin copiar automáticamente los cuidados de otra especie del mismo grupo.
+
+En el caso del saúco, por ejemplo, el jugador entra en el grupo “Saúco”, selecciona una especie disponible y luego el tipo/cultivar documentado. No se da por decidido todavía qué especies o cultivares se habilitarán.
+
+Esta jerarquía es una decisión de organización del catálogo, no una autorización para activar especies, inventar cuidados, fijar parámetros ni implementar SQL.
