@@ -56,3 +56,15 @@ Este trabajo vive en la rama de características `feature/granja-mgr-isolated-fo
 - Pruebas en `test/mgr-farm-domain.test.js` y `test/mgr-farm-persistence.test.js` cubren catálogo, límites, plantación, inventario, precisión y compra/idempotencia/rollback.
 
 La plantación y cosecha todavía necesitan servicios transaccionales de persistencia. No se han fijado precios, maduración ni rendimientos; deben aprobarse antes de conectar la mecánica. La migración 014 no se ha ejecutado y no se ha desplegado.
+
+
+## Plantación y cosecha: primera capa transaccional
+
+En `domains/mgr-farm/persistence.js` se añadieron `plantMgrFarmTree` y `harvestMgrFarmTree`.
+
+- Plantar bloquea la parcela MGR comprada, verifica que esté vacía, valida y consume únicamente el plantín MGR correspondiente, crea el frutal en `mgr_farm_trees` y registra la operación en `mgr_farm_ledger`.
+- Cosechar bloquea el frutal, comprueba madurez y disponibilidad de la siguiente cosecha, incrementa la versión y el contador, y acredita los frutos únicamente en `mgr_farm_inventory`.
+- Ambas operaciones usan referencia idempotente en el ledger MGR y transacción PostgreSQL; una repetición válida no debe consumir otra semilla ni duplicar frutos.
+- Los tiempos de maduración, intervalos y rendimientos son parámetros obligatorios del servicio: aún no se asignaron valores comerciales.
+
+Se añadieron pruebas simuladas de persistencia para plantación, restricciones y cosecha. Son pruebas unitarias con pool simulado, no equivalen a validar las consultas contra una instancia PostgreSQL real. La migración 014 sigue sin ejecutarse.
