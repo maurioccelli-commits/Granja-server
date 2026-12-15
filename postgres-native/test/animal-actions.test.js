@@ -6,6 +6,20 @@ import { HOUR } from "../domains/crops.js";
 
 function player(){return {harv:5000,plots:[null],animals:ANIMALS.map(()=>({n:0,fu:0,pt:0,st:0,wa:0,an:[]})),extra:{ag:3,pr:ANIMALS.map(()=>0)}};}
 const ctx={now:1_800_000_000_000,playerId:"123",requestId:"00000000-0000-4000-8000-000000000001"};
+test("animal levels are enabled for chickens, sheep, cows and pigs, but not bees",async()=>{
+ const actions=createAnimalActionHandlers();
+ for(const animal of [0,1,2,3]){
+  assert.equal(ANIMALS[animal].lv,true,ANIMALS[animal].name+" debe admitir niveles");
+  const p=player();p.animals[animal].n=1;p.animals[animal].an=[{}];
+  const result=await actions.nivelAnimal(ctx,p,{animal,k:0});
+  assert.equal(result.level,1);
+  assert.equal(p.animals[animal].an[0].lv,1);
+ }
+ assert.equal(ANIMALS[4].lv,undefined,"Las abejas no deben tener niveles");
+ const bee=player();bee.animals[4].n=1;bee.animals[4].an=[{}];
+ await assert.rejects(()=>actions.nivelAnimal(ctx,bee,{animal:4,k:0}),/no tiene niveles/);
+});
+
 test("animal purchase charges harvest and creates individual animal records",async()=>{
  const p=player();let ledger;
  const actions=createAnimalActionHandlers({recordLedger:async(_ctx,entries)=>ledger=entries});
