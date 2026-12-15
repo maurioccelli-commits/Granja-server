@@ -1,70 +1,55 @@
-# Granja MGR — separación de dominio y persistencia
+# Granja MGR — arquitectura aislada
 
-## Alcance confirmado
+## Alcance y separación confirmados
+Granja MGR es una sección integrada en la Mini App existente, pero sus parcelas, superficies, cultivos, inventario, cosechas y movimientos son independientes de la granja común. La única integración compartida es la identidad `players.id` y el saldo MGR canónico `players.mgr_balance_nano`, con asientos en `mgr_ledger`.
 
-Esta funcionalidad es un subsistema independiente de la granja común. Incluye:
-- Diez parcelas MGR como máximo por jugador; cada parcela comprada queda en propiedad permanente.
-- Nueve frutales comunes: naranjo, limonero, peral, ciruelo, granado, higuera, aguacatero, papaya y kiwi.
-- Semillas/plantines, abono colorado, herramientas, frutos e inventario MGR propios.
-- Compras exclusivamente con el saldo interno MGR del jugador.
+No importar `CROPS`, `FARM_RULES`, `seeds.js`, `farm-actions.js`, ni leer/escribir `farm`, `plots`, `seeds`, `seedLots`, `harv` o `extra`.
 
-## Frontera de separación obligatoria
+## Organización de la granja
 
-Granja MGR NO debe:
-- Agregar ni modificar campos de las estructuras comunes `farm`, `plots`, `seeds`, `seedLots`, `harv` o `extra`.
-- Reutilizar los catálogos comunes `CROPS`, `FARM_RULES`, `seeds.js` ni los handlers comunes de `farm-actions.js`.
-- Descontar cosecha común, semillas comunes o inventario común.
-- Modificar precios, desbloqueos, producción, parcelas, tienda o interfaz de la granja común.
+### Zona A — parcelas de frutales
+- Máximo de diez parcelas permanentes por jugador; compra definitiva, nunca alquiler.
+- Una especie de frutal por parcela.
+- Catálogo inicial: naranjo, limonero, peral, ciruelo, granado, higuera, aguacatero, papaya y kiwi.
+- Kiwi requiere soporte propio dentro de su parcela; papaya se conserva en esta zona por el catálogo inicial aprobado.
+- Persistencia: `mgr_farm_parcels` + `mgr_farm_trees`.
 
-Las tablas `mgr_farm_*` son exclusivas del subsistema MGR. La única integración compartida permitida en esta etapa es la identidad del jugador (`players.id`) y el saldo MGR canónico (`players.mgr_balance_nano`), con el asiento financiero correspondiente en `mgr_ledger`.
+### Zona B — cinco familias de superficies de cultivo
+1. `supported_bed`: camellón/hilera con soporte; frambuesa y zarzamora.
+2. `acidic_bed`: camellón con sustrato ácido; arándano y agraz.
+3. `shrub_rows`: hileras de arbustos; grosella, mortiño y murtilla.
+4. `trellis`: pérgola/espaldera; curuba y granadilla. Taxo queda como nombre regional/variedad pendiente de resolver y no se duplica como especie separada.
+5. `open_ground`: suelo abierto con espacio individual o separación variable; maqui, calafate, rosa mosqueta, saúco, uchuva y lulo.
 
-## Persistencia inicial
+Las raíces crecen en suelo; “superficie” describe el espacio, preparación o estructura aérea requerida. Una superficie comprada admite múltiples unidades de cultivo. Cada plantación declara `units_used`, porque un arbusto grande o una enredadera no ocupa lo mismo que una planta pequeña.
 
-La migración 014 crea:
-- `mgr_farm_parcels`: propiedad permanente y compra idempotente de parcelas 1–10.
-- `mgr_farm_inventory`: semillas, frutos, abono, herramientas y materiales MGR.
-- `mgr_farm_trees`: un frutal por parcela comprada, con maduración, próxima cosecha y versión.
-- `mgr_farm_ledger`: auditoría idempotente de operaciones y variaciones de recursos.
+## Catálogo vegetal
+- Frambuesa, zarzamora, arándano, grosella.
+- Agraz, mortiño, murtilla, maqui, calafate, rosa mosqueta, saúco.
+- Uchuva/uvilla/aguaymanto, curuba, granadilla, lulo/naranjilla.
+- Taxo no se registra todavía como cultivo independiente hasta confirmar si se tratará como sinónimo regional o variedad de curuba.
 
-Las nueve especies usan identificadores nuevos, sin colisionar con los IDs numéricos de cultivos comunes. Kiwi se modela como `kiwi_vine`, aunque se presenta en el catálogo de frutales.
+Los 15 códigos de planta son provisionales de catálogo; compatibilidad de superficies, tamaños/huella por planta y tiempos agronómicos se pueden ajustar antes de habilitar compras.
 
-## Reglas transaccionales para la siguiente fase
+## Persistencia y transacciones
+- `mgr_farm_parcels`: diez parcelas permanentes para frutales.
+- `mgr_farm_trees`: una plantación arbórea/frutal por parcela.
+- `mgr_farm_surfaces`: propiedad de superficies de las cinco familias, con capacidad en unidades configurada al comprar.
+- `mgr_farm_plantings`: múltiples plantaciones independientes por superficie, cada una con unidades de capacidad consumidas.
+- `mgr_farm_inventory`: semillas, frutos, abono, herramientas y materiales exclusivamente MGR.
+- `mgr_farm_ledger`: auditoría idempotente de operaciones MGR.
 
-1. Toda compra bloquea la fila del jugador con `SELECT ... FOR UPDATE`, valida saldo y descuenta MGR en la misma transacción.
-2. Cada operación usa una referencia única; reintentar una petición no puede duplicar compras, plantaciones ni cosechas.
-3. El asiento de dinero se escribe en `mgr_ledger`; el movimiento de parcela/inventario se escribe en `mgr_farm_ledger`, dentro de la misma transacción.
-4. No se aceptan cantidades negativas ni saldo MGR negativo.
-5. Solo se puede plantar en una parcela MGR comprada y vacía.
-6. El abono y las herramientas MGR solo afectan árboles/parcela MGR.
-7. La cosecha añade frutos a `mgr_farm_inventory`; nunca añade MGR automáticamente.
-8. Las diez parcelas son el límite absoluto por jugador. No hay alquiler ni vencimiento de propiedad.
+Toda compra bloquea al jugador, valida saldo y registra débito en `mgr_ledger` y propiedad en tablas MGR dentro de una sola transacción. Toda plantación bloquea la superficie, verifica compatibilidad y capacidad disponible, consume solo semilla MGR y registra la plantación en el ledger. Cosechas acreditan fruta únicamente en inventario MGR; nunca crean MGR.
 
-## Fuera de alcance de esta migración
+## Pendiente de definir antes de habilitar economía
+- Precio de cada parcela y cada familia de superficie.
+- Capacidad/unidades por superficie y huella de cada especie.
+- Tiempos de primera producción, maduración del fruto, intervalos y rendimientos.
+- Abonos, herramientas, durabilidad/consumo y sus efectos.
+- Compatibilidad agronómica final y eventual distinción varietal curuba/taxo.
+- Integración de API, pantallas, pruebas PostgreSQL reales y revisión de migración.
 
-No define precios, tiempos de maduración, rendimiento, frecuencia de cosecha, cargas/durabilidad de herramientas ni porcentajes económicos de la tienda. Tampoco activa rutas, UI, compras, watcher, ni modifica la tienda común. Es solo la base aislada de persistencia; la lógica de aplicación se implementará y probará después.
+No asignar valores económicos ni productivos por suposición. Los tiempos de cultivo se calibrarán con la regla de juego ya conversada: un día real equivale a un mes agrícola, diferenciando edad hasta primera producción del tiempo de desarrollo del fruto.
 
-## Entorno y despliegue
-
-Este trabajo vive en la rama de características `feature/granja-mgr-isolated-foundation-20261215`. No desplegar en el servicio PostgreSQL de producción ni fusionar a la rama conectada a Railway hasta completar implementación, pruebas y revisión de migraciones.
-
-
-## Dominio y persistencia implementados en la rama
-
-- `domains/mgr-farm/catalog.js`: catálogo independiente de las nueve especies, sus códigos de semillas/frutos y formas de crecimiento; sin mango ni importación del catálogo común.
-- `domains/mgr-farm/rules.js`: validación de parcelas, plantación, inventario y compras con `BigInt` para nano-MGR.
-- `domains/mgr-farm/persistence.js`: compra definitiva de parcela con bloqueo `FOR UPDATE`, descuento de saldo, asiento en `mgr_ledger`, propiedad en `mgr_farm_parcels` y auditoría en `mgr_farm_ledger`, todo dentro de una transacción y con referencia idempotente.
-- Pruebas en `test/mgr-farm-domain.test.js` y `test/mgr-farm-persistence.test.js` cubren catálogo, límites, plantación, inventario, precisión y compra/idempotencia/rollback.
-
-La plantación y cosecha todavía necesitan servicios transaccionales de persistencia. No se han fijado precios, maduración ni rendimientos; deben aprobarse antes de conectar la mecánica. La migración 014 no se ha ejecutado y no se ha desplegado.
-
-
-## Plantación y cosecha: primera capa transaccional
-
-En `domains/mgr-farm/persistence.js` se añadieron `plantMgrFarmTree` y `harvestMgrFarmTree`.
-
-- Plantar bloquea la parcela MGR comprada, verifica que esté vacía, valida y consume únicamente el plantín MGR correspondiente, crea el frutal en `mgr_farm_trees` y registra la operación en `mgr_farm_ledger`.
-- Cosechar bloquea el frutal, comprueba madurez y disponibilidad de la siguiente cosecha, incrementa la versión y el contador, y acredita los frutos únicamente en `mgr_farm_inventory`.
-- Ambas operaciones usan referencia idempotente en el ledger MGR y transacción PostgreSQL; una repetición válida no debe consumir otra semilla ni duplicar frutos.
-- Los tiempos de maduración, intervalos y rendimientos son parámetros obligatorios del servicio: aún no se asignaron valores comerciales.
-
-Se añadieron pruebas simuladas de persistencia para plantación, restricciones y cosecha. Son pruebas unitarias con pool simulado, no equivalen a validar las consultas contra una instancia PostgreSQL real. La migración 014 sigue sin ejecutarse.
+## Seguridad de despliegue
+Cambios solo en `feature/granja-mgr-isolated-foundation-20261215`. No ejecutar migraciones, desplegar, fusionar ni tocar la base PostgreSQL de producción sin autorización explícita. La migración 014 aún no ha sido aplicada.
