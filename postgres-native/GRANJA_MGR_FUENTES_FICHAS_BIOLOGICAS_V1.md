@@ -345,3 +345,59 @@ La publicación registra curuba y curuba de Castilla como nombres comunes, y acl
 - Agraz: falta validar la fuente primaria y el alcance del protocolo regional citado en 7.5.
 
 No se han calculado todavía capacidades definitivas de parcela a partir de estos marcos. Para ello falta definir área útil, geometría, pasillos, orientación, soportes y criterio de espacio adulto por taxón/cultivar.
+
+
+## 13. Investigación complementaria: maqui, calafate, taxo y mortiño
+
+### 13.1 Maqui — *Aristotelia chilensis*
+
+**Fuente universitaria:** Universidad Austral de Chile, Facultad de Ciencias Agrarias y Alimentarias, Pamela Artacho V., “Huertos de maqui en la zona sur de Chile: aspectos fisiológicos y de manejo para un establecimiento exitoso”, publicado el 17/10/2023.
+URL: https://agrarias.uach.cl/huertos-de-maqui-en-la-zona-sur-de-chile-aspectos-fisiologicos-y-de-manejo-para-un-establecimiento-exitoso/
+
+La fuente describe al maqui como árbol pequeño siempreverde y especie dioica: hay plantas masculinas y femeninas. En la Región de Los Ríos la floración ocurre en un período corto (10–15 días, entre fines de octubre y principios de noviembre en ese contexto); la polinización de las flores femeninas es predominantemente anemófila. Los huertos deben incluir plantas masculinas en proporción suficiente y distribuirlas homogéneamente para favorecer la producción. Fructifica lateralmente sobre madera de un año. También se describe vigor elevado y la necesidad de manejo de poda para optimizar luz y mantener fruta accesible; no se aportan en esta página distancias de plantación ni una dimensión de copa adulta sin poda.
+
+La publicación señala que en Chile existen tres variedades registradas desde 2015 y que en Argentina aún no había huertos establecidos al momento de su redacción, aunque ya se había iniciado un programa de domesticación.
+
+**Aplicación MGR:** estado “documentado con contexto” para hábito, dioecia, polinización, fenología regional y fructificación. No fijar aún marco ni capacidad por parcela. La ficha deberá diferenciar sexo del ejemplar, sincronía de floración, ecotipo/cultivar y ubicación de polinizadores masculinos. No convertir una proporción de machos en regla universal sin fuente experimental específica del cultivar.
+
+### 13.2 Calafate — *Berberis microphylla* G. Forst.
+
+**Fuente técnica regional:** IICA/PROCISUR, Miriam Arena y colaboradores, “Calafate — *Berberis microphylla*”, edición 2018.
+URL: https://www.procisur.org.uy/files/documento/208_Calafate-PROCISUR.pdf
+
+El documento identifica *B. microphylla* y recoge sinonimia histórica, entre ella *B. buxifolia*. Describe flores polinizadas por diversos insectos. Para el material estudiado en Tierra del Fuego, las flores no serían autofértiles y responden bien a fecundación cruzada; la propia publicación aclara que parte de estos registros eran aún no publicados. Por ello la autoincompatibilidad debe presentarse con ese contexto y no universalizarse sin validación por genotipo.
+
+En un cultivo experimental de Ushuaia se empleó un marco de 2 m entre filas × 1 m entre plantas. El documento informa que pequeños camellones favorecieron el drenaje y que cortinas cortavientos resultaron favorables para crecimiento vegetativo y reproductivo. En Argentina, al publicarse el manual, no había cultivos comerciales establecidos y se trabajaba con experiencias experimentales y genotipos en evaluación.
+
+**Aplicación MGR:** estado “documentado con contexto” para el marco experimental y la necesidad de considerar polinización cruzada. Mantener 2 × 1 m como referencia del ensayo de Ushuaia, no como tamaño natural de copa ni densidad universal. La parcela deberá poder albergar genotipos compatibles y actividad de polinizadores; falta precisar compatibilidad entre materiales y distancia efectiva de polinización.
+
+### 13.3 Taxo — identidad botánica pendiente de material
+
+El nombre común “taxo” no identifica por sí solo un taxón inequívoco. Las fuentes ecuatorianas consultadas lo asocian a nombres científicos históricos diferentes:
+
+- Una ficha del Sistema Integrado de Consultas de Clasificaciones y Nomenclaturas de Ecuador registra “taxo variedad Castilla” y el nombre *Passiflora mollisima* (grafía histórica usada en la ficha).
+  URL: https://aplicaciones2.ecuadorencifras.gob.ec/SIN/co_agricola.php?id=01399.03.01
+- Una obra de la Universidad Politécnica Salesiana sobre flora medicinal de parques de Quito registra “taxo” para *Passiflora tripartita*.
+  URL: https://dspace.ups.edu.ec/bitstream/123456789/17077/1/La%20flora%20medicinal%20de%20los%20parques%20del%20distrito%20metroplitano%20de%20Quito.pdf
+- Un catálogo de la Universidad Nacional de Colombia y la Secretaría Distrital de Ambiente registra *Passiflora tripartita* y explica que numerosas referencias antiguas a *P. mollissima* pueden corresponder a *P. tripartita* var. *mollissima*, pero distingue *P. tarminiana*, descrita posteriormente.
+  URL: https://oab.ambientebogota.gov.co/wp-content/uploads/dlm_uploads/2018/11/CatlogodeplantasInvasorasdelosHumedalesdebogot.pdf
+
+**Aplicación MGR:** estado “bloqueado” para una ficha agronómica única de taxo. Antes de asignar dimensiones, cuidados o capacidad hay que elegir el material botánico concreto: *P. tripartita* var. *mollissima*, *P. tarminiana* u otro taxón local. No trasladar marcos de una especie a otra por compartir el nombre común. Todas son trepadoras y el soporte deberá contabilizarse como parte de la superficie ocupada. La advertencia de potencial invasor de *P. tarminiana* en regiones donde fue introducida debe conservarse como nota contextual, sin afirmar que es invasora en toda su distribución nativa.
+
+### 13.4 Mortiño — *Vaccinium floribundum* Kunth
+
+**Revisión científica revisada por pares:** Coronel Montesdeoca, N. T.; Jácome Sarchi, G. A.; Martínez, R.; Hernández, F. “In Vitro Techniques to Domesticate Mortiño (*Vaccinium floribundum* Kunth) and Other *Vaccinium* Species: A Review”. *Plants* 14(11), 1596, publicada el 24/05/2025.
+DOI: https://doi.org/10.3390/plants14111596
+URL: https://www.mdpi.com/2223-7747/14/11/1596
+
+La revisión indica que el mortiño andino no se encontraba domesticado ni cultivado como cultivo frutal establecido en la literatura revisada. De 47 estudios identificados sobre cultivo in vitro de *Vaccinium*, solo cinco trataban la domesticación de *V. floribundum*, con técnicas de yemas axilares, germinación de semillas y callogénesis. La revisión destaca que los protocolos y parámetros de cultivo deben optimizarse; no proporciona base suficiente para fijar marco comercial, porte adulto productivo o capacidad de parcela.
+
+**Aplicación MGR:** mantener estado “experimental”. No asignar densidad comercial, producción garantizada ni un módulo productivo convencional. Si se incluye en el juego, deberá representarse como cultivo experimental/conservacionista, con incertidumbre explícita y sin presentar como tecnología consolidada una técnica de propagación aún en investigación.
+
+## 14. Estados actualizados y decisiones pendientes
+
+- Maqui: documentado con contexto para dioecia, polinización por viento, fenología regional y madera fructífera; marco, proporción de machos por cultivar y copa adulta pendientes.
+- Calafate: documentado con contexto para el ensayo de 2 × 1 m en Ushuaia y fecundación cruzada observada; no autofertilidad y compatibilidad requieren validación por genotipo.
+- Taxo: bloqueado para capacidad y ficha agronómica unificada hasta seleccionar taxón/material inequívoco; *P. mollissima*, *P. tripartita* var. *mollissima* y *P. tarminiana* no se fusionan.
+- Mortiño: experimental; la revisión de 2025 confirma que la domesticación y propagación siguen siendo un área de investigación incipiente.
+- No se calculan capacidades definitivas de parcela con estos datos. Los marcos experimentales o regionales no sustituyen la medición del porte adulto, el diseño de soporte, la superficie útil ni la compatibilidad reproductiva.
