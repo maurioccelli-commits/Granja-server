@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { Address } from "@ton/core";
 import { Client, dexFactory } from "@ston-fi/sdk";
-import { calculateMGRExchangeQuote, getMGRExchangePool, simulateMGRExchangeQuote, buildMGRExchangeTransaction } from "./mgr-exchange.js";
+import { calculateMGRExchangeQuote, getMGRExchangePool, simulateMGRExchangeQuote, buildMGRExchangeTransaction, assertMGRPriceImpactAllowed, getMGRMaxPriceImpactPercent } from "./mgr-exchange.js";
 
 const pool = { reserveMGR: 3_460_412, reserveGRAM: 5.90459, totalFeePercent: 0.2 };
 const buy = calculateMGRExchangeQuote({ direction: "buy", amount: 1, pool });
@@ -18,6 +18,14 @@ assert.ok(sell.output > 0 && sell.output < pool.reserveGRAM);
 assert.ok(sell.feeInput > 0);
 assert.throws(() => calculateMGRExchangeQuote({ direction: "buy", amount: 0, pool }), /cantidad válida/i);
 console.log("MGR Exchange: cotizaciones orientativas y validaciones OK.");
+assert.equal(getMGRMaxPriceImpactPercent({}), 3);
+assert.equal(getMGRMaxPriceImpactPercent({ MGR_MAX_PRICE_IMPACT_PERCENT: "4.5" }), 4.5);
+assert.equal(assertMGRPriceImpactAllowed({ priceImpactPercent: 2.99 }, {}).allowed, true);
+assert.throws(() => assertMGRPriceImpactAllowed({ priceImpactPercent: 3.01 }, {}), error => error.code === "MGR_PRICE_IMPACT_LIMIT" && error.status === 422);
+assert.throws(() => assertMGRPriceImpactAllowed({ priceImpactPercent: 3.01 }, { MGR_MAX_PRICE_IMPACT_PERCENT: "2" }), /supera el límite/i);
+assert.throws(() => getMGRMaxPriceImpactPercent({ MGR_MAX_PRICE_IMPACT_PERCENT: "25" }), /no superar 20/i);
+assert.throws(() => assertMGRPriceImpactAllowed({ priceImpactPercent: NaN }, {}), /impacto de precio válido/i);
+console.log("MGR Exchange: límite dinámico de impacto y bloqueo preventivo OK.");
 
 const mgrMaster = "EQCUXalqACftfEjn4SFxFIKTezeYHJN6o_iqxJQuKU3K8z_V";
 const gramMaster = "EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c";
