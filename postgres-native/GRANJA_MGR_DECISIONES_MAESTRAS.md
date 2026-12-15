@@ -490,3 +490,18 @@ Resoluciones:
 - Para las cuatro especies se mantienen pendientes de validación regional; la documentación no habilita todavía cultivos, parámetros de juego ni economía.
 
 Estado: addendum documental creado en rama feature. Sin cambios de código, SQL, DB, catálogo activo, producción o Railway.
+
+
+## 27. Evidencia ampliada: saúcos, rosas mosqueta y pasifloras — 2026-12-15
+
+Se creó `postgres-native/GRANJA_MGR_ADDENDUM_SAUCO_ROSA_MOSQUETA_PASIFLORAS_V1.md`, con revisión de identidad taxonómica, adaptación, propagación, polinización, soporte y bioseguridad.
+
+Resoluciones:
+- **Saúco:** para Argentina, el Código Alimentario reconoce *Sambucus australis* y *S. nigra*. *S. canadensis* se conserva como referencia comparativa internacional con su situación taxonómica explícita. No combinar perfiles de frío, polinización, poda o cosecha entre especies/procedencias.
+- **Rosa mosqueta:** el Código Alimentario lista *Rosa rubiginosa* y *R. canina*. *R. rubiginosa* es introducida e invasora en ambientes patagónicos, con uso controlado según la referencia oficial consultada; cualquier propagación, traslado o venta futura deberá comprobar jurisdicción y medidas de contención. La aptitud alimentaria no equivale a autorización ambiental.
+- **Curuba/taxo:** curuba de Castilla se documenta como *Passiflora tripartita* var. *mollissima*. «Taxo» puede designar otros materiales, incluido *P. tarminiana*; no duplicar ni fusionar sin identificación.
+- **Granadilla:** *P. ligularis* es trepadora de ambientes andinos húmedos de altura; requiere soporte. La fuente UF/IFAS consultada la describe como autocompatible, pero los polinizadores pueden influir en cuaja. No exigir ejemplares macho/hembra.
+- **Pasifloras:** la compatibilidad reproductiva varía entre especies; no extrapolar la biología floral de *P. edulis* a otras pasifloras.
+- Los rangos ambientales citados proceden de regiones y sistemas productivos específicos; quedan como evidencia contextual, no parámetros universales del juego.
+
+Estado: addendum documental creado en rama feature. Sin cambios de código, SQL, DB, catálogo activo, economía, producción o Railway.
