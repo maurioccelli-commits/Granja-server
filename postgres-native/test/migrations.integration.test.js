@@ -9,7 +9,7 @@ test("all versioned migrations apply cleanly and are repeatable", {skip:!process
   await migrate(pool);
   await migrate(pool);
   const versions=await pool.query("SELECT version FROM schema_migrations ORDER BY version");
-  assert.deepEqual(versions.rows.map(x=>Number(x.version)),[1,2,3,4,5,6,7,8,9]);
+  assert.deepEqual(versions.rows.map(x=>Number(x.version)),[1,2,3,4,5,6,7,8,9,10,11,12]);
   const required=[
    "players","player_action_requests","game_ledger","job_leases","outbox",
    "referrals","weekly_scores","monthly_scores","coops","coop_members","coop_help_log",
