@@ -67,7 +67,7 @@ test("Adsgram with provider callback secret waits for the authenticated server c
  const actions=createAdsActionHandlers({config:{...cfg,adsSecret:"callback-secret"}});
  const ticket={ymid:"123_callback",player_id:"123",provider:"adsgram",reward_type:"agua",created_at:NOW-11_000,expires_at:NOW+600_000,status:"pending"};
  const db=client({ticket});const out=await actions["anuncio/reclamar"]({...ctx,client:db},player(),{prov:"adsgram"});
- assert.deepEqual(out,{pending:true});assert.equal(db.calls.length,0);
+ assert.deepEqual(out,{pending:true,ymid:ticket.ymid});assert.equal(db.calls.length,1);assert.match(db.calls[0].sql,/SELECT \\* FROM ad_tickets/);
 });
 test("Monetag claim reports non-valued, rewarded and pending ticket states",async()=>{
  const actions=createAdsActionHandlers({config:cfg});
