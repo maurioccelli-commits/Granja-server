@@ -270,7 +270,7 @@ async fn tool_grant_is_individual_restricted_audited_and_idempotent() {
 
     let conflict = grant_tool_instance(
         &pool,
-        tool_request(farm_id, "starter_grant", "shovel", "starter-can-1"),
+        tool_request(farm_id, "starter_grant", "shovel", "starter-scissors-1"),
     ).await;
     assert!(matches!(conflict, Err(InventoryError::IdempotencyConflict)));
     pool.close().await;
