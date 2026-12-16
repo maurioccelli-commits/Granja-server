@@ -129,7 +129,7 @@ pub async fn apply_lot_movement(
     }
 
     let lot = sqlx::query(
-        "SELECT quantity_remaining,unit FROM inventory.inventory_lots WHERE id=$1 AND farm_id=$2 FOR UPDATE"
+        "SELECT quantity_remaining,quantity_initial,unit FROM inventory.inventory_lots WHERE id=$1 AND farm_id=$2 FOR UPDATE"
     )
     .bind(request.lot_id)
     .bind(request.farm_id)
@@ -137,6 +137,7 @@ pub async fn apply_lot_movement(
     .await?
     .ok_or(InventoryError::LotNotFound)?;
     let current: Decimal = lot.try_get("quantity_remaining")?;
+    let initial: Decimal = lot.try_get("quantity_initial")?;
     let lot_unit: String = lot.try_get("unit")?;
     if lot_unit != request.unit {
         return Err(InventoryError::UnitMismatch);
@@ -144,6 +145,9 @@ pub async fn apply_lot_movement(
     let next = current + request.quantity_delta;
     if next < Decimal::ZERO {
         return Err(InventoryError::InsufficientQuantity);
+    }
+    if next > initial {
+        return Err(InventoryError::InvalidRequest);
     }
 
     let updated: Decimal = sqlx::query_scalar(
