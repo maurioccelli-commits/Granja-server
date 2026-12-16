@@ -12,50 +12,44 @@ Este registro evita que las decisiones dependan del historial conversacional. Ac
 
 ## Historial de bloques funcionales trabajados en conversación
 
-Los siguientes bloques fueron elaborados como especificaciones en conversaciones previas. El registro de temas no afirma que todo esté implementado en código:
+Los bloques 6–31 se elaboraron como especificaciones técnicas/funcionales en conversaciones previas. El resumen temático recuperado es:
 
-1. Tolerancia a fallos.
-2. Seguridad.
-3. Economía segura y antifraude.
-4. Base de datos.
-5. Contratos internos entre módulos.
-6. API.
-7. Ciclos agrícolas.
-8. Inventarios.
-9. Mercado y ventas.
-10. Administración y auditoría.
-11. Monitoreo.
-12. Pruebas.
-13. Despliegues y versiones.
-14. Interfaz.
-15. Catálogo de especies.
-16. Notificaciones.
-17. Economía MGR, pagos y monetización.
-18. Arquitectura token MGR y blockchain.
-19. Identidad y wallet.
-20. Registro de billeteras.
-21. Financiación, distribución y retiros MGR.
-22. Política de adquisición y valorización MGR.
-23. Economía circular.
-24. Rentabilidad y recuperación de inversiones.
-25. Simulador económico de cultivos y población.
-26. Formación dinámica de precios y rentabilidad de cosechas.
-27. Calibración del precio base y demanda diaria.
-28. Simulación oferta/demanda de frambuesa.
-29. Algoritmo de actualización diaria del factor de mercado.
-30. Pruebas de estrés y estabilidad.
-31. Transparencia de precios e interfaz.
-32. Estructura de costos agrícolas e inversión en parcela.
+- Bloque 6: tolerancia a fallos.
+- Bloque 7: seguridad.
+- Bloque 8: economía segura y antifraude.
+- Bloque 9: base de datos.
+- Bloque 10: contratos internos entre módulos.
+- Bloque 11: API.
+- Bloque 12: ciclos agrícolas.
+- Bloque 13: inventarios.
+- Bloque 14: mercado y ventas.
+- Bloque 15: administración y auditoría.
+- Bloque 16: monitoreo.
+- Bloque 17: pruebas.
+- Bloque 18: despliegues y versiones.
+- Bloque 19: interfaz.
+- Bloque 20: catálogo de especies.
+- Bloque 21: notificaciones.
+- Bloque 22: economía MGR, pagos y monetización.
+- Bloque 23: arquitectura del token MGR y blockchain.
+- Bloque 24: identidad y wallet.
+- Bloque 25: registro de billeteras.
+- Bloque 26: financiación, distribución y retiros MGR.
+- Bloque 27: política de adquisición y valorización MGR.
+- Bloque 28: economía circular.
+- Bloque 29: rentabilidad y recuperación de inversiones.
+- Bloque 30: simulador económico de cultivos y población.
+- Bloque 31: formación dinámica de precios y rentabilidad de cosechas.
 
-Los bloques 32–35 de la secuencia conversacional se acordó agruparlos en una única especificación del mercado dinámico para evitar documentos redundantes. Identificadores de artefactos conversacionales recuperados:
-- Calibración precio base/demanda diaria: 83241.
-- Simulación oferta/demanda frambuesa: 83317.
-- Algoritmo de factor diario: 83426.
-- Pruebas de estrés/estabilidad: 83519.
-- Transparencia de precios: 83628.
-- Costos agrícolas/inversión parcela: 83742.
+Bloques 32–37:
+- Bloque 32 — calibración de precio base y demanda diaria: artefacto conversacional 83241.
+- Bloque 33 — simulación oferta/demanda de frambuesa: 83317.
+- Bloque 34 — algoritmo de actualización diaria del factor de mercado: 83426.
+- Bloque 35 — pruebas de estrés y estabilidad: 83519.
+- Bloque 36 — transparencia de precios e interfaz: 83628.
+- Bloque 37 — estructura de costos agrícolas e inversión de parcela: 83742.
 
-Los documentos de conversación no se consideran incorporados al repositorio salvo que estén efectivamente escritos en esta rama. Esta carpeta consolida las decisiones recuperadas; parámetros económicos que no estén validados se mantienen como pendientes.
+Se acordó agrupar los bloques 32–35 en una única especificación del mercado dinámico para evitar documentos redundantes. Los artefactos conversacionales no se consideran incorporados al repositorio salvo que estén efectivamente escritos en esta rama. Esta carpeta consolida las decisiones recuperadas; los parámetros económicos no validados se mantienen como pendientes.
 
 ## Reglas permanentes de mantenimiento
 
