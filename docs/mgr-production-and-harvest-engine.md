@@ -655,3 +655,126 @@ Dos ventas concurrentes del mismo fruto deben serializarse sobre el estado de me
 10. Una cotización previa no bloquea ni garantiza el precio al momento de confirmar.
 
 **Estado:** integración funcional especificada; los multiplicadores de frescura y la calibración económica siguen siendo provisionales. No implementada ni desplegada.
+
+
+## 35. Principios económicos de las instalaciones
+
+El almacenamiento debe ser una inversión opcional y no un requisito para participar en MGR. Un jugador que venda inmediatamente debe poder desarrollar una actividad rentable. Las cámaras ofrecen flexibilidad comercial y reducen la velocidad de deterioro, pero agregan inversión, mantenimiento, energía y riesgo de mercado.
+
+Principios:
+1. No se fijan precios monetarios absolutos hasta contrastarlos con los precios, ingresos, costes y progresión ya existentes en la economía del juego.
+2. La compra de una instalación es un gasto de capital de una sola vez.
+3. El mantenimiento es un coste fijo periódico asociado a la instalación.
+4. La energía depende de capacidad, perfil térmico, estado operativo y ocupación; no se cobra dos veces mediante una tarifa por kg que represente el mismo consumo.
+5. Los costes de manipulación solo se incorporan si representan una acción distinta y comprobable.
+6. La inversión se amortiza durante la vida económica de la instalación; no se carga íntegramente a cada lote.
+7. No se debe obligar al jugador a mantener una cámara vacía encendida: podrá apagarla, pero dejará de ofrecer conservación refrigerada.
+8. La falta de pago no borra la instalación ni destruye automáticamente el inventario; aplica las reglas graduales de servicio limitado y aviso definidas en la sección 28.
+
+## 36. Estructura de costes y fórmulas
+
+Coste operativo por período:
+
+C_operativo = C_mantenimiento + C_energia + C_manipulacion
+
+El coste de energía se modela como:
+
+C_energia = dias_activos × (E_base + E_carga × ocupacion_relativa)
+
+Donde E_base y E_carga son parámetros por tipo/capacidad de instalación y perfil térmico. La ocupación relativa es kg almacenados divididos por capacidad útil, limitada al intervalo 0–1. En una primera calibración se puede simplificar a un coste energético fijo por día de cámara activa si el modelo de carga agrega complejidad sin mejorar el balance.
+
+Coste económico total del período:
+
+C_total = C_operativo + C_amortizacion
+
+C_amortizacion = coste_compra / vida_economica_en_periodos
+
+La amortización sirve para analizar rentabilidad y comparar instalaciones. No tiene por qué aparecer como un débito adicional en el saldo del jugador si la compra ya se registró; la interfaz debe evitar contar el mismo capital dos veces.
+
+Coste imputable por kg:
+
+C_kg = C_total_imputable / kg_medios_conservados
+
+Si la cámara está vacía, el coste por kg no se calcula como cero económico: se muestra el coste fijo del período y ocupación cero. Esto hace visible el riesgo de sobredimensionar.
+
+## 37. Evaluación de rentabilidad y punto de equilibrio
+
+Para cada decisión de almacenamiento se compara el resultado neto de vender ahora con el resultado neto esperado de conservar:
+
+N_ahora = ingreso_venta_inmediata
+
+N_almacenar = ingreso_futuro_esperado - energia - mantenimiento_imputable - manipulacion - perdidas_por_merma
+
+ventaja_almacenamiento = N_almacenar - N_ahora
+
+La cantidad futura vendible se calcula lote por lote, considerando deterioro, frescura y caducidad. No se presupone que toda la cosecha sobrevivirá.
+
+El punto de equilibrio se alcanza cuando la mejora de ingreso comercial esperada compensa los costes adicionales y las pérdidas. La interfaz puede mostrar:
+- ingreso estimado si vende ahora;
+- ingreso bruto hipotético si vende después al precio indicado por el jugador;
+- costes estimados del período;
+- cantidad que podría seguir vendible según la proyección de deterioro;
+- resultado neto estimado y diferencia respecto a vender ahora.
+
+La proyección debe identificarse como escenario, no como promesa: el precio futuro puede caer o subir por la curva de mercado y la demanda; el lote puede deteriorarse más de lo previsto si cambia su condición de conservación.
+
+No se recomienda comprar una cámara basándose únicamente en la capacidad nominal. La evaluación debe usar la ocupación promedio prevista, los días de uso, el volumen realmente cosechado y la frecuencia con la que el jugador puede vender.
+
+## 38. Progresión económica de instalaciones
+
+Se mantienen como capacidades nominales iniciales de diseño:
+- depósito ventilado: 100 kg;
+- cámara pequeña: 300 kg;
+- cámara industrial: 1.000 kg;
+- conservación avanzada: 2.500 kg.
+
+La progresión de precio de compra y coste operativo no debe ser lineal con los kg. Las instalaciones grandes ofrecen economías de escala por kg cuando se utilizan bien, pero tienen un coste fijo total mayor y requieren un flujo de cosecha suficiente para justificarse.
+
+Criterios de calibración:
+- depósito ventilado: entrada económica, conservación breve y sin coste energético de refrigeración;
+- cámara pequeña: primera inversión refrigerada; debe ser viable para un jugador con cosechas frecuentes de varias parcelas;
+- cámara industrial: debe requerir producción sostenida y buena utilización de capacidad;
+- conservación avanzada: inversión de largo plazo para operaciones de alto volumen, no compra temprana obligatoria.
+
+La capacidad nominal no equivale a capacidad universal. El volumen útil para cada fruto depende de compatibilidad y compartimentos disponibles.
+
+## 39. Escenarios de balance antes de fijar precios
+
+Antes de asignar monedas a compra, energía y mantenimiento, se deben simular al menos estos perfiles:
+1. productor pequeño que vende toda la cosecha inmediatamente;
+2. productor pequeño que almacena solo una parte;
+3. productor mediano que combina varias especies compatibles;
+4. productor de gran volumen que mantiene una cámara industrial ocupada de forma frecuente;
+5. jugador que compra una cámara grande y la mantiene subutilizada;
+6. jugador que almacena durante una caída del precio y vende cuando el mercado se recupera;
+7. jugador que espera demasiado y pierde parte o toda la cosecha por deterioro;
+8. cámara averiada con posibilidad de traslado a otra instalación;
+9. cámara apagada durante un período sin inventario;
+10. jugador que alterna ventas inmediatas y almacenamiento para evaluar si el sistema crea una ventaja dominante.
+
+Para cada escenario se registran ingresos brutos, coste operativo, amortización analítica, kg vendidos, kg caducados, frescura media, ocupación media y resultado neto. Las pruebas deben incluir varias jornadas, no una única venta aislada.
+
+## 40. Indicadores de equilibrio y criterios de aceptación económica
+
+Indicadores obligatorios:
+- ocupación media y máxima por instalación;
+- coste operativo por kg realmente vendido;
+- porcentaje de fruta que caduca;
+- porcentaje de lotes que obtiene una mejora neta por almacenamiento;
+- diferencia entre ingreso neto de venta inmediata y almacenamiento;
+- tiempo de recuperación de la inversión;
+- proporción de jugadores que necesitan una cámara para mantener rentabilidad;
+- ventaja económica por tamaño de instalación y por dividir operaciones.
+
+Criterios:
+1. La venta inmediata debe seguir siendo una estrategia viable.
+2. El almacenamiento no debe garantizar ganancias por el mero paso del tiempo.
+3. Una cámara vacía debe representar un coste visible si permanece activa.
+4. Una instalación grande no debe ser automáticamente mejor para un jugador con poco volumen.
+5. La cámara pequeña debe tener una función económica real y no quedar obsoleta al primer crecimiento.
+6. La instalación avanzada debe ofrecer eficiencia a escala sin convertirla en una ventaja obligatoria.
+7. La especulación debe ser posible, pero el deterioro y los costes deben poder neutralizar la subida de precio.
+8. Los parámetros económicos se calibran contra la economía vigente del juego y se versionan.
+9. No se introducen precios definitivos hasta disponer de un inventario fiable de ingresos, costes y precios de venta ya existentes.
+
+**Estado:** marco económico y metodología de calibración definidos. Precios de compra, mantenimiento, energía y vida económica de cada instalación pendientes de contrastar con la economía actual del juego.
