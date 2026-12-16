@@ -1,6 +1,6 @@
 # Mini Granja MGR — guía oficial del proyecto independiente
 
-**Estado:** rama exclusiva creada; documentación inicial consolidada en curso.  
+**Estado:** primera base Rust 0.1 creada en rama exclusiva; pendiente de validación automatizada y ampliación del ciclo jugable.  
 **Fecha de corte:** 2026-12-16.  
 **Rama de trabajo:** `feature/granja-mgr-independent-game-20261216`.  
 **Repositorio:** `maurioccelli-commits/Granja-server`.
@@ -18,7 +18,11 @@ Esta carpeta es la guía de referencia del nuevo juego agrícola independiente M
 - `HISTORIAL_Y_RECONCILIACION.md`: documentos de origen, conflictos y decisiones reemplazadas.
 - `AUDITORIA_REPOSITORIO_ORIGEN.md`: inventario técnico inicial y límites de reutilización del código heredado.
 - `AUDITORIA_FUNCIONAL_HEREDADA.md`: revisión de requisitos históricos útiles, conflictos y funciones que siguen pendientes de alcance.
-- `MAPA_DOMINIOS_Y_WORKSPACE_RUST.md`: dominios de la primera versión y propuesta de estructura Rust, aún no implementada.
+- `MAPA_DOMINIOS_Y_WORKSPACE_RUST.md`: dominios y estructura técnica Rust.
+- `MODELO_CULTIVO_HERITAGE_Y_RELOJ.md`: cohorte Heritage y reloj agrícola persistente (parámetros aún pendientes).
+- `HERRAMIENTAS_INSUMOS_INVENTARIO.md`: herramientas, consumibles, lotes y almacenamiento.
+- `ESQUEMA_LOGICO_POSTGRESQL.md`: esquema lógico desde una base nueva, sin migración ejecutable.
+- `PRIMERA_VERSION_0_1.md`: alcance y limitaciones de la primera base Rust.
 
 ## Regla de mantenimiento
 
