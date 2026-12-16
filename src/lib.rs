@@ -1,4 +1,5 @@
 pub mod bootstrap;
+pub mod crop_profile;
 pub mod inventory;
 pub mod agronomy;
 pub mod domain_worker;
