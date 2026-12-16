@@ -105,6 +105,7 @@ pub async fn process_productive_phase_event(
             "scheduled_event_unsupported", "scheduled_event", event_id,
             "No safe domain consumer is registered for this event",
             serde_json::json!({
+                "event_id": event_id,
                 "aggregate_type": event.0,
                 "event_type": event.3
             }),
