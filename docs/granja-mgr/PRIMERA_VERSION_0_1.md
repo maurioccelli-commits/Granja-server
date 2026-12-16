@@ -275,3 +275,58 @@ La evidencia consultada confirma que las especies tienen arquitecturas distintas
 El sorteo se ejecuta una sola vez cuando el sistema genera el plantín establecido en vivero. El resultado queda persistido e inmutable. Trasplantes, consultas, reintentos, cambios de período y cosechas no vuelven a sortear ni modifican el tamaño máximo asignado. El tamaño actual puede cambiar por el desarrollo y los cuidados, pero nunca superar el máximo individual.
 
 **Estado de esta sección:** recomendación técnica documentada para evaluación; no constituye aprobación final del modelo estadístico, de distribuciones, rangos, parámetros, ecuaciones alométricas ni fórmula de índice compuesto.
+
+
+### Propuesta de diseño: ciclo vital, envejecimiento y renovación de estructuras vegetales
+
+**Estado: PROPUESTA PARA EVALUACIÓN.** Esta sección no aprueba edades, duraciones, umbrales, probabilidades, tasas de deterioro ni reglas de muerte. No habilita implementación productiva.
+
+#### Principios
+
+1. Distinguir la edad biológica del ejemplar, su etapa de desarrollo y su estado sanitario. Son dimensiones independientes.
+2. Distinguir la vida del ejemplar completo de la vida de sus estructuras vegetales (cañas, tallos, ramas u otras estructuras según el perfil biológico).
+3. La muerte o retiro natural de una estructura no implica automáticamente la muerte del ejemplar completo.
+4. El ciclo de vida, la entrada en producción, la duración productiva y la renovación estructural se parametrizan por especie y variedad cuando exista evidencia adecuada.
+5. No imponer una duración universal a todas las especies ni inferir la longevidad del ejemplar a partir de la duración de una caña o rama.
+6. El plantín se adquiere establecido y preparado para iniciar su primer período productivo según la regla ya aprobada. No se simulan germinación ni establecimiento inicial; la edad biológica y la etapa de desarrollo deben reflejar esa condición de vivero sin inventar un porcentaje inicial.
+7. El envejecimiento no reduce automáticamente la producción por una curva arbitraria. Cualquier efecto productivo debe provenir de evidencia específica y de un ruleset versionado.
+8. Mantener fuera del modelo inicial las variables de clima, suelo y sistema de manejo, conforme al alcance aprobado.
+
+#### Dos niveles de ciclo
+
+**Ciclo del ejemplar:** plantín establecido; adaptación postrasplante; desarrollo vegetativo; madurez; etapa productiva; envejecimiento/deterioro; muerte.
+
+**Ciclo de estructuras:** renovación y senescencia de cañas, tallos, ramas u otras unidades vegetales. Las estructuras tendrán identidad y edad propias cuando sean necesarias para representar la biología del cultivo.
+
+Las etapas son un esquema conceptual propuesto, no estados implementados ni una secuencia temporal ya calibrada. La transición entre etapas debe definirse por especie/variedad y no solo por edad cronológica.
+
+#### Evidencia preliminar consultada
+
+- Frambuesa: la corona y el sistema radical son perennes, mientras que las cañas floricanes mueren después de fructificar; las primocanes y floricanes coexisten en plantas maduras. Fuentes: Penn State Extension, https://extension.psu.edu/raspberry-production ; Oregon State University Extension, https://extension.oregonstate.edu/catalog/ec-1306-growing-raspberries-your-home-garden ; UMN Extension, https://extension.umn.edu/agriculture/specialty-crops/commercial-fruit-production/raspberry-farming/pruning-and-training-raspberries .
+- Zarzamora: corona y sistema radical perennes; cañas bienales. Oregon State University Extension informa una vida de planta de 15 a más de 40 años, dependiente de plagas y condiciones adversas; no debe tomarse como parámetro universal del juego. Fuente: https://extension.oregonstate.edu/catalog/pub/ec-1303-growing-blackberries-your-home-garden .
+- Arándano: arbusto leñoso perenne con cañas de distintas edades y productividad; Maryland Extension indica que plantas bien mantenidas pueden vivir más de 50 años. Fuentes: https://www.extension.umd.edu/resource/growing-blueberries-home-garden ; Ontario Ministry of Agriculture, https://www.ontario.ca/page/growing-blueberries-home-gardens-and-small-scale-production .
+- Uchuva: especie perenne, aunque normalmente cultivada como anual; FAO EcoCrop indica vida económica aproximada de 2–3 años. Fuente: https://ecocrop.apps.fao.org/ecocrop/srv/en/cropView?id=1686 .
+- Lulo: FAO EcoCrop lo describe como perenne de vida corta y señala una vida económica frecuentemente de 2–4 años. Fuente: https://ecocrop.apps.fao.org/ecocrop/srv/en/cropView?id=1968 .
+- Curuba: especie trepadora perenne; la literatura colombiana consultada describe su cultivo como permanente y estudia la renovación de la zona productiva. Fuentes: FAO EcoCrop, https://ecocrop.apps.fao.org/ecocrop/srv/en/cropView?id=1638 ; Schöniger, observaciones de crecimiento de Passiflora mollissima, https://revistas.unal.edu.co/index.php/cal/article/download/34095/34236/130529 .
+- Granadilla: FAO EcoCrop describe Passiflora ligularis como enredadera leñosa perenne. Fuente: https://ecocrop.apps.fao.org/ecocrop/srv/en/cropView?id=2381 .
+- Saúco: la documentación de cultivo indica que la plena producción puede requerir varios años; la vida productiva comercial a largo plazo no está bien establecida para todas las regiones. Fuentes: University of Florida IFAS, https://ask.ifas.ufl.edu/publication/hs1390 ; University of Wisconsin Extension, https://cropsandsoils.extension.wisc.edu/files/2023/07/Growing-Elderberries-A-Production-Manual-and-Enterprise-Viability-Guide-for-Vermont-and-the-Northeast.pdf .
+
+Las cifras publicadas corresponden a especies, variedades, regiones y sistemas de producción concretos. No se trasladan automáticamente a las reglas del juego ni sustituyen la investigación específica de cada variedad activa.
+
+#### Modelo de salud: pendiente de definición
+
+Se propone mantener el estado sanitario separado del tamaño y de la etapa vital. Estados candidatos para estudiar: saludable, con estrés, enfermo/dañado, en recuperación, crítico y muerto. Esta lista no está aprobada como enum definitivo; faltan diagnóstico, causas, umbrales, reversibilidad, duración y reglas de interacción.
+
+No crear un porcentaje de salud, vigor, resistencia genética ni inmunidad hasta contar con una definición verificable y una decisión expresa. Tampoco implementar plagas, enfermedades, clima o suelo como subsistemas en esta etapa.
+
+#### Pendientes para cerrar el diseño
+
+1. Completar la evidencia de longevidad y vida productiva por cada especie y variedad del catálogo activo.
+2. Separar longevidad biológica, vida económica del cultivo y duración de cada estructura vegetal.
+3. Determinar qué estructuras necesitan identidad y edad propias en cada perfil.
+4. Definir la relación entre edad biológica y etapa, considerando que el plantín ya llega establecido desde vivero.
+5. Definir estados sanitarios, causas, reversibilidad y efectos, sin añadir variables excluidas del alcance.
+6. Establecer si la muerte es reversible (por ejemplo, recuperación de una estructura) o terminal para el ejemplar; no confundir ambos casos.
+7. Calibrar cualquier efecto del envejecimiento sobre rendimiento únicamente con evidencia agronómica específica y reglas versionadas.
+
+No se modifican la curva productiva Heritage, los calendarios de cosecha, el modelo de tamaño máximo individual ni el motor de eventos. No se implementa código ni migración en este bloque.
