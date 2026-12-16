@@ -509,3 +509,87 @@ Este criterio no define todavía nombres definitivos, escalas, fórmulas, ponder
 - La investigación agronómica detallada y las fórmulas permanecen en la documentación interna; la interfaz presenta resultados simples.
 - No se fijan todavía escalas, unidades, fórmulas, porcentajes, umbrales ni periodicidad de actualización para producción máxima, producción actual o salud. Se definirán en bloques posteriores por especie/variedad.
 - Se podrán evaluar avisos contextuales de atención o cosecha más adelante, pero no se incorporan como nuevos indicadores principales en esta decisión.
+
+
+### Cierre consolidado del expediente Heritage — ficha, producción y límites de simulación
+
+**Estado:** investigación documental individual cerrada; criterios de interfaz consolidados. Este cierre no equivale a aprobar todos los coeficientes agronómicos ni a implementar el motor productivo.
+
+#### Ficha visible aprobada: cinco indicadores y ninguno más por ahora
+
+La ficha ordinaria de cada planta mostrará exclusivamente:
+1. **Tamaño máximo posible:** límite individual asignado por el sorteo de creación y conservado durante la vida del ejemplar.
+2. **Producción máxima posible:** referencia de capacidad productiva de la variedad en el modelo de juego; no confundir con el récord experimental.
+3. **Tamaño actual:** tamaño que el ejemplar ha alcanzado respecto de su propio máximo.
+4. **Producción actual:** desempeño productivo estimado del ejemplar en su etapa y condición presentes.
+5. **Salud actual:** indicador agregado de condición sanitaria y vital.
+
+No se agregan edad, raíces, cañas, ramas, hojas, vigor ni otros indicadores permanentes. Los avisos de cosecha o atención podrán aparecer como mensajes contextuales, no como nuevos indicadores de la ficha.
+
+#### Regla de abstracción
+
+La investigación botánica es documentación interna. El juego no crea ni administra individualmente raíces, cañas, ramas, yemas, hojas o laterales. Cada planta es un ejemplar con identidad, historial y estadísticas agregadas. Se conserva el realismo en los fundamentos y la simplicidad en las reglas y en la interfaz.
+
+#### Separación entre tamaño, producción y salud
+
+- El tamaño máximo individual y la producción máxima de referencia son atributos distintos.
+- Alcanzar el tamaño máximo no implica alcanzar la producción máxima.
+- El porcentaje de tamaño actual no se utiliza automáticamente como porcentaje de producción.
+- La salud actual es independiente del tamaño y de la etapa productiva.
+- No se aplicará una multiplicación automática de factores de etapa y salud hasta definir escalas que no dupliquen efectos.
+- La interfaz mostrará resultados resumidos; fórmulas, fuentes y metodología permanecen en documentación técnica.
+
+#### Referencia productiva Heritage conservada
+
+Se conserva como referencia de diseño del Documento Maestro:
+- 2,5 kg por planta adulta y año.
+- 42 plantas y 105 kg/año para la parcela de referencia.
+- Ocho cosechas simplificadas por año, equivalentes a unos 13,13 kg por cosecha para el conjunto de 42 plantas cuando se distribuye uniformemente.
+- Primera cosecha orientativa: 6–12 meses.
+- Plena producción orientativa: 18–24 meses.
+- La progresión inicial parte de 15% y llega a 100% según la curva productiva aprobada.
+
+Estas cifras son parámetros del modelo de juego y referencias de diseño, no máximos biológicos universales ni promesas de rendimiento en cualquier región. El 2,5 kg/planta/año se conserva como capacidad anual de referencia común para Heritage en esta primera versión; no se incorpora un sorteo individual de capacidad productiva. La variabilidad individual se expresa en los indicadores actuales y en la salud, sin inventar una distribución genética de rendimientos.
+
+#### Evidencia y límites de la curva productiva
+
+El ensayo de Oregon State University con Heritage plantada en 2007 registró 0,32 kg/planta en 2008, 2,03 kg en 2009 y 2,79 kg en 2010; el promedio de las tres temporadas fue 1,72 kg/planta. Los cocientes respecto del mayor resultado de ese ensayo son aproximadamente 11,5%, 72,8% y 100%. Estos cocientes describen únicamente ese ensayo y no se convierten en porcentajes universales del juego.
+
+La extensión de Oregon State en Central Oregon también observó que la producción del año de establecimiento puede ser un beneficio adicional, que Heritage tuvo rendimientos distintos en campo y túnel y que en las condiciones de alta montaña/desierto evaluadas algunas plantaciones no alcanzaron plena producción hasta el tercer o cuarto año. Esas condiciones no son equivalentes al plantín establecido de nuestro juego.
+
+Por tanto:
+- Se conserva la curva general del Documento Maestro (inicio de referencia 15%, plena producción 100% a los 18–24 meses) como especificación de diseño vigente.
+- No se añaden puntos intermedios ni una interpolación lineal inventada.
+- El ensayo de Oregon sirve como evidencia de variabilidad y progresión, no como tabla de calibración directa.
+- La unidad de producción máxima y actual de la ficha será kg/año como capacidad/ritmo anual de referencia; la cantidad realmente cosechada por evento se registra aparte en inventario y no constituye un sexto indicador.
+- La distribución exacta de producción entre los ocho eventos de cosecha requiere calibración separada; no asumir ocho partes iguales como fenología real.
+
+Fuentes:
+- Finn et al., evaluación de Heritage en Oregon State University, temporadas 2008–2010: https://horticulture.oregonstate.edu/sites/agscid7/files/horticulture/attachments/82_finn_et_al_vintage_hs_2013.pdf
+- Oregon State University Extension, *Primocane-fruiting raspberry production in Central Oregon*: https://extension.oregonstate.edu/es/catalog/pub/em-9422-primocane-fruiting-raspberry-production-central-oregon
+- Medina et al. (2024), *Cropping and Pruning Systems of Primocane Raspberries in the Subtropical Climate*: https://www.mdpi.com/2311-7524/10/11/1197
+
+#### Salud actual
+
+La salud será un único indicador agregado de la planta completa. La susceptibilidad varietal de Heritage a Phytophthora está documentada en la tabla regional PNW (3/4 en la escala de esa fuente), pero no hay base para convertir ese dato en una probabilidad de enfermedad, una penalización fija o una tasa de muerte del juego.
+
+No se fijan todavía:
+- fórmula o escala numérica de salud;
+- enfermedades simuladas, probabilidades o umbrales;
+- velocidad de deterioro o recuperación;
+- efectos cuantitativos de salud sobre la producción;
+- causas y condiciones exactas de muerte anticipada.
+
+Fuente: Pacific Northwest Pest Management Handbooks, tabla de susceptibilidad varietal, revisada en marzo de 2023: https://pnwhandbooks.org/plantdisease/cultivar-tables/raspberry-cultivar-susceptibility
+
+#### Tamaño actual y tamaño máximo
+
+Se conserva el sorteo de tamaño máximo individual, fijo e inmutable. El tamaño actual se expresa como proporción del máximo individual, pero la ficha no debe inventar una unidad biológica universal ni equiparar altura, anchura, volumen de copa y número de cañas. La medida física o índice específico de Heritage y el tamaño inicial del plantín de vivero permanecen pendientes de calibración; no se transforma una medida comercial de vivero en porcentaje definitivo sin metodología compatible.
+
+#### Conclusión del expediente
+
+Heritage queda cerrada como investigación documental individual para esta etapa. Quedan establecidos el hábito remontante, la perennidad del ejemplar a nivel de corona/raíces, la diferencia entre ciclo de cañas y ciclo del ejemplar, la abstracción biológica, los cinco indicadores de ficha y la referencia productiva del Documento Maestro.
+
+Los pendientes numéricos explícitos (escala de salud, medida de tamaño, porcentaje inicial del plantín, curva intermedia y reparto de cosechas) no impiden cerrar la investigación documental; deberán resolverse en calibración de parámetros antes de implementar una simulación agronómica definitiva.
+
+**No se modifica código, base de datos, migraciones, motor de cosecha ni economía en este cierre. No se toca main ni producción.**
