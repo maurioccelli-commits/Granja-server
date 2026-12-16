@@ -393,9 +393,17 @@ async fn productive_phase_consumer_is_atomic_and_rejects_provisional_rulesets() 
     .bind(event_id)
     .fetch_one(&pool)
     .await
-    .expect("verify rejected event remains leased");
+    .expect("verify provisional event was terminalized");
+    let permanent_error_audit: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM audit.audit_events WHERE action='scheduled_event_permanent_error' AND target_id=$1 AND metadata->>'error'='provisional_ruleset'"
+    )
+    .bind(cohort_id)
+    .fetch_one(&pool)
+    .await
+    .expect("count provisional ruleset audit");
     assert_eq!(phase_after_rejection, "establishment");
-    assert_eq!(status_after_rejection, "processing");
+    assert_eq!(status_after_rejection, "failed");
+    assert_eq!(permanent_error_audit, 1);
 
     sqlx::query("UPDATE agronomy.crop_rulesets SET provisional=false WHERE id=$1")
         .bind(ruleset_id)
@@ -403,8 +411,22 @@ async fn productive_phase_consumer_is_atomic_and_rejects_provisional_rulesets() 
         .await
         .expect("approve isolated test ruleset");
 
+    // Approval does not revive a terminal event. A new idempotent event is
+    // created explicitly after the ruleset becomes valid.
+    let approved_event_id: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO operations.scheduled_events (aggregate_type,aggregate_id,event_type,sequence_no,due_at,idempotency_key,aggregate_version) VALUES ('crop_cohort',$1,'crop.phase.productive',10,now()-interval '1 second',$2,1) RETURNING id"
+    )
+    .bind(cohort_id)
+    .bind(format!("domain-worker:approved:{}", uuid::Uuid::new_v4()))
+    .fetch_one(&pool)
+    .await
+    .expect("create fresh event after ruleset approval");
+    let approved_claim = granja_mgr::worker::claim_due_events(
+        &pool, "domain-worker-b", 10, 60, 3
+    ).await.expect("claim event after ruleset approval");
+    assert!(approved_claim.iter().any(|event| event.id == approved_event_id));
     granja_mgr::domain_worker::process_productive_phase_event(
-        &pool, event_id, "domain-worker-a"
+        &pool, approved_event_id, "domain-worker-b"
     )
     .await
     .expect("process event with approved ruleset");
@@ -419,7 +441,7 @@ async fn productive_phase_consumer_is_atomic_and_rejects_provisional_rulesets() 
     let final_status: String = sqlx::query_scalar(
         "SELECT status FROM operations.scheduled_events WHERE id=$1"
     )
-    .bind(event_id)
+    .bind(approved_event_id)
     .fetch_one(&pool)
     .await
     .expect("read final event status");
@@ -443,7 +465,7 @@ async fn productive_phase_consumer_is_atomic_and_rejects_provisional_rulesets() 
     assert_eq!(audit_count, 1);
 
     let replay = granja_mgr::domain_worker::process_productive_phase_event(
-        &pool, event_id, "domain-worker-a"
+        &pool, approved_event_id, "domain-worker-b"
     ).await;
     assert_eq!(replay, Err(granja_mgr::domain_worker::DomainWorkerError::LeaseLost));
 
