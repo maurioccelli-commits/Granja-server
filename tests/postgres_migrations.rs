@@ -117,6 +117,63 @@ async fn initial_migration_is_repeatable_and_enforces_core_invariants() {
     .expect("read completed event");
     assert_eq!(final_status, "completed");
 
+    // A configured retry delay must keep the event unavailable until due.
+    let delayed_retry_id: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO operations.scheduled_events (aggregate_type,aggregate_id,event_type,sequence_no,due_at,idempotency_key) VALUES ('test',$1,'test.delayed_retry',1,now()-interval '1 second',$2) RETURNING id"
+    )
+    .bind(uuid::Uuid::new_v4())
+    .bind(format!("test:delayed-retry:{}", uuid::Uuid::new_v4()))
+    .fetch_one(&pool)
+    .await
+    .expect("insert delayed retry event");
+    let first_retry_claim = granja_mgr::worker::claim_due_events(&pool, "retry-worker-a", 10, 30, 3)
+        .await
+        .expect("claim delayed retry fixture");
+    assert!(first_retry_claim.iter().any(|event| event.id == delayed_retry_id));
+    granja_mgr::worker::retry_event(&pool, delayed_retry_id, "retry-worker-a", 3, 1)
+        .await
+        .expect("schedule delayed retry");
+    let too_early = granja_mgr::worker::claim_due_events(&pool, "retry-worker-b", 10, 30, 3)
+        .await
+        .expect("check retry is not claimed early");
+    assert!(too_early.iter().all(|event| event.id != delayed_retry_id));
+    tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
+    let after_delay = granja_mgr::worker::claim_due_events(&pool, "retry-worker-b", 10, 30, 3)
+        .await
+        .expect("claim retry after delay");
+    let retried = after_delay.iter().find(|event| event.id == delayed_retry_id)
+        .expect("event becomes claimable after retry delay");
+    assert_eq!(retried.attempts, 2);
+    granja_mgr::worker::complete_event(&pool, delayed_retry_id, "retry-worker-b")
+        .await
+        .expect("complete delayed retry");
+
+    // A real lease timeout, not just a pre-aged fixture, permits recovery.
+    let timed_lease_id: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO operations.scheduled_events (aggregate_type,aggregate_id,event_type,sequence_no,due_at,idempotency_key) VALUES ('test',$1,'test.timed_lease',1,now()-interval '1 second',$2) RETURNING id"
+    )
+    .bind(uuid::Uuid::new_v4())
+    .bind(format!("test:timed-lease:{}", uuid::Uuid::new_v4()))
+    .fetch_one(&pool)
+    .await
+    .expect("insert timed lease event");
+    let timed_claim = granja_mgr::worker::claim_due_events(&pool, "timed-worker-a", 10, 1, 3)
+        .await
+        .expect("claim timed lease event");
+    assert!(timed_claim.iter().any(|event| event.id == timed_lease_id));
+    tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
+    let timed_reclaim = granja_mgr::worker::claim_due_events(&pool, "timed-worker-b", 10, 30, 3)
+        .await
+        .expect("recover after actual lease timeout");
+    let timed_event = timed_reclaim.iter().find(|event| event.id == timed_lease_id)
+        .expect("expired timed lease should be reclaimed");
+    assert_eq!(timed_event.attempts, 2);
+    let timed_old_owner = granja_mgr::worker::complete_event(&pool, timed_lease_id, "timed-worker-a").await;
+    assert_eq!(timed_old_owner, Err(granja_mgr::worker::WorkerError::LeaseLost));
+    granja_mgr::worker::complete_event(&pool, timed_lease_id, "timed-worker-b")
+        .await
+        .expect("new timed lease owner can complete event");
+
     // A crashed worker's expired lease can be reclaimed, but the old owner
     // cannot complete the event after ownership has changed.
     let expired_lease_id: uuid::Uuid = sqlx::query_scalar(
