@@ -16,6 +16,7 @@ Esta carpeta es la guía de referencia del nuevo juego agrícola independiente M
 - `JUGADOR_TUTORIAL_Y_STOCK_INICIAL.md`: alta, tutorial y kit inicial.
 - `ESTADO_Y_PLAN_DE_TRABAJO.md`: alcance, fases, criterios de aceptación y estado real.
 - `HISTORIAL_Y_RECONCILIACION.md`: documentos de origen, conflictos y decisiones reemplazadas.
+- `AUDITORIA_REPOSITORIO_ORIGEN.md`: inventario técnico inicial y límites de reutilización del código heredado.
 
 ## Regla de mantenimiento
 
