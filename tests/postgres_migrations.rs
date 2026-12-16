@@ -107,6 +107,36 @@ async fn initial_migration_is_repeatable_and_enforces_core_invariants() {
         }
     }
 
+    for origin in ["starter_grant", "admin_grant"] {
+        let tool_id: uuid::Uuid = sqlx::query_scalar(
+            "INSERT INTO inventory.tool_instances (farm_id,tool_type,origin,transferable,sellable,convertible) VALUES ($1,'valid_gift',$2,false,false,false) RETURNING id"
+        )
+        .bind(farm_id)
+        .bind(origin)
+        .fetch_one(&mut *tx)
+        .await
+        .expect("insert valid restricted gift");
+
+        for flag in ["transferable", "sellable", "convertible"] {
+            sqlx::query("SAVEPOINT inventory_tool_update_check")
+                .execute(&mut *tx)
+                .await
+                .expect("create tool update savepoint");
+            let statement = format!(
+                "UPDATE inventory.tool_instances SET {flag}=true WHERE id=$1"
+            );
+            let invalid_update = sqlx::query(&statement)
+                .bind(tool_id)
+                .execute(&mut *tx)
+                .await;
+            assert!(invalid_update.is_err(), "{origin} tools must remain non-{flag} after creation");
+            sqlx::query("ROLLBACK TO SAVEPOINT inventory_tool_update_check")
+                .execute(&mut *tx)
+                .await
+                .expect("recover after rejected gift update");
+        }
+    }
+
     let movement_id: uuid::Uuid = sqlx::query_scalar(
         "INSERT INTO inventory.inventory_movements (farm_id,resource_type,resource_id,movement_type,quantity_delta,unit,cause_type,idempotency_key) VALUES ($1,'test',$2,'receipt',1,'unit','test',$3) RETURNING id"
     )
