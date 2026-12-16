@@ -47,7 +47,7 @@ async fn telegram_login(State(state): State<Arc<AppState>>, Json(input): Json<Te
     let token: String = rand::thread_rng().sample_iter(&Alphanumeric).take(48).map(char::from).collect();
     let token_hash = Sha256::digest(token.as_bytes()).to_vec();
     sqlx::query("INSERT INTO identity.sessions (telegram_account_id,token_hash,expires_at) VALUES ($1,$2,$3)")
-        .bind(account).bind(token_hash).bind(Utc::now() + Duration::hours(state.session_ttl_hours)).execute(&mut *tx).await.map_err(internal)?;
+        .bind(bootstrap.telegram_account_id).bind(token_hash).bind(Utc::now() + Duration::hours(state.session_ttl_hours)).execute(&mut *tx).await.map_err(internal)?;
     tx.commit().await.map_err(internal)?;
     Ok(Json(LoginResponse { token, player_id: bootstrap.player_id, farm_id: bootstrap.farm_id, mgr_balance: "0".into() }))
 }
