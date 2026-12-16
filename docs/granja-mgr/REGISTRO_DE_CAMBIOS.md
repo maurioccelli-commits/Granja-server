@@ -60,3 +60,4 @@ Se acordó agrupar los bloques 32–35 en una única especificación del mercado
 - No convertir propuestas en reglas activas.
 - Cada entrega de código registra commit, pruebas ejecutadas, resultados y pendientes.
 - Si no se ejecutó una prueba, escribir explícitamente “no ejecutada”.
+undefined
