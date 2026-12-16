@@ -3,7 +3,7 @@
 **Versión:** 0.1.0  
 **Fecha:** 2026-12-16  
 **Rama:** `feature/granja-mgr-independent-game-20261216`  
-**Estado:** base Rust, consumidor transaccional limitado y despachador de lotes implementados. CI `49849843086` aprobó PostgreSQL aislado, `cargo test --all-targets` y `cargo clippy --all-targets -- -D warnings` después de una excepción localizada y documentada para el helper de auditoría.
+**Estado:** base Rust, consumidor transaccional limitado, despachador de lotes, supervisor de worker y demo web estática implementados. Los CI `49851290042`, `49851321550` y `49851732949` aprobaron PostgreSQL aislado, `cargo test --all-targets` y `cargo clippy --all-targets -- -D warnings`. El CI del supervisor (`49852549686` y `49852595782`) está en ejecución.
 
 ## Entregado en esta versión
 
@@ -61,7 +61,7 @@ Tampoco se otorga un almacén de 100 kg, agua, fertilizante ni herramientas: can
 - No hay endpoints de emisión, retiro, depósito o transferencia MGR.
 - No se configuró Railway, Cloudflare R2 ni proveedor de pagos.
 - No se ejecutaron migraciones en ningún entorno remoto.
-- No se modificó `main` ni se desplegó.
+- No se modificó `main` ni se desplegó el backend del juego. Se publicó únicamente el sitio estático de demostración en Render, sin conexión al backend, PostgreSQL ni servicios productivos.
 
 ## Próxima puerta de calidad
 
