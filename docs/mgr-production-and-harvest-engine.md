@@ -778,3 +778,153 @@ Criterios:
 9. No se introducen precios definitivos hasta disponer de un inventario fiable de ingresos, costes y precios de venta ya existentes.
 
 **Estado:** marco económico y metodología de calibración definidos. Precios de compra, mantenimiento, energía y vida económica de cada instalación pendientes de contrastar con la economía actual del juego.
+
+
+## 41. Mercado diario por fruto y presión de oferta heredada
+
+El mercado MGR opera por separado para cada fruto, pero cada mercado es global y compartido por todos los jugadores. La demanda diaria se fija al comienzo de la jornada y las ventas completadas modifican el factor de precio marginal durante esa jornada.
+
+Se mantienen las reglas aprobadas:
+- el factor de mercado está limitado entre 1,30 y 0,50;
+- la curva vigente es (F=\max(0.50,\min(1.30,1.30-0.40R)));
+- el factor 1,00 se alcanza al vender el 75% de la demanda;
+- al llegar al 200% de la demanda, el factor alcanza el mínimo 0,50;
+- una venta grande atraviesa los tramos de la curva y no recibe un único factor para todos sus kg;
+- el ingreso de una operación usa el promedio ponderado de los factores marginales realmente aplicados a cada tramo;
+- dividir una venta no reinicia la curva ni otorga ventaja;
+- solo las ventas completadas cuentan como oferta vendida.
+
+Para evitar el reinicio artificial del precio al cambiar de jornada, cada fruto conserva una presión de oferta heredada.
+
+Variables:
+- (B_d): kg equivalentes de presión heredada al inicio del día d;
+- (S_d): kg vendidos y liquidados durante el día d;
+- (D_d): demanda diaria fijada para el fruto;
+- λ: proporción de presión heredada que permanece al siguiente día.
+
+El índice que alimenta la curva diaria es:
+[
+R_d=\frac{B_d+S_d}{D_d}
+]
+
+La presión que se arrastra al siguiente día es:
+[
+B_{d+1}=\lambda B_d+\max(0,S_d-D_d)
+]
+
+Parámetro inicial para simulación: λ = 0,80. Esto equivale a disipar el 20% de la presión heredada por jornada. Es un parámetro de balance provisional, no una afirmación económica o agronómica. Debe probarse en escenarios de oferta baja, estable y excesiva antes de declararse definitivo.
+
+Interpretación:
+- si las ventas del día no superan la demanda, no se agrega excedente nuevo;
+- si las ventas superan la demanda, el excedente se suma a la presión heredada;
+- la presión existente se disipa gradualmente;
+- no se reinicia el mercado a factor 1,30 por el mero cambio de fecha;
+- si la presión llega a cero y no hay ventas, el factor puede volver al máximo de 1,30;
+- cada fruto mantiene su propio estado B, sin transferir presión entre mercados.
+
+La presión heredada es un indicador interno de saturación, no inventario físico de fruta ni una obligación de compra de NPC. No debe duplicarse como kg de ventas ni descontarse nuevamente de la cosecha del jugador.
+
+## 42. Demanda diaria específica por fruto
+
+La demanda no será idéntica para los 15 frutos. Cada fruto tendrá parámetros propios:
+- demanda externa de referencia;
+- demanda comunitaria de referencia;
+- jugadores activos efectivos de referencia;
+- sensibilidad y límites de ajuste;
+- versión de parámetros y fecha de vigencia.
+
+Modelo inicial para simular la demanda:
+[
+D_i=D_{ext,i}+D_{com,ref,i}\sqrt{\frac{N_{efectivo}}{N_{ref,i}}}
+]
+
+Donde (N_{efectivo}) es el promedio de jugadores activos durante los últimos siete días. La raíz cuadrada permite que la demanda comunitaria crezca de forma sublineal y evita asumir que cada jugador nuevo duplica proporcionalmente el consumo del mercado.
+
+La demanda externa representa compradores NPC y debe permanecer como componente base. La demanda comunitaria representa actividad de jugadores y puede variar con la población activa. Los valores de cada fruto, límites y calibración siguen pendientes de simulación; la fórmula es un modelo candidato, no una demanda ya cuantificada.
+
+Reglas:
+- calcular y fijar la demanda antes de abrir cada jornada;
+- las ventas del día modifican el precio, no la demanda ya fijada;
+- las compras de parcelas no incrementan demanda;
+- las cuentas inactivas o creadas recientemente no incrementan por sí solas la demanda efectiva;
+- los cambios de demanda entre jornadas deben suavizarse y quedar registrados;
+- la demanda no puede crecer automáticamente en proporción 1:1 con la producción potencial.
+
+## 43. Ejemplos numéricos de presión heredada
+
+Con demanda diaria de 100 kg y λ = 0,80:
+
+1. Sin presión previa y 180 kg vendidos: R = 1,80; el factor del último tramo es 0,58; la presión para mañana es 64 kg.
+2. Con 40 kg heredados y 60 kg vendidos: R = 1,00; factor 0,90; presión para mañana 32 kg.
+3. Con 40 kg heredados y cero ventas: R = 0,40; factor 1,14; presión para mañana 32 kg.
+4. Con presión heredada cero y ventas de 50 kg: R = 0,50; factor 1,10; no queda excedente nuevo para mañana.
+
+Los factores corresponden a la fórmula vigente. La presión de mañana no se suma a las ventas históricas de hoy: es el estado inicial de la siguiente jornada y se usa una sola vez en su índice R.
+
+## 44. Secuencia diaria y consistencia transaccional
+
+Al abrir una jornada:
+1. identificar el día lógico del mercado;
+2. cargar el estado heredado de cada fruto;
+3. calcular la demanda de cada fruto usando la población efectiva y los parámetros versionados;
+4. fijar la demanda y el estado inicial de la jornada;
+5. habilitar cotizaciones y ventas contra ese estado.
+
+Al completar una venta:
+1. bloquear o serializar el estado del mercado del fruto correspondiente;
+2. validar disponibilidad, frescura, compatibilidad y cantidad;
+3. calcular los tramos marginales desde el estado actual;
+4. liquidar el ingreso y descontar inventario en una transacción atómica;
+5. registrar kg vendidos y factores marginales;
+6. confirmar la transacción.
+
+Al cerrar la jornada:
+1. calcular presión heredada siguiente por fruto;
+2. persistir el cierre y sus parámetros;
+3. impedir un segundo cierre del mismo día;
+4. conservar un registro auditable de demanda, ventas, presión inicial/final y factor observado.
+
+Una operación reintentada con la misma clave de idempotencia no puede contabilizarse dos veces. Las ventas simultáneas deben serializarse por fruto; dos jugadores no pueden obtener cotizaciones finales basadas en el mismo saldo previo y liquidarlas ambas como si fueran la primera venta.
+
+## 45. Interfaz del mercado
+
+La pantalla de mercado debe mostrar por fruto:
+- demanda diaria fijada;
+- kg vendidos hoy;
+- porcentaje de demanda cubierto;
+- presión heredada expresada como kg equivalentes;
+- factor marginal actual;
+- cotización estimada para una cantidad seleccionada;
+- frescura y descuentos aplicables a los lotes seleccionados.
+
+La presión heredada puede mostrarse como indicador de saturación, pero debe distinguirse de las ventas de hoy. La interfaz no debe revelar datos personales ni cantidades individuales de otros jugadores.
+
+La cotización previa es informativa. Al confirmar, el servidor recalcula con el estado más reciente y devuelve el detalle de liquidación. Si el precio cambia entre cotización y confirmación, la interfaz debe mostrar el resultado final antes de confirmar o utilizar un mecanismo explícito de confirmación de precio.
+
+## 46. Pruebas de aceptación del mercado
+
+Probar al menos:
+- mercado sin ventas ni presión heredada;
+- ventas exactamente iguales a demanda;
+- ventas por debajo y por encima de demanda;
+- presión heredada con ventas cero;
+- presión heredada combinada con ventas del día;
+- varios días consecutivos de sobreoferta;
+- varios días consecutivos sin ventas y recuperación gradual;
+- dos o más jugadores vendiendo simultáneamente;
+- venta dividida en varias operaciones frente a una sola operación equivalente;
+- ventas de frutos distintos sin contaminación entre mercados;
+- cambio de día y reintento del cierre diario;
+- cambio versionado de demanda sin alterar retroactivamente jornadas cerradas.
+
+Criterios:
+1. El mercado nunca reinicia automáticamente a 1,30 solo por cambiar el día.
+2. La presión heredada se aplica una sola vez por jornada y por fruto.
+3. La presión no se convierte en una segunda venta ni en inventario físico.
+4. Una venta dividida no mejora el precio frente a una operación equivalente.
+5. La recuperación se produce gradualmente cuando cae la oferta.
+6. La demanda diaria es fija durante la jornada y específica por fruto.
+7. La venta y el inventario se actualizan de forma atómica.
+8. Todos los cálculos pueden reconstruirse desde el registro de jornada y operaciones.
+
+**Estado:** curva marginal aprobada; presión heredada y demanda sublineal documentadas como modelo de simulación inicial. El parámetro λ = 0,80, los valores de demanda por fruto y los límites de ajuste quedan pendientes de simulaciones de balance. Esta documentación no implica implementación ni despliegue.
