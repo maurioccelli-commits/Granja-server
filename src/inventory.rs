@@ -213,3 +213,215 @@ pub async fn apply_lot_movement(
     tx.commit().await?;
     Ok(receipt)
 }
+
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CreateLotRequest {
+    pub farm_id: Uuid,
+    pub lot_type: String,
+    pub crop_catalog_id: Option<Uuid>,
+    pub quantity: Decimal,
+    pub unit: String,
+    pub storage_location_id: Option<Uuid>,
+    pub idempotency_key: String,
+    pub actor_type: String,
+    pub actor_id: Option<Uuid>,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CreateLotReceipt {
+    pub lot_id: Uuid,
+    pub opening_movement_id: Uuid,
+    pub quantity_initial: Decimal,
+    pub quantity_remaining: Decimal,
+    pub unit: String,
+    pub replayed: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LotReconciliation {
+    pub lot_id: Uuid,
+    pub quantity_initial: Decimal,
+    pub quantity_projected: Decimal,
+    pub quantity_from_history: Decimal,
+    pub opening_movement_count: i64,
+    pub matches: bool,
+}
+
+/// Creates a fungible lot and its opening-balance movement atomically.
+/// This is the supported creation path for new lots; direct SQL inserts are
+/// legacy/test setup only and are detectable by reconciliation.
+pub async fn create_lot(
+    pool: &PgPool,
+    request: CreateLotRequest,
+) -> Result<CreateLotReceipt, InventoryError> {
+    if !matches!(request.lot_type.as_str(), "fruit" | "seed" | "consumable")
+        || request.quantity < Decimal::ZERO
+        || request.quantity.scale() > 3
+        || request.unit.trim().is_empty()
+        || request.unit.len() > 32
+        || request.idempotency_key.trim().is_empty()
+        || request.idempotency_key.len() > 128
+        || request.actor_type.trim().is_empty()
+        || request.actor_type.len() > 64
+        || request.reason.trim().is_empty()
+        || request.reason.len() > 500
+    {
+        return Err(InventoryError::InvalidRequest);
+    }
+
+    let request_hash = Sha256::digest(serde_json::to_vec(&request)?).to_vec();
+    let scope = format!("inventory-lot-create:{}", request.farm_id);
+    let mut tx = pool.begin().await?;
+
+    let farm_exists: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM game.farms WHERE id=$1 AND status='active')"
+    )
+    .bind(request.farm_id)
+    .fetch_one(&mut *tx)
+    .await?;
+    if !farm_exists {
+        return Err(InventoryError::FarmUnavailable);
+    }
+
+    if let Some(location_id) = request.storage_location_id {
+        let location_exists: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM inventory.storage_locations WHERE id=$1 AND farm_id=$2)"
+        )
+        .bind(location_id)
+        .bind(request.farm_id)
+        .fetch_one(&mut *tx)
+        .await?;
+        if !location_exists {
+            return Err(InventoryError::InvalidRequest);
+        }
+    }
+
+    sqlx::query(
+        "INSERT INTO operations.idempotency_records (scope,idempotency_key,request_hash) VALUES ($1,$2,$3) ON CONFLICT (scope,idempotency_key) DO NOTHING"
+    )
+    .bind(&scope)
+    .bind(&request.idempotency_key)
+    .bind(&request_hash)
+    .execute(&mut *tx)
+    .await?;
+
+    let idem = sqlx::query(
+        "SELECT request_hash,response FROM operations.idempotency_records WHERE scope=$1 AND idempotency_key=$2 FOR UPDATE"
+    )
+    .bind(&scope)
+    .bind(&request.idempotency_key)
+    .fetch_one(&mut *tx)
+    .await?;
+    let stored_hash: Vec<u8> = idem.try_get("request_hash")?;
+    if stored_hash != request_hash {
+        return Err(InventoryError::IdempotencyConflict);
+    }
+    let stored_response: Option<serde_json::Value> = idem.try_get("response")?;
+    if let Some(value) = stored_response {
+        let mut receipt: CreateLotReceipt = serde_json::from_value(value)?;
+        receipt.replayed = true;
+        tx.commit().await?;
+        return Ok(receipt);
+    }
+
+    let lot_id: Uuid = sqlx::query_scalar(
+        "INSERT INTO inventory.inventory_lots (farm_id,crop_catalog_id,lot_type,quantity_initial,quantity_remaining,unit,storage_location_id) VALUES ($1,$2,$3,$4,$4,$5,$6) RETURNING id"
+    )
+    .bind(request.farm_id)
+    .bind(request.crop_catalog_id)
+    .bind(&request.lot_type)
+    .bind(request.quantity)
+    .bind(&request.unit)
+    .bind(request.storage_location_id)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    let movement_key = format!("{}:lot-opening:{}", request.farm_id, request.idempotency_key);
+    let movement_id: Uuid = sqlx::query_scalar(
+        "INSERT INTO inventory.inventory_movements (farm_id,resource_type,resource_id,movement_type,quantity_delta,unit,cause_type,idempotency_key) VALUES ($1,'inventory_lot',$2,'lot_opening_balance',$3,$4,'lot_creation',$5) RETURNING id"
+    )
+    .bind(request.farm_id)
+    .bind(lot_id)
+    .bind(request.quantity)
+    .bind(&request.unit)
+    .bind(&movement_key)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    sqlx::query(
+        "INSERT INTO audit.audit_events (actor_type,actor_id,action,target_type,target_id,reason,metadata) VALUES ($1,$2,'inventory_lot_created','inventory_lot',$3,$4,$5)"
+    )
+    .bind(&request.actor_type)
+    .bind(request.actor_id)
+    .bind(lot_id)
+    .bind(&request.reason)
+    .bind(json!({
+        "farm_id": request.farm_id,
+        "opening_movement_id": movement_id,
+        "lot_type": request.lot_type,
+        "quantity": request.quantity.to_string(),
+        "unit": request.unit
+    }))
+    .execute(&mut *tx)
+    .await?;
+
+    let receipt = CreateLotReceipt {
+        lot_id,
+        opening_movement_id: movement_id,
+        quantity_initial: request.quantity,
+        quantity_remaining: request.quantity,
+        unit: request.unit,
+        replayed: false,
+    };
+    let response = serde_json::to_value(&receipt)?;
+    sqlx::query(
+        "UPDATE operations.idempotency_records SET response=$1 WHERE scope=$2 AND idempotency_key=$3"
+    )
+    .bind(response)
+    .bind(&scope)
+    .bind(&request.idempotency_key)
+    .execute(&mut *tx)
+    .await?;
+
+    tx.commit().await?;
+    Ok(receipt)
+}
+
+/// Reconciles the balance projection against immutable movements.
+/// Legacy lots without an opening movement use quantity_initial as their
+/// baseline; newly created lots should have exactly one opening movement.
+pub async fn reconcile_lots(
+    pool: &PgPool,
+    farm_id: Uuid,
+) -> Result<Vec<LotReconciliation>, InventoryError> {
+    let rows = sqlx::query(
+        "SELECT l.id AS lot_id, l.quantity_initial, l.quantity_remaining, COALESCE(SUM(m.quantity_delta),0) AS movement_total, COUNT(*) FILTER (WHERE m.movement_type='lot_opening_balance') AS opening_count FROM inventory.inventory_lots l LEFT JOIN inventory.inventory_movements m ON m.resource_type='inventory_lot' AND m.resource_id=l.id AND m.farm_id=l.farm_id WHERE l.farm_id=$1 GROUP BY l.id,l.quantity_initial,l.quantity_remaining ORDER BY l.id"
+    )
+    .bind(farm_id)
+    .fetch_all(pool)
+    .await?;
+
+    let mut result = Vec::with_capacity(rows.len());
+    for row in rows {
+        let initial: Decimal = row.try_get("quantity_initial")?;
+        let projected: Decimal = row.try_get("quantity_remaining")?;
+        let movement_total: Decimal = row.try_get("movement_total")?;
+        let opening_count: i64 = row.try_get("opening_count")?;
+        let expected = if opening_count > 0 {
+            movement_total
+        } else {
+            initial + movement_total
+        };
+        result.push(LotReconciliation {
+            lot_id: row.try_get("lot_id")?,
+            quantity_initial: initial,
+            quantity_projected: projected,
+            quantity_from_history: expected,
+            opening_movement_count: opening_count,
+            matches: projected == expected && opening_count <= 1,
+        });
+    }
+    Ok(result)
+}
