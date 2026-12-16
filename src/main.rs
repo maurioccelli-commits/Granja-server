@@ -155,7 +155,7 @@ mod api_integration_tests {
         let check_string = fields.iter()
             .map(|(key, value)| format!("{key}={value}"))
             .collect::<Vec<_>>()
-            .join("\\n");
+            .join("\n");
         let mut secret_mac = HmacSha256::new_from_slice(b"WebAppData").unwrap();
         secret_mac.update(bot_token.as_bytes());
         let secret = secret_mac.finalize().into_bytes();
