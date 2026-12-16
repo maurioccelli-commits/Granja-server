@@ -117,6 +117,29 @@ async fn initial_migration_is_repeatable_and_enforces_core_invariants() {
     .expect("read completed event");
     assert_eq!(final_status, "completed");
 
+    // A crashed worker's expired lease can be reclaimed, but the old owner
+    // cannot complete the event after ownership has changed.
+    let expired_lease_id: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO operations.scheduled_events (aggregate_type,aggregate_id,event_type,sequence_no,due_at,status,lease_owner,lease_until,attempts,idempotency_key) VALUES ('test',$1,'test.expired_lease',1,now()-interval '1 hour','processing','crashed-worker',now()-interval '30 minutes',1,$2) RETURNING id"
+    )
+    .bind(uuid::Uuid::new_v4())
+    .bind(format!("test:expired-lease:{}", uuid::Uuid::new_v4()))
+    .fetch_one(&pool)
+    .await
+    .expect("insert event with expired lease");
+
+    let recovered = granja_mgr::worker::claim_due_events(&pool, "recovery-worker", 10, 30)
+        .await
+        .expect("recover event with expired lease");
+    let recovered_event = recovered.iter().find(|event| event.id == expired_lease_id)
+        .expect("expired lease event should be reclaimed");
+    assert_eq!(recovered_event.attempts, 2);
+    let old_owner = granja_mgr::worker::complete_event(&pool, expired_lease_id, "crashed-worker").await;
+    assert_eq!(old_owner, Err(granja_mgr::worker::WorkerError::LeaseLost));
+    granja_mgr::worker::complete_event(&pool, expired_lease_id, "recovery-worker")
+        .await
+        .expect("new lease owner can complete recovered event");
+
     // A worker crash must not leave an exhausted event reclaimable forever.
     let exhausted_id: uuid::Uuid = sqlx::query_scalar(
         "INSERT INTO operations.scheduled_events (aggregate_type,aggregate_id,event_type,sequence_no,due_at,status,lease_owner,lease_until,attempts,idempotency_key) VALUES ('test',$1,'test.exhausted',1,now()-interval '1 hour','processing','dead-worker',now()-interval '30 minutes',3,$2) RETURNING id"
