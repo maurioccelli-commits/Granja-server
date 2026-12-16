@@ -113,3 +113,29 @@ La revisión del Documento Maestro y del esquema existente confirma que la cosec
 **Puerta pendiente para activar cosecha:** aprobar/registrar una curva de producción versionada para cada cultivo; definir la relación entre cada cosecha programada y su cantidad decimal; implementar el lote de cosecha y su ciclo de estados/trazabilidad; y probar idempotencia, concurrencia, rollback y desgaste atómico. Hasta completar estas condiciones, `crop.harvest.due` no debe producir fruta ni consumir herramientas.
 
 Esta revisión es documental y de código fuente en la rama de desarrollo. No cambia reglas agronómicas, no aprueba la curva pendiente, no ejecuta migraciones y no habilita cosechas en ningún entorno.
+
+## Cambio aprobado de diseño agronómico — plantines establecidos y variabilidad individual
+
+**Decisión funcional aprobada:** el jugador adquiere y trasplanta ejemplares de vivero ya establecidos, preparados para iniciar su primer período productivo. El ciclo jugable no comienza en semilla, germinación ni establecimiento inicial. Esto elimina la necesidad de modelar esa etapa previa para el alcance inicial y permite concentrar la calibración en curvas de producción por especie y variedad.
+
+### Regla de inicio
+- Cada plantín se entrega como ejemplar establecido y listo para entrar en su primer período productivo.
+- El trasplante no implica que el ejemplar llegue necesariamente con fruta ni que produzca instantáneamente; el comienzo y la primera cosecha se rigen por el calendario agronómico validado de su especie/variedad.
+- El primer período productivo no equivale a rendimiento adulto. La producción progresa según una curva sustentada en evidencia, específica para especie y variedad.
+- No se asignan porcentajes, duraciones ni kilos por período hasta completar la investigación y aprobación de la curva correspondiente.
+
+### Sorteo e identidad individual
+- Se conserva expresamente el sorteo de creación: cada ejemplar recibe estadísticas individuales al generarse.
+- Las estadísticas se generan una sola vez, se persisten asociadas al identificador estable del ejemplar y no se vuelven a sortear por consultas, recargas, reintentos, trasplantes ni cosechas.
+- La curva de producción de especie/variedad es la referencia agronómica común; las estadísticas individuales modulan el resultado dentro de rangos y reglas que deberán documentarse y calibrarse con evidencia.
+- El sorteo no puede crear resultados arbitrarios, superar límites agronómicos ni reemplazar la curva base. Las distribuciones, atributos exactos, rangos, pesos y fórmulas siguen pendientes de definición.
+- La generación debe ser reproducible e idempotente: una repetición de la misma creación devuelve el mismo ejemplar y sus estadísticas originales, sin generar una segunda tirada.
+
+### Consecuencias para implementación
+- El catálogo y la operación de plantines deberán distinguir el estado de vivero establecido del estado de la cohorte ya trasplantada.
+- El estado inicial del cultivo y los eventos programados deberán reflejar el primer período productivo, en lugar de asumir que el jugador inicia desde una planta recién establecida.
+- Antes de habilitar producción real deben aprobarse por especie/variedad: curva de producción, definición de período, tiempos de transición, atributos individuales, límites/distribuciones y fórmula de interacción entre curva y estadísticas.
+- La plantación actualmente implementada y su fase de establecimiento no se consideran actualizadas por esta decisión documental. Requieren un cambio técnico posterior, con migración/pruebas si corresponde.
+- Este cambio no activa cosechas, no aprueba el ruleset Heritage provisional y no modifica la referencia adulta de 105 kg/año para 42 plantas ni el esquema de ocho cosechas de referencia.
+
+**Criterios de aceptación del diseño:** ejemplares nuevos comienzan desde el estado de plantín establecido; cada ejemplar tiene estadísticas únicas e inmutables tras su creación; las estadísticas sobreviven a reintentos; la curva común permanece separada de la variabilidad individual; no existe producción real mientras la curva y sus reglas no estén aprobadas.
