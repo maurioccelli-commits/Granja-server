@@ -122,3 +122,5 @@ No se crean aquí archivos Rust ni migraciones SQL. La propuesta debe convertirs
 ## 7. Especificación complementaria del ciclo Heritage
 
 La propuesta de cohorte agregada, estados de parcela/cultivo, cosechas recurrentes, reloj UTC persistente, recuperación de atrasos e idempotencia está desarrollada en [`MODELO_CULTIVO_HERITAGE_Y_RELOJ.md`](./MODELO_CULTIVO_HERITAGE_Y_RELOJ.md). Es una especificación técnica propuesta, no una aprobación de los parámetros agronómicos o del modelo de identidad individual. Los puntos de calibración y aprobación indicados allí siguen pendientes.
+
+La separación entre herramientas reutilizables, insumos consumibles, lotes de cosecha, almacenes, concesiones iniciales y movimientos trazables se desarrolla en [`HERRAMIENTAS_INSUMOS_INVENTARIO.md`](./HERRAMIENTAS_INSUMOS_INVENTARIO.md). Sus cantidades, durabilidades, consumos y reglas de frescura permanecen pendientes de aprobación/calibración.
