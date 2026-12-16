@@ -5,7 +5,7 @@
 
 ## Perfil versionado
 
-Se incorpora `HERITAGE_V1` como primer perfil tipado del catálogo agronómico:
+Se incorpora `HERITAGE_V1` como primer perfil tipado del catálogo agronómico. Su `crop_code` es `raspberry`, el mismo identificador estable de `agronomy.crop_catalog` y del ruleset que consulta la operación de plantación:
 
 | Parámetro | Valor de diseño |
 |---|---:|
@@ -48,3 +48,8 @@ Consumir este perfil desde el catálogo/API de lectura y presentar la ficha de j
 Se expone `GET /api/catalog/heritage`, que serializa directamente el perfil `HERITAGE_V1` del backend. La Mini App Telegram consulta esta ruta después de autenticarse y presenta nombre de variedad, altura y extensión adultas de referencia, producción adulta por planta, cosechas simplificadas y ventanas temporales. Los valores no se duplican como constantes en JavaScript.
 
 La ficha advierte que las referencias de variedad no son estadísticas actuales del ejemplar. Tamaño actual, producción actual y salud individual no se simulan ni se rellenan con porcentajes ficticios. La ficha aparece solo después de una respuesta válida del catálogo.
+
+
+## Consistencia del identificador de catálogo
+
+El campo `crop_code` del perfil tipado utiliza `raspberry`, coincidente con la clave única insertada por la migración inicial y consultada por `plant_heritage`. `Heritage` identifica el cultivar; no se inventa un segundo código de catálogo `raspberry_heritage` que no existe en la base de datos.
