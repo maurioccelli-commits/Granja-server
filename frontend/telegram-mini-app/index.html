@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#173d2b">
+  <title>Mini Granja MGR</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root{color-scheme:light;--green:#173d2b;--leaf:#2e6845;--cream:#f5f2e8;--ink:#203128;--muted:#718078;--line:#dfe5dc}
+    *{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.45 system-ui,-apple-system,sans-serif}
+    main{max-width:620px;margin:auto;padding:22px 16px 40px}
+    header{background:var(--green);color:#fff;border-radius:22px;padding:24px;margin-bottom:16px}
+    .eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.72}
+    h1{font-size:28px;line-height:1.1;margin:8px 0}header p{margin:8px 0 0;opacity:.82}
+    .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;margin:12px 0;box-shadow:0 5px 18px #173d2b0a}
+    .row{display:flex;justify-content:space-between;gap:12px;align-items:center}
+    .label{font-size:13px;color:var(--muted)}.value{font-size:24px;font-weight:700;color:var(--green)}
+    .pill{font-size:12px;background:#edf4ed;color:var(--leaf);padding:5px 9px;border-radius:99px}
+    button{width:100%;border:0;border-radius:13px;background:var(--leaf);color:#fff;font-size:16px;font-weight:650;padding:14px 18px;margin-top:12px}
+    button:disabled{opacity:.45}#message{min-height:24px;color:var(--muted);font-size:14px;margin-top:12px}
+    .notice{font-size:13px;color:var(--muted);background:#f7f8f4;padding:12px;border-radius:12px;margin-top:12px}
+    footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
+  </style>
+</head>
+<body>
+<main>
+  <header><div class="eyebrow">Tu nueva experiencia agrícola</div><h1>Mini Granja</h1><p>Construí tu granja, cultivá y cosechá paso a paso.</p></header>
+  <section class="card">
+    <div class="row"><div><div class="label">Saldo interno</div><div class="value" id="balance">0 MGR</div></div><span class="pill">Cuenta nueva</span></div>
+    <div class="notice">MGR es el saldo interno del juego. Esta primera versión no habilita compras, retiros ni conversiones.</div>
+  </section>
+  <section class="card">
+    <div class="row"><div><strong>Tu parcela inicial</strong><div class="label">Superficie asignada</div></div><span class="pill" id="parcel-status">Cargando</span></div>
+    <div class="value" id="area">— m²</div>
+    <div class="row" style="margin-top:12px"><div><div class="label">Cultivo</div><strong>Frambuesa Heritage</strong></div><div style="text-align:right"><div class="label">Plantas</div><strong id="plants">0 / 42</strong></div></div>
+    <div id="phase" class="label" style="margin-top:8px">Estado: —</div>
+    <button id="plant" disabled>Plantar 42 Heritage</button>
+    <div id="message" role="status">Conectando con Telegram…</div>
+  </section>
+  <footer>Primera versión técnica · El calendario de producción todavía no está activado.</footer>
+</main>
+<script>
+(() => {
+  const tg = window.Telegram?.WebApp;
+  const $ = id => document.getElementById(id);
+  let token = null;
+  const say = text => { $("message").textContent = text; };
+  const api = async (path, options={}) => {
+    const response = await fetch(path, { ...options, headers: { "Content-Type":"application/json", ...(token ? {Authorization:"Bearer "+token}:{}), ...(options.headers||{}) } });
+    const body = await response.json().catch(()=>({error:"Respuesta inválida"}));
+    if (!response.ok) throw new Error(body.error || "No se pudo completar la operación");
+    return body;
+  };
+  async function loadFarm(){
+    const farm = await api("/api/farm");
+    $("area").textContent = farm.parcel_area_m2 + " m²";
+    $("parcel-status").textContent = farm.parcel_status;
+    $("plants").textContent = farm.plants + " / 42";
+    $("phase").textContent = "Estado del cultivo: " + farm.cohort_phase;
+    $("plant").disabled = farm.parcel_status !== "available";
+    $("plant").textContent = farm.plants ? "Cultivo ya plantado" : "Plantar 42 Heritage";
+    $("balance").textContent = farm.mgr_balance + " MGR";
+  }
+  async function start(){
+    if(!tg || !tg.initData){ say("Abrí esta aplicación desde el bot de Telegram para identificarte."); return; }
+    tg.ready(); tg.expand();
+    try{
+      const login = await api("/api/auth/telegram",{method:"POST",body:JSON.stringify({init_data:tg.initData})});
+      token = login.token;
+      await loadFarm();
+      say("Granja cargada correctamente.");
+    }catch(error){ say(error.message); }
+  }
+  $("plant").addEventListener("click",async()=>{
+    $("plant").disabled=true;
+    try{
+      await api("/api/farm/plant-heritage",{method:"POST",headers:{"Idempotency-Key":crypto.randomUUID()}});
+      await loadFarm(); say("Las 42 Heritage quedaron plantadas.");
+    }catch(error){ say(error.message); $("plant").disabled=false; }
+  });
+  start();
+})();
+</script>
+</body>
+</html>
