@@ -451,3 +451,42 @@ Fuentes:
 - Cualquier efecto de edad sobre tamaño, vigor o rendimiento.
 
 **Cierre de alcance:** esta investigación concluye el expediente documental de Heritage con la evidencia disponible y sus límites. No aprueba parámetros agronómicos numéricos, no modifica la curva productiva de 105 kg/año de referencia, los ocho eventos anuales simplificados, el modelo de plantín establecido, el sorteo de tamaño individual, el inventario, el scheduler ni el motor de cosecha. No se añade código ni migración.
+
+
+### Criterio de abstracción biológica y presentación al jugador — Heritage
+
+**Decisión de diseño:** la investigación agronómica detallada sirve como fundamento interno. No se simulará ni administrará individualmente cada raíz, caña, rama, yema, hoja o lateral de cada ejemplar. La complejidad biológica se traducirá a un conjunto reducido de estadísticas agregadas por planta.
+
+#### Corona y raíces: fundamento interno
+
+La frambuesa mantiene una corona y un sistema radical perennes, mientras que las cañas tienen ciclos más cortos. Nuevas cañas pueden originarse desde yemas de la corona y de raíces/estructuras subterráneas. La finalización del ciclo de una caña no equivale a la muerte del ejemplar. Fuentes:
+- University of Maine Cooperative Extension, *Growing Raspberries and Blackberries*: https://extension.umaine.edu/publications/2066e/
+- UC ANR, *Commercial Red Raspberry Production*, capítulo 2: https://ucanr.edu/sites/default/files/2018-11/294686.pdf
+- University of Oregon State Extension, *Growing Raspberries in Your Home Garden*: https://extension.oregonstate.edu/catalog/ec-1306-growing-raspberries-your-home-garden
+
+Un estudio específico con Heritage investigó el efecto de sistemas de cosecha/poda sobre el peso de raíces y las reservas de almidón, y aporta evidencia de que el sistema radical participa en el sostén fisiológico del cultivo. No se trasladan sus tratamientos de poda al juego ni se simulan reservas por raíz: https://www.mdpi.com/2311-7524/10/11/1197 .
+
+#### Traducción simplificada al modelo
+
+- Cada planta es un único ejemplar con identidad, historial y estadísticas propias.
+- El sistema representa de forma agregada su vitalidad, desarrollo, tamaño y desempeño productivo.
+- La renovación de cañas y estructuras queda comprendida en las reglas generales de desarrollo; no requiere entidades individuales por cada brote.
+- El envejecimiento y deterioro se aplican al ejemplar mediante indicadores generales, sin modelar por separado la edad de cada raíz o caña.
+- La muerte de una estructura no se traduce automáticamente en muerte del ejemplar.
+- La investigación de estructuras vegetales permanece como documentación técnica para justificar reglas, no como contenido enciclopédico de la interfaz.
+
+#### Principio de interfaz para el jugador
+
+La interfaz mostrará únicamente información breve y útil para jugar:
+- índices agregados;
+- promedios de referencia;
+- porcentajes de progreso o desarrollo;
+- indicadores simples de estado cuando requieran atención.
+
+No mostrará la investigación científica, fuentes, terminología botánica detallada, listas de estructuras ni fórmulas internas como contenido ordinario de la pantalla de cada planta. La documentación técnica conservará esos fundamentos para mantenimiento y auditoría.
+
+**Criterio rector:** realismo agronómico en los datos y reglas internas; simplicidad en la simulación y en la experiencia del jugador.
+
+#### Límites
+
+Este criterio no define todavía nombres definitivos, escalas, fórmulas, ponderaciones ni umbrales de los índices agregados. Tampoco modifica el sorteo individual de tamaño máximo, el porcentaje de tamaño actual, la curva de producción, la longevidad de diseño ni el motor de cosecha. Esos parámetros requieren bloques de definición separados.
