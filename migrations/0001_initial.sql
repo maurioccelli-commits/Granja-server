@@ -1,5 +1,3 @@
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
-
 CREATE SCHEMA IF NOT EXISTS identity;
 CREATE SCHEMA IF NOT EXISTS game;
 CREATE SCHEMA IF NOT EXISTS agronomy;
@@ -77,6 +75,7 @@ CREATE TABLE game.plantings (
   crop_ruleset_id UUID NOT NULL REFERENCES agronomy.crop_rulesets(id),
   planted_at TIMESTAMPTZ NOT NULL,
   status TEXT NOT NULL CHECK (status IN ('active','retired')),
+  request_key TEXT NOT NULL UNIQUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX one_active_planting_per_parcel ON game.plantings(parcel_id) WHERE status = 'active';
