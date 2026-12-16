@@ -94,6 +94,7 @@ async fn plant_heritage(State(state): State<Arc<AppState>>, headers: HeaderMap) 
     Ok((StatusCode::CREATED, Json(response)))
 }
 
+// Persist only SHA-256 session digests; reject revoked and expired bearer sessions.
 async fn authenticate(db: &PgPool, headers: &HeaderMap) -> Result<Uuid, (StatusCode, Json<ApiError>)> {
     let raw = headers.get(AUTHORIZATION).and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer ")).ok_or_else(|| ApiError::new(StatusCode::UNAUTHORIZED,"Missing bearer session"))?;
     let hash = Sha256::digest(raw.as_bytes()).to_vec();
