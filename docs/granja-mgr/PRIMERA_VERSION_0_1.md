@@ -139,3 +139,17 @@ Esta revisión es documental y de código fuente en la rama de desarrollo. No ca
 - Este cambio no activa cosechas, no aprueba el ruleset Heritage provisional y no modifica la referencia adulta de 105 kg/año para 42 plantas ni el esquema de ocho cosechas de referencia.
 
 **Criterios de aceptación del diseño:** ejemplares nuevos comienzan desde el estado de plantín establecido; cada ejemplar tiene estadísticas únicas e inmutables tras su creación; las estadísticas sobreviven a reintentos; la curva común permanece separada de la variabilidad individual; no existe producción real mientras la curva y sus reglas no estén aprobadas.
+
+### Precisión del sorteo individual — potencial máximo
+
+La regla histórica del sorteo de creación se conserva con su alcance conocido y no se reemplaza por atributos inventados:
+
+- El sistema realiza automáticamente un sorteo individual del **potencial máximo** de cada ejemplar al crearlo.
+- El resultado no puede ser elegido, alterado ni forzado por el superadministrador ni por el jugador.
+- El resultado queda ligado de forma permanente al ejemplar y debe sobrevivir a reintentos y recuperaciones.
+- El potencial máximo representa el techo individual posible, no una promesa de rendimiento: los cuidados y el estado del ejemplar condicionan cuánto de ese potencial logra expresar; el cuidado insuficiente puede reducir el crecimiento y la producción o causar la muerte.
+- Los ejemplares regalados siguen exactamente las mismas reglas y el mismo sorteo automático; no reciben protección, bonificación ni potencial especial por ser regalos.
+- Con la nueva regla de trasplante, el sorteo se ejecuta al generar el plantín establecido, antes de que comience su primer período productivo. El jugador no recibe un ejemplar productivo ni un rendimiento adulto garantizado.
+- La distribución estadística, los límites numéricos, la fórmula de aplicación del potencial a la curva de producción y el modelo de cuidados no se fijan en esta sección: deben recuperarse de las especificaciones aprobadas o calibrarse con evidencia, sin inventar cifras.
+
+Esta precisión prevalece sobre cualquier redacción genérica de la sección anterior que pudiera interpretarse como aprobación de atributos individuales adicionales. Por ahora, el atributo individual confirmado es el potencial máximo sorteado.
