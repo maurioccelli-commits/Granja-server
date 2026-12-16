@@ -194,3 +194,36 @@ Se incorporó un primer servicio interno en `src/inventory.rs`, exportado desde 
 3. Diseñar operaciones de herramientas individuales sin mezclarlas con cantidades fungibles.
 4. Añadir conciliación que compare la proyección de cada lote con el historial de movimientos.
 5. Mantener pendientes las transferencias, capacidades de almacén, unidades comerciales y consumos agronómicos hasta aprobar sus reglas.
+
+
+## 12. Alta transaccional y conciliación de lotes — 2026-12-16
+
+Se amplió el servicio interno de inventario en la rama exclusiva con un camino explícito para crear lotes fungibles y una consulta de conciliación. Esta implementación no agrega rutas HTTP ni activa procesos automáticos.
+
+### Alta de lotes
+- create_lot valida tipo de lote (fruit, seed, consumable), cantidad no negativa con hasta tres decimales, unidad, clave idempotente, actor y motivo.
+- Verifica que la granja esté activa. Si se indica ubicación, comprueba que pertenezca a esa misma granja; no calcula ni impone capacidad.
+- En una sola transacción inserta el lote, un movimiento append-only lot_opening_balance, un evento de auditoría y la respuesta idempotente.
+- Repetir la misma clave y solicitud devuelve el mismo lote y movimiento inicial. Reutilizarla con otro contenido se rechaza.
+- La cantidad inicial cero está permitida por el esquema; su movimiento inicial de valor cero conserva el rastro explícito del alta.
+- Los lotes creados directamente por SQL o por flujos anteriores se consideran legado y no se reescriben automáticamente.
+
+### Conciliación
+- reconcile_lots compara quantity_remaining con el historial de movimientos de cada lote de una granja.
+- Para lotes con un movimiento inicial, el saldo histórico es la suma de todos sus movimientos.
+- Para lotes legados sin movimiento inicial, toma quantity_initial como saldo de apertura y suma los movimientos posteriores.
+- Informa cantidad proyectada, cantidad reconstruida, número de movimientos iniciales y resultado de coincidencia.
+- Marca como no conciliado un lote con más de un movimiento inicial.
+- La consulta es de solo lectura: no corrige, modifica ni elimina saldos o movimientos.
+
+### Pruebas añadidas
+- Alta de lote, movimiento inicial y auditoría únicos.
+- Repetición idempotente de alta sin duplicar lote/movimiento/auditoría.
+- Conciliación de lotes nuevos y legados.
+- Conciliación después de un consumo.
+- Detección de una discrepancia introducida deliberadamente en la proyección, sin modificar el historial append-only.
+
+### Estado de validación
+- Commits: 3f9cab2 implementación de alta y conciliación; c0be631 pruebas de integración.
+- CI pendiente para ambos commits. No considerar este bloque validado hasta que cargo test --all-targets y cargo clippy --all-targets -- -D warnings finalicen correctamente.
+- No se agregó migración ni se aplicaron cambios a ninguna base productiva.
