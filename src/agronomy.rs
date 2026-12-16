@@ -83,7 +83,9 @@ impl CropCalendar {
             return Err(CalendarError::InvalidParameter);
         }
 
-        let mut events = Vec::with_capacity(self.harvest_count as usize + 1);
+        let mut events = Vec::new();
+        events.try_reserve_exact(self.harvest_count as usize + 1)
+            .map_err(|_| CalendarError::TooManyHarvests)?;
         let productive_at = planted_at
             .checked_add_signed(Duration::days(self.productive_phase_after_days))
             .ok_or(CalendarError::DateOutOfRange)?;
