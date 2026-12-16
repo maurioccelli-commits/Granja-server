@@ -98,10 +98,16 @@ async fn plant_heritage(State(state): State<Arc<AppState>>, headers: HeaderMap) 
 async fn authenticate(db: &PgPool, headers: &HeaderMap) -> Result<Uuid, (StatusCode, Json<ApiError>)> {
     let raw = headers.get(AUTHORIZATION).and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer ")).ok_or_else(|| ApiError::new(StatusCode::UNAUTHORIZED,"Missing bearer session"))?;
     let hash = Sha256::digest(raw.as_bytes()).to_vec();
-    sqlx::query_scalar("SELECT p.id FROM identity.sessions s JOIN identity.telegram_accounts a ON a.id=s.telegram_account_id JOIN game.players p ON p.telegram_account_id=a.id WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now() AND p.status='active'")
+    sqlx::query_scalar("SELECT p.id FROM identity.sessions s JOIN identity.telegram_accounts a ON a.id=s.telegram_account_id JOIN game.players p ON p.telegram_account_id=a.id JOIN game.farms f ON f.player_id=p.id AND f.status='active' WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now() AND p.status='active'")
         .bind(hash).fetch_optional(db).await.map_err(internal)?.ok_or_else(|| ApiError::new(StatusCode::UNAUTHORIZED,"Invalid or expired session"))
 }
 fn internal<E: std::fmt::Display>(error: E) -> (StatusCode, Json<ApiError>) { tracing::error!(%error,"request failed"); ApiError::new(StatusCode::INTERNAL_SERVER_ERROR,"Internal server error") }
+
+fn parse_session_ttl_hours(value: Option<&str>) -> anyhow::Result<i64> {
+    let hours = value.map(str::parse::<i64>).transpose()?.unwrap_or(168);
+    anyhow::ensure!(hours > 0, "SESSION_TTL_HOURS must be greater than zero");
+    Ok(hours)
+}
 
 fn build_router(state: Arc<AppState>) -> Router {
     Router::new()
@@ -121,7 +127,9 @@ async fn main() -> anyhow::Result<()> {
     let database_url = env::var("DATABASE_URL").map_err(|_| anyhow::anyhow!("DATABASE_URL is required"))?;
     let db = PgPoolOptions::new().max_connections(10).connect(&database_url).await?;
     sqlx::migrate!().run(&db).await?;
-    let state = Arc::new(AppState { db, bot_token: env::var("TELEGRAM_BOT_TOKEN").ok().filter(|v| !v.is_empty()), session_ttl_hours: env::var("SESSION_TTL_HOURS").ok().and_then(|v| v.parse().ok()).unwrap_or(168) });
+    let session_ttl_raw = env::var("SESSION_TTL_HOURS").ok();
+    let session_ttl_hours = parse_session_ttl_hours(session_ttl_raw.as_deref())?;
+    let state = Arc::new(AppState { db, bot_token: env::var("TELEGRAM_BOT_TOKEN").ok().filter(|v| !v.is_empty()), session_ttl_hours });
     let app = build_router(state);
     let addr: SocketAddr = env::var("BIND_ADDR").unwrap_or_else(|_| "127.0.0.1:8080".into()).parse()?;
     let listener = tokio::net::TcpListener::bind(addr).await?;
@@ -172,6 +180,15 @@ mod api_integration_tests {
         let status = response.status();
         let bytes = response.into_body().collect().await.unwrap().to_bytes();
         (status, serde_json::from_slice(&bytes).unwrap())
+    }
+
+    #[test]
+    fn session_ttl_configuration_must_be_positive() {
+        assert_eq!(parse_session_ttl_hours(None).unwrap(), 168);
+        assert_eq!(parse_session_ttl_hours(Some("24")).unwrap(), 24);
+        assert!(parse_session_ttl_hours(Some("0")).is_err());
+        assert!(parse_session_ttl_hours(Some("-1")).is_err());
+        assert!(parse_session_ttl_hours(Some("not-a-number")).is_err());
     }
 
     #[tokio::test]
