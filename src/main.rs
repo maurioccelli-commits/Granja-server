@@ -153,11 +153,12 @@ fn build_router(state: Arc<AppState>) -> Router {
 async fn main() -> anyhow::Result<()> {
     dotenvy::dotenv().ok();
     tracing_subscriber::fmt().with_env_filter(env::var("RUST_LOG").unwrap_or_else(|_| "info".into())).init();
+    // Validate security-sensitive configuration before opening the database or applying migrations.
+    let session_ttl_raw = env::var("SESSION_TTL_HOURS").ok();
+    let session_ttl_hours = parse_session_ttl_hours(session_ttl_raw.as_deref())?;
     let database_url = env::var("DATABASE_URL").map_err(|_| anyhow::anyhow!("DATABASE_URL is required"))?;
     let db = PgPoolOptions::new().max_connections(10).connect(&database_url).await?;
     sqlx::migrate!().run(&db).await?;
-    let session_ttl_raw = env::var("SESSION_TTL_HOURS").ok();
-    let session_ttl_hours = parse_session_ttl_hours(session_ttl_raw.as_deref())?;
     let state = Arc::new(AppState { db, bot_token: env::var("TELEGRAM_BOT_TOKEN").ok().filter(|v| !v.is_empty()), session_ttl_hours });
     let app = build_router(state);
     let addr: SocketAddr = env::var("BIND_ADDR").unwrap_or_else(|_| "127.0.0.1:8080".into()).parse()?;
