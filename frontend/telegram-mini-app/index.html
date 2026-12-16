@@ -18,7 +18,7 @@
     .label{font-size:13px;color:var(--muted)}.value{font-size:24px;font-weight:700;color:var(--green)}
     .pill{font-size:12px;background:#edf4ed;color:var(--leaf);padding:5px 9px;border-radius:99px}
     button{width:100%;border:0;border-radius:13px;background:var(--leaf);color:#fff;font-size:16px;font-weight:650;padding:14px 18px;margin-top:12px}
-    button:disabled{opacity:.45}#message{min-height:24px;color:var(--muted);font-size:14px;margin-top:12px}
+    button:disabled{opacity:.45}.secondary{background:#e8eee8;color:var(--green)}#message{min-height:24px;color:var(--muted);font-size:14px;margin-top:12px}
     .notice{font-size:13px;color:var(--muted);background:#f7f8f4;padding:12px;border-radius:12px;margin-top:12px}
     footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
   </style>
@@ -36,6 +36,7 @@
     <div class="row" style="margin-top:12px"><div><div class="label">Cultivo</div><strong>Frambuesa Heritage</strong></div><div style="text-align:right"><div class="label">Plantas</div><strong id="plants">0 / 42</strong></div></div>
     <div id="phase" class="label" style="margin-top:8px">Estado: —</div>
     <button id="plant" disabled>Plantar 42 Heritage</button>
+    <button id="logout" class="secondary" type="button" hidden>Cerrar sesión</button>
     <div id="message" role="status">Conectando con Telegram…</div>
   </section>
   <footer>Primera versión técnica · El calendario de producción todavía no está activado.</footer>
@@ -50,7 +51,7 @@
   const say = text => { $("message").textContent = text; };
   const api = async (path, options={}) => {
     const response = await fetch(path, { ...options, headers: { "Content-Type":"application/json", ...(token ? {Authorization:"Bearer "+token}:{}), ...(options.headers||{}) } });
-    const body = await response.json().catch(()=>({error:"Respuesta inválida"}));
+    const body = response.status === 204 ? {} : await response.json().catch(()=>({error:"Respuesta inválida"}));
     if (!response.ok) throw new Error(body.error || "No se pudo completar la operación");
     return body;
   };
@@ -70,10 +71,28 @@
     try{
       const login = await api("/api/auth/telegram",{method:"POST",body:JSON.stringify({init_data:tg.initData})});
       token = login.token;
+      $("logout").hidden = false;
       await loadFarm();
       say("Granja cargada correctamente.");
     }catch(error){ say(error.message); }
   }
+  $("logout").addEventListener("click",async()=>{
+    $("logout").disabled=true;
+    try{
+      await api("/api/auth/logout",{method:"POST"});
+      token = null;
+      $("logout").hidden = true;
+      $("plant").disabled = true;
+      $("parcel-status").textContent = "Sin sesión";
+      $("area").textContent = "— m²";
+      $("plants").textContent = "— / 42";
+      $("phase").textContent = "Estado del cultivo: —";
+      say("Sesión cerrada. Podés volver a abrir la aplicación desde Telegram.");
+    }catch(error){
+      say(error.message);
+      $("logout").disabled=false;
+    }
+  });
   $("plant").addEventListener("click",async()=>{
     $("plant").disabled=true;
     try{
