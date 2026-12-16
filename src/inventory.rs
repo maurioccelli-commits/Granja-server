@@ -216,6 +216,154 @@ pub async fn apply_lot_movement(
 
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GrantToolRequest {
+    pub farm_id: Uuid,
+    pub tool_type: String,
+    pub origin: String,
+    pub uses_remaining: Option<i32>,
+    pub idempotency_key: String,
+    pub actor_type: String,
+    pub actor_id: Option<Uuid>,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ToolGrantReceipt {
+    pub tool_id: Uuid,
+    pub movement_id: Uuid,
+    pub tool_type: String,
+    pub origin: String,
+    pub uses_remaining: Option<i32>,
+    pub replayed: bool,
+}
+
+/// Grants one individually tracked starter/admin tool. Commercial purchases,
+/// use consumption, repairs and transfers are deliberately separate workflows.
+pub async fn grant_tool_instance(
+    pool: &PgPool,
+    request: GrantToolRequest,
+) -> Result<ToolGrantReceipt, InventoryError> {
+    if request.tool_type.trim().is_empty()
+        || request.tool_type.len() > 64
+        || !matches!(request.origin.as_str(), "starter_grant" | "admin_grant")
+        || request.uses_remaining.is_some_and(|uses| uses < 0)
+        || request.idempotency_key.trim().is_empty()
+        || request.idempotency_key.len() > 128
+        || request.actor_type.trim().is_empty()
+        || request.actor_type.len() > 64
+        || request.reason.trim().is_empty()
+        || request.reason.len() > 500
+    {
+        return Err(InventoryError::InvalidRequest);
+    }
+
+    let request_hash = Sha256::digest(serde_json::to_vec(&request)?).to_vec();
+    let scope = format!("inventory-tool-grant:{}", request.farm_id);
+    let movement_key = format!("{}:tool-grant:{}", request.farm_id, request.idempotency_key);
+    let mut tx = pool.begin().await?;
+
+    let farm_exists: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM game.farms WHERE id=$1 AND status='active')"
+    )
+    .bind(request.farm_id)
+    .fetch_one(&mut *tx)
+    .await?;
+    if !farm_exists {
+        return Err(InventoryError::FarmUnavailable);
+    }
+
+    sqlx::query(
+        "INSERT INTO operations.idempotency_records (scope,idempotency_key,request_hash) VALUES ($1,$2,$3) ON CONFLICT (scope,idempotency_key) DO NOTHING"
+    )
+    .bind(&scope)
+    .bind(&request.idempotency_key)
+    .bind(&request_hash)
+    .execute(&mut *tx)
+    .await?;
+
+    let idem = sqlx::query(
+        "SELECT request_hash,response FROM operations.idempotency_records WHERE scope=$1 AND idempotency_key=$2 FOR UPDATE"
+    )
+    .bind(&scope)
+    .bind(&request.idempotency_key)
+    .fetch_one(&mut *tx)
+    .await?;
+    let stored_hash: Vec<u8> = idem.try_get("request_hash")?;
+    if stored_hash != request_hash {
+        return Err(InventoryError::IdempotencyConflict);
+    }
+    let stored_response: Option<serde_json::Value> = idem.try_get("response")?;
+    if let Some(value) = stored_response {
+        let mut receipt: ToolGrantReceipt = serde_json::from_value(value)?;
+        receipt.replayed = true;
+        tx.commit().await?;
+        return Ok(receipt);
+    }
+
+    // Starter and administrative grants are always non-transferable,
+    // non-sellable and non-convertible. No client-supplied rights are accepted.
+    let tool_id: Uuid = sqlx::query_scalar(
+        "INSERT INTO inventory.tool_instances (farm_id,tool_type,origin,uses_remaining,transferable,sellable,convertible,status) VALUES ($1,$2,$3,$4,false,false,false,'available') RETURNING id"
+    )
+    .bind(request.farm_id)
+    .bind(&request.tool_type)
+    .bind(&request.origin)
+    .bind(request.uses_remaining)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    let movement_id: Uuid = sqlx::query_scalar(
+        "INSERT INTO inventory.inventory_movements (farm_id,resource_type,resource_id,movement_type,quantity_delta,unit,cause_type,idempotency_key) VALUES ($1,'tool_instance',$2,'tool_granted',1,'unit','tool_grant',$3) RETURNING id"
+    )
+    .bind(request.farm_id)
+    .bind(tool_id)
+    .bind(&movement_key)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    sqlx::query(
+        "INSERT INTO audit.audit_events (actor_type,actor_id,action,target_type,target_id,reason,metadata) VALUES ($1,$2,'inventory_tool_granted','tool_instance',$3,$4,$5)"
+    )
+    .bind(&request.actor_type)
+    .bind(request.actor_id)
+    .bind(tool_id)
+    .bind(&request.reason)
+    .bind(json!({
+        "farm_id": request.farm_id,
+        "tool_type": request.tool_type,
+        "origin": request.origin,
+        "uses_remaining": request.uses_remaining,
+        "movement_id": movement_id,
+        "transferable": false,
+        "sellable": false,
+        "convertible": false
+    }))
+    .execute(&mut *tx)
+    .await?;
+
+    let receipt = ToolGrantReceipt {
+        tool_id,
+        movement_id,
+        tool_type: request.tool_type,
+        origin: request.origin,
+        uses_remaining: request.uses_remaining,
+        replayed: false,
+    };
+    let response = serde_json::to_value(&receipt)?;
+    sqlx::query(
+        "UPDATE operations.idempotency_records SET response=$1 WHERE scope=$2 AND idempotency_key=$3"
+    )
+    .bind(response)
+    .bind(&scope)
+    .bind(&request.idempotency_key)
+    .execute(&mut *tx)
+    .await?;
+
+    tx.commit().await?;
+    Ok(receipt)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CreateLotRequest {
     pub farm_id: Uuid,
     pub lot_type: String,
