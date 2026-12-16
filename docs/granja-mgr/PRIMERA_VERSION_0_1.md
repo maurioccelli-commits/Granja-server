@@ -18,6 +18,7 @@
 - Auditoría de la plantación.
 - Modelo inicial de inventario, herramientas, ledger, scheduler y Outbox en PostgreSQL.
 - Pruebas unitarias iniciales del dominio.
+- Pruebas de validación Telegram initData: firma válida, firma alterada, datos vencidos, parámetros duplicados y límites de tamaño/configuración.
 - GitHub Actions para formato, tests y Clippy.
 
 ## Alcance que NO se declara terminado
@@ -56,7 +57,7 @@ Tampoco se otorga un almacén de 100 kg, agua, fertilizante ni herramientas: can
 ## Próxima puerta de calidad
 
 Antes de considerar esta versión instalable:
-1. Ejecutar GitHub Actions y corregir formato, compilación, tests y Clippy.
+1. Ejecutar GitHub Actions y corregir compilación, tests y Clippy; la comprobación de formato rustfmt aún no está habilitada en CI.
 2. Ejecutar la migración sobre PostgreSQL local desechable.
 3. Probar autenticación con initData real de un bot de prueba.
 4. Añadir pruebas de integración para bootstrap concurrente e idempotencia.
