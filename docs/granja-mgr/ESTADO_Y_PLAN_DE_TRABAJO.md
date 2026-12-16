@@ -114,3 +114,8 @@ Se inspeccionó el árbol Git y los archivos de entrada. El repositorio actual e
 ## 7. Auditoría funcional heredada
 
 Se revisaron los documentos de identidad vegetal, mercado de plantas vivas, vivero administrativo, modelo lógico independiente, mapas de dominio/rutas y ciclo de vida del sistema anterior. Los principios de trazabilidad, lotes de semillas, historial auditable, idempotencia y control de concurrencia quedan como requisitos candidatos compatibles. El mercado de plantas vivas, el vivero administrativo y la granularidad de identidad individual quedan pendientes de priorización y aprobación para fases posteriores; no forman parte obligatoria de la primera versión. El análisis detallado está en `AUDITORIA_FUNCIONAL_HEREDADA.md`.
+
+
+## 8. Mapa de dominios y workspace propuesto
+
+Se documentó el mapa de dominios de la primera versión y una propuesta de workspace Rust en `MAPA_DOMINIOS_Y_WORKSPACE_RUST.md`. Aún no se creó ningún archivo Rust ni migración. La estructura se mantiene como propuesta hasta resolver los siete puntos previos de modelo y operación indicados allí. El primer corte no incorporará como dependencias obligatorias ni el vivero administrativo ni el mercado de plantas vivas.
