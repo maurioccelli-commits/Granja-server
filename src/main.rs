@@ -448,6 +448,27 @@ mod api_integration_tests {
         .unwrap();
         assert_eq!(mgr_entries, 0, "login and planting must not mint or credit MGR");
 
+        sqlx::query("UPDATE game.farms SET status='suspended' WHERE id=$1")
+            .bind(farm_id)
+            .execute(&db)
+            .await
+            .unwrap();
+        let suspended_farm_response = app.clone().oneshot(
+            axum::http::Request::builder()
+                .method("GET")
+                .uri("/api/farm")
+                .header("authorization", format!("Bearer {first_token}"))
+                .body(axum::body::Body::empty())
+                .unwrap()
+        ).await.unwrap();
+        assert_eq!(suspended_farm_response.status(), StatusCode::UNAUTHORIZED,
+            "players cannot access a suspended farm through an otherwise valid session");
+        sqlx::query("UPDATE game.farms SET status='active' WHERE id=$1")
+            .bind(farm_id)
+            .execute(&db)
+            .await
+            .unwrap();
+
         sqlx::query("UPDATE game.players SET status='suspended' WHERE id=$1")
             .bind(player_id)
             .execute(&db)
