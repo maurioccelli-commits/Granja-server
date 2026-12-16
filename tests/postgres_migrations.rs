@@ -579,27 +579,20 @@ async fn productive_phase_consumer_is_atomic_and_rejects_provisional_rulesets() 
     .await
     .expect("insert unsupported event");
 
-    let terminal_claim = granja_mgr::worker::claim_due_events(
-        &pool, "terminal-worker", 10, 60, 3
-    ).await.expect("claim orphan and unsupported events");
-    assert!(terminal_claim.iter().any(|event| event.id == orphan_event_id));
-    assert!(terminal_claim.iter().any(|event| event.id == unsupported_event_id));
+    let batch_report = granja_mgr::worker::run_batch(
+        &pool, "terminal-worker", 10, 60, 3, 5
+    ).await.expect("dispatch orphan and unsupported events through worker batch");
+    assert_eq!(batch_report.claimed, 2);
+    assert_eq!(batch_report.handled, 1);
+    assert_eq!(batch_report.terminal_failed, 1);
+    assert_eq!(batch_report.retry_released, 0);
+    assert_eq!(batch_report.lease_lost, 0);
 
-    granja_mgr::domain_worker::process_productive_phase_event(
-        &pool, orphan_event_id, "terminal-worker"
-    ).await.expect("orphan event is superseded");
     let orphan_status: String = sqlx::query_scalar(
         "SELECT status FROM operations.scheduled_events WHERE id=$1"
     ).bind(orphan_event_id).fetch_one(&pool).await.expect("read orphan status");
     assert_eq!(orphan_status, "superseded");
 
-    let unsupported_result = granja_mgr::domain_worker::process_productive_phase_event(
-        &pool, unsupported_event_id, "terminal-worker"
-    ).await;
-    assert_eq!(
-        unsupported_result,
-        Err(granja_mgr::domain_worker::DomainWorkerError::UnsupportedEvent)
-    );
     let unsupported_status: String = sqlx::query_scalar(
         "SELECT status FROM operations.scheduled_events WHERE id=$1"
     ).bind(unsupported_event_id).fetch_one(&pool).await.expect("read unsupported status");
