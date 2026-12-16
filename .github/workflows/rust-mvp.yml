@@ -14,6 +14,22 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: granja
+          POSTGRES_PASSWORD: granja_test
+          POSTGRES_DB: granja_mgr_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U granja -d granja_mgr_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      TEST_DATABASE_URL: postgres://granja:granja_test@localhost:5432/granja_mgr_test
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
