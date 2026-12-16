@@ -278,6 +278,76 @@ mod api_integration_tests {
         assert_eq!(farm_body["mgr_balance"], "0");
         assert_eq!(farm_body["farm_id"], farm_ids.iter().next().unwrap().as_str());
 
+        // Eight simultaneous HTTP retries with one key must create one planting only.
+        let planting_token = logins[3]["token"].as_str().unwrap().to_owned();
+        let mut plant_tasks = Vec::new();
+        for _ in 0..8 {
+            let app = app.clone();
+            let token = planting_token.clone();
+            plant_tasks.push(tokio::spawn(async move {
+                let response = app.oneshot(
+                    axum::http::Request::builder()
+                        .method("POST")
+                        .uri("/api/farm/plant-heritage")
+                        .header("authorization", format!("Bearer {token}"))
+                        .header("idempotency-key", "http-plant-once")
+                        .body(axum::body::Body::empty())
+                        .unwrap()
+                ).await.unwrap();
+                response_json(response).await
+            }));
+        }
+        let mut planting_responses = Vec::new();
+        for task in plant_tasks {
+            planting_responses.push(task.await.unwrap());
+        }
+        assert_eq!(planting_responses.iter().filter(|(status, _)| *status == StatusCode::CREATED).count(), 1,
+            "exactly one request performs the planting");
+        assert_eq!(planting_responses.iter().filter(|(status, _)| *status == StatusCode::OK).count(), 7,
+            "the other requests replay the stored response");
+        let expected_plant_response = &planting_responses[0].1;
+        assert!(planting_responses.iter().all(|(_, body)| body == expected_plant_response));
+        assert_eq!(expected_plant_response["planted"], true);
+        assert_eq!(expected_plant_response["plants"], 42);
+        assert_eq!(expected_plant_response["cultivar"], "Heritage");
+
+        let player_id = Uuid::parse_str(player_ids.iter().next().unwrap()).unwrap();
+        let farm_id = Uuid::parse_str(farm_ids.iter().next().unwrap()).unwrap();
+        let planting_counts: (i64, i64, i64, i64) = sqlx::query_as(
+            "SELECT (SELECT count(*) FROM game.plantings p JOIN game.parcels parcel ON parcel.id=p.parcel_id WHERE parcel.farm_id=$1 AND p.status='active'), (SELECT count(*) FROM game.crop_cohorts c JOIN game.plantings p ON p.id=c.planting_id JOIN game.parcels parcel ON parcel.id=p.parcel_id WHERE parcel.farm_id=$1), (SELECT count(*) FROM operations.idempotency_records WHERE scope=$2 AND idempotency_key='http-plant-once'), (SELECT count(*) FROM audit.audit_events WHERE actor_id=$3 AND action='plant_heritage')"
+        )
+        .bind(farm_id)
+        .bind(format!("plant_heritage:{player_id}"))
+        .bind(player_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        assert_eq!(planting_counts, (1, 1, 1, 1),
+            "concurrent retries must create one planting, cohort, idempotency record and audit event");
+
+        let distinct_key_response = app.clone().oneshot(
+            axum::http::Request::builder()
+                .method("POST")
+                .uri("/api/farm/plant-heritage")
+                .header("authorization", format!("Bearer {planting_token}"))
+                .header("idempotency-key", "http-plant-second-key")
+                .body(axum::body::Body::empty())
+                .unwrap()
+        ).await.unwrap();
+        assert_eq!(distinct_key_response.status(), StatusCode::CONFLICT,
+            "a different key cannot plant a second active cohort on the occupied parcel");
+
+        let missing_key_response = app.clone().oneshot(
+            axum::http::Request::builder()
+                .method("POST")
+                .uri("/api/farm/plant-heritage")
+                .header("authorization", format!("Bearer {planting_token}"))
+                .body(axum::body::Body::empty())
+                .unwrap()
+        ).await.unwrap();
+        assert_eq!(missing_key_response.status(), StatusCode::BAD_REQUEST,
+            "planting requires an idempotency key");
+
         let expired_token = logins[1]["token"].as_str().unwrap();
         sqlx::query("UPDATE identity.sessions SET expires_at=now()-interval '1 second' WHERE token_hash=$1")
             .bind(Sha256::digest(expired_token.as_bytes()).to_vec())
