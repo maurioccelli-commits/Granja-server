@@ -211,3 +211,75 @@ Estos son valores operativos mixtos: algunos proceden de referencias varietales 
 - Convertir los parámetros aprobados en datos versionados y pruebas automatizadas.
 
 **Estado de implementación:** no implementado por este documento. Esta especificación no autoriza cambios en producción ni en la base de datos.
+
+
+## 15. Planificación de ciclos y producción diaria
+
+Para que el modelo funcione tanto con días reales como con un calendario acelerado, los ciclos se definen en tiempo de juego configurable, no mediante fechas rígidas incrustadas en el código.
+
+Cada variedad tendrá:
+- duración del año de juego;
+- cantidad de ciclos anuales;
+- pesos relativos de cada ciclo (todos iguales a 1 en la primera versión);
+- inicio y fin de cada ventana;
+- duración efectiva de acumulación dentro de la ventana.
+
+Para la primera versión, las ventanas se distribuyen de manera uniforme durante el año de juego. La distribución de producción entre ciclos también es uniforme. Más adelante, los pesos podrán representar cosechas mayores o menores sin cambiar el motor.
+
+### Fórmula por ciclo
+
+`presupuesto_anual = Q_max × R(edad)`
+
+`presupuesto_ciclo_i = presupuesto_anual × peso_i / suma(pesos)`
+
+`acumulacion_diaria_i = presupuesto_ciclo_i / dias_efectivos_i`
+
+Solo se acumula producción durante la ventana habilitada del ciclo. La cantidad madura pendiente aumenta cada actualización válida y se detiene al alcanzar el presupuesto del ciclo.
+
+### Plantación a mitad del año
+
+Un ejemplar no recibe producción retroactiva por ciclos que comenzaron antes de su fecha de plantación o antes de alcanzar la edad de primera cosecha. Solo participa en ciclos para los que ya es elegible. La parte de presupuesto que no pudo producirse por plantación tardía no se transfiere automáticamente a otros ciclos ni se duplica; se pierde como oportunidad de ese año, salvo que una regla específica del cultivo defina un ciclo posterior.
+
+### Cálculo de días atrasados
+
+El trabajador procesa el intervalo entre el último instante confirmado y el instante actual. Divide ese intervalo por los límites de ventanas de cosecha y aplica únicamente los segmentos no procesados. Si hubo una pausa de servicio, el sistema recupera los días pendientes dentro de las ventanas válidas.
+
+### Cantidades y restos
+
+Los presupuestos se guardan en unidades enteras (preferentemente miligramos). Si la división deja restos, se distribuyen de forma determinista entre ciclos, por ejemplo asignando una unidad adicional a los primeros ciclos hasta agotar el resto. Así la suma de presupuestos de ciclo coincide exactamente con el presupuesto anual.
+
+### Ejemplo numérico
+
+Ejemplar adulto de frambuesa:
+- presupuesto anual: 2.500 g;
+- ocho ciclos de igual peso;
+- presupuesto de cada ciclo: 312,5 g;
+- si la ventana efectiva de un ciclo dura 10 días, acumula 31,25 g por día;
+- al terminar la ventana, la acumulación de ese ciclo no puede superar 312,5 g.
+
+Los 10 días son un ejemplo matemático, no una duración aprobada para frambuesa. La duración real de las ventanas queda parametrizada y pendiente de calibración.
+
+## 16. Secuencia transaccional de una actualización
+
+1. Identificar ejemplares activos cuyo intervalo de procesamiento esté vencido.
+2. Obtener el bloqueo lógico o transaccional del ejemplar.
+3. Leer el último intervalo procesado y calcular solo el tramo nuevo.
+4. Resolver edad, elegibilidad productiva y curva `R(edad)`.
+5. Identificar las ventanas de cosecha que se cruzan con el intervalo.
+6. Calcular acumulación limitada por presupuesto de ciclo y saldo anual.
+7. Aplicar, si corresponde, deterioro del fruto maduro pendiente en planta.
+8. Registrar cantidades generadas, perdidas y pendientes.
+9. Avanzar el último intervalo procesado.
+10. Confirmar todos los cambios en una sola transacción.
+
+La clave de idempotencia debe identificar al menos ejemplar, ciclo e intervalo procesado. Si el mismo trabajo se repite, el sistema reconoce el asiento ya confirmado y no vuelve a producir.
+
+## 17. Principios que no deben romperse
+
+- La cosecha solo recoge fruto que ya existe como cantidad madura pendiente.
+- El procesamiento diario no crea una cosecha completa de golpe si el ciclo requiere acumulación gradual.
+- Un ciclo cerrado no vuelve a acumular.
+- Un ejemplar plantado tarde no recibe cosechas anteriores a su elegibilidad.
+- Los restos de precisión nunca desaparecen ni se redondean hacia arriba repetidamente.
+- Una falla del trabajador no puede causar pérdida silenciosa ni duplicación.
+- La suma de inventario, fruto pendiente en planta y pérdidas debe ser conciliable con la producción generada.
