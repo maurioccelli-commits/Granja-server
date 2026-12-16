@@ -83,7 +83,8 @@ pub async fn process_productive_phase_event(
     let updated = sqlx::query(
         r#"
         UPDATE game.crop_cohorts
-        SET phase = 'productive', last_processed_at = now(), updated_at = now()
+        SET phase = 'productive', state_version = state_version + 1,
+            last_processed_at = now(), updated_at = now()
         WHERE id = $1 AND state_version = $2
           AND phase IN ('establishment', 'juvenile')
         "#,
