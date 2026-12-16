@@ -1,5 +1,9 @@
 use sqlx::{postgres::PgPoolOptions, PgPool};
 
+// Both integration tests share one disposable CI database; serialize fixtures so
+// one test cannot claim or count rows created by the other.
+static TEST_DATABASE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 async fn test_pool() -> PgPool {
     let url = std::env::var("TEST_DATABASE_URL")
         .expect("TEST_DATABASE_URL must point to an isolated disposable PostgreSQL database");
@@ -12,6 +16,7 @@ async fn test_pool() -> PgPool {
 
 #[tokio::test]
 async fn initial_migration_is_repeatable_and_enforces_core_invariants() {
+    let _guard = TEST_DATABASE_LOCK.lock().await;
     let pool = test_pool().await;
     sqlx::migrate!("./migrations")
         .run(&pool)
@@ -118,6 +123,7 @@ async fn initial_migration_is_repeatable_and_enforces_core_invariants() {
 
 #[tokio::test]
 async fn productive_phase_consumer_is_atomic_and_rejects_provisional_rulesets() {
+    let _guard = TEST_DATABASE_LOCK.lock().await;
     let pool = test_pool().await;
     sqlx::migrate!("./migrations")
         .run(&pool)
