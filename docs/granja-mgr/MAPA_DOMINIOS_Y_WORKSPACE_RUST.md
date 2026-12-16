@@ -118,3 +118,7 @@ Esta estructura es una propuesta, no un árbol ya creado. Puede simplificarse si
 7. Establecer CI para fmt, clippy, tests, seguridad de dependencias y build del frontend.
 
 No se crean aquí archivos Rust ni migraciones SQL. La propuesta debe convertirse en estructura ejecutable solo después de resolver los puntos que afectan el modelo y el primer ciclo.
+
+## 7. Especificación complementaria del ciclo Heritage
+
+La propuesta de cohorte agregada, estados de parcela/cultivo, cosechas recurrentes, reloj UTC persistente, recuperación de atrasos e idempotencia está desarrollada en [`MODELO_CULTIVO_HERITAGE_Y_RELOJ.md`](./MODELO_CULTIVO_HERITAGE_Y_RELOJ.md). Es una especificación técnica propuesta, no una aprobación de los parámetros agronómicos o del modelo de identidad individual. Los puntos de calibración y aprobación indicados allí siguen pendientes.
