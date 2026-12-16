@@ -1,0 +1,131 @@
+use granja_mgr::inventory::{apply_lot_movement, InventoryError, LotMovementRequest};
+use rust_decimal::Decimal;
+use sqlx::{postgres::PgPoolOptions, PgPool};
+use uuid::Uuid;
+
+async fn test_pool() -> PgPool {
+    let url = std::env::var("TEST_DATABASE_URL")
+        .expect("TEST_DATABASE_URL must point to an isolated disposable PostgreSQL database");
+    PgPoolOptions::new()
+        .max_connections(16)
+        .connect(&url)
+        .await
+        .expect("connect to test PostgreSQL")
+}
+
+async fn fixture(pool: &PgPool, quantity: &str) -> (Uuid, Uuid) {
+    sqlx::migrate!("./migrations").run(pool).await.expect("apply migrations");
+    let telegram_id: i64 = sqlx::query_scalar(
+        "SELECT (extract(epoch FROM clock_timestamp()) * 1000000)::bigint"
+    ).fetch_one(pool).await.expect("generate unique Telegram id");
+    let account_id: Uuid = sqlx::query_scalar(
+        "INSERT INTO identity.telegram_accounts (telegram_user_id) VALUES ($1) RETURNING id"
+    ).bind(telegram_id).fetch_one(pool).await.expect("create Telegram account");
+    let player_id: Uuid = sqlx::query_scalar(
+        "INSERT INTO game.players (telegram_account_id) VALUES ($1) RETURNING id"
+    ).bind(account_id).fetch_one(pool).await.expect("create player");
+    let farm_id: Uuid = sqlx::query_scalar(
+        "INSERT INTO game.farms (player_id) VALUES ($1) RETURNING id"
+    ).bind(player_id).fetch_one(pool).await.expect("create farm");
+    let lot_id: Uuid = sqlx::query_scalar(
+        "INSERT INTO inventory.inventory_lots (farm_id,lot_type,quantity_initial,quantity_remaining,unit) VALUES ($1,'consumable',$2,$2,'kg') RETURNING id"
+    ).bind(farm_id).bind(quantity.parse::<Decimal>().unwrap())
+        .fetch_one(pool).await.expect("create inventory lot");
+    (farm_id, lot_id)
+}
+
+fn request(farm_id: Uuid, lot_id: Uuid, delta: &str, key: &str) -> LotMovementRequest {
+    LotMovementRequest {
+        farm_id,
+        lot_id,
+        quantity_delta: delta.parse().unwrap(),
+        unit: "kg".to_string(),
+        idempotency_key: key.to_string(),
+        actor_type: "player".to_string(),
+        actor_id: None,
+        cause_type: "integration_test".to_string(),
+        cause_id: None,
+        reason: "inventory service integration test".to_string(),
+    }
+}
+
+#[tokio::test]
+async fn lot_movement_is_atomic_audited_and_idempotent() {
+    let pool = test_pool().await;
+    let (farm_id, lot_id) = fixture(&pool, "10").await;
+    let first = apply_lot_movement(&pool, request(farm_id, lot_id, "-3", "consume-1"))
+        .await.expect("consume from lot");
+    assert_eq!(first.quantity_remaining, Decimal::new(7, 0));
+    assert!(!first.replayed);
+
+    let replay = apply_lot_movement(&pool, request(farm_id, lot_id, "-3", "consume-1"))
+        .await.expect("replay identical request");
+    assert_eq!(replay.movement_id, first.movement_id);
+    assert_eq!(replay.quantity_remaining, first.quantity_remaining);
+    assert!(replay.replayed);
+
+    let conflict = apply_lot_movement(&pool, request(farm_id, lot_id, "-2", "consume-1")).await;
+    assert!(matches!(conflict, Err(InventoryError::IdempotencyConflict)));
+
+    let movements: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM inventory.inventory_movements WHERE farm_id=$1 AND resource_id=$2"
+    ).bind(farm_id).bind(lot_id).fetch_one(&pool).await.expect("count movements");
+    let audits: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM audit.audit_events WHERE target_id=$1 AND action='inventory_lot_movement'"
+    ).bind(lot_id).fetch_one(&pool).await.expect("count audit events");
+    let remaining: Decimal = sqlx::query_scalar(
+        "SELECT quantity_remaining FROM inventory.inventory_lots WHERE id=$1"
+    ).bind(lot_id).fetch_one(&pool).await.expect("read lot balance");
+    assert_eq!(movements, 1, "replay must not duplicate movement");
+    assert_eq!(audits, 1, "replay must not duplicate audit");
+    assert_eq!(remaining, Decimal::new(7, 0));
+    pool.close().await;
+}
+
+#[tokio::test]
+async fn lot_movement_rejects_insufficient_quantity_and_wrong_unit() {
+    let pool = test_pool().await;
+    let (farm_id, lot_id) = fixture(&pool, "4").await;
+    let insufficient = apply_lot_movement(&pool, request(farm_id, lot_id, "-5", "too-much")).await;
+    assert!(matches!(insufficient, Err(InventoryError::InsufficientQuantity)));
+
+    let mut wrong_unit = request(farm_id, lot_id, "-1", "wrong-unit");
+    wrong_unit.unit = "litre".to_string();
+    let mismatch = apply_lot_movement(&pool, wrong_unit).await;
+    assert!(matches!(mismatch, Err(InventoryError::UnitMismatch)));
+
+    let remaining: Decimal = sqlx::query_scalar(
+        "SELECT quantity_remaining FROM inventory.inventory_lots WHERE id=$1"
+    ).bind(lot_id).fetch_one(&pool).await.expect("read unchanged lot balance");
+    let movements: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM inventory.inventory_movements WHERE resource_id=$1"
+    ).bind(lot_id).fetch_one(&pool).await.expect("count rejected movements");
+    assert_eq!(remaining, Decimal::new(4, 0));
+    assert_eq!(movements, 0);
+    pool.close().await;
+}
+
+#[tokio::test]
+async fn concurrent_consumers_cannot_drive_lot_below_zero() {
+    let pool = test_pool().await;
+    let (farm_id, lot_id) = fixture(&pool, "10").await;
+    let (a, b) = tokio::join!(
+        apply_lot_movement(&pool, request(farm_id, lot_id, "-7", "parallel-a")),
+        apply_lot_movement(&pool, request(farm_id, lot_id, "-7", "parallel-b"))
+    );
+    let successes = [a, b].into_iter().filter(Result::is_ok).count();
+    let insufficient = [a, b].into_iter().filter(|result| {
+        matches!(result, Err(InventoryError::InsufficientQuantity))
+    }).count();
+    let remaining: Decimal = sqlx::query_scalar(
+        "SELECT quantity_remaining FROM inventory.inventory_lots WHERE id=$1"
+    ).bind(lot_id).fetch_one(&pool).await.expect("read concurrent lot balance");
+    let movements: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM inventory.inventory_movements WHERE resource_id=$1"
+    ).bind(lot_id).fetch_one(&pool).await.expect("count concurrent movements");
+    assert_eq!(successes, 1);
+    assert_eq!(insufficient, 1);
+    assert_eq!(remaining, Decimal::new(3, 0));
+    assert_eq!(movements, 1);
+    pool.close().await;
+}
