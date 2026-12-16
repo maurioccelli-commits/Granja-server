@@ -86,7 +86,7 @@ async fn initial_migration_is_repeatable_and_enforces_core_invariants() {
     .await
     .expect("insert due event");
 
-    let claimed = granja_mgr::worker::claim_due_events(&pool, "worker-a", 10, 30)
+    let claimed = granja_mgr::worker::claim_due_events(&pool, "worker-a", 10, 30, 3)
         .await
         .expect("claim due event");
     assert_eq!(claimed.len(), 1);
@@ -99,7 +99,7 @@ async fn initial_migration_is_repeatable_and_enforces_core_invariants() {
     granja_mgr::worker::retry_event(&pool, event_id, "worker-a", 3, 0)
         .await
         .expect("release event for retry");
-    let reclaimed = granja_mgr::worker::claim_due_events(&pool, "worker-b", 10, 30)
+    let reclaimed = granja_mgr::worker::claim_due_events(&pool, "worker-b", 10, 30, 3)
         .await
         .expect("reclaim retried event");
     assert_eq!(reclaimed.len(), 1);
@@ -128,7 +128,7 @@ async fn initial_migration_is_repeatable_and_enforces_core_invariants() {
     .await
     .expect("insert event with expired lease");
 
-    let recovered = granja_mgr::worker::claim_due_events(&pool, "recovery-worker", 10, 30)
+    let recovered = granja_mgr::worker::claim_due_events(&pool, "recovery-worker", 10, 30, 3)
         .await
         .expect("recover event with expired lease");
     let recovered_event = recovered.iter().find(|event| event.id == expired_lease_id)
@@ -163,10 +163,61 @@ async fn initial_migration_is_repeatable_and_enforces_core_invariants() {
     .expect("read exhausted event status");
     assert_eq!(exhausted_status, "failed");
 
-    let reclaimed_after_exhaustion = granja_mgr::worker::claim_due_events(&pool, "worker-c", 10, 30)
+    let reclaimed_after_exhaustion = granja_mgr::worker::claim_due_events(&pool, "worker-c", 10, 30, 3)
         .await
         .expect("claim remaining due events");
     assert!(reclaimed_after_exhaustion.iter().all(|event| event.id != exhausted_id));
+
+    // Claiming a batch also terminalizes expired events that have exhausted
+    // their retry budget; no separate maintenance call is required.
+    let atomic_exhausted_id: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO operations.scheduled_events (aggregate_type,aggregate_id,event_type,sequence_no,due_at,status,lease_owner,lease_until,attempts,idempotency_key) VALUES ('test',$1,'test.atomic_exhausted',1,now()-interval '1 hour','processing','dead-worker',now()-interval '30 minutes',3,$2) RETURNING id"
+    )
+    .bind(uuid::Uuid::new_v4())
+    .bind(format!("test:atomic-exhausted:{}", uuid::Uuid::new_v4()))
+    .fetch_one(&pool)
+    .await
+    .expect("insert atomically exhausted event");
+
+    let _ = granja_mgr::worker::claim_due_events(&pool, "worker-d", 10, 30, 3)
+        .await
+        .expect("claim batch and terminalize exhausted events");
+    let atomic_exhausted_status: String = sqlx::query_scalar(
+        "SELECT status FROM operations.scheduled_events WHERE id=$1"
+    )
+    .bind(atomic_exhausted_id)
+    .fetch_one(&pool)
+    .await
+    .expect("read atomically exhausted event");
+    assert_eq!(atomic_exhausted_status, "failed");
+
+    // Concurrent claimers must receive disjoint leases for a common due batch.
+    let mut batch_ids = Vec::new();
+    for index in 0..20 {
+        let id: uuid::Uuid = sqlx::query_scalar(
+            "INSERT INTO operations.scheduled_events (aggregate_type,aggregate_id,event_type,sequence_no,due_at,idempotency_key) VALUES ('test',$1,'test.concurrent',1,now()-interval '1 second',$2) RETURNING id"
+        )
+        .bind(uuid::Uuid::new_v4())
+        .bind(format!("test:concurrent:{}:{}", index, uuid::Uuid::new_v4()))
+        .fetch_one(&pool)
+        .await
+        .expect("insert concurrent claim fixture");
+        batch_ids.push(id);
+    }
+
+    let (claim_a, claim_b) = tokio::join!(
+        granja_mgr::worker::claim_due_events(&pool, "parallel-a", 20, 30, 3),
+        granja_mgr::worker::claim_due_events(&pool, "parallel-b", 20, 30, 3)
+    );
+    let claim_a = claim_a.expect("first concurrent worker claim");
+    let claim_b = claim_b.expect("second concurrent worker claim");
+    let claimed_ids: std::collections::HashSet<_> = claim_a.iter()
+        .chain(claim_b.iter())
+        .map(|event| event.id)
+        .collect();
+    assert_eq!(claim_a.len() + claim_b.len(), 20);
+    assert_eq!(claimed_ids.len(), 20);
+    assert!(batch_ids.iter().all(|id| claimed_ids.contains(id)));
 
     pool.close().await;
 }
@@ -259,7 +310,7 @@ async fn productive_phase_consumer_is_atomic_and_rejects_provisional_rulesets() 
     .await
     .expect("create productive-phase event");
 
-    let claimed = granja_mgr::worker::claim_due_events(&pool, "domain-worker-a", 10, 60)
+    let claimed = granja_mgr::worker::claim_due_events(&pool, "domain-worker-a", 10, 60, 3)
         .await
         .expect("claim domain event");
     assert!(claimed.iter().any(|event| event.id == event_id));
