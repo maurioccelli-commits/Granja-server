@@ -52,6 +52,11 @@ async fn telegram_login(State(state): State<Arc<AppState>>, Json(input): Json<Te
     Ok(Json(LoginResponse { token, player_id: bootstrap.player_id, farm_id: bootstrap.farm_id, mgr_balance: "0".into() }))
 }
 
+
+async fn heritage_profile() -> Json<granja_mgr::crop_profile::HeritagePlayerProfile> {
+    Json(granja_mgr::crop_profile::HERITAGE_V1)
+}
+
 async fn farm_view(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Result<Json<FarmView>, (StatusCode, Json<ApiError>)> {
     let player = authenticate(&state.db, &headers).await?;
     let row = sqlx::query_as::<_, (Uuid, Uuid, String, String, Option<String>, Option<i32>)>(
@@ -144,6 +149,7 @@ fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/auth/telegram", post(telegram_login))
         .route("/api/auth/logout", post(telegram_logout))
         .route("/api/farm", get(farm_view))
+        .route("/api/catalog/heritage", get(heritage_profile))
         .route("/api/farm/plant-heritage", post(plant_heritage))
         .with_state(state)
         .layer(TraceLayer::new_for_http())
