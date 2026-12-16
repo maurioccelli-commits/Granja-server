@@ -251,13 +251,6 @@ mod api_integration_tests {
         assert_eq!(tokens.len(), 8, "each successful login receives a fresh session");
         assert!(logins.iter().all(|body| body["mgr_balance"] == "0"));
 
-        let account_id: Uuid = sqlx::query_scalar(
-            "SELECT id FROM identity.telegram_accounts WHERE telegram_user_id=$1"
-        )
-        .bind(telegram_user_id)
-        .fetch_one(&db)
-        .await
-        .unwrap();
         let counts: (i64, i64, i64, i64, i64) = sqlx::query_as(
             "SELECT (SELECT count(*) FROM identity.telegram_accounts WHERE telegram_user_id=$1), (SELECT count(*) FROM game.players WHERE telegram_account_id=$2), (SELECT count(*) FROM game.farms WHERE player_id=$3), (SELECT count(*) FROM game.parcels WHERE farm_id=$4 AND code='P-001'), (SELECT count(*) FROM identity.sessions WHERE telegram_account_id=$1)"
         )
@@ -293,7 +286,6 @@ mod api_integration_tests {
         .unwrap();
         assert_eq!(mgr_entries, 0, "login must not mint or credit MGR");
 
-        let _ = account_id;
         db.close().await;
     }
 }
