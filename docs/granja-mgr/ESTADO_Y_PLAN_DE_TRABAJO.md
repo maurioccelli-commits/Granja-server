@@ -104,3 +104,8 @@ No modificar `main`, Mini Granja existente, datos, servicios Railway ni bases pr
 - Se reutilizarán principalmente reglas, especificaciones, conocimiento y datos de referencia revisados y validados.
 - Infraestructura, lógica ejecutable, base de datos y estado del juego anterior no se heredan. Jugadores, cuentas, saldos, inventarios y progreso serán nuevos.
 - Una excepción de reutilización de un componente aislado requiere auditoría técnica y de seguridad explícita.
+
+
+## 6. Auditoría inicial del repositorio heredado
+
+Se inspeccionó el árbol Git y los archivos de entrada. El repositorio actual es Node.js/JavaScript; no contiene `Cargo.toml` ni archivos `.rs`. La carpeta `postgres-native/` también es una línea Node.js con PostgreSQL, no una base Rust. Se documentó el inventario, los límites y la consecuencia para el proyecto nuevo en `AUDITORIA_REPOSITORIO_ORIGEN.md`. No se ejecutaron pruebas, no se instalaron dependencias y no se accedió a bases de datos ni servicios. La fase de auditoría sigue abierta: falta revisar selectivamente reglas, contratos y documentos útiles antes de fijar la estructura del workspace Rust.
