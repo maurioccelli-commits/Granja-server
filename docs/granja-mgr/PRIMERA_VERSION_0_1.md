@@ -224,7 +224,8 @@ La evidencia consultada confirma que las especies tienen arquitecturas distintas
 4. **Enredaderas trepadoras — curuba y granadilla.**
    - Variables candidatas: longitud de tallos principales, longitud/desarrollo de laterales y extensión de la cobertura vegetal en los ejes definidos por el perfil.
    - No se equiparará la longitud de una guía con la altura de un arbusto. La geometría del soporte o sistema de conducción no se incorpora como variable de manejo del juego en esta etapa; el perfil debe poder registrar el crecimiento biológico sin introducir decisiones de manejo fuera del alcance aprobado.
-   - La definición específica de métricas y rangos para cada especie de *Passiflora* requiere fuentes agronómicas adicionales antes de fijar el perfil definitivo.
+   - La evidencia taxonómica confirma el hábito trepador de ambas: *P. ligularis* (granadilla) trepa mediante zarcillos y *P. tripartita* var. *mollissima* (curuba) se describe como trepadora/arbusto trepador. Por ello, longitud de tallos y laterales y extensión de cobertura son candidatos más apropiados que la altura vertical aislada.
+   - Referencias: [Kew — granadilla (*Passiflora ligularis*)](https://powo.science.kew.org/taxon/urn:lsid:ipni.org:names:675142-1/general-information), [Kew — curuba (*Passiflora tripartita* var. *mollissima*)](https://powo.science.kew.org/taxon/urn:lsid:ipni.org:names:282224-2/general-information), [FAO/IICA — ficha técnica de granadilla](https://fundesyram.info/fichas/cultivo-de-granadilla-passiflora-ligularis).
 
 #### Regla de modelado recomendada
 
