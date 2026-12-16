@@ -447,5 +447,47 @@ async fn productive_phase_consumer_is_atomic_and_rejects_provisional_rulesets() 
     ).await;
     assert_eq!(replay, Err(granja_mgr::domain_worker::DomainWorkerError::LeaseLost));
 
+    // An old event targeting version 1 must be terminalized as superseded
+    // after the cohort has already advanced to version 2.
+    let stale_event_id: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO operations.scheduled_events (aggregate_type,aggregate_id,event_type,sequence_no,due_at,idempotency_key,aggregate_version) VALUES ('crop_cohort',$1,'crop.phase.productive',1,now()-interval '1 second',$2,1) RETURNING id"
+    )
+    .bind(cohort_id)
+    .bind(format!("domain-worker:stale:{}", uuid::Uuid::new_v4()))
+    .fetch_one(&pool)
+    .await
+    .expect("insert stale aggregate-version event");
+    let stale_claim = granja_mgr::worker::claim_due_events(&pool, "stale-worker", 10, 60, 3)
+        .await
+        .expect("claim stale aggregate-version event");
+    assert!(stale_claim.iter().any(|event| event.id == stale_event_id));
+    granja_mgr::domain_worker::process_productive_phase_event(&pool, stale_event_id, "stale-worker")
+        .await
+        .expect("supersede stale event without retry");
+    let stale_status: String = sqlx::query_scalar(
+        "SELECT status FROM operations.scheduled_events WHERE id=$1"
+    )
+    .bind(stale_event_id)
+    .fetch_one(&pool)
+    .await
+    .expect("read stale event status");
+    let superseded_audit: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM audit.audit_events WHERE action='scheduled_event_superseded' AND target_id=$1"
+    )
+    .bind(cohort_id)
+    .fetch_one(&pool)
+    .await
+    .expect("count superseded event audit");
+    let version_after_stale: i64 = sqlx::query_scalar(
+        "SELECT state_version FROM game.crop_cohorts WHERE id=$1"
+    )
+    .bind(cohort_id)
+    .fetch_one(&pool)
+    .await
+    .expect("read cohort version after stale event");
+    assert_eq!(stale_status, "superseded");
+    assert_eq!(superseded_audit, 1);
+    assert_eq!(version_after_stale, 2);
+
     pool.close().await;
 }
