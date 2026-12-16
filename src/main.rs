@@ -253,7 +253,7 @@ mod api_integration_tests {
         assert!(logins.iter().all(|body| body["mgr_balance"] == "0"));
 
         let counts: (i64, i64, i64, i64, i64) = sqlx::query_as(
-            "SELECT (SELECT count(*) FROM identity.telegram_accounts WHERE telegram_user_id=$1), (SELECT count(*) FROM game.players WHERE telegram_account_id=$2), (SELECT count(*) FROM game.farms WHERE player_id=$3), (SELECT count(*) FROM game.parcels WHERE farm_id=$4 AND code='P-001'), (SELECT count(*) FROM identity.sessions WHERE telegram_account_id=(SELECT id FROM identity.telegram_accounts WHERE telegram_user_id=$1))"
+            "SELECT (SELECT count(*) FROM identity.telegram_accounts WHERE telegram_user_id=$1), (SELECT count(*) FROM game.players WHERE id=$2), (SELECT count(*) FROM game.farms WHERE player_id=$3), (SELECT count(*) FROM game.parcels WHERE farm_id=$4 AND code='P-001'), (SELECT count(*) FROM identity.sessions WHERE telegram_account_id=(SELECT id FROM identity.telegram_accounts WHERE telegram_user_id=$1))"
         )
         .bind(telegram_user_id)
         .bind(Uuid::parse_str(player_ids.iter().next().unwrap()).unwrap())
