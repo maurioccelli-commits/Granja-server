@@ -178,7 +178,7 @@ pub async fn apply_lot_movement(
     )
     .bind(&request.actor_type)
     .bind(request.actor_id)
-    .bind(&request.lot_id)
+    .bind(request.lot_id)
     .bind(&request.reason)
     .bind(json!({
         "farm_id": request.farm_id,
