@@ -18,6 +18,8 @@ pub enum DomainWorkerError {
     Database,
 }
 
+// Audit fields remain explicit here to keep each terminal transition reviewable.
+#[allow(clippy::too_many_arguments)]
 async fn terminalize_event(
     tx: &mut Transaction<'_, Postgres>,
     event_id: Uuid,
