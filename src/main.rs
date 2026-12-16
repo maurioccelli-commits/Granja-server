@@ -264,7 +264,7 @@ mod api_integration_tests {
         assert_eq!(counts, (1, 1, 1, 1, 8));
 
         let first_token = logins[0]["token"].as_str().unwrap();
-        let farm_response = app.oneshot(
+        let farm_response = app.clone().oneshot(
             axum::http::Request::builder()
                 .method("GET")
                 .uri("/api/farm")
@@ -276,6 +276,40 @@ mod api_integration_tests {
         assert_eq!(farm_status, StatusCode::OK);
         assert_eq!(farm_body["mgr_balance"], "0");
         assert_eq!(farm_body["farm_id"], farm_ids.iter().next().unwrap().as_str());
+
+        let expired_token = logins[1]["token"].as_str().unwrap();
+        sqlx::query("UPDATE identity.sessions SET expires_at=now()-interval '1 second' WHERE token_hash=$1")
+            .bind(Sha256::digest(expired_token.as_bytes()).to_vec())
+            .execute(&db)
+            .await
+            .unwrap();
+        let expired_response = app.clone().oneshot(
+            axum::http::Request::builder()
+                .method("GET")
+                .uri("/api/farm")
+                .header("authorization", format!("Bearer {expired_token}"))
+                .body(axum::body::Body::empty())
+                .unwrap()
+        ).await.unwrap();
+        assert_eq!(expired_response.status(), StatusCode::UNAUTHORIZED,
+            "expired sessions must not authenticate");
+
+        let revoked_token = logins[2]["token"].as_str().unwrap();
+        sqlx::query("UPDATE identity.sessions SET revoked_at=now() WHERE token_hash=$1")
+            .bind(Sha256::digest(revoked_token.as_bytes()).to_vec())
+            .execute(&db)
+            .await
+            .unwrap();
+        let revoked_response = app.clone().oneshot(
+            axum::http::Request::builder()
+                .method("GET")
+                .uri("/api/farm")
+                .header("authorization", format!("Bearer {revoked_token}"))
+                .body(axum::body::Body::empty())
+                .unwrap()
+        ).await.unwrap();
+        assert_eq!(revoked_response.status(), StatusCode::UNAUTHORIZED,
+            "revoked sessions must not authenticate");
 
         let mgr_entries: i64 = sqlx::query_scalar(
             "SELECT count(*) FROM economy.ledger_entries e JOIN economy.accounts a ON a.id=e.account_id WHERE a.owner_type='player' AND a.owner_id=$1 AND a.currency_code='MGR'"
