@@ -217,6 +217,7 @@ fn tool_request(
         farm_id,
         tool_type: tool_type.to_string(),
         origin: origin.to_string(),
+        uses_max: None,
         uses_remaining: None,
         idempotency_key: key.to_string(),
         actor_type: "system".to_string(),
@@ -231,12 +232,15 @@ async fn tool_grant_is_individual_restricted_audited_and_idempotent() {
 
     let pool = test_pool().await;
     let (farm_id, _) = fixture(&pool, "1").await;
-    let request = tool_request(farm_id, "starter_grant", "watering_can", "starter-can-1");
+    let mut request = tool_request(farm_id, "starter_grant", "scissors", "starter-scissors-1");
+    request.uses_max = Some(8);
+    request.uses_remaining = Some(8);
     let first = grant_tool_instance(&pool, request.clone())
         .await.expect("grant starter tool");
     assert!(!first.replayed);
-    assert_eq!(first.tool_type, "watering_can");
-    assert_eq!(first.uses_remaining, None);
+    assert_eq!(first.tool_type, "scissors");
+    assert_eq!(first.uses_max, Some(8));
+    assert_eq!(first.uses_remaining, Some(8));
 
     let replay = grant_tool_instance(&pool, request)
         .await.expect("replay starter tool grant");
@@ -245,10 +249,11 @@ async fn tool_grant_is_individual_restricted_audited_and_idempotent() {
     assert!(replay.replayed);
 
     let tool = sqlx::query(
-        "SELECT origin,uses_remaining,transferable,sellable,convertible,status FROM inventory.tool_instances WHERE id=$1"
+        "SELECT origin,uses_max,uses_remaining,transferable,sellable,convertible,status FROM inventory.tool_instances WHERE id=$1"
     ).bind(first.tool_id).fetch_one(&pool).await.expect("read granted tool");
     assert_eq!(tool.get::<String, _>("origin"), "starter_grant");
-    assert_eq!(tool.get::<Option<i32>, _>("uses_remaining"), None);
+    assert_eq!(tool.get::<Option<i32>, _>("uses_max"), Some(8));
+    assert_eq!(tool.get::<Option<i32>, _>("uses_remaining"), Some(8));
     assert!(!tool.get::<bool, _>("transferable"));
     assert!(!tool.get::<bool, _>("sellable"));
     assert!(!tool.get::<bool, _>("convertible"));
@@ -278,10 +283,18 @@ async fn administrative_tool_grants_remain_restricted_and_invalid_durability_is_
     let pool = test_pool().await;
     let (farm_id, _) = fixture(&pool, "1").await;
     let mut request = tool_request(farm_id, "admin_grant", "spade", "admin-spade-1");
+    request.uses_max = Some(2);
     request.uses_remaining = Some(-1);
     let invalid = grant_tool_instance(&pool, request.clone()).await;
     assert!(matches!(invalid, Err(InventoryError::InvalidRequest)));
 
+    let mut inconsistent = tool_request(farm_id, "admin_grant", "rake", "admin-rake-invalid");
+    inconsistent.uses_max = Some(2);
+    inconsistent.uses_remaining = Some(3);
+    let invalid_bounds = grant_tool_instance(&pool, inconsistent).await;
+    assert!(matches!(invalid_bounds, Err(InventoryError::InvalidRequest)));
+
+    request.uses_max = Some(3);
     request.uses_remaining = Some(3);
     let granted = grant_tool_instance(&pool, request)
         .await.expect("grant administrative tool");
