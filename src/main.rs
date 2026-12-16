@@ -265,6 +265,23 @@ mod api_integration_tests {
         assert_eq!(counts, (1, 1, 1, 1, 8));
 
         let first_token = logins[0]["token"].as_str().unwrap();
+        let stored_hash_count: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM identity.sessions WHERE token_hash=$1"
+        )
+        .bind(Sha256::digest(first_token.as_bytes()).to_vec())
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        let plaintext_token_count: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM identity.sessions WHERE token_hash=$1"
+        )
+        .bind(first_token.as_bytes().to_vec())
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        assert_eq!(stored_hash_count, 1, "the database stores the SHA-256 token digest");
+        assert_eq!(plaintext_token_count, 0, "the raw bearer token is never stored");
+
         let farm_response = app.clone().oneshot(
             axum::http::Request::builder()
                 .method("GET")
@@ -324,6 +341,20 @@ mod api_integration_tests {
         .unwrap();
         assert_eq!(planting_counts, (1, 1, 1, 1),
             "concurrent retries must create one planting, cohort, idempotency record and audit event");
+
+        let updated_farm_response = app.clone().oneshot(
+            axum::http::Request::builder()
+                .method("GET")
+                .uri("/api/farm")
+                .header("authorization", format!("Bearer {planting_token}"))
+                .body(axum::body::Body::empty())
+                .unwrap()
+        ).await.unwrap();
+        let (updated_farm_status, updated_farm_body) = response_json(updated_farm_response).await;
+        assert_eq!(updated_farm_status, StatusCode::OK);
+        assert_eq!(updated_farm_body["plants"], 42);
+        assert_eq!(updated_farm_body["cohort_phase"], "establishment");
+        assert_eq!(updated_farm_body["parcel_status"], "occupied");
 
         let distinct_key_response = app.clone().oneshot(
             axum::http::Request::builder()
