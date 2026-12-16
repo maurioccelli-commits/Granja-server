@@ -102,6 +102,17 @@ async fn authenticate(db: &PgPool, headers: &HeaderMap) -> Result<Uuid, (StatusC
 }
 fn internal<E: std::fmt::Display>(error: E) -> (StatusCode, Json<ApiError>) { tracing::error!(%error,"request failed"); ApiError::new(StatusCode::INTERNAL_SERVER_ERROR,"Internal server error") }
 
+fn build_router(state: Arc<AppState>) -> Router {
+    Router::new()
+        .route("/", get(index))
+        .route("/health", get(health))
+        .route("/api/auth/telegram", post(telegram_login))
+        .route("/api/farm", get(farm_view))
+        .route("/api/farm/plant-heritage", post(plant_heritage))
+        .with_state(state)
+        .layer(TraceLayer::new_for_http())
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     dotenvy::dotenv().ok();
@@ -110,10 +121,179 @@ async fn main() -> anyhow::Result<()> {
     let db = PgPoolOptions::new().max_connections(10).connect(&database_url).await?;
     sqlx::migrate!().run(&db).await?;
     let state = Arc::new(AppState { db, bot_token: env::var("TELEGRAM_BOT_TOKEN").ok().filter(|v| !v.is_empty()), session_ttl_hours: env::var("SESSION_TTL_HOURS").ok().and_then(|v| v.parse().ok()).unwrap_or(168) });
-    let app = Router::new().route("/",get(index)).route("/health",get(health)).route("/api/auth/telegram",post(telegram_login)).route("/api/farm",get(farm_view)).route("/api/farm/plant-heritage",post(plant_heritage)).with_state(state).layer(TraceLayer::new_for_http());
+    let app = build_router(state);
     let addr: SocketAddr = env::var("BIND_ADDR").unwrap_or_else(|_| "127.0.0.1:8080".into()).parse()?;
     let listener = tokio::net::TcpListener::bind(addr).await?;
     tracing::info!(%addr,"Mini Granja MGR API listening");
     axum::serve(listener,app).await?;
     Ok(())
+}
+
+
+#[cfg(test)]
+mod api_integration_tests {
+    use super::*;
+    use hmac::{Hmac, Mac};
+    use http_body_util::BodyExt;
+    use std::collections::{BTreeMap, HashSet};
+    use tower::ServiceExt;
+    use url::form_urlencoded;
+
+    type HmacSha256 = Hmac<Sha256>;
+
+    fn signed_init_data(telegram_user_id: i64, bot_token: &str) -> String {
+        let user = serde_json::json!({
+            "id": telegram_user_id,
+            "first_name": "Concurrent",
+            "username": "bootstrap_test"
+        });
+        let mut fields = BTreeMap::from([
+            ("auth_date".to_owned(), Utc::now().timestamp().to_string()),
+            ("query_id".to_owned(), "AAE-integration-test".to_owned()),
+            ("user".to_owned(), user.to_string()),
+        ]);
+        let check_string = fields.iter()
+            .map(|(key, value)| format!("{key}={value}"))
+            .collect::<Vec<_>>()
+            .join("\\n");
+        let mut secret_mac = HmacSha256::new_from_slice(b"WebAppData").unwrap();
+        secret_mac.update(bot_token.as_bytes());
+        let secret = secret_mac.finalize().into_bytes();
+        let mut data_mac = HmacSha256::new_from_slice(&secret).unwrap();
+        data_mac.update(check_string.as_bytes());
+        fields.insert("hash".into(), hex::encode(data_mac.finalize().into_bytes()));
+        form_urlencoded::Serializer::new(String::new())
+            .extend_pairs(fields)
+            .finish()
+    }
+
+    async fn response_json(response: axum::response::Response) -> (StatusCode, serde_json::Value) {
+        let status = response.status();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        (status, serde_json::from_slice(&bytes).unwrap())
+    }
+
+    #[tokio::test]
+    async fn telegram_login_http_is_concurrent_idempotent_and_creates_distinct_sessions() {
+        let database_url = env::var("TEST_DATABASE_URL")
+            .expect("TEST_DATABASE_URL must point to isolated disposable PostgreSQL");
+        let db = PgPoolOptions::new()
+            .max_connections(16)
+            .connect(&database_url)
+            .await
+            .expect("connect integration PostgreSQL");
+        sqlx::migrate!().run(&db).await.expect("apply migrations");
+
+        let telegram_user_id: i64 = sqlx::query_scalar(
+            "SELECT (extract(epoch FROM clock_timestamp()) * 1000000)::bigint"
+        )
+        .fetch_one(&db)
+        .await
+        .expect("generate isolated Telegram ID");
+        let bot_token = "integration-test-bot-token";
+        let init_data = signed_init_data(telegram_user_id, bot_token);
+        let state = Arc::new(AppState {
+            db: db.clone(),
+            bot_token: Some(bot_token.to_owned()),
+            session_ttl_hours: 1,
+        });
+        let app = build_router(state);
+
+        let invalid = app.clone().oneshot(
+            axum::http::Request::builder()
+                .method("POST")
+                .uri("/api/auth/telegram")
+                .header("content-type", "application/json")
+                .body(axum::body::Body::from(
+                    serde_json::json!({"init_data": format!("{init_data}x")}).to_string()
+                ))
+                .unwrap()
+        ).await.unwrap();
+        assert_eq!(invalid.status(), StatusCode::UNAUTHORIZED);
+
+        let mut tasks = Vec::new();
+        for _ in 0..8 {
+            let app = app.clone();
+            let init_data = init_data.clone();
+            tasks.push(tokio::spawn(async move {
+                let response = app.oneshot(
+                    axum::http::Request::builder()
+                        .method("POST")
+                        .uri("/api/auth/telegram")
+                        .header("content-type", "application/json")
+                        .body(axum::body::Body::from(
+                            serde_json::json!({"init_data": init_data}).to_string()
+                        ))
+                        .unwrap()
+                ).await.unwrap();
+                response_json(response).await
+            }));
+        }
+
+        let mut logins = Vec::new();
+        for task in tasks {
+            let (status, body) = task.await.unwrap();
+            assert_eq!(status, StatusCode::OK);
+            logins.push(body);
+        }
+
+        let player_ids: HashSet<_> = logins.iter()
+            .map(|body| body["player_id"].as_str().unwrap().to_owned())
+            .collect();
+        let farm_ids: HashSet<_> = logins.iter()
+            .map(|body| body["farm_id"].as_str().unwrap().to_owned())
+            .collect();
+        let tokens: HashSet<_> = logins.iter()
+            .map(|body| body["token"].as_str().unwrap().to_owned())
+            .collect();
+        assert_eq!(player_ids.len(), 1, "all HTTP logins resolve to one player");
+        assert_eq!(farm_ids.len(), 1, "all HTTP logins resolve to one farm");
+        assert_eq!(tokens.len(), 8, "each successful login receives a fresh session");
+        assert!(logins.iter().all(|body| body["mgr_balance"] == "0"));
+
+        let account_id: Uuid = sqlx::query_scalar(
+            "SELECT id FROM identity.telegram_accounts WHERE telegram_user_id=$1"
+        )
+        .bind(telegram_user_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        let counts: (i64, i64, i64, i64, i64) = sqlx::query_as(
+            "SELECT (SELECT count(*) FROM identity.telegram_accounts WHERE telegram_user_id=$1), (SELECT count(*) FROM game.players WHERE telegram_account_id=$2), (SELECT count(*) FROM game.farms WHERE player_id=$3), (SELECT count(*) FROM game.parcels WHERE farm_id=$4 AND code='P-001'), (SELECT count(*) FROM identity.sessions WHERE telegram_account_id=$1)"
+        )
+        .bind(telegram_user_id)
+        .bind(Uuid::parse_str(player_ids.iter().next().unwrap()).unwrap())
+        .bind(Uuid::parse_str(player_ids.iter().next().unwrap()).unwrap())
+        .bind(Uuid::parse_str(farm_ids.iter().next().unwrap()).unwrap())
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        assert_eq!(counts, (1, 1, 1, 1, 8));
+
+        let first_token = logins[0]["token"].as_str().unwrap();
+        let farm_response = app.oneshot(
+            axum::http::Request::builder()
+                .method("GET")
+                .uri("/api/farm")
+                .header("authorization", format!("Bearer {first_token}"))
+                .body(axum::body::Body::empty())
+                .unwrap()
+        ).await.unwrap();
+        let (farm_status, farm_body) = response_json(farm_response).await;
+        assert_eq!(farm_status, StatusCode::OK);
+        assert_eq!(farm_body["mgr_balance"], "0");
+        assert_eq!(farm_body["farm_id"], farm_ids.iter().next().unwrap().as_str());
+
+        let mgr_entries: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM economy.ledger_entries e JOIN economy.accounts a ON a.id=e.account_id WHERE a.owner_type='player' AND a.owner_id=$1 AND a.currency_code='MGR'"
+        )
+        .bind(Uuid::parse_str(player_ids.iter().next().unwrap()).unwrap())
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        assert_eq!(mgr_entries, 0, "login must not mint or credit MGR");
+
+        let _ = account_id;
+        db.close().await;
+    }
 }
