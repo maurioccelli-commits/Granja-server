@@ -218,7 +218,7 @@ La evidencia consultada confirma que las especies tienen arquitecturas distintas
 
 3. **Plantas ramificadas herbáceas o semileñosas — uchuva/uvilla y lulo/naranjilla.**
    - Variables candidatas: altura, extensión horizontal de copa en dos ejes, número de tallos principales y diámetro de tallos basales cuando corresponda.
-   - No deben tratarse automáticamente como arbustos leñosos equivalentes: *Physalis peruviana* aparece descrita como hierba/subarbusto o arbusto herbáceo de varios tallos; *Solanum quitoense* como planta erecta semih herbácea/arbustiva.
+   - No deben tratarse automáticamente como arbustos leñosos equivalentes: *Physalis peruviana* aparece descrita como hierba/subarbusto o arbusto herbáceo de varios tallos; *Solanum quitoense* como planta erecta semiherbácea/arbustiva.
    - Referencias: [Kew — *Physalis peruviana* y su morfología](https://powo.science.kew.org/taxon/urn:lsid:ipni.org:names:195473-2/general-information), [FAO EcoCrop — *Physalis peruviana*](https://ecocrop.apps.fao.org/ecocrop/srv/en/cropView?id=1686), [FAO — descripción botánica de *Solanum quitoense*](https://www.fao.org/4/T0006s/T0006s00.pdf#page=135).
 
 4. **Enredaderas trepadoras — curuba y granadilla.**
