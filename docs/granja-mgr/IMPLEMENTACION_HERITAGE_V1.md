@@ -80,3 +80,14 @@ La migración `0006_individual_plant_identity.sql` crea `game.plant_instances`. 
 - La prueba de integración verifica exactamente 42 identidades, ordinales únicos del 1 al 42 y una sola creación bajo ocho solicitudes concurrentes.
 
 Esta entrega implementa identidad, no mediciones agronómicas. No genera tamaño máximo individual, tamaño actual, producción individual, salud, edad biológica ni estados sanitarios. Tampoco activa sorteo, mortalidad, cosecha o calendario automático. Esos atributos requieren reglas específicas y se añadirán como datos medidos/versionados, sin confundirlos con el identificador del ejemplar.
+
+
+## Consulta autenticada de plantas individuales
+
+Se expone `GET /api/farm/plants`, protegido por sesión Bearer. La consulta parte del jugador autenticado y recorre únicamente su granja activa, la parcela estándar P-001 y su plantación activa; no acepta identificadores de granja o jugador suministrados por el cliente.
+
+La respuesta incluye el total y, para cada ejemplar, UUID estable, ordinal, código de cultivo, nombre común, cultivar y fase de cohorte. La lista se ordena por ordinal. Si el jugador aún no tiene plantación activa, devuelve una lista vacía.
+
+No se incluyen tamaño actual, tamaño máximo individual, producción actual, salud, edad biológica ni rendimiento individual porque esos datos todavía no están definidos/medidos. La ruta es de lectura y no modifica estado, inventario ni economía.
+
+**Criterios de aceptación:** sin sesión válida responde 401; después de plantar Heritage devuelve exactamente 42 identidades distintas, ordinales 1–42 y metadatos de variedad correctos; no expone estadísticas agronómicas ficticias.
