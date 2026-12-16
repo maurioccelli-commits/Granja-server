@@ -1,5 +1,5 @@
 use chrono::{DateTime, Utc};
-use sqlx::{PgPool, FromRow};
+use sqlx::{FromRow, PgPool};
 use thiserror::Error;
 use uuid::Uuid;
 
@@ -26,27 +26,44 @@ pub struct ScheduledEvent {
     pub aggregate_version: Option<i64>,
 }
 
-/// Claims due events atomically. SKIP LOCKED lets multiple workers share the queue;
-/// expired processing leases are reclaimable after a worker crash.
+/// Atomically fails expired events whose retry budget is exhausted and claims
+/// eligible due events. SKIP LOCKED permits multiple workers to share the queue.
 pub async fn claim_due_events(
     pool: &PgPool,
     worker_id: &str,
     batch_size: i64,
     lease_seconds: i64,
+    max_attempts: i32,
 ) -> Result<Vec<ScheduledEvent>, WorkerError> {
-    if worker_id.trim().is_empty() || batch_size <= 0 || lease_seconds <= 0 {
+    if worker_id.trim().is_empty()
+        || batch_size <= 0
+        || lease_seconds <= 0
+        || max_attempts <= 0
+    {
         return Err(WorkerError::InvalidConfiguration);
     }
 
     sqlx::query_as::<_, ScheduledEvent>(
         r#"
-        WITH candidates AS (
+        WITH exhausted AS (
+            UPDATE operations.scheduled_events
+            SET status = 'failed', lease_owner = NULL, lease_until = NULL
+            WHERE due_at <= now()
+              AND attempts >= $4
+              AND (
+                status = 'pending'
+                OR (status = 'processing' AND lease_until <= now())
+              )
+            RETURNING id
+        ),
+        candidates AS (
             SELECT id
             FROM operations.scheduled_events
             WHERE due_at <= now()
+              AND attempts < $4
               AND (
                 status = 'pending'
-                OR (status = 'processing' AND lease_until < now())
+                OR (status = 'processing' AND lease_until <= now())
               )
             ORDER BY due_at, created_at, id
             FOR UPDATE SKIP LOCKED
@@ -67,13 +84,14 @@ pub async fn claim_due_events(
     .bind(batch_size)
     .bind(worker_id)
     .bind(lease_seconds)
+    .bind(max_attempts)
     .fetch_all(pool)
     .await
     .map_err(|_| WorkerError::Database)
 }
 
-/// Moves expired events that have exhausted their retry budget to the terminal
-/// failed state. Safe to run repeatedly and concurrently with claimers.
+/// Maintenance helper for operators; claim_due_events also enforces this rule
+/// atomically before every batch claim.
 pub async fn fail_exhausted_events(
     pool: &PgPool,
     max_attempts: i32,
@@ -86,9 +104,12 @@ pub async fn fail_exhausted_events(
         r#"
         UPDATE operations.scheduled_events
         SET status = 'failed', lease_owner = NULL, lease_until = NULL
-        WHERE status = 'processing'
-          AND lease_until <= now()
+        WHERE due_at <= now()
           AND attempts >= $1
+          AND (
+            status = 'pending'
+            OR (status = 'processing' AND lease_until <= now())
+          )
         "#,
     )
     .bind(max_attempts)
@@ -120,7 +141,11 @@ pub async fn complete_event(
     .await
     .map_err(|_| WorkerError::Database)?;
 
-    if result.rows_affected() == 1 { Ok(()) } else { Err(WorkerError::LeaseLost) }
+    if result.rows_affected() == 1 {
+        Ok(())
+    } else {
+        Err(WorkerError::LeaseLost)
+    }
 }
 
 /// Releases a failed event for retry, or marks it failed after the configured
@@ -155,6 +180,9 @@ pub async fn retry_event(
     .await
     .map_err(|_| WorkerError::Database)?;
 
-    if result.rows_affected() == 1 { Ok(()) } else { Err(WorkerError::LeaseLost) }
+    if result.rows_affected() == 1 {
+        Ok(())
+    } else {
+        Err(WorkerError::LeaseLost)
+    }
 }
-
