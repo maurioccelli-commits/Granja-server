@@ -1122,3 +1122,123 @@ Pendientes antes de fijar valores por fruto:
 - confirmar que los perfiles de conservación y costes de cámara no convierten el acopio en una ventaja dominante.
 
 **Estado:** simulación comparativa normalizada documentada. No se han fijado kg de demanda, precios, ni coeficientes económicos reales. No se modificó código, SQL, base de datos, migraciones ni producción. El motor sigue siendo una especificación de diseño, no una implementación desplegada.
+
+
+## 56. Auditoría documental de la economía existente de Mini Granja
+
+Se revisó el código fuente de la rama `main` del repositorio `Granja-server`, en particular las constantes económicas de `server.js`, las funciones de cosecha y venta, el mercado P2P y las pruebas `test-economy.mjs` y `test-market.mjs`. Esta es una lectura estática del código; no se consultó la base de datos de producción ni se ejecutaron operaciones sobre jugadores reales.
+
+### 56.1. Cultivos comunes: compra de semillas y recompensa de cosecha
+
+El servidor define 25 cultivos comunes. La fórmula visible es:
+
+`reward(i) = 120 × (i + 1)`
+
+`gain(i) = 1,30 + 0,70 × i / 24`
+
+`seedPrice(i) = round(120 × (i + 1) / gain(i))`
+
+El índice `i` va de 0 a 24. El multiplicador nominal recompensa/precio de semilla aumenta progresivamente desde aproximadamente 1,30× hasta 2,00×.
+
+| Cultivo | Precio semilla (🌾) | Recompensa base cosecha (🌾) | Recompensa/precio |
+|---|---:|---:|---:|
+| Zanahoria | 92 | 120 | 1,304× |
+| Papa | 181 | 240 | 1,326× |
+| Maíz | 265 | 360 | 1,358× |
+| Tomate | 346 | 480 | 1,387× |
+| Trigo | 424 | 600 | 1,415× |
+| Lechuga | 498 | 720 | 1,446× |
+| Cebolla | 569 | 840 | 1,476× |
+| Pimiento | 638 | 960 | 1,505× |
+| Calabaza | 704 | 1.080 | 1,534× |
+| Sandía | 768 | 1.200 | 1,563× |
+| Frutilla | 829 | 1.320 | 1,592× |
+| Arveja | 888 | 1.440 | 1,622× |
+| Pepino | 945 | 1.560 | 1,651× |
+| Berenjena | 1.000 | 1.680 | 1,680× |
+| Ajo | 1.054 | 1.800 | 1,708× |
+| Remolacha | 1.105 | 1.920 | 1,738× |
+| Rábano | 1.155 | 2.040 | 1,766× |
+| Girasol | 1.203 | 2.160 | 1,796× |
+| Uva | 1.249 | 2.280 | 1,825× |
+| Durazno | 1.294 | 2.400 | 1,855× |
+| Manzana | 1.338 | 2.520 | 1,883× |
+| Cereza | 1.380 | 2.640 | 1,913× |
+| Mango | 1.421 | 2.760 | 1,942× |
+| Banana | 1.461 | 2.880 | 1,971× |
+| Ananá | 1.500 | 3.000 | 2,000× |
+
+El código aplica modificadores de cosecha y posibilidad de cosecha doble, por lo que los importes efectivos pueden variar. Esta tabla es la base nominal, sin eventos ni bonificaciones.
+
+La relación recompensa/precio no equivale a rentabilidad neta: todavía deben descontarse agua, remedios, ampliación de parcelas, alimentación de animales y otros costes. Tampoco equivale a una venta de fruto por kg: la cosecha común acredita directamente 🌾.
+
+### 56.2. Productos animales y pedidos
+
+El código define estos valores base de venta directa por unidad de producto:
+
+| Animal | Producto | Valor base (🌾/unidad) |
+|---|---|---:|
+| Gallina | Huevo | 7,5 |
+| Oveja | Lana | 60 |
+| Vaca | Leche | 75 |
+| Cerdo | Trufa | 375 |
+| Abeja dorada | Miel | 20 |
+
+La venta directa multiplica esos valores por los modificadores activos y acredita 🌾. Los pedidos usan los mismos valores de referencia y aplican un bono de 10% sobre la venta directa, además de los modificadores. El sistema genera hasta 100 pedidos semanales por jugador y los pedidos solicitan productos de los animales que ese jugador posee.
+
+### 56.3. Mercado P2P existente
+
+El mercado P2P permite intercambiar recursos entre jugadores. Los tipos permitidos en el código son:
+- 🌾;
+- semillas;
+- productos animales;
+- agua;
+- remedios.
+
+No se permite intercambiar MGR ni TON en este mercado. Las pruebas automatizadas verifican explícitamente que la publicación de MGR sea rechazada.
+
+Reglas observadas:
+- comisión del 2% sobre el total pagado, descontada al vendedor;
+- vencimiento de ofertas a las 72 horas;
+- máximo de 10 ofertas activas por vendedor;
+- máximo de 5 publicaciones por cada ventana de 10 minutos;
+- cantidad máxima por operación de 1.000.000 unidades;
+- precio unitario máximo de 1.000.000.000;
+- reserva de inventario al publicar;
+- restitución del remanente al cancelar o vencer;
+- compras parciales;
+- registro de publicación, compra y cancelación en el ledger;
+- idempotencia de solicitudes y transacciones atómicas.
+
+Este mercado permite que el precio de intercambio se forme entre jugadores, pero no representa demanda externa ni compra automática por NPC. Tampoco hay en este circuito una liquidación automática de frutos frescos MGR por kg.
+
+### 56.4. Compras con Stars y otras fuentes/sumideros
+
+El README documenta un precio por defecto de 50 Stars por un paquete de 10 semillas, configurable mediante variables de entorno. La tienda calcula los packs de los distintos cultivos de forma proporcional al precio en 🌾 de sus semillas.
+
+El código también contiene fuentes y sumideros de 🌾 que deben contemplarse en el balance agregado, entre ellos:
+- recompensa directa por cosechas comunes;
+- venta de productos animales;
+- pedidos de animales;
+- recompensas de referidos, misiones, logros, calendario y eventos;
+- compras de agua, remedios, semillas, niveles y otras mejoras;
+- premios semanales y recompensas administrativas/promocionales, según configuración.
+
+Por tanto, el saldo de 🌾 no se puede modelar únicamente como ingreso por vender fruta MGR. Antes de fijar precios de frutos hay que calcular el flujo neto de la economía común.
+
+## 57. Consecuencias para el diseño del mercado de frutos MGR
+
+La auditoría permite establecer las siguientes reglas de integración:
+
+1. El mercado MGR de frutos es un circuito distinto del mercado P2P actual. No debe reutilizar suponer que los frutos son semillas o productos animales.
+2. La unidad comercial de MGR será el kilogramo cosechado, con cantidades y conversiones de precisión definidas en el motor MGR; no se deben trasladar directamente las recompensas por cosecha común.
+3. El precio de referencia por fruto debe calcularse frente a los costes y recompensas ya existentes, no fijarse aisladamente.
+4. La demanda externa/NPC, la demanda de jugadores y las ventas P2P son fenómenos distintos. No contar una publicación P2P como venta ni como demanda satisfecha.
+5. Los costes de almacenamiento, deterioro, mantenimiento y energía deben compararse con la alternativa de vender fruta inmediatamente.
+6. No convertir automáticamente la cosecha MGR en 🌾 si el diseño previsto es remunerarla mediante el mercado MGR; evitar crear una fuente duplicada de moneda.
+7. La comisión del 2% del P2P es una regla de ese mercado existente, no una decisión automática para el futuro mercado de frutos.
+8. El mercado de frutos debe registrar precio, cantidad, cultivo, frescura, demanda y presión por jornada, de forma separada del ledger P2P.
+
+**Límite de la auditoría:** la lectura estática confirma fórmulas y reglas del código, pero no informa cuántos jugadores venden, cuántos kg producen, cuántas 🌾 se generan o gastan realmente por día, ni el volumen de transacciones. Para esas métricas se necesita una consulta de solo lectura a datos agregados de producción, autorizada y sin exponer identificadores personales. No se debe inferir actividad real a partir de los archivos de pruebas.
+
+**Estado:** economía base de código revisada y documentada. No se modificó código, SQL, base de datos, migraciones ni producción. La auditoría no ejecutó transacciones ni leyó datos privados de jugadores.
