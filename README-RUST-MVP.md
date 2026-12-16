@@ -45,7 +45,7 @@ La aplicación ejecuta migraciones al iniciar. Usar solo una base de desarrollo 
 - `GET /health`
 - `POST /api/auth/telegram` con JSON `{"init_data":"..." }`
 - `GET /api/farm` con `Authorization: Bearer <token>`
-- `POST /api/farm/plant-heritage` con sesión Bearer
+- `POST /api/farm/plant-heritage` con sesión Bearer y cabecera `Idempotency-Key` única por solicitud
 
 ## Seguridad y alcance
 
