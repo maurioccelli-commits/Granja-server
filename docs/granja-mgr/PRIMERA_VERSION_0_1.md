@@ -3,7 +3,7 @@
 **Versión:** 0.1.0  
 **Fecha:** 2026-12-16  
 **Rama:** `feature/granja-mgr-independent-game-20261216`  
-**Estado:** primera base Rust creada; pendiente de ejecución de CI y pruebas contra PostgreSQL aislado.
+**Estado:** base Rust creada; CI del commit `2a69b173` completado correctamente con PostgreSQL aislado, tests y Clippy.
 
 ## Entregado en esta versión
 
@@ -21,13 +21,14 @@
 - Pruebas de validación Telegram initData: firma válida, firma alterada, datos vencidos, parámetros duplicados y límites de tamaño/configuración.
 - GitHub Actions con PostgreSQL aislado para migraciones, tests de integración y Clippy.
 - Primitivas de cola persistente: reclamación concurrente con `SKIP LOCKED`, leases, recuperación de tareas vencidas, reintentos y finalización condicionada al propietario del lease.
+- Planificador puro de eventos agronómicos (`src/agronomy.rs`): solo acepta calendarios explícitos de reglasets no provisionales, genera intenciones deterministas de cambio de fase/cosecha y claves de idempotencia; no calcula kilos ni escribe en la cola.
 
 ## Alcance que NO se declara terminado
 
 Esta versión es una **fundación de backend ejecutable**, no un juego completo listo para jugadores.
 
 No están implementados todavía:
-- Worker de dominio que avance automáticamente etapas/cosechas mientras el jugador está desconectado. La infraestructura de leases y cola existe, pero no hay consumidor agrícola activo ni reglas temporales aprobadas.
+- Worker de dominio que avance automáticamente etapas/cosechas mientras el jugador está desconectado. La infraestructura de leases y el planificador puro existen, pero no hay consumidor agrícola activo ni reglas temporales aprobadas.
 - Motor de cosecha que calcule y liquide producción.
 - Almacenamiento operativo con capacidad definitiva.
 - Consumo real de herramientas e insumos.
@@ -40,7 +41,7 @@ La tabla de eventos programados y las estructuras de inventario son base de pers
 
 ## Parámetros deliberadamente no inventados
 
-No se fija automáticamente una fecha de primera cosecha, curva de maduración, rendimiento de cosecha progresivo ni vida útil. La documentación agronómica mantiene las ventanas de referencia y exige validación de las fórmulas antes de activar el worker.
+No se fija automáticamente una fecha de primera cosecha, curva de maduración, rendimiento de cosecha progresivo ni vida útil. El planificador rechaza reglasets `provisional=true` y exige que un ruleset aprobado incluya los cuatro parámetros temporales explícitos: `productive_phase_after_days`, `first_harvest_after_days`, `harvest_interval_days` y `harvest_count`. No hay valores por defecto. La documentación agronómica mantiene las ventanas de referencia y exige validación de las fórmulas antes de activar el worker.
 
 Tampoco se otorga un almacén de 100 kg, agua, fertilizante ni herramientas: cantidades y capacidades siguen pendientes de aprobación. Se crea únicamente la parcela inicial y el catálogo de reglas Heritage versionado como provisional.
 
@@ -58,11 +59,11 @@ Tampoco se otorga un almacén de 100 kg, agua, fertilizante ni herramientas: can
 ## Próxima puerta de calidad
 
 Antes de considerar esta versión instalable:
-1. Mantener GitHub Actions verde; las migraciones, pruebas de PostgreSQL y cola persistente ya tienen cobertura de integración. La comprobación de formato rustfmt aún no está habilitada en CI.
+1. Mantener GitHub Actions verde; el CI de la base Rust ya pasó con PostgreSQL, tests y Clippy. La comprobación de formato rustfmt aún no está habilitada en CI.
 2. Probar bootstrap concurrente, reintentos por caída de proceso y recuperación de leases con múltiples workers.
 3. Probar autenticación con initData real de un bot de prueba.
 4. Añadir pruebas de integración para bootstrap concurrente e idempotencia.
-5. Implementar worker y ciclo productivo solo después de cerrar parámetros de cosecha.
+5. Implementar el consumidor transaccional de eventos y activar calendarios solo después de aprobar parámetros agronómicos.
 6. Implementar inventario y almacenamiento antes de habilitar cosecha real.
 7. Construir el frontend Mini App y el flujo de tutorial.
 
