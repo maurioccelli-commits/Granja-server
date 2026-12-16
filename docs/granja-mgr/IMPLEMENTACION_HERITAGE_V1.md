@@ -53,3 +53,18 @@ La ficha advierte que las referencias de variedad no son estadísticas actuales 
 ## Consistencia del identificador de catálogo
 
 El campo `crop_code` del perfil tipado utiliza `raspberry`, coincidente con la clave única insertada por la migración inicial y consultada por `plant_heritage`. `Heritage` identifica el cultivar; no se inventa un segundo código de catálogo `raspberry_heritage` que no existe en la base de datos.
+
+
+## Plantín establecido y trazabilidad del trasplante
+
+La migración `0005_established_plantlet_provenance.sql` añade a cada plantación:
+
+- `planting_material = established_nursery_plantlet`: declara que el ejemplar se adquiere como plantín ya establecido.
+- `transplanted_at`: fecha/hora real de incorporación a la parcela.
+- `nursery_generated_at`: fecha de generación en vivero, nullable cuando el dato no se conoce. No se estima ni se reconstruye a partir de la fecha de compra.
+
+La API de plantación registra el material y la fecha de trasplante dentro de la misma transacción que crea la plantación y cohorte. La fase `establishment` de la cohorte se interpreta como adaptación postrasplante del plantín establecido; no representa germinación ni crecimiento inicial desde semilla. No se fija todavía cuánto dura esa adaptación.
+
+El modelo de cohorte continúa agrupando las 42 plantas. No se afirma que existan aún 42 identidades individuales: la identidad por ejemplar, su edad biológica exacta y sus estadísticas individuales quedan para un bloque posterior. No se genera sorteo de tamaño ni porcentaje de salud/producción.
+
+**Criterios de aceptación:** la migración impide que la fecha de generación en vivero sea posterior al trasplante; permite fecha de vivero desconocida; las nuevas plantaciones se marcan como plantín establecido; no se activa calendario, cosecha ni producción automática.
