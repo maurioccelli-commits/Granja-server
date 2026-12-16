@@ -18,6 +18,7 @@ Esta carpeta es la guía de referencia del nuevo juego agrícola independiente M
 - `HISTORIAL_Y_RECONCILIACION.md`: documentos de origen, conflictos y decisiones reemplazadas.
 - `AUDITORIA_REPOSITORIO_ORIGEN.md`: inventario técnico inicial y límites de reutilización del código heredado.
 - `AUDITORIA_FUNCIONAL_HEREDADA.md`: revisión de requisitos históricos útiles, conflictos y funciones que siguen pendientes de alcance.
+- `MAPA_DOMINIOS_Y_WORKSPACE_RUST.md`: dominios de la primera versión y propuesta de estructura Rust, aún no implementada.
 
 ## Regla de mantenimiento
 
