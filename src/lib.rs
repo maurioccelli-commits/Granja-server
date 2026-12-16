@@ -1,3 +1,4 @@
+pub mod agronomy;
 pub mod worker;
 
 use chrono::{DateTime, Duration, Utc};
