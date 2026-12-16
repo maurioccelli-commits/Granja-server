@@ -45,22 +45,19 @@ pub async fn ensure_player_bootstrap(
     .await?
     .try_get::<Uuid, _>("id")?;
 
-    let mgr_account = sqlx::query(
+    sqlx::query(
         "INSERT INTO economy.accounts (owner_type, owner_id, account_type, currency_code) VALUES ('player',$1,'available','MGR') ON CONFLICT (owner_type,owner_id,account_type,currency_code) DO NOTHING"
     )
     .bind(player)
     .execute(&mut *conn)
     .await?;
 
-    let _ = mgr_account;
-
-    let parcel_insert = sqlx::query(
+    sqlx::query(
         "INSERT INTO game.parcels (farm_id,code,area_m2,status) VALUES ($1,'P-001',101,'available') ON CONFLICT (farm_id,code) DO NOTHING"
     )
     .bind(farm)
     .execute(&mut *conn)
     .await?;
-    let _ = parcel_insert;
 
     let parcel = sqlx::query(
         "SELECT id FROM game.parcels WHERE farm_id=$1 AND code='P-001'"
