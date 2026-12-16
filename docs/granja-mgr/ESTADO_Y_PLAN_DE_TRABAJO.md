@@ -251,7 +251,7 @@ Se agregó en `src/inventory.rs` el servicio interno `grant_tool_instance`. No t
 ### Validación
 - Implementación: commit `bdb165d7adeb353fa530e999fc683c06ac31c528`.
 - Pruebas: commit `9f898f91b71ab94fbb75e24b253a367e8166fd36`.
-- GitHub Actions: runs `49866692114` y `49866731632`; validación pendiente al redactar esta nota. No declarar el bloque aprobado hasta que finalicen `cargo test --all-targets` y `cargo clippy --all-targets -- -D warnings`.
+- GitHub Actions: run `49866692114` confirmó que la implementación pasa `cargo test --all-targets` y Clippy. Run `49866731632` detectó un error de compilación exclusivamente en las pruebas: faltaba importar `sqlx::Row` en `tests/inventory_service.rs`. Corregido en commit `b22541e3574eb479c4a5b32e326842597cce8a44`; su CI queda pendiente. No declarar el bloque aprobado hasta que finalicen correctamente `cargo test --all-targets` y `cargo clippy --all-targets -- -D warnings`.
 - No se agregaron migraciones ni rutas HTTP; no se desplegó ni se modificó ninguna base productiva.
 
 ### Pendientes conservados
