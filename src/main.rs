@@ -94,9 +94,37 @@ async fn plant_heritage(State(state): State<Arc<AppState>>, headers: HeaderMap) 
     Ok((StatusCode::CREATED, Json(response)))
 }
 
+fn bearer_token(headers: &HeaderMap) -> Result<&str, (StatusCode, Json<ApiError>)> {
+    headers.get(AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| ApiError::new(StatusCode::UNAUTHORIZED, "Missing bearer session"))
+}
+
+// Revoke only the caller's current opaque session. No token is returned or persisted in plaintext.
+async fn telegram_logout(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> Result<StatusCode, (StatusCode, Json<ApiError>)> {
+    let raw = bearer_token(&headers)?;
+    let hash = Sha256::digest(raw.as_bytes()).to_vec();
+    let revoked: Option<Uuid> = sqlx::query_scalar(
+        "UPDATE identity.sessions SET revoked_at=now() WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at>now() RETURNING id"
+    )
+    .bind(hash)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(internal)?;
+    if revoked.is_none() {
+        return Err(ApiError::new(StatusCode::UNAUTHORIZED, "Invalid or expired session"));
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
 // Persist only SHA-256 session digests; reject revoked and expired bearer sessions.
 async fn authenticate(db: &PgPool, headers: &HeaderMap) -> Result<Uuid, (StatusCode, Json<ApiError>)> {
-    let raw = headers.get(AUTHORIZATION).and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer ")).ok_or_else(|| ApiError::new(StatusCode::UNAUTHORIZED,"Missing bearer session"))?;
+    let raw = bearer_token(headers)?;
     let hash = Sha256::digest(raw.as_bytes()).to_vec();
     sqlx::query_scalar("SELECT p.id FROM identity.sessions s JOIN identity.telegram_accounts a ON a.id=s.telegram_account_id JOIN game.players p ON p.telegram_account_id=a.id JOIN game.farms f ON f.player_id=p.id AND f.status='active' WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now() AND p.status='active'")
         .bind(hash).fetch_optional(db).await.map_err(internal)?.ok_or_else(|| ApiError::new(StatusCode::UNAUTHORIZED,"Invalid or expired session"))
@@ -114,6 +142,7 @@ fn build_router(state: Arc<AppState>) -> Router {
         .route("/", get(index))
         .route("/health", get(health))
         .route("/api/auth/telegram", post(telegram_login))
+        .route("/api/auth/logout", post(telegram_logout))
         .route("/api/farm", get(farm_view))
         .route("/api/farm/plant-heritage", post(plant_heritage))
         .with_state(state)
@@ -238,6 +267,9 @@ mod api_integration_tests {
             ("POST", "/api/farm/plant-heritage", None),
             ("POST", "/api/farm/plant-heritage", Some("Basic not-a-session")),
             ("POST", "/api/farm/plant-heritage", Some("Bearer unknown-session")),
+            ("POST", "/api/auth/logout", None),
+            ("POST", "/api/auth/logout", Some("Basic not-a-session")),
+            ("POST", "/api/auth/logout", Some("Bearer unknown-session")),
         ] {
             let mut request = axum::http::Request::builder()
                 .method(method)
@@ -335,6 +367,33 @@ mod api_integration_tests {
         .unwrap();
         assert_eq!(stored_hash_count, 1, "the database stores the SHA-256 token digest");
         assert_eq!(plaintext_token_count, 0, "the raw bearer token is never stored");
+
+        let logout_token = logins[1]["token"].as_str().unwrap();
+        let logout_response = app.clone().oneshot(
+            axum::http::Request::builder()
+                .method("POST")
+                .uri("/api/auth/logout")
+                .header("authorization", format!("Bearer {logout_token}"))
+                .body(axum::body::Body::empty())
+                .unwrap()
+        ).await.unwrap();
+        assert_eq!(logout_response.status(), StatusCode::NO_CONTENT);
+        let logout_reuse_response = app.clone().oneshot(
+            axum::http::Request::builder()
+                .method("GET")
+                .uri("/api/farm")
+                .header("authorization", format!("Bearer {logout_token}"))
+                .body(axum::body::Body::empty())
+                .unwrap()
+        ).await.unwrap();
+        assert_eq!(logout_reuse_response.status(), StatusCode::UNAUTHORIZED,
+            "a logged-out bearer token cannot access protected routes");
+        let revoked_session_count: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM identity.sessions WHERE token_hash=$1 AND revoked_at IS NOT NULL"
+        )
+        .bind(Sha256::digest(logout_token.as_bytes()).to_vec())
+        .fetch_one(&db).await.unwrap();
+        assert_eq!(revoked_session_count, 1, "logout persists revocation for only the selected session");
 
         let farm_response = app.clone().oneshot(
             axum::http::Request::builder()
