@@ -48,7 +48,7 @@ pub struct HeritagePlayerProfile {
 }
 
 pub const HERITAGE_V1: HeritagePlayerProfile = HeritagePlayerProfile {
-    crop_code: "raspberry_heritage",
+    crop_code: "raspberry",
     common_name: "Frambuesa",
     cultivar: "Heritage",
     botanical_name: "Rubus idaeus L.",
@@ -77,7 +77,7 @@ mod tests {
     #[test]
     fn heritage_reference_values_are_consistent() {
         let p = HERITAGE_V1;
-        assert_eq!(p.crop_code, "raspberry_heritage");
+        assert_eq!(p.crop_code, "raspberry");
         assert!((p.reference_height.metres - 2.0).abs() < f64::EPSILON);
         assert!((p.reference_width.metres - 1.25).abs() < f64::EPSILON);
         assert!((p.adult_production.kilograms_per_plant_year
