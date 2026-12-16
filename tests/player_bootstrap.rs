@@ -33,7 +33,7 @@ async fn concurrent_bootstrap_converges_on_one_player_farm_parcel_and_mgr_accoun
         tasks.push(tokio::spawn(async move {
             let mut tx = task_pool.begin().await.expect("begin bootstrap transaction");
             let result = granja_mgr::bootstrap::ensure_player_bootstrap(
-                &mut tx,
+                &mut *tx,
                 telegram_user_id,
                 Some(&format!("concurrent_{index}")),
                 Some("Bootstrap Test"),
