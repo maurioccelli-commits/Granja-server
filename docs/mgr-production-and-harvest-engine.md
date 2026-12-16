@@ -1024,3 +1024,101 @@ Se mantiene pendiente:
 - simulación de ingresos de jugadores pequeños, medianos y grandes.
 
 **Estado:** primera simulación normalizada realizada y documentada. Se detectó y corrigió la omisión de absorción por demanda no atendida en la fórmula inicial de presión. λ = 0,80 y η = 0,25 permanecen como parámetros de prueba, no aprobados como definitivos. No se modificó código ni se desplegó el motor.
+
+
+## 52. Simulación de escalamiento: oferta frente a demanda
+
+Se compararon comunidades de 10, 50, 100 y 500 jugadores mediante unidades normalizadas. No se asignan kg, precios ni parámetros reales de cultivo. Para aislar el efecto del escalamiento se supone, solo en este ejercicio, una unidad de producción potencial por jugador y jornada.
+
+Se fija un punto de referencia matemático en 10 jugadores: oferta potencial = 10 unidades; demanda externa = 9 unidades; demanda comunitaria = 1 unidad. La demanda comunitaria escala con la raíz cuadrada de jugadores efectivos respecto de 10:
+
+`D_com(N) = sqrt(N/10)`
+
+Se comparan tres arquitecturas para la demanda externa:
+- Fija: `D_ext = 9`.
+- Sublineal: `D_ext = 9 × sqrt(N/10)`.
+- Lineal: `D_ext = 9 × N/10`.
+
+La demanda total es `D = D_ext + D_com`. Los resultados son:
+
+| Jugadores | Oferta potencial | Demanda externa fija | Demanda externa sublineal | Demanda externa lineal |
+|---:|---:|---:|---:|---:|
+| 10 | 10 | 10,00 | 10,00 | 10,00 |
+| 50 | 50 | 11,24 | 22,36 | 47,24 |
+| 100 | 100 | 12,16 | 31,62 | 93,16 |
+| 500 | 500 | 16,07 | 70,71 | 457,07 |
+
+La demanda total incluye el componente comunitario en todas las columnas. La columna “externa fija” mantiene nueve unidades externas; “externa sublineal” escala ese componente con raíz cuadrada; “externa lineal” lo escala proporcionalmente a la población efectiva.
+
+Conclusión: la demanda comunitaria sublineal no puede sostener por sí sola una economía cuya oferta potencial crece linealmente con jugadores. Mantener fija también la demanda externa produce una divergencia extrema. Escalar la demanda externa linealmente mantiene una relación mucho más estable, pero no garantiza equilibrio: en este ejemplo la demanda queda ligeramente por debajo de la oferta para comunidades superiores a 10 jugadores.
+
+**Importante:** la unidad por jugador, la proporción externa/comunitaria 9:1 y los tres modelos son supuestos de sensibilidad, no parámetros aprobados. El modelo real debe usar producción vendible efectiva, no asumir que toda la producción potencial se vende.
+
+## 53. Presión de 30 jornadas bajo tres arquitecturas de demanda
+
+Se aplicó la fórmula de presión documentada, con `λ = 0,80` y `η = 0,25`, oferta diaria vendida igual a una unidad por jugador y presión inicial cero. La demanda diaria se mantiene fija dentro de cada escenario. Se calculó el factor marginal inicial y el factor de la jornada 30.
+
+| Jugadores | Arquitectura externa | Oferta/demanda | Factor día 1 | Factor día 30 |
+|---:|---|---:|---:|---:|
+| 10 | Fija, sublineal o lineal | 1,00 | 0,90 | 0,90 |
+| 50 | Fija | 4,45 | 0,50 | 0,50 |
+| 50 | Sublineal | 2,24 | 0,50 | 0,50 |
+| 50 | Lineal | 1,06 | 0,88 | 0,76 |
+| 100 | Fija | 8,22 | 0,50 | 0,50 |
+| 100 | Sublineal | 3,16 | 0,50 | 0,50 |
+| 100 | Lineal | 1,07 | 0,87 | 0,72 |
+| 500 | Fija | 31,11 | 0,50 | 0,50 |
+| 500 | Sublineal | 7,07 | 0,50 | 0,50 |
+| 500 | Lineal | 1,09 | 0,86 | 0,68 |
+
+Los factores se calculan con la curva marginal vigente y la presión heredada. En los escenarios fija y sublineal, el factor llega al mínimo desde la primera jornada porque la relación oferta/demanda ya supera 2. En el escenario lineal, no llega al mínimo en 30 jornadas, pero la presión acumulada reduce progresivamente el factor.
+
+Esta prueba demuestra dos cosas:
+1. La demanda externa no puede permanecer fija ni crecer solo con raíz cuadrada si la capacidad productiva agregada crece proporcionalmente al número de jugadores.
+2. Incluso un pequeño excedente diario persistente termina deprimiendo el precio. Por eso no basta con que la relación inicial oferta/demanda parezca cercana a 1; hay que evaluar su estabilidad a largo plazo.
+
+El ejemplo no demuestra que la demanda externa deba crecer exactamente en proporción lineal a N. Demuestra que su elasticidad debe aproximarse a la de la oferta vendida o que debe existir otro mecanismo económico explícito y verificable que explique la diferencia.
+
+## 54. Acopio, ventas escalonadas y vida útil
+
+El acopio no crea una segunda oferta al cosechar: la oferta de mercado aparece cuando el lote se vende. La fruta almacenada que se vende más adelante se contabiliza íntegramente en la jornada de esa venta, y conserva su edad y frescura originales.
+
+Se comparan cuatro estrategias conceptuales:
+- Venta inmediata: toda la cantidad cosechada que se decide vender entra en el mercado de esa jornada.
+- Venta escalonada: el jugador distribuye las ventas en varias jornadas; cada tramo afecta el precio del día en que se liquida.
+- Acopio y descarga: el jugador acumula lotes y luego vende un volumen concentrado. La descarga puede elevar la oferta diaria por encima de la producción corriente y llevar el factor al mínimo.
+- Estrategia mixta: se vende una parte fresca y se almacena el resto; las ventas futuras combinan fruta de distintas edades, cada lote con su frescura propia.
+
+Ejemplo normalizado de descarga: si la oferta diaria habitual de un jugador se representa como 1 unidad, vender en una jornada 1 unidad corriente más 1,5 unidades acumuladas equivale a 2,5 unidades de oferta en esa jornada. El mercado no debe tratar esas 2,5 unidades como si fueran ventas de días distintos. El lote acumulado puede tener además un multiplicador comercial de frescura menor y haber consumido capacidad y mantenimiento de almacenamiento.
+
+Reglas de integridad:
+- Cosechar, trasladar, almacenar o listar no incrementa las ventas acumuladas.
+- La venta liquidada es el único evento que incrementa `S_d`.
+- La cantidad vendida se registra una sola vez, con idempotencia.
+- La cantidad que no se vende permanece en el lote, sujeta a capacidad y deterioro.
+- Una descarga masiva atraviesa la curva marginal por tramos; no recibe un factor único favorable por dividirla en varias operaciones.
+- FEFO puede ser el orden predeterminado de selección, sin impedir una selección manual válida.
+- La cámara no reinicia la edad ni recupera frescura perdida.
+
+La simulación cuantitativa definitiva del acopio requiere fijar por fruto vida útil, capacidad efectiva de almacenamiento, proporción de cosecha retenida y calendario de descarga. Los parámetros de conservación actuales son valores de diseño con distintos niveles de evidencia; no deben tratarse como equivalentes a una validación experimental para cada cultivar.
+
+## 55. Decisiones de diseño y pendientes tras la simulación de escalamiento
+
+Conclusiones que sí quedan respaldadas por las simulaciones normalizadas:
+1. La demanda comunitaria con raíz cuadrada es un componente complementario, no una fuente suficiente de demanda para absorber una oferta que crece linealmente.
+2. La demanda externa debe escalar con la actividad económica agregada o tener una regla explícita equivalente; mantenerla fija provoca saturación rápida.
+3. La demanda externa lineal es una arquitectura candidata para la siguiente fase de pruebas, no una decisión definitiva ni una promesa de demanda ilimitada.
+4. El balance debe basarse en jugadores activos efectivos, producción vendible y ventas reales, no en cuentas registradas ni parcelas compradas.
+5. El acopio puede desplazar oferta entre jornadas, pero no debe crear ventas ni mejorar artificialmente el precio. La frescura, los costes y la capacidad limitan esa estrategia.
+6. El factor de mercado debe evaluarse durante varias semanas, porque excedentes diarios pequeños pueden acumular presión.
+
+Pendientes antes de fijar valores por fruto:
+- recuperar el inventario económico real de Mini Granja y los precios/recompensas que ya existen;
+- calcular producción diaria efectiva por jugador activo y por cultivo, considerando madurez y cosechas parciales;
+- estimar qué fracción de la producción se vende, consume, conserva o queda sin cosechar;
+- fijar una referencia de demanda externa por fruto y una elasticidad de escalamiento que pueda justificarse;
+- simular 30 y 90 jornadas con variación de jugadores activos, ventas y acopio;
+- repetir las pruebas para `λ` y `η`, y comprobar ingresos de jugadores pequeños, medianos y grandes;
+- confirmar que los perfiles de conservación y costes de cámara no convierten el acopio en una ventaja dominante.
+
+**Estado:** simulación comparativa normalizada documentada. No se han fijado kg de demanda, precios, ni coeficientes económicos reales. No se modificó código, SQL, base de datos, migraciones ni producción. El motor sigue siendo una especificación de diseño, no una implementación desplegada.
