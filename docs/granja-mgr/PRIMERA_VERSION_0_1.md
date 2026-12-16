@@ -1,0 +1,78 @@
+# Primera versión técnica — alcance y validación
+
+**Versión:** 0.1.0  
+**Fecha:** 2026-12-16  
+**Rama:** `feature/granja-mgr-independent-game-20261216`  
+**Estado:** primera base Rust creada; pendiente de ejecución de CI y pruebas contra PostgreSQL aislado.
+
+## Entregado en esta versión
+
+- Workspace inicial como crate Rust único, con API Axum.
+- SQLx/PostgreSQL con migración inicial y separación por esquemas.
+- Identidad Telegram validada mediante HMAC de initData y ventana de frescura de 24 horas.
+- Creación idempotente de cuenta, jugador, granja, parcela inicial de 101 m² y cuenta MGR en cero.
+- Sesiones opacas almacenadas como hash.
+- Consulta del estado básico de la granja.
+- Acción transaccional para plantar una cohorte de 42 frambuesas Heritage.
+- Clave de idempotencia obligatoria para la acción de plantación.
+- Auditoría de la plantación.
+- Modelo inicial de inventario, herramientas, ledger, scheduler y Outbox en PostgreSQL.
+- Pruebas unitarias iniciales del dominio.
+- GitHub Actions para formato, tests y Clippy.
+
+## Alcance que NO se declara terminado
+
+Esta versión es una **fundación de backend ejecutable**, no un juego completo listo para jugadores.
+
+No están implementados todavía:
+- Worker que avance automáticamente etapas/cosechas mientras el jugador está desconectado.
+- Motor de cosecha que calcule y liquide producción.
+- Almacenamiento operativo con capacidad definitiva.
+- Consumo real de herramientas e insumos.
+- Mercado de fruta, precios, ventas y distribución de MGR.
+- Ledger transaccional balanceado con reglas completas.
+- Tutorial y frontend Telegram.
+- TON Connect, depósitos/retiros, Telegram Stars, anuncios o integraciones externas.
+
+La tabla de eventos programados y las estructuras de inventario son base de persistencia, no evidencia de que esos procesos estén activos.
+
+## Parámetros deliberadamente no inventados
+
+No se fija automáticamente una fecha de primera cosecha, curva de maduración, rendimiento de cosecha progresivo ni vida útil. La documentación agronómica mantiene las ventanas de referencia y exige validación de las fórmulas antes de activar el worker.
+
+Tampoco se otorga un almacén de 100 kg, agua, fertilizante ni herramientas: cantidades y capacidades siguen pendientes de aprobación. Se crea únicamente la parcela inicial y el catálogo de reglas Heritage versionado como provisional.
+
+## Seguridad y aislamiento
+
+- No se reutiliza la base de datos anterior.
+- No se importan jugadores, saldos ni inventarios existentes.
+- No se guardan claves privadas ni tokens de sesión en claro.
+- La cuenta MGR nace con saldo cero.
+- No hay endpoints de emisión, retiro, depósito o transferencia MGR.
+- No se configuró Railway, Cloudflare R2 ni proveedor de pagos.
+- No se ejecutaron migraciones en ningún entorno remoto.
+- No se modificó `main` ni se desplegó.
+
+## Próxima puerta de calidad
+
+Antes de considerar esta versión instalable:
+1. Ejecutar GitHub Actions y corregir formato, compilación, tests y Clippy.
+2. Ejecutar la migración sobre PostgreSQL local desechable.
+3. Probar autenticación con initData real de un bot de prueba.
+4. Añadir pruebas de integración para bootstrap concurrente e idempotencia.
+5. Implementar worker y ciclo productivo solo después de cerrar parámetros de cosecha.
+6. Implementar inventario y almacenamiento antes de habilitar cosecha real.
+7. Construir el frontend Mini App y el flujo de tutorial.
+
+## Comandos locales
+
+```bash
+cp .env.example .env
+# Configurar DATABASE_URL y TELEGRAM_BOT_TOKEN en el entorno local
+cargo fmt --all -- --check
+cargo test --all-targets
+cargo clippy --all-targets -- -D warnings
+cargo run
+```
+
+Usar una base PostgreSQL nueva y exclusiva. No conectar a producción.
