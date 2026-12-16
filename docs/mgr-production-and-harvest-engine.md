@@ -597,3 +597,61 @@ La vista de cámara muestra perfil compatible, temperatura objetivo/real abstra�
 16. Los cambios futuros de vida útil quedan versionados y no reescriben silenciosamente el historial de lotes existentes.
 
 **Estado:** especificación funcional de almacenes y conservación; parámetros de vida útil, perfiles y costes aún sujetos a calibración. No implementada ni desplegada.
+
+
+## 32. Integración entre frescura y venta de mercado
+
+El mercado de cada fruto sigue siendo independiente. El deterioro del lote afecta el ingreso comercial, pero no modifica la cantidad de kg que el jugador posee hasta que se vende o caduca.
+
+Para una venta de un único lote:
+
+precio efectivo por kg = precio de referencia × factor medio de mercado de la operación × factor de frescura del lote
+
+El factor de frescura se toma del estado continuo del lote mediante una tabla de descuentos versionada. Los multiplicadores actualmente propuestos (1,00; 0,95; 0,85; 0,70; 0,50 y no vendible al 0% de frescura) siguen siendo parámetros de balance pendientes de aprobación.
+
+Cuando una operación incluye varios lotes del mismo fruto:
+- el servidor calcula una sola curva media de mercado para la cantidad total de la operación;
+- aplica el factor de frescura correspondiente a cada lote a la parte de ingreso de ese lote;
+- no depende del orden visual ni del orden de selección de los lotes;
+- cada lote conserva su propio registro de cantidad vendida y frescura al momento de la operación.
+
+Así se evita que reordenar lotes dentro de una misma venta cambie artificialmente el precio de mercado. La cantidad total vendida actualiza una sola vez la oferta efectiva del fruto. Una venta de otro cultivo utiliza su propio mercado y su propia curva.
+
+La cotización previa de la interfaz es orientativa. Al confirmar, el servidor vuelve a calcular el mercado, la frescura, la cantidad disponible y las reservas. No se garantiza un precio futuro ni se acepta una cotización vencida como precio fijo.
+
+## 33. Venta atómica, concurrencia y protección contra división artificial
+
+La confirmación de venta debe ser atómica:
+1. validar que los lotes existen y pertenecen al jugador;
+2. validar cantidades disponibles y no reservadas;
+3. validar que ningún lote está caducado;
+4. reservar los kg seleccionados;
+5. leer el estado vigente del mercado del cultivo;
+6. calcular el factor medio de mercado para el volumen total;
+7. calcular el ingreso por lote aplicando su factor de frescura;
+8. acreditar el saldo y registrar los movimientos;
+9. actualizar la oferta vendida del mercado exactamente una vez;
+10. confirmar la transacción.
+
+Si cualquier paso falla, se revierten reservas, saldo, inventario y oferta de mercado.
+
+La curva aprobada es progresiva según la oferta acumulada frente a la demanda diaria, con factor mínimo 0,50 y máximo 1,30. Para evitar ventajas por fraccionar una venta, el factor medio debe representar el recorrido completo de la curva entre la oferta acumulada anterior y la posterior a la operación, no tomar solo el factor del primer kg.
+
+Cuando la curva sea lineal dentro de un tramo, el factor medio equivale al promedio de sus extremos. Si la operación cruza el límite inferior de 0,50, el cálculo se divide en los tramos correspondientes. La misma cantidad vendida en una única operación o en varias operaciones consecutivas debe generar el mismo ingreso total, salvo cambios legítimos de jornada, demanda, frescura o reglas de mercado entre operaciones.
+
+Dos ventas concurrentes del mismo fruto deben serializarse sobre el estado de mercado. Ninguna puede calcular su precio usando una oferta acumulada obsoleta y luego sobrescribir el resultado de la otra.
+
+## 34. Pruebas de aceptación de venta con lotes almacenados
+
+1. Vender fruta no cambia la fecha de cosecha ni el historial del remanente.
+2. La fruta caducada no puede venderse, aunque exista demanda.
+3. La frescura aplicada es la registrada al confirmar la venta.
+4. Los lotes de un mismo fruto vendidos juntos comparten el factor medio de mercado de esa operación, pero conservan factores de frescura individuales.
+5. Cambiar el orden de selección de lotes no cambia el resultado económico de una misma operación.
+6. Fraccionar una misma cantidad en operaciones consecutivas, sin cambio de jornada ni de reglas, no crea una ventaja artificial por reiniciar la curva.
+7. La venta actualiza la oferta del mercado una sola vez y solo después de confirmar el pago.
+8. Una venta concurrente no puede vender dos veces el mismo inventario ni calcular contra un estado de mercado obsoleto.
+9. Si falla el pago o el registro de mercado, el inventario reservado vuelve a estar disponible y no se registra la venta.
+10. Una cotización previa no bloquea ni garantiza el precio al momento de confirmar.
+
+**Estado:** integración funcional especificada; los multiplicadores de frescura y la calibración económica siguen siendo provisionales. No implementada ni desplegada.
