@@ -1,0 +1,325 @@
+mod telegram;
+
+use axum::{extract::State, http::{header::AUTHORIZATION, HeaderMap, StatusCode}, response::Html, routing::{get, post}, Json, Router};
+use chrono::{Duration, Utc};
+use rand::{distributions::Alphanumeric, Rng};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use sqlx::{postgres::PgPoolOptions, PgPool};
+use std::{env, net::SocketAddr, sync::Arc};
+use tower_http::trace::TraceLayer;
+use uuid::Uuid;
+
+#[derive(Clone)]
+struct AppState { db: PgPool, bot_token: Option<String>, session_ttl_hours: i64 }
+
+#[derive(Serialize)]
+struct ApiError { error: String }
+impl ApiError {
+    fn new(status: StatusCode, message: &str) -> (StatusCode, Json<Self>) { (status, Json(Self { error: message.into() })) }
+}
+
+#[derive(Deserialize)]
+struct TelegramLogin { init_data: String }
+#[derive(Serialize)]
+struct LoginResponse { token: String, player_id: Uuid, farm_id: Uuid, mgr_balance: String }
+#[derive(Serialize)]
+struct Health { status: &'static str }
+#[derive(Serialize)]
+struct FarmView { farm_id: Uuid, parcel_id: Uuid, parcel_area_m2: String, parcel_status: String, cohort_phase: String, plants: i32, mgr_balance: String }
+
+async fn health() -> Json<Health> { Json(Health { status: "ok" }) }
+
+async fn index() -> Html<&'static str> { Html(include_str!("../frontend/telegram-mini-app/index.html")) }
+
+async fn telegram_login(State(state): State<Arc<AppState>>, Json(input): Json<TelegramLogin>) -> Result<Json<LoginResponse>, (StatusCode, Json<ApiError>)> {
+    let bot_token = state.bot_token.as_deref().ok_or_else(|| ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "Telegram authentication is not configured"))?;
+    let user = telegram::validate_init_data(&input.init_data, bot_token).map_err(|_| ApiError::new(StatusCode::UNAUTHORIZED, "Invalid or expired Telegram initData"))?;
+    let mut tx = state.db.begin().await.map_err(internal)?;
+    let bootstrap = granja_mgr::bootstrap::ensure_player_bootstrap(
+        &mut tx,
+        user.id,
+        user.username.as_deref(),
+        user.first_name.as_deref(),
+    )
+    .await
+    .map_err(internal)?;
+    let token: String = rand::thread_rng().sample_iter(&Alphanumeric).take(48).map(char::from).collect();
+    let token_hash = Sha256::digest(token.as_bytes()).to_vec();
+    sqlx::query("INSERT INTO identity.sessions (telegram_account_id,token_hash,expires_at) VALUES ($1,$2,$3)")
+        .bind(bootstrap.telegram_account_id).bind(token_hash).bind(Utc::now() + Duration::hours(state.session_ttl_hours)).execute(&mut *tx).await.map_err(internal)?;
+    tx.commit().await.map_err(internal)?;
+    Ok(Json(LoginResponse { token, player_id: bootstrap.player_id, farm_id: bootstrap.farm_id, mgr_balance: "0".into() }))
+}
+
+async fn farm_view(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Result<Json<FarmView>, (StatusCode, Json<ApiError>)> {
+    let player = authenticate(&state.db, &headers).await?;
+    let row = sqlx::query_as::<_, (Uuid, Uuid, String, String, Option<String>, Option<i32>)>(
+        "SELECT f.id,p.id,p.area_m2::text,p.status,c.phase,c.quantity_planted FROM game.farms f JOIN game.players pl ON pl.id=f.player_id JOIN game.parcels p ON p.farm_id=f.id LEFT JOIN game.plantings pt ON pt.parcel_id=p.id AND pt.status='active' LEFT JOIN game.crop_cohorts c ON c.planting_id=pt.id WHERE pl.id=$1 AND p.code='P-001'")
+        .bind(player).fetch_one(&state.db).await.map_err(internal)?;
+    Ok(Json(FarmView { farm_id: row.0, parcel_id: row.1, parcel_area_m2: row.2, parcel_status: row.3, cohort_phase: row.4.unwrap_or_else(|| "none".into()), plants: row.5.unwrap_or(0), mgr_balance: "0".into() }))
+}
+
+async fn plant_heritage(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Result<(StatusCode, Json<serde_json::Value>), (StatusCode, Json<ApiError>)> {
+    let player = authenticate(&state.db, &headers).await?;
+    let request_key = headers.get("idempotency-key").and_then(|v| v.to_str().ok()).filter(|v| !v.trim().is_empty() && v.len() <= 128).ok_or_else(|| ApiError::new(StatusCode::BAD_REQUEST,"Idempotency-Key header is required (max 128 characters)"))?;
+    let scope = format!("plant_heritage:{player}");
+    let full_request_key = format!("{player}:{request_key}");
+    let mut tx = state.db.begin().await.map_err(internal)?;
+    let prior: Option<serde_json::Value> = sqlx::query_scalar("SELECT response FROM operations.idempotency_records WHERE scope=$1 AND idempotency_key=$2")
+        .bind(&scope).bind(request_key).fetch_optional(&mut *tx).await.map_err(internal)?.flatten();
+    if let Some(response) = prior { tx.commit().await.map_err(internal)?; return Ok((StatusCode::OK, Json(response))); }
+    let request_hash = Sha256::digest(b"plant_heritage:v1").to_vec();
+    let inserted = sqlx::query("INSERT INTO operations.idempotency_records (scope,idempotency_key,request_hash) VALUES ($1,$2,$3) ON CONFLICT (scope,idempotency_key) DO NOTHING")
+        .bind(&scope).bind(request_key).bind(request_hash).execute(&mut *tx).await.map_err(internal)?;
+    if inserted.rows_affected() == 0 {
+        let response: Option<serde_json::Value> = sqlx::query_scalar("SELECT response FROM operations.idempotency_records WHERE scope=$1 AND idempotency_key=$2")
+            .bind(&scope).bind(request_key).fetch_optional(&mut *tx).await.map_err(internal)?.flatten();
+        if let Some(response) = response { tx.commit().await.map_err(internal)?; return Ok((StatusCode::OK, Json(response))); }
+        return Err(ApiError::new(StatusCode::CONFLICT,"Request with this idempotency key is already being processed"));
+    }
+    let parcel: Uuid = sqlx::query_scalar("SELECT p.id FROM game.parcels p JOIN game.farms f ON f.id=p.farm_id WHERE f.player_id=$1 AND p.code='P-001' FOR UPDATE").bind(player).fetch_one(&mut *tx).await.map_err(internal)?;
+    let already: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM game.plantings WHERE parcel_id=$1 AND status='active')").bind(parcel).fetch_one(&mut *tx).await.map_err(internal)?;
+    if already { return Err(ApiError::new(StatusCode::CONFLICT, "Parcel already has an active planting")); }
+    let ruleset: Uuid = sqlx::query_scalar("SELECT r.id FROM agronomy.crop_rulesets r JOIN agronomy.crop_catalog c ON c.id=r.crop_catalog_id WHERE c.crop_code='raspberry' AND r.version=1").fetch_one(&mut *tx).await.map_err(internal)?;
+    let planting: Uuid = sqlx::query_scalar("INSERT INTO game.plantings (parcel_id,crop_ruleset_id,planted_at,status,request_key) VALUES ($1,$2,now(),'active',$3) RETURNING id").bind(parcel).bind(ruleset).bind(&full_request_key).fetch_one(&mut *tx).await.map_err(internal)?;
+    sqlx::query("INSERT INTO game.crop_cohorts (planting_id,quantity_planted,quantity_active,phase,planted_at,last_processed_at,ruleset_id) VALUES ($1,42,42,'establishment',now(),now(),$2)")
+        .bind(planting).bind(ruleset).execute(&mut *tx).await.map_err(internal)?;
+    sqlx::query("UPDATE game.parcels SET status='occupied' WHERE id=$1").bind(parcel).execute(&mut *tx).await.map_err(internal)?;
+    sqlx::query(r#"INSERT INTO audit.audit_events (actor_type,actor_id,action,target_type,target_id,metadata) VALUES ('player',$1,'plant_heritage','parcel',$2,'{"plants":42,"ruleset_version":1}'::jsonb)"#).bind(player).bind(parcel).execute(&mut *tx).await.map_err(internal)?;
+    let response = serde_json::json!({"planted":true,"plants":42,"cultivar":"Heritage","message":"Cohorte plantada. El calendario agronómico está pendiente de parámetros validados."});
+    sqlx::query("UPDATE operations.idempotency_records SET response=$3 WHERE scope=$1 AND idempotency_key=$2 AND request_hash=$4")
+        .bind(&scope).bind(request_key).bind(&response).bind(Sha256::digest(b"plant_heritage:v1").to_vec()).execute(&mut *tx).await.map_err(internal)?;
+    tx.commit().await.map_err(internal)?;
+    Ok((StatusCode::CREATED, Json(response)))
+}
+
+async fn authenticate(db: &PgPool, headers: &HeaderMap) -> Result<Uuid, (StatusCode, Json<ApiError>)> {
+    let raw = headers.get(AUTHORIZATION).and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer ")).ok_or_else(|| ApiError::new(StatusCode::UNAUTHORIZED,"Missing bearer session"))?;
+    let hash = Sha256::digest(raw.as_bytes()).to_vec();
+    sqlx::query_scalar("SELECT p.id FROM identity.sessions s JOIN identity.telegram_accounts a ON a.id=s.telegram_account_id JOIN game.players p ON p.telegram_account_id=a.id WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now()")
+        .bind(hash).fetch_optional(db).await.map_err(internal)?.ok_or_else(|| ApiError::new(StatusCode::UNAUTHORIZED,"Invalid or expired session"))
+}
+fn internal<E: std::fmt::Display>(error: E) -> (StatusCode, Json<ApiError>) { tracing::error!(%error,"request failed"); ApiError::new(StatusCode::INTERNAL_SERVER_ERROR,"Internal server error") }
+
+fn build_router(state: Arc<AppState>) -> Router {
+    Router::new()
+        .route("/", get(index))
+        .route("/health", get(health))
+        .route("/api/auth/telegram", post(telegram_login))
+        .route("/api/farm", get(farm_view))
+        .route("/api/farm/plant-heritage", post(plant_heritage))
+        .with_state(state)
+        .layer(TraceLayer::new_for_http())
+}
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    dotenvy::dotenv().ok();
+    tracing_subscriber::fmt().with_env_filter(env::var("RUST_LOG").unwrap_or_else(|_| "info".into())).init();
+    let database_url = env::var("DATABASE_URL").map_err(|_| anyhow::anyhow!("DATABASE_URL is required"))?;
+    let db = PgPoolOptions::new().max_connections(10).connect(&database_url).await?;
+    sqlx::migrate!().run(&db).await?;
+    let state = Arc::new(AppState { db, bot_token: env::var("TELEGRAM_BOT_TOKEN").ok().filter(|v| !v.is_empty()), session_ttl_hours: env::var("SESSION_TTL_HOURS").ok().and_then(|v| v.parse().ok()).unwrap_or(168) });
+    let app = build_router(state);
+    let addr: SocketAddr = env::var("BIND_ADDR").unwrap_or_else(|_| "127.0.0.1:8080".into()).parse()?;
+    let listener = tokio::net::TcpListener::bind(addr).await?;
+    tracing::info!(%addr,"Mini Granja MGR API listening");
+    axum::serve(listener,app).await?;
+    Ok(())
+}
+
+
+#[cfg(test)]
+mod api_integration_tests {
+    use super::*;
+    use hmac::{Hmac, Mac};
+    use http_body_util::BodyExt;
+    use std::collections::{BTreeMap, HashSet};
+    use tower::ServiceExt;
+    use url::form_urlencoded;
+
+    type HmacSha256 = Hmac<Sha256>;
+
+    fn signed_init_data(telegram_user_id: i64, bot_token: &str) -> String {
+        let user = serde_json::json!({
+            "id": telegram_user_id,
+            "first_name": "Concurrent",
+            "username": "bootstrap_test"
+        });
+        let mut fields = BTreeMap::from([
+            ("auth_date".to_owned(), Utc::now().timestamp().to_string()),
+            ("query_id".to_owned(), "AAE-integration-test".to_owned()),
+            ("user".to_owned(), user.to_string()),
+        ]);
+        let check_string = fields.iter()
+            .map(|(key, value)| format!("{key}={value}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let mut secret_mac = HmacSha256::new_from_slice(b"WebAppData").unwrap();
+        secret_mac.update(bot_token.as_bytes());
+        let secret = secret_mac.finalize().into_bytes();
+        let mut data_mac = HmacSha256::new_from_slice(&secret).unwrap();
+        data_mac.update(check_string.as_bytes());
+        fields.insert("hash".into(), hex::encode(data_mac.finalize().into_bytes()));
+        form_urlencoded::Serializer::new(String::new())
+            .extend_pairs(fields)
+            .finish()
+    }
+
+    async fn response_json(response: axum::response::Response) -> (StatusCode, serde_json::Value) {
+        let status = response.status();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        (status, serde_json::from_slice(&bytes).unwrap())
+    }
+
+    #[tokio::test]
+    async fn telegram_login_http_is_concurrent_idempotent_and_creates_distinct_sessions() {
+        let database_url = env::var("TEST_DATABASE_URL")
+            .expect("TEST_DATABASE_URL must point to isolated disposable PostgreSQL");
+        let db = PgPoolOptions::new()
+            .max_connections(16)
+            .connect(&database_url)
+            .await
+            .expect("connect integration PostgreSQL");
+        sqlx::migrate!().run(&db).await.expect("apply migrations");
+
+        let telegram_user_id: i64 = sqlx::query_scalar(
+            "SELECT (extract(epoch FROM clock_timestamp()) * 1000000)::bigint"
+        )
+        .fetch_one(&db)
+        .await
+        .expect("generate isolated Telegram ID");
+        let bot_token = "integration-test-bot-token";
+        let init_data = signed_init_data(telegram_user_id, bot_token);
+        let state = Arc::new(AppState {
+            db: db.clone(),
+            bot_token: Some(bot_token.to_owned()),
+            session_ttl_hours: 1,
+        });
+        let app = build_router(state);
+
+        let invalid = app.clone().oneshot(
+            axum::http::Request::builder()
+                .method("POST")
+                .uri("/api/auth/telegram")
+                .header("content-type", "application/json")
+                .body(axum::body::Body::from(
+                    serde_json::json!({"init_data": format!("{init_data}x")}).to_string()
+                ))
+                .unwrap()
+        ).await.unwrap();
+        assert_eq!(invalid.status(), StatusCode::UNAUTHORIZED);
+
+        let mut tasks = Vec::new();
+        for _ in 0..8 {
+            let app = app.clone();
+            let init_data = init_data.clone();
+            tasks.push(tokio::spawn(async move {
+                let response = app.oneshot(
+                    axum::http::Request::builder()
+                        .method("POST")
+                        .uri("/api/auth/telegram")
+                        .header("content-type", "application/json")
+                        .body(axum::body::Body::from(
+                            serde_json::json!({"init_data": init_data}).to_string()
+                        ))
+                        .unwrap()
+                ).await.unwrap();
+                response_json(response).await
+            }));
+        }
+
+        let mut logins = Vec::new();
+        for task in tasks {
+            let (status, body) = task.await.unwrap();
+            assert_eq!(status, StatusCode::OK);
+            logins.push(body);
+        }
+
+        let player_ids: HashSet<_> = logins.iter()
+            .map(|body| body["player_id"].as_str().unwrap().to_owned())
+            .collect();
+        let farm_ids: HashSet<_> = logins.iter()
+            .map(|body| body["farm_id"].as_str().unwrap().to_owned())
+            .collect();
+        let tokens: HashSet<_> = logins.iter()
+            .map(|body| body["token"].as_str().unwrap().to_owned())
+            .collect();
+        assert_eq!(player_ids.len(), 1, "all HTTP logins resolve to one player");
+        assert_eq!(farm_ids.len(), 1, "all HTTP logins resolve to one farm");
+        assert_eq!(tokens.len(), 8, "each successful login receives a fresh session");
+        assert!(logins.iter().all(|body| body["mgr_balance"] == "0"));
+
+        let counts: (i64, i64, i64, i64, i64) = sqlx::query_as(
+            "SELECT (SELECT count(*) FROM identity.telegram_accounts WHERE telegram_user_id=$1), (SELECT count(*) FROM game.players WHERE telegram_account_id=$2), (SELECT count(*) FROM game.farms WHERE player_id=$3), (SELECT count(*) FROM game.parcels WHERE farm_id=$4 AND code='P-001'), (SELECT count(*) FROM identity.sessions WHERE telegram_account_id=(SELECT id FROM identity.telegram_accounts WHERE telegram_user_id=$1))"
+        )
+        .bind(telegram_user_id)
+        .bind(Uuid::parse_str(player_ids.iter().next().unwrap()).unwrap())
+        .bind(Uuid::parse_str(player_ids.iter().next().unwrap()).unwrap())
+        .bind(Uuid::parse_str(farm_ids.iter().next().unwrap()).unwrap())
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        assert_eq!(counts, (1, 1, 1, 1, 8));
+
+        let first_token = logins[0]["token"].as_str().unwrap();
+        let farm_response = app.clone().oneshot(
+            axum::http::Request::builder()
+                .method("GET")
+                .uri("/api/farm")
+                .header("authorization", format!("Bearer {first_token}"))
+                .body(axum::body::Body::empty())
+                .unwrap()
+        ).await.unwrap();
+        let (farm_status, farm_body) = response_json(farm_response).await;
+        assert_eq!(farm_status, StatusCode::OK);
+        assert_eq!(farm_body["mgr_balance"], "0");
+        assert_eq!(farm_body["farm_id"], farm_ids.iter().next().unwrap().as_str());
+
+        let expired_token = logins[1]["token"].as_str().unwrap();
+        sqlx::query("UPDATE identity.sessions SET expires_at=now()-interval '1 second' WHERE token_hash=$1")
+            .bind(Sha256::digest(expired_token.as_bytes()).to_vec())
+            .execute(&db)
+            .await
+            .unwrap();
+        let expired_response = app.clone().oneshot(
+            axum::http::Request::builder()
+                .method("GET")
+                .uri("/api/farm")
+                .header("authorization", format!("Bearer {expired_token}"))
+                .body(axum::body::Body::empty())
+                .unwrap()
+        ).await.unwrap();
+        assert_eq!(expired_response.status(), StatusCode::UNAUTHORIZED,
+            "expired sessions must not authenticate");
+
+        let revoked_token = logins[2]["token"].as_str().unwrap();
+        sqlx::query("UPDATE identity.sessions SET revoked_at=now() WHERE token_hash=$1")
+            .bind(Sha256::digest(revoked_token.as_bytes()).to_vec())
+            .execute(&db)
+            .await
+            .unwrap();
+        let revoked_response = app.clone().oneshot(
+            axum::http::Request::builder()
+                .method("GET")
+                .uri("/api/farm")
+                .header("authorization", format!("Bearer {revoked_token}"))
+                .body(axum::body::Body::empty())
+                .unwrap()
+        ).await.unwrap();
+        assert_eq!(revoked_response.status(), StatusCode::UNAUTHORIZED,
+            "revoked sessions must not authenticate");
+
+        let mgr_entries: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM economy.ledger_entries e JOIN economy.accounts a ON a.id=e.account_id WHERE a.owner_type='player' AND a.owner_id=$1 AND a.currency_code='MGR'"
+        )
+        .bind(Uuid::parse_str(player_ids.iter().next().unwrap()).unwrap())
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        assert_eq!(mgr_entries, 0, "login must not mint or credit MGR");
+
+        db.close().await;
+    }
+}
