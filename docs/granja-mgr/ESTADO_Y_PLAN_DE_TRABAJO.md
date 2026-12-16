@@ -227,3 +227,37 @@ Se amplió el servicio interno de inventario en la rama exclusiva con un camino 
 - Commits: 3f9cab2 implementación de alta y conciliación; c0be631 pruebas de integración.
 - Validación completada: GitHub Actions run `49865854480` (implementación), `49865895450` (pruebas) y `49865947762` (documentación) finalizaron correctamente. En las ejecuciones de código pasaron `cargo test --all-targets` y `cargo clippy --all-targets -- -D warnings`.
 - El bloque queda validado en la rama exclusiva. No se agregó migración ni se aplicaron cambios a ninguna base productiva.
+
+## 13. Concesión transaccional de herramientas individuales — 2026-12-16
+
+Se agregó en `src/inventory.rs` el servicio interno `grant_tool_instance`. No tiene ruta HTTP y no se conecta todavía con el kit automático de alta ni con operaciones agrícolas.
+
+### Comportamiento implementado
+- Crea una instancia individual en `inventory.tool_instances`; no representa una cantidad fungible.
+- Acepta únicamente los orígenes `starter_grant` y `admin_grant`. Las compras comerciales quedan fuera hasta definir su circuito económico.
+- Permite dejar `uses_remaining` sin valor mientras la durabilidad no esté calibrada. Rechaza valores negativos.
+- Fuerza en servidor `transferable=false`, `sellable=false` y `convertible=false` para ambas clases de concesión; no acepta derechos suministrados por el cliente.
+- En una transacción registra la herramienta, un movimiento append-only `tool_granted`, auditoría y respuesta idempotente.
+- Repetición idéntica devuelve la misma herramienta; una clave reutilizada con distinto contenido se rechaza.
+- No implementa consumo/desgaste, reparación, reemplazo, transferencia, venta ni conversión.
+
+### Pruebas añadidas
+- Alta individual, origen y estado operativo.
+- Restricciones de no venta/no transferencia/no conversión para regalos iniciales.
+- La concesión administrativa mantiene las mismas restricciones.
+- Durabilidad no definida y rechazo de durabilidad negativa.
+- Reintento idempotente sin duplicar movimiento/auditoría y conflicto por clave reutilizada.
+
+### Validación
+- Implementación: commit `bdb165d7adeb353fa530e999fc683c06ac31c528`.
+- Pruebas: commit `9f898f91b71ab94fbb75e24b253a367e8166fd36`.
+- GitHub Actions: runs `49866692114` y `49866731632`; validación pendiente al redactar esta nota. No declarar el bloque aprobado hasta que finalicen `cargo test --all-targets` y `cargo clippy --all-targets -- -D warnings`.
+- No se agregaron migraciones ni rutas HTTP; no se desplegó ni se modificó ninguna base productiva.
+
+### Pendientes conservados
+- Calibrar durabilidad de cada herramienta y definir qué operaciones consumen usos.
+- Integrar el desgaste en acciones agrícolas transaccionales, sin consumir por operaciones canceladas.
+- Definir cantidades y unidades de agua/fertilizante y sus consumos por tarea.
+- Definir el kit inicial y el flujo de concesión automática idempotente del alta.
+- No habilitar compra, reparación, reemplazo ni transferencias hasta aprobar reglas y precios.
+
