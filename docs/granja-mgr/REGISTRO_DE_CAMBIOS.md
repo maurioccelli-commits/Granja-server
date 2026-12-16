@@ -61,3 +61,11 @@ Se acordó agrupar los bloques 32–35 en una única especificación del mercado
 - Cada entrega de código registra commit, pruebas ejecutadas, resultados y pendientes.
 - Si no se ejecutó una prueba, escribir explícitamente “no ejecutada”.
 undefined
+
+## 2026-12-16 — auditoría estructural inicial del repositorio
+
+- Confirmado que el árbol inspeccionado no contiene `Cargo.toml` ni archivos fuente Rust.
+- Confirmado que la aplicación raíz y la variante `postgres-native/` son Node.js/JavaScript; esta última usa PostgreSQL, pero no es Rust.
+- Inventario estructural documentado en `AUDITORIA_REPOSITORIO_ORIGEN.md` e indexado desde el README de la guía normativa.
+- Se estableció que el código anterior solo se consulta como referencia para recuperar reglas/contratos validados; no se migra ni se adopta como runtime.
+- No se ejecutaron pruebas ni se instalaron dependencias; no se conectó a bases de datos, Railway, R2, Telegram ni billeteras.
