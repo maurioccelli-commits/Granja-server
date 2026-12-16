@@ -108,13 +108,6 @@ async fn initial_migration_is_repeatable_and_enforces_core_invariants() {
         .await
         .expect("complete event with current lease");
 
-    let final_version: i64 = sqlx::query_scalar(
-        "SELECT state_version FROM game.crop_cohorts WHERE id=$1"
-    )
-    .bind(cohort_id)
-    .fetch_one(&pool)
-    .await
-    .expect("read incremented cohort version");
     let final_status: String = sqlx::query_scalar(
         "SELECT status FROM operations.scheduled_events WHERE id=$1"
     )
@@ -278,6 +271,13 @@ async fn productive_phase_consumer_is_atomic_and_rejects_provisional_rulesets() 
     .fetch_one(&pool)
     .await
     .expect("count domain audit events");
+    let final_version: i64 = sqlx::query_scalar(
+        "SELECT state_version FROM game.crop_cohorts WHERE id=$1"
+    )
+    .bind(cohort_id)
+    .fetch_one(&pool)
+    .await
+    .expect("read incremented cohort version");
     assert_eq!(final_phase, "productive");
     assert_eq!(final_version, 2);
     assert_eq!(final_status, "completed");
