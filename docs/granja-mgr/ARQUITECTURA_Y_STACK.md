@@ -92,3 +92,8 @@ Se han conversado escenarios de prueba progresivos (1k/100 concurrentes, 10k/1k,
 - Matriz de permisos administrativos.
 - RPO/RTO, retención y restauración R2.
 - CI, lint, formato, análisis estático y pruebas.
+
+
+## 9. Regla de reconstrucción independiente
+
+La decisión vigente es construir una aplicación nueva en Rust, no migrar ni portar automáticamente el código JavaScript/Node.js heredado. El código anterior se considera referencia para inspección, no base de implementación. Se podrán aprovechar reglas funcionales, especificaciones, conocimiento y datos de referencia validados. Infraestructura, lógica ejecutable, base de datos y estado anterior no se heredan. Cualquier excepción de reutilización de un componente aislado requiere auditoría técnica y de seguridad explícita. La nueva base de datos, jugadores, cuentas, saldos, inventarios y progresos serán nuevos e independientes.
