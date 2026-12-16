@@ -72,6 +72,33 @@ pub async fn claim_due_events(
     .map_err(|_| WorkerError::Database)
 }
 
+/// Moves expired events that have exhausted their retry budget to the terminal
+/// failed state. Safe to run repeatedly and concurrently with claimers.
+pub async fn fail_exhausted_events(
+    pool: &PgPool,
+    max_attempts: i32,
+) -> Result<u64, WorkerError> {
+    if max_attempts <= 0 {
+        return Err(WorkerError::InvalidConfiguration);
+    }
+
+    let result = sqlx::query(
+        r#"
+        UPDATE operations.scheduled_events
+        SET status = 'failed', lease_owner = NULL, lease_until = NULL
+        WHERE status = 'processing'
+          AND lease_until <= now()
+          AND attempts >= $1
+        "#,
+    )
+    .bind(max_attempts)
+    .execute(pool)
+    .await
+    .map_err(|_| WorkerError::Database)?;
+
+    Ok(result.rows_affected())
+}
+
 /// Marks an event complete only while the caller still owns an unexpired lease.
 pub async fn complete_event(
     pool: &PgPool,
