@@ -225,5 +225,5 @@ Se amplió el servicio interno de inventario en la rama exclusiva con un camino 
 
 ### Estado de validación
 - Commits: 3f9cab2 implementación de alta y conciliación; c0be631 pruebas de integración.
-- CI pendiente para ambos commits. No considerar este bloque validado hasta que cargo test --all-targets y cargo clippy --all-targets -- -D warnings finalicen correctamente.
-- No se agregó migración ni se aplicaron cambios a ninguna base productiva.
+- Validación completada: GitHub Actions run `49865854480` (implementación), `49865895450` (pruebas) y `49865947762` (documentación) finalizaron correctamente. En las ejecuciones de código pasaron `cargo test --all-targets` y `cargo clippy --all-targets -- -D warnings`.
+- El bloque queda validado en la rama exclusiva. No se agregó migración ni se aplicaron cambios a ninguna base productiva.
