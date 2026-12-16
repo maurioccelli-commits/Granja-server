@@ -113,9 +113,9 @@ async fn concurrent_consumers_cannot_drive_lot_below_zero() {
         apply_lot_movement(&pool, request(farm_id, lot_id, "-7", "parallel-a")),
         apply_lot_movement(&pool, request(farm_id, lot_id, "-7", "parallel-b"))
     );
-    let successes = [a, b].into_iter().filter(Result::is_ok).count();
-    let insufficient = [a, b].into_iter().filter(|result| {
-        matches!(result, Err(InventoryError::InsufficientQuantity))
+    let successes = [&a, &b].into_iter().filter(|result| result.is_ok()).count();
+    let insufficient = [&a, &b].into_iter().filter(|result| {
+        result.as_ref().err().is_some_and(|error| matches!(error, InventoryError::InsufficientQuantity))
     }).count();
     let remaining: Decimal = sqlx::query_scalar(
         "SELECT quantity_remaining FROM inventory.inventory_lots WHERE id=$1"
