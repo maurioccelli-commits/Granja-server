@@ -1,4 +1,4 @@
-use sqlx::PgPool;
+use sqlx::{PgPool, Postgres, Transaction};
 use thiserror::Error;
 use uuid::Uuid;
 
@@ -18,9 +18,60 @@ pub enum DomainWorkerError {
     Database,
 }
 
+async fn terminalize_event(
+    tx: &mut Transaction<'_, Postgres>,
+    event_id: Uuid,
+    worker_id: &str,
+    status: &str,
+    action: &str,
+    target_type: &str,
+    target_id: Uuid,
+    reason: &str,
+    metadata: serde_json::Value,
+) -> Result<(), DomainWorkerError> {
+    let updated = sqlx::query(
+        r#"
+        UPDATE operations.scheduled_events
+        SET status = $3, processed_at = now(),
+            lease_owner = NULL, lease_until = NULL
+        WHERE id = $1 AND status = 'processing'
+          AND lease_owner = $2 AND lease_until > now()
+        "#,
+    )
+    .bind(event_id)
+    .bind(worker_id)
+    .bind(status)
+    .execute(&mut **tx)
+    .await
+    .map_err(|_| DomainWorkerError::Database)?;
+
+    if updated.rows_affected() != 1 {
+        return Err(DomainWorkerError::LeaseLost);
+    }
+
+    sqlx::query(
+        r#"
+        INSERT INTO audit.audit_events
+          (actor_type, action, target_type, target_id, reason, metadata)
+        VALUES ('worker', $1, $2, $3, $4, $5)
+        "#,
+    )
+    .bind(action)
+    .bind(target_type)
+    .bind(target_id)
+    .bind(reason)
+    .bind(metadata)
+    .execute(&mut **tx)
+    .await
+    .map_err(|_| DomainWorkerError::Database)?;
+
+    Ok(())
+}
+
 /// Applies only the non-harvest transition to the productive phase.
-/// The event lock, cohort lock, state change, audit record and event completion
-/// share one transaction. No harvest, inventory or MGR side effect is performed.
+/// Unsupported events are terminally failed; missing aggregates and obsolete
+/// aggregate versions are superseded. No harvest, inventory or MGR side effect
+/// is performed. All terminalization and audit writes are transactional.
 pub async fn process_productive_phase_event(
     pool: &PgPool,
     event_id: Uuid,
@@ -32,10 +83,9 @@ pub async fn process_productive_phase_event(
 
     let mut tx = pool.begin().await.map_err(|_| DomainWorkerError::Database)?;
 
-    let event = sqlx::query_as::<_, (String, Uuid, Option<i64>, String, String)>(
+    let event = sqlx::query_as::<_, (String, Uuid, Option<i64>, String)>(
         r#"
-        SELECT aggregate_type, aggregate_id, aggregate_version, event_type,
-               status
+        SELECT aggregate_type, aggregate_id, aggregate_version, event_type
         FROM operations.scheduled_events
         WHERE id = $1 AND lease_owner = $2 AND status = 'processing'
           AND lease_until > now()
@@ -50,9 +100,29 @@ pub async fn process_productive_phase_event(
     .ok_or(DomainWorkerError::LeaseLost)?;
 
     if event.0 != "crop_cohort" || event.3 != "crop.phase.productive" {
+        terminalize_event(
+            &mut tx, event_id, worker_id, "failed",
+            "scheduled_event_unsupported", "scheduled_event", event_id,
+            "No safe domain consumer is registered for this event",
+            serde_json::json!({
+                "aggregate_type": event.0,
+                "event_type": event.3
+            }),
+        ).await?;
+        tx.commit().await.map_err(|_| DomainWorkerError::Database)?;
         return Err(DomainWorkerError::UnsupportedEvent);
     }
-    let expected_version = event.2.ok_or(DomainWorkerError::StaleEvent)?;
+
+    let Some(expected_version) = event.2 else {
+        terminalize_event(
+            &mut tx, event_id, worker_id, "superseded",
+            "scheduled_event_superseded", "crop_cohort", event.1,
+            "Scheduled event has no aggregate version",
+            serde_json::json!({"event_id": event_id}),
+        ).await?;
+        tx.commit().await.map_err(|_| DomainWorkerError::Database)?;
+        return Ok(());
+    };
 
     let cohort = sqlx::query_as::<_, (String, i64, bool)>(
         r#"
@@ -67,44 +137,30 @@ pub async fn process_productive_phase_event(
     .bind(event.1)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| DomainWorkerError::Database)?
-    .ok_or(DomainWorkerError::StaleEvent)?;
+    .map_err(|_| DomainWorkerError::Database)?;
+
+    let Some(cohort) = cohort else {
+        terminalize_event(
+            &mut tx, event_id, worker_id, "superseded",
+            "scheduled_event_orphaned", "crop_cohort", event.1,
+            "Scheduled event references a cohort that no longer exists",
+            serde_json::json!({"event_id": event_id}),
+        ).await?;
+        tx.commit().await.map_err(|_| DomainWorkerError::Database)?;
+        return Ok(());
+    };
 
     if cohort.1 != expected_version {
-        sqlx::query(
-            r#"
-            UPDATE operations.scheduled_events
-            SET status = 'superseded', processed_at = now(),
-                lease_owner = NULL, lease_until = NULL
-            WHERE id = $1 AND status = 'processing'
-              AND lease_owner = $2 AND lease_until > now()
-            "#,
-        )
-        .bind(event_id)
-        .bind(worker_id)
-        .execute(&mut *tx)
-        .await
-        .map_err(|_| DomainWorkerError::Database)?;
-
-        sqlx::query(
-            r#"
-            INSERT INTO audit.audit_events
-              (actor_type, action, target_type, target_id, reason, metadata)
-            VALUES
-              ('worker', 'scheduled_event_superseded', 'crop_cohort', $1,
-               'Scheduled event aggregate version is obsolete',
-               jsonb_build_object('event_id', $2, 'event_version', $3,
-                                  'current_version', $4))
-            "#,
-        )
-        .bind(event.1)
-        .bind(event_id)
-        .bind(expected_version)
-        .bind(cohort.1)
-        .execute(&mut *tx)
-        .await
-        .map_err(|_| DomainWorkerError::Database)?;
-
+        terminalize_event(
+            &mut tx, event_id, worker_id, "superseded",
+            "scheduled_event_superseded", "crop_cohort", event.1,
+            "Scheduled event aggregate version is obsolete",
+            serde_json::json!({
+                "event_id": event_id,
+                "event_version": expected_version,
+                "current_version": cohort.1
+            }),
+        ).await?;
         tx.commit().await.map_err(|_| DomainWorkerError::Database)?;
         return Ok(());
     }
