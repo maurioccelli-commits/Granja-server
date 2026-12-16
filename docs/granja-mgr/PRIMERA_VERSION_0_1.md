@@ -3,7 +3,7 @@
 **Versión:** 0.1.0  
 **Fecha:** 2026-12-16  
 **Rama:** `feature/granja-mgr-independent-game-20261216`  
-**Estado:** base Rust creada; CI del commit `2a69b173` completado correctamente con PostgreSQL aislado, tests y Clippy.
+**Estado:** base Rust y consumidor transaccional limitado implementados; CI del commit `1d18c258` completado correctamente con PostgreSQL aislado, tests y Clippy. La prueba adicional de recuperación de leases está pendiente de CI.
 
 ## Entregado en esta versión
 
@@ -22,13 +22,15 @@
 - GitHub Actions con PostgreSQL aislado para migraciones, tests de integración y Clippy.
 - Primitivas de cola persistente: reclamación concurrente con `SKIP LOCKED`, leases, recuperación de tareas vencidas, reintentos y finalización condicionada al propietario del lease.
 - Planificador puro de eventos agronómicos (`src/agronomy.rs`): solo acepta calendarios explícitos de reglasets no provisionales, genera intenciones deterministas de cambio de fase/cosecha y claves de idempotencia; no calcula kilos ni escribe en la cola.
+- Consumidor transaccional limitado (`src/domain_worker.rs`): procesa exclusivamente `crop.phase.productive`; bloquea evento y cohorte, verifica lease, versión agregada y ruleset no provisional, actualiza fase y `state_version`, registra auditoría y completa el evento en una sola transacción. No ejecuta cosechas ni altera inventario/MGR.
+- Recuperación del scheduler: los leases vencidos pueden reclamarse por otro worker; el propietario anterior no puede completar el evento. `fail_exhausted_events` mueve a `failed` los eventos expirados que agotaron su presupuesto de intentos.
 
 ## Alcance que NO se declara terminado
 
 Esta versión es una **fundación de backend ejecutable**, no un juego completo listo para jugadores.
 
 No están implementados todavía:
-- Worker de dominio que avance automáticamente etapas/cosechas mientras el jugador está desconectado. La infraestructura de leases y el planificador puro existen, pero no hay consumidor agrícola activo ni reglas temporales aprobadas.
+- Worker de dominio completo que avance automáticamente todas las etapas y cosechas mientras el jugador está desconectado. Solo está implementada la transición inicial a fase productiva; no existe consumidor de cosechas ni reglas temporales aprobadas para activar el calendario.
 - Motor de cosecha que calcule y liquide producción.
 - Almacenamiento operativo con capacidad definitiva.
 - Consumo real de herramientas e insumos.
@@ -60,10 +62,10 @@ Tampoco se otorga un almacén de 100 kg, agua, fertilizante ni herramientas: can
 
 Antes de considerar esta versión instalable:
 1. Mantener GitHub Actions verde; el CI de la base Rust ya pasó con PostgreSQL, tests y Clippy. La comprobación de formato rustfmt aún no está habilitada en CI.
-2. Probar bootstrap concurrente, reintentos por caída de proceso y recuperación de leases con múltiples workers.
+2. Ampliar las pruebas de bootstrap concurrente, reintentos por caída de proceso y recuperación de leases con múltiples workers. La prueba actual cubre recuperación de lease vencido, rechazo del propietario anterior y agotamiento de intentos.
 3. Probar autenticación con initData real de un bot de prueba.
 4. Añadir pruebas de integración para bootstrap concurrente e idempotencia.
-5. Implementar el consumidor transaccional de eventos y activar calendarios solo después de aprobar parámetros agronómicos.
+5. Extender el consumidor transaccional al siguiente evento solo después de aprobar parámetros agronómicos; cosecha e inventario deben permanecer desactivados hasta completar sus reglas.
 6. Implementar inventario y almacenamiento antes de habilitar cosecha real.
 7. Construir el frontend Mini App y el flujo de tutorial.
 
