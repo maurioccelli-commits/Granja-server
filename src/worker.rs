@@ -186,3 +186,68 @@ pub async fn retry_event(
         Err(WorkerError::LeaseLost)
     }
 }
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct WorkerBatchReport {
+    pub claimed: usize,
+    pub handled: usize,
+    pub retry_released: usize,
+    pub terminal_failed: usize,
+    pub lease_lost: usize,
+}
+
+/// Claims one durable batch and dispatches every claimed event through the
+/// guarded domain consumer. Retry timing is supplied by the caller; no
+/// agronomic or operational defaults are inferred here.
+pub async fn run_batch(
+    pool: &PgPool,
+    worker_id: &str,
+    batch_size: i64,
+    lease_seconds: i64,
+    max_attempts: i32,
+    retry_delay_seconds: i64,
+) -> Result<WorkerBatchReport, WorkerError> {
+    if retry_delay_seconds < 0 {
+        return Err(WorkerError::InvalidConfiguration);
+    }
+
+    let events = claim_due_events(
+        pool, worker_id, batch_size, lease_seconds, max_attempts
+    ).await?;
+    let mut report = WorkerBatchReport {
+        claimed: events.len(),
+        ..WorkerBatchReport::default()
+    };
+
+    for event in events {
+        match crate::domain_worker::process_productive_phase_event(
+            pool, event.id, worker_id
+        ).await {
+            Ok(()) => report.handled += 1,
+            Err(crate::domain_worker::DomainWorkerError::Database)
+            | Err(crate::domain_worker::DomainWorkerError::StaleEvent) => {
+                match retry_event(
+                    pool, event.id, worker_id, max_attempts, retry_delay_seconds
+                ).await {
+                    Ok(()) => report.retry_released += 1,
+                    Err(WorkerError::LeaseLost) => report.lease_lost += 1,
+                    Err(error) => return Err(error),
+                }
+            }
+            Err(crate::domain_worker::DomainWorkerError::LeaseLost) => {
+                report.lease_lost += 1;
+            }
+            Err(
+                crate::domain_worker::DomainWorkerError::UnsupportedEvent
+                | crate::domain_worker::DomainWorkerError::ProvisionalRuleset
+                | crate::domain_worker::DomainWorkerError::InvalidPhase
+            ) => {
+                // These errors are terminalized and audited by the consumer.
+                report.terminal_failed += 1;
+            }
+        }
+    }
+
+    Ok(report)
+}
+
