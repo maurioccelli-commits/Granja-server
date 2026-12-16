@@ -97,3 +97,8 @@ Se han conversado escenarios de prueba progresivos (1k/100 concurrentes, 10k/1k,
 ## 9. Regla de reconstrucción independiente
 
 La decisión vigente es construir una aplicación nueva en Rust, no migrar ni portar automáticamente el código JavaScript/Node.js heredado. El código anterior se considera referencia para inspección, no base de implementación. Se podrán aprovechar reglas funcionales, especificaciones, conocimiento y datos de referencia validados. Infraestructura, lógica ejecutable, base de datos y estado anterior no se heredan. Cualquier excepción de reutilización de un componente aislado requiere auditoría técnica y de seguridad explícita. La nueva base de datos, jugadores, cuentas, saldos, inventarios y progresos serán nuevos e independientes.
+
+
+## 10. Propuesta de workspace y dominios de primera versión
+
+La propuesta de separación en API, worker, crates de dominio/aplicación/infraestructura/contratos y frontend TypeScript está documentada en `MAPA_DOMINIOS_Y_WORKSPACE_RUST.md`. Es una propuesta de diseño, no una estructura creada. La primera versión prioriza identidad Telegram, jugador/granja, parcela, cultivo Heritage, ciclo persistente, herramientas/insumos, cosecha e inventario/almacén. Mercado de cosechas se conecta después del ciclo básico; mercado de plantas vivas y vivero administrativo quedan fuera de la primera versión y pendientes de aprobación. Antes de crear el workspace se deben cerrar la granularidad de las 42 plantas, los estados del ciclo, el reloj agrícola, las cantidades pendientes del kit y el esquema inicial desde una base vacía.
