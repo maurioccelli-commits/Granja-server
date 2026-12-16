@@ -31,7 +31,7 @@ No están implementados todavía:
 - Consumo real de herramientas e insumos.
 - Mercado de fruta, precios, ventas y distribución de MGR.
 - Ledger transaccional balanceado con reglas completas.
-- Tutorial y frontend Telegram.
+- Tutorial guiado completo y frontend con pantallas de inventario/almacén/mercado. La interfaz Telegram inicial sí está incluida.
 - TON Connect, depósitos/retiros, Telegram Stars, anuncios o integraciones externas.
 
 La tabla de eventos programados y las estructuras de inventario son base de persistencia, no evidencia de que esos procesos estén activos.
