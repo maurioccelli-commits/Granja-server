@@ -117,6 +117,34 @@ async fn initial_migration_is_repeatable_and_enforces_core_invariants() {
     .expect("read completed event");
     assert_eq!(final_status, "completed");
 
+    // A worker crash must not leave an exhausted event reclaimable forever.
+    let exhausted_id: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO operations.scheduled_events (aggregate_type,aggregate_id,event_type,sequence_no,due_at,status,lease_owner,lease_until,attempts,idempotency_key) VALUES ('test',$1,'test.exhausted',1,now()-interval '1 hour','processing','dead-worker',now()-interval '30 minutes',3,$2) RETURNING id"
+    )
+    .bind(uuid::Uuid::new_v4())
+    .bind(format!("test:exhausted:{}", uuid::Uuid::new_v4()))
+    .fetch_one(&pool)
+    .await
+    .expect("insert expired exhausted event");
+
+    let failed_count = granja_mgr::worker::fail_exhausted_events(&pool, 3)
+        .await
+        .expect("move exhausted expired event to failed");
+    assert_eq!(failed_count, 1);
+    let exhausted_status: String = sqlx::query_scalar(
+        "SELECT status FROM operations.scheduled_events WHERE id=$1"
+    )
+    .bind(exhausted_id)
+    .fetch_one(&pool)
+    .await
+    .expect("read exhausted event status");
+    assert_eq!(exhausted_status, "failed");
+
+    let reclaimed_after_exhaustion = granja_mgr::worker::claim_due_events(&pool, "worker-c", 10, 30)
+        .await
+        .expect("claim remaining due events");
+    assert!(reclaimed_after_exhaustion.iter().all(|event| event.id != exhausted_id));
+
     pool.close().await;
 }
 
