@@ -23,6 +23,7 @@ button{font:inherit;cursor:pointer}.shell{max-width:1180px;margin:auto;padding:2
 .notice{margin-top:16px;background:#fff8e8;border:1px solid #eee0bc;color:#775f36;border-radius:14px;padding:12px 14px;font-size:12px}.toast{min-height:20px;color:var(--green);font-size:12px;margin-top:9px}
 .reset{border:1px solid var(--line);background:transparent;color:var(--muted);padding:8px 12px;border-radius:10px;font-size:11px}.reset:hover{background:white}
 footer{padding:25px 4px 0;text-align:center;color:var(--muted);font-size:11px}
+.screen{display:none}.screen.active{display:block}.inventory-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.inventory-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}.inventory-item:last-child{border:0}.item-meta strong{display:block;font-size:13px}.item-meta small{color:var(--muted);font-size:11px}.item-state{font-size:11px;color:var(--muted);text-align:right}.market-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;align-items:center;padding:15px 0;border-bottom:1px solid var(--line)}.market-row:last-child{border:0}.market-row strong{font-size:13px}.market-row small{display:block;color:var(--muted);font-size:11px}.pending{display:inline-block;background:#f3f0e6;color:#806b43;border-radius:99px;padding:5px 8px;font-size:10px;font-weight:700}@media(max-width:560px){.inventory-grid{grid-template-columns:1fr}.market-row{grid-template-columns:1fr 1fr}.market-row .market-price{grid-column:1/-1}}
 @media(max-width:800px){.layout{grid-template-columns:1fr}.sidecol{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sidecol .card+.card{margin:0}.hero-mark{font-size:58px;margin-right:0}}
 @media(max-width:560px){.shell{padding:14px 13px 30px}.top{align-items:flex-start}.demo-pill{font-size:10px;padding:7px 9px}.hero{padding:24px 21px;border-radius:20px}.hero-mark{font-size:44px}.stats{gap:8px}.card{padding:14px}.stat-value{font-size:22px}.stat-label{font-size:10px}.stat-foot{font-size:9px}.sidecol{grid-template-columns:1fr}.parcel-bottom{align-items:flex-start;flex-direction:column}.parcel-bottom .primary{width:100%}.field{min-height:185px}}
 </style>
@@ -40,11 +41,12 @@ footer{padding:25px 4px 0;text-align:center;color:var(--muted);font-size:11px}
   <nav class="nav" aria-label="Secciones">
     <button class="active" data-tab="farm">Mi granja</button>
     <button disabled title="En desarrollo">Cultivos · pronto</button>
-    <button disabled title="En desarrollo">Inventario · pronto</button>
-    <button disabled title="En desarrollo">Mercado · pronto</button>
+    <button data-tab="inventory">Inventario</button>
+    <button data-tab="market">Mercado</button>
   </nav>
   <div class="layout">
     <main class="maincol">
+      <section class="screen active" id="screen-farm">
       <div class="stats">
         <section class="card"><span class="stat-icon">📐</span><div class="stat-label">Superficie inicial</div><div class="stat-value">101 m²</div><div class="stat-foot">Parcela P-001 · demo</div></section>
         <section class="card"><span class="stat-icon">🌿</span><div class="stat-label">Plantas</div><div class="stat-value" id="plantCount">0 / 42</div><div class="stat-foot" id="plantCaption">Parcela sin plantar</div></section>
@@ -75,6 +77,38 @@ footer{padding:25px 4px 0;text-align:center;color:var(--muted);font-size:11px}
         <div class="activity" id="plantActivity" hidden><div class="activity-icon">🌱</div><div><strong>Plantación de prueba realizada</strong><small>42 plantas Heritage · estado inicial de establecimiento.</small></div></div>
         <div class="toast" id="toast" role="status" aria-live="polite"></div>
       </section>
+      </section>
+      <section class="screen" id="screen-inventory">
+        <div class="section-head"><h2>Inventario y almacén</h2><span>Vista de prueba</span></div>
+        <div class="notice">Esta pantalla usa estados de interfaz ficticios. No define existencias, capacidades ni consumos aprobados para el juego.</div>
+        <div class="inventory-grid" style="margin-top:12px">
+          <section class="card"><div class="stat-label">Semillas</div><div class="stat-value">—</div><div class="stat-foot">Inventario no conectado</div></section>
+          <section class="card"><div class="stat-label">Herramientas</div><div class="stat-value">—</div><div class="stat-foot">Catálogo pendiente</div></section>
+          <section class="card"><div class="stat-label">Producción</div><div class="stat-value">0 kg</div><div class="stat-foot">Sin cosechas habilitadas</div></section>
+        </div>
+        <div class="section-head"><h2>Elementos de la granja</h2><span>Sin existencias</span></div>
+        <section class="card">
+          <div class="inventory-item"><div class="item-meta"><strong>🌱 Semillas Heritage</strong><small>Insumo de plantación</small></div><div class="item-state">Sin saldo conectado</div></div>
+          <div class="inventory-item"><div class="item-meta"><strong>🧤 Herramientas agrícolas</strong><small>Equipamiento</small></div><div class="item-state">Pendiente de catálogo</div></div>
+          <div class="inventory-item"><div class="item-meta"><strong>🧺 Frambuesas cosechadas</strong><small>Producto agrícola</small></div><div class="item-state">0 kg · cosecha desactivada</div></div>
+        </section>
+        <div class="section-head"><h2>Almacén</h2><span>Configuración pendiente</span></div>
+        <section class="card"><div class="stat-label">Capacidad disponible</div><div class="stat-value">No definida</div><p class="stat-foot">La capacidad, las unidades de almacenamiento y las reglas de conservación requieren aprobación antes de habilitar operaciones.</p></section>
+      </section>
+      <section class="screen" id="screen-market">
+        <div class="section-head"><h2>Mercado agrícola</h2><span>Vista de prueba</span></div>
+        <section class="card">
+          <div style="display:flex;align-items:center;gap:12px"><div class="logo">🛒</div><div><strong>Mercado todavía no habilitado</strong><div class="stat-foot">Sin compraventas, cotizaciones ni movimientos de MGR.</div></div></div>
+          <div class="notice">Los precios se definirán con referencias documentadas del mercado de Estados Unidos. No se muestran importes ficticios como si fueran cotizaciones aprobadas.</div>
+        </section>
+        <div class="section-head"><h2>Productos agrícolas</h2><span>Catálogo preliminar</span></div>
+        <section class="card">
+          <div class="market-row"><div><strong>🍓 Frambuesa Heritage</strong><small>Fruta fresca</small></div><div><span class="pending">Sin cotización</span></div><div class="market-price"><strong>Precio pendiente</strong><small>Referencia por validar</small></div></div>
+          <div class="market-row"><div><strong>🌿 Otros cultivos</strong><small>Catálogo agrícola</small></div><div><span class="pending">En diseño</span></div><div class="market-price"><strong>Sin productos activos</strong><small>Sin ofertas ni demanda</small></div></div>
+        </section>
+        <div class="section-head"><h2>Operaciones</h2><span>Deshabilitadas</span></div>
+        <section class="card"><div class="inventory-item"><div class="item-meta"><strong>Publicar producción</strong><small>Requiere cosecha e inventario real</small></div><div class="item-state">No disponible</div></div><div class="inventory-item"><div class="item-meta"><strong>Comprar o vender</strong><small>Requiere precios, saldo y controles de ledger</small></div><div class="item-state">No disponible</div></div></section>
+      </section>
     </main>
     <aside class="sidecol">
       <section class="card balance"><div class="stat-label">Saldo de demostración</div><div class="stat-value">0 <span style="font-size:15px">MGR</span></div><small>Moneda interna simulada</small><div class="balance-note">No representa tokens reales. No hay wallet, compras ni retiros conectados.</div></section>
@@ -89,6 +123,11 @@ footer{padding:25px 4px 0;text-align:center;color:var(--muted);font-size:11px}
   // Deliberately memory-only: no localStorage, cookies, API or database calls.
   let planted = false;
   const $ = id => document.getElementById(id);
+  function switchTab(name){
+    document.querySelectorAll("[data-tab]").forEach(button=>button.classList.toggle("active",button.dataset.tab===name));
+    document.querySelectorAll(".screen").forEach(screen=>screen.classList.toggle("active",screen.id===`screen-${name}`));
+  }
+  document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>switchTab(button.dataset.tab)));
   function render(){
     $("plantCount").textContent = planted ? "42 / 42" : "0 / 42";
     $("plantCaption").textContent = planted ? "Plantación de demostración" : "Parcela sin plantar";
