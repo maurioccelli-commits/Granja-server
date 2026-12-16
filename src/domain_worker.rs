@@ -71,7 +71,42 @@ pub async fn process_productive_phase_event(
     .ok_or(DomainWorkerError::StaleEvent)?;
 
     if cohort.1 != expected_version {
-        return Err(DomainWorkerError::StaleEvent);
+        sqlx::query(
+            r#"
+            UPDATE operations.scheduled_events
+            SET status = 'superseded', processed_at = now(),
+                lease_owner = NULL, lease_until = NULL
+            WHERE id = $1 AND status = 'processing'
+              AND lease_owner = $2 AND lease_until > now()
+            "#,
+        )
+        .bind(event_id)
+        .bind(worker_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| DomainWorkerError::Database)?;
+
+        sqlx::query(
+            r#"
+            INSERT INTO audit.audit_events
+              (actor_type, action, target_type, target_id, reason, metadata)
+            VALUES
+              ('worker', 'scheduled_event_superseded', 'crop_cohort', $1,
+               'Scheduled event aggregate version is obsolete',
+               jsonb_build_object('event_id', $2, 'event_version', $3,
+                                  'current_version', $4))
+            "#,
+        )
+        .bind(event.1)
+        .bind(event_id)
+        .bind(expected_version)
+        .bind(cohort.1)
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| DomainWorkerError::Database)?;
+
+        tx.commit().await.map_err(|_| DomainWorkerError::Database)?;
+        return Ok(());
     }
     if cohort.2 {
         return Err(DomainWorkerError::ProvisionalRuleset);
