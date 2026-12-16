@@ -147,7 +147,8 @@ CREATE TABLE inventory.tool_instances (
   sellable BOOLEAN NOT NULL DEFAULT false,
   convertible BOOLEAN NOT NULL DEFAULT false,
   status TEXT NOT NULL DEFAULT 'available' CHECK (status IN ('available','broken','retired')),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK (origin NOT IN ('starter_grant','admin_grant') OR (transferable = false AND sellable = false AND convertible = false))
 );
 
 CREATE TABLE inventory.inventory_lots (
@@ -254,3 +255,24 @@ SELECT id, 1,
   'Valores de diseño recopilados; parámetros y curva requieren validación agronómica antes de producción.',
   true
 FROM agronomy.crop_catalog WHERE crop_code = 'raspberry';
+
+
+-- Historial financiero, de inventario y auditoría: solo append-only.
+CREATE OR REPLACE FUNCTION operations.reject_immutable_mutation()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'table %.% is append-only', TG_TABLE_SCHEMA, TG_TABLE_NAME;
+END;
+$$;
+
+CREATE TRIGGER ledger_entries_append_only
+BEFORE UPDATE OR DELETE ON economy.ledger_entries
+FOR EACH ROW EXECUTE FUNCTION operations.reject_immutable_mutation();
+
+CREATE TRIGGER inventory_movements_append_only
+BEFORE UPDATE OR DELETE ON inventory.inventory_movements
+FOR EACH ROW EXECUTE FUNCTION operations.reject_immutable_mutation();
+
+CREATE TRIGGER audit_events_append_only
+BEFORE UPDATE OR DELETE ON audit.audit_events
+FOR EACH ROW EXECUTE FUNCTION operations.reject_immutable_mutation();
