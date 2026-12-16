@@ -220,6 +220,7 @@ pub struct GrantToolRequest {
     pub farm_id: Uuid,
     pub tool_type: String,
     pub origin: String,
+    pub uses_max: Option<i32>,
     pub uses_remaining: Option<i32>,
     pub idempotency_key: String,
     pub actor_type: String,
@@ -233,6 +234,7 @@ pub struct ToolGrantReceipt {
     pub movement_id: Uuid,
     pub tool_type: String,
     pub origin: String,
+    pub uses_max: Option<i32>,
     pub uses_remaining: Option<i32>,
     pub replayed: bool,
 }
@@ -246,7 +248,10 @@ pub async fn grant_tool_instance(
     if request.tool_type.trim().is_empty()
         || request.tool_type.len() > 64
         || !matches!(request.origin.as_str(), "starter_grant" | "admin_grant")
+        || request.uses_max.is_some_and(|uses| uses < 0)
         || request.uses_remaining.is_some_and(|uses| uses < 0)
+        || (request.uses_max.is_none() != request.uses_remaining.is_none())
+        || request.uses_max.zip(request.uses_remaining).is_some_and(|(max, remaining)| remaining > max)
         || request.idempotency_key.trim().is_empty()
         || request.idempotency_key.len() > 128
         || request.actor_type.trim().is_empty()
@@ -303,11 +308,12 @@ pub async fn grant_tool_instance(
     // Starter and administrative grants are always non-transferable,
     // non-sellable and non-convertible. No client-supplied rights are accepted.
     let tool_id: Uuid = sqlx::query_scalar(
-        "INSERT INTO inventory.tool_instances (farm_id,tool_type,origin,uses_remaining,transferable,sellable,convertible,status) VALUES ($1,$2,$3,$4,false,false,false,'available') RETURNING id"
+        "INSERT INTO inventory.tool_instances (farm_id,tool_type,origin,uses_max,uses_remaining,transferable,sellable,convertible,status) VALUES ($1,$2,$3,$4,$5,false,false,false,'available') RETURNING id"
     )
     .bind(request.farm_id)
     .bind(&request.tool_type)
     .bind(&request.origin)
+    .bind(request.uses_max)
     .bind(request.uses_remaining)
     .fetch_one(&mut *tx)
     .await?;
@@ -332,6 +338,7 @@ pub async fn grant_tool_instance(
         "farm_id": request.farm_id,
         "tool_type": request.tool_type,
         "origin": request.origin,
+        "uses_max": request.uses_max,
         "uses_remaining": request.uses_remaining,
         "movement_id": movement_id,
         "transferable": false,
@@ -346,6 +353,7 @@ pub async fn grant_tool_instance(
         movement_id,
         tool_type: request.tool_type,
         origin: request.origin,
+        uses_max: request.uses_max,
         uses_remaining: request.uses_remaining,
         replayed: false,
     };
