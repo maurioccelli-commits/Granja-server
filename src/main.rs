@@ -1,6 +1,6 @@
 mod telegram;
 
-use axum::{extract::State, http::{header::AUTHORIZATION, HeaderMap, StatusCode}, routing::{get, post}, Json, Router};
+use axum::{extract::State, http::{header::AUTHORIZATION, HeaderMap, StatusCode}, response::Html, routing::{get, post}, Json, Router};
 use chrono::{Duration, Utc};
 use rand::{distributions::Alphanumeric, Rng};
 use serde::{Deserialize, Serialize};
@@ -29,6 +29,8 @@ struct Health { status: &'static str }
 struct FarmView { farm_id: Uuid, parcel_id: Uuid, parcel_area_m2: String, parcel_status: String, cohort_phase: String, plants: i32, mgr_balance: String }
 
 async fn health() -> Json<Health> { Json(Health { status: "ok" }) }
+
+async fn index() -> Html<&'static str> { Html(include_str!("../frontend/telegram-mini-app/index.html")) }
 
 async fn telegram_login(State(state): State<Arc<AppState>>, Json(input): Json<TelegramLogin>) -> Result<Json<LoginResponse>, (StatusCode, Json<ApiError>)> {
     let bot_token = state.bot_token.as_deref().ok_or_else(|| ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "Telegram authentication is not configured"))?;
@@ -111,7 +113,7 @@ async fn main() -> anyhow::Result<()> {
     let db = PgPoolOptions::new().max_connections(10).connect(&database_url).await?;
     sqlx::migrate!().run(&db).await?;
     let state = Arc::new(AppState { db, bot_token: env::var("TELEGRAM_BOT_TOKEN").ok().filter(|v| !v.is_empty()), session_ttl_hours: env::var("SESSION_TTL_HOURS").ok().and_then(|v| v.parse().ok()).unwrap_or(168) });
-    let app = Router::new().route("/health",get(health)).route("/api/auth/telegram",post(telegram_login)).route("/api/farm",get(farm_view)).route("/api/farm/plant-heritage",post(plant_heritage)).with_state(state).layer(TraceLayer::new_for_http());
+    let app = Router::new().route("/",get(index)).route("/health",get(health)).route("/api/auth/telegram",post(telegram_login)).route("/api/farm",get(farm_view)).route("/api/farm/plant-heritage",post(plant_heritage)).with_state(state).layer(TraceLayer::new_for_http());
     let addr: SocketAddr = env::var("BIND_ADDR").unwrap_or_else(|_| "127.0.0.1:8080".into()).parse()?;
     let listener = tokio::net::TcpListener::bind(addr).await?;
     tracing::info!(%addr,"Mini Granja MGR API listening");
