@@ -363,3 +363,91 @@ No se modifican la curva productiva Heritage, los calendarios de cosecha, el mod
 6. La matriz es una revisión inicial; antes de fijar reglas numéricas habrá que verificar variedad, región, edad de las plantas, tipo de ensayo y sistema de cultivo de cada fuente.
 
 No se aprueban edades máximas, muerte automática por calendario, curvas de declive ni tasas de renovación. No se modifica código, esquema de datos, cosecha ni economía.
+
+
+### Investigación individual cerrada: frambuesa roja Heritage (*Rubus idaeus*) — 16-12-2026
+
+**Estado: INVESTIGACIÓN DOCUMENTAL INDIVIDUAL COMPLETADA CON VACÍOS EXPLÍCITOS.** Se cierra esta especie antes de iniciar la investigación de otra. Este cierre no equivale a aprobar parámetros numéricos ni a implementar reglas de juego.
+
+#### Identificación varietal y hábito de fructificación
+
+Heritage es una variedad roja remontante o primocane-fruiting. Produce frutos en la parte superior de cañas del año (primocañas), generalmente hacia fines del verano y otoño. Si esas cañas se conservan, las porciones inferiores pueden producir una segunda cosecha durante el ciclo siguiente como floricañas. La posibilidad de doble cosecha depende del sistema de cultivo, clima y supervivencia de las cañas; no es una obligación biológica ni una regla automática del juego.
+
+Fuentes:
+- Penn State Extension, Raspberry Production: https://extension.psu.edu/raspberry-production
+- NC State Extension, Southeast Regional Caneberry Production Guide: https://content.ces.ncsu.edu/southeast-regional-caneberry-production-guide/introduction-2002
+- University of Minnesota Extension, Raspberry types and varieties: https://extension.umn.edu/agriculture/specialty-crops/commercial-fruit-production/raspberry-farming/raspberry-types-and-varieties
+- University of Maryland Extension, Primocane Raspberry Season Extension Technology: https://extension.umd.edu/resource/primocane-raspberry-season-extension-technology
+
+#### Ciclo del ejemplar completo
+
+La frambuesa es una planta perenne a nivel de corona y sistema radical. La planta puede producir nuevas cañas durante varios años. La muerte de una caña fructificada no implica la muerte del ejemplar completo. Las fuentes describen la plantación como perenne y longeva, pero la duración productiva de una plantación comercial depende de la región, enfermedades y sistema productivo.
+
+#### Ciclo de las estructuras vegetales
+
+- **Primocaña:** caña que emerge y crece durante su primer año; en Heritage puede fructificar en su porción superior durante ese mismo año.
+- **Floricaña:** caña que sobrevivió al primer ciclo y puede producir en sus porciones inferiores durante el siguiente; después de fructificar completa su ciclo y muere.
+- **Laterales fructíferos:** brotes laterales que portan flores y frutos; son estructuras de la caña y no ejemplares independientes.
+- **Corona y raíces:** estructuras perennes que permiten la continuidad del ejemplar y la emisión de nuevas cañas.
+
+La vida bienal corresponde a cada caña, no a la planta completa. Fuentes: UC ANR, Commercial Red Raspberry Production, capítulo 2, https://ucanr.edu/sites/default/files/2018-11/294686.pdf ; USDA Forest Service FEIS, https://research.fs.usda.gov/feis/species-reviews/rubida ; NC State Extension, https://content.ces.ncsu.edu/southeast-regional-caneberry-production-guide/plant-growth .
+
+#### Vida productiva de la plantación: referencias y límites
+
+Se localizaron referencias técnicas regionales diferentes:
+- UC ANR: plantaciones comerciales productivas generalmente menos de 10 años y hasta 20 años en el oeste de Oregón y Washington; rotaciones de 8–10 años son comunes en regiones más exigentes o con determinados virus.
+- Purdue Extension: plantaciones normalmente productivas durante 5–8 años.
+- Colorado State University Extension: una plantación puede durar 10–15 años con buenas condiciones de cultivo.
+
+Fuentes:
+- https://ucanr.edu/sites/default/files/2018-11/294686.pdf
+- https://ag.purdue.edu/department/hla/extension/extension-publications-library/ext-pubs/ho-44-w.html
+- https://extension.colostate.edu/resource/growing-raspberries-in-colorado-gardens/
+
+Estos intervalos describen vida productiva de plantaciones bajo contextos regionales diferentes. No representan una edad biológica máxima de una corona individual ni son un parámetro específico y universal de Heritage. No se adopta una cifra única para el juego.
+
+#### Fenología y cosecha de Heritage
+
+Penn State sitúa el inicio habitual de la cosecha de Heritage hacia comienzos de septiembre en el contexto de su guía regional; UMN la describe como variedad de otoño tardío, desde fines de agosto hasta la primera helada fuerte en la ficha varietal consultada. La fecha varía con la región y el sistema productivo. No se convierte en días fijos desde el trasplante ni en calendario universal del juego.
+
+Fuente: https://extension.psu.edu/raspberry-production ; https://extension.umn.edu/agriculture/specialty-crops/commercial-fruit-production/raspberry-farming/raspberry-types-and-varieties .
+
+#### Doble cosecha y duración de cañas
+
+La evidencia confirma que una caña primocane de Heritage puede dar una cosecha otoñal y, si sobrevive y se conserva, una segunda cosecha sobre su parte inferior como floricaña. Un estudio de 2024 en clima subtropical Cwa investigó Heritage durante dos ciclos y comparó sistemas con una, dos y tres cosechas por caña mediante diferentes podas. El resultado dependió del sistema: no prueba que cada caña deba producir dos o tres cosechas ni que esos sistemas sean intercambiables sin consecuencias fisiológicas.
+
+El estudio observó diferencias en peso de raíces y contenido de almidón entre sistemas, por lo que no se debe asumir que prolongar la cosecha de una caña carece de costo fisiológico. Tampoco se incorporará poda o manejo como variable del modelo estándar actual.
+
+Fuente: Medina et al. (2024), *Cropping and Pruning Systems of Primocane Raspberries in the Subtropical Climate*, https://www.mdpi.com/2311-7524/10/11/1197 .
+
+#### Sanidad: vulnerabilidad documentada
+
+La tabla de susceptibilidad varietal del Pacific Northwest Pest Management Handbooks clasifica Heritage con valores 3/4 para podredumbre de raíz por *Phytophthora* (3 = susceptible; 4 = muy susceptible, según la escala de la fuente). UMN también indica que algunas variedades comparadas son menos susceptibles a esta enfermedad que sus parentales Heritage y Autumn Bliss. Esta información permite registrar una vulnerabilidad varietal documentada, pero no establecer probabilidades de infección, porcentajes de salud, umbrales de deterioro ni muerte automática.
+
+Fuentes:
+- https://pnwhandbooks.org/plantdisease/cultivar-tables/raspberry-cultivar-susceptibility
+- https://extension.umn.edu/agriculture/specialty-crops/commercial-fruit-production/raspberry-farming/raspberry-types-and-varieties
+
+#### Conclusiones aplicables al diseño de Mini Granja MGR
+
+1. El ejemplar Heritage se modela como perenne a nivel de corona y raíces; no muere por el mero hecho de que una caña termine de fructificar.
+2. Cada caña tiene identidad y ciclo propios. Su ciclo puede representarse como primocaña y, si permanece, floricaña; tras completar la fructificación del segundo ciclo, esa caña termina y muere.
+3. Heritage puede fructificar sobre cañas del año. No debe aplicársele un calendario exclusivamente floricane-fruiting.
+4. La segunda cosecha de la misma caña es biológicamente posible, pero depende de supervivencia y contexto. No se vuelve obligatoria en el juego.
+5. La duración productiva de plantaciones publicada varía entre 5 y 20 años según región y sistema. No hay base suficiente para elegir una cifra única de longevidad biológica o vida productiva del ejemplar Heritage.
+6. La susceptibilidad a *Phytophthora* es un dato varietal relevante para una futura especificación sanitaria, pero no habilita aún simulación de enfermedad.
+7. La fecha otoñal de cosecha depende de región y condiciones. No se fija un número universal de días desde el trasplante.
+8. El plantín del juego sigue llegando establecido y preparado para iniciar su primer período productivo; esta investigación no modifica esa decisión ni inventa su edad inicial.
+9. No se derivan kilos, porcentajes de producción, rendimiento por caña ni curva de declive a partir de la longevidad de la plantación.
+
+#### Parámetros que quedan expresamente pendientes
+
+- Edad inicial del plantín Heritage al salir del vivero.
+- Duración de adaptación postrasplante y su relación con el primer período productivo.
+- Fecha o intervalo de primera cosecha en el calendario de juego, una vez definido el contexto agronómico de referencia.
+- Edad o condición que determina el paso de primocaña a floricaña en el motor, y reglas de supervivencia de la caña entre ciclos.
+- Vida biológica máxima de corona/raíces y vida productiva específica de Heritage en una región y sistema de referencia seleccionados.
+- Estados sanitarios, progresión de *Phytophthora*, reversibilidad y condiciones de muerte del ejemplar.
+- Cualquier efecto de edad sobre tamaño, vigor o rendimiento.
+
+**Cierre de alcance:** esta investigación concluye el expediente documental de Heritage con la evidencia disponible y sus límites. No aprueba parámetros agronómicos numéricos, no modifica la curva productiva de 105 kg/año de referencia, los ocho eventos anuales simplificados, el modelo de plantín establecido, el sorteo de tamaño individual, el inventario, el scheduler ni el motor de cosecha. No se añade código ni migración.
