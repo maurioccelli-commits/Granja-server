@@ -39,6 +39,13 @@
     <button id="logout" class="secondary" type="button" hidden>Cerrar sesión</button>
     <div id="message" role="status">Conectando con Telegram…</div>
   </section>
+  <section class="card" id="crop-profile" hidden>
+    <div class="row"><strong id="crop-name">Frambuesa Heritage</strong><span class="pill">Ficha de variedad</span></div>
+    <div class="row" style="margin-top:14px"><div><div class="label">Tamaño adulto de referencia</div><div class="value" id="reference-height">—</div></div><div style="text-align:right"><div class="label">Extensión de referencia</div><div class="value" id="reference-width">—</div></div></div>
+    <div class="row" style="margin-top:14px"><div><div class="label">Producción adulta</div><div class="value" id="reference-yield">—</div></div><div style="text-align:right"><div class="label">Cosechas simplificadas</div><div class="value" id="harvest-count">—</div></div></div>
+    <div class="notice" id="crop-timing">Calendario de referencia —</div>
+    <div class="notice">Los valores son referencias de la variedad. El tamaño, la producción y la salud actuales de cada ejemplar se mostrarán cuando sus sistemas individuales estén implementados.</div>
+  </section>
   <footer>Primera versión técnica · El calendario de producción todavía no está activado.</footer>
 </main>
 <script>
@@ -55,7 +62,7 @@
     if (!response.ok) throw new Error(body.error || "No se pudo completar la operación");
     return body;
   };
-  async function loadFarm(){
+  async function loadCropProfile(){\n    const crop = await api("/api/catalog/heritage");\n    $("crop-name").textContent = crop.common_name + " " + crop.cultivar;\n    $("reference-height").textContent = crop.reference_height.metres.toFixed(2) + " m";\n    $("reference-width").textContent = crop.reference_width.metres.toFixed(2) + " m";\n    $("reference-yield").textContent = crop.adult_production.kilograms_per_plant_year.toFixed(1) + " kg/planta/año";\n    $("harvest-count").textContent = crop.adult_production.simplified_harvests_per_year + " / año";\n    $("crop-timing").textContent = "Primera cosecha: " + crop.first_harvest_months.minimum + "–" + crop.first_harvest_months.maximum + " meses · Producción plena: " + crop.full_production_months.minimum + "–" + crop.full_production_months.maximum + " meses";\n    $("crop-profile").hidden = false;\n  }\n  async function loadFarm(){
     const farm = await api("/api/farm");
     $("area").textContent = farm.parcel_area_m2 + " m²";
     $("parcel-status").textContent = farm.parcel_status;
