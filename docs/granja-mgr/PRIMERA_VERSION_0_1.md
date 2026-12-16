@@ -14,7 +14,7 @@
 - Sesiones opacas almacenadas como hash.
 - Consulta del estado básico de la granja.
 - Acción transaccional para plantar una cohorte de 42 frambuesas Heritage.
-- Clave de idempotencia obligatoria para la acción de plantación.
+- Clave de idempotencia obligatoria para la acción de plantación. La Mini App usa una clave estable para la plantación inicial de Heritage, reutilizable después de reintentos o recargas; el servidor la limita por jugador y acción para que no se creen cohortes duplicadas.
 - Auditoría de la plantación.
 - Modelo inicial de inventario, herramientas, ledger, scheduler y Outbox en PostgreSQL.
 - Pruebas unitarias iniciales del dominio.
