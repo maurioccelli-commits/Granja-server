@@ -392,3 +392,208 @@ Las alertas informan y priorizan, pero no ejecutan cosechas, ventas ni traslados
 10. Una alerta no ejecuta acciones automáticamente.
 
 **Estado:** especificación de interfaz y comportamiento; no implementada ni desplegada por este documento.
+
+
+## 22. Alcance del módulo de almacenes y conservación
+
+Este módulo define el comportamiento de inventario poscosecha, depósitos ventilados y cámaras especializadas. Es una especificación funcional para el diseño de Mini Granja MGR; no implica implementación, migración ni despliegue.
+
+Objetivos:
+- conservar lotes durante un plazo limitado;
+- permitir que el jugador decida entre venta inmediata y almacenamiento;
+- hacer posible la especulación de precios sin convertirla en una estrategia sin coste ni riesgo;
+- evitar pérdidas súbitas o silenciosas por falta de espacio o averías;
+- mantener trazabilidad desde la parcela hasta la venta.
+
+Principios obligatorios:
+1. Cosechar no equivale a vender ni aumenta la oferta ya vendida del mercado.
+2. Cada cosecha crea uno o más lotes trazables.
+3. La edad de la fruta comienza en la cosecha y nunca se reinicia por traslado, división, cambio de cámara o reparación.
+4. La refrigeración ralentiza el deterioro; no rejuvenece ni conserva indefinidamente.
+5. Solo se aplica el beneficio de una instalación cuando el fruto es compatible con su perfil de conservación.
+6. La capacidad se controla en kg y se comparte entre los lotes asignados al mismo compartimento.
+7. La falta de espacio nunca autoriza a borrar inventario ni a superar la capacidad.
+
+## 23. Modelo de lote y trazabilidad
+
+Cada lote debe conservar como mínimo:
+- identificador único;
+- cultivo y variedad/material vegetal;
+- parcela y ejemplares de origen;
+- fecha y ciclo de cosecha;
+- cantidad inicial, cantidad disponible y cantidad reservada;
+- fecha/hora de ingreso al almacén;
+- edad poscosecha acumulada;
+- frescura/estado comercial;
+- instalación y compartimento actuales;
+- historial de traslados y condiciones de conservación;
+- estado: disponible, reservado, vendido parcialmente, agotado, caducado o en incidencia;
+- versión de las reglas de deterioro.
+
+La división de un lote crea identificadores hijos vinculados al lote de origen. Los lotes hijos heredan fecha de cosecha, edad, frescura y trazabilidad; nunca reciben una vida útil nueva. Una venta parcial descuenta únicamente la cantidad confirmada y deja el remanente con su historial intacto.
+
+No se fusionan automáticamente lotes de fechas distintas. La interfaz puede agruparlos visualmente por cultivo y estado, pero debe conservar su identidad interna.
+
+## 24. Asignación de cosecha y gestión de capacidad
+
+Al confirmar una cosecha, el servidor determina la capacidad libre real y las instalaciones compatibles.
+
+Orden de asignación automática:
+1. compartimento compatible con mayor protección poscosecha y espacio suficiente;
+2. otro compartimento compatible con espacio suficiente;
+3. depósito ventilado, si admite ese fruto y queda espacio;
+4. si no existe capacidad, la cantidad no recolectada permanece en planta, sujeta a su propio límite de cosecha y deterioro pre-cosecha.
+
+La asignación automática nunca debe colocar un fruto en una cámara incompatible solo para liberar espacio. Si no hay destino compatible, se informa al jugador y se ofrece cosechar parcialmente hasta el límite de almacenamiento disponible.
+
+El jugador puede seleccionar manualmente el destino entre instalaciones compatibles. La selección manual no puede anular los controles de compatibilidad, capacidad o estado operativo.
+
+La reserva de capacidad y la creación del lote deben formar una sola operación transaccional. Dos cosechas simultáneas no pueden ocupar el mismo espacio libre. Si la operación falla, se revierte tanto la reserva de capacidad como la extracción de fruta de la planta.
+
+Una cámara puede contener varios cultivos compatibles. La capacidad se comparte dentro de cada compartimento; cuando hay compartimentos independientes, cada uno tiene su propio límite y perfil. La capacidad total visible es la suma de los compartimentos, pero no implica que cualquier fruto pueda usar cualquier espacio.
+
+## 25. Familias de cámaras y compatibilidad
+
+La especialización se organiza por perfiles poscosecha, no por una cámara exclusiva para cada especie. Los valores de temperatura y duración que siguen son parámetros iniciales de diseño y deben considerarse provisionales cuando no exista evidencia específica para la variedad.
+
+| Instalación/perfil | Cultivos admitidos inicialmente | Condición de diseño |
+|---|---|---|
+| Depósito ventilado | Frutos que toleren almacenamiento breve sin frío; compatibilidad definida por cultivo | Sin refrigeración; menor coste y mayor deterioro |
+| Cámara de bayas | Frambuesa, zarzamora, arándano, grosellas | Perfil frío y humedad alta; referencia de trabajo 0–1 °C |
+| Compartimento de frutos andinos | Agraz y, de forma provisional, maqui | Perfil propio; no asumir que todos los frutos andinos comparten idéntica tolerancia |
+| Cámara de uchuva | Uchuva CORPOICA Andina | Perfil moderado; 6 °C como valor inicial de juego, no como óptimo varietal confirmado |
+| Cámara subtropical | Lulo y curuba, con parámetros separados por cultivo | Perfil configurable; no tratar ambos frutos como si tuvieran idéntica sensibilidad al frío |
+| Cámara de granadilla | Granadilla | Perfil templado; referencia inicial cercana a 10 °C |
+| Zona de enfriamiento rápido | Recepción temporal de lotes recién cosechados compatibles | Reduce el tiempo inicial sin enfriar; no sustituye al compartimento de conservación |
+
+Murtilla y calafate pueden utilizar un compartimento frío de bayas solo con su perfil de cultivo y duración correspondiente. Saúco puede entrar en una zona de enfriamiento rápido y luego en un perfil compatible; su duración para Sambucus australis sigue siendo de baja confianza. No se debe inferir compatibilidad por el solo hecho de que dos frutos sean pequeños.
+
+La cámara modular avanzada puede ofrecer compartimentos con temperatura independiente. Esto permite alojar familias distintas sin imponer una condición térmica universal.
+
+## 26. Vida útil inicial de balance
+
+Los siguientes plazos son parámetros iniciales para prototipar el sistema. No representan una garantía científica por cultivar. La vida útil real depende de madurez, manipulación, enfriamiento y condiciones; el juego abstrae esos factores en perfiles simples.
+
+| Cultivo | Depósito ventilado (días) | Cámara compatible (días) |
+|---|---:|---:|
+| Frambuesa Heritage | 2 | 4 |
+| Zarzamora Tupi | 2 | 4 |
+| Arándano Bluecrop | 7 | 14 |
+| Grosella roja Rovada | 7 | 21 |
+| Grosella negra Ben Sarek | 7 | 21 |
+| Grosella blanca Blanka | 7 | 14 |
+| Uchuva CORPOICA Andina | 7 | 18 |
+| Agraz | 21 | 35 |
+| Murtilla Red Pearl-INIA | 5 | 20 |
+| Maqui seleccionado | 2 | 10 |
+| Calafate | 5 | 18 |
+| Saúco S. australis | 1 | 5 |
+| Lulo de Castilla | 5 | 18 |
+| Curuba Momix | 7 | 20 |
+| Granadilla | 14 | 24 |
+
+La confianza es desigual: existen referencias poscosecha razonables para varias especies, pero no siempre para el cultivar exacto del catálogo. Maqui y saúco S. australis son especialmente provisionales. Los valores podrán calibrarse sin cambiar la estructura del motor, mediante versiones de reglas.
+
+## 27. Deterioro, traslados y frescura
+
+Para la primera versión se adopta una aproximación lineal por tiempo equivalente. Cada tramo de tiempo consume una fracción de la vida útil correspondiente a la condición real del lote:
+
+E = suma(días en condición / vida útil de esa condición)
+
+frescura = 100 × max(0, 1 - E)
+
+Donde E es la fracción acumulada de vida poscosecha consumida; los días en condición son el tiempo transcurrido bajo una instalación y perfil determinados; y la vida útil de esa condición es el plazo de referencia del cultivo bajo ese perfil.
+
+El cálculo es acumulativo e irreversible. Al mover un lote, se cierra el tramo anterior y comienza otro con la nueva condición. No se recalcula el pasado como si la fruta hubiera estado siempre en la nueva cámara.
+
+Estados comerciales iniciales:
+- 100–90%: excelente;
+- 89–70%: fresca;
+- 69–50%: conservada;
+- 49–30%: deteriorada;
+- 29–1%: muy deteriorada;
+- 0%: caducada y no vendible.
+
+Los umbrales y descuentos comerciales son parámetros de balance, no mediciones fisiológicas. El motor debe conservar el valor continuo de frescura; los estados son etiquetas de interfaz.
+
+Una cámara incompatible, apagada o averiada no concede el beneficio de conservación. La condición real se registra por tramos. La fruta no recupera frescura después de reparar la cámara. La reparación restaura el funcionamiento para el tiempo futuro.
+
+El enfriamiento rápido puede modelarse inicialmente como un atributo de recepción que selecciona el perfil de conservación aplicable desde el ingreso. No hace falta simular minutos individuales en la primera versión, pero sí registrar si el lote entró en la ventana de enfriamiento definida para su cultivo.
+
+## 28. Averías, mantenimiento y recuperación
+
+Estados de instalación:
+- operativa;
+- mantenimiento próximo;
+- averiada;
+- en reparación.
+
+Una avería genera alerta y cambia la condición de conservación desde el momento registrado. El sistema debe permitir trasladar lotes a otra instalación compatible si existe capacidad. No se destruye inventario de inmediato ni se reinicia su reloj.
+
+Si no hay espacio alternativo, el lote continúa deteriorándose según la condición efectiva registrada. La interfaz muestra el riesgo y permite al jugador decidir. Los plazos de gracia, costes de reparación y probabilidad de avería quedan pendientes de calibración económica; no se fijan arbitrariamente en esta especificación.
+
+El impago de mantenimiento no elimina la cámara ni destruye los lotes. Puede degradar su eficiencia o llevarla a un estado de servicio limitado, con aviso previo y reglas visibles. La transición debe ser gradual y auditable.
+
+## 29. Costes y decisión de conservar o vender
+
+Los costes se separan para evitar cobrar dos veces por el mismo consumo:
+- inversión inicial de construcción/compra;
+- mantenimiento fijo por período;
+- energía variable por tiempo de funcionamiento y perfil térmico;
+- coste adicional por manipulación o enfriamiento, si el juego decide incorporarlo;
+- coste variable por kg únicamente si representa un servicio distinto de la energía.
+
+No se asignan importes monetarios definitivos hasta contrastarlos con la economía ya existente del juego. Las capacidades iniciales de referencia para las instalaciones siguen siendo 100 kg (depósito ventilado), 300 kg (cámara pequeña), 1.000 kg (industrial) y 2.500 kg (avanzada); son escalones de diseño, no tamaños comerciales obligatorios.
+
+La decisión económica compara el ingreso neto de vender ahora con el ingreso neto esperado de conservar y vender después:
+
+beneficio_almacenamiento = ingreso_futuro_neto - ingreso_venta_inmediata
+
+El ingreso futuro debe considerar precio de mercado al vender, frescura y descuento comercial, cantidad que sobreviva, energía, mantenimiento imputable y manipulación. La inversión inicial se amortiza a lo largo de su vida útil y no se carga íntegramente a cada cosecha.
+
+La interfaz puede mostrar una simulación orientativa, nunca prometer un precio futuro. El mercado puede bajar mientras el jugador almacena; la fruta puede deteriorarse antes de que el precio se recupere.
+
+## 30. Interfaz de almacén y ficha de lote
+
+Vista general:
+- capacidad total, ocupada y libre;
+- ocupación por instalación y compartimento;
+- lotes por cultivo y estado;
+- alertas de caducidad, avería, incompatibilidad o falta de espacio;
+- coste de funcionamiento del período;
+- opción de ordenar por FEFO (vence primero) como orden predeterminado.
+
+Ficha de lote:
+- cultivo/variedad y parcela de origen;
+- fecha de cosecha y edad poscosecha;
+- cantidad inicial, disponible y reservada;
+- frescura actual y estado comercial;
+- instalación/compartimento;
+- historial de condiciones y traslados;
+- estimación de plazo restante bajo la condición actual;
+- acciones permitidas: vender, trasladar, dividir o consultar historial.
+
+FEFO es el orden predeterminado para sugerir qué lote vender primero, pero el jugador puede elegir otro lote. La selección manual no altera la edad ni la frescura.
+
+La vista de cámara muestra perfil compatible, temperatura objetivo/real abstraída, estado operativo, capacidad, lotes alojados, mantenimiento y coste estimado. Las cámaras no requieren un menú principal independiente: se administran dentro de Almacenes.
+
+## 31. Pruebas de aceptación del almacenamiento
+
+1. Cada cosecha confirmada crea un lote trazable y no registra una venta.
+2. La suma de cantidades disponibles, reservadas y vendidas parcialmente concilia con la cantidad inicial del lote.
+3. Un lote no puede superar la capacidad del compartimento.
+4. Dos ingresos concurrentes no pueden ocupar dos veces el mismo espacio.
+5. La asignación automática solo elige instalaciones compatibles.
+6. Si no hay espacio compatible, la cosecha no recogida permanece en planta y la interfaz explica el límite.
+7. Dividir o trasladar un lote conserva fecha, edad, frescura e historial.
+8. La frescura nunca aumenta por traslado, reparación o cambio de cámara.
+9. Una cámara averiada deja de aplicar su beneficio desde el momento registrado.
+10. Reparar una cámara no restaura la frescura perdida.
+11. Un lote con frescura cero no puede venderse.
+12. La venta parcial descuenta solo la cantidad confirmada.
+13. FEFO ordena por vencimiento estimado, sin impedir la selección manual.
+14. Una operación fallida revierte tanto el movimiento del lote como la reserva de capacidad.
+15. Los costes de energía y mantenimiento no se duplican mediante un cargo por kg equivalente.
+16. Los cambios futuros de vida útil quedan versionados y no reescriben silenciosamente el historial de lotes existentes.
+
+**Estado:** especificación funcional de almacenes y conservación; parámetros de vida útil, perfiles y costes aún sujetos a calibración. No implementada ni desplegada.
