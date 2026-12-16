@@ -19,14 +19,15 @@
 - Modelo inicial de inventario, herramientas, ledger, scheduler y Outbox en PostgreSQL.
 - Pruebas unitarias iniciales del dominio.
 - Pruebas de validación Telegram initData: firma válida, firma alterada, datos vencidos, parámetros duplicados y límites de tamaño/configuración.
-- GitHub Actions para formato, tests y Clippy.
+- GitHub Actions con PostgreSQL aislado para migraciones, tests de integración y Clippy.
+- Primitivas de cola persistente: reclamación concurrente con `SKIP LOCKED`, leases, recuperación de tareas vencidas, reintentos y finalización condicionada al propietario del lease.
 
 ## Alcance que NO se declara terminado
 
 Esta versión es una **fundación de backend ejecutable**, no un juego completo listo para jugadores.
 
 No están implementados todavía:
-- Worker que avance automáticamente etapas/cosechas mientras el jugador está desconectado.
+- Worker de dominio que avance automáticamente etapas/cosechas mientras el jugador está desconectado. La infraestructura de leases y cola existe, pero no hay consumidor agrícola activo ni reglas temporales aprobadas.
 - Motor de cosecha que calcule y liquide producción.
 - Almacenamiento operativo con capacidad definitiva.
 - Consumo real de herramientas e insumos.
@@ -57,8 +58,8 @@ Tampoco se otorga un almacén de 100 kg, agua, fertilizante ni herramientas: can
 ## Próxima puerta de calidad
 
 Antes de considerar esta versión instalable:
-1. Ejecutar GitHub Actions y corregir compilación, tests y Clippy; la comprobación de formato rustfmt aún no está habilitada en CI.
-2. Ejecutar la migración sobre PostgreSQL local desechable.
+1. Mantener GitHub Actions verde; las migraciones, pruebas de PostgreSQL y cola persistente ya tienen cobertura de integración. La comprobación de formato rustfmt aún no está habilitada en CI.
+2. Probar bootstrap concurrente, reintentos por caída de proceso y recuperación de leases con múltiples workers.
 3. Probar autenticación con initData real de un bot de prueba.
 4. Añadir pruebas de integración para bootstrap concurrente e idempotencia.
 5. Implementar worker y ciclo productivo solo después de cerrar parámetros de cosecha.
