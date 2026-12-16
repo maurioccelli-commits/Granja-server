@@ -28,7 +28,7 @@ pub fn validate_init_data(init_data: &str, bot_token: &str) -> Result<TelegramUs
     let received_hash = hex::decode(received_hash).map_err(|_| ())?;
     let auth_date: i64 = pairs.get("auth_date").ok_or(())?.parse().map_err(|_| ())?;
     let now = chrono::Utc::now().timestamp();
-    if auth_date > now + 60 || now - auth_date > 86_400 { return Err(()); }
+    if auth_date > now + 60 || auth_date < now - 86_400 { return Err(()); }
     let check_string = pairs.iter().filter(|(key, _)| key.as_str() != "hash")
         .map(|(key, value)| format!("{key}={value}")).collect::<Vec<_>>().join("\n");
     let mut secret_mac = HmacSha256::new_from_slice(b"WebAppData").map_err(|_| ())?;
@@ -79,6 +79,19 @@ mod tests {
         let token = "test-bot-token";
         let old = (Utc::now() - Duration::days(2)).timestamp();
         assert!(validate_init_data(&signed_init_data(old, token), token).is_err());
+    }
+
+    #[test]
+    fn rejects_future_init_data() {
+        let token = "test-bot-token";
+        let future = (Utc::now() + Duration::minutes(2)).timestamp();
+        assert!(validate_init_data(&signed_init_data(future, token), token).is_err());
+    }
+
+    #[test]
+    fn rejects_extreme_old_timestamp_without_overflow() {
+        let token = "test-bot-token";
+        assert!(validate_init_data(&signed_init_data(i64::MIN, token), token).is_err());
     }
 
     #[test]
