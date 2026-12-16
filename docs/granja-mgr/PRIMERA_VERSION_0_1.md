@@ -26,6 +26,10 @@
 - Despachador de lotes (`worker::run_batch`): reclama un lote y deriva cada evento al consumidor de dominio protegido. Los fallos de base de datos liberan el evento para reintento con el retraso que proporciona el llamador; una anomalía de versión terminaliza el evento como `superseded` con auditoría y no lo reintenta; lease perdido se contabiliza sin robar el evento; errores permanentes ya terminalizados por el consumidor se contabilizan como fallidos. La función procesa un lote por invocación y no crea por sí sola un daemon/servicio continuo.
 - Recuperación del scheduler: los leases vencidos pueden reclamarse por otro worker; el propietario anterior no puede completar el evento. `fail_exhausted_events` mueve a `failed` los eventos expirados que agotaron su presupuesto de intentos. La reclamación también aplica ese límite atómicamente: antes de entregar un lote, la misma sentencia terminaliza eventos vencidos agotados y solo reclama eventos por debajo del máximo de intentos. Las pruebas cubren reclamaciones concurrentes sin duplicar leases, expiración real de lease medida en tiempo, rechazo del propietario anterior y respeto del retraso configurado antes de reintentar. Los eventos de dominio con `aggregate_version` obsoleta o referencias a cohortes inexistentes se terminalizan como `superseded` y dejan traza de auditoría. Los tipos de evento no soportados se terminalizan como `failed` y se auditan. Los errores permanentes de reglaset provisional y fase inválida también se terminalizan como `failed` con auditoría. Las pruebas de estas rutas nuevas, el despachador de lotes y la recuperación simulada del worker aprobaron CI `49849843086`.
 
+
+- Supervisor de ejecución continua (src/worker_loop.rs): incorpora configuración explícita y validada, polling configurable, acumulación de métricas de lotes y apagado cooperativo mediante tokio::sync::watch. Si se solicita el apagado mientras un lote está ejecutándose, el lote termina antes de salir y no se inicia otro. Si se descarta el emisor del canal, también se interpreta como apagado. No crea tareas en segundo plano ni se conecta desde main.rs; es una biblioteca invocable por una futura composición de servicio. Incluye pruebas de configuración inválida, apagado previo al arranque y emisor desconectado sin acceder a PostgreSQL.
+- Demo web estática (frontend/web-preview/index.html): interfaz de observación independiente del login Telegram y del backend. Sus datos son únicamente estado JavaScript en memoria; no usa cookies, almacenamiento local, API ni PostgreSQL. Al recargar se reinicia. La plantación de 42 Heritage es solo una interacción visual; no crea cohortes reales ni agenda eventos.
+
 ## Alcance que NO se declara terminado
 
 Esta versión es una **fundación de backend ejecutable**, no un juego completo listo para jugadores.
@@ -37,7 +41,7 @@ No están implementados todavía:
 - Consumo real de herramientas e insumos.
 - Mercado de fruta, precios, ventas y distribución de MGR.
 - Ledger transaccional balanceado con reglas completas.
-- Tutorial guiado completo y frontend con pantallas de inventario/almacén/mercado. La interfaz Telegram inicial sí está incluida.
+- Tutorial guiado completo y frontend con pantallas de inventario/almacén/mercado. La interfaz Telegram inicial sí está incluida; existe además una demo web estática de sesión efímera.
 - TON Connect, depósitos/retiros, Telegram Stars, anuncios o integraciones externas.
 
 La tabla de eventos programados y las estructuras de inventario son base de persistencia, no evidencia de que esos procesos estén activos.
@@ -68,7 +72,7 @@ Antes de considerar esta versión instalable:
 4. Añadir pruebas de integración para bootstrap concurrente e idempotencia.
 5. Extender el consumidor transaccional al siguiente evento solo después de aprobar parámetros agronómicos; cosecha e inventario deben permanecer desactivados hasta completar sus reglas.
 6. Implementar inventario y almacenamiento antes de habilitar cosecha real.
-7. Construir el frontend Mini App y el flujo de tutorial.
+7. Extender la demo web con pantallas de inventario, mercado y administración; después construir y validar el flujo completo de Telegram Mini App.
 
 ## Comandos locales
 
