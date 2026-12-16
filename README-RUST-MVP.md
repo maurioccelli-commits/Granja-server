@@ -19,7 +19,7 @@ Incluye:
 - No se habilitan cosechas, ventas, precios, conversiones MGR, retiros, depósitos, Stars, anuncios ni Gram/TON.
 - No se otorgan aún agua, fertilizante, herramientas ni almacén con capacidades definitivas; el kit sigue pendiente de aprobación.
 - La tabla de cosechas y el scheduler son cimientos de esquema, no un motor terminado.
-- No hay frontend Telegram en esta entrega.
+- Incluye una interfaz web inicial de Telegram servida desde la misma API; todavía no es una experiencia jugable completa.
 - No hay política de producción, secretos ni configuración Railway.
 
 Los parámetros agronómicos sembrados en el catálogo son provisionales y están marcados como tales. La ruta de plantación registra el acto y las 42 plantas, pero no programa cosechas con fechas inventadas.
@@ -42,6 +42,7 @@ La aplicación ejecuta migraciones al iniciar. Usar solo una base de desarrollo 
 
 ## Rutas
 
+- `GET /` interfaz Mini App Telegram.
 - `GET /health`
 - `POST /api/auth/telegram` con JSON `{"init_data":"..." }`
 - `GET /api/farm` con `Authorization: Bearer <token>`
