@@ -92,7 +92,7 @@ async fn plant_heritage(State(state): State<Arc<AppState>>, headers: HeaderMap) 
         .bind(planting).bind(ruleset).execute(&mut *tx).await.map_err(internal)?;
     sqlx::query("UPDATE game.parcels SET status='occupied' WHERE id=$1").bind(parcel).execute(&mut *tx).await.map_err(internal)?;
     sqlx::query(r#"INSERT INTO audit.audit_events (actor_type,actor_id,action,target_type,target_id,metadata) VALUES ('player',$1,'plant_heritage','parcel',$2,'{"plants":42,"ruleset_version":1}'::jsonb)"#).bind(player).bind(parcel).execute(&mut *tx).await.map_err(internal)?;
-    let response = serde_json::json!({"planted":true,"plants":42,"cultivar":"Heritage","message":"Cohorte plantada. El calendario agronómico está pendiente de parámetros validados."});
+    let response = serde_json::json!({"planted":true,"plants":42,"cultivar":"Heritage","message":"Plantín establecido trasplantado. Comienza la etapa de adaptación postrasplante; el calendario productivo aún no está habilitado."});
     sqlx::query("UPDATE operations.idempotency_records SET response=$3 WHERE scope=$1 AND idempotency_key=$2 AND request_hash=$4")
         .bind(&scope).bind(request_key).bind(&response).bind(Sha256::digest(b"plant_heritage:v1").to_vec()).execute(&mut *tx).await.map_err(internal)?;
     tx.commit().await.map_err(internal)?;
