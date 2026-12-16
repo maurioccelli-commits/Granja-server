@@ -489,5 +489,63 @@ async fn productive_phase_consumer_is_atomic_and_rejects_provisional_rulesets() 
     assert_eq!(superseded_audit, 1);
     assert_eq!(version_after_stale, 2);
 
+    // An event whose cohort was deleted or never existed is terminally
+    // superseded and audited instead of cycling through lease retries.
+    let orphan_cohort_id = uuid::Uuid::new_v4();
+    let orphan_event_id: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO operations.scheduled_events (aggregate_type,aggregate_id,event_type,sequence_no,due_at,idempotency_key,aggregate_version) VALUES ('crop_cohort',$1,'crop.phase.productive',2,now()-interval '1 second',$2,1) RETURNING id"
+    )
+    .bind(orphan_cohort_id)
+    .bind(format!("domain-worker:orphan:{}", uuid::Uuid::new_v4()))
+    .fetch_one(&pool)
+    .await
+    .expect("insert orphan cohort event");
+
+    // An unknown event type must be moved to failed with an audit record.
+    let unsupported_event_id: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO operations.scheduled_events (aggregate_type,aggregate_id,event_type,sequence_no,due_at,idempotency_key,aggregate_version) VALUES ('crop_cohort',$1,'crop.harvest.execute',3,now()-interval '1 second',$2,2) RETURNING id"
+    )
+    .bind(cohort_id)
+    .bind(format!("domain-worker:unsupported:{}", uuid::Uuid::new_v4()))
+    .fetch_one(&pool)
+    .await
+    .expect("insert unsupported event");
+
+    let terminal_claim = granja_mgr::worker::claim_due_events(
+        &pool, "terminal-worker", 10, 60, 3
+    ).await.expect("claim orphan and unsupported events");
+    assert!(terminal_claim.iter().any(|event| event.id == orphan_event_id));
+    assert!(terminal_claim.iter().any(|event| event.id == unsupported_event_id));
+
+    granja_mgr::domain_worker::process_productive_phase_event(
+        &pool, orphan_event_id, "terminal-worker"
+    ).await.expect("orphan event is superseded");
+    let orphan_status: String = sqlx::query_scalar(
+        "SELECT status FROM operations.scheduled_events WHERE id=$1"
+    ).bind(orphan_event_id).fetch_one(&pool).await.expect("read orphan status");
+    assert_eq!(orphan_status, "superseded");
+
+    let unsupported_result = granja_mgr::domain_worker::process_productive_phase_event(
+        &pool, unsupported_event_id, "terminal-worker"
+    ).await;
+    assert_eq!(
+        unsupported_result,
+        Err(granja_mgr::domain_worker::DomainWorkerError::UnsupportedEvent)
+    );
+    let unsupported_status: String = sqlx::query_scalar(
+        "SELECT status FROM operations.scheduled_events WHERE id=$1"
+    ).bind(unsupported_event_id).fetch_one(&pool).await.expect("read unsupported status");
+    assert_eq!(unsupported_status, "failed");
+
+    let terminal_audit_count: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM audit.audit_events WHERE action IN ('scheduled_event_orphaned','scheduled_event_unsupported') AND metadata->>'event_id' IN ($1, $2)"
+    )
+    .bind(orphan_event_id.to_string())
+    .bind(unsupported_event_id.to_string())
+    .fetch_one(&pool)
+    .await
+    .expect("count terminal event audit records");
+    assert_eq!(terminal_audit_count, 2);
+
     pool.close().await;
 }
