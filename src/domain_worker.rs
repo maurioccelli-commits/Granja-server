@@ -211,7 +211,17 @@ pub async fn process_productive_phase_event(
     .map_err(|_| DomainWorkerError::Database)?;
 
     if updated.rows_affected() != 1 {
-        return Err(DomainWorkerError::StaleEvent);
+        terminalize_event(
+            &mut tx, event_id, worker_id, "superseded",
+            "scheduled_event_superseded", "crop_cohort", event.1,
+            "Cohort changed before the guarded phase transition could be applied",
+            serde_json::json!({
+                "event_id": event_id,
+                "event_version": expected_version
+            }),
+        ).await?;
+        tx.commit().await.map_err(|_| DomainWorkerError::Database)?;
+        return Ok(());
     }
 
     sqlx::query(
