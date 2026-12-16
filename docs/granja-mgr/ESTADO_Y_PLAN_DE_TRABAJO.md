@@ -109,3 +109,8 @@ No modificar `main`, Mini Granja existente, datos, servicios Railway ni bases pr
 ## 6. Auditoría inicial del repositorio heredado
 
 Se inspeccionó el árbol Git y los archivos de entrada. El repositorio actual es Node.js/JavaScript; no contiene `Cargo.toml` ni archivos `.rs`. La carpeta `postgres-native/` también es una línea Node.js con PostgreSQL, no una base Rust. Se documentó el inventario, los límites y la consecuencia para el proyecto nuevo en `AUDITORIA_REPOSITORIO_ORIGEN.md`. No se ejecutaron pruebas, no se instalaron dependencias y no se accedió a bases de datos ni servicios. La fase de auditoría sigue abierta: falta revisar selectivamente reglas, contratos y documentos útiles antes de fijar la estructura del workspace Rust.
+
+
+## 7. Auditoría funcional heredada
+
+Se revisaron los documentos de identidad vegetal, mercado de plantas vivas, vivero administrativo, modelo lógico independiente, mapas de dominio/rutas y ciclo de vida del sistema anterior. Los principios de trazabilidad, lotes de semillas, historial auditable, idempotencia y control de concurrencia quedan como requisitos candidatos compatibles. El mercado de plantas vivas, el vivero administrativo y la granularidad de identidad individual quedan pendientes de priorización y aprobación para fases posteriores; no forman parte obligatoria de la primera versión. El análisis detallado está en `AUDITORIA_FUNCIONAL_HEREDADA.md`.
