@@ -928,3 +928,47 @@ Criterios:
 8. Todos los cálculos pueden reconstruirse desde el registro de jornada y operaciones.
 
 **Estado:** curva marginal aprobada; presión heredada y demanda sublineal documentadas como modelo de simulación inicial. El parámetro λ = 0,80, los valores de demanda por fruto y los límites de ajuste quedan pendientes de simulaciones de balance. Esta documentación no implica implementación ni despliegue.
+
+
+## 47. Simulación normalizada de crecimiento de comunidad
+
+Para validar la demanda sublineal sin inventar kg diarios, se utiliza primero una escala normalizada. Con N_ref = 10 jugadores activos efectivos, el multiplicador comunitario es:
+
+| Jugadores efectivos | Multiplicador de demanda comunitaria |
+|---:|---:|
+| 10 | 1,000 |
+| 50 | 2,236 |
+| 100 | 3,162 |
+| 500 | 7,071 |
+
+Estos multiplicadores no son kg ni demanda total. La demanda total de cada fruto también incluye su componente externa y sus parámetros propios.
+
+Ejemplo puramente ilustrativo, si para un fruto D_ext = 1 unidad y D_com,ref = 1 unidad, la demanda total normalizada sería 2,000; 3,236; 4,162 y 8,071 unidades respectivamente. La proporción 1:1 entre demanda externa y comunitaria es solo una demostración matemática y no está aprobada como configuración de ningún fruto.
+
+Antes de fijar parámetros reales se debe simular cada fruto con distintas proporciones de demanda externa/comunitaria y diferentes niveles de jugadores activos. No se deben copiar los mismos valores absolutos entre frutos.
+
+## 48. Recuperación de presión: comportamiento temporal
+
+Con el parámetro de prueba λ = 0,80 y sin nuevo excedente, la presión heredada sigue esta trayectoria:
+
+| Jornadas sin nuevo excedente | Presión restante respecto al inicio |
+|---:|---:|
+| 0 | 100,00% |
+| 1 | 80,00% |
+| 2 | 64,00% |
+| 3 | 51,20% |
+| 4 | 40,96% |
+| 5 | 32,77% |
+| 6 | 26,21% |
+| 7 | 20,97% |
+
+La tabla describe únicamente la disipación matemática del estado heredado. No representa una promesa de recuperación del precio en el mismo porcentaje, porque el factor de precio también depende de las ventas nuevas y de la demanda fijada para cada jornada.
+
+Pruebas de sensibilidad requeridas antes de congelar λ:
+- λ = 0,60: recuperación más rápida;
+- λ = 0,80: caso base propuesto;
+- λ = 0,90: recuperación más lenta.
+
+Comparar para cada caso los días necesarios para salir del factor mínimo, volver a factor 0,90 y alcanzar factor 1,10, bajo distintas secuencias de ventas. No elegir el parámetro por intuición: registrar los resultados y comprobar que no premie el acopio abusivo ni castigue permanentemente un mercado tras una sola jornada excepcional.
+
+**Estado:** ejemplos normalizados y protocolo de sensibilidad documentados. No se asignaron kg de demanda ni valores económicos absolutos.
