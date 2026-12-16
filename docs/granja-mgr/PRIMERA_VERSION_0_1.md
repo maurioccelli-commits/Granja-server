@@ -245,3 +245,33 @@ La evidencia consultada confirma que las especies tienen arquitecturas distintas
 5. Validar si el sorteo individual genera un valor escalar o un conjunto de límites dimensionales coherentes con el perfil de cada especie.
 
 **Criterio de seguridad de diseño:** hasta resolver estos pendientes, la interfaz puede mostrar el porcentaje conceptual de tamaño, pero no se debe implementar una fórmula productiva ni generar porcentajes iniciales ficticios. Esta investigación no altera la curva de producción, el calendario de cosecha, los cuidados ni el ruleset provisional Heritage.
+
+
+### Propuesta de arquitectura del sorteo de tamaño — pendiente de aprobación
+
+**Conclusión de la investigación:** no es apropiado sortear de manera independiente cada dimensión morfológica. La arquitectura de una planta presenta relaciones entre rasgos, pero esas relaciones no son idénticas en todas las especies ni necesariamente lineales.
+
+- En frambuesa, la arquitectura se describe mediante cantidad de cañas, longitud y diámetro de cañas y número de laterales. Estudios de arquitectura de cañas han observado correlaciones entre algunas dimensiones, pero también relaciones parciales o compensatorias entre rasgos. Referencias: [estudio de arquitectura de cañas de frambuesa](https://www.mdpi.com/2077-0472/16/7/742), [Crandall et al., influencia del número y diámetro de cañas](https://journals.ashs.org/downloadpdf/view/journals/jashs/99/6/article-p524.pdf).
+- En arándano, la morfología se describe con altura, anchura, volumen de copa, tamaño de corona y descriptores de forma. El volumen no se comporta necesariamente con la misma precisión que las dimensiones lineales. Referencia: [Jiang et al. (2019), 3D point cloud data to quantitatively characterize size and shape of shrub crops](https://pmc.ncbi.nlm.nih.gov/articles/PMC6441659/).
+- En árboles, las relaciones entre altura, diámetro del tronco y anchura de copa dependen de la arquitectura y de la especie; no corresponde asumir una proporción universal. Referencia: [The global spectrum of tree crown architecture, Nature Communications (2025)](https://www.nature.com/articles/s41467-025-60262-x).
+
+#### Alternativas evaluadas
+
+1. **Sortear cada dimensión de forma independiente:** descartada como diseño por defecto. Puede generar combinaciones morfológicas improbables y no respeta las correlaciones observadas.
+2. **Sortear un único valor y tratarlo como una medida física universal:** descartada. Una misma medida no representa correctamente cañas, arbustos, enredaderas y árboles.
+3. **Sorteo individual coherente con un perfil morfológico por especie/variedad:** alternativa recomendada para desarrollar. El sorteo genera una configuración individual conjunta, dentro de límites naturales y relaciones morfológicas documentadas para esa especie/variedad.
+
+#### Diseño recomendado para validar
+
+- Cada ejemplar conserva un **tamaño máximo individual inmutable**.
+- El tamaño máximo se representa internamente mediante las dimensiones físicas máximas que correspondan a su perfil biológico, no mediante una altura universal.
+- Esas dimensiones se generan como un conjunto coherente mediante un modelo conjunto o reglas alométricas específicas de especie/variedad. No se sortea cada dimensión sin relación con las demás.
+- El juego presenta un porcentaje de tamaño actual de 0 % a 100 % respecto del tamaño máximo individual. El índice que sintetiza varias dimensiones deberá definirse por perfil, con una metodología verificable y sin ponderaciones inventadas.
+- El porcentaje mostrado es una medida de avance hacia el tamaño máximo propio del ejemplar; no es un percentil de rareza entre ejemplares, no expresa rendimiento y no permite comparar tamaños físicos absolutos entre especies.
+- Si no existe evidencia suficiente para estimar un modelo conjunto o relaciones alométricas, el perfil no se inventa: se mantiene pendiente y no se habilita el sorteo productivo de esa especie.
+
+#### Consecuencia para el sorteo y la identidad
+
+El sorteo se ejecuta una sola vez cuando el sistema genera el plantín establecido en vivero. El resultado queda persistido e inmutable. Trasplantes, consultas, reintentos, cambios de período y cosechas no vuelven a sortear ni modifican el tamaño máximo asignado. El tamaño actual puede cambiar por el desarrollo y los cuidados, pero nunca superar el máximo individual.
+
+**Estado de esta sección:** recomendación técnica documentada para evaluación; no constituye aprobación final del modelo estadístico, de distribuciones, rangos, parámetros, ecuaciones alométricas ni fórmula de índice compuesto.
