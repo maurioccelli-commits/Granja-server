@@ -126,3 +126,14 @@ Cuando dos documentos entren en conflicto:
 | D-009 | APROBADA | Se reutilizarán principalmente reglas de juego, especificaciones, conocimiento y datos de referencia que hayan sido revisados y validados. No se reutilizarán automáticamente infraestructura, lógica ejecutable, base de datos ni estado del juego anterior. |
 | D-010 | APROBADA | La base de datos, jugadores, cuentas, saldos, inventarios y progresos del juego nuevo serán completamente nuevos e independientes. |
 | D-011 | APROBADA | Cualquier componente aislado del repositorio anterior solo podrá reconsiderarse como excepción después de una auditoría técnica y de seguridad; la regla predeterminada es reconstruirlo para Rust. |
+
+
+## 11. Identidad vegetal y mercados secundarios
+
+| ID | Estado | Decisión |
+|---|---|---|
+| A-008 | PENDIENTE | La granularidad de identidad individual por planta y el pasaporte biológico completo deben definirse según las necesidades de la primera versión; no asumir que las 42 plantas iniciales requieren desde el inicio toda la complejidad del diseño histórico. |
+| M-008 | PENDIENTE | El mercado P2P de plantas vivas y el vivero administrativo se conservan como propuestas funcionales históricas, pero su prioridad, fase de incorporación y alcance deben aprobarse antes de diseñarlos como módulos obligatorios. |
+| M-009 | PENDIENTE | No están aprobados precios, cupos, comisiones, destino de ingresos, garantías ni reglas de liquidación del mercado de plantas vivas. |
+| A-009 | APROBADA | No migrar ni hacer backfill de plantas, árboles, plantaciones, semillas, cosechas o inventarios del sistema anterior; la identidad agrícola del juego nuevo nace dentro de su propio dominio. |
+| A-010 | APROBADA | No se aprueba tokenización NFT ni transacciones blockchain por cada planta individual. |
