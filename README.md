@@ -1,3 +1,13 @@
+# AVISO — nueva Mini Granja MGR independiente (Rust)
+
+La primera versión nueva se encuentra en `Cargo.toml`, `src/`, `migrations/` y `frontend/telegram-mini-app/`. Su guía es [README-RUST-MVP.md](./README-RUST-MVP.md) y su alcance/limitaciones están en [PRIMERA_VERSION_0_1.md](./docs/granja-mgr/PRIMERA_VERSION_0_1.md).
+
+Los archivos JavaScript/Node.js históricos que permanecen en este repositorio pertenecen al sistema anterior y **no forman parte del runtime de la nueva aplicación Rust**. Se conservan como antecedentes auditados; no se deben ejecutar ni desplegar como si fueran el juego nuevo.
+
+La rama es de desarrollo aislado. No contiene autorización para migrar datos, conectar producción ni desplegar servicios.
+
+---
+
 # Granja — servidor (Telegram)
 
 Sin dependencias: solo necesita **Node 22.5 o superior**. No hay `npm install`.
