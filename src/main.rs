@@ -71,7 +71,14 @@ async fn plant_heritage(State(state): State<Arc<AppState>>, headers: HeaderMap) 
         .bind(&scope).bind(request_key).fetch_optional(&mut *tx).await.map_err(internal)?.flatten();
     if let Some(response) = prior { tx.commit().await.map_err(internal)?; return Ok((StatusCode::OK, Json(response))); }
     let request_hash = Sha256::digest(b"plant_heritage:v1").to_vec();
-    sqlx::query("INSERT INTO operations.idempotency_records (scope,idempotency_key,request_hash) VALUES ($1,$2,$3)").bind(&scope).bind(request_key).bind(request_hash).execute(&mut *tx).await.map_err(internal)?;
+    let inserted = sqlx::query("INSERT INTO operations.idempotency_records (scope,idempotency_key,request_hash) VALUES ($1,$2,$3) ON CONFLICT (scope,idempotency_key) DO NOTHING")
+        .bind(&scope).bind(request_key).bind(request_hash).execute(&mut *tx).await.map_err(internal)?;
+    if inserted.rows_affected() == 0 {
+        let response: Option<serde_json::Value> = sqlx::query_scalar("SELECT response FROM operations.idempotency_records WHERE scope=$1 AND idempotency_key=$2")
+            .bind(&scope).bind(request_key).fetch_optional(&mut *tx).await.map_err(internal)?.flatten();
+        if let Some(response) = response { tx.commit().await.map_err(internal)?; return Ok((StatusCode::OK, Json(response))); }
+        return Err(ApiError::new(StatusCode::CONFLICT,"Request with this idempotency key is already being processed"));
+    }
     let parcel: Uuid = sqlx::query_scalar("SELECT p.id FROM game.parcels p JOIN game.farms f ON f.id=p.farm_id WHERE f.player_id=$1 AND p.code='P-001' FOR UPDATE").bind(player).fetch_one(&mut *tx).await.map_err(internal)?;
     let already: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM game.plantings WHERE parcel_id=$1 AND status='active')").bind(parcel).fetch_one(&mut *tx).await.map_err(internal)?;
     if already { return Err(ApiError::new(StatusCode::CONFLICT, "Parcel already has an active planting")); }
