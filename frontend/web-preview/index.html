@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#172f25">
+<title>Mini Granja MGR · Demo web</title>
+<style>
+:root{--forest:#172f25;--green:#315b3d;--leaf:#6f9257;--lime:#c5d99a;--cream:#f4f2e9;--paper:#fffefa;--ink:#26352b;--muted:#778278;--line:#e4e6dc;--gold:#c99a4b;--red:#a65b4d}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:15px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button{font:inherit;cursor:pointer}.shell{max-width:1180px;margin:auto;padding:22px 24px 40px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px}.brand{display:flex;align-items:center;gap:12px}.logo{width:44px;height:44px;border-radius:15px;background:var(--forest);display:grid;place-items:center;color:var(--lime);font-size:24px}.brand strong{display:block;font-size:17px;letter-spacing:-.03em}.brand small{color:var(--muted)}
+.demo-pill{display:flex;align-items:center;gap:8px;border:1px solid #e1c98f;background:#fff8e8;color:#80602c;padding:8px 12px;border-radius:99px;font-size:12px;font-weight:750;letter-spacing:.04em}.dot{width:7px;height:7px;border-radius:50%;background:#c69a43}
+.hero{background:var(--forest);color:#fff;border-radius:26px;padding:30px 32px;position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:center;gap:24px}.hero:after{content:"";position:absolute;width:300px;height:300px;border:1px solid #ffffff16;border-radius:50%;right:7%;top:-180px;box-shadow:0 0 0 35px #ffffff08,0 0 0 70px #ffffff06}.hero-copy{position:relative;z-index:1;max-width:580px}.eyebrow{text-transform:uppercase;font-size:11px;letter-spacing:.16em;color:var(--lime);font-weight:750}.hero h1{font-size:clamp(28px,4vw,42px);line-height:1.05;letter-spacing:-.045em;margin:10px 0}.hero p{color:#d0dbd0;margin:0;max-width:530px}.hero-mark{font-size:76px;opacity:.95;position:relative;z-index:1;margin-right:5%}
+.layout{display:grid;grid-template-columns:1fr 310px;gap:18px;margin-top:18px}.maincol,.sidecol{min-width:0}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.card{background:var(--paper);border:1px solid var(--line);border-radius:19px;padding:18px}.stat-label{font-size:12px;color:var(--muted)}.stat-value{font-size:27px;font-weight:780;letter-spacing:-.04em;margin-top:5px}.stat-foot{font-size:11px;color:var(--muted);margin-top:2px}.stat-icon{float:right;font-size:20px}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:22px 2px 10px}.section-head h2{font-size:17px;margin:0;letter-spacing:-.025em}.section-head span{font-size:12px;color:var(--muted)}
+.parcel{overflow:hidden;padding:0}.parcel-top{padding:18px 20px;display:flex;justify-content:space-between;align-items:center}.parcel-top h3{margin:0;font-size:16px}.status{border-radius:99px;background:#edf2e7;color:#496b3e;padding:6px 10px;font-size:11px;font-weight:750}.field{min-height:210px;background:linear-gradient(180deg,#dce7d1 0%,#c7d9b6 54%,#9bb77e 54%,#8ba66d 100%);position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden}.sun{position:absolute;right:12%;top:18%;width:38px;height:38px;border-radius:50%;background:#f7e4a8;box-shadow:0 0 0 12px #f7e4a833}.rows{position:absolute;bottom:-18px;left:6%;right:6%;height:130px;display:flex;justify-content:space-around;transform:perspective(180px) rotateX(28deg)}.rowline{width:13%;border-radius:50% 50% 0 0;background:#6b8754;border:2px solid #597448;display:flex;justify-content:space-evenly;align-items:flex-start;padding-top:12px}.plant-icon{font-size:22px;filter:drop-shadow(0 2px 1px #405d36)}.empty-copy{position:relative;z-index:2;background:#ffffffd9;border-radius:14px;padding:12px 16px;text-align:center;max-width:245px;box-shadow:0 6px 20px #2c45231a}.empty-copy strong{display:block;font-size:14px}.empty-copy small{color:var(--muted);font-size:11px}
+.parcel-bottom{padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:14px}.parcel-bottom p{margin:0;font-size:13px;color:var(--muted)}.primary{border:0;border-radius:12px;background:var(--green);color:white;padding:12px 17px;font-size:13px;font-weight:750;white-space:nowrap}.primary:hover{background:var(--forest)}.primary:disabled{opacity:.45;cursor:not-allowed}
+.sidecol .card+.card{margin-top:12px}.balance{background:var(--forest);color:white;border:0}.balance .stat-label{color:#c1d0c1}.balance .stat-value{font-size:32px}.balance small{color:#c1d0c1}.balance-note{font-size:11px;color:#c1d0c1;margin-top:10px;padding-top:10px;border-top:1px solid #ffffff24}
+.activity{display:flex;gap:11px;align-items:flex-start;padding:11px 0;border-bottom:1px solid var(--line)}.activity:last-child{border:0;padding-bottom:0}.activity-icon{width:32px;height:32px;border-radius:11px;background:#edf2e7;display:grid;place-items:center}.activity strong{display:block;font-size:12px}.activity small{color:var(--muted);font-size:11px}
+.progress{height:7px;border-radius:99px;background:#edf0e8;overflow:hidden;margin:10px 0 6px}.progress i{display:block;width:0;height:100%;background:var(--leaf);transition:width .3s}
+.nav{display:flex;gap:7px;margin:18px 0 0;overflow:auto}.nav button{border:1px solid var(--line);border-radius:99px;background:transparent;color:var(--muted);padding:8px 14px;font-size:12px;white-space:nowrap}.nav button.active{background:var(--forest);color:white;border-color:var(--forest)}.nav button:disabled{opacity:.5;cursor:not-allowed}
+.notice{margin-top:16px;background:#fff8e8;border:1px solid #eee0bc;color:#775f36;border-radius:14px;padding:12px 14px;font-size:12px}.toast{min-height:20px;color:var(--green);font-size:12px;margin-top:9px}
+.reset{border:1px solid var(--line);background:transparent;color:var(--muted);padding:8px 12px;border-radius:10px;font-size:11px}.reset:hover{background:white}
+footer{padding:25px 4px 0;text-align:center;color:var(--muted);font-size:11px}
+@media(max-width:800px){.layout{grid-template-columns:1fr}.sidecol{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sidecol .card+.card{margin:0}.hero-mark{font-size:58px;margin-right:0}}
+@media(max-width:560px){.shell{padding:14px 13px 30px}.top{align-items:flex-start}.demo-pill{font-size:10px;padding:7px 9px}.hero{padding:24px 21px;border-radius:20px}.hero-mark{font-size:44px}.stats{gap:8px}.card{padding:14px}.stat-value{font-size:22px}.stat-label{font-size:10px}.stat-foot{font-size:9px}.sidecol{grid-template-columns:1fr}.parcel-bottom{align-items:flex-start;flex-direction:column}.parcel-bottom .primary{width:100%}.field{min-height:185px}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="top">
+    <div class="brand"><div class="logo">🌱</div><div><strong>Mini Granja <span style="color:var(--leaf)">MGR</span></strong><small>Panel de desarrollo</small></div></div>
+    <div class="demo-pill"><i class="dot"></i> SESIÓN DE PRUEBA</div>
+  </div>
+  <section class="hero">
+    <div class="hero-copy"><div class="eyebrow">Bienvenido a tu campo</div><h1>Tu granja empieza acá.</h1><p>Un espacio de prueba para recorrer la experiencia agrícola mientras construimos el juego.</p></div>
+    <div class="hero-mark" aria-hidden="true">🌾</div>
+  </section>
+  <nav class="nav" aria-label="Secciones">
+    <button class="active" data-tab="farm">Mi granja</button>
+    <button disabled title="En desarrollo">Cultivos · pronto</button>
+    <button disabled title="En desarrollo">Inventario · pronto</button>
+    <button disabled title="En desarrollo">Mercado · pronto</button>
+  </nav>
+  <div class="layout">
+    <main class="maincol">
+      <div class="stats">
+        <section class="card"><span class="stat-icon">📐</span><div class="stat-label">Superficie inicial</div><div class="stat-value">101 m²</div><div class="stat-foot">Parcela P-001 · demo</div></section>
+        <section class="card"><span class="stat-icon">🌿</span><div class="stat-label">Plantas</div><div class="stat-value" id="plantCount">0 / 42</div><div class="stat-foot" id="plantCaption">Parcela sin plantar</div></section>
+        <section class="card"><span class="stat-icon">🧺</span><div class="stat-label">Cosechas</div><div class="stat-value">0</div><div class="stat-foot">Motor aún no habilitado</div></section>
+      </div>
+      <div class="section-head"><h2>Mi parcela</h2><span>Parcela P-001</span></div>
+      <section class="card parcel">
+        <div class="parcel-top"><div><h3>Sector de frambuesas</h3><span class="stat-label">Cultivo de referencia · Heritage</span></div><span class="status" id="parcelStatus">DISPONIBLE</span></div>
+        <div class="field">
+          <div class="sun"></div>
+          <div class="rows" id="rows" hidden>
+            <div class="rowline"><span class="plant-icon">🌱</span><span class="plant-icon">🌱</span></div>
+            <div class="rowline"><span class="plant-icon">🌱</span><span class="plant-icon">🌱</span></div>
+            <div class="rowline"><span class="plant-icon">🌱</span><span class="plant-icon">🌱</span></div>
+            <div class="rowline"><span class="plant-icon">🌱</span><span class="plant-icon">🌱</span></div>
+            <div class="rowline"><span class="plant-icon">🌱</span><span class="plant-icon">🌱</span></div>
+          </div>
+          <div class="empty-copy" id="fieldCopy"><strong>Tu parcela está lista</strong><small>Cuando quieras, podés iniciar la plantación de demostración.</small></div>
+        </div>
+        <div class="parcel-bottom">
+          <p id="parcelDescription">Superficie disponible: 101 m². Sin producción ni cosechas activas.</p>
+          <button class="primary" id="plantButton">Plantar 42 Heritage</button>
+        </div>
+      </section>
+      <div class="section-head"><h2>Actividad de la sesión</h2><button class="reset" id="resetButton">Reiniciar demo</button></div>
+      <section class="card">
+        <div class="activity"><div class="activity-icon">👋</div><div><strong>Sesión de demostración iniciada</strong><small>Datos temporales en este navegador.</small></div></div>
+        <div class="activity" id="plantActivity" hidden><div class="activity-icon">🌱</div><div><strong>Plantación de prueba realizada</strong><small>42 plantas Heritage · estado inicial de establecimiento.</small></div></div>
+        <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      </section>
+    </main>
+    <aside class="sidecol">
+      <section class="card balance"><div class="stat-label">Saldo de demostración</div><div class="stat-value">0 <span style="font-size:15px">MGR</span></div><small>Moneda interna simulada</small><div class="balance-note">No representa tokens reales. No hay wallet, compras ni retiros conectados.</div></section>
+      <section class="card"><div class="section-head" style="margin:0 0 12px"><h2>Estado del cultivo</h2><span id="phaseLabel">Sin plantar</span></div><div class="stat-label">Progreso de la demostración</div><div class="progress"><i id="progressBar"></i></div><div class="stat-foot" id="progressText">Esperando inicio de plantación</div><div class="notice" style="margin-top:13px">Las fechas de crecimiento, rendimientos y cosechas están desactivadas hasta validar las reglas agronómicas.</div></section>
+      <section class="card"><div class="section-head" style="margin:0 0 7px"><h2>En desarrollo</h2></div><div class="activity"><div class="activity-icon">📦</div><div><strong>Inventario y almacén</strong><small>Próxima etapa visual</small></div></div><div class="activity"><div class="activity-icon">🛒</div><div><strong>Mercado de productos</strong><small>Sin precios ni operaciones</small></div></div><div class="activity"><div class="activity-icon">⚙️</div><div><strong>Administración</strong><small>Funciones por construir</small></div></div></section>
+    </aside>
+  </div>
+  <footer>Mini Granja MGR · Entorno visual de prueba · No guarda datos · Al recargar, la sesión vuelve al inicio.</footer>
+</div>
+<script>
+(() => {
+  // Deliberately memory-only: no localStorage, cookies, API or database calls.
+  let planted = false;
+  const $ = id => document.getElementById(id);
+  function render(){
+    $("plantCount").textContent = planted ? "42 / 42" : "0 / 42";
+    $("plantCaption").textContent = planted ? "Plantación de demostración" : "Parcela sin plantar";
+    $("parcelStatus").textContent = planted ? "OCUPADA" : "DISPONIBLE";
+    $("parcelDescription").textContent = planted ? "42 plantas Heritage registradas en esta sesión. No se simulan fechas ni cosechas." : "Superficie disponible: 101 m². Sin producción ni cosechas activas.";
+    $("plantButton").disabled = planted;
+    $("plantButton").textContent = planted ? "Plantación realizada" : "Plantar 42 Heritage";
+    $("rows").hidden = !planted;
+    $("fieldCopy").hidden = planted;
+    $("plantActivity").hidden = !planted;
+    $("phaseLabel").textContent = planted ? "Establecimiento" : "Sin plantar";
+    $("progressBar").style.width = planted ? "15%" : "0%";
+    $("progressText").textContent = planted ? "Plantación registrada · desarrollo automático desactivado" : "Esperando inicio de plantación";
+  }
+  $("plantButton").addEventListener("click",()=>{
+    planted = true;
+    render();
+    $("toast").textContent = "Plantación de demostración registrada. El cambio solo existe en esta sesión.";
+  });
+  $("resetButton").addEventListener("click",()=>{
+    planted = false;
+    render();
+    $("toast").textContent = "Demostración reiniciada. Los datos temporales volvieron al estado inicial.";
+  });
+  render();
+})();
+</script>
+</body>
+</html>
