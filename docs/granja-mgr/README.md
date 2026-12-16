@@ -17,6 +17,7 @@ Esta carpeta es la guía de referencia del nuevo juego agrícola independiente M
 - `ESTADO_Y_PLAN_DE_TRABAJO.md`: alcance, fases, criterios de aceptación y estado real.
 - `HISTORIAL_Y_RECONCILIACION.md`: documentos de origen, conflictos y decisiones reemplazadas.
 - `AUDITORIA_REPOSITORIO_ORIGEN.md`: inventario técnico inicial y límites de reutilización del código heredado.
+- `AUDITORIA_FUNCIONAL_HEREDADA.md`: revisión de requisitos históricos útiles, conflictos y funciones que siguen pendientes de alcance.
 
 ## Regla de mantenimiento
 
