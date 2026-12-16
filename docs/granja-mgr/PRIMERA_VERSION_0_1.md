@@ -86,3 +86,14 @@ cargo run
 ```
 
 Usar una base PostgreSQL nueva y exclusiva. No conectar a producción.
+
+
+## Durabilidad de herramientas — modelo inicial y puerta de implementación
+
+La migración `0004_tool_durability_bounds.sql` añade `uses_max` a `inventory.tool_instances`. La restricción de base de datos exige que `uses_max` y `uses_remaining` sean ambos NULL (durabilidad todavía no calibrada) o ambos no nulos, no negativos y con `uses_remaining <= uses_max`. El servicio de concesión valida y persiste ambos valores, y la auditoría registra el máximo y el remanente.
+
+Regla aprobada para el kit: la tijera tiene 8 usos, correspondientes a las ocho cosechas anuales de referencia de frambuesa. Regaderas, azadas y palas mantienen durabilidad NULL hasta calibrar sus operaciones; no se les asigna por analogía el valor 8. Herramientas agotadas no podrán utilizarse hasta reparación o reemplazo. El desgaste no altera por sí mismo la cantidad de kilos producidos.
+
+La prueba de concesión comprueba tijera 8/8, restricciones de concesiones iniciales y administrativas, rechazo de valores negativos o fuera de rango, auditoría e idempotencia. Una clave reutilizada con un contenido distinto debe producir `IdempotencyConflict`; la regresión detectada en la prueba fue que el caso conflictivo usaba por error otra clave. Se corrigió para reutilizar la misma clave y variar el contenido. CI `49868240224`, commit `6351e92f7b76206f4c71b809a7eba3305f0ad364`, aprobó `cargo test --all-targets` y `cargo clippy --all-targets -- -D warnings` con PostgreSQL aislado.
+
+**Todavía no se implementa el consumo de usos.** La cosecha real y su confirmación transaccional no existen todavía; el consumidor de eventos actual solo avanza la fase productiva y no modifica inventario. Descontar usos desde una operación independiente permitiría desgastar herramientas sin cosecha confirmada, por lo que se prohíbe ese diseño. El siguiente paso seguro es completar la operación de cosecha real —incluyendo su lote, movimiento auditable, idempotencia y confirmación atómica— y, dentro de esa misma transacción, descontar exactamente un uso de la tijera utilizada. Si la cosecha falla, se cancela, se repite por idempotencia o pertenece al tutorial simulado, no debe descontarse durabilidad ni alterarse inventario real. La implementación queda bloqueada hasta aprobar y codificar las reglas de rendimiento/cantidad de cosecha y la transacción de cosecha.
