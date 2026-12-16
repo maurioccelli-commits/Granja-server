@@ -45,10 +45,6 @@ async fn telegram_login(State(state): State<Arc<AppState>>, Json(input): Json<Te
     let _parcel = sqlx::query("INSERT INTO game.parcels (farm_id,code,area_m2,status) VALUES ($1,'P-001',101,'available') ON CONFLICT (farm_id,code) DO NOTHING")
         .bind(farm).execute(&mut *tx).await.map_err(internal)?;
     let parcel_id: Uuid = sqlx::query_scalar("SELECT id FROM game.parcels WHERE farm_id=$1 AND code='P-001'").bind(farm).fetch_one(&mut *tx).await.map_err(internal)?;
-    let storage_exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM inventory.storage_locations WHERE farm_id=$1 AND code='S-001')").bind(farm).fetch_one(&mut *tx).await.map_err(internal)?;
-    if !storage_exists {
-        sqlx::query("INSERT INTO inventory.storage_locations (farm_id,code,capacity,capacity_unit) VALUES ($1,'S-001',100,'kg')").bind(farm).execute(&mut *tx).await.map_err(internal)?;
-    }
     let token: String = rand::thread_rng().sample_iter(&Alphanumeric).take(48).map(char::from).collect();
     let token_hash = Sha256::digest(token.as_bytes()).to_vec();
     sqlx::query("INSERT INTO identity.sessions (telegram_account_id,token_hash,expires_at) VALUES ($1,$2,$3)")
@@ -65,9 +61,14 @@ async fn farm_view(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Re
     Ok(Json(FarmView { farm_id: row.0, parcel_id: row.1, parcel_area_m2: row.2, parcel_status: row.3, cohort_phase: row.4.unwrap_or_else(|| "none".into()), plants: row.5.unwrap_or(0), mgr_balance: "0".into() }))
 }
 
-async fn plant_heritage(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Result<impl IntoResponse, (StatusCode, Json<ApiError>)> {
+async fn plant_heritage(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Result<(StatusCode, Json<serde_json::Value>), (StatusCode, Json<ApiError>)> {
     let player = authenticate(&state.db, &headers).await?;
+    let request_key = headers.get("idempotency-key").and_then(|v| v.to_str().ok()).filter(|v| !v.trim().is_empty() && v.len() <= 128).ok_or_else(|| ApiError::new(StatusCode::BAD_REQUEST,"Idempotency-Key header is required (max 128 characters)"))?;
     let mut tx = state.db.begin().await.map_err(internal)?;
+    let prior: Option<serde_json::Value> = sqlx::query_scalar("SELECT response FROM operations.idempotency_records WHERE scope='plant_heritage' AND idempotency_key=$1").bind(request_key).fetch_optional(&mut *tx).await.map_err(internal)?.flatten();
+    if let Some(response) = prior { tx.commit().await.map_err(internal)?; return Ok((StatusCode::OK, Json(response))); }
+    let request_hash = Sha256::digest(b"plant_heritage:v1").to_vec();
+    sqlx::query("INSERT INTO operations.idempotency_records (scope,idempotency_key,request_hash) VALUES ('plant_heritage',$1,$2)").bind(request_key).bind(request_hash).execute(&mut *tx).await.map_err(internal)?;
     let parcel: Uuid = sqlx::query_scalar("SELECT p.id FROM game.parcels p JOIN game.farms f ON f.id=p.farm_id WHERE f.player_id=$1 AND p.code='P-001' FOR UPDATE").bind(player).fetch_one(&mut *tx).await.map_err(internal)?;
     let already: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM game.plantings WHERE parcel_id=$1 AND status='active')").bind(parcel).fetch_one(&mut *tx).await.map_err(internal)?;
     if already { return Err(ApiError::new(StatusCode::CONFLICT, "Parcel already has an active planting")); }
@@ -78,7 +79,11 @@ async fn plant_heritage(State(state): State<Arc<AppState>>, headers: HeaderMap) 
     sqlx::query("UPDATE game.parcels SET status='occupied' WHERE id=$1").bind(parcel).execute(&mut *tx).await.map_err(internal)?;
     sqlx::query("INSERT INTO audit.audit_events (actor_type,actor_id,action,target_type,target_id,metadata) VALUES ('player',$1,'plant_heritage','parcel',$2,'{"plants":42,"ruleset_version":1}'::jsonb)").bind(player).bind(parcel).execute(&mut *tx).await.map_err(internal)?;
     tx.commit().await.map_err(internal)?;
-    Ok((StatusCode::CREATED, Json(serde_json::json!({"planted":true,"plants":42,"cultivar":"Heritage","message":"Cohorte plantada. El calendario agronómico está pendiente de parámetros validados."}))))
+    let response = serde_json::json!({"planted":true,"plants":42,"cultivar":"Heritage","message":"Cohorte plantada. El calendario agronómico está pendiente de parámetros validados."});
+    sqlx::query("UPDATE operations.idempotency_records SET response=$3 WHERE scope='plant_heritage' AND idempotency_key=$1 AND request_hash=$2")
+        .bind(request_key).bind(Sha256::digest(b"plant_heritage:v1").to_vec()).bind(&response).execute(&mut *tx).await.map_err(internal)?;
+    tx.commit().await.map_err(internal)?;
+    Ok((StatusCode::CREATED, Json(response)))
 }
 
 async fn authenticate(db: &PgPool, headers: &HeaderMap) -> Result<Uuid, (StatusCode, Json<ApiError>)> {
