@@ -94,3 +94,13 @@ Una entrega no se considera terminada solo por compilar. Debe incluir:
 ## 5. Límites operativos
 
 No modificar `main`, Mini Granja existente, datos, servicios Railway ni bases productivas. No aplicar migraciones, desplegar, mover MGR ni operar billeteras sin autorización específica. La autorización de trabajar en el repositorio del nuevo juego no equivale a autorización para tocar producción.
+
+
+## 6. Decisión aprobada: reconstrucción en Rust desde cero
+
+- Aclaración aprobada por el usuario: al realizarse el nuevo juego en Rust, no se espera reutilizar mucho de la implementación anterior.
+- El nuevo juego se construirá como aplicación Rust independiente; no habrá portado ni migración automática del código JavaScript/Node.js heredado.
+- El repositorio anterior se auditará para consultar reglas, comportamiento y documentación, no para convertirlo en la base del nuevo runtime.
+- Se reutilizarán principalmente reglas, especificaciones, conocimiento y datos de referencia revisados y validados.
+- Infraestructura, lógica ejecutable, base de datos y estado del juego anterior no se heredan. Jugadores, cuentas, saldos, inventarios y progreso serán nuevos.
+- Una excepción de reutilización de un componente aislado requiere auditoría técnica y de seguridad explícita.
