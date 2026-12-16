@@ -54,3 +54,8 @@ La identidad vegetal individual, la trazabilidad de plantas vivas y el mercado d
 ## 4. Estado de revisión
 
 Esta guía registra los conflictos principales conocidos y la nueva fuente de verdad. La revisión exhaustiva de cada documento, migración y archivo de código del árbol todavía debe completarse. No se declara que todos los archivos heredados estén auditados ni que el código nuevo esté implementado.
+
+
+## 5. Decisión de reconstrucción del software
+
+La decisión más reciente del usuario aclara que, dado que el backend será Rust, el nuevo juego debe reconstruirse como aplicación independiente y no migrar ni portar automáticamente la implementación anterior JavaScript/Node.js. El código heredado sirve para inspección y comprensión del comportamiento existente, no como base de código asumida. Se conservarán como insumos las reglas, especificaciones, conocimiento y datos de referencia que se revisen y validen. No se heredan infraestructura, lógica ejecutable, DB, jugadores, cuentas, saldos, inventarios ni progreso. Solo se podrá proponer reutilizar un componente aislado tras auditoría técnica y de seguridad.
