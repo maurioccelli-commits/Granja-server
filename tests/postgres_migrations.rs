@@ -114,3 +114,165 @@ async fn initial_migration_is_repeatable_and_enforces_core_invariants() {
 
     pool.close().await;
 }
+
+
+#[tokio::test]
+async fn productive_phase_consumer_is_atomic_and_rejects_provisional_rulesets() {
+    let pool = test_pool().await;
+    sqlx::migrate!("./migrations")
+        .run(&pool)
+        .await
+        .expect("apply migrations");
+
+    let crop_id: uuid::Uuid = sqlx::query_scalar(
+        "SELECT id FROM agronomy.crop_catalog WHERE crop_code='raspberry'"
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("read Heritage catalog entry");
+    let ruleset_id: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO agronomy.crop_rulesets (crop_catalog_id,version,parameters,source_notes,provisional) VALUES ($1,2,'{}'::jsonb,'integration fixture',true) RETURNING id"
+    )
+    .bind(crop_id)
+    .fetch_one(&pool)
+    .await
+    .expect("create isolated provisional ruleset");
+
+    let telegram_id: i64 = sqlx::query_scalar(
+        "SELECT (extract(epoch FROM clock_timestamp()) * 1000000)::bigint"
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("generate unique test identity");
+    let account_id: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO identity.telegram_accounts (telegram_user_id) VALUES ($1) RETURNING id"
+    )
+    .bind(telegram_id)
+    .fetch_one(&pool)
+    .await
+    .expect("create test identity");
+    let player_id: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO game.players (telegram_account_id) VALUES ($1) RETURNING id"
+    )
+    .bind(account_id)
+    .fetch_one(&pool)
+    .await
+    .expect("create test player");
+    let farm_id: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO game.farms (player_id) VALUES ($1) RETURNING id"
+    )
+    .bind(player_id)
+    .fetch_one(&pool)
+    .await
+    .expect("create test farm");
+    let parcel_id: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO game.parcels (farm_id,code,area_m2,status) VALUES ($1,$2,101,'occupied') RETURNING id"
+    )
+    .bind(farm_id)
+    .bind(format!("domain-worker-{}", uuid::Uuid::new_v4()))
+    .fetch_one(&pool)
+    .await
+    .expect("create test parcel");
+    let planting_id: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO game.plantings (parcel_id,crop_ruleset_id,planted_at,status,request_key) VALUES ($1,$2,now(),'active',$3) RETURNING id"
+    )
+    .bind(parcel_id)
+    .bind(ruleset_id)
+    .bind(format!("domain-worker:{}", uuid::Uuid::new_v4()))
+    .fetch_one(&pool)
+    .await
+    .expect("create test planting");
+    let cohort_id = uuid::Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO game.crop_cohorts (id,planting_id,quantity_planted,quantity_active,phase,planted_at,ruleset_id,state_version) VALUES ($1,$2,42,42,'establishment',now(),$3,1)"
+    )
+    .bind(cohort_id)
+    .bind(planting_id)
+    .bind(ruleset_id)
+    .execute(&pool)
+    .await
+    .expect("create test cohort");
+
+    let event_id: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO operations.scheduled_events (aggregate_type,aggregate_id,event_type,sequence_no,due_at,idempotency_key,aggregate_version) VALUES ('crop_cohort',$1,'crop.phase.productive',0,now()-interval '1 second',$2,1) RETURNING id"
+    )
+    .bind(cohort_id)
+    .bind(format!("domain-worker:{}", uuid::Uuid::new_v4()))
+    .fetch_one(&pool)
+    .await
+    .expect("create productive-phase event");
+
+    let claimed = granja_mgr::worker::claim_due_events(&pool, "domain-worker-a", 10, 60)
+        .await
+        .expect("claim domain event");
+    assert!(claimed.iter().any(|event| event.id == event_id));
+
+    let provisional_result = granja_mgr::domain_worker::process_productive_phase_event(
+        &pool, event_id, "domain-worker-a"
+    ).await;
+    assert_eq!(
+        provisional_result,
+        Err(granja_mgr::domain_worker::DomainWorkerError::ProvisionalRuleset)
+    );
+
+    let phase_after_rejection: String = sqlx::query_scalar(
+        "SELECT phase FROM game.crop_cohorts WHERE id=$1"
+    )
+    .bind(cohort_id)
+    .fetch_one(&pool)
+    .await
+    .expect("verify rejected event did not mutate cohort");
+    let status_after_rejection: String = sqlx::query_scalar(
+        "SELECT status FROM operations.scheduled_events WHERE id=$1"
+    )
+    .bind(event_id)
+    .fetch_one(&pool)
+    .await
+    .expect("verify rejected event remains leased");
+    assert_eq!(phase_after_rejection, "establishment");
+    assert_eq!(status_after_rejection, "processing");
+
+    sqlx::query("UPDATE agronomy.crop_rulesets SET provisional=false WHERE id=$1")
+        .bind(ruleset_id)
+        .execute(&pool)
+        .await
+        .expect("approve isolated test ruleset");
+
+    granja_mgr::domain_worker::process_productive_phase_event(
+        &pool, event_id, "domain-worker-a"
+    )
+    .await
+    .expect("process event with approved ruleset");
+
+    let final_phase: String = sqlx::query_scalar(
+        "SELECT phase FROM game.crop_cohorts WHERE id=$1"
+    )
+    .bind(cohort_id)
+    .fetch_one(&pool)
+    .await
+    .expect("read final cohort phase");
+    let final_status: String = sqlx::query_scalar(
+        "SELECT status FROM operations.scheduled_events WHERE id=$1"
+    )
+    .bind(event_id)
+    .fetch_one(&pool)
+    .await
+    .expect("read final event status");
+    let audit_count: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM audit.audit_events WHERE target_type='crop_cohort' AND target_id=$1 AND action='crop_phase_productive'"
+    )
+    .bind(cohort_id)
+    .fetch_one(&pool)
+    .await
+    .expect("count domain audit events");
+    assert_eq!(final_phase, "productive");
+    assert_eq!(final_status, "completed");
+    assert_eq!(audit_count, 1);
+
+    let replay = granja_mgr::domain_worker::process_productive_phase_event(
+        &pool, event_id, "domain-worker-a"
+    ).await;
+    assert_eq!(replay, Err(granja_mgr::domain_worker::DomainWorkerError::LeaseLost));
+
+    pool.close().await;
+}
