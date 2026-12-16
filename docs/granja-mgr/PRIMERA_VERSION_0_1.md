@@ -153,3 +153,16 @@ La regla histórica del sorteo de creación se conserva con su alcance conocido 
 - La distribución estadística, los límites numéricos, la fórmula de aplicación del potencial a la curva de producción y el modelo de cuidados no se fijan en esta sección: deben recuperarse de las especificaciones aprobadas o calibrarse con evidencia, sin inventar cifras.
 
 Esta precisión prevalece sobre cualquier redacción genérica de la sección anterior que pudiera interpretarse como aprobación de atributos individuales adicionales. Por ahora, el atributo individual confirmado es el potencial máximo sorteado.
+
+### Corrección de precisión del sorteo — tamaño máximo individual
+
+La especificación histórica precisa que el sorteo automático asigna a cada ejemplar un **tamaño máximo individual**, dentro de los límites naturales de su especie y variedad. No debe describirse como un multiplicador de rendimiento ni como una estadística abstracta de potencial productivo.
+
+- El tamaño máximo se sortea una sola vez al generar el ejemplar y queda inmutable.
+- El tamaño actual y el estado de desarrollo son variables distintas del tamaño máximo.
+- Los cuidados permiten que el ejemplar se acerque a su tamaño máximo; cuidados deficientes pueden impedir que lo alcance, limitar su desarrollo y producción o causar su muerte.
+- El superadministrador no elige ni altera el resultado. Los ejemplares regalados siguen el mismo sorteo y las mismas reglas de cuidado.
+- La nueva etapa de entrada —plantín establecido, preparado para iniciar el primer período productivo— no elimina el sorteo de tamaño máximo. El ejemplar llega con desarrollo previo de vivero, pero todavía no se presume que haya alcanzado su tamaño máximo.
+- Debe definirse con evidencia cómo se representa el tamaño actual al trasplante y cómo el tamaño alcanzado interviene en la producción. No se fijan ahora escala, unidades, rangos, distribución, porcentajes ni fórmula.
+
+Esta precisión sustituye cualquier interpretación anterior de “potencial máximo” como rendimiento máximo sorteado. El dato confirmado es el tamaño máximo natural individual; su relación cuantitativa con el rendimiento queda pendiente.
