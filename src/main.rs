@@ -110,7 +110,7 @@ async fn telegram_logout(
     let raw = bearer_token(&headers)?;
     let hash = Sha256::digest(raw.as_bytes()).to_vec();
     let revoked: Option<Uuid> = sqlx::query_scalar(
-        "UPDATE identity.sessions SET revoked_at=now() WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at>now() RETURNING id"
+        "UPDATE identity.sessions SET revoked_at=COALESCE(revoked_at, now()) WHERE token_hash=$1 RETURNING id"
     )
     .bind(hash)
     .fetch_optional(&state.db)
@@ -379,6 +379,16 @@ mod api_integration_tests {
                 .unwrap()
         ).await.unwrap();
         assert_eq!(logout_response.status(), StatusCode::NO_CONTENT);
+        let logout_retry_response = app.clone().oneshot(
+            axum::http::Request::builder()
+                .method("POST")
+                .uri("/api/auth/logout")
+                .header("authorization", format!("Bearer {logout_token}"))
+                .body(axum::body::Body::empty())
+                .unwrap()
+        ).await.unwrap();
+        assert_eq!(logout_retry_response.status(), StatusCode::NO_CONTENT,
+            "repeating logout for the same known session is idempotent");
         let logout_reuse_response = app.clone().oneshot(
             axum::http::Request::builder()
                 .method("GET")
