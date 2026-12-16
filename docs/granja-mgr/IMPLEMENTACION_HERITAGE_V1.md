@@ -68,3 +68,15 @@ La API de plantación registra el material y la fecha de trasplante dentro de la
 El modelo de cohorte continúa agrupando las 42 plantas. No se afirma que existan aún 42 identidades individuales: la identidad por ejemplar, su edad biológica exacta y sus estadísticas individuales quedan para un bloque posterior. No se genera sorteo de tamaño ni porcentaje de salud/producción.
 
 **Criterios de aceptación:** la migración impide que la fecha de generación en vivero sea posterior al trasplante; permite fecha de vivero desconocida; las nuevas plantaciones se marcan como plantín establecido; no se activa calendario, cosecha ni producción automática.
+
+
+## Identidad individual de las plantas
+
+La migración `0006_individual_plant_identity.sql` crea `game.plant_instances`. Cada ejemplar físico recibe un UUID estable y un ordinal único dentro de su cohorte. La operación de plantación crea los 42 registros individuales en la misma transacción que la plantación y la cohorte.
+
+- El ordinal del 1 al 42 es únicamente un identificador estable; no expresa tamaño, calidad, rareza ni productividad.
+- Los reintentos de la solicitud idempotente no duplican los ejemplares.
+- La respuesta de plantación informa `individual_plant_records: 42`.
+- La prueba de integración verifica exactamente 42 identidades, ordinales únicos del 1 al 42 y una sola creación bajo ocho solicitudes concurrentes.
+
+Esta entrega implementa identidad, no mediciones agronómicas. No genera tamaño máximo individual, tamaño actual, producción individual, salud, edad biológica ni estados sanitarios. Tampoco activa sorteo, mortalidad, cosecha o calendario automático. Esos atributos requieren reglas específicas y se añadirán como datos medidos/versionados, sin confundirlos con el identificador del ejemplar.
