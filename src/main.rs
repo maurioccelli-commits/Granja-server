@@ -445,6 +445,20 @@ mod api_integration_tests {
         assert_eq!(farm_body["mgr_balance"], "0");
         assert_eq!(farm_body["farm_id"], farm_ids.iter().next().unwrap().as_str());
 
+        let empty_plants_response = app.clone().oneshot(
+            axum::http::Request::builder()
+                .method("GET")
+                .uri("/api/farm/plants")
+                .header("authorization", format!("Bearer {first_token}"))
+                .body(axum::body::Body::empty())
+                .unwrap()
+        ).await.unwrap();
+        let (empty_plants_status, empty_plants_body) = response_json(empty_plants_response).await;
+        assert_eq!(empty_plants_status, StatusCode::OK);
+        assert_eq!(empty_plants_body["count"], 0);
+        assert_eq!(empty_plants_body["plants"].as_array().unwrap().len(), 0,
+            "an authenticated player without a planting receives an empty list");
+
         // Eight simultaneous HTTP retries with one key must create one planting only.
         let planting_token = logins[3]["token"].as_str().unwrap().to_owned();
         let mut plant_tasks = Vec::new();
