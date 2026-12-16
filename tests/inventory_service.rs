@@ -1,6 +1,6 @@
 use granja_mgr::inventory::{apply_lot_movement, InventoryError, LotMovementRequest};
 use rust_decimal::Decimal;
-use sqlx::{postgres::PgPoolOptions, PgPool};
+use sqlx::{postgres::PgPoolOptions, PgPool, Row};
 use uuid::Uuid;
 
 async fn test_pool() -> PgPool {
