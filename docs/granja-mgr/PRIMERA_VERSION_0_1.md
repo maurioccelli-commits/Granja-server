@@ -196,3 +196,51 @@ El porcentaje de tamaño no equivale al porcentaje de producción. La curva prod
 - El estado de desarrollo permanece separado.
 - El porcentaje inicial de plantín no se inventa ni se vuelve a sortear; requiere referencia de vivero validada.
 - El porcentaje de tamaño no se usa directamente como porcentaje de producción sin una fórmula agronómica aprobada.
+
+
+### Investigación preliminar — perfiles biológicos para medir tamaño
+
+**Estado:** propuesta técnica de investigación; no constituye todavía aprobación de métricas, fórmulas, rangos ni parámetros de producción.
+
+La evidencia consultada confirma que las especies tienen arquitecturas distintas y que la altura aislada no representa de forma suficiente el tamaño estructural de todos los ejemplares. Por tanto, el catálogo deberá asociar a cada especie/variedad un perfil biológico de medición.
+
+#### Perfiles preliminares
+
+1. **Plantas de cañas renovables — frambuesa y zarzamora.**
+   - Variables candidatas: longitud/altura de cañas, diámetro basal, número de cañas y desarrollo de ramificaciones laterales.
+   - La longitud de caña y su diámetro se miden directamente en estudios de frambuesa; la cantidad de cañas y ramificaciones también caracteriza la estructura de la planta.
+   - Referencias: [estudio de arquitectura de cañas de frambuesa (Agriculture, 2026)](https://www.mdpi.com/2077-0472/16/7/742), [University of Minnesota — poda y conducción de frambuesas](https://extension.umn.edu/agriculture/specialty-crops/commercial-fruit-production/raspberry-farming/pruning-and-training-raspberries).
+
+2. **Arbustos de copa y múltiples tallos — arándano, grosellas, agraz, mortiño, murtilla, maqui, calafate y saúco.**
+   - Variables candidatas: altura de planta, dos diámetros de copa perpendiculares, extensión de copa/volumen y, cuando sea biológicamente relevante, cantidad y estructura de tallos o cañas.
+   - Para arándano se han medido altura, dimensiones/extensión, área y volumen de copa, diámetro de corona y anchura. En grosellas y grosellas espinosas la renovación y edad de las cañas también son relevantes para describir la estructura.
+   - Referencias: [ASABE — fenotipado morfológico de arbustos de arándano](https://elibrary.asabe.org/abstract.asp?aid=48081), [MDPI — medición de rasgos morfológicos de arándanos](https://www.mdpi.com/2072-4292/9/12/1250), [Cornell — grosellas y gooseberries](https://www.hort.cornell.edu/fruit/mfruit/gooseberries.html), [University of Minnesota — grosellas y gooseberries](https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-in-minnesota/growing-currants-and-gooseberries-in-the-home-garden).
+
+3. **Plantas ramificadas herbáceas o semileñosas — uchuva/uvilla y lulo/naranjilla.**
+   - Variables candidatas: altura, extensión horizontal de copa en dos ejes, número de tallos principales y diámetro de tallos basales cuando corresponda.
+   - No deben tratarse automáticamente como arbustos leñosos equivalentes: *Physalis peruviana* aparece descrita como hierba/subarbusto o arbusto herbáceo de varios tallos; *Solanum quitoense* como planta erecta semih herbácea/arbustiva.
+   - Referencias: [Kew — *Physalis peruviana* y su morfología](https://powo.science.kew.org/taxon/urn:lsid:ipni.org:names:195473-2/general-information), [FAO EcoCrop — *Physalis peruviana*](https://ecocrop.apps.fao.org/ecocrop/srv/en/cropView?id=1686), [FAO — descripción botánica de *Solanum quitoense*](https://www.fao.org/4/T0006s/T0006s00.pdf#page=135).
+
+4. **Enredaderas trepadoras — curuba y granadilla.**
+   - Variables candidatas: longitud de tallos principales, longitud/desarrollo de laterales y extensión de la cobertura vegetal en los ejes definidos por el perfil.
+   - No se equiparará la longitud de una guía con la altura de un arbusto. La geometría del soporte o sistema de conducción no se incorpora como variable de manejo del juego en esta etapa; el perfil debe poder registrar el crecimiento biológico sin introducir decisiones de manejo fuera del alcance aprobado.
+   - La definición específica de métricas y rangos para cada especie de *Passiflora* requiere fuentes agronómicas adicionales antes de fijar el perfil definitivo.
+
+#### Regla de modelado recomendada
+
+- El perfil biológico puede contener varias dimensiones medibles; no se sumarán ni ponderarán automáticamente.
+- El porcentaje visible seguirá siendo un único indicador de tamaño relativo, entre 0 % y 100 %, pero su índice de cálculo deberá definirse para cada perfil con evidencia y una metodología reproducible.
+- El tamaño máximo sorteado puede necesitar conservar los límites individuales de las dimensiones que componen el perfil, no solo una cifra física genérica.
+- No se asignarán pesos arbitrarios a altura, anchura, volumen, número de cañas o ramificaciones. Tampoco se usará el número de frutos, la cosecha o el rendimiento como medida del tamaño vegetativo.
+- La medición debe comparar el ejemplar consigo mismo y con su máximo individual; no pretende afirmar que un 70 % de tamaño de una especie equivale físicamente a un 70 % de otra.
+- Los candidatos excluidos de la lista activa no se incorporan por aparecer en esta investigación.
+
+#### Pendientes antes de aprobar perfiles
+
+1. Completar referencias específicas para curuba y granadilla y verificar los perfiles de las especies regionales.
+2. Elegir la dimensión primaria o el índice compuesto de cada perfil y justificar su cálculo.
+3. Definir precisión, frecuencia de actualización y tratamiento de medidas faltantes.
+4. Establecer cómo el vivero certifica el tamaño inicial del plantín establecido y cómo ese valor se expresa respecto del máximo sorteado.
+5. Validar si el sorteo individual genera un valor escalar o un conjunto de límites dimensionales coherentes con el perfil de cada especie.
+
+**Criterio de seguridad de diseño:** hasta resolver estos pendientes, la interfaz puede mostrar el porcentaje conceptual de tamaño, pero no se debe implementar una fórmula productiva ni generar porcentajes iniciales ficticios. Esta investigación no altera la curva de producción, el calendario de cosecha, los cuidados ni el ruleset provisional Heritage.
