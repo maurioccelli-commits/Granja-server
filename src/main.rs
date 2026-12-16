@@ -88,11 +88,13 @@ async fn plant_heritage(State(state): State<Arc<AppState>>, headers: HeaderMap) 
     if already { return Err(ApiError::new(StatusCode::CONFLICT, "Parcel already has an active planting")); }
     let ruleset: Uuid = sqlx::query_scalar("SELECT r.id FROM agronomy.crop_rulesets r JOIN agronomy.crop_catalog c ON c.id=r.crop_catalog_id WHERE c.crop_code='raspberry' AND r.version=1").fetch_one(&mut *tx).await.map_err(internal)?;
     let planting: Uuid = sqlx::query_scalar("INSERT INTO game.plantings (parcel_id,crop_ruleset_id,planted_at,status,request_key,planting_material,transplanted_at) VALUES ($1,$2,now(),'active',$3,'established_nursery_plantlet',now()) RETURNING id").bind(parcel).bind(ruleset).bind(&full_request_key).fetch_one(&mut *tx).await.map_err(internal)?;
-    sqlx::query("INSERT INTO game.crop_cohorts (planting_id,quantity_planted,quantity_active,phase,planted_at,last_processed_at,ruleset_id) VALUES ($1,42,42,'establishment',now(),now(),$2)")
-        .bind(planting).bind(ruleset).execute(&mut *tx).await.map_err(internal)?;
+    let cohort: Uuid = sqlx::query_scalar("INSERT INTO game.crop_cohorts (planting_id,quantity_planted,quantity_active,phase,planted_at,last_processed_at,ruleset_id) VALUES ($1,42,42,'establishment',now(),now(),$2) RETURNING id")
+        .bind(planting).bind(ruleset).fetch_one(&mut *tx).await.map_err(internal)?;
+    sqlx::query("INSERT INTO game.plant_instances (cohort_id,plant_number) SELECT $1, n::smallint FROM generate_series(1,42) AS n")
+        .bind(cohort).execute(&mut *tx).await.map_err(internal)?;
     sqlx::query("UPDATE game.parcels SET status='occupied' WHERE id=$1").bind(parcel).execute(&mut *tx).await.map_err(internal)?;
-    sqlx::query(r#"INSERT INTO audit.audit_events (actor_type,actor_id,action,target_type,target_id,metadata) VALUES ('player',$1,'plant_heritage','parcel',$2,'{"plants":42,"ruleset_version":1}'::jsonb)"#).bind(player).bind(parcel).execute(&mut *tx).await.map_err(internal)?;
-    let response = serde_json::json!({"planted":true,"plants":42,"cultivar":"Heritage","message":"Plantín establecido trasplantado. Comienza la etapa de adaptación postrasplante; el calendario productivo aún no está habilitado."});
+    sqlx::query(r#"INSERT INTO audit.audit_events (actor_type,actor_id,action,target_type,target_id,metadata) VALUES ('player',$1,'plant_heritage','parcel',$2,'{"plants":42,"individual_plant_records":42,"ruleset_version":1}'::jsonb)"#).bind(player).bind(parcel).execute(&mut *tx).await.map_err(internal)?;
+    let response = serde_json::json!({"planted":true,"plants":42,"individual_plant_records":42,"cultivar":"Heritage","message":"Plantín establecido trasplantado. Comienza la etapa de adaptación postrasplante; el calendario productivo aún no está habilitado."});
     sqlx::query("UPDATE operations.idempotency_records SET response=$3 WHERE scope=$1 AND idempotency_key=$2 AND request_hash=$4")
         .bind(&scope).bind(request_key).bind(&response).bind(Sha256::digest(b"plant_heritage:v1").to_vec()).execute(&mut *tx).await.map_err(internal)?;
     tx.commit().await.map_err(internal)?;
