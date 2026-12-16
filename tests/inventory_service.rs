@@ -206,3 +206,89 @@ async fn reconciliation_matches_opening_and_legacy_lot_histories_and_detects_dri
     assert_eq!(mismatch.quantity_from_history, Decimal::new(8, 0));
     pool.close().await;
 }
+
+fn tool_request(
+    farm_id: Uuid,
+    origin: &str,
+    tool_type: &str,
+    key: &str,
+) -> granja_mgr::inventory::GrantToolRequest {
+    granja_mgr::inventory::GrantToolRequest {
+        farm_id,
+        tool_type: tool_type.to_string(),
+        origin: origin.to_string(),
+        uses_remaining: None,
+        idempotency_key: key.to_string(),
+        actor_type: "system".to_string(),
+        actor_id: None,
+        reason: "tool grant integration test".to_string(),
+    }
+}
+
+#[tokio::test]
+async fn tool_grant_is_individual_restricted_audited_and_idempotent() {
+    use granja_mgr::inventory::grant_tool_instance;
+
+    let pool = test_pool().await;
+    let (farm_id, _) = fixture(&pool, "1").await;
+    let request = tool_request(farm_id, "starter_grant", "watering_can", "starter-can-1");
+    let first = grant_tool_instance(&pool, request.clone())
+        .await.expect("grant starter tool");
+    assert!(!first.replayed);
+    assert_eq!(first.tool_type, "watering_can");
+    assert_eq!(first.uses_remaining, None);
+
+    let replay = grant_tool_instance(&pool, request)
+        .await.expect("replay starter tool grant");
+    assert_eq!(replay.tool_id, first.tool_id);
+    assert_eq!(replay.movement_id, first.movement_id);
+    assert!(replay.replayed);
+
+    let tool = sqlx::query(
+        "SELECT origin,uses_remaining,transferable,sellable,convertible,status FROM inventory.tool_instances WHERE id=$1"
+    ).bind(first.tool_id).fetch_one(&pool).await.expect("read granted tool");
+    assert_eq!(tool.get::<String, _>("origin"), "starter_grant");
+    assert_eq!(tool.get::<Option<i32>, _>("uses_remaining"), None);
+    assert!(!tool.get::<bool, _>("transferable"));
+    assert!(!tool.get::<bool, _>("sellable"));
+    assert!(!tool.get::<bool, _>("convertible"));
+    assert_eq!(tool.get::<String, _>("status"), "available");
+
+    let movements: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM inventory.inventory_movements WHERE resource_type='tool_instance' AND resource_id=$1"
+    ).bind(first.tool_id).fetch_one(&pool).await.expect("count tool movements");
+    let audits: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM audit.audit_events WHERE action='inventory_tool_granted' AND target_id=$1"
+    ).bind(first.tool_id).fetch_one(&pool).await.expect("count tool audits");
+    assert_eq!(movements, 1);
+    assert_eq!(audits, 1);
+
+    let conflict = grant_tool_instance(
+        &pool,
+        tool_request(farm_id, "starter_grant", "shovel", "starter-can-1"),
+    ).await;
+    assert!(matches!(conflict, Err(InventoryError::IdempotencyConflict)));
+    pool.close().await;
+}
+
+#[tokio::test]
+async fn administrative_tool_grants_remain_restricted_and_invalid_durability_is_rejected() {
+    use granja_mgr::inventory::grant_tool_instance;
+
+    let pool = test_pool().await;
+    let (farm_id, _) = fixture(&pool, "1").await;
+    let mut request = tool_request(farm_id, "admin_grant", "spade", "admin-spade-1");
+    request.uses_remaining = Some(-1);
+    let invalid = grant_tool_instance(&pool, request.clone()).await;
+    assert!(matches!(invalid, Err(InventoryError::InvalidRequest)));
+
+    request.uses_remaining = Some(3);
+    let granted = grant_tool_instance(&pool, request)
+        .await.expect("grant administrative tool");
+    let rights: (bool, bool, bool) = sqlx::query_as(
+        "SELECT transferable,sellable,convertible FROM inventory.tool_instances WHERE id=$1"
+    ).bind(granted.tool_id).fetch_one(&pool).await.expect("read administrative tool rights");
+    assert_eq!(rights, (false, false, false));
+    pool.close().await;
+}
+
