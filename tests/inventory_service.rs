@@ -129,3 +129,80 @@ async fn concurrent_consumers_cannot_drive_lot_below_zero() {
     assert_eq!(movements, 1);
     pool.close().await;
 }
+
+
+fn create_request(farm_id: Uuid, quantity: &str, key: &str) -> granja_mgr::inventory::CreateLotRequest {
+    granja_mgr::inventory::CreateLotRequest {
+        farm_id,
+        lot_type: "consumable".to_string(),
+        crop_catalog_id: None,
+        quantity: quantity.parse().unwrap(),
+        unit: "kg".to_string(),
+        storage_location_id: None,
+        idempotency_key: key.to_string(),
+        actor_type: "player".to_string(),
+        actor_id: None,
+        reason: "inventory lot creation integration test".to_string(),
+    }
+}
+
+#[tokio::test]
+async fn lot_creation_records_opening_movement_and_is_idempotent() {
+    use granja_mgr::inventory::create_lot;
+
+    let pool = test_pool().await;
+    let (farm_id, _) = fixture(&pool, "1").await;
+    let first = create_lot(&pool, create_request(farm_id, "12.5", "create-lot-1"))
+        .await.expect("create lot");
+    assert_eq!(first.quantity_initial, Decimal::new(125, 1));
+    assert!(!first.replayed);
+
+    let replay = create_lot(&pool, create_request(farm_id, "12.5", "create-lot-1"))
+        .await.expect("replay lot creation");
+    assert_eq!(replay.lot_id, first.lot_id);
+    assert_eq!(replay.opening_movement_id, first.opening_movement_id);
+    assert!(replay.replayed);
+
+    let movements: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM inventory.inventory_movements WHERE resource_id=$1 AND movement_type='lot_opening_balance'"
+    ).bind(first.lot_id).fetch_one(&pool).await.expect("count opening movement");
+    let audits: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM audit.audit_events WHERE target_id=$1 AND action='inventory_lot_created'"
+    ).bind(first.lot_id).fetch_one(&pool).await.expect("count creation audit");
+    assert_eq!(movements, 1);
+    assert_eq!(audits, 1);
+    pool.close().await;
+}
+
+#[tokio::test]
+async fn reconciliation_matches_opening_and_legacy_lot_histories_and_detects_drift() {
+    use granja_mgr::inventory::{create_lot, reconcile_lots};
+
+    let pool = test_pool().await;
+    let (farm_id, legacy_lot_id) = fixture(&pool, "4").await;
+    let created = create_lot(&pool, create_request(farm_id, "10", "reconcile-new-lot"))
+        .await.expect("create reconciled lot");
+
+    let before = reconcile_lots(&pool, farm_id).await.expect("reconcile balances");
+    assert!(before.iter().all(|lot| lot.matches));
+    let legacy = before.iter().find(|lot| lot.lot_id == legacy_lot_id).unwrap();
+    assert_eq!(legacy.opening_movement_count, 0);
+    assert_eq!(legacy.quantity_from_history, Decimal::new(4, 0));
+    let new_lot = before.iter().find(|lot| lot.lot_id == created.lot_id).unwrap();
+    assert_eq!(new_lot.opening_movement_count, 1);
+    assert_eq!(new_lot.quantity_from_history, Decimal::new(10, 0));
+
+    apply_lot_movement(&pool, request(farm_id, created.lot_id, "-2", "reconcile-consume"))
+        .await.expect("consume from created lot");
+    let after_movement = reconcile_lots(&pool, farm_id).await.expect("reconcile after movement");
+    assert!(after_movement.iter().all(|lot| lot.matches));
+
+    sqlx::query("UPDATE inventory.inventory_lots SET quantity_remaining=7 WHERE id=$1")
+        .bind(created.lot_id).execute(&pool).await.expect("simulate projection drift");
+    let drifted = reconcile_lots(&pool, farm_id).await.expect("detect projection drift");
+    let mismatch = drifted.iter().find(|lot| lot.lot_id == created.lot_id).unwrap();
+    assert!(!mismatch.matches);
+    assert_eq!(mismatch.quantity_projected, Decimal::new(7, 0));
+    assert_eq!(mismatch.quantity_from_history, Decimal::new(8, 0));
+    pool.close().await;
+}
