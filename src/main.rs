@@ -27,6 +27,10 @@ struct LoginResponse { token: String, player_id: Uuid, farm_id: Uuid, mgr_balanc
 struct Health { status: &'static str }
 #[derive(Serialize)]
 struct FarmView { farm_id: Uuid, parcel_id: Uuid, parcel_area_m2: String, parcel_status: String, cohort_phase: String, plants: i32, mgr_balance: String }
+#[derive(Serialize)]
+struct PlantInstanceView { plant_id: Uuid, plant_number: i16, crop_code: String, common_name: String, cultivar: String, cohort_phase: String }
+#[derive(Serialize)]
+struct PlantListView { count: usize, plants: Vec<PlantInstanceView> }
 
 async fn health() -> Json<Health> { Json(Health { status: "ok" }) }
 
@@ -63,6 +67,18 @@ async fn farm_view(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Re
         "SELECT f.id,p.id,p.area_m2::text,p.status,c.phase,c.quantity_planted FROM game.farms f JOIN game.players pl ON pl.id=f.player_id JOIN game.parcels p ON p.farm_id=f.id LEFT JOIN game.plantings pt ON pt.parcel_id=p.id AND pt.status='active' LEFT JOIN game.crop_cohorts c ON c.planting_id=pt.id WHERE pl.id=$1 AND p.code='P-001'")
         .bind(player).fetch_one(&state.db).await.map_err(internal)?;
     Ok(Json(FarmView { farm_id: row.0, parcel_id: row.1, parcel_area_m2: row.2, parcel_status: row.3, cohort_phase: row.4.unwrap_or_else(|| "none".into()), plants: row.5.unwrap_or(0), mgr_balance: "0".into() }))
+}
+
+async fn farm_plants(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Result<Json<PlantListView>, (StatusCode, Json<ApiError>)> {
+    let player = authenticate(&state.db, &headers).await?;
+    let plants = sqlx::query_as::<_, (Uuid, i16, String, String, String, String)>(
+        "SELECT pi.id, pi.plant_number, cc.crop_code, cc.common_name, cc.cultivar, c.phase FROM game.plant_instances pi JOIN game.crop_cohorts c ON c.id=pi.cohort_id JOIN game.plantings pt ON pt.id=c.planting_id JOIN game.parcels p ON p.id=pt.parcel_id JOIN game.farms f ON f.id=p.farm_id JOIN agronomy.crop_rulesets r ON r.id=pt.crop_ruleset_id JOIN agronomy.crop_catalog cc ON cc.id=r.crop_catalog_id WHERE f.player_id=$1 AND f.status='active' AND p.code='P-001' AND pt.status='active' ORDER BY pi.plant_number"
+    ).bind(player).fetch_all(&state.db).await.map_err(internal)?;
+    let plants: Vec<PlantInstanceView> = plants.into_iter().map(|row| PlantInstanceView {
+        plant_id: row.0, plant_number: row.1, crop_code: row.2, common_name: row.3,
+        cultivar: row.4, cohort_phase: row.5,
+    }).collect();
+    Ok(Json(PlantListView { count: plants.len(), plants }))
 }
 
 async fn plant_heritage(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Result<(StatusCode, Json<serde_json::Value>), (StatusCode, Json<ApiError>)> {
@@ -151,6 +167,7 @@ fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/auth/telegram", post(telegram_login))
         .route("/api/auth/logout", post(telegram_logout))
         .route("/api/farm", get(farm_view))
+        .route("/api/farm/plants", get(farm_plants))
         .route("/api/catalog/heritage", get(heritage_profile))
         .route("/api/farm/plant-heritage", post(plant_heritage))
         .with_state(state)
@@ -271,6 +288,7 @@ mod api_integration_tests {
         // before reaching any business mutation.
         for (method, uri, authorization) in [
             ("GET", "/api/farm", None),
+            ("GET", "/api/farm/plants", None),
             ("GET", "/api/farm", Some("Basic not-a-session")),
             ("GET", "/api/farm", Some("Bearer unknown-session")),
             ("POST", "/api/farm/plant-heritage", None),
@@ -482,6 +500,35 @@ mod api_integration_tests {
         .await
         .unwrap();
         assert_eq!(plant_ordinals, (1, 42, 42), "plant identities must have unique stable ordinals from 1 through 42");
+
+        let plants_response = app.clone().oneshot(
+            axum::http::Request::builder()
+                .method("GET")
+                .uri("/api/farm/plants")
+                .header("authorization", format!("Bearer {planting_token}"))
+                .body(axum::body::Body::empty())
+                .unwrap()
+        ).await.unwrap();
+        let (plants_status, plants_body) = response_json(plants_response).await;
+        assert_eq!(plants_status, StatusCode::OK);
+        assert_eq!(plants_body["count"], 42);
+        let plants = plants_body["plants"].as_array().unwrap();
+        assert_eq!(plants.len(), 42);
+        let plant_ids: HashSet<_> = plants.iter().map(|plant| plant["plant_id"].as_str().unwrap()).collect();
+        let plant_numbers: Vec<_> = plants.iter().map(|plant| plant["plant_number"].as_i64().unwrap()).collect();
+        assert_eq!(plant_ids.len(), 42, "each plant has a distinct stable UUID");
+        assert_eq!(plant_numbers, (1_i64..=42).collect::<Vec<_>>());
+        assert!(plants.iter().all(|plant|
+            plant["crop_code"] == "raspberry"
+                && plant["common_name"] == "Raspberry"
+                && plant["cultivar"] == "Heritage"
+                && plant["cohort_phase"] == "establishment"
+        ));
+        assert!(plants.iter().all(|plant|
+            plant.get("current_size_percent").is_none()
+                && plant.get("current_production_kg_year").is_none()
+                && plant.get("health_percent").is_none()
+        ), "the endpoint must not fabricate individual agronomic measurements");
 
         let updated_farm_response = app.clone().oneshot(
             axum::http::Request::builder()
