@@ -119,3 +119,44 @@ Se revisaron los documentos de identidad vegetal, mercado de plantas vivas, vive
 ## 8. Mapa de dominios y workspace propuesto
 
 Se documentó el mapa de dominios de la primera versión y una propuesta de workspace Rust en `MAPA_DOMINIOS_Y_WORKSPACE_RUST.md`. Aún no se creó ningún archivo Rust ni migración. La estructura se mantiene como propuesta hasta resolver los siete puntos previos de modelo y operación indicados allí. El primer corte no incorporará como dependencias obligatorias ni el vivero administrativo ni el mercado de plantas vivas.
+
+
+## 9. Actualización de estado técnico — 2026-12-16
+
+Las secciones históricas de auditoría y propuesta anteriores describen el punto de partida de la rama y no deben interpretarse como el estado actual del código. Desde entonces se creó e implementó una primera base Rust/Axum con PostgreSQL, migraciones y pruebas. El estado operativo actual y sus límites se registran en `PRIMERA_VERSION_0_1.md` y en el historial de commits de esta rama.
+
+### Identidad y sesión
+- Validación criptográfica de Telegram `initData`, creación idempotente de identidad/jugador/granja/parcela/cuenta MGR.
+- Sesiones opacas con hash SHA-256, vencimiento, revocación y cierre de sesión idempotente.
+- CI de logout repetible, control frontend y documentación: exitoso.
+
+### Inventario: invariantes probadas
+- La migración inicial define herramientas con origen `starter_grant`, `purchase` o `admin_grant`.
+- Una restricción CHECK de PostgreSQL impide que los regalos iniciales y las concesiones administrativas sean transferibles, vendibles o convertibles.
+- El historial `inventory.inventory_movements` es append-only mediante trigger que rechaza UPDATE y DELETE.
+- Las pruebas de integración ejercitan cada capacidad prohibida para ambos orígenes y verifican que un movimiento de inventario no pueda modificarse ni eliminarse.
+- Las pruebas usan savepoints para recuperar la transacción después de las violaciones CHECK/trigger esperadas; los fixtures se revierten al terminar.
+- Ejecución GitHub Actions del commit `056acf9ba291af50e7b662954e4cee7a33c9cb8a`: `cargo test --all-targets` y `cargo clippy --all-targets -- -D warnings` exitosos.
+
+### Alcance que todavía no está implementado
+- No existe aún servicio de aplicación para otorgar, consumir, transferir o retirar herramientas.
+- No existe aún un flujo de recepción/consumo de insumos ni una proyección de existencias derivada de movimientos.
+- No se han definido capacidades de almacén, cantidades de kit, consumos por tarea, unidades comerciales ni reglas de reposición.
+- La tabla de ubicaciones de almacenamiento existe en la migración base, pero no hay alta de almacenes ni asignación automática de capacidad.
+- No hay todavía conexión del inventario con cosechas, ventas o débitos MGR.
+- No se ha desplegado ni aplicado esta migración a una base productiva.
+
+## 10. Próximo bloque de inventario — diseño y criterios de aceptación
+
+El siguiente bloque debe implementar un servicio transaccional mínimo de inventario, sin inventar cantidades ni reglas agronómicas.
+
+1. **Identidad del recurso:** distinguir herramienta individual, lote de recurso apilable y ubicación de almacenamiento. Los identificadores y tipos deben impedir que una herramienta se confunda con una cantidad fungible.
+2. **Libro de movimientos:** registrar entradas, consumos, ajustes autorizados y traslados como eventos append-only. La existencia consultada debe derivarse de movimientos o de una proyección reconciliable, nunca de editar el historial.
+3. **Idempotencia:** cada operación exige clave idempotente, ámbito por granja y hash de solicitud. Repetir la misma solicitud devuelve el resultado original; reutilizar la clave con un contenido distinto se rechaza.
+4. **Concurrencia:** bloquear el recurso o usar actualización condicional/transacción serializable para evitar saldo negativo, doble consumo o doble asignación.
+5. **Trazabilidad:** toda operación registra actor, origen, causa, referencia y fecha; las concesiones administrativas requieren motivo y no adquieren derechos de venta, transferencia o conversión.
+6. **Unidades:** no permitir sumar ni consumir cantidades con unidades incompatibles. No se fijarán conversiones implícitas.
+7. **Capacidad:** no crear límites de almacenamiento ni capacidades predeterminadas hasta que el diseño funcional defina instalaciones, unidades y reglas de ocupación.
+8. **Pruebas:** cubrir concurrencia, reintentos, clave reutilizada con payload distinto, insuficiencia de existencias, unidades incompatibles, permisos y conciliación del saldo.
+
+El primer entregable será el modelo y servicio de movimientos de herramientas e insumos con fixtures de prueba. La definición de kit inicial, cantidades, consumos por tarea y capacidades físicas permanece pendiente de especificación y aprobación; el código no debe rellenar esos valores por su cuenta.
