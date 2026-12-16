@@ -490,3 +490,22 @@ No mostrará la investigación científica, fuentes, terminología botánica det
 #### Límites
 
 Este criterio no define todavía nombres definitivos, escalas, fórmulas, ponderaciones ni umbrales de los índices agregados. Tampoco modifica el sorteo individual de tamaño máximo, el porcentaje de tamaño actual, la curva de producción, la longevidad de diseño ni el motor de cosecha. Esos parámetros requieren bloques de definición separados.
+
+
+### Ficha simplificada de planta: indicadores visibles al jugador
+
+**Decisión aprobada para el diseño de interfaz:** la ficha ordinaria de cada ejemplar mostrará cinco indicadores principales, sin exponer la investigación botánica ni administrar estructuras vegetales individuales.
+
+1. **Tamaño máximo posible:** límite individual de tamaño asignado por el sorteo de creación; permanece fijo.
+2. **Producción máxima posible:** capacidad productiva máxima de referencia del ejemplar, cuya definición y método de cálculo deberán especificarse por especie/variedad.
+3. **Tamaño actual:** tamaño alcanzado por el ejemplar, expresado de forma comprensible y relacionado con su máximo individual.
+4. **Producción actual:** producción efectiva o indicador de producción en la etapa actual, según la unidad y período que se definan para la especie.
+5. **Salud actual:** indicador agregado de la condición sanitaria y vital general del ejemplar.
+
+#### Reglas de presentación y separación conceptual
+
+- Estos cinco indicadores constituyen la ficha principal; no se agregan por ahora edad, raíces, cañas, ramas, hojas, vigor u otros detalles botánicos.
+- Tamaño máximo y producción máxima son atributos distintos. Alcanzar el tamaño máximo no implica alcanzar la producción máxima.
+- La investigación agronómica detallada y las fórmulas permanecen en la documentación interna; la interfaz presenta resultados simples.
+- No se fijan todavía escalas, unidades, fórmulas, porcentajes, umbrales ni periodicidad de actualización para producción máxima, producción actual o salud. Se definirán en bloques posteriores por especie/variedad.
+- Se podrán evaluar avisos contextuales de atención o cosecha más adelante, pero no se incorporan como nuevos indicadores principales en esta decisión.
