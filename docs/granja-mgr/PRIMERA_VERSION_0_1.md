@@ -97,3 +97,19 @@ Regla aprobada para el kit: la tijera tiene 8 usos, correspondientes a las ocho 
 La prueba de concesión comprueba tijera 8/8, restricciones de concesiones iniciales y administrativas, rechazo de valores negativos o fuera de rango, auditoría e idempotencia. Una clave reutilizada con un contenido distinto debe producir `IdempotencyConflict`; la regresión detectada en la prueba fue que el caso conflictivo usaba por error otra clave. Se corrigió para reutilizar la misma clave y variar el contenido. CI `49868240224`, commit `6351e92f7b76206f4c71b809a7eba3305f0ad364`, aprobó `cargo test --all-targets` y `cargo clippy --all-targets -- -D warnings` con PostgreSQL aislado.
 
 **Todavía no se implementa el consumo de usos.** La cosecha real y su confirmación transaccional no existen todavía; el consumidor de eventos actual solo avanza la fase productiva y no modifica inventario. Descontar usos desde una operación independiente permitiría desgastar herramientas sin cosecha confirmada, por lo que se prohíbe ese diseño. El siguiente paso seguro es completar la operación de cosecha real —incluyendo su lote, movimiento auditable, idempotencia y confirmación atómica— y, dentro de esa misma transacción, descontar exactamente un uso de la tijera utilizada. Si la cosecha falla, se cancela, se repite por idempotencia o pertenece al tutorial simulado, no debe descontarse durabilidad ni alterarse inventario real. La implementación queda bloqueada hasta aprobar y codificar las reglas de rendimiento/cantidad de cosecha y la transacción de cosecha.
+
+
+## Puerta de implementación de cosecha — revisión del 16-12-2026
+
+La revisión del Documento Maestro y del esquema existente confirma que la cosecha real todavía no debe activarse:
+
+- La referencia adulta de frambuesa Heritage es 105 kg/año para 42 plantas y 8 cosechas/año (aprox. 13,13 kg/cosecha). La producción inicial progresa del 15% al 100%, pero la curva exacta de progresión no está definida como una serie de parámetros aprobados. No interpolar ni inventar porcentajes por edad/cosecha.
+- El ruleset Heritage que inserta la migración inicial continúa marcado `provisional=true`; la curva figura como `pending_approval`. El consumidor actual rechaza correctamente rulesets provisionales.
+- La tabla `game.harvest_events` ya existe como estructura preliminar con cohorte, secuencia, fecha programada, fecha real, ruleset, cantidad, unidad y estado. Esto no equivale a un motor de cosecha: todavía no hay consumidor que calcule cantidad, cree lote de fruta, registre movimientos y consuma tijera en una sola transacción.
+- `inventory.inventory_lots` no contiene todavía todos los metadatos de ciclo/secuencia/estado/frescura del `harvest_lot` lógico del Documento Maestro. No asignar frescura ni vida útil por defecto.
+- Las capacidades de almacén (incluida la propuesta de 100 kg) siguen sin aprobación operativa. No rechazar ni aceptar cosechas por capacidad hasta implementar la decisión de almacenamiento correspondiente.
+- La tijera tiene 8 usos de cosecha de referencia; ese valor no autoriza a consumirla en eventos simulados, fallidos, cancelados o duplicados. La actualización de herramienta, cohorte, evento, harvest lot, movimiento y auditoría deberá confirmar en una única transacción.
+
+**Puerta pendiente para activar cosecha:** aprobar/registrar una curva de producción versionada para cada cultivo; definir la relación entre cada cosecha programada y su cantidad decimal; implementar el lote de cosecha y su ciclo de estados/trazabilidad; y probar idempotencia, concurrencia, rollback y desgaste atómico. Hasta completar estas condiciones, `crop.harvest.due` no debe producir fruta ni consumir herramientas.
+
+Esta revisión es documental y de código fuente en la rama de desarrollo. No cambia reglas agronómicas, no aprueba la curva pendiente, no ejecuta migraciones y no habilita cosechas en ningún entorno.
