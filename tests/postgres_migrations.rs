@@ -469,6 +469,36 @@ async fn productive_phase_consumer_is_atomic_and_rejects_provisional_rulesets() 
     ).await;
     assert_eq!(replay, Err(granja_mgr::domain_worker::DomainWorkerError::LeaseLost));
 
+    // A transition requested from an already productive cohort is a
+    // permanent domain error: fail and audit instead of retrying it.
+    let invalid_phase_event_id: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO operations.scheduled_events (aggregate_type,aggregate_id,event_type,sequence_no,due_at,idempotency_key,aggregate_version) VALUES ('crop_cohort',$1,'crop.phase.productive',11,now()-interval '1 second',$2,2) RETURNING id"
+    )
+    .bind(cohort_id)
+    .bind(format!("domain-worker:invalid-phase:{}", uuid::Uuid::new_v4()))
+    .fetch_one(&pool)
+    .await
+    .expect("insert invalid phase event");
+    let invalid_phase_claim = granja_mgr::worker::claim_due_events(
+        &pool, "invalid-phase-worker", 1, 60, 3
+    ).await.expect("claim invalid phase event");
+    assert!(invalid_phase_claim.iter().any(|event| event.id == invalid_phase_event_id));
+    let invalid_phase_result = granja_mgr::domain_worker::process_productive_phase_event(
+        &pool, invalid_phase_event_id, "invalid-phase-worker"
+    ).await;
+    assert_eq!(
+        invalid_phase_result,
+        Err(granja_mgr::domain_worker::DomainWorkerError::InvalidPhase)
+    );
+    let invalid_phase_status: String = sqlx::query_scalar(
+        "SELECT status FROM operations.scheduled_events WHERE id=$1"
+    ).bind(invalid_phase_event_id).fetch_one(&pool).await.expect("read invalid phase status");
+    let invalid_phase_audit: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM audit.audit_events WHERE action='scheduled_event_permanent_error' AND target_id=$1 AND metadata->>'error'='invalid_phase'"
+    ).bind(cohort_id).fetch_one(&pool).await.expect("count invalid phase audit");
+    assert_eq!(invalid_phase_status, "failed");
+    assert_eq!(invalid_phase_audit, 1);
+
     // An old event targeting version 1 must be terminalized as superseded
     // after the cohort has already advanced to version 2.
     let stale_event_id: uuid::Uuid = sqlx::query_scalar(
