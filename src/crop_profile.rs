@@ -88,9 +88,13 @@ mod tests {
         assert_eq!(p.adult_production.simplified_harvests_per_year, 8);
     }
 
+    fn assert_incomplete_subsystems_remain_disabled(profile: HeritagePlayerProfile) {
+        assert!(!profile.health_indicator_enabled);
+        assert!(!profile.individual_size_lottery_enabled);
+    }
+
     #[test]
     fn incomplete_subsystems_are_not_silently_enabled() {
-        assert!(!HERITAGE_V1.health_indicator_enabled);
-        assert!(!HERITAGE_V1.individual_size_lottery_enabled);
+        assert_incomplete_subsystems_remain_disabled(HERITAGE_V1);
     }
 }
