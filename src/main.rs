@@ -229,6 +229,43 @@ mod api_integration_tests {
         ).await.unwrap();
         assert_eq!(invalid.status(), StatusCode::UNAUTHORIZED);
 
+        // Every protected route rejects missing, malformed, and unknown bearer credentials
+        // before reaching any business mutation.
+        for (method, uri, authorization) in [
+            ("GET", "/api/farm", None),
+            ("GET", "/api/farm", Some("Basic not-a-session")),
+            ("GET", "/api/farm", Some("Bearer unknown-session")),
+            ("POST", "/api/farm/plant-heritage", None),
+            ("POST", "/api/farm/plant-heritage", Some("Basic not-a-session")),
+            ("POST", "/api/farm/plant-heritage", Some("Bearer unknown-session")),
+        ] {
+            let mut request = axum::http::Request::builder()
+                .method(method)
+                .uri(uri);
+            if let Some(value) = authorization {
+                request = request.header("authorization", value);
+            }
+            let response = app.clone().oneshot(
+                request.body(axum::body::Body::empty()).unwrap()
+            ).await.unwrap();
+            assert_eq!(
+                response.status(),
+                StatusCode::UNAUTHORIZED,
+                "{method} {uri} must reject authorization={authorization:?}"
+            );
+        }
+        let unauthorized_mutations: (i64, i64, i64) = sqlx::query_as(
+            "SELECT (SELECT count(*) FROM game.plantings), (SELECT count(*) FROM game.crop_cohorts), (SELECT count(*) FROM operations.idempotency_records)"
+        )
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        assert_eq!(
+            unauthorized_mutations,
+            (0, 0, 0),
+            "unauthorized requests must not create plantings, cohorts, or idempotency records"
+        );
+
         let mut tasks = Vec::new();
         for _ in 0..8 {
             let app = app.clone();
