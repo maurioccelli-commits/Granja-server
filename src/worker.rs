@@ -23,6 +23,7 @@ pub struct ScheduledEvent {
     pub due_at: DateTime<Utc>,
     pub attempts: i32,
     pub idempotency_key: String,
+    pub aggregate_version: Option<i64>,
 }
 
 /// Claims due events atomically. SKIP LOCKED lets multiple workers share the queue;
@@ -60,7 +61,7 @@ pub async fn claim_due_events(
         WHERE event.id = candidates.id
         RETURNING event.id, event.aggregate_type, event.aggregate_id,
                   event.event_type, event.sequence_no, event.due_at,
-                  event.attempts, event.idempotency_key
+                  event.attempts, event.idempotency_key, event.aggregate_version
         "#,
     )
     .bind(batch_size)
