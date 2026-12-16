@@ -46,7 +46,7 @@ async fn telegram_login(State(state): State<Arc<AppState>>, Json(input): Json<Te
         .bind(player).execute(&mut *tx).await.map_err(internal)?;
     let _parcel = sqlx::query("INSERT INTO game.parcels (farm_id,code,area_m2,status) VALUES ($1,'P-001',101,'available') ON CONFLICT (farm_id,code) DO NOTHING")
         .bind(farm).execute(&mut *tx).await.map_err(internal)?;
-    let parcel_id: Uuid = sqlx::query_scalar("SELECT id FROM game.parcels WHERE farm_id=$1 AND code='P-001'").bind(farm).fetch_one(&mut *tx).await.map_err(internal)?;
+    let _parcel_id: Uuid = sqlx::query_scalar("SELECT id FROM game.parcels WHERE farm_id=$1 AND code='P-001'").bind(farm).fetch_one(&mut *tx).await.map_err(internal)?;
     let token: String = rand::thread_rng().sample_iter(&Alphanumeric).take(48).map(char::from).collect();
     let token_hash = Sha256::digest(token.as_bytes()).to_vec();
     sqlx::query("INSERT INTO identity.sessions (telegram_account_id,token_hash,expires_at) VALUES ($1,$2,$3)")
