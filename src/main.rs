@@ -98,7 +98,7 @@ async fn plant_heritage(State(state): State<Arc<AppState>>, headers: HeaderMap) 
 async fn authenticate(db: &PgPool, headers: &HeaderMap) -> Result<Uuid, (StatusCode, Json<ApiError>)> {
     let raw = headers.get(AUTHORIZATION).and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer ")).ok_or_else(|| ApiError::new(StatusCode::UNAUTHORIZED,"Missing bearer session"))?;
     let hash = Sha256::digest(raw.as_bytes()).to_vec();
-    sqlx::query_scalar("SELECT p.id FROM identity.sessions s JOIN identity.telegram_accounts a ON a.id=s.telegram_account_id JOIN game.players p ON p.telegram_account_id=a.id WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now()")
+    sqlx::query_scalar("SELECT p.id FROM identity.sessions s JOIN identity.telegram_accounts a ON a.id=s.telegram_account_id JOIN game.players p ON p.telegram_account_id=a.id WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now() AND p.status='active'")
         .bind(hash).fetch_optional(db).await.map_err(internal)?.ok_or_else(|| ApiError::new(StatusCode::UNAUTHORIZED,"Invalid or expired session"))
 }
 fn internal<E: std::fmt::Display>(error: E) -> (StatusCode, Json<ApiError>) { tracing::error!(%error,"request failed"); ApiError::new(StatusCode::INTERNAL_SERVER_ERROR,"Internal server error") }
@@ -420,7 +420,23 @@ mod api_integration_tests {
         .fetch_one(&db)
         .await
         .unwrap();
-        assert_eq!(mgr_entries, 0, "login must not mint or credit MGR");
+        assert_eq!(mgr_entries, 0, "login and planting must not mint or credit MGR");
+
+        sqlx::query("UPDATE game.players SET status='suspended' WHERE id=$1")
+            .bind(player_id)
+            .execute(&db)
+            .await
+            .unwrap();
+        let suspended_response = app.clone().oneshot(
+            axum::http::Request::builder()
+                .method("GET")
+                .uri("/api/farm")
+                .header("authorization", format!("Bearer {first_token}"))
+                .body(axum::body::Body::empty())
+                .unwrap()
+        ).await.unwrap();
+        assert_eq!(suspended_response.status(), StatusCode::UNAUTHORIZED,
+            "suspended players cannot use an otherwise valid session");
 
         db.close().await;
     }
