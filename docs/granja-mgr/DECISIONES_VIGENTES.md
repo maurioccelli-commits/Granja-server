@@ -1,0 +1,118 @@
+# Registro vigente de decisiones — Mini Granja MGR independiente
+
+**Última revisión:** 2026-12-16  
+**Autoridad:** esta hoja y sus documentos vinculados son la fuente de verdad para el proyecto nuevo.
+
+## 1. Identidad y alcance
+
+| ID | Estado | Decisión |
+|---|---|---|
+| D-001 | APROBADA | Crear un juego agrícola nuevo e independiente, desde cero, separado de Mini Granja existente. |
+| D-002 | APROBADA | No migrar ni importar jugadores, identidad, cuentas, saldos, inventarios, parcelas, plantaciones, progreso ni historial del juego anterior. |
+| D-003 | APROBADA | Mantener intactos la Mini Granja existente, sus datos y sus servicios. |
+| D-004 | APROBADA | Alcance agrícola; animales y ganadería quedan fuera. |
+| D-005 | APROBADA | El proyecto debe poder desarrollarse y evolucionar sin depender del código o estado del juego anterior. Solo se podrán reutilizar componentes tras auditoría y aprobación técnica explícita. |
+| D-006 | APROBADA | Telegram Mini App es el canal inicial de lanzamiento del nuevo juego. |
+| D-007 | APROBADA | La documentación de este directorio es la guía normativa del proyecto y se actualiza en Git con cada bloque aprobado. |
+
+## 2. Tecnología y arquitectura
+
+| ID | Estado | Decisión |
+|---|---|---|
+| T-001 | APROBADA | Backend principal Rust. |
+| T-002 | APROBADA | PostgreSQL como base de datos principal y fuente de verdad. |
+| T-003 | APROBADA | Interfaz web/Telegram Mini App con TypeScript. |
+| T-004 | APROBADA | Axum, Tokio, SQLx, Serde y tracing como stack de referencia. |
+| T-005 | APROBADA | Cloudflare R2 para copias de seguridad y archivos. |
+| T-006 | APROBADA | Railway como proveedor inicial de PostgreSQL/hosting, sujeto a validación operativa; no desplegar sin autorización específica. |
+| T-007 | APROBADA | Monolito modular inicialmente; API stateless; workers separados; evitar microservicios prematuros. |
+| T-008 | APROBADA | PostgreSQL será la fuente de verdad; usar transacciones, ledger inmutable, idempotencia, Outbox y leases. Jobs concurrentes podrán usar `FOR UPDATE SKIP LOCKED`. |
+| T-009 | APROBADA | No introducir Redis inicialmente si PostgreSQL satisface las necesidades; decidir por métricas. |
+| T-010 | APROBADA | Diseñar tolerancia a fallos, recuperación, conciliación, backups, seguridad y observabilidad desde el inicio. |
+| T-011 | PENDIENTE | Dimensionamiento final de infraestructura, límites de concurrencia y pruebas de carga. Las cifras objetivo documentadas son escenarios de prueba, no garantías de capacidad. |
+
+## 3. Economía MGR y monetización
+
+| ID | Estado | Decisión |
+|---|---|---|
+| E-001 | APROBADA | MGR es la moneda interna universal del nuevo juego desde su nacimiento. No será una integración futura. |
+| E-002 | APROBADA | Todas las operaciones económicas internas deberán expresarse y liquidarse en MGR mediante un ledger contable. |
+| E-003 | APROBADA | Escala de referencia económica virtual: 1 USD de referencia = 1 MGR virtual. Es una convención de valoración dentro del juego; no es cotización externa, convertibilidad ni garantía de precio de mercado. |
+| E-004 | APROBADA | Los valores comparables de terrenos, instalaciones, insumos, bienes y costos usarán Estados Unidos como mercado geográfico de referencia, documentando fuente, región, fecha y metodología. No tratar promedios nacionales como universales. |
+| E-005 | APROBADA | Videos/recompensas publicitarias, compras mediante Telegram Stars y operaciones compatibles mediante Gram (TON) deben contemplarse desde el diseño inicial. |
+| E-006 | APROBADA | Stars, Gram y MGR son vías/activos contablemente distintos. No fijar equivalencias, comisiones ni tasas de conversión sin decisión posterior. |
+| E-007 | APROBADA | El ledger MGR será la fuente de verdad; movimientos inmutables y saldo como proyección. No modificar saldos directamente. |
+| E-008 | APROBADA | Compras internas se liquidan en PostgreSQL; no generar una transacción blockchain por cada compra del juego. |
+| E-009 | APROBADA | La publicidad solo acredita recompensas tras verificación, con idempotencia y controles antifraude. |
+| E-010 | APROBADA | Compras con Stars se acreditan tras validar el pago. Las operaciones Gram deben ajustarse a las reglas aplicables de Telegram y a la naturaleza de la operación. |
+| E-011 | APROBADA | No crear MGR arbitrariamente ni financiar recompensas sin presupuesto y fuente de fondos identificados. |
+| E-012 | APROBADA | La tesorería no venderá MGR directamente a jugadores; la única vía de compra externa de MGR prevista para jugadores es el pool de liquidez. |
+| E-013 | APROBADA | El mercado entre jugadores redistribuye MGR; no crea liquidez externa ni garantiza que el sistema compre toda la producción. |
+| E-014 | PENDIENTE | Contrato/red MGR que usará el juego nuevo, custodia, depósitos, retiros, límites, comisiones y reservas. No asumir reutilización del contrato anterior. |
+| E-015 | PENDIENTE | Presupuestos de recompensas, anuncios, Stars, compras Gram elegibles, precios y liquidación. |
+| E-016 | PENDIENTE | Distribución de ingresos del juego y reglas específicas de reservas. |
+
+## 4. Jugador y billetera
+
+| ID | Estado | Decisión |
+|---|---|---|
+| I-001 | APROBADA | El primer acceso Telegram validado crea automáticamente jugador, granja y cuenta económica MGR interna con saldo inicial de 0 MGR. |
+| I-002 | APROBADA | La creación de jugador/granja/cuenta debe ser idempotente. |
+| I-003 | APROBADA | La billetera externa es opcional para jugar al inicio; se vincula mediante TON Connect y verificación criptográfica `ton_proof`. |
+| I-004 | APROBADA | No se crea automáticamente una wallet externa por registrar una cuenta Telegram. |
+| I-005 | APROBADA | Si el jugador no tiene DeFi Account/TON Wallet activa, el flujo de conexión podrá orientarlo a activarla; podrá seguir jugando sin vincularla. |
+| I-006 | APROBADA | No almacenar claves privadas. No exigir una transferencia Gram para conectar una wallet. |
+| I-007 | PENDIENTE | Política de una o varias wallets por jugador, reemplazo, límites de depósitos/retiros y redes habilitadas. |
+
+## 5. Modelo agrícola
+
+| ID | Estado | Decisión |
+|---|---|---|
+| A-001 | APROBADA | Modelo estándar inicial uniforme, sin variables de clima, suelo ni sistema de manejo. |
+| A-002 | APROBADA | No retrasar el avance inicial reabriendo clima, suelo o manejo. Esas variables quedan fuera del alcance actual. |
+| A-003 | APROBADA | Animales y ganadería no forman parte del juego. |
+| A-004 | APROBADA | Mantener el catálogo activo de pequeños frutos aprobado en el documento de agronomía. |
+| A-005 | APROBADA | Excluir rosa mosqueta, taxo y mortiño del catálogo activo por falta de datos suficientes para cálculos verificables. |
+| A-006 | APROBADA | Cuando existan varias recomendaciones agronómicas válidas de espaciamiento, seleccionar y documentar un criterio verificable y consistente. |
+| A-007 | PENDIENTE | Completar fuentes y validación agronómica por especie/cultivar y parámetros productivos aún no calibrados. |
+
+## 6. Mercado dinámico de cosechas
+
+| ID | Estado | Decisión |
+|---|---|---|
+| M-001 | APROBADA | Cada cultivo tendrá mercado separado y oferta/ventas acumuladas globales por cultivo. |
+| M-002 | APROBADA | El factor de mercado de referencia es 1,00; mínimo 0,50 y máximo 1,30. **El mínimo 0,50 es una decisión aprobada y no debe cambiarse a 0,70.** |
+| M-003 | APROBADA | La demanda diaria se fija antes del día; ventas se liquidan secuencialmente y las ventas grandes se procesan por tramos. |
+| M-004 | APROBADA | Las ventas posteriores del mismo cultivo reciben el factor que corresponda al tramo de oferta acumulada; calcular precio medio ponderado por tramos. |
+| M-005 | APROBADA | La actualización del factor es diaria y no retroactiva. |
+| M-006 | APROBADA | Fruta almacenada no cuenta como oferta hasta que se ofrece/vende según las reglas del mercado. |
+| M-007 | PENDIENTE | Valores absolutos de precio base, demanda diaria, parámetros de escalado y curvas de oferta/demanda. No usar simulaciones tentativas como valores validados. |
+
+## 7. Stock inicial y tutorial
+
+| ID | Estado | Decisión |
+|---|---|---|
+| U-001 | APROBADA | No se entrega dinero ni MGR inicial al jugador. |
+| U-002 | APROBADA | Todos comienzan con un paquete básico de activos/insumos; cantidades finales aún deben calibrarse. |
+| U-003 | APROBADA | Tutorial guiado y descartable; puede abandonarse y retomarse. |
+| U-004 | APROBADA | Las demostraciones de cosecha, almacenamiento y venta ocurren en entorno simulado temporal y no alteran producción, inventario, demanda, mercado ni ledger reales. |
+| U-005 | APROBADA | Los activos reales acreditados al completar misiones deben ser idempotentes. Saltar tutorial entrega el mismo paquete, sin recursos adicionales. |
+| U-006 | APROBADA | Parcela inicial definida: 101 m², 42 plantas de frambuesa Heritage. |
+| U-007 | APROBADA | Herramientas regalo no vendibles, transferibles ni convertibles a MGR; origen `starter_grant`. |
+| U-008 | PENDIENTE | Cantidades iniciales definitivas de agua, fertilizante, capacidad de almacén y durabilidad de herramientas. |
+
+## 8. Protección económica
+
+| ID | Estado | Decisión |
+|---|---|---|
+| P-001 | PENDIENTE | Semáforo financiero, reserva protegida, ayudas y préstamos de continuidad descritos en propuestas previas no están aprobados como reglas finales. |
+| P-002 | PENDIENTE | Umbrales de autonomía, montos, presupuesto y frecuencia de ayuda requieren simulación y aprobación. |
+| P-003 | APROBADA | No garantizar ganancias, no permitir creación arbitraria de MGR ni convertir la protección contra quiebra en subsidio ilimitado. |
+
+## 9. Regla de precedencia
+
+Cuando dos documentos entren en conflicto:
+1. Prevalece la decisión explícita más reciente del usuario.
+2. Esta guía registra esa decisión y su fecha.
+3. Los documentos antiguos se conservan como antecedentes, pero se marcan reemplazados cuando corresponda.
+4. Si no puede determinarse con certeza si una regla cambió, se etiqueta PENDIENTE y no se inventa una resolución.
