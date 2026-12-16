@@ -160,3 +160,37 @@ El siguiente bloque debe implementar un servicio transaccional mínimo de invent
 8. **Pruebas:** cubrir concurrencia, reintentos, clave reutilizada con payload distinto, insuficiencia de existencias, unidades incompatibles, permisos y conciliación del saldo.
 
 El primer entregable será el modelo y servicio de movimientos de herramientas e insumos con fixtures de prueba. La definición de kit inicial, cantidades, consumos por tarea y capacidades físicas permanece pendiente de especificación y aprobación; el código no debe rellenar esos valores por su cuenta.
+
+
+## 11. Primer servicio transaccional de lotes — 2026-12-16
+
+Se incorporó un primer servicio interno en `src/inventory.rs`, exportado desde `src/lib.rs`, para aplicar movimientos a lotes fungibles existentes. No se agregaron rutas HTTP ni se conectó todavía con cosechas, ventas o workers.
+
+### Comportamiento implementado
+- Solicitud tipada con granja, lote, delta, unidad, clave idempotente, actor, causa y motivo.
+- Cantidades con `rust_decimal::Decimal`; se rechazan cantidades nulas y escalas superiores a tres decimales, en línea con la precisión de las columnas NUMERIC(14,3).
+- Verificación de que la granja exista y esté activa, y de que el lote pertenezca a esa granja.
+- Bloqueo de fila del lote con `SELECT ... FOR UPDATE` para serializar movimientos concurrentes.
+- Rechazo de unidades distintas y de consumos que produzcan una cantidad negativa.
+- El saldo resultante no puede superar `quantity_initial`; este método no crea nuevos lotes ni habilita reposiciones ilimitadas.
+- En una única transacción se actualiza la proyección `quantity_remaining`, se inserta el movimiento append-only, se registra auditoría y se persiste la respuesta idempotente.
+- La clave idempotente se limita al ámbito de la granja y se verifica mediante SHA-256 del contenido de la solicitud. Una repetición idéntica devuelve el recibo original; una clave reutilizada con otra solicitud se rechaza.
+- No se implementan transferencias entre granjas/lotes, conversión de unidades, capacidad de almacén ni operaciones de herramientas individuales.
+
+### Pruebas añadidas
+- Repetición idempotente no duplica movimiento ni auditoría.
+- Reutilización de clave con contenido distinto se rechaza.
+- Insuficiencia de existencias y unidad incompatible no alteran el saldo ni generan movimientos.
+- Dos consumos concurrentes sobre un lote no pueden llevar el saldo por debajo de cero.
+
+### Estado de validación
+- Commits del bloque: `449126f` servicio inicial, `7192b4d` exportación del módulo, `afc6653` límite del saldo, `e18cd13` pruebas de integración y `1ba4811` ajuste de las aserciones concurrentes.
+- La ejecución CI del commit `1ba4811bca1d7d2f5005417c4e954383c85c9e61` está iniciada; no se declara el bloque validado hasta comprobar `cargo test --all-targets` y Clippy.
+- La implementación permanece en la rama exclusiva. No se desplegó, no se aplicaron migraciones a producción y no se conectaron datos ni servicios productivos.
+
+### Próximos criterios
+1. Confirmar CI completo y corregir cualquier fallo antes de ampliar el servicio.
+2. Separar explícitamente la creación de lotes/recepciones de los consumos y ajustes, conservando trazabilidad de cada lote.
+3. Diseñar operaciones de herramientas individuales sin mezclarlas con cantidades fungibles.
+4. Añadir conciliación que compare la proyección de cada lote con el historial de movimientos.
+5. Mantener pendientes las transferencias, capacidades de almacén, unidades comerciales y consumos agronómicos hasta aprobar sus reglas.
