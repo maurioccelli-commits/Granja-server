@@ -66,6 +66,10 @@ async fn initial_migration_is_repeatable_and_enforces_core_invariants() {
     .await
     .expect("create disposable farm");
 
+    sqlx::query("SAVEPOINT inventory_grant_check")
+        .execute(&mut *tx)
+        .await
+        .expect("create grant constraint savepoint");
     let forbidden_tool = sqlx::query(
         "INSERT INTO inventory.tool_instances (farm_id,tool_type,origin,transferable,sellable,convertible) VALUES ($1,'starter_tool','starter_grant',true,false,false)"
     )
@@ -73,9 +77,17 @@ async fn initial_migration_is_repeatable_and_enforces_core_invariants() {
     .execute(&mut *tx)
     .await;
     assert!(forbidden_tool.is_err(), "starter gifts must never be transferable");
+    sqlx::query("ROLLBACK TO SAVEPOINT inventory_grant_check")
+        .execute(&mut *tx)
+        .await
+        .expect("recover after rejected starter grant");
 
     for origin in ["starter_grant", "admin_grant"] {
         for flag in ["transferable", "sellable", "convertible"] {
+            sqlx::query("SAVEPOINT inventory_grant_check")
+                .execute(&mut *tx)
+                .await
+                .expect("create grant constraint savepoint");
             let statement = format!(
                 "INSERT INTO inventory.tool_instances (farm_id,tool_type,origin,transferable,sellable,convertible) VALUES ($1,'restricted_tool',$2,false,false,{})",
                 if flag == "convertible" { "true" } else { "false" }
@@ -89,14 +101,10 @@ async fn initial_migration_is_repeatable_and_enforces_core_invariants() {
             sqlx::query("ROLLBACK TO SAVEPOINT inventory_grant_check")
                 .execute(&mut *tx)
                 .await
-                .ok();
+                .expect("recover after rejected grant");
         }
     }
 
-    sqlx::query("SAVEPOINT inventory_grant_check")
-        .execute(&mut *tx)
-        .await
-        .expect("create movement savepoint");
     let movement_id: uuid::Uuid = sqlx::query_scalar(
         "INSERT INTO inventory.inventory_movements (farm_id,resource_type,resource_id,movement_type,quantity_delta,unit,cause_type,idempotency_key) VALUES ($1,'test',$2,'receipt',1,'unit','test',$3) RETURNING id"
     )
