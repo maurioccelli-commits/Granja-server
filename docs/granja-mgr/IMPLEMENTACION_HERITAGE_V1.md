@@ -1,0 +1,44 @@
+# Implementación inicial de especie — Frambuesa Heritage
+
+**Estado:** perfil de referencia codificado; no habilita todavía el motor de producción ni cosecha.
+**Rama:** `feature/granja-mgr-independent-game-20261216`
+
+## Perfil versionado
+
+Se incorpora `HERITAGE_V1` como primer perfil tipado del catálogo agronómico:
+
+| Parámetro | Valor de diseño |
+|---|---:|
+| Especie/variedad | *Rubus idaeus L.* — Heritage |
+| Altura adulta de referencia | 2,00 m |
+| Extensión adulta de referencia | 1,25 m |
+| Producción adulta de referencia | 2,5 kg/planta/año |
+| Plantas de parcela estándar | 42 |
+| Superficie de parcela estándar | 101 m² |
+| Producción anual estándar | 105 kg |
+| Cosechas simplificadas | 8/año |
+| Primera cosecha | rango 6–12 meses; punto medio 9 |
+| Producción plena | rango 18–24 meses; punto medio 21 |
+| Vida natural de diseño | 10 años |
+
+Los puntos medios se usan como valores de referencia de diseño, no como promesas biológicas universales. La cifra de 105 kg/año es el valor estándar de parcela ya definido; el reparto entre ocho cosechas no se presume uniforme.
+
+## Separación entre referencia e individuo
+
+El perfil de variedad no reemplaza el sorteo individual. La altura y extensión son referencias de adulto; no son límites sorteables individuales. El sorteo de tamaño máximo individual queda apagado hasta que se codifiquen sus rangos/distribuciones aprobados. No se deriva tamaño actual ni producción actual del mismo porcentaje.
+
+## Seguridad funcional
+
+El perfil no activa cosechas, inventario, ventas, envejecimiento automático ni efectos sanitarios. La curva progresiva exacta continúa sin aprobación suficiente para liquidar kilos por cosecha. La salud no se representa con un porcentaje ficticio; el indicador se mantiene deshabilitado hasta definir reglas medibles.
+
+## Criterios de aceptación
+
+- El perfil Heritage puede serializarse como datos estructurados.
+- Los valores de parcela y planta son consistentes: 42 × 2,5 = 105 kg/año.
+- Los puntos medios temporales se calculan desde rangos explícitos.
+- Las pruebas verifican los parámetros y que los subsistemas incompletos permanezcan deshabilitados.
+- No se habilitan otras especies por defecto.
+
+## Próximo bloque técnico
+
+Consumir este perfil desde el catálogo/API de lectura y presentar la ficha de jugador con valores de referencia y valores individuales solo cuando existan datos reales. Después definir el sorteo individual de tamaño y la salud con reglas explícitas antes de activar esos indicadores.
