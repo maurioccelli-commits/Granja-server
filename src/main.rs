@@ -520,7 +520,7 @@ mod api_integration_tests {
         assert_eq!(plant_numbers, (1_i64..=42).collect::<Vec<_>>());
         assert!(plants.iter().all(|plant|
             plant["crop_code"] == "raspberry"
-                && plant["common_name"] == "Raspberry"
+                && plant["common_name"] == "Frambuesa"
                 && plant["cultivar"] == "Heritage"
                 && plant["cohort_phase"] == "establishment"
         ));
