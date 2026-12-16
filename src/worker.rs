@@ -111,16 +111,15 @@ pub async fn retry_event(
     let result = sqlx::query(
         r#"
         UPDATE operations.scheduled_events
-        SET status = CASE WHEN attempts >= $4 THEN 'failed' ELSE 'pending' END,
-            due_at = CASE WHEN attempts >= $4 THEN due_at
-                          ELSE now() + make_interval(secs => $5::double precision) END,
+        SET status = CASE WHEN attempts >= $3 THEN 'failed' ELSE 'pending' END,
+            due_at = CASE WHEN attempts >= $3 THEN due_at
+                          ELSE now() + make_interval(secs => $4::double precision) END,
             lease_owner = NULL, lease_until = NULL
         WHERE id = $1 AND status = 'processing'
           AND lease_owner = $2 AND lease_until > now()
         "#,
     )
     .bind(event_id)
-    .bind(worker_id)
     .bind(worker_id)
     .bind(max_attempts)
     .bind(retry_delay_seconds)
@@ -131,13 +130,3 @@ pub async fn retry_event(
     if result.rows_affected() == 1 { Ok(()) } else { Err(WorkerError::LeaseLost) }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn rejects_invalid_claim_configuration() {
-        assert_eq!(WorkerError::InvalidConfiguration, WorkerError::InvalidConfiguration);
-        assert!(1_i64 <= 0); // batch/lease validation is exercised by integration boundary tests.
-    }
-}
