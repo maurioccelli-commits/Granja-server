@@ -421,15 +421,31 @@ async fn productive_phase_consumer_is_atomic_and_rejects_provisional_rulesets() 
     .fetch_one(&pool)
     .await
     .expect("create fresh event after ruleset approval");
-    let approved_claim = granja_mgr::worker::claim_due_events(
-        &pool, "domain-worker-b", 10, 60, 3
-    ).await.expect("claim event after ruleset approval");
-    assert!(approved_claim.iter().any(|event| event.id == approved_event_id));
+    let crashed_claim = granja_mgr::worker::claim_due_events(
+        &pool, "domain-worker-crashed", 1, 1, 3
+    ).await.expect("claim event before simulated process restart");
+    assert!(crashed_claim.iter().any(|event| event.id == approved_event_id));
+
+    // Simulate a worker process disappearing: the lease expires in PostgreSQL,
+    // a fresh worker instance reclaims the same durable event, and the former
+    // owner is no longer allowed to execute it.
+    tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
+    let restarted_claim = granja_mgr::worker::claim_due_events(
+        &pool, "domain-worker-b", 1, 60, 3
+    ).await.expect("reclaim durable event after worker restart");
+    assert!(restarted_claim.iter().any(|event| event.id == approved_event_id));
+    let former_owner_result = granja_mgr::domain_worker::process_productive_phase_event(
+        &pool, approved_event_id, "domain-worker-crashed"
+    ).await;
+    assert_eq!(
+        former_owner_result,
+        Err(granja_mgr::domain_worker::DomainWorkerError::LeaseLost)
+    );
     granja_mgr::domain_worker::process_productive_phase_event(
         &pool, approved_event_id, "domain-worker-b"
     )
     .await
-    .expect("process event with approved ruleset");
+    .expect("new worker completes recovered event");
 
     let final_phase: String = sqlx::query_scalar(
         "SELECT phase FROM game.crop_cohorts WHERE id=$1"
