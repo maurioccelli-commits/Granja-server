@@ -73,6 +73,65 @@ async fn initial_migration_is_repeatable_and_enforces_core_invariants() {
     .execute(&mut *tx)
     .await;
     assert!(forbidden_tool.is_err(), "starter gifts must never be transferable");
+
+    for origin in ["starter_grant", "admin_grant"] {
+        for flag in ["transferable", "sellable", "convertible"] {
+            let statement = format!(
+                "INSERT INTO inventory.tool_instances (farm_id,tool_type,origin,transferable,sellable,convertible) VALUES ($1,'restricted_tool',$2,false,false,{})",
+                if flag == "convertible" { "true" } else { "false" }
+            );
+            let invalid_grant = sqlx::query(&statement)
+                .bind(farm_id)
+                .bind(origin)
+                .execute(&mut *tx)
+                .await;
+            assert!(invalid_grant.is_err(), "{origin} tools must never be {flag}");
+            sqlx::query("ROLLBACK TO SAVEPOINT inventory_grant_check")
+                .execute(&mut *tx)
+                .await
+                .ok();
+        }
+    }
+
+    sqlx::query("SAVEPOINT inventory_grant_check")
+        .execute(&mut *tx)
+        .await
+        .expect("create movement savepoint");
+    let movement_id: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO inventory.inventory_movements (farm_id,resource_type,resource_id,movement_type,quantity_delta,unit,cause_type,idempotency_key) VALUES ($1,'test',$2,'receipt',1,'unit','test',$3) RETURNING id"
+    )
+    .bind(farm_id)
+    .bind(uuid::Uuid::new_v4())
+    .bind(format!("test:inventory-movement:{}", uuid::Uuid::new_v4()))
+    .fetch_one(&mut *tx)
+    .await
+    .expect("insert disposable inventory movement");
+    sqlx::query("SAVEPOINT inventory_update_check")
+        .execute(&mut *tx)
+        .await
+        .expect("create update savepoint");
+    let update_movement = sqlx::query(
+        "UPDATE inventory.inventory_movements SET quantity_delta=2 WHERE id=$1"
+    )
+    .bind(movement_id)
+    .execute(&mut *tx)
+    .await;
+    assert!(update_movement.is_err(), "inventory movements must be append-only");
+    sqlx::query("ROLLBACK TO SAVEPOINT inventory_update_check")
+        .execute(&mut *tx)
+        .await
+        .expect("recover after rejected update");
+    sqlx::query("SAVEPOINT inventory_delete_check")
+        .execute(&mut *tx)
+        .await
+        .expect("create delete savepoint");
+    let delete_movement = sqlx::query(
+        "DELETE FROM inventory.inventory_movements WHERE id=$1"
+    )
+    .bind(movement_id)
+    .execute(&mut *tx)
+    .await;
+    assert!(delete_movement.is_err(), "inventory movements must not be deletable");
     tx.rollback().await.expect("rollback disposable invariant fixtures");
 
     // Exercise the durable scheduler with a disposable due event.
