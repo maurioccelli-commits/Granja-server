@@ -42,3 +42,9 @@ El perfil no activa cosechas, inventario, ventas, envejecimiento automático ni 
 ## Próximo bloque técnico
 
 Consumir este perfil desde el catálogo/API de lectura y presentar la ficha de jugador con valores de referencia y valores individuales solo cuando existan datos reales. Después definir el sorteo individual de tamaño y la salud con reglas explícitas antes de activar esos indicadores.
+
+## Integración de lectura en la Mini App
+
+Se expone `GET /api/catalog/heritage`, que serializa directamente el perfil `HERITAGE_V1` del backend. La Mini App Telegram consulta esta ruta después de autenticarse y presenta nombre de variedad, altura y extensión adultas de referencia, producción adulta por planta, cosechas simplificadas y ventanas temporales. Los valores no se duplican como constantes en JavaScript.
+
+La ficha advierte que las referencias de variedad no son estadísticas actuales del ejemplar. Tamaño actual, producción actual y salud individual no se simulan ni se rellenan con porcentajes ficticios. La ficha aparece solo después de una respuesta válida del catálogo.
