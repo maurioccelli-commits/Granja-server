@@ -807,12 +807,13 @@ El índice que alimenta la curva diaria es:
 R_d=\frac{B_d+S_d}{D_d}
 ]
 
-La presión que se arrastra al siguiente día es:
+La presión que se arrastra al siguiente día considera la persistencia de la presión previa y la capacidad de demanda que quedó sin cubrir. Se define un parámetro de absorción η, provisionalmente 0,25:
+
 [
-B_{d+1}=\lambda B_d+\max(0,S_d-D_d)
+B_{d+1}=\max(0,\lambda B_d+\max(0,S_d-D_d)-\eta\max(0,D_d-S_d))
 ]
 
-Parámetro inicial para simulación: λ = 0,80. Esto equivale a disipar el 20% de la presión heredada por jornada. Es un parámetro de balance provisional, no una afirmación económica o agronómica. Debe probarse en escenarios de oferta baja, estable y excesiva antes de declararse definitivo.
+El término de excedente agrega presión cuando las ventas superan la demanda. El término de déficit permite que parte de la demanda no atendida absorba presión heredada cuando las ventas quedan por debajo de la demanda. La persistencia λ y la absorción η son parámetros separados. Valores iniciales de simulación: λ = 0,80 y η = 0,25. Ninguno es definitivo.
 
 Interpretación:
 - si las ventas del día no superan la demanda, no se agrega excedente nuevo;
@@ -823,6 +824,8 @@ Interpretación:
 - cada fruto mantiene su propio estado B, sin transferir presión entre mercados.
 
 La presión heredada es un indicador interno de saturación, no inventario físico de fruta ni una obligación de compra de NPC. No debe duplicarse como kg de ventas ni descontarse nuevamente de la cosecha del jugador.
+
+La ecuación inicial sin término de absorción del déficit fue refinada: ignoraba la demanda no atendida y podía conservar presión incluso cuando el mercado tenía capacidad libre suficiente. La versión vigente es la ecuación con η descrita arriba; la fórmula anterior queda sustituida.
 
 ## 42. Demanda diaria específica por fruto
 
@@ -856,8 +859,8 @@ Con demanda diaria de 100 kg y λ = 0,80:
 
 1. Sin presión previa y 180 kg vendidos: R = 1,80; el factor del último tramo es 0,58; la presión para mañana es 64 kg.
 2. Con 40 kg heredados y 60 kg vendidos: R = 1,00; factor 0,90; presión para mañana 32 kg.
-3. Con 40 kg heredados y cero ventas: R = 0,40; factor 1,14; presión para mañana 32 kg.
-4. Con presión heredada cero y ventas de 50 kg: R = 0,50; factor 1,10; no queda excedente nuevo para mañana.
+3. Con 40 kg heredados y cero ventas: R = 0,40; factor 1,14. Con λ = 0,80, η = 0,25 y demanda de 100 kg, la presión siguiente queda en 7 kg equivalentes: persiste, pero parte de la capacidad de demanda no utilizada la absorbe.
+4. Con presión heredada cero y ventas de 50 kg: R = 0,50; factor 1,10; no queda presión para mañana.
 
 Los factores corresponden a la fórmula vigente. La presión de mañana no se suma a las ventas históricas de hoy: es el estado inicial de la siguiente jornada y se usa una sola vez en su índice R.
 
@@ -972,3 +975,52 @@ Pruebas de sensibilidad requeridas antes de congelar λ:
 Comparar para cada caso los días necesarios para salir del factor mínimo, volver a factor 0,90 y alcanzar factor 1,10, bajo distintas secuencias de ventas. No elegir el parámetro por intuición: registrar los resultados y comprobar que no premie el acopio abusivo ni castigue permanentemente un mercado tras una sola jornada excepcional.
 
 **Estado:** ejemplos normalizados y protocolo de sensibilidad documentados. No se asignaron kg de demanda ni valores económicos absolutos.
+
+
+## 49. Simulación comparativa de presión y recuperación
+
+Se ejecutó una simulación normalizada con demanda diaria D = 1 unidad, sin asignar kg ni moneda. Se compararon tres valores de persistencia λ = 0,60; 0,80; 0,90 y se mantuvo η = 0,25 como absorción provisional de demanda no atendida.
+
+Secuencia de estrés: ventas de 2D durante tres jornadas consecutivas, seguidas de ventas de 0,5D por jornada. La presión se inicia en cero. Se mide el factor medio ponderado de la venta diaria usando la curva marginal vigente y el estado heredado de cada jornada.
+
+Resultados:
+| Persistencia λ | Factor medio ≥ 0,90 | Factor medio ≥ 1,00 | Factor medio ≥ 1,10 |
+|---:|---:|---:|---:|
+| 0,60 | Día 6 | Día 7 | Día 7 |
+| 0,80 | Día 8 | Día 9 | Día 10 |
+| 0,90 | Día 11 | Día 12 | Día 14 |
+
+Los días se cuentan desde el inicio de la secuencia completa; las tres primeras jornadas son de sobreoferta. El resultado muestra que 0,60 recupera con rapidez, 0,90 mantiene la saturación durante más tiempo y 0,80 ofrece un punto intermedio para continuar probando. Esto no convierte a 0,80 en valor definitivo.
+
+La absorción η = 0,25 evita que la presión heredada ignore completamente la capacidad de demanda no utilizada. Debe probarse también con 0,10 y 0,40 para comprobar sensibilidad.
+
+## 50. Escenarios de simulación por tamaño de comunidad
+
+Los tamaños de comunidad 10, 50, 100 y 500 jugadores se utilizan como escenarios de escala, no como multiplicadores directos de producción ni como cantidades absolutas de demanda.
+
+Para cada tamaño se ejecutarán combinaciones de jugadores activos efectivos, demanda externa y comunitaria por fruto, producción potencial, cosecha efectiva, porcentaje vendido, porcentaje almacenado, ventas de inventario anterior y presión heredada.
+
+Escenarios mínimos de oferta respecto de demanda:
+- 0,50D: oferta baja;
+- 0,75D: oferta inferior a demanda;
+- 1,00D: equilibrio;
+- 1,25D: sobreoferta moderada;
+- 1,50D: sobreoferta alta;
+- 2,00D: sobreoferta severa.
+
+Cada escenario se ejecutará por al menos 30 jornadas simuladas. Las ventas de fruta almacenada se incluyen en la oferta del día de venta, no en la jornada original de cosecha.
+
+## 51. Decisiones de calibración tras la primera simulación
+
+La simulación normalizada permite conservar λ = 0,80 como caso base de prueba, pero no permite fijar demanda en kg, precio de referencia ni rentabilidad monetaria. Tampoco permite concluir cuál tamaño de comunidad es económicamente sostenible sin los datos actuales del juego.
+
+Se mantiene pendiente:
+- inventario fiable de precios de venta y recompensas existentes;
+- producción efectiva por fruto y por jugador activo;
+- proporción de cosecha que suele venderse;
+- parámetros de demanda externa/comunitaria por fruto;
+- pruebas con acumulación de fruta almacenada;
+- sensibilidad de λ y η;
+- simulación de ingresos de jugadores pequeños, medianos y grandes.
+
+**Estado:** primera simulación normalizada realizada y documentada. Se detectó y corrigió la omisión de absorción por demanda no atendida en la fórmula inicial de presión. λ = 0,80 y η = 0,25 permanecen como parámetros de prueba, no aprobados como definitivos. No se modificó código ni se desplegó el motor.
