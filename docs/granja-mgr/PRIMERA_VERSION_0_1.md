@@ -11,7 +11,7 @@
 - SQLx/PostgreSQL con migración inicial y separación por esquemas.
 - Identidad Telegram validada mediante HMAC de initData y ventana de frescura de 24 horas.
 - Creación idempotente y transaccional de cuenta, jugador, granja, parcela inicial de 101 m² y cuenta MGR en cero. La operación reutilizable vive en `src/bootstrap.rs`; `tests/player_bootstrap.rs` lanza doce altas simultáneas para la misma identidad y verifica que converjan en los mismos cinco IDs, que no haya recursos duplicados y que la cuenta MGR no reciba apuntes de ledger.
-- Sesiones opacas almacenadas como hash.
+- Sesiones opacas almacenadas como hash. La autenticación de rutas privadas exige sesión no revocada, no vencida, jugador activo y granja activa; se añadió regresión HTTP para denegar acceso a granjas suspendidas aunque el bearer sea válido. La configuración `SESSION_TTL_HOURS` acepta únicamente enteros positivos; si no se define, usa 168 horas, y valores cero, negativos o no numéricos impiden iniciar el servicio en vez de crear sesiones inválidas. Los commits `abda85af0c1c7513b9924f3cc91d59c1138edcc9` y `ee81f2898becd179315b4ddddc4d9dff60e805c9` incorporan estos cambios; sus ejecuciones CI `49859974205` y `49860023877` estaban en curso al redactar esta nota.
 - Consulta del estado básico de la granja.
 - Acción transaccional para plantar una cohorte de 42 frambuesas Heritage.
 - Clave de idempotencia obligatoria para la acción de plantación. La Mini App usa una clave estable para la plantación inicial de Heritage, reutilizable después de reintentos o recargas; el servidor la limita por jugador y acción para que no se creen cohortes duplicadas.
