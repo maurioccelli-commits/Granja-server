@@ -36,23 +36,20 @@ async fn telegram_login(State(state): State<Arc<AppState>>, Json(input): Json<Te
     let bot_token = state.bot_token.as_deref().ok_or_else(|| ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "Telegram authentication is not configured"))?;
     let user = telegram::validate_init_data(&input.init_data, bot_token).map_err(|_| ApiError::new(StatusCode::UNAUTHORIZED, "Invalid or expired Telegram initData"))?;
     let mut tx = state.db.begin().await.map_err(internal)?;
-    let account = sqlx::query_as::<_, (Uuid,)>("INSERT INTO identity.telegram_accounts (telegram_user_id, telegram_username, first_name) VALUES ($1,$2,$3) ON CONFLICT (telegram_user_id) DO UPDATE SET telegram_username=EXCLUDED.telegram_username, first_name=EXCLUDED.first_name, updated_at=now() RETURNING id")
-        .bind(user.id).bind(user.username.as_deref()).bind(user.first_name.as_deref()).fetch_one(&mut *tx).await.map_err(internal)?.0;
-    let player = sqlx::query_as::<_, (Uuid,)>("INSERT INTO game.players (telegram_account_id) VALUES ($1) ON CONFLICT (telegram_account_id) DO UPDATE SET telegram_account_id=EXCLUDED.telegram_account_id RETURNING id")
-        .bind(account).fetch_one(&mut *tx).await.map_err(internal)?.0;
-    let farm = sqlx::query_as::<_, (Uuid,)>("INSERT INTO game.farms (player_id) VALUES ($1) ON CONFLICT (player_id) DO UPDATE SET player_id=EXCLUDED.player_id RETURNING id")
-        .bind(player).fetch_one(&mut *tx).await.map_err(internal)?.0;
-    let _mgr = sqlx::query("INSERT INTO economy.accounts (owner_type, owner_id, account_type, currency_code) VALUES ('player',$1,'available','MGR') ON CONFLICT (owner_type,owner_id,account_type,currency_code) DO NOTHING")
-        .bind(player).execute(&mut *tx).await.map_err(internal)?;
-    let _parcel = sqlx::query("INSERT INTO game.parcels (farm_id,code,area_m2,status) VALUES ($1,'P-001',101,'available') ON CONFLICT (farm_id,code) DO NOTHING")
-        .bind(farm).execute(&mut *tx).await.map_err(internal)?;
-    let _parcel_id: Uuid = sqlx::query_scalar("SELECT id FROM game.parcels WHERE farm_id=$1 AND code='P-001'").bind(farm).fetch_one(&mut *tx).await.map_err(internal)?;
+    let bootstrap = granja_mgr::bootstrap::ensure_player_bootstrap(
+        &mut *tx,
+        user.id,
+        user.username.as_deref(),
+        user.first_name.as_deref(),
+    )
+    .await
+    .map_err(internal)?;
     let token: String = rand::thread_rng().sample_iter(&Alphanumeric).take(48).map(char::from).collect();
     let token_hash = Sha256::digest(token.as_bytes()).to_vec();
     sqlx::query("INSERT INTO identity.sessions (telegram_account_id,token_hash,expires_at) VALUES ($1,$2,$3)")
         .bind(account).bind(token_hash).bind(Utc::now() + Duration::hours(state.session_ttl_hours)).execute(&mut *tx).await.map_err(internal)?;
     tx.commit().await.map_err(internal)?;
-    Ok(Json(LoginResponse { token, player_id: player, farm_id: farm, mgr_balance: "0".into() }))
+    Ok(Json(LoginResponse { token, player_id: bootstrap.player_id, farm_id: bootstrap.farm_id, mgr_balance: "0".into() }))
 }
 
 async fn farm_view(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Result<Json<FarmView>, (StatusCode, Json<ApiError>)> {
