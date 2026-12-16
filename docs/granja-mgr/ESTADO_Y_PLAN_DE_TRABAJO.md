@@ -185,7 +185,7 @@ Se incorporó un primer servicio interno en `src/inventory.rs`, exportado desde 
 
 ### Estado de validación
 - Commits del bloque: `449126f` servicio inicial, `7192b4d` exportación del módulo, `afc6653` límite del saldo, `e18cd13` pruebas de integración y `1ba4811` ajuste de las aserciones concurrentes.
-- La primera ejecución detectó que `rust_decimal` se usaba en el código pero no estaba declarado como dependencia directa. Se corrigió en `Cargo.toml` (commit `87ee6f5b53543f7a591b390af88b7513538451fa`). La ejecución CI de ese commit está en curso; no se declara el bloque validado hasta comprobar `cargo test --all-targets` y Clippy.
+- La primera ejecución detectó que `rust_decimal` se usaba en el código pero no estaba declarado como dependencia directa. Se corrigió en `Cargo.toml` (commit `87ee6f5b53543f7a591b390af88b7513538451fa`). En CI, `cargo test --all-targets` pasó en el commit `87ee6f5`, pero Clippy detectó un único `needless_borrows_for_generic_args` en `src/inventory.rs`. Se corrigió en el commit `9b5695e371637d2832cd8c0e9d032fb56be819f3`; su CI debe confirmar ambos pasos antes de dar el bloque por validado.
 - La implementación permanece en la rama exclusiva. No se desplegó, no se aplicaron migraciones a producción y no se conectaron datos ni servicios productivos.
 
 ### Próximos criterios
