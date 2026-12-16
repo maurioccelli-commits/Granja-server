@@ -283,3 +283,112 @@ La clave de idempotencia debe identificar al menos ejemplar, ciclo e intervalo p
 - Los restos de precisión nunca desaparecen ni se redondean hacia arriba repetidamente.
 - Una falla del trabajador no puede causar pérdida silenciosa ni duplicación.
 - La suma de inventario, fruto pendiente en planta y pérdidas debe ser conciliable con la producción generada.
+
+
+## 18. Interfaz de producción y cosecha
+
+La experiencia del jugador se divide en una vista global de producción y una ficha de recolección por parcela. La interfaz es mobile-first y debe poder utilizarse cómodamente desde Telegram Mini App.
+
+### 18.1 Resumen global
+
+La pantalla de Producción muestra:
+- kg de fruto en desarrollo;
+- kg maduros listos para recoger;
+- kg recolectados durante el día;
+- capacidad libre total de almacenes;
+- número de parcelas con cosecha pendiente;
+- alertas ordenadas por urgencia.
+
+Las cifras de ejemplo de prototipos son datos ficticios y no deben conectarse como valores reales.
+
+### 18.2 Lista de cosechas pendientes
+
+Cada tarjeta de cosecha muestra:
+- cultivo y variedad;
+- identificador de parcela;
+- cantidad madura pendiente;
+- estado de calidad;
+- urgencia estimada;
+- capacidad disponible para recibir la cosecha.
+
+Orden predeterminado:
+1. fruta con riesgo inminente de deterioro en planta;
+2. fruta que ya pierde calidad;
+3. fruta madura en condiciones normales;
+4. cosechas todavía dentro de su ventana segura.
+
+El jugador puede filtrar por cultivo o parcela. La prioridad recomienda una acción, pero no obliga al jugador a ejecutarla.
+
+### 18.3 Ficha de recolección
+
+La ficha muestra cantidad madura, espacio libre, cantidad máxima recolectable, calidad, acumulado anual del ejemplar/parcela y riesgo por demora.
+
+Acciones:
+- **Recoger todo:** solicita la cantidad recolectable completa.
+- **Recoger una cantidad:** permite elegir una cantidad parcial dentro de los límites.
+
+La cantidad sugerida se calcula como el mínimo entre fruto maduro pendiente y capacidad libre del almacén compatible. Si hay varios almacenes, se puede ofrecer selección de destino; el sistema no debe enviar automáticamente fruta a una cámara incompatible.
+
+### 18.4 Validación al confirmar
+
+El cliente no es autoridad. Al confirmar, el servidor vuelve a validar en una transacción:
+- saldo maduro disponible;
+- cantidad solicitada;
+- capacidad libre real del destino;
+- compatibilidad del almacén;
+- estado del ciclo;
+- ausencia de una recolección concurrente que haya consumido el mismo saldo.
+
+La transacción descuenta la cantidad de fruto pendiente en planta, crea el lote poscosecha y aumenta la ocupación del almacén por la misma cantidad. Si cualquier paso falla, no se aplica ninguno.
+
+### 18.5 Recolección parcial
+
+Se permite recoger una parte de la fruta madura. El remanente continúa en planta con su edad y estado originales; no se reinicia el reloj por haber recogido otra parte del mismo ciclo.
+
+La cantidad mínima y el incremento del selector deben corresponder a la unidad de precisión admitida por el inventario. La interfaz muestra:
+- cantidad a recoger;
+- cantidad que quedará en planta;
+- espacio libre restante después de la operación.
+
+La interfaz puede usar un selector visual, pero el servidor admite cantidades exactas y valida los límites.
+
+## 19. Alertas y notificaciones
+
+Tipos de aviso:
+- próxima cosecha;
+- cosecha disponible;
+- riesgo de deterioro en planta;
+- almacén casi lleno;
+- almacén lleno;
+- lote próximo a caducar;
+- cámara averiada o fuera de condiciones.
+
+Las alertas repetidas se agrupan por parcela y tipo para evitar enviar un mensaje por ejemplar. La Mini App mantiene el centro de alertas; Telegram puede recibir notificaciones agrupadas si el usuario tiene habilitado ese canal.
+
+Las alertas informan y priorizan, pero no ejecutan cosechas, ventas ni traslados automáticamente.
+
+## 20. Reglas de experiencia y seguridad
+
+- No mostrar una cantidad como recolectable sin consultar el estado actual del servidor.
+- Nunca permitir cosechar más de lo maduro ni más que el espacio libre.
+- No descartar silenciosamente el excedente.
+- No mezclar recolección con venta: recoger solo crea inventario.
+- No contabilizar inventario como oferta del mercado hasta que se venda.
+- No permitir que la interfaz reinicie edad o frescura de fruta pendiente.
+- Toda recolección confirmada debe dejar un movimiento auditable de origen y destino.
+- Si falla la operación, la interfaz conserva el estado previo y explica que no se confirmó.
+
+## 21. Pruebas de aceptación de la interfaz y recolección
+
+1. La vista global concilia con la suma de parcelas y ejemplares.
+2. La cantidad recolectable nunca supera fruto maduro pendiente ni capacidad compatible libre.
+3. Recoger todo con espacio suficiente deja cero remanente.
+4. Recoger parcialmente conserva edad y estado del remanente en planta.
+5. Dos confirmaciones concurrentes no pueden recoger dos veces la misma fruta.
+6. Un fallo al crear el lote revierte el descuento de fruta en planta.
+7. Un fallo al actualizar la capacidad revierte la creación del lote.
+8. La recolección no incrementa la oferta vendida del mercado.
+9. Las alertas repetidas se agrupan sin ocultar riesgos nuevos.
+10. Una alerta no ejecuta acciones automáticamente.
+
+**Estado:** especificación de interfaz y comportamiento; no implementada ni desplegada por este documento.
