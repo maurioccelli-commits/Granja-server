@@ -166,9 +166,30 @@ pub async fn process_productive_phase_event(
         return Ok(());
     }
     if cohort.2 {
+        terminalize_event(
+            &mut tx, event_id, worker_id, "failed",
+            "scheduled_event_permanent_error", "crop_cohort", event.1,
+            "The referenced crop ruleset is provisional and cannot drive automatic transitions",
+            serde_json::json!({
+                "event_id": event_id,
+                "error": "provisional_ruleset"
+            }),
+        ).await?;
+        tx.commit().await.map_err(|_| DomainWorkerError::Database)?;
         return Err(DomainWorkerError::ProvisionalRuleset);
     }
     if cohort.0 != "establishment" && cohort.0 != "juvenile" {
+        terminalize_event(
+            &mut tx, event_id, worker_id, "failed",
+            "scheduled_event_permanent_error", "crop_cohort", event.1,
+            "The crop cohort phase is not valid for the requested transition",
+            serde_json::json!({
+                "event_id": event_id,
+                "error": "invalid_phase",
+                "current_phase": cohort.0
+            }),
+        ).await?;
+        tx.commit().await.map_err(|_| DomainWorkerError::Database)?;
         return Err(DomainWorkerError::InvalidPhase);
     }
 
