@@ -116,3 +116,13 @@ Cuando dos documentos entren en conflicto:
 2. Esta guía registra esa decisión y su fecha.
 3. Los documentos antiguos se conservan como antecedentes, pero se marcan reemplazados cuando corresponda.
 4. Si no puede determinarse con certeza si una regla cambió, se etiqueta PENDIENTE y no se inventa una resolución.
+
+
+## 10. Implementación nueva y no reutilización automática del código heredado
+
+| ID | Estado | Decisión |
+|---|---|---|
+| D-008 | APROBADA | El juego nuevo se implementará como aplicación independiente en Rust; no se realizará un portado ni una migración automática de la implementación JavaScript/Node.js anterior. |
+| D-009 | APROBADA | Se reutilizarán principalmente reglas de juego, especificaciones, conocimiento y datos de referencia que hayan sido revisados y validados. No se reutilizarán automáticamente infraestructura, lógica ejecutable, base de datos ni estado del juego anterior. |
+| D-010 | APROBADA | La base de datos, jugadores, cuentas, saldos, inventarios y progresos del juego nuevo serán completamente nuevos e independientes. |
+| D-011 | APROBADA | Cualquier componente aislado del repositorio anterior solo podrá reconsiderarse como excepción después de una auditoría técnica y de seguridad; la regla predeterminada es reconstruirlo para Rust. |
