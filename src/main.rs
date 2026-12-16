@@ -64,24 +64,26 @@ async fn farm_view(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Re
 async fn plant_heritage(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Result<(StatusCode, Json<serde_json::Value>), (StatusCode, Json<ApiError>)> {
     let player = authenticate(&state.db, &headers).await?;
     let request_key = headers.get("idempotency-key").and_then(|v| v.to_str().ok()).filter(|v| !v.trim().is_empty() && v.len() <= 128).ok_or_else(|| ApiError::new(StatusCode::BAD_REQUEST,"Idempotency-Key header is required (max 128 characters)"))?;
+    let scope = format!("plant_heritage:{player}");
+    let full_request_key = format!("{player}:{request_key}");
     let mut tx = state.db.begin().await.map_err(internal)?;
-    let prior: Option<serde_json::Value> = sqlx::query_scalar("SELECT response FROM operations.idempotency_records WHERE scope='plant_heritage' AND idempotency_key=$1").bind(request_key).fetch_optional(&mut *tx).await.map_err(internal)?.flatten();
+    let prior: Option<serde_json::Value> = sqlx::query_scalar("SELECT response FROM operations.idempotency_records WHERE scope=$1 AND idempotency_key=$2")
+        .bind(&scope).bind(request_key).fetch_optional(&mut *tx).await.map_err(internal)?.flatten();
     if let Some(response) = prior { tx.commit().await.map_err(internal)?; return Ok((StatusCode::OK, Json(response))); }
     let request_hash = Sha256::digest(b"plant_heritage:v1").to_vec();
-    sqlx::query("INSERT INTO operations.idempotency_records (scope,idempotency_key,request_hash) VALUES ('plant_heritage',$1,$2)").bind(request_key).bind(request_hash).execute(&mut *tx).await.map_err(internal)?;
+    sqlx::query("INSERT INTO operations.idempotency_records (scope,idempotency_key,request_hash) VALUES ($1,$2,$3)").bind(&scope).bind(request_key).bind(request_hash).execute(&mut *tx).await.map_err(internal)?;
     let parcel: Uuid = sqlx::query_scalar("SELECT p.id FROM game.parcels p JOIN game.farms f ON f.id=p.farm_id WHERE f.player_id=$1 AND p.code='P-001' FOR UPDATE").bind(player).fetch_one(&mut *tx).await.map_err(internal)?;
     let already: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM game.plantings WHERE parcel_id=$1 AND status='active')").bind(parcel).fetch_one(&mut *tx).await.map_err(internal)?;
     if already { return Err(ApiError::new(StatusCode::CONFLICT, "Parcel already has an active planting")); }
     let ruleset: Uuid = sqlx::query_scalar("SELECT r.id FROM agronomy.crop_rulesets r JOIN agronomy.crop_catalog c ON c.id=r.crop_catalog_id WHERE c.crop_code='raspberry' AND r.version=1").fetch_one(&mut *tx).await.map_err(internal)?;
-    let planting: Uuid = sqlx::query_scalar("INSERT INTO game.plantings (parcel_id,crop_ruleset_id,planted_at,status) VALUES ($1,$2,now(),'active') RETURNING id").bind(parcel).bind(ruleset).fetch_one(&mut *tx).await.map_err(internal)?;
+    let planting: Uuid = sqlx::query_scalar("INSERT INTO game.plantings (parcel_id,crop_ruleset_id,planted_at,status,request_key) VALUES ($1,$2,now(),'active',$3) RETURNING id").bind(parcel).bind(ruleset).bind(&full_request_key).fetch_one(&mut *tx).await.map_err(internal)?;
     sqlx::query("INSERT INTO game.crop_cohorts (planting_id,quantity_planted,quantity_active,phase,planted_at,last_processed_at,ruleset_id) VALUES ($1,42,42,'establishment',now(),now(),$2)")
         .bind(planting).bind(ruleset).execute(&mut *tx).await.map_err(internal)?;
     sqlx::query("UPDATE game.parcels SET status='occupied' WHERE id=$1").bind(parcel).execute(&mut *tx).await.map_err(internal)?;
-    sqlx::query("INSERT INTO audit.audit_events (actor_type,actor_id,action,target_type,target_id,metadata) VALUES ('player',$1,'plant_heritage','parcel',$2,'{"plants":42,"ruleset_version":1}'::jsonb)").bind(player).bind(parcel).execute(&mut *tx).await.map_err(internal)?;
-    tx.commit().await.map_err(internal)?;
+    sqlx::query(r#"INSERT INTO audit.audit_events (actor_type,actor_id,action,target_type,target_id,metadata) VALUES ('player',$1,'plant_heritage','parcel',$2,'{"plants":42,"ruleset_version":1}'::jsonb)"#).bind(player).bind(parcel).execute(&mut *tx).await.map_err(internal)?;
     let response = serde_json::json!({"planted":true,"plants":42,"cultivar":"Heritage","message":"Cohorte plantada. El calendario agronómico está pendiente de parámetros validados."});
-    sqlx::query("UPDATE operations.idempotency_records SET response=$3 WHERE scope='plant_heritage' AND idempotency_key=$1 AND request_hash=$2")
-        .bind(request_key).bind(Sha256::digest(b"plant_heritage:v1").to_vec()).bind(&response).execute(&mut *tx).await.map_err(internal)?;
+    sqlx::query("UPDATE operations.idempotency_records SET response=$3 WHERE scope=$1 AND idempotency_key=$2 AND request_hash=$4")
+        .bind(&scope).bind(request_key).bind(&response).bind(Sha256::digest(b"plant_heritage:v1").to_vec()).execute(&mut *tx).await.map_err(internal)?;
     tx.commit().await.map_err(internal)?;
     Ok((StatusCode::CREATED, Json(response)))
 }
