@@ -69,3 +69,12 @@ undefined
 - Inventario estructural documentado en `AUDITORIA_REPOSITORIO_ORIGEN.md` e indexado desde el README de la guía normativa.
 - Se estableció que el código anterior solo se consulta como referencia para recuperar reglas/contratos validados; no se migra ni se adopta como runtime.
 - No se ejecutaron pruebas ni se instalaron dependencias; no se conectó a bases de datos, Railway, R2, Telegram ni billeteras.
+
+
+## 2026-12-16 — auditoría funcional de documentos heredados
+
+- Se identificaron como requisitos candidatos: trazabilidad, identidad persistente de ejemplares, lotes de semillas, historial auditable, idempotencia y protección contra doble operación.
+- Mercado de plantas vivas y vivero administrativo se mantienen pendientes de priorización y aprobación; no se incorporan a la primera versión funcional.
+- La granularidad de identidad individual de las 42 plantas iniciales queda pendiente de diseño, evitando sobredimensionar la primera versión.
+- Se descartó cualquier migración/backfill agrícola del sistema anterior y se aclaró que no se aprueba NFT por planta.
+- El análisis se documentó en `AUDITORIA_FUNCIONAL_HEREDADA.md`.
