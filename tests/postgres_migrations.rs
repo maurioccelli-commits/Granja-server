@@ -88,9 +88,11 @@ async fn initial_migration_is_repeatable_and_enforces_core_invariants() {
                 .execute(&mut *tx)
                 .await
                 .expect("create grant constraint savepoint");
+            let transferable = if flag == "transferable" { "true" } else { "false" };
+            let sellable = if flag == "sellable" { "true" } else { "false" };
+            let convertible = if flag == "convertible" { "true" } else { "false" };
             let statement = format!(
-                "INSERT INTO inventory.tool_instances (farm_id,tool_type,origin,transferable,sellable,convertible) VALUES ($1,'restricted_tool',$2,false,false,{})",
-                if flag == "convertible" { "true" } else { "false" }
+                "INSERT INTO inventory.tool_instances (farm_id,tool_type,origin,transferable,sellable,convertible) VALUES ($1,'restricted_tool',$2,{transferable},{sellable},{convertible})"
             );
             let invalid_grant = sqlx::query(&statement)
                 .bind(farm_id)
