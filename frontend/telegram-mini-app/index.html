@@ -45,6 +45,8 @@
   const tg = window.Telegram?.WebApp;
   const $ = id => document.getElementById(id);
   let token = null;
+  // Stable for this one-time initial planting; the server scopes it by player.
+  const PLANT_REQUEST_KEY = "plant-heritage-P-001-v1";
   const say = text => { $("message").textContent = text; };
   const api = async (path, options={}) => {
     const response = await fetch(path, { ...options, headers: { "Content-Type":"application/json", ...(token ? {Authorization:"Bearer "+token}:{}), ...(options.headers||{}) } });
@@ -75,7 +77,7 @@
   $("plant").addEventListener("click",async()=>{
     $("plant").disabled=true;
     try{
-      await api("/api/farm/plant-heritage",{method:"POST",headers:{"Idempotency-Key":crypto.randomUUID()}});
+      await api("/api/farm/plant-heritage",{method:"POST",headers:{"Idempotency-Key":PLANT_REQUEST_KEY}});
       await loadFarm(); say("Las 42 Heritage quedaron plantadas.");
     }catch(error){ say(error.message); $("plant").disabled=false; }
   });
