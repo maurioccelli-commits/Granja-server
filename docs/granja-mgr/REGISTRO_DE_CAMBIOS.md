@@ -78,3 +78,12 @@ undefined
 - La granularidad de identidad individual de las 42 plantas iniciales queda pendiente de diseño, evitando sobredimensionar la primera versión.
 - Se descartó cualquier migración/backfill agrícola del sistema anterior y se aclaró que no se aprueba NFT por planta.
 - El análisis se documentó en `AUDITORIA_FUNCIONAL_HEREDADA.md`.
+
+
+## 2026-12-16 — mapa de dominios y propuesta de workspace Rust
+
+- Se separaron los dominios de primera versión de las funciones posteriores.
+- Se propuso una estructura de workspace Rust independiente con API, worker, crates de dominio/aplicación/infraestructura y frontend TypeScript.
+- La estructura permanece como propuesta: no se crearon fuentes Rust, Cargo.toml ni migraciones.
+- Se identificaron siete decisiones técnicas/modelo que deben cerrarse antes de crear el esqueleto ejecutable.
+- Documento: `MAPA_DOMINIOS_Y_WORKSPACE_RUST.md`.
