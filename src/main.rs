@@ -367,6 +367,15 @@ mod api_integration_tests {
         ).await.unwrap();
         assert_eq!(distinct_key_response.status(), StatusCode::CONFLICT,
             "a different key cannot plant a second active cohort on the occupied parcel");
+        let rejected_key_records: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM operations.idempotency_records WHERE scope=$1 AND idempotency_key='http-plant-second-key'"
+        )
+        .bind(format!("plant_heritage:{player_id}"))
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        assert_eq!(rejected_key_records, 0,
+            "a rejected planting rolls back its provisional idempotency record");
 
         let missing_key_response = app.clone().oneshot(
             axum::http::Request::builder()
