@@ -458,12 +458,13 @@ mod api_integration_tests {
         assert!(planting_responses.iter().all(|(_, body)| body == expected_plant_response));
         assert_eq!(expected_plant_response["planted"], true);
         assert_eq!(expected_plant_response["plants"], 42);
+        assert_eq!(expected_plant_response["individual_plant_records"], 42);
         assert_eq!(expected_plant_response["cultivar"], "Heritage");
 
         let player_id = Uuid::parse_str(player_ids.iter().next().unwrap()).unwrap();
         let farm_id = Uuid::parse_str(farm_ids.iter().next().unwrap()).unwrap();
-        let planting_counts: (i64, i64, i64, i64) = sqlx::query_as(
-            "SELECT (SELECT count(*) FROM game.plantings p JOIN game.parcels parcel ON parcel.id=p.parcel_id WHERE parcel.farm_id=$1 AND p.status='active'), (SELECT count(*) FROM game.crop_cohorts c JOIN game.plantings p ON p.id=c.planting_id JOIN game.parcels parcel ON parcel.id=p.parcel_id WHERE parcel.farm_id=$1), (SELECT count(*) FROM operations.idempotency_records WHERE scope=$2 AND idempotency_key='http-plant-once'), (SELECT count(*) FROM audit.audit_events WHERE actor_id=$3 AND action='plant_heritage')"
+        let planting_counts: (i64, i64, i64, i64, i64) = sqlx::query_as(
+            "SELECT (SELECT count(*) FROM game.plantings p JOIN game.parcels parcel ON parcel.id=p.parcel_id WHERE parcel.farm_id=$1 AND p.status='active'), (SELECT count(*) FROM game.crop_cohorts c JOIN game.plantings p ON p.id=c.planting_id JOIN game.parcels parcel ON parcel.id=p.parcel_id WHERE parcel.farm_id=$1), (SELECT count(*) FROM operations.idempotency_records WHERE scope=$2 AND idempotency_key='http-plant-once'), (SELECT count(*) FROM audit.audit_events WHERE actor_id=$3 AND action='plant_heritage'), (SELECT count(*) FROM game.plant_instances pi JOIN game.crop_cohorts c ON c.id=pi.cohort_id JOIN game.plantings p ON p.id=c.planting_id JOIN game.parcels parcel ON parcel.id=p.parcel_id WHERE parcel.farm_id=$1)"
         )
         .bind(farm_id)
         .bind(format!("plant_heritage:{player_id}"))
@@ -471,8 +472,16 @@ mod api_integration_tests {
         .fetch_one(&db)
         .await
         .unwrap();
-        assert_eq!(planting_counts, (1, 1, 1, 1),
-            "concurrent retries must create one planting, cohort, idempotency record and audit event");
+        assert_eq!(planting_counts, (1, 1, 1, 1, 42),
+            "concurrent retries must create one planting, cohort, idempotency record and audit event, plus exactly 42 individual identities");
+        let plant_ordinals: (i16, i16, i64) = sqlx::query_as(
+            "SELECT min(pi.plant_number), max(pi.plant_number), count(DISTINCT pi.plant_number) FROM game.plant_instances pi JOIN game.crop_cohorts c ON c.id=pi.cohort_id JOIN game.plantings p ON p.id=c.planting_id JOIN game.parcels parcel ON parcel.id=p.parcel_id WHERE parcel.farm_id=$1"
+        )
+        .bind(farm_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        assert_eq!(plant_ordinals, (1, 42, 42), "plant identities must have unique stable ordinals from 1 through 42");
 
         let updated_farm_response = app.clone().oneshot(
             axum::http::Request::builder()
