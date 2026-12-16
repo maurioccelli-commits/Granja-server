@@ -37,7 +37,7 @@ async fn telegram_login(State(state): State<Arc<AppState>>, Json(input): Json<Te
     let user = telegram::validate_init_data(&input.init_data, bot_token).map_err(|_| ApiError::new(StatusCode::UNAUTHORIZED, "Invalid or expired Telegram initData"))?;
     let mut tx = state.db.begin().await.map_err(internal)?;
     let bootstrap = granja_mgr::bootstrap::ensure_player_bootstrap(
-        &mut *tx,
+        &mut tx,
         user.id,
         user.username.as_deref(),
         user.first_name.as_deref(),
