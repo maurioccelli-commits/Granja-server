@@ -251,7 +251,7 @@ Se agregó en `src/inventory.rs` el servicio interno `grant_tool_instance`. No t
 ### Validación
 - Implementación: commit `bdb165d7adeb353fa530e999fc683c06ac31c528`.
 - Pruebas: commit `9f898f91b71ab94fbb75e24b253a367e8166fd36`.
-- GitHub Actions: run `49866692114` confirmó que la implementación pasa `cargo test --all-targets` y Clippy. Run `49866731632` detectó un error de compilación exclusivamente en las pruebas: faltaba importar `sqlx::Row` en `tests/inventory_service.rs`. Corregido en commit `b22541e3574eb479c4a5b32e326842597cce8a44`; su CI queda pendiente. No declarar el bloque aprobado hasta que finalicen correctamente `cargo test --all-targets` y `cargo clippy --all-targets -- -D warnings`.
+- GitHub Actions: run `49866692114` confirmó que la implementación pasa `cargo test --all-targets` y Clippy. Run `49866731632` detectó un error de compilación exclusivamente en las pruebas: faltaba importar `sqlx::Row` en `tests/inventory_service.rs`. Corregido en commit `b22541e3574eb479c4a5b32e326842597cce8a44`; el run `49867464281` inició la nueva validación, todavía pendiente. No declarar el bloque aprobado hasta que finalicen correctamente `cargo test --all-targets` y `cargo clippy --all-targets -- -D warnings`.
 - No se agregaron migraciones ni rutas HTTP; no se desplegó ni se modificó ninguna base productiva.
 
 ### Pendientes conservados
@@ -260,4 +260,26 @@ Se agregó en `src/inventory.rs` el servicio interno `grant_tool_instance`. No t
 - Definir cantidades y unidades de agua/fertilizante y sus consumos por tarea.
 - Definir el kit inicial y el flujo de concesión automática idempotente del alta.
 - No habilitar compra, reparación, reemplazo ni transferencias hasta aprobar reglas y precios.
+
+## 14. Durabilidad máxima y restante de herramientas — 2026-12-16
+
+Se incorporó una distinción explícita entre durabilidad máxima y usos restantes, siguiendo el Documento Maestro.
+
+### Reglas incorporadas
+- La migración `0004_tool_durability_bounds.sql` agrega `uses_max` a `inventory.tool_instances`.
+- Ambos campos deben ser nulos juntos cuando la durabilidad no está definida; si están definidos, los usos restantes no pueden superar el máximo ni ser negativos.
+- El servicio de concesión valida esos límites y registra ambos valores en la auditoría y el recibo idempotente.
+- La tijera del kit puede registrarse con máximo/restante de 8 usos de cosecha, según la propuesta documentada.
+- Regadera, azada y pala permanecen sin durabilidad definida. No se les asigna un valor por defecto.
+- Todavía no se consume durabilidad: la aplicación deberá descontar usos dentro de la misma transacción que confirme la operación agrícola, nunca antes ni en acciones canceladas o simulaciones de tutorial.
+
+### Commits y validación
+- Migración: `9d240109dd6dd4e7eecd8e2ec7a1da984c57c154`.
+- Servicio: `54823dcaac5fbf04e3d6fe3e840c9c4fdf2bacf2`.
+- Pruebas: `31d25c3e15c4e499a10394e19d71721e60aa02dc`.
+- CI de migración/servicio/pruebas pendiente al redactar esta sección. No considerar aprobado hasta que pasen `cargo test --all-targets` y `cargo clippy --all-targets -- -D warnings`.
+- Migración nueva solo en la rama de desarrollo; no se aplicó a bases de datos desplegadas ni productivas.
+
+### Pendiente
+Implementar el consumo atómico de usos cuando exista una operación agrícola confirmada y estén definidos sus requisitos de herramienta. No introducir desgaste en tutoriales ni operaciones canceladas.
 
