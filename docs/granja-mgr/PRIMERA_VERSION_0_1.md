@@ -163,6 +163,36 @@ La especificación histórica precisa que el sorteo automático asigna a cada ej
 - Los cuidados permiten que el ejemplar se acerque a su tamaño máximo; cuidados deficientes pueden impedir que lo alcance, limitar su desarrollo y producción o causar su muerte.
 - El superadministrador no elige ni altera el resultado. Los ejemplares regalados siguen el mismo sorteo y las mismas reglas de cuidado.
 - La nueva etapa de entrada —plantín establecido, preparado para iniciar el primer período productivo— no elimina el sorteo de tamaño máximo. El ejemplar llega con desarrollo previo de vivero, pero todavía no se presume que haya alcanzado su tamaño máximo.
-- Debe definirse con evidencia cómo se representa el tamaño actual al trasplante y cómo el tamaño alcanzado interviene en la producción. No se fijan ahora escala, unidades, rangos, distribución, porcentajes ni fórmula.
+- Debe definirse con evidencia cómo se representa el tamaño actual al trasplante y cómo el tamaño alcanzado interviene en la producción. La representación normalizada se expresa en porcentaje respecto del tamaño máximo individual; las unidades y métricas biológicas concretas se definen por especie/variedad.
 
 Esta precisión sustituye cualquier interpretación anterior de “potencial máximo” como rendimiento máximo sorteado. El dato confirmado es el tamaño máximo natural individual; su relación cuantitativa con el rendimiento queda pendiente.
+
+
+### Representación porcentual del tamaño individual
+
+Se aprueba expresar el tamaño de cada ejemplar mediante un porcentaje normalizado respecto de su propio tamaño máximo sorteado:
+
+- **Tamaño máximo individual: 100 %.** Es el límite propio del ejemplar, determinado una sola vez por el sorteo de creación y conservado inmutable.
+- **Tamaño actual: de 0 % a 100 %.** Expresa la proporción del tamaño máximo que el ejemplar ha alcanzado.
+- **Estado de desarrollo:** se conserva como variable independiente. No es sinónimo del porcentaje de tamaño y no se deduce exclusivamente de él.
+
+Fórmula de presentación:
+
+`tamaño_actual_porcentaje = (tamaño_actual_medido / tamaño_maximo_individual_medido) × 100`
+
+El cálculo se realiza con las medidas biológicas definidas para la especie/variedad. El porcentaje es una representación comparable del grado de desarrollo relativo, no implica que distintas especies tengan las mismas dimensiones físicas ni que compartan una unidad biológica única.
+
+**Ejemplo exclusivamente ilustrativo:** si la medida de referencia del tamaño máximo individual fuera 80 cm y la medida actual 60 cm, el ejemplar mostraría 75 %. Los 80 cm y 60 cm no son parámetros aprobados ni universales.
+
+La forma de medir el tamaño depende de la arquitectura de cada cultivo. El perfil de medición deberá definirse por especie/variedad y podrá incluir una o varias dimensiones biológicas apropiadas. No se impondrá una medida única a arbustos, plantas de caña, enredaderas y árboles.
+
+**Porcentaje inicial al trasplante:** no se asigna todavía un valor numérico. El plantín establecido llega con desarrollo previo de vivero, pero el porcentaje inicial deberá basarse en una especificación verificable de vivero para cada especie/variedad. No se sortea de nuevo el tamaño máximo al comprar o trasplantar.
+
+El porcentaje de tamaño no equivale al porcentaje de producción. La curva productiva y la relación entre tamaño alcanzado, cuidados y rendimiento requieren reglas agronómicas independientes, validadas y versionadas. No se autoriza inferir que un ejemplar al 75 % de tamaño produce el 75 % del rendimiento adulto.
+
+**Criterios de aceptación:**
+- Todo ejemplar conserva un tamaño máximo individual inmutable, representado como 100 %.
+- El tamaño actual se expresa como porcentaje entre 0 % y 100 %, calculado a partir de medidas biológicas del perfil correspondiente.
+- El estado de desarrollo permanece separado.
+- El porcentaje inicial de plantín no se inventa ni se vuelve a sortear; requiere referencia de vivero validada.
+- El porcentaje de tamaño no se usa directamente como porcentaje de producción sin una fórmula agronómica aprobada.
