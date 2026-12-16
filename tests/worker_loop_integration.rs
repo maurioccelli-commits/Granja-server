@@ -47,12 +47,18 @@ async fn concurrent_worker_loops_process_each_due_event_once_and_shutdown_cleanl
     let (shutdown_a_tx, shutdown_a_rx) = watch::channel(false);
     let (shutdown_b_tx, shutdown_b_rx) = watch::channel(false);
 
-    let worker_a = tokio::spawn(granja_mgr::worker_loop::run_worker_loop(
-        &pool, config("integration-worker-a"), shutdown_a_rx,
-    ));
-    let worker_b = tokio::spawn(granja_mgr::worker_loop::run_worker_loop(
-        &pool, config("integration-worker-b"), shutdown_b_rx,
-    ));
+    let pool_a = pool.clone();
+    let pool_b = pool.clone();
+    let worker_a = tokio::spawn(async move {
+        granja_mgr::worker_loop::run_worker_loop(
+            &pool_a, config("integration-worker-a"), shutdown_a_rx,
+        ).await
+    });
+    let worker_b = tokio::spawn(async move {
+        granja_mgr::worker_loop::run_worker_loop(
+            &pool_b, config("integration-worker-b"), shutdown_b_rx,
+        ).await
+    });
 
     let all_terminal = tokio::time::timeout(Duration::from_secs(15), async {
         loop {
