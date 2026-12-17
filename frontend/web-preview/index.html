@@ -37,8 +37,28 @@ tbody tr:hover{background:#f5f8f1}
 #lsHarvestGrid .card{box-shadow:none;border-radius:12px;border-color:#e3e9df}
 @media(max-width:760px){.wrap{padding:12px}.hero{padding:19px;min-height:165px;border-radius:17px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.value{font-size:21px}.nav{margin:12px 0}.card{padding:13px}.layout{display:block}.layout>.card{margin-bottom:12px}#lsProductionBars,#lsProfitBars{gap:5px;min-height:145px}#lsProductionBars>div>div,#lsProfitBars>div>div{height:82px!important}td,th{padding:8px 6px;font-size:11px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+/* Accesibilidad y lectura sencilla */
+:root{font-size:16px}
+body{font-size:16px;line-height:1.55}
+.label,.sub,.muted,.pill,.tag{font-size:13px}
+.label{text-transform:none;letter-spacing:.15px}
+.nav button,.btn{min-height:46px;font-size:15px;padding:11px 16px}
+.card{padding:18px;border-radius:20px}
+.card h2,.head h2{font-size:19px;line-height:1.3}
+.value{font-size:clamp(22px,2.2vw,29px)}
+button:focus-visible,input:focus-visible{outline:3px solid #d49a32;outline-offset:3px}
+.notice{font-size:14px;line-height:1.55}
+.metric,.row{min-height:42px}
+body.easy-mode{font-size:19px;line-height:1.65}
+body.easy-mode .label,body.easy-mode .sub,body.easy-mode .muted,body.easy-mode .pill,body.easy-mode .tag{font-size:16px}
+body.easy-mode .value{font-size:clamp(27px,3vw,36px)}
+body.easy-mode .nav button,body.easy-mode .btn{min-height:56px;font-size:18px;padding:13px 19px}
+body.easy-mode .card{padding:22px}
+body.easy-mode .card h2,body.easy-mode .head h2{font-size:23px}
+body.easy-mode td,body.easy-mode th{font-size:15px;padding:13px 10px}
+@media(max-width:760px){.top{align-items:flex-start;flex-wrap:wrap}.top>.actions{flex-wrap:wrap}.nav button{min-height:50px}.card{padding:15px}}
 </style></head><body><main class="wrap">
-<header class="top"><div class="brand">🌱 Mini Granja MGR <div class="sub">Primera versión · simulador web</div></div><div class="tag">FALSO MGR · PRUEBAS</div></header>
+<header class="top"><div class="brand">🌱 Mini Granja MGR <div class="sub">Primera versión · simulador web</div></div><div class="actions" style="margin:0"><button class="btn" id="easyMode" type="button" aria-pressed="false">🔎 Texto grande</button><div class="tag">FALSO MGR · PRUEBAS</div></div></header>
 <section class="hero"><div><div class="label" style="color:#c9dfad">CICLO AGRÍCOLA HERITAGE</div><h1 id="heroTitle">Tu granja está lista</h1><p id="heroText">42 plantas · 12 días de juego · 8 cosechas.</p></div><b>🍓</b></section>
 <nav class="nav"><button class="active" data-tab="farm">Mi granja</button><button data-tab="longsim">Simulación 10 años</button><button data-tab="parcel">Parcela P-001</button><button data-tab="economy">Economía</button><button data-tab="stock">Almacén y personal</button><button data-tab="activity">Actividad</button><button data-tab="admin">Administración</button></nav>
 <section id="farm" class="screen active">
