@@ -513,7 +513,9 @@ mod api_integration_tests {
         for (method, uri, authorization) in [
             ("GET", "/api/farm", None),
             ("GET", "/api/farm/plants", None),
+            ("GET", "/api/inventory/lots", None),
             ("GET", "/api/farm", Some("Basic not-a-session")),
+            ("GET", "/api/inventory/lots", Some("Basic not-a-session")),
             ("GET", "/api/farm", Some("Bearer unknown-session")),
             ("POST", "/api/farm/plant-heritage", None),
             ("POST", "/api/market/sell", None),
@@ -788,6 +790,21 @@ mod api_integration_tests {
         .fetch_one(&db)
         .await
         .expect("find fruit lot created by the harvest");
+
+        let inventory_response = app.clone().oneshot(
+            axum::http::Request::builder()
+                .method("GET")
+                .uri("/api/inventory/lots")
+                .header("authorization", format!("Bearer {planting_token}"))
+                .body(axum::body::Body::empty())
+                .unwrap()
+        ).await.unwrap();
+        let (inventory_status, inventory_body) = response_json(inventory_response).await;
+        assert_eq!(inventory_status, StatusCode::OK);
+        assert_eq!(inventory_body["lot_count"], 1);
+        assert_eq!(inventory_body["lots"][0]["lot_id"], fruit_lot_id.to_string());
+        assert_eq!(inventory_body["lots"][0]["quantity_remaining_kg"], harvest_result.2.to_string());
+        assert_eq!(inventory_body["total_available_kg"], harvest_result.2.to_string());
         let sale_request = serde_json::json!({
             "lot_id": fruit_lot_id,
             "quantity_kg": "0.001",
@@ -841,6 +858,20 @@ mod api_integration_tests {
         assert_eq!(sale_postings.1, 2, "the sale posts balanced debit and credit entries");
         assert!(sale_postings.2 > Decimal::ZERO, "unsold fruit remains in the lot");
         assert_eq!(sale_postings.3, Decimal::new(9105, 6), "the player receives exactly the sale proceeds");
+
+        let inventory_after_sale = app.clone().oneshot(
+            axum::http::Request::builder()
+                .method("GET")
+                .uri("/api/inventory/lots")
+                .header("authorization", format!("Bearer {planting_token}"))
+                .body(axum::body::Body::empty())
+                .unwrap()
+        ).await.unwrap();
+        let (inventory_after_status, inventory_after_body) = response_json(inventory_after_sale).await;
+        assert_eq!(inventory_after_status, StatusCode::OK);
+        assert_eq!(inventory_after_body["lot_count"], 1);
+        assert_eq!(inventory_after_body["lots"][0]["quantity_remaining_kg"], sale_postings.2.to_string());
+        assert_eq!(inventory_after_body["total_available_kg"], sale_postings.2.to_string());
 
         let replay_batch = granja_mgr::worker::run_batch(
             &db, "harvest-integration-worker", 10, 60, 3, 5
