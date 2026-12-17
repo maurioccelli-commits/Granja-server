@@ -67,6 +67,12 @@ def main():
         jobs=json.loads(Path(a.config).read_text(encoding="utf-8"))
         if not isinstance(jobs,list): p.error("config must be a JSON list")
     out=Path(a.out); out.mkdir(parents=True,exist_ok=True); records=[]; seen=set()
+    # Keep the existing catalog and its license records across repeated imports.
+    attribution=out/"ATTRIBUTION.csv"
+    if attribution.exists():
+        with attribution.open(newline="",encoding="utf-8") as existing:
+            records=list(csv.DictReader(existing))
+        seen.update(r.get("sha256","") for r in records if r.get("sha256"))
     for job in jobs:
         print(f"Searching Commons: {job['query']}",flush=True)
         try:
