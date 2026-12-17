@@ -39,15 +39,14 @@ pub enum DomainError {
     InvalidHarvestQuantity,
 }
 
-impl Cohort {
-    pub fn plant(&mut self, now: DateTime<Utc>, first_harvest_after_days: i64) -> Result<(), DomainError> {
+pub const FIRST_HARVEST_INTERVAL_REAL_SECONDS: i64 = 3_942_000; // 45.625 days (365 / 8)\n\nimpl Cohort {\n    pub fn plant(&mut self, now: DateTime<Utc>) -> Result<(), DomainError> {
         if self.phase != CropPhase::Acquired { return Err(DomainError::NotAcquired); }
         if self.quantity_planted == 0 || self.quantity_active > self.quantity_planted {
             return Err(DomainError::InvalidPlantCount);
         }
         self.phase = CropPhase::Establishment;
         self.planted_at = Some(now);
-        self.next_event_at = Some(now + Duration::days(first_harvest_after_days));
+        self.next_event_at = Some(now + Duration::seconds(FIRST_HARVEST_INTERVAL_REAL_SECONDS));
         Ok(())
     }
 
@@ -87,10 +86,10 @@ mod tests {
     fn planting_starts_persistent_clock() {
         let now = Utc::now();
         let mut cohort = Cohort { quantity_planted: 42, quantity_active: 42, phase: CropPhase::Acquired, planted_at: None, next_event_at: None };
-        cohort.plant(now, 270).unwrap();
+        cohort.plant(now).unwrap();
         assert_eq!(cohort.phase, CropPhase::Establishment);
         assert_eq!(cohort.planted_at, Some(now));
-        assert_eq!(cohort.next_event_at, Some(now + Duration::days(270)));
+        assert_eq!(cohort.next_event_at, Some(now + Duration::seconds(FIRST_HARVEST_INTERVAL_REAL_SECONDS)));
     }
     #[test]
     fn cannot_harvest_before_productive_phase() {
