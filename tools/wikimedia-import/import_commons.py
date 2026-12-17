@@ -2,13 +2,14 @@
 """Import openly licensed images from Wikimedia Commons with attribution. Standard library only."""
 from __future__ import annotations
 import argparse, csv, hashlib, json, re, sys, time
+from urllib.error import HTTPError, URLError
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 API = "https://commons.wikimedia.org/w/api.php"
-UA = "MiniGranjaWikimediaImporter/1.0 (reusable asset workflow; contact repository maintainer)"
+UA = "MiniGranjaWikimediaImporter/1.1 (https://github.com/maurioccelli-commits/Granja-server; Wikimedia Commons reusable asset importer)"
 class StripHTML(HTMLParser):
     def __init__(self): super().__init__(); self.parts=[]
     def handle_data(self, data): self.parts.append(data)
@@ -20,9 +21,17 @@ def slug(value):
     return value[:70] or "wikimedia-image"
 def request(params):
     req=Request(API+"?"+urlencode(params),headers={"User-Agent":UA})
-    with urlopen(req,timeout=35) as response: return json.loads(response.read().decode("utf-8"))
+    for attempt in range(4):
+        try:
+            with urlopen(req,timeout=45) as response: return json.loads(response.read().decode("utf-8"))
+        except HTTPError as exc:
+            if exc.code not in (429,500,502,503,504) or attempt == 3: raise
+            time.sleep(2 ** (attempt + 1))
+        except URLError:
+            if attempt == 3: raise
+            time.sleep(2 ** (attempt + 1))
 def search(query, limit):
-    data=request({"action":"query","format":"json","list":"search","srsearch":query,"srnamespace":6,"srlimit":min(max(limit*3,10),50)})
+    data=request({"action":"query","format":"json","list":"search","srsearch":query,"srnamespace":6,"srlimit":min(max(limit*2,6),20)})
     found=[]
     for item in data.get("query",{}).get("search",[]):
         title=item["title"]
@@ -54,7 +63,13 @@ def main():
         if not isinstance(jobs,list): p.error("config must be a JSON list")
     out=Path(a.out); out.mkdir(parents=True,exist_ok=True); records=[]; seen=set()
     for job in jobs:
-        for item in search(job["query"],a.limit):
+        print(f"Searching Commons: {job['query']}",flush=True)
+        try:
+            candidates=search(job["query"],a.limit)
+        except Exception as exc:
+            print(f"Search failed for {job['query']}: {type(exc).__name__}: {exc}",file=sys.stderr,flush=True)
+            continue
+        for item in candidates:
             try:
                 req=Request(item["image_url"],headers={"User-Agent":UA})
                 with urlopen(req,timeout=45) as response: payload=response.read()
@@ -77,5 +92,6 @@ def main():
     for r in records:
         lines.append(f"- **{r['file']}** — {r['commons_title']}; author: {r['author']}; license: {r['license']} ({r['license_url']}); source: {r['source_url']}")
     (out/"ATTRIBUTION.md").write_text("\n".join(lines)+"\n",encoding="utf-8")
-    print(f"Imported {len(records)} images. Attribution saved.")
+    print(f"Imported {len(records)} images. Attribution saved.",flush=True)
+    if not records: print("WARNING: no eligible images were downloaded; check Commons connectivity, search terms, and license metadata.",file=sys.stderr,flush=True)
 if __name__=="__main__": main()
