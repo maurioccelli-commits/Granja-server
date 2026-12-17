@@ -756,7 +756,7 @@ mod api_integration_tests {
             plant["crop_code"] == "raspberry"
                 && plant["common_name"] == "Frambuesa"
                 && plant["cultivar"] == "Heritage"
-                && plant["cohort_phase"] == "establishment"
+                && plant["cohort_phase"] == "productive"
         ));
         assert!(plants.iter().all(|plant|
             plant.get("current_size_percent").is_none()
