@@ -35,6 +35,23 @@ struct PlantInstanceView { plant_id: Uuid, plant_number: i16, crop_code: String,
 #[derive(Serialize)]
 struct PlantListView { count: usize, plants: Vec<PlantInstanceView> }
 
+#[derive(Serialize)]
+struct InventoryLotView {
+    lot_id: Uuid,
+    lot_type: String,
+    crop_name: String,
+    cultivar: String,
+    quantity_initial_kg: String,
+    quantity_remaining_kg: String,
+    harvested_at: Option<chrono::DateTime<Utc>>,
+}
+#[derive(Serialize)]
+struct InventoryLotsView {
+    lot_count: usize,
+    total_available_kg: String,
+    lots: Vec<InventoryLotView>,
+}
+
 async fn health() -> Json<Health> { Json(Health { status: "ok" }) }
 
 async fn index() -> Html<&'static str> { Html(include_str!("../frontend/telegram-mini-app/index.html")) }
@@ -118,6 +135,45 @@ async fn farm_plants(State(state): State<Arc<AppState>>, headers: HeaderMap) -> 
         cultivar: row.4, cohort_phase: row.5,
     }).collect();
     Ok(Json(PlantListView { count: plants.len(), plants }))
+}
+
+
+async fn inventory_lots(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Result<Json<InventoryLotsView>, (StatusCode, Json<ApiError>)> {
+    let player = authenticate(&state.db, &headers).await?;
+    let farm_id: Uuid = sqlx::query_scalar(
+        "SELECT id FROM game.farms WHERE player_id=$1 AND status='active'"
+    )
+    .bind(player)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(internal)?
+    .ok_or_else(|| ApiError::new(StatusCode::FORBIDDEN, "Active farm not found"))?;
+
+    let rows = sqlx::query_as::<_, (Uuid, String, Option<String>, Option<String>, String, String, Option<chrono::DateTime<Utc>>)>(
+        "SELECT l.id,l.lot_type,cc.common_name,cc.cultivar,l.quantity_initial::text,l.quantity_remaining::text,l.harvested_at FROM inventory.inventory_lots l LEFT JOIN agronomy.crop_catalog cc ON cc.id=l.crop_catalog_id WHERE l.farm_id=$1 AND l.lot_type='fruit' AND l.unit='kg' AND l.quantity_remaining>0 ORDER BY l.harvested_at DESC NULLS LAST,l.created_at DESC,l.id"
+    )
+    .bind(farm_id)
+    .fetch_all(&state.db)
+    .await
+    .map_err(internal)?;
+
+    let lots: Vec<InventoryLotView> = rows.into_iter().map(|row| InventoryLotView {
+        lot_id: row.0,
+        lot_type: row.1,
+        crop_name: row.2.unwrap_or_else(|| "Fruta".into()),
+        cultivar: row.3.unwrap_or_default(),
+        quantity_initial_kg: row.4,
+        quantity_remaining_kg: row.5,
+        harvested_at: row.6,
+    }).collect();
+    let total = lots.iter().try_fold(Decimal::ZERO, |sum, lot| {
+        lot.quantity_remaining_kg.parse::<Decimal>().map(|quantity| sum + quantity)
+    }).map_err(internal)?;
+    Ok(Json(InventoryLotsView {
+        lot_count: lots.len(),
+        total_available_kg: total.to_string(),
+        lots,
+    }))
 }
 
 async fn plant_heritage(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Result<(StatusCode, Json<serde_json::Value>), (StatusCode, Json<ApiError>)> {
@@ -295,6 +351,7 @@ fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/auth/logout", post(telegram_logout))
         .route("/api/farm", get(farm_view))
         .route("/api/farm/plants", get(farm_plants))
+        .route("/api/inventory/lots", get(inventory_lots))
         .route("/api/catalog/heritage", get(heritage_profile))
         .route("/api/farm/plant-heritage", post(plant_heritage))
         .route("/api/market/sell", post(sell_wholesale_fruit))
