@@ -6,7 +6,7 @@ use rand::{distributions::Alphanumeric, Rng};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use sqlx::{postgres::PgPoolOptions, PgPool};
-use std::{env, net::SocketAddr, sync::Arc};
+use std::{env, net::SocketAddr, sync::Arc, time::Duration};
 use tower_http::trace::TraceLayer;
 use uuid::Uuid;
 
@@ -61,11 +61,8 @@ async fn heritage_profile() -> Json<granja_mgr::crop_profile::HeritagePlayerProf
     Json(granja_mgr::crop_profile::HERITAGE_V1)
 }
 
-async fn farm_view(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Result<Json<FarmView>, (StatusCode, Json<ApiError>)> {
-    let player = authenticate(&state.db, &headers).await?;
-    // One game day represents one quarter of a real year. Persist the clock
-    // lazily on farm access; the harvest offset remains a separate calendar rule.
-    sqlx::query(
+async fn sync_parcel_cycle_clocks(db: &PgPool) -> Result<u64, sqlx::Error> {
+    let result = sqlx::query(
         r#"
         WITH elapsed AS (
             SELECT c.id,
@@ -77,8 +74,7 @@ async fn farm_view(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Re
             JOIN game.plantings p ON p.id = c.planting_id
             JOIN game.parcels parcel ON parcel.id = p.parcel_id
             JOIN game.farms farm ON farm.id = parcel.farm_id
-            WHERE farm.player_id = $1 AND parcel.code = 'P-001'
-              AND p.status = 'active' AND farm.status = 'active'
+            WHERE p.status = 'active' AND farm.status = 'active'
         )
         UPDATE game.crop_cohorts c
         SET elapsed_game_days = elapsed.game_days,
@@ -94,10 +90,14 @@ async fn farm_view(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Re
           AND (c.elapsed_game_days < elapsed.game_days OR elapsed.game_days >= 30)
         "#
     )
-    .bind(player)
-    .execute(&state.db)
-    .await
-    .map_err(internal)?;
+    .execute(db)
+    .await?;
+    Ok(result.rows_affected())
+}
+
+async fn farm_view(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Result<Json<FarmView>, (StatusCode, Json<ApiError>)> {
+    let player = authenticate(&state.db, &headers).await?;
+    sync_parcel_cycle_clocks(&state.db).await.map_err(internal)?;
     let row = sqlx::query_as::<_, (Uuid, Uuid, String, String, Option<String>, Option<i32>, Option<i16>, Option<String>, Option<String>)>(
         "SELECT f.id,p.id,p.area_m2::text,p.status,c.phase,c.quantity_planted,c.parcel_health_percent,c.elapsed_game_days::text,c.cycle_status FROM game.farms f JOIN game.players pl ON pl.id=f.player_id JOIN game.parcels p ON p.farm_id=f.id LEFT JOIN game.plantings pt ON pt.parcel_id=p.id AND pt.status='active' LEFT JOIN game.crop_cohorts c ON c.planting_id=pt.id WHERE pl.id=$1 AND p.code='P-001'")
         .bind(player).fetch_one(&state.db).await.map_err(internal)?;
@@ -219,6 +219,16 @@ async fn main() -> anyhow::Result<()> {
     let database_url = env::var("DATABASE_URL").map_err(|_| anyhow::anyhow!("DATABASE_URL is required"))?;
     let db = PgPoolOptions::new().max_connections(10).connect(&database_url).await?;
     sqlx::migrate!().run(&db).await?;
+    let cycle_clock_db = db.clone();
+    tokio::spawn(async move {
+        let mut ticker = tokio::time::interval(Duration::from_secs(60));
+        loop {
+            ticker.tick().await;
+            if let Err(error) = sync_parcel_cycle_clocks(&cycle_clock_db).await {
+                tracing::error!(%error, "Failed to update parcel lifecycle clocks");
+            }
+        }
+    });
     let state = Arc::new(AppState { db, bot_token: env::var("TELEGRAM_BOT_TOKEN").ok().filter(|v| !v.is_empty()), session_ttl_hours });
     let app = build_router(state);
     let addr: SocketAddr = env::var("BIND_ADDR").unwrap_or_else(|_| "127.0.0.1:8080".into()).parse()?;
