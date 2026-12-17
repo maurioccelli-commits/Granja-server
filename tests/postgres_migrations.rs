@@ -470,9 +470,16 @@ async fn productive_phase_consumer_is_atomic_and_accepts_provisional_rulesets() 
     // version. Simulate a worker crash after claiming its productive event.
     let approved_event_id = event_id;
     let crashed_claim = granja_mgr::worker::claim_due_events(
-        &pool, "domain-worker-crashed", 1, 1, 3
+        &pool, "domain-worker-crashed", 1, 60, 3
     ).await.expect("claim event before simulated process restart");
     assert!(crashed_claim.iter().any(|event| event.id == approved_event_id));
+    sqlx::query(
+        "UPDATE operations.scheduled_events SET lease_until=now()-interval '1 second' WHERE id=$1 AND lease_owner='domain-worker-crashed'"
+    )
+    .bind(approved_event_id)
+    .execute(&pool)
+    .await
+    .expect("expire the crashed worker lease deterministically");
 
     let restarted_claim = granja_mgr::worker::claim_due_events(
         &pool, "domain-worker-b", 1, 60, 3
