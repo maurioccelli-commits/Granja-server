@@ -34,7 +34,7 @@ Antes de calcular participación laboral, descontar:
 
 No inventar cantidades ni precios. Consumos, precios y durabilidad/costo comercial de herramientas siguen pendientes de calibración. La lista no incorpora un impuesto, alquiler de tierra ni costo financiero porque no están definidos para esta primera versión.
 
-## 4. Participación del personal — propuesta
+## 4. Participación del personal — regla aprobada
 
 Se conserva la organización aprobada de cuatro trabajadores básicos por parcela:
 - Riego.
@@ -42,11 +42,11 @@ Se conserva la organización aprobada de cuatro trabajadores básicos por parcel
 - Aplicación de tratamientos.
 - Cosecha.
 
-Se propone reemplazar el salario fijo por participación variable en el resultado positivo de la parcela. Para evitar circularidad contable, primero se descuentan los costos operativos no laborales y luego se calcula el fondo laboral:
+Se reemplaza el salario fijo por participación variable: el conjunto de los cuatro trabajadores recibe el **10% de las ganancias** de la parcela, calculadas después de descontar los costos operativos no laborales. El jugador conserva el 90% restante del excedente. Para evitar circularidad contable, primero se descuentan los costos operativos no laborales y luego se calcula el fondo laboral:
 
 `excedente_pre_participacion = ingresos_por_ventas - costos_operativos`
 
-`fondo_laboral = max(excedente_pre_participacion, 0) * porcentaje_laboral`
+`fondo_laboral = max(excedente_pre_participacion, 0) * 0.10`
 
 `participacion_individual = fondo_laboral / 4`
 
@@ -54,7 +54,7 @@ Se propone reemplazar el salario fijo por participación variable en el resultad
 
 Si el excedente es cero o negativo, el fondo laboral es cero; no se crea deuda ni saldo negativo de salarios. Si el resultado es positivo, cada trabajador recibe una cuarta parte del fondo laboral.
 
-El porcentaje laboral es un parámetro configurable para comparar escenarios. El 20% mencionado en conversación es solo un ejemplo inicial (5% del excedente para cada trabajador), no una regla aprobada. No fijar ni desplegar un porcentaje definitivo hasta comparar escenarios de costos e ingresos.
+El porcentaje aprobado es fijo: 10% del excedente positivo total. Los cuatro trabajadores comparten ese fondo en partes iguales: 2,5% del excedente para cada uno. La participación es proporcional, no una suma fija: si la ganancia es 10 MGR, el fondo laboral es 1 MGR y cada trabajador recibe 0,25 MGR; si la ganancia es 1.000 MGR, el fondo es 100 MGR y cada trabajador recibe 25 MGR. Si no hay ganancias positivas después de costos, no hay participación ni deuda laboral.
 
 ## 5. Reglas económicas de protección
 
