@@ -62,6 +62,8 @@ pub const HERITAGE_V1: HeritagePlayerProfile = HeritagePlayerProfile {
         kilograms_per_standard_parcel_year: 105.0,
         simplified_harvests_per_year: 8,
     },
+    // Biological reference range only; it is not an operational waiting period
+    // for the established nursery plantlet delivered to the parcel.
     first_harvest_months: MonthRange { minimum: 6, maximum: 12 },
     full_production_months: MonthRange { minimum: 18, maximum: 24 },
     natural_life_design_years: 10.0,
@@ -88,13 +90,13 @@ mod tests {
         assert_eq!(p.adult_production.simplified_harvests_per_year, 8);
     }
 
-    fn assert_incomplete_subsystems_remain_disabled(profile: HeritagePlayerProfile) {
+    fn assert_individual_size_lottery_remains_disabled(profile: HeritagePlayerProfile) {
         assert!(profile.health_indicator_enabled);
         assert!(!profile.individual_size_lottery_enabled);
     }
 
     #[test]
-    fn incomplete_subsystems_are_not_silently_enabled() {
-        assert_incomplete_subsystems_remain_disabled(HERITAGE_V1);
+    fn parcel_health_is_enabled_but_individual_size_lottery_is_not() {
+        assert_individual_size_lottery_remains_disabled(HERITAGE_V1);
     }
 }
