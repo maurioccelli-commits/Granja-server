@@ -1,5 +1,42 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#17372b"><title>Mini Granja MGR · Simulación web</title><style>
 :root{--f:#17372b;--g:#47734b;--bg:#f4f3eb;--paper:#fffefa;--ink:#24342b;--muted:#718075;--line:#e2e7dc}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,sans-serif}.wrap{max-width:1120px;margin:auto;padding:20px}.top,.hero,.head,.row,.metric{display:flex;justify-content:space-between;align-items:center;gap:12px}.brand{font-weight:850;font-size:19px}.tag,.pill{border-radius:30px;padding:7px 11px;background:#fff1d4;color:#805b1f;font-size:11px;font-weight:800}.hero{margin:16px 0;background:var(--f);color:white;padding:25px;border-radius:20px}.hero h1{margin:5px 0;font-size:clamp(25px,4vw,36px)}.hero p{margin:0;color:#d4e0d2}.hero b{font-size:50px}.nav{display:flex;gap:8px;overflow:auto;margin:16px 0}.nav button,.btn{border:0;border-radius:10px;padding:10px 14px;font-weight:750;cursor:pointer;background:#e6ecdf;color:#35523a;white-space:nowrap}.nav .active,.primary{background:var(--g);color:white}.warn{background:#f8e8e4;color:#93483f}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:11px}.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:15px;min-width:0}.label{font-size:11px;color:var(--muted)}.value{font-size:24px;font-weight:850;margin-top:4px;overflow-wrap:anywhere}.sub,.muted{font-size:11px;color:var(--muted)}.layout{display:grid;grid-template-columns:1.35fr 1fr;gap:12px;margin-top:12px}.head{margin:18px 1px 9px}.head h2{font-size:17px;margin:0}.field{height:150px;border-radius:13px;margin:12px 0;background:linear-gradient(#dce8d4 0 52%,#9dbb83 52%);display:grid;place-items:center;font-size:27px;letter-spacing:4px}.metric{padding:7px 0;border-bottom:1px solid var(--line)}.bar{height:8px;border-radius:9px;background:#e9ede5;overflow:hidden;margin:7px 0 12px}.bar i{display:block;height:100%;background:#71965d}.row{padding:9px 0;border-bottom:1px solid var(--line)}.notice{padding:11px;border-radius:11px;background:#eef4e9;color:#3c603c;font-size:12px;margin:10px 0}.notice.warn{background:#fff2dd;color:#805d29}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.table{width:100%;border-collapse:collapse;font-size:12px}.table td,.table th{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line)}.table th{color:var(--muted)}.log{max-height:320px;overflow:auto}.logitem{padding:9px 0;border-bottom:1px solid var(--line);font-size:12px}.hidden{display:none!important}.footer{font-size:11px;color:var(--muted);margin:20px 2px}.screen{display:none}.screen.active{display:block}@media(max-width:760px){.grid{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.wrap{padding:13px}.hero{padding:18px}.hero b{font-size:40px}}@media(max-width:420px){.card{padding:11px}.value{font-size:20px}}
+
+/* BETA VISUAL: identidad gráfica y responsive */
+:root{--f:#183b2d;--g:#54834c;--bg:#edf2e8;--paper:#fffefa;--ink:#20352a;--muted:#718174;--line:#dce6d8;--gold:#d8a94f;--sky:#dcecf0;--shadow:0 12px 32px rgba(30,58,39,.08)}
+body{background:radial-gradient(ellipse at 10% 0%,#f8f7ed 0,transparent 38%),linear-gradient(180deg,#edf3e9,#e8eee5);font-size:14px}
+.wrap{max-width:1240px;padding:clamp(12px,2.5vw,28px)}
+.top{padding:8px 2px}.brand{letter-spacing:-.4px;font-size:21px}
+.hero{position:relative;overflow:hidden;min-height:190px;border:1px solid rgba(255,255,255,.13);box-shadow:0 18px 42px rgba(20,54,36,.18);background:linear-gradient(115deg,#17392b 0%,#28583b 58%,#477b4b 100%)}
+.hero:after{content:"";position:absolute;right:-28px;bottom:-70px;width:270px;height:210px;opacity:.23;background:radial-gradient(ellipse at 50% 100%,#c6d99b 0 8%,transparent 9%),repeating-linear-gradient(78deg,transparent 0 18px,#d9e8b4 19px 22px,transparent 23px 42px);transform:rotate(-8deg);pointer-events:none}
+.hero h1{letter-spacing:-1px}.hero p{max-width:560px;line-height:1.6}.hero b{font-size:clamp(36px,5vw,54px);letter-spacing:-2px}
+.nav{padding:5px 0 9px;scrollbar-width:thin}
+.nav button,.btn{border-radius:12px;transition:transform .18s,box-shadow .18s,background .18s}
+.nav button:hover,.btn:hover{transform:translateY(-1px);box-shadow:0 5px 14px rgba(37,74,45,.12)}
+.nav .active,.primary{background:linear-gradient(135deg,#477b45,#679452);box-shadow:0 5px 13px rgba(61,112,61,.2)}
+.card{border:1px solid rgba(210,222,207,.9);border-radius:18px;box-shadow:var(--shadow);transition:transform .18s,box-shadow .18s}
+.card:hover{box-shadow:0 15px 34px rgba(30,58,39,.11)}
+.grid{gap:13px}.value{letter-spacing:-.8px;color:#203b2b}.label{text-transform:uppercase;letter-spacing:.7px;font-weight:750}
+.layout{gap:14px}
+.screen{animation:betaIn .22s ease-out}
+@keyframes betaIn{from{opacity:.45;transform:translateY(4px)}to{opacity:1;transform:none}}
+button:disabled{opacity:.42;cursor:not-allowed;transform:none;box-shadow:none}
+input[type=range]{accent-color:#55864e}
+table{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums}
+th{color:#68786b;text-transform:uppercase;letter-spacing:.5px;font-size:10px}
+td,th{padding:10px 9px;border-bottom:1px solid #edf0e9;text-align:left}
+tbody tr:hover{background:#f5f8f1}
+.logitem{border-left:3px solid #8eae76;background:#f6f8f2;padding:9px 12px;border-radius:0 10px 10px 0;margin:7px 0}
+.pill,.tag{letter-spacing:.2px}
+#lsProductionBars,#lsProfitBars{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;align-items:end;min-height:170px;padding:14px 4px 4px;border-bottom:1px solid #dfe7db;background:repeating-linear-gradient(to bottom,transparent 0,transparent 39px,#edf1e9 40px)}
+#lsProductionBars>div,#lsProfitBars>div{display:flex!important;flex-direction:column;grid-template-columns:none!important;gap:7px!important;justify-content:end;min-width:0;margin:0!important;text-align:center;font-size:10px!important}
+#lsProductionBars>div>b,#lsProfitBars>div>b{order:3;color:#657467;font-size:10px}
+#lsProductionBars>div>div,#lsProfitBars>div>div{height:105px!important;background:transparent!important;display:flex;align-items:end;overflow:visible!important;border-radius:8px 8px 3px 3px!important}
+#lsProductionBars>div>div>i,#lsProfitBars>div>div>i{width:100%;border-radius:8px 8px 3px 3px;background:linear-gradient(180deg,#9dbb72,#4e804a)!important;box-shadow:0 3px 8px rgba(60,105,54,.15)}
+#lsProductionBars>div>span,#lsProfitBars>div>span{order:2;text-align:center!important;width:100%;font-weight:750;color:#3b5940!important;font-size:10px}
+#lsHarvestGrid{gap:8px}
+#lsHarvestGrid .card{box-shadow:none;border-radius:12px;border-color:#e3e9df}
+@media(max-width:760px){.wrap{padding:12px}.hero{padding:19px;min-height:165px;border-radius:17px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.value{font-size:21px}.nav{margin:12px 0}.card{padding:13px}.layout{display:block}.layout>.card{margin-bottom:12px}#lsProductionBars,#lsProfitBars{gap:5px;min-height:145px}#lsProductionBars>div>div,#lsProfitBars>div>div{height:82px!important}td,th{padding:8px 6px;font-size:11px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style></head><body><main class="wrap">
 <header class="top"><div class="brand">🌱 Mini Granja MGR <div class="sub">Primera versión · simulador web</div></div><div class="tag">FALSO MGR · PRUEBAS</div></header>
 <section class="hero"><div><div class="label" style="color:#c9dfad">CICLO AGRÍCOLA HERITAGE</div><h1 id="heroTitle">Tu granja está lista</h1><p id="heroText">42 plantas · 12 días de juego · 8 cosechas.</p></div><b>🍓</b></section>
