@@ -7,6 +7,7 @@ pub mod domain_worker;
 pub mod worker;
 pub mod worker_loop;
 pub mod wholesale;
+pub mod supply_purchase;
 
 use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
