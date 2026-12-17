@@ -255,6 +255,132 @@ pub async fn process_productive_phase_event(
 /// Processes one scheduled Heritage harvest. The harvest event, fruit lot,
 /// immutable inventory movement, audit record and queue completion commit
 /// together so retries cannot duplicate fruit.
+
+/// Applies the provisional per-parcel water and fertilizer requirements for
+/// one 45.625-day harvest interval. All stock checks happen before any
+/// deduction, so a shortage never partially consumes the starter kit.
+async fn consume_interval_supplies(
+    tx: &mut Transaction<'_, Postgres>,
+    event_id: Uuid,
+    harvest_id: Uuid,
+    farm_id: Uuid,
+    worker_id: &str,
+) -> Result<bool, DomainWorkerError> {
+    let requirements = [
+        ("water", Decimal::new(5_000, 0), "L"),
+        ("fertilizer", Decimal::new(15, 1), "kg"),
+    ];
+    let mut available_by_resource: Vec<(&str, Decimal, &str, Vec<(Uuid, Decimal)>)> = Vec::new();
+
+    for (resource_code, required, unit) in requirements {
+        let lots = sqlx::query_as::<_, (Uuid, Decimal)>(
+            "SELECT id,quantity_remaining FROM inventory.inventory_lots WHERE farm_id=$1 AND lot_type='consumable' AND resource_code=$2 AND unit=$3 AND quantity_remaining>0 ORDER BY created_at,id FOR UPDATE"
+        )
+        .bind(farm_id)
+        .bind(resource_code)
+        .bind(unit)
+        .fetch_all(&mut **tx)
+        .await
+        .map_err(|_| DomainWorkerError::Database)?;
+        let available = lots.iter().fold(Decimal::ZERO, |sum, lot| sum + lot.1);
+        if available < required {
+            sqlx::query(
+                "INSERT INTO game.harvest_resource_usage (harvest_event_id,resource_code,quantity_required,quantity_consumed,unit,status) VALUES ($1,$2,$3,0,$4,'shortage')"
+            )
+            .bind(harvest_id)
+            .bind(resource_code)
+            .bind(required)
+            .bind(unit)
+            .execute(&mut **tx)
+            .await
+            .map_err(|_| DomainWorkerError::Database)?;
+
+            sqlx::query(
+                "INSERT INTO operations.outbox_events (event_type,aggregate_type,aggregate_id,payload) VALUES ('crop.resource.shortage','farm',$1,jsonb_build_object('harvest_event_id',$2,'resource_code',$3,'required',$4,'available',$5,'unit',$6))"
+            )
+            .bind(farm_id)
+            .bind(harvest_id)
+            .bind(resource_code)
+            .bind(required.to_string())
+            .bind(available.to_string())
+            .bind(unit)
+            .execute(&mut **tx)
+            .await
+            .map_err(|_| DomainWorkerError::Database)?;
+
+            let updated = sqlx::query(
+                "UPDATE operations.scheduled_events SET status='failed',processed_at=now(),lease_owner=NULL,lease_until=NULL WHERE id=$1 AND status='processing' AND lease_owner=$2 AND lease_until>now()"
+            )
+            .bind(event_id)
+            .bind(worker_id)
+            .execute(&mut **tx)
+            .await
+            .map_err(|_| DomainWorkerError::Database)?;
+            if updated.rows_affected() != 1 {
+                return Err(DomainWorkerError::LeaseLost);
+            }
+
+            sqlx::query(
+                "INSERT INTO audit.audit_events (actor_type,action,target_type,target_id,reason,metadata) VALUES ('worker','crop_harvest_paused_for_supplies','harvest_event',$1,'Required parcel consumables are insufficient',jsonb_build_object('farm_id',$2,'resource_code',$3,'required',$4,'available',$5,'unit',$6))"
+            )
+            .bind(harvest_id)
+            .bind(farm_id)
+            .bind(resource_code)
+            .bind(required.to_string())
+            .bind(available.to_string())
+            .bind(unit)
+            .execute(&mut **tx)
+            .await
+            .map_err(|_| DomainWorkerError::Database)?;
+            return Ok(false);
+        }
+        available_by_resource.push((resource_code, required, unit, lots));
+    }
+
+    for (resource_code, required, unit, lots) in available_by_resource {
+        let mut remaining = required;
+        for (lot_id, lot_quantity) in lots {
+            if remaining.is_zero() {
+                break;
+            }
+            let consumed = remaining.min(lot_quantity);
+            sqlx::query(
+                "UPDATE inventory.inventory_lots SET quantity_remaining=quantity_remaining-$1 WHERE id=$2 AND farm_id=$3"
+            )
+            .bind(consumed)
+            .bind(lot_id)
+            .bind(farm_id)
+            .execute(&mut **tx)
+            .await
+            .map_err(|_| DomainWorkerError::Database)?;
+            sqlx::query(
+                "INSERT INTO inventory.inventory_movements (farm_id,resource_type,resource_id,movement_type,quantity_delta,unit,cause_type,cause_id,idempotency_key) VALUES ($1,'inventory_lot',$2,'parcel_consumption',$3,$4,'harvest_event',$5,$6)"
+            )
+            .bind(farm_id)
+            .bind(lot_id)
+            .bind(-consumed)
+            .bind(unit)
+            .bind(harvest_id)
+            .bind(format!("heritage:{}:{}:{}:consume", harvest_id, resource_code, lot_id))
+            .execute(&mut **tx)
+            .await
+            .map_err(|_| DomainWorkerError::Database)?;
+            remaining -= consumed;
+        }
+        sqlx::query(
+            "INSERT INTO game.harvest_resource_usage (harvest_event_id,resource_code,quantity_required,quantity_consumed,unit,status) VALUES ($1,$2,$3,$3,$4,'consumed')"
+        )
+        .bind(harvest_id)
+        .bind(resource_code)
+        .bind(required)
+        .bind(unit)
+        .execute(&mut **tx)
+        .await
+        .map_err(|_| DomainWorkerError::Database)?;
+    }
+    Ok(true)
+}
+
 pub async fn process_harvest_event(
     pool: &PgPool,
     event_id: Uuid,
@@ -355,6 +481,13 @@ pub async fn process_harvest_event(
     ).map_err(|_| DomainWorkerError::StaleEvent)?;
     let quantity = Decimal::from_str(&format!("{quantity_kg:.3}"))
         .map_err(|_| DomainWorkerError::Database)?;
+
+    if quantity > Decimal::ZERO
+        && !consume_interval_supplies(&mut tx, event_id, harvest.0, cohort.3, worker_id).await?
+    {
+        tx.commit().await.map_err(|_| DomainWorkerError::Database)?;
+        return Ok(());
+    }
 
     let lot_id: Uuid = sqlx::query_scalar(
         r#"
