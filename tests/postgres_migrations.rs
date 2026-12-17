@@ -380,7 +380,7 @@ async fn initial_migration_is_repeatable_and_enforces_core_invariants() {
 
 
 #[tokio::test]
-async fn productive_phase_consumer_is_atomic_and_rejects_provisional_rulesets() {
+async fn productive_phase_consumer_is_atomic_and_accepts_provisional_rulesets() {
     let _guard = TEST_DATABASE_LOCK.lock().await;
     let pool = test_pool().await;
     sqlx::migrate!("./migrations")
@@ -466,69 +466,14 @@ async fn productive_phase_consumer_is_atomic_and_rejects_provisional_rulesets() 
     .await
     .expect("create productive-phase event");
 
-    let claimed = granja_mgr::worker::claim_due_events(&pool, "domain-worker-a", 10, 60, 3)
-        .await
-        .expect("claim domain event");
-    assert!(claimed.iter().any(|event| event.id == event_id));
-
-    let provisional_result = granja_mgr::domain_worker::process_productive_phase_event(
-        &pool, event_id, "domain-worker-a"
-    ).await;
-    assert_eq!(
-        provisional_result,
-        Err(granja_mgr::domain_worker::DomainWorkerError::ProvisionalRuleset)
-    );
-
-    let phase_after_rejection: String = sqlx::query_scalar(
-        "SELECT phase FROM game.crop_cohorts WHERE id=$1"
-    )
-    .bind(cohort_id)
-    .fetch_one(&pool)
-    .await
-    .expect("verify rejected event did not mutate cohort");
-    let status_after_rejection: String = sqlx::query_scalar(
-        "SELECT status FROM operations.scheduled_events WHERE id=$1"
-    )
-    .bind(event_id)
-    .fetch_one(&pool)
-    .await
-    .expect("verify provisional event was terminalized");
-    let permanent_error_audit: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM audit.audit_events WHERE action='scheduled_event_permanent_error' AND target_id=$1 AND metadata->>'error'='provisional_ruleset'"
-    )
-    .bind(cohort_id)
-    .fetch_one(&pool)
-    .await
-    .expect("count provisional ruleset audit");
-    assert_eq!(phase_after_rejection, "establishment");
-    assert_eq!(status_after_rejection, "failed");
-    assert_eq!(permanent_error_audit, 1);
-
-    sqlx::query("UPDATE agronomy.crop_rulesets SET provisional=false WHERE id=$1")
-        .bind(ruleset_id)
-        .execute(&pool)
-        .await
-        .expect("approve isolated test ruleset");
-
-    // Approval does not revive a terminal event. A new idempotent event is
-    // created explicitly after the ruleset becomes valid.
-    let approved_event_id: uuid::Uuid = sqlx::query_scalar(
-        "INSERT INTO operations.scheduled_events (aggregate_type,aggregate_id,event_type,sequence_no,due_at,idempotency_key,aggregate_version) VALUES ('crop_cohort',$1,'crop.phase.productive',10,now()-interval '1 second',$2,1) RETURNING id"
-    )
-    .bind(cohort_id)
-    .bind(format!("domain-worker:approved:{}", uuid::Uuid::new_v4()))
-    .fetch_one(&pool)
-    .await
-    .expect("create fresh event after ruleset approval");
+    // The provisional ruleset is intentionally usable in the first playable
+    // version. Simulate a worker crash after claiming its productive event.
+    let approved_event_id = event_id;
     let crashed_claim = granja_mgr::worker::claim_due_events(
         &pool, "domain-worker-crashed", 1, 1, 3
     ).await.expect("claim event before simulated process restart");
     assert!(crashed_claim.iter().any(|event| event.id == approved_event_id));
 
-    // Simulate a worker process disappearing: the lease expires in PostgreSQL,
-    // a fresh worker instance reclaims the same durable event, and the former
-    // owner is no longer allowed to execute it.
-    tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
     let restarted_claim = granja_mgr::worker::claim_due_events(
         &pool, "domain-worker-b", 1, 60, 3
     ).await.expect("reclaim durable event after worker restart");
