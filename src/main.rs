@@ -775,7 +775,7 @@ mod api_integration_tests {
         let (updated_farm_status, updated_farm_body) = response_json(updated_farm_response).await;
         assert_eq!(updated_farm_status, StatusCode::OK);
         assert_eq!(updated_farm_body["plants"], 42);
-        assert_eq!(updated_farm_body["cohort_phase"], "establishment");
+        assert_eq!(updated_farm_body["cohort_phase"], "productive");
         assert_eq!(updated_farm_body["parcel_status"], "occupied");
 
         let distinct_key_response = app.clone().oneshot(
