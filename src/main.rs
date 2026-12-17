@@ -142,11 +142,31 @@ async fn plant_heritage(State(state): State<Arc<AppState>>, headers: HeaderMap) 
     let already: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM game.plantings WHERE parcel_id=$1 AND status='active')").bind(parcel).fetch_one(&mut *tx).await.map_err(internal)?;
     if already { return Err(ApiError::new(StatusCode::CONFLICT, "Parcel already has an active planting")); }
     let ruleset: Uuid = sqlx::query_scalar("SELECT r.id FROM agronomy.crop_rulesets r JOIN agronomy.crop_catalog c ON c.id=r.crop_catalog_id WHERE c.crop_code='raspberry' AND r.version=1").fetch_one(&mut *tx).await.map_err(internal)?;
-    let planting: Uuid = sqlx::query_scalar("INSERT INTO game.plantings (parcel_id,crop_ruleset_id,planted_at,status,request_key,planting_material,transplanted_at) VALUES ($1,$2,now(),'active',$3,'established_nursery_plantlet',now()) RETURNING id").bind(parcel).bind(ruleset).bind(&full_request_key).fetch_one(&mut *tx).await.map_err(internal)?;
-    let cohort: Uuid = sqlx::query_scalar("INSERT INTO game.crop_cohorts (planting_id,quantity_planted,quantity_active,phase,planted_at,last_processed_at,ruleset_id) VALUES ($1,42,42,'establishment',now(),now(),$2) RETURNING id")
-        .bind(planting).bind(ruleset).fetch_one(&mut *tx).await.map_err(internal)?;
+    let transplanted_at = Utc::now();
+    let planting: Uuid = sqlx::query_scalar("INSERT INTO game.plantings (parcel_id,crop_ruleset_id,planted_at,status,request_key,planting_material,transplanted_at) VALUES ($1,$2,$3,'active',$4,'established_nursery_plantlet',$3) RETURNING id").bind(parcel).bind(ruleset).bind(transplanted_at).bind(&full_request_key).fetch_one(&mut *tx).await.map_err(internal)?;
+    let cohort: Uuid = sqlx::query_scalar("INSERT INTO game.crop_cohorts (planting_id,quantity_planted,quantity_active,phase,planted_at,last_processed_at,ruleset_id) VALUES ($1,42,42,'establishment',$2,$2,$3) RETURNING id")
+        .bind(planting).bind(transplanted_at).bind(ruleset).fetch_one(&mut *tx).await.map_err(internal)?;
     sqlx::query("INSERT INTO game.plant_instances (cohort_id,plant_number) SELECT $1, n::smallint FROM generate_series(1,42) AS n")
         .bind(cohort).execute(&mut *tx).await.map_err(internal)?;
+
+    let harvests = granja_mgr::heritage_simulation::harvest_schedule(transplanted_at)
+        .map_err(|_| internal(sqlx::Error::Protocol("invalid Heritage harvest schedule".into())))?;
+    for harvest in harvests {
+        let sequence_no = i32::try_from(harvest.sequence_no)
+            .map_err(|_| internal(sqlx::Error::Protocol("invalid Heritage harvest sequence".into())))?;
+        let harvest_event_id: Uuid = sqlx::query_scalar(
+            "INSERT INTO game.harvest_events (cohort_id,sequence_no,scheduled_at,ruleset_id,quantity,unit,status) VALUES ($1,$2,$3,$4,0,'kg','scheduled') RETURNING id"
+        )
+        .bind(cohort).bind(sequence_no).bind(harvest.scheduled_at).bind(ruleset)
+        .fetch_one(&mut *tx).await.map_err(internal)?;
+        sqlx::query(
+            "INSERT INTO operations.scheduled_events (aggregate_type,aggregate_id,event_type,sequence_no,due_at,idempotency_key,aggregate_version) VALUES ('crop_cohort',$1,'crop.harvest.due',$2,$3,$4,1)"
+        )
+        .bind(cohort).bind(sequence_no).bind(harvest.scheduled_at)
+        .bind(format!("heritage:{}:harvest:{}", cohort, sequence_no))
+        .execute(&mut *tx).await.map_err(internal)?;
+        let _ = harvest_event_id;
+    }
     sqlx::query("UPDATE game.parcels SET status='occupied' WHERE id=$1").bind(parcel).execute(&mut *tx).await.map_err(internal)?;
     sqlx::query(r#"INSERT INTO audit.audit_events (actor_type,actor_id,action,target_type,target_id,metadata) VALUES ('player',$1,'plant_heritage','parcel',$2,'{"plants":42,"individual_plant_records":42,"ruleset_version":1}'::jsonb)"#).bind(player).bind(parcel).execute(&mut *tx).await.map_err(internal)?;
     let response = serde_json::json!({"planted":true,"plants":42,"individual_plant_records":42,"cultivar":"Heritage","message":"Plantín establecido trasplantado. Comienza el ciclo de vida de 10 años de la parcela."});
