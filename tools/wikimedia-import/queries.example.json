@@ -4,12 +4,16 @@
     "query": "Rubus idaeus raspberry plant fruit"
   },
   {
+    "name": "frambuesa-fruto",
+    "query": "raspberry fruit"
+  },
+  {
     "name": "frambuesa-fruto-rojo",
-    "query": "Rubus idaeus red raspberry fruit ripe closeup"
+    "query": "red raspberries fruit"
   },
   {
     "name": "cosecha-frambuesas",
-    "query": "red raspberry harvesting picking farm"
+    "query": "raspberry picking harvest"
   },
   {
     "name": "cultivo-hileras",
@@ -21,6 +25,6 @@
   },
   {
     "name": "trabajo-agricola",
-    "query": "farm worker picking raspberries harvest"
+    "query": "farm worker harvesting fruit"
   }
 ]
