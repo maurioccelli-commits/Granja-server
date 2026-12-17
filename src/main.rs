@@ -6,7 +6,7 @@ use rand::{distributions::Alphanumeric, Rng};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use sqlx::{postgres::PgPoolOptions, PgPool};
-use std::{env, net::SocketAddr, sync::Arc, time::Duration};
+use std::{env, net::SocketAddr, sync::Arc, time::Duration as StdDuration};
 use tower_http::trace::TraceLayer;
 use uuid::Uuid;
 
@@ -221,7 +221,7 @@ async fn main() -> anyhow::Result<()> {
     sqlx::migrate!().run(&db).await?;
     let cycle_clock_db = db.clone();
     tokio::spawn(async move {
-        let mut ticker = tokio::time::interval(Duration::from_secs(60));
+        let mut ticker = tokio::time::interval(StdDuration::from_secs(60));
         loop {
             ticker.tick().await;
             if let Err(error) = sync_parcel_cycle_clocks(&cycle_clock_db).await {
