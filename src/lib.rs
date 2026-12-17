@@ -39,7 +39,10 @@ pub enum DomainError {
     InvalidHarvestQuantity,
 }
 
-pub const FIRST_HARVEST_INTERVAL_REAL_SECONDS: i64 = 3_942_000; // 45.625 days (365 / 8)\n\nimpl Cohort {\n    pub fn plant(&mut self, now: DateTime<Utc>) -> Result<(), DomainError> {
+pub const FIRST_HARVEST_INTERVAL_REAL_SECONDS: i64 = 3_942_000; // 45.625 days (365 / 8)
+
+impl Cohort {
+    pub fn plant(&mut self, now: DateTime<Utc>) -> Result<(), DomainError> {
         if self.phase != CropPhase::Acquired { return Err(DomainError::NotAcquired); }
         if self.quantity_planted == 0 || self.quantity_active > self.quantity_planted {
             return Err(DomainError::InvalidPlantCount);
