@@ -10,8 +10,6 @@ pub enum DomainWorkerError {
     UnsupportedEvent,
     #[error("event is not associated with a current cohort version")]
     StaleEvent,
-    #[error("crop ruleset is provisional and cannot advance the cohort")]
-    ProvisionalRuleset,
     #[error("cohort is not in a valid phase for this transition")]
     InvalidPhase,
     #[error("database operation failed")]
@@ -127,12 +125,10 @@ pub async fn process_productive_phase_event(
         return Ok(());
     };
 
-    let cohort = sqlx::query_as::<_, (String, i64, bool)>(
+    let cohort = sqlx::query_as::<_, (String, i64)>(
         r#"
-        SELECT c.phase, c.state_version, r.provisional
+        SELECT c.phase, c.state_version
         FROM game.crop_cohorts c
-        JOIN game.plantings p ON p.id = c.planting_id
-        JOIN agronomy.crop_rulesets r ON r.id = c.ruleset_id
         WHERE c.id = $1
         FOR UPDATE OF c
         "#,
@@ -166,19 +162,6 @@ pub async fn process_productive_phase_event(
         ).await?;
         tx.commit().await.map_err(|_| DomainWorkerError::Database)?;
         return Ok(());
-    }
-    if cohort.2 {
-        terminalize_event(
-            &mut tx, event_id, worker_id, "failed",
-            "scheduled_event_permanent_error", "crop_cohort", event.1,
-            "The referenced crop ruleset is provisional and cannot drive automatic transitions",
-            serde_json::json!({
-                "event_id": event_id,
-                "error": "provisional_ruleset"
-            }),
-        ).await?;
-        tx.commit().await.map_err(|_| DomainWorkerError::Database)?;
-        return Err(DomainWorkerError::ProvisionalRuleset);
     }
     if cohort.0 != "establishment" && cohort.0 != "juvenile" {
         terminalize_event(
