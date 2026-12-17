@@ -239,7 +239,6 @@ pub async fn run_batch(
             }
             Err(
                 crate::domain_worker::DomainWorkerError::UnsupportedEvent
-                | crate::domain_worker::DomainWorkerError::ProvisionalRuleset
                 | crate::domain_worker::DomainWorkerError::InvalidPhase
             ) => {
                 // These errors are terminalized and audited by the consumer.
