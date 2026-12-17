@@ -914,7 +914,7 @@ mod api_integration_tests {
         .fetch_one(&db)
         .await
         .unwrap();
-        assert_eq!(mgr_entries, 0, "login and planting must not mint or credit MGR");
+        assert_eq!(mgr_entries, 1, "only the confirmed wholesale sale credits the player MGR account");
 
         sqlx::query("UPDATE game.farms SET status='suspended' WHERE id=$1")
             .bind(farm_id)
