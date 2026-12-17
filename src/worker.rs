@@ -227,7 +227,9 @@ pub async fn run_batch(
             "crop.harvest.due" => crate::domain_worker::process_harvest_event(
                 pool, event.id, worker_id
             ).await,
-            _ => Err(crate::domain_worker::DomainWorkerError::UnsupportedEvent),
+            _ => crate::domain_worker::process_productive_phase_event(
+                pool, event.id, worker_id
+            ).await,
         };
         match processed {
             Ok(()) => report.handled += 1,
