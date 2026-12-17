@@ -1,6 +1,6 @@
 # Guía provisional de consumo físico — Heritage, parcela P-001
 
-**Estado:** propuesta técnica para simulación; no aprobada todavía como consumo definitivo ni cargada al almacén.
+**Estado:** propuesta técnica para simulación; no aprobada todavía como consumo definitivo ni cargada al almacén. Esta guía parte del plantín establecido que ingresa próximo a su primera cosecha; no modela establecimiento previo.
 **Fecha de elaboración:** 16-12-2026.
 **Parcela de referencia:** 101 m², 42 plantas Heritage.
 **Tiempo de juego:** 1 día = 1 mes; 12 días = 1 año de juego.
@@ -20,16 +20,16 @@ University of Minnesota Extension, *Irrigation and nutrient management for raspb
 - 1,5 pulgadas = aproximadamente **3.848 litros por semana**.
 - Equivalente mensual orientativo (4,345 semanas): **11.150–16.720 litros por mes activo**.
 
-Como un día de juego representa un mes, este rango puede utilizarse como referencia para un día/mes de riego activo. No se debe aplicar automáticamente durante los 12 días: el calendario de meses activos y la región/clima del cultivo todavía no están definidos. La lluvia efectiva debe descontarse del requerimiento bruto; si no existe dato de lluvia en el MVP, se puede mostrar el rango como necesidad de referencia y marcar el supuesto de lluvia cero, sin afirmar que es consumo real universal.
+Como un día de juego representa un mes, el rango mensual equivalente puede utilizarse como referencia para cada mes en que el cultivo requiera riego. No se debe aplicar automáticamente durante los 12 días: el ciclo comienza con plantas establecidas y próximas a producir, pero la duración de la temporada activa y la región/clima aún no están definidos. La lluvia efectiva debe descontarse del requerimiento bruto; si no existe dato de lluvia en el MVP, se puede usar lluvia cero como supuesto explícito de simulación, no como consumo real universal. La cifra semanal es una referencia agronómica de campo; el almacén y el simulador deben operar con el total mensual agregado.
 
 **Unidad de almacén recomendada:** litros de agua.
-**Regla simple propuesta:** calcular por superficie cultivada y mes activo; restar lluvia efectiva cuando el sistema meteorológico exista. Usar riego localizado por goteo como método base.
+**Regla simple propuesta:** calcular por superficie cultivada y mes activo; restar lluvia efectiva cuando el sistema meteorológico exista. Usar riego localizado por goteo como método base. La necesidad de agua se evalúa desde el ingreso al juego, con prioridad durante fructificación y cosecha; no se crea una etapa de espera preproductiva.
 
 ## 2. Fertilizante: nitrógeno real y producto comercial
 
 ### Fuente y referencia
 
-University of Minnesota Extension publica para frambuesa primocane establecida una referencia de **3 onzas de nitrógeno real por cada 10 pies de hilera y por año**. La recomendación se adapta de Oregon State University Extension. OSU también explica que la masa de fertilizante comercial depende del porcentaje de nitrógeno indicado en su etiqueta y recomienda dividir las aplicaciones.
+University of Minnesota Extension publica para frambuesa primocane establecida una referencia de **3 onzas de nitrógeno real por cada 10 pies de hilera y por año**. Es una referencia de mantenimiento anual para una plantación establecida, no una dosis de establecimiento ni una instrucción para retrasar la primera cosecha. La recomendación se adapta de Oregon State University Extension. OSU también explica que la masa de fertilizante comercial depende del porcentaje de nitrógeno indicado en su etiqueta y recomienda dividir las aplicaciones.
 
 ### Geometría provisional para poder calcular
 
@@ -50,7 +50,7 @@ Con esa geometría, la referencia de 3 oz N/10 pies produce:
 Son productos alternativos, no cantidades que se suman. No se elige todavía una formulación definitiva: el análisis de suelo, el producto disponible y la etiqueta pueden cambiar la dosis. La recomendación de nitrógeno no significa que la planta necesite la misma masa de fertilizante completo de cualquier marca.
 
 **Unidad de almacén recomendada:** kg de producto comercial, con su composición registrada; internamente conservar gramos de nutriente real.
-**Regla simple propuesta:** definir una formulación base para el MVP y fraccionar el total anual en tres aplicaciones. No mezclar fertilizantes alternativos ni sumar nitrógeno dos veces.
+**Regla simple propuesta:** definir una formulación base para el MVP y aplicar el presupuesto anual en dosis divididas, vinculadas a las necesidades del cultivo establecido. No fijar meses universales ni reiniciar una fase de establecimiento: la primera aplicación se integra al ciclo productivo ya iniciado y las siguientes se activan según el desarrollo que represente el motor. No mezclar fertilizantes alternativos ni sumar nitrógeno dos veces.
 
 ## 3. Tratamientos fitosanitarios
 
@@ -76,7 +76,17 @@ La reposición anual de las cuatro herramientas del simulador (riego, aplicador 
 
 La estimación minorista de 114,93 MGR para el kit es preliminar y debe verificarse con productos comparables. La vida útil de un año es una regla del juego, aunque algunos componentes reales de riego pueden durar más.
 
-## 6. Resumen utilizable en el diseño
+## 6. Cómo encaja con el ingreso al juego
+
+El plantín entra establecido, con salud inicial del 100%, capacidad productiva inicial del 15% y primera cosecha próxima. Por eso:
+
+- El agua y la vigilancia sanitaria comienzan desde el primer mes de juego, según necesidad.
+- La cosecha se ejecuta cuando el fruto está maduro; no se espera un período de establecimiento.
+- El fertilizante calculado aquí es el mantenimiento anual de una plantación establecida. Sus aplicaciones se distribuyen dentro del ciclo productivo, sin imponer meses fijos ni una etapa previa a la primera cosecha.
+- Los fitosanitarios y el control de malezas siguen siendo condicionales.
+- Las cantidades de esta guía son referencias para presupuestar y probar; no se convierten automáticamente en existencias hasta aprobarlas.
+
+## 7. Resumen utilizable en el diseño
 
 | Recurso | Referencia provisional para P-001 | Unidad | Cuándo consumir |
 |---|---:|---|---|
@@ -87,16 +97,17 @@ La estimación minorista de 114,93 MGR para el kit es preliminar y debe verifica
 | Control de malezas | Hasta 101 m² de parcela; franja estimada 3,6–7,1 m² | m²/evento | Sólo ante necesidad |
 | Herramientas | 1 kit/año según regla actual del juego | unidades | Al inicio de cada año operativo |
 
-## 7. Límites y decisiones pendientes
+## 8. Límites y decisiones pendientes
 
 1. El trazado de tres hileras y 78 pies totales es una hipótesis para traducir la recomendación por longitud de hilera; no está aprobado como geometría física de la parcela.
 2. La referencia de agua corresponde a plantaciones establecidas y a condiciones de cultivo de EE. UU.; no es una receta universal para Argentina ni para cualquier clima.
 3. No se ha definido calendario de meses activos, lluvia, suelo, análisis nutricional ni formulación comercial del fertilizante.
 4. Los tratamientos fitosanitarios y el control de malezas son condicionales; no deben consumirse automáticamente.
-5. Estas cantidades físicas no se derivan directamente del costo anual de 187,21 MGR. Primero se definen cantidades y eventos; después se les asignan precios documentados.
-6. No modificar aún los costos ni el simulador con estos valores. La guía es una propuesta para revisión y evita que el desglose contable actual se confunda con stock físico.
+5. La dosis anual de nitrógeno es para plantas establecidas y productivas; no debe interpretarse como una fase de establecimiento previa a la primera cosecha.
+6. Estas cantidades físicas no se derivan directamente del costo anual de 187,21 MGR. Primero se definen cantidades y eventos; después se les asignan precios documentados.
+7. No modificar aún los costos ni el simulador con estos valores. La guía es una propuesta para revisión y evita que el desglose contable actual se confunda con stock físico.
 
-## 8. Fuentes
+## 9. Fuentes
 
 - Oregon State University Extension Service, *Growing Raspberries in Your Home Garden*, EC 1306: https://extension.oregonstate.edu/catalog/ec-1306-growing-raspberries-your-home-garden
 - University of Minnesota Extension, *Irrigation and nutrient management for raspberries*: https://extension.umn.edu/agriculture/specialty-crops/commercial-fruit-production/raspberry-farming/irrigation-and-nutrient-management-for-raspberries
