@@ -722,6 +722,69 @@ mod api_integration_tests {
         assert_eq!(harvest_result.3, 1, "one fruit inventory lot per harvest");
         assert_eq!(harvest_result.4, 1, "one immutable receipt movement per harvest");
 
+        // Sell a small wholesale quantity from the harvested lot. The sale,
+        // stock deduction and double-entry MGR posting must be idempotent.
+        let fruit_lot_id: Uuid = sqlx::query_scalar(
+            "SELECT id FROM inventory.inventory_lots WHERE origin_event_id=(SELECT id FROM game.harvest_events WHERE cohort_id=$1 AND sequence_no=1)"
+        )
+        .bind(cohort_id)
+        .fetch_one(&db)
+        .await
+        .expect("find fruit lot created by the harvest");
+        let sale_request = serde_json::json!({
+            "lot_id": fruit_lot_id,
+            "quantity_kg": "0.001",
+            "idempotency_key": "http-wholesale-sale-once"
+        });
+        let sale_response = app.clone().oneshot(
+            axum::http::Request::builder()
+                .method("POST")
+                .uri("/api/market/sell")
+                .header("authorization", format!("Bearer {planting_token}"))
+                .header("content-type", "application/json")
+                .body(axum::body::Body::from(sale_request.to_string()))
+                .unwrap()
+        ).await.unwrap();
+        let (sale_status, sale_body) = response_json(sale_response).await;
+        assert_eq!(sale_status, StatusCode::OK, "the central buyer accepts available harvested fruit");
+        let sale_receipt: granja_mgr::wholesale::WholesaleSaleReceipt =
+            serde_json::from_value(sale_body).expect("decode wholesale sale receipt");
+        assert_eq!(sale_receipt.lot_id, fruit_lot_id);
+        assert_eq!(sale_receipt.quantity_sold_kg, Decimal::new(1, 3));
+        assert_eq!(sale_receipt.price_mgr_per_kg, Decimal::new(9105, 3));
+        assert_eq!(sale_receipt.credited_mgr, Decimal::new(9105, 6));
+        assert!(!sale_receipt.replayed);
+
+        let sale_replay_response = app.clone().oneshot(
+            axum::http::Request::builder()
+                .method("POST")
+                .uri("/api/market/sell")
+                .header("authorization", format!("Bearer {planting_token}"))
+                .header("content-type", "application/json")
+                .body(axum::body::Body::from(sale_request.to_string()))
+                .unwrap()
+        ).await.unwrap();
+        let (sale_replay_status, sale_replay_body) = response_json(sale_replay_response).await;
+        assert_eq!(sale_replay_status, StatusCode::OK);
+        let replayed_sale: granja_mgr::wholesale::WholesaleSaleReceipt =
+            serde_json::from_value(sale_replay_body).expect("decode replayed wholesale receipt");
+        assert!(replayed_sale.replayed);
+        assert_eq!(replayed_sale.ledger_transaction_id, sale_receipt.ledger_transaction_id);
+
+        let sale_postings: (i64, i64, Decimal, Decimal) = sqlx::query_as(
+            "SELECT (SELECT count(*) FROM economy.ledger_transactions WHERE idempotency_key=$1), (SELECT count(*) FROM economy.ledger_entries WHERE transaction_id=(SELECT id FROM economy.ledger_transactions WHERE idempotency_key=$1)), (SELECT quantity_remaining FROM inventory.inventory_lots WHERE id=$2), (SELECT COALESCE(SUM(CASE e.direction WHEN 'credit' THEN e.amount ELSE -e.amount END),0) FROM economy.ledger_entries e JOIN economy.accounts a ON a.id=e.account_id WHERE a.owner_type='player' AND a.owner_id=$3 AND a.account_type='available' AND a.currency_code='MGR')"
+        )
+        .bind(format!("wholesale-sale:{}:http-wholesale-sale-once", farm_id))
+        .bind(fruit_lot_id)
+        .bind(player_id)
+        .fetch_one(&db)
+        .await
+        .expect("verify wholesale sale postings and remaining stock");
+        assert_eq!(sale_postings.0, 1, "one ledger transaction is created");
+        assert_eq!(sale_postings.1, 2, "the sale posts balanced debit and credit entries");
+        assert!(sale_postings.2 > Decimal::ZERO, "unsold fruit remains in the lot");
+        assert_eq!(sale_postings.3, Decimal::new(9105, 6), "the player receives exactly the sale proceeds");
+
         let replay_batch = granja_mgr::worker::run_batch(
             &db, "harvest-integration-worker", 10, 60, 3, 5
         ).await.expect("replay empty harvest queue");
