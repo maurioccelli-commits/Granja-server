@@ -246,3 +246,43 @@ pub async fn purchase_supply(
     tx.commit().await?;
     Ok(receipt)
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn request(quantity: Decimal) -> SupplyPurchaseRequest {
+        SupplyPurchaseRequest {
+            farm_id: Uuid::nil(),
+            resource_code: "water".into(),
+            quantity,
+            idempotency_key: "purchase-once".into(),
+        }
+    }
+
+    #[test]
+    fn accepts_positive_quantities_with_at_most_three_decimals() {
+        assert!(validate_request(&request(Decimal::new(1, 0))).is_ok());
+        assert!(validate_request(&request(Decimal::new(125, 3))).is_ok());
+    }
+
+    #[test]
+    fn rejects_zero_negative_or_over_precision_quantities() {
+        assert!(matches!(validate_request(&request(Decimal::ZERO)), Err(SupplyPurchaseError::InvalidRequest)));
+        assert!(matches!(validate_request(&request(Decimal::new(-1, 0))), Err(SupplyPurchaseError::InvalidRequest)));
+        assert!(matches!(validate_request(&request(Decimal::new(1234, 3))), Ok(())));
+        assert!(matches!(validate_request(&request(Decimal::new(1234, 4))), Err(SupplyPurchaseError::InvalidRequest)));
+    }
+
+    #[test]
+    fn rejects_blank_or_oversized_idempotency_keys() {
+        let mut blank = request(Decimal::ONE);
+        blank.idempotency_key = "  ".into();
+        assert!(matches!(validate_request(&blank), Err(SupplyPurchaseError::InvalidRequest)));
+
+        let mut oversized = request(Decimal::ONE);
+        oversized.idempotency_key = "x".repeat(129);
+        assert!(matches!(validate_request(&oversized), Err(SupplyPurchaseError::InvalidRequest)));
+    }
+}
