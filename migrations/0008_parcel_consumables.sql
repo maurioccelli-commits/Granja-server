@@ -23,10 +23,9 @@ CREATE TABLE game.harvest_resource_usage (
   unit TEXT NOT NULL,
   status TEXT NOT NULL CHECK (status IN ('consumed','shortage','not_required')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (harvest_event_id, resource_code)
 );
 
 COMMENT ON COLUMN inventory.inventory_lots.resource_code IS
   'Stable identifier for consumable stock such as water, fertilizer or crop protection products.';
 COMMENT ON TABLE game.harvest_resource_usage IS
-  'Append-only record of parcel-level consumable requirements and stock consumed for each harvest interval.';
+  'Record of parcel-level consumable requirements and stock consumed for each harvest interval, including shortage attempts.';
