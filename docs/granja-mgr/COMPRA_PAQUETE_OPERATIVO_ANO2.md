@@ -13,12 +13,12 @@ La compra:
 - Requiere saldo suficiente; si no alcanza, no realiza ningún débito.
 - Se ejecuta una sola vez por simulación. Los clics repetidos no vuelven a cobrar.
 - Descuenta el saldo con precisión de nueve decimales.
-- Registra el gasto acumulado y un movimiento en el ledger/actividad.
+- Registra el gasto acumulado y cinco líneas contables en el ledger/actividad: agua y riego (23.01), fertilizantes (20.64), tratamientos fitosanitarios (20.24), control de malezas (8.39) y reposición de herramientas/equipos (114.93 MGR). Las cinco líneas suman 187.21 MGR y se debitan en una única compra.
 - Representa la adquisición anual conjunta de agua, fertilizantes, tratamientos fitosanitarios, control de malezas y reposición de herramientas.
 
 ## Qué no hace todavía
 
-- No asigna cantidades físicas a cada insumo; las cantidades y presentaciones comerciales aún deben definirse.
+- El desglose anterior es contable: no representa litros, kilos, unidades físicas ni existencias de almacén. Las cantidades y presentaciones comerciales aún deben definirse; por tanto, no se habilita todavía el control de stock ni el bloqueo de labores por falta de insumos.
 - No automatiza las labores ni el calendario productivo del segundo año.
 - No inicia cosechas del segundo año: la curva de producción de ese ciclo no está cerrada.
 - No calcula todavía una liquidación real del 10% laboral. La regla aprobada permanece: 10% de ganancia neta operativa, dividido en cuatro participaciones iguales del 2.5%; si no hay ganancia positiva, no hay reparto.
