@@ -91,7 +91,7 @@ async fn farm_view(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Re
         FROM elapsed
         WHERE c.id = elapsed.id
           AND c.cycle_status = 'active'
-          AND c.elapsed_game_days < elapsed.game_days
+          AND (c.elapsed_game_days < elapsed.game_days OR elapsed.game_days >= 30)
         "#
     )
     .bind(player)
