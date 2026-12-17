@@ -2,6 +2,7 @@
 //! The parcel is the unit of management; the 42 plants are not exposed as
 //! individually managed production units.
 
+use chrono::{DateTime, Duration, Utc};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -14,6 +15,24 @@ pub const HARVESTS_PER_REAL_YEAR: u32 = 8;
 pub const HARVEST_INTERVAL_REAL_DAYS: f64 = REAL_DAYS_PER_YEAR / HARVESTS_PER_REAL_YEAR as f64;
 pub const HARVEST_INTERVAL_GAME_DAYS: f64 = GAME_DAYS_PER_REAL_YEAR / HARVESTS_PER_REAL_YEAR as f64;
 pub const HARVESTS_PER_CYCLE: u32 = HARVESTS_PER_REAL_YEAR * REAL_YEARS_PER_CYCLE as u32;
+/// Exact real-time interval between harvests: 45.625 days (3,942,000 seconds).
+pub const HARVEST_INTERVAL_SECONDS: i64 = 3_942_000;
+
+/// Returns the UTC due time for a one-based harvest sequence. The first
+/// harvest closes one full interval after transplant; no extra waiting period
+/// or calendar-month approximation is introduced.
+pub fn harvest_due_at(
+    transplanted_at: DateTime<Utc>,
+    sequence_no: u32,
+) -> Result<DateTime<Utc>, SimulationError> {
+    if sequence_no == 0 || sequence_no > HARVESTS_PER_CYCLE {
+        return Err(SimulationError::InvalidProductionWindow);
+    }
+    let seconds = HARVEST_INTERVAL_SECONDS
+        .checked_mul(i64::from(sequence_no))
+        .ok_or(SimulationError::InvalidProductionWindow)?;
+    Ok(transplanted_at + Duration::seconds(seconds))
+}
 
 /// Returns the production window for a zero-based harvest number. The first
 /// window begins on transplant day; the first harvest closes one full interval
@@ -291,6 +310,21 @@ mod tests {
             total += harvest_quantity_kg(start, end, 100, CycleStatus::Active).unwrap();
         }
         assert!((total - 916.125).abs() < 1e-9);
+    }
+
+    #[test]
+    fn harvest_due_times_use_exact_45_625_day_intervals_from_transplant() {
+        let transplanted_at = DateTime::parse_from_rfc3339("2026-01-01T12:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc);
+        let first = harvest_due_at(transplanted_at, 1).unwrap();
+        assert_eq!(first, transplanted_at + Duration::seconds(3_942_000));
+        let eighth = harvest_due_at(transplanted_at, 8).unwrap();
+        assert_eq!(eighth, transplanted_at + Duration::days(365));
+        let final_harvest = harvest_due_at(transplanted_at, 80).unwrap();
+        assert_eq!(final_harvest, transplanted_at + Duration::days(3650));
+        assert!(harvest_due_at(transplanted_at, 0).is_err());
+        assert!(harvest_due_at(transplanted_at, 81).is_err());
     }
 
     #[test]
