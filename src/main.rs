@@ -68,7 +68,7 @@ async fn sync_parcel_cycle_clocks(db: &PgPool) -> Result<u64, sqlx::Error> {
             SELECT c.id,
                    LEAST(30::numeric, GREATEST(0::numeric,
                      EXTRACT(EPOCH FROM (now() - p.transplanted_at))::numeric
-                       / (86400::numeric * 365.25::numeric / 3::numeric)
+                       / (86400::numeric * 365::numeric / 3::numeric)
                    )) AS game_days
             FROM game.crop_cohorts c
             JOIN game.plantings p ON p.id = c.planting_id
