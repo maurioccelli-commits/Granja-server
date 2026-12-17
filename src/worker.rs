@@ -57,31 +57,31 @@ pub async fn claim_due_events(
           AND EXISTS (
               SELECT 1
               FROM game.harvest_events harvest
-              JOIN game.harvest_resource_usage usage
-                ON usage.harvest_event_id = harvest.id
+              JOIN game.harvest_resource_usage resource_usage
+                ON resource_usage.harvest_event_id = harvest.id
               WHERE harvest.cohort_id = event.aggregate_id
                 AND harvest.sequence_no = event.sequence_no
-                AND usage.status = 'shortage'
+                AND resource_usage.status = 'shortage'
           )
           AND NOT EXISTS (
               SELECT 1
               FROM game.harvest_events harvest
-              JOIN game.harvest_resource_usage usage
-                ON usage.harvest_event_id = harvest.id
+              JOIN game.harvest_resource_usage resource_usage
+                ON resource_usage.harvest_event_id = harvest.id
               JOIN game.crop_cohorts cohort ON cohort.id = harvest.cohort_id
               JOIN game.plantings planting ON planting.id = cohort.planting_id
               JOIN game.parcels parcel ON parcel.id = planting.parcel_id
               WHERE harvest.cohort_id = event.aggregate_id
                 AND harvest.sequence_no = event.sequence_no
-                AND usage.status = 'shortage'
+                AND resource_usage.status = 'shortage'
                 AND COALESCE((
                     SELECT SUM(lot.quantity_remaining)
                     FROM inventory.inventory_lots lot
                     WHERE lot.farm_id = parcel.farm_id
                       AND lot.lot_type = 'consumable'
-                      AND lot.resource_code = usage.resource_code
-                      AND lot.unit = usage.unit
-                ), 0) < usage.quantity_required
+                      AND lot.resource_code = resource_usage.resource_code
+                      AND lot.unit = resource_usage.unit
+                ), 0) < resource_usage.quantity_required
           )
         "#
     )
