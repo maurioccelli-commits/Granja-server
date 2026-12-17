@@ -49,11 +49,15 @@ element("buyYear2").handlers.click();
 assert.equal(element("balance").textContent, "362.504375000");
 assert.equal(element("eExpenses").textContent, "187.210");
 assert.equal(element("year2Status").textContent, "Comprado");
-assert.match(element("ledger").innerHTML, /Compra/);
+assert.match(element("ledger").innerHTML, /Agua y riego/);
+assert.match(element("ledger").innerHTML, /Fertilizantes/);
+assert.match(element("ledger").innerHTML, /Tratamientos fitosanitarios/);
+assert.match(element("ledger").innerHTML, /Control de malezas/);
+assert.match(element("ledger").innerHTML, /Reposición de herramientas y equipos/);
 
 element("buyYear2").handlers.click();
 assert.equal(element("balance").textContent, "362.504375000", "Repeated purchase must not debit twice");
 assert.equal(element("eExpenses").textContent, "187.210", "Repeated purchase must not add expenses");
-assert.equal((element("ledger").innerHTML.match(/<tr>/g) ?? []).length, 9);
+assert.equal((element("ledger").innerHTML.match(/<tr>/g) ?? []).length, 13);
 
 console.log("Web preview smoke test passed: welcome cycle, one-time year-two purchase, balance and ledger.");
