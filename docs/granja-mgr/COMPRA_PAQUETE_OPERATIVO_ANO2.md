@@ -41,3 +41,7 @@ Cada trabajador recibe 25% del fondo laboral (2.5% de la ganancia neta) y el jug
 5. Una segunda pulsación no vuelve a cobrar.
 6. El estado sobrevive a una recarga del navegador porque se guarda localmente.
 7. La compra no implica que el segundo año productivo ya esté implementado.
+
+## Presentación en almacén
+
+La pantalla Almacén distingue la cobertura del primer año (incluida en bienvenida) de la compra requerida para el segundo. Tras la compra muestra “Compra registrada” y aclara que el desglose es contable, no un inventario físico. No se muestran cantidades disponibles ni se habilitan bloqueos de labores por stock hasta definir consumos por tarea y presentaciones de compra.
