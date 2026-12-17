@@ -3,6 +3,7 @@ mod telegram;
 use axum::{extract::State, http::{header::AUTHORIZATION, HeaderMap, StatusCode}, response::Html, routing::{get, post}, Json, Router};
 use chrono::{Duration, Utc};
 use rand::{distributions::Alphanumeric, Rng};
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use sqlx::{postgres::PgPoolOptions, PgPool};
@@ -21,6 +22,8 @@ impl ApiError {
 
 #[derive(Deserialize)]
 struct TelegramLogin { init_data: String }
+#[derive(Deserialize)]
+struct WholesaleSaleInput { lot_id: Uuid, quantity_kg: String, idempotency_key: String }
 #[derive(Serialize)]
 struct LoginResponse { token: String, player_id: Uuid, farm_id: Uuid, mgr_balance: String }
 #[derive(Serialize)]
@@ -52,8 +55,9 @@ async fn telegram_login(State(state): State<Arc<AppState>>, Json(input): Json<Te
     let token_hash = Sha256::digest(token.as_bytes()).to_vec();
     sqlx::query("INSERT INTO identity.sessions (telegram_account_id,token_hash,expires_at) VALUES ($1,$2,$3)")
         .bind(bootstrap.telegram_account_id).bind(token_hash).bind(Utc::now() + Duration::hours(state.session_ttl_hours)).execute(&mut *tx).await.map_err(internal)?;
+    let mgr_balance = mgr_balance_for_player_tx(&mut tx, bootstrap.player_id).await.map_err(internal)?;
     tx.commit().await.map_err(internal)?;
-    Ok(Json(LoginResponse { token, player_id: bootstrap.player_id, farm_id: bootstrap.farm_id, mgr_balance: "0".into() }))
+    Ok(Json(LoginResponse { token, player_id: bootstrap.player_id, farm_id: bootstrap.farm_id, mgr_balance }))
 }
 
 
@@ -101,7 +105,7 @@ async fn farm_view(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Re
     let row = sqlx::query_as::<_, (Uuid, Uuid, String, String, Option<String>, Option<i32>, Option<i16>, Option<String>, Option<String>)>(
         "SELECT f.id,p.id,p.area_m2::text,p.status,c.phase,c.quantity_planted,c.parcel_health_percent,c.elapsed_game_days::text,c.cycle_status FROM game.farms f JOIN game.players pl ON pl.id=f.player_id JOIN game.parcels p ON p.farm_id=f.id LEFT JOIN game.plantings pt ON pt.parcel_id=p.id AND pt.status='active' LEFT JOIN game.crop_cohorts c ON c.planting_id=pt.id WHERE pl.id=$1 AND p.code='P-001'")
         .bind(player).fetch_one(&state.db).await.map_err(internal)?;
-    Ok(Json(FarmView { farm_id: row.0, parcel_id: row.1, parcel_area_m2: row.2, parcel_status: row.3, cohort_phase: row.4.unwrap_or_else(|| "none".into()), plants: row.5.unwrap_or(0), parcel_health_percent: row.6.unwrap_or(100), elapsed_game_days: row.7.unwrap_or_else(|| "0".into()), cycle_status: row.8.unwrap_or_else(|| "not_started".into()), mgr_balance: "0".into() }))
+    Ok(Json(FarmView { farm_id: row.0, parcel_id: row.1, parcel_area_m2: row.2, parcel_status: row.3, cohort_phase: row.4.unwrap_or_else(|| "none".into()), plants: row.5.unwrap_or(0), parcel_health_percent: row.6.unwrap_or(100), elapsed_game_days: row.7.unwrap_or_else(|| "0".into()), cycle_status: row.8.unwrap_or_else(|| "not_started".into()), mgr_balance: mgr_balance_for_player(&state.db, player).await.map_err(internal)? }))
 }
 
 async fn farm_plants(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Result<Json<PlantListView>, (StatusCode, Json<ApiError>)> {
@@ -187,6 +191,75 @@ async fn authenticate(db: &PgPool, headers: &HeaderMap) -> Result<Uuid, (StatusC
     sqlx::query_scalar("SELECT p.id FROM identity.sessions s JOIN identity.telegram_accounts a ON a.id=s.telegram_account_id JOIN game.players p ON p.telegram_account_id=a.id JOIN game.farms f ON f.player_id=p.id AND f.status='active' WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now() AND p.status='active'")
         .bind(hash).fetch_optional(db).await.map_err(internal)?.ok_or_else(|| ApiError::new(StatusCode::UNAUTHORIZED,"Invalid or expired session"))
 }
+
+async fn mgr_balance_for_player_tx(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    player_id: Uuid,
+) -> Result<String, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT COALESCE(SUM(CASE e.direction WHEN 'credit' THEN e.amount ELSE -e.amount END),0)::numeric(30,9)::text FROM economy.ledger_entries e JOIN economy.accounts a ON a.id=e.account_id WHERE a.owner_type='player' AND a.owner_id=$1 AND a.account_type='available' AND a.currency_code='MGR'"
+    )
+    .bind(player_id)
+    .fetch_one(&mut **tx)
+    .await
+}
+
+async fn mgr_balance_for_player(db: &PgPool, player_id: Uuid) -> Result<String, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT COALESCE(SUM(CASE e.direction WHEN 'credit' THEN e.amount ELSE -e.amount END),0)::numeric(30,9)::text FROM economy.ledger_entries e JOIN economy.accounts a ON a.id=e.account_id WHERE a.owner_type='player' AND a.owner_id=$1 AND a.account_type='available' AND a.currency_code='MGR'"
+    )
+    .bind(player_id)
+    .fetch_one(db)
+    .await
+}
+
+async fn sell_wholesale_fruit(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(input): Json<WholesaleSaleInput>,
+) -> Result<Json<granja_mgr::wholesale::WholesaleSaleReceipt>, (StatusCode, Json<ApiError>)> {
+    let player_id = authenticate(&state.db, &headers).await?;
+    let quantity_kg = input.quantity_kg.parse::<Decimal>()
+        .map_err(|_| ApiError::new(StatusCode::BAD_REQUEST, "Invalid fruit quantity"))?;
+    let farm_id: Uuid = sqlx::query_scalar(
+        "SELECT id FROM game.farms WHERE player_id=$1 AND status='active'"
+    )
+    .bind(player_id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(internal)?
+    .ok_or_else(|| ApiError::new(StatusCode::FORBIDDEN, "Active farm not found"))?;
+
+    let receipt = granja_mgr::wholesale::sell_fruit_wholesale(
+        &state.db,
+        granja_mgr::wholesale::WholesaleSaleRequest {
+            farm_id,
+            lot_id: input.lot_id,
+            quantity_kg,
+            idempotency_key: input.idempotency_key,
+        },
+    )
+    .await
+    .map_err(|error| match error {
+        granja_mgr::wholesale::WholesaleSaleError::InvalidRequest =>
+            ApiError::new(StatusCode::BAD_REQUEST, "Invalid wholesale sale request"),
+        granja_mgr::wholesale::WholesaleSaleError::FarmUnavailable =>
+            ApiError::new(StatusCode::FORBIDDEN, "Farm is not active"),
+        granja_mgr::wholesale::WholesaleSaleError::LotNotFound =>
+            ApiError::new(StatusCode::NOT_FOUND, "Fruit lot not found"),
+        granja_mgr::wholesale::WholesaleSaleError::LotNotSellable =>
+            ApiError::new(StatusCode::CONFLICT, "Only wholesale fruit lots measured in kg can be sold"),
+        granja_mgr::wholesale::WholesaleSaleError::InsufficientQuantity =>
+            ApiError::new(StatusCode::CONFLICT, "Insufficient fruit quantity"),
+        granja_mgr::wholesale::WholesaleSaleError::PlayerAccountUnavailable =>
+            ApiError::new(StatusCode::CONFLICT, "MGR account is not active"),
+        granja_mgr::wholesale::WholesaleSaleError::IdempotencyConflict =>
+            ApiError::new(StatusCode::CONFLICT, "Idempotency key was used for another request"),
+        error => internal(error),
+    })?;
+    Ok(Json(receipt))
+}
+
 fn internal<E: std::fmt::Display>(error: E) -> (StatusCode, Json<ApiError>) { tracing::error!(%error,"request failed"); ApiError::new(StatusCode::INTERNAL_SERVER_ERROR,"Internal server error") }
 
 fn parse_session_ttl_hours(value: Option<&str>) -> anyhow::Result<i64> {
@@ -205,6 +278,7 @@ fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/farm/plants", get(farm_plants))
         .route("/api/catalog/heritage", get(heritage_profile))
         .route("/api/farm/plant-heritage", post(plant_heritage))
+        .route("/api/market/sell", post(sell_wholesale_fruit))
         .with_state(state)
         .layer(TraceLayer::new_for_http())
 }
@@ -337,8 +411,11 @@ mod api_integration_tests {
             ("GET", "/api/farm", Some("Basic not-a-session")),
             ("GET", "/api/farm", Some("Bearer unknown-session")),
             ("POST", "/api/farm/plant-heritage", None),
+            ("POST", "/api/market/sell", None),
             ("POST", "/api/farm/plant-heritage", Some("Basic not-a-session")),
+            ("POST", "/api/market/sell", Some("Basic not-a-session")),
             ("POST", "/api/farm/plant-heritage", Some("Bearer unknown-session")),
+            ("POST", "/api/market/sell", Some("Bearer unknown-session")),
             ("POST", "/api/auth/logout", None),
             ("POST", "/api/auth/logout", Some("Basic not-a-session")),
             ("POST", "/api/auth/logout", Some("Bearer unknown-session")),
