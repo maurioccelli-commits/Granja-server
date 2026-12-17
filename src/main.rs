@@ -812,7 +812,7 @@ mod api_integration_tests {
         .fetch_one(&db)
         .await
         .expect("read first-year starter supplies");
-        assert_eq!(starter_supplies, (2, "40000".into(), "12".into()));
+        assert_eq!(starter_supplies, (2, "40000.000".into(), "12.000".into()));
 
         let player_id = Uuid::parse_str(player_ids.iter().next().unwrap()).unwrap();
         let farm_id = Uuid::parse_str(farm_ids.iter().next().unwrap()).unwrap();
@@ -867,7 +867,7 @@ mod api_integration_tests {
         .fetch_one(&db)
         .await
         .expect("read automatic parcel supply consumption");
-        assert_eq!(consumed_supplies, (2, 2, "5000".into(), "1.5".into()));
+        assert_eq!(consumed_supplies, (2, 2, "5000.000".into(), "1.500".into()));
 
         let remaining_supplies: (String, String) = sqlx::query_as(
             "SELECT SUM(quantity_remaining) FILTER (WHERE resource_code='water')::text, SUM(quantity_remaining) FILTER (WHERE resource_code='fertilizer')::text FROM inventory.inventory_lots WHERE farm_id=$1 AND lot_type='consumable'"
@@ -876,7 +876,7 @@ mod api_integration_tests {
         .fetch_one(&db)
         .await
         .expect("read remaining first-year supplies");
-        assert_eq!(remaining_supplies, ("35000".into(), "10.5".into()));
+        assert_eq!(remaining_supplies, ("35000.000".into(), "10.500".into()));
 
         let supplies_response = app.clone().oneshot(
             axum::http::Request::builder()
