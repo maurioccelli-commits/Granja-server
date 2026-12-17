@@ -20,23 +20,28 @@ def slug(value):
     value=re.sub(r"[^a-zA-Z0-9]+","-",value.lower()).strip("-")
     return value[:70] or "wikimedia-image"
 def request(params):
-    req=Request(API+"?"+urlencode(params),headers={"User-Agent":UA})
-    for attempt in range(4):
+    req=Request(API+"?"+urlencode(params),headers={"User-Agent":UA,"Accept":"application/json"})
+    for attempt in range(6):
         try:
-            with urlopen(req,timeout=45) as response: return json.loads(response.read().decode("utf-8"))
+            with urlopen(req,timeout=60) as response:
+                return json.loads(response.read().decode("utf-8"))
         except HTTPError as exc:
-            if exc.code not in (429,500,502,503,504) or attempt == 3: raise
-            time.sleep(2 ** (attempt + 1))
+            if exc.code not in (429,500,502,503,504) or attempt == 5: raise
+            retry=exc.headers.get("Retry-After")
+            delay=max(float(retry), 10 * (attempt + 1)) if retry else 10 * (attempt + 1)
+            print(f"Wikimedia API throttled (HTTP {exc.code}); waiting {delay:.0f}s",file=sys.stderr,flush=True)
+            time.sleep(delay)
         except URLError:
-            if attempt == 3: raise
-            time.sleep(2 ** (attempt + 1))
+            if attempt == 5: raise
+            time.sleep(10 * (attempt + 1))
 def search(query, limit):
-    data=request({"action":"query","format":"json","list":"search","srsearch":query,"srnamespace":6,"srlimit":min(max(limit*2,6),20)})
+    # One generator request returns search results and image metadata together.
+    # This avoids one API request per image, which triggered Commons HTTP 429.
+    data=request({"action":"query","format":"json","formatversion":2,"generator":"search",
+        "gsrsearch":query,"gsrnamespace":6,"gsrlimit":min(max(limit*4,12),30),
+        "prop":"imageinfo","iiprop":"url|extmetadata","iiurlwidth":1400})
     found=[]
-    for item in data.get("query",{}).get("search",[]):
-        title=item["title"]
-        meta=request({"action":"query","format":"json","prop":"imageinfo","iiprop":"url|extmetadata","iiurlwidth":1400,"titles":title})
-        page=next(iter(meta.get("query",{}).get("pages",{}).values()),{})
+    for page in data.get("query",{}).get("pages",[]):
         info=(page.get("imageinfo") or [{}])[0]; ext=info.get("extmetadata",{})
         license_id=clean(ext.get("LicenseShortName",{}).get("value",""),100)
         normalized=license_id.upper().replace(" ","-")
@@ -46,10 +51,10 @@ def search(query, limit):
         credit=clean(ext.get("Credit",{}).get("value",""),500)
         source=info.get("descriptionurl",""); image_url=info.get("thumburl") or info.get("url")
         if not image_url or not source: continue
-        found.append({"title":title,"image_url":image_url,"source_url":source,"artist":artist or credit or "Autor no indicado",
-                      "license":license_id,"license_url":clean(ext.get("LicenseUrl",{}).get("value",""),300)})
+        found.append({"title":page.get("title",""),"image_url":image_url,"source_url":source,
+            "artist":artist or credit or "Autor no indicado","license":license_id,
+            "license_url":clean(ext.get("LicenseUrl",{}).get("value",""),300)})
         if len(found)>=limit: break
-        time.sleep(.15)
     return found
 def main():
     p=argparse.ArgumentParser(description=__doc__)
@@ -84,7 +89,7 @@ def main():
             records.append({"category":job.get("name",job["query"]),"file":filename,"commons_title":item["title"],
                 "author":item["artist"],"license":item["license"],"license_url":item["license_url"],
                 "source_url":item["source_url"],"sha256":digest})
-            print("Downloaded "+filename); time.sleep(.15)
+            print("Downloaded "+filename); time.sleep(1.2)
     fields=["category","file","commons_title","author","license","license_url","source_url","sha256"]
     with (out/"ATTRIBUTION.csv").open("w",newline="",encoding="utf-8") as f:
         w=csv.DictWriter(f,fieldnames=fields); w.writeheader(); w.writerows(records)
