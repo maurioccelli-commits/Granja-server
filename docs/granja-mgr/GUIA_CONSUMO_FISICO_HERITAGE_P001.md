@@ -52,6 +52,15 @@ Son productos alternativos, no cantidades que se suman. No se elige todavía una
 **Unidad de almacén recomendada:** kg de producto comercial, con su composición registrada; internamente conservar gramos de nutriente real.
 **Regla simple propuesta:** definir una formulación base para el MVP y aplicar el presupuesto anual en dosis divididas, vinculadas a las necesidades del cultivo establecido. No fijar meses universales ni reiniciar una fase de establecimiento: la primera aplicación se integra al ciclo productivo ya iniciado y las siguientes se activan según el desarrollo que represente el motor. No mezclar fertilizantes alternativos ni sumar nitrógeno dos veces.
 
+
+## Geometría de parcela usada para los cálculos
+
+La parcela estándar está definida en el proyecto con 101 m² y 42 plantas Heritage. La distribución de referencia documentada para dimensionar la parcela es de **3 hileras × 14 plantas**, con **2 pies (0,6096 m) entre plantas** y **8 pies (2,4384 m) entre centros de hileras**. La referencia compacta está respaldada por OSU Extension para frambuesa primocane-fruiting y por University of Minnesota Extension.
+
+El módulo geométrico con márgenes de media separación ocupa aproximadamente 8,5344 × 7,3152 m = **62,42 m²**, dentro de los 101 m² disponibles. Quedan aproximadamente 38,58 m² para circulación, accesos y bordes. No se ha fijado la forma exacta ni la orientación cardinal de la parcela. El detalle y las operaciones están en [GEOMETRIA_PARCELA_HERITAGE_P001.md](GEOMETRIA_PARCELA_HERITAGE_P001.md).
+
+Para la recomendación de fertilización expresada por longitud de hilera, la longitud plantada entre la primera y la última planta es 13 intervalos × 2 pies = 26 pies por hilera, **78 pies lineales en total**. No sumar márgenes de parcela a esa longitud productiva.
+
 ## 3. Tratamientos fitosanitarios
 
 No se fija una cantidad anual obligatoria por planta. El presupuesto UC Davis para manejo de enfermedades, insectos y ácaros es una partida económica de una explotación comercial de California; no proporciona una dosis universal por planta.
