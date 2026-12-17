@@ -1066,7 +1066,7 @@ mod api_integration_tests {
         assert_eq!(alerts_status, StatusCode::OK);
         assert_eq!(alerts_body["alerts"].as_array().unwrap().len(), 1);
         assert_eq!(alerts_body["alerts"][0]["resource_code"], "water");
-        assert_eq!(alerts_body["alerts"][0]["quantity_required"], "5000");
+        assert_eq!(alerts_body["alerts"][0]["quantity_required"], "5000.000");
 
         let replay_batch = granja_mgr::worker::run_batch(
             &db, "harvest-integration-worker", 10, 60, 3, 5
