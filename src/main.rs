@@ -805,6 +805,15 @@ mod api_integration_tests {
         assert_eq!(expected_plant_response["cultivar"], "Heritage");
         assert_eq!(expected_plant_response["harvests_scheduled"], 80);
 
+        let starter_supplies: (i64, String, String) = sqlx::query_as(
+            "SELECT count(*), SUM(quantity_remaining) FILTER (WHERE resource_code='water')::text, SUM(quantity_remaining) FILTER (WHERE resource_code='fertilizer')::text FROM inventory.inventory_lots WHERE farm_id=$1 AND lot_type='consumable'"
+        )
+        .bind(Uuid::parse_str(farm_ids.iter().next().unwrap()).unwrap())
+        .fetch_one(&db)
+        .await
+        .expect("read first-year starter supplies");
+        assert_eq!(starter_supplies, (2, "40000".into(), "12".into()));
+
         let player_id = Uuid::parse_str(player_ids.iter().next().unwrap()).unwrap();
         let farm_id = Uuid::parse_str(farm_ids.iter().next().unwrap()).unwrap();
         let planting_counts: (i64, i64, i64, i64, i64, i64, i64) = sqlx::query_as(
@@ -839,7 +848,7 @@ mod api_integration_tests {
         assert_eq!(harvest_batch.claimed, 1);
         assert_eq!(harvest_batch.handled, 1);
         let harvest_result: (String, String, String, i64, i64) = sqlx::query_as(
-            "SELECT he.status, he.quantity::text, se.status, count(DISTINCT lot.id), count(DISTINCT movement.id) FROM game.harvest_events he JOIN operations.scheduled_events se ON se.aggregate_id=he.cohort_id AND se.event_type='crop.harvest.due' AND se.sequence_no=he.sequence_no LEFT JOIN inventory.inventory_lots lot ON lot.origin_event_id=he.id LEFT JOIN inventory.inventory_movements movement ON movement.cause_type='harvest_event' AND movement.cause_id=he.id WHERE he.cohort_id=$1 AND he.sequence_no=1 GROUP BY he.id,se.id"
+            "SELECT he.status, he.quantity::text, se.status, count(DISTINCT lot.id), count(DISTINCT movement.id) FROM game.harvest_events he JOIN operations.scheduled_events se ON se.aggregate_id=he.cohort_id AND se.event_type='crop.harvest.due' AND se.sequence_no=he.sequence_no LEFT JOIN inventory.inventory_lots lot ON lot.origin_event_id=he.id LEFT JOIN inventory.inventory_movements movement ON movement.cause_type='harvest_event' AND movement.cause_id=he.id AND movement.movement_type='harvest_receipt' WHERE he.cohort_id=$1 AND he.sequence_no=1 GROUP BY he.id,se.id"
         )
         .bind(cohort_id)
         .fetch_one(&db)
@@ -850,6 +859,36 @@ mod api_integration_tests {
         assert_eq!(harvest_result.2, "completed");
         assert_eq!(harvest_result.3, 1, "one fruit inventory lot per harvest");
         assert_eq!(harvest_result.4, 1, "one immutable receipt movement per harvest");
+
+        let consumed_supplies: (i64, i64, String, String) = sqlx::query_as(
+            "SELECT count(*), (SELECT count(*) FROM inventory.inventory_movements WHERE cause_type='harvest_event' AND cause_id=(SELECT id FROM game.harvest_events WHERE cohort_id=$1 AND sequence_no=1) AND movement_type='parcel_consumption'), SUM(quantity_consumed) FILTER (WHERE resource_code='water')::text, SUM(quantity_consumed) FILTER (WHERE resource_code='fertilizer')::text FROM game.harvest_resource_usage WHERE harvest_event_id=(SELECT id FROM game.harvest_events WHERE cohort_id=$1 AND sequence_no=1) AND status='consumed'"
+        )
+        .bind(cohort_id)
+        .fetch_one(&db)
+        .await
+        .expect("read automatic parcel supply consumption");
+        assert_eq!(consumed_supplies, (2, 2, "5000".into(), "1.5".into()));
+
+        let remaining_supplies: (String, String) = sqlx::query_as(
+            "SELECT SUM(quantity_remaining) FILTER (WHERE resource_code='water')::text, SUM(quantity_remaining) FILTER (WHERE resource_code='fertilizer')::text FROM inventory.inventory_lots WHERE farm_id=$1 AND lot_type='consumable'"
+        )
+        .bind(farm_id)
+        .fetch_one(&db)
+        .await
+        .expect("read remaining first-year supplies");
+        assert_eq!(remaining_supplies, ("35000".into(), "10.5".into()));
+
+        let supplies_response = app.clone().oneshot(
+            axum::http::Request::builder()
+                .method("GET")
+                .uri("/api/inventory/supplies")
+                .header("authorization", format!("Bearer {planting_token}"))
+                .body(axum::body::Body::empty())
+                .unwrap()
+        ).await.unwrap();
+        let (supplies_status, supplies_body) = response_json(supplies_response).await;
+        assert_eq!(supplies_status, StatusCode::OK);
+        assert_eq!(supplies_body["resources"].as_array().unwrap().len(), 2);
 
         // Sell a small wholesale quantity from the harvested lot. The sale,
         // stock deduction and double-entry MGR posting must be idempotent.
