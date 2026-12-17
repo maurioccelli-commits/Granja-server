@@ -24,6 +24,8 @@ impl ApiError {
 struct TelegramLogin { init_data: String }
 #[derive(Deserialize)]
 struct WholesaleSaleInput { lot_id: Uuid, quantity_kg: String, idempotency_key: String }
+#[derive(Deserialize)]
+struct SupplyPurchaseInput { resource_code: String, quantity: String, idempotency_key: String }
 #[derive(Serialize)]
 struct LoginResponse { token: String, player_id: Uuid, farm_id: Uuid, mgr_balance: String }
 #[derive(Serialize)]
@@ -260,6 +262,58 @@ async fn farm_alerts(State(state): State<Arc<AppState>>, headers: HeaderMap) -> 
     }))
 }
 
+async fn supply_catalog(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Result<Json<Vec<granja_mgr::supply_purchase::SupplyCatalogItem>>, (StatusCode, Json<ApiError>)> {
+    authenticate(&state.db, &headers).await?;
+    let catalog = granja_mgr::supply_purchase::list_supply_catalog(&state.db)
+        .await.map_err(internal)?;
+    Ok(Json(catalog))
+}
+
+async fn purchase_supply(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(input): Json<SupplyPurchaseInput>,
+) -> Result<Json<granja_mgr::supply_purchase::SupplyPurchaseReceipt>, (StatusCode, Json<ApiError>)> {
+    let player_id = authenticate(&state.db, &headers).await?;
+    let quantity = input.quantity.parse::<Decimal>()
+        .map_err(|_| ApiError::new(StatusCode::BAD_REQUEST, "Invalid supply quantity"))?;
+    let farm_id: Uuid = sqlx::query_scalar(
+        "SELECT id FROM game.farms WHERE player_id=$1 AND status='active'"
+    )
+    .bind(player_id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(internal)?
+    .ok_or_else(|| ApiError::new(StatusCode::FORBIDDEN, "Active farm not found"))?;
+
+    let receipt = granja_mgr::supply_purchase::purchase_supply(
+        &state.db,
+        granja_mgr::supply_purchase::SupplyPurchaseRequest {
+            farm_id,
+            resource_code: input.resource_code,
+            quantity,
+            idempotency_key: input.idempotency_key,
+        },
+    ).await.map_err(|error| match error {
+        granja_mgr::supply_purchase::SupplyPurchaseError::InvalidRequest =>
+            ApiError::new(StatusCode::BAD_REQUEST, "Invalid supply purchase request"),
+        granja_mgr::supply_purchase::SupplyPurchaseError::FarmUnavailable =>
+            ApiError::new(StatusCode::FORBIDDEN, "Farm is not active"),
+        granja_mgr::supply_purchase::SupplyPurchaseError::SupplyUnavailable =>
+            ApiError::new(StatusCode::NOT_FOUND, "Supply is not available for purchase"),
+        granja_mgr::supply_purchase::SupplyPurchaseError::PriceNotConfigured =>
+            ApiError::new(StatusCode::CONFLICT, "Supply price has not been approved yet"),
+        granja_mgr::supply_purchase::SupplyPurchaseError::InsufficientBalance =>
+            ApiError::new(StatusCode::CONFLICT, "Insufficient MGR balance"),
+        granja_mgr::supply_purchase::SupplyPurchaseError::PlayerAccountUnavailable =>
+            ApiError::new(StatusCode::CONFLICT, "MGR account is not active"),
+        granja_mgr::supply_purchase::SupplyPurchaseError::IdempotencyConflict =>
+            ApiError::new(StatusCode::CONFLICT, "Idempotency key was used for another request"),
+        error => internal(error),
+    })?;
+    Ok(Json(receipt))
+}
+
 async fn plant_heritage(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Result<(StatusCode, Json<serde_json::Value>), (StatusCode, Json<ApiError>)> {
     let player = authenticate(&state.db, &headers).await?;
     let request_key = headers.get("idempotency-key").and_then(|v| v.to_str().ok()).filter(|v| !v.trim().is_empty() && v.len() <= 128).ok_or_else(|| ApiError::new(StatusCode::BAD_REQUEST,"Idempotency-Key header is required (max 128 characters)"))?;
@@ -467,6 +521,8 @@ fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/farm/plants", get(farm_plants))
         .route("/api/inventory/lots", get(inventory_lots))
         .route("/api/inventory/supplies", get(inventory_supplies))
+        .route("/api/inventory/supply-catalog", get(supply_catalog))
+        .route("/api/inventory/supplies/purchase", post(purchase_supply))
         .route("/api/farm/alerts", get(farm_alerts))
         .route("/api/catalog/heritage", get(heritage_profile))
         .route("/api/farm/plant-heritage", post(plant_heritage))
