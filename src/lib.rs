@@ -6,6 +6,7 @@ pub mod heritage_simulation;
 pub mod domain_worker;
 pub mod worker;
 pub mod worker_loop;
+pub mod wholesale;
 
 use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
