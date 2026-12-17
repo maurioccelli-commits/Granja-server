@@ -63,6 +63,20 @@ struct SuppliesView {
     resources: Vec<SupplyStockView>,
 }
 
+#[derive(Serialize)]
+struct FarmAlertView {
+    harvest_sequence: i32,
+    resource_code: String,
+    quantity_required: String,
+    quantity_available: String,
+    unit: String,
+    created_at: chrono::DateTime<Utc>,
+}
+#[derive(Serialize)]
+struct FarmAlertsView {
+    alerts: Vec<FarmAlertView>,
+}
+
 async fn health() -> Json<Health> { Json(Health { status: "ok" }) }
 
 async fn index() -> Html<&'static str> { Html(include_str!("../frontend/telegram-mini-app/index.html")) }
@@ -211,6 +225,37 @@ async fn inventory_supplies(State(state): State<Arc<AppState>>, headers: HeaderM
             resource_code: row.0,
             unit: row.1,
             quantity_available: row.2,
+        }).collect(),
+    }))
+}
+
+
+async fn farm_alerts(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Result<Json<FarmAlertsView>, (StatusCode, Json<ApiError>)> {
+    let player = authenticate(&state.db, &headers).await?;
+    let farm_id: Uuid = sqlx::query_scalar(
+        "SELECT id FROM game.farms WHERE player_id=$1 AND status='active'"
+    )
+    .bind(player)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(internal)?
+    .ok_or_else(|| ApiError::new(StatusCode::FORBIDDEN, "Active farm not found"))?;
+
+    let rows = sqlx::query_as::<_, (i32, String, String, String, String, chrono::DateTime<Utc>)>(
+        "SELECT he.sequence_no,u.resource_code,u.quantity_required::text,COALESCE((SELECT SUM(l.quantity_remaining)::text FROM inventory.inventory_lots l WHERE l.farm_id=$1 AND l.lot_type='consumable' AND l.resource_code=u.resource_code AND l.unit=u.unit),'0'),u.unit,u.created_at FROM game.harvest_resource_usage u JOIN game.harvest_events he ON he.id=u.harvest_event_id JOIN game.crop_cohorts c ON c.id=he.cohort_id JOIN game.plantings p ON p.id=c.planting_id JOIN game.parcels parcel ON parcel.id=p.parcel_id WHERE parcel.farm_id=$1 AND u.status='shortage' AND NOT EXISTS (SELECT 1 FROM game.harvest_resource_usage resolved WHERE resolved.harvest_event_id=u.harvest_event_id AND resolved.resource_code=u.resource_code AND resolved.status='consumed') ORDER BY u.created_at DESC,he.sequence_no"
+    )
+    .bind(farm_id)
+    .fetch_all(&state.db)
+    .await
+    .map_err(internal)?;
+    Ok(Json(FarmAlertsView {
+        alerts: rows.into_iter().map(|row| FarmAlertView {
+            harvest_sequence: row.0,
+            resource_code: row.1,
+            quantity_required: row.2,
+            quantity_available: row.3,
+            unit: row.4,
+            created_at: row.5,
         }).collect(),
     }))
 }
@@ -422,6 +467,7 @@ fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/farm/plants", get(farm_plants))
         .route("/api/inventory/lots", get(inventory_lots))
         .route("/api/inventory/supplies", get(inventory_supplies))
+        .route("/api/farm/alerts", get(farm_alerts))
         .route("/api/catalog/heritage", get(heritage_profile))
         .route("/api/farm/plant-heritage", post(plant_heritage))
         .route("/api/market/sell", post(sell_wholesale_fruit))
