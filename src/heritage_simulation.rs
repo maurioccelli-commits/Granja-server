@@ -255,11 +255,13 @@ pub fn harvest_quantity_kg(
     let is_final_boundary_window =
         (start_day - (CYCLE_GAME_DAYS - HARVEST_INTERVAL_GAME_DAYS)).abs() < 1e-12
             && (end_day - CYCLE_GAME_DAYS).abs() < 1e-12;
+    // Validate the interval before applying lifecycle status so malformed
+    // post-cycle windows consistently report InvalidProductionWindow.
+    let capacity_area = integrated_capacity_percent_days(start_day, end_day)?;
     if cycle_status == CycleStatus::Finished && !is_final_boundary_window {
         return Err(SimulationError::CycleFinished);
     }
     let health = health_band(parcel_health_percent)?;
-    let capacity_area = integrated_capacity_percent_days(start_day, end_day)?;
     Ok(capacity_area / 100.0 * ADULT_KG_PER_GAME_DAY * health.multiplier())
 }
 
