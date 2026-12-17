@@ -251,14 +251,16 @@ pub async fn process_productive_phase_event(
     Ok(())
 }
 
-
-/// Processes one scheduled Heritage harvest. The harvest event, fruit lot,
-/// immutable inventory movement, audit record and queue completion commit
-/// together so retries cannot duplicate fruit.
-
 /// Applies the provisional per-parcel water and fertilizer requirements for
 /// one 45.625-day harvest interval. All stock checks happen before any
 /// deduction, so a shortage never partially consumes the starter kit.
+struct ResourceStockPlan {
+    resource_code: &'static str,
+    required: Decimal,
+    unit: &'static str,
+    lots: Vec<(Uuid, Decimal)>,
+}
+
 async fn consume_interval_supplies(
     tx: &mut Transaction<'_, Postgres>,
     event_id: Uuid,
@@ -270,7 +272,7 @@ async fn consume_interval_supplies(
         ("water", Decimal::new(5_000, 0), "L"),
         ("fertilizer", Decimal::new(15, 1), "kg"),
     ];
-    let mut available_by_resource: Vec<(&str, Decimal, &str, Vec<(Uuid, Decimal)>)> = Vec::new();
+    let mut available_by_resource: Vec<ResourceStockPlan> = Vec::new();
 
     for (resource_code, required, unit) in requirements {
         let lots = sqlx::query_as::<_, (Uuid, Decimal)>(
@@ -334,12 +336,12 @@ async fn consume_interval_supplies(
             .map_err(|_| DomainWorkerError::Database)?;
             return Ok(false);
         }
-        available_by_resource.push((resource_code, required, unit, lots));
+        available_by_resource.push(ResourceStockPlan { resource_code, required, unit, lots });
     }
 
-    for (resource_code, required, unit, lots) in available_by_resource {
-        let mut remaining = required;
-        for (lot_id, lot_quantity) in lots {
+    for plan in available_by_resource {
+        let mut remaining = plan.required;
+        for (lot_id, lot_quantity) in plan.lots {
             if remaining.is_zero() {
                 break;
             }
@@ -359,9 +361,9 @@ async fn consume_interval_supplies(
             .bind(farm_id)
             .bind(lot_id)
             .bind(-consumed)
-            .bind(unit)
+            .bind(plan.unit)
             .bind(harvest_id)
-            .bind(format!("heritage:{}:{}:{}:consume", harvest_id, resource_code, lot_id))
+            .bind(format!("heritage:{}:{}:{}:consume", harvest_id, plan.resource_code, lot_id))
             .execute(&mut **tx)
             .await
             .map_err(|_| DomainWorkerError::Database)?;
@@ -371,9 +373,9 @@ async fn consume_interval_supplies(
             "INSERT INTO game.harvest_resource_usage (harvest_event_id,resource_code,quantity_required,quantity_consumed,unit,status) VALUES ($1,$2,$3,$3,$4,'consumed')"
         )
         .bind(harvest_id)
-        .bind(resource_code)
-        .bind(required)
-        .bind(unit)
+        .bind(plan.resource_code)
+        .bind(plan.required)
+        .bind(plan.unit)
         .execute(&mut **tx)
         .await
         .map_err(|_| DomainWorkerError::Database)?;
@@ -381,6 +383,9 @@ async fn consume_interval_supplies(
     Ok(true)
 }
 
+/// Processes one scheduled Heritage harvest. The harvest event, fruit lot,
+/// immutable inventory movement, audit record and queue completion commit
+/// together so retries cannot duplicate fruit.
 pub async fn process_harvest_event(
     pool: &PgPool,
     event_id: Uuid,
