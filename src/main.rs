@@ -197,7 +197,7 @@ async fn mgr_balance_for_player_tx(
     player_id: Uuid,
 ) -> Result<String, sqlx::Error> {
     sqlx::query_scalar(
-        "SELECT COALESCE(SUM(CASE e.direction WHEN 'credit' THEN e.amount ELSE -e.amount END),0)::numeric(30,9)::text FROM economy.ledger_entries e JOIN economy.accounts a ON a.id=e.account_id WHERE a.owner_type='player' AND a.owner_id=$1 AND a.account_type='available' AND a.currency_code='MGR'"
+        "SELECT COALESCE(SUM(CASE e.direction WHEN 'credit' THEN e.amount ELSE -e.amount END),0)::text FROM economy.ledger_entries e JOIN economy.accounts a ON a.id=e.account_id WHERE a.owner_type='player' AND a.owner_id=$1 AND a.account_type='available' AND a.currency_code='MGR'"
     )
     .bind(player_id)
     .fetch_one(&mut **tx)
@@ -206,7 +206,7 @@ async fn mgr_balance_for_player_tx(
 
 async fn mgr_balance_for_player(db: &PgPool, player_id: Uuid) -> Result<String, sqlx::Error> {
     sqlx::query_scalar(
-        "SELECT COALESCE(SUM(CASE e.direction WHEN 'credit' THEN e.amount ELSE -e.amount END),0)::numeric(30,9)::text FROM economy.ledger_entries e JOIN economy.accounts a ON a.id=e.account_id WHERE a.owner_type='player' AND a.owner_id=$1 AND a.account_type='available' AND a.currency_code='MGR'"
+        "SELECT COALESCE(SUM(CASE e.direction WHEN 'credit' THEN e.amount ELSE -e.amount END),0)::text FROM economy.ledger_entries e JOIN economy.accounts a ON a.id=e.account_id WHERE a.owner_type='player' AND a.owner_id=$1 AND a.account_type='available' AND a.currency_code='MGR'"
     )
     .bind(player_id)
     .fetch_one(db)
