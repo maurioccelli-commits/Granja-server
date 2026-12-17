@@ -35,6 +35,8 @@
     <div class="value" id="area">— m²</div>
     <div class="row" style="margin-top:12px"><div><div class="label">Cultivo</div><strong>Frambuesa Heritage</strong></div><div style="text-align:right"><div class="label">Plantas</div><strong id="plants">0 / 42</strong></div></div>
     <div id="phase" class="label" style="margin-top:8px">Estado: —</div>
+    <div class="notice" id="parcel-health">Salud de la parcela: —</div>
+    <div class="label" id="cycle-progress">Ciclo productivo: —</div>
     <button id="plant" disabled>Plantar 42 Heritage</button>
     <button id="logout" class="secondary" type="button" hidden>Cerrar sesión</button>
     <div id="message" role="status">Conectando con Telegram…</div>
@@ -68,6 +70,8 @@
     $("parcel-status").textContent = farm.parcel_status;
     $("plants").textContent = farm.plants + " / 42";
     $("phase").textContent = "Estado del cultivo: " + farm.cohort_phase;
+    $("parcel-health").textContent = farm.plants ? "Salud general de la parcela: " + farm.parcel_health_percent + "%" : "Salud de la parcela: todavía sin cultivo";
+    $("cycle-progress").textContent = farm.plants ? "Ciclo de 30 días de juego · " + Number(farm.elapsed_game_days).toFixed(2) + " / 30 días · " + farm.cycle_status : "El ciclo comienza al plantar.";
     $("plant").disabled = farm.parcel_status !== "available";
     $("plant").textContent = farm.plants ? "Cultivo ya plantado" : "Plantar 42 Heritage";
     $("balance").textContent = farm.mgr_balance + " MGR";
@@ -80,6 +84,7 @@
       token = login.token;
       $("logout").hidden = false;
       await loadFarm();
+      await loadCropProfile();
       say("Granja cargada correctamente.");
     }catch(error){ say(error.message); }
   }
