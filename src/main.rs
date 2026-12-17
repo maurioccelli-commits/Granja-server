@@ -1068,6 +1068,41 @@ mod api_integration_tests {
         assert_eq!(alerts_body["alerts"][0]["resource_code"], "water");
         assert_eq!(alerts_body["alerts"][0]["quantity_required"], "5000.000");
 
+        // Replenishing the missing water should automatically requeue and
+        // process this same harvest exactly once.
+        sqlx::query(
+            "INSERT INTO inventory.inventory_lots (farm_id,lot_type,resource_code,quantity_initial,quantity_remaining,unit) VALUES ($1,'consumable','water',5000,5000,'L')"
+        )
+        .bind(farm_id)
+        .execute(&db)
+        .await
+        .expect("replenish water for recovery test");
+        let resumed_batch = granja_mgr::worker::run_batch(
+            &db, "harvest-integration-worker", 10, 60, 3, 5
+        ).await.expect("resume harvest after restock");
+        assert_eq!(resumed_batch.claimed, 1);
+        assert_eq!(resumed_batch.handled, 1);
+        let resumed_harvest: (String, String, i64, String) = sqlx::query_as(
+            "SELECT he.status,se.status,(SELECT count(*) FROM inventory.inventory_lots fruit WHERE fruit.origin_event_id=he.id), (SELECT SUM(quantity_remaining)::text FROM inventory.inventory_lots supply WHERE supply.farm_id=$2 AND supply.resource_code='fertilizer') FROM game.harvest_events he JOIN operations.scheduled_events se ON se.aggregate_id=he.cohort_id AND se.event_type='crop.harvest.due' AND se.sequence_no=he.sequence_no WHERE he.cohort_id=$1 AND he.sequence_no=2 GROUP BY he.id,se.id"
+        )
+        .bind(cohort_id)
+        .bind(farm_id)
+        .fetch_one(&db)
+        .await
+        .expect("verify resumed harvest");
+        assert_eq!(resumed_harvest, ("harvested".into(), "completed".into(), 1, "9.000".into()));
+        let cleared_alerts = app.clone().oneshot(
+            axum::http::Request::builder()
+                .method("GET")
+                .uri("/api/farm/alerts")
+                .header("authorization", format!("Bearer {planting_token}"))
+                .body(axum::body::Body::empty())
+                .unwrap()
+        ).await.unwrap();
+        let (cleared_status, cleared_body) = response_json(cleared_alerts).await;
+        assert_eq!(cleared_status, StatusCode::OK);
+        assert_eq!(cleared_body["alerts"].as_array().unwrap().len(), 0);
+
         let replay_batch = granja_mgr::worker::run_batch(
             &db, "harvest-integration-worker", 10, 60, 3, 5
         ).await.expect("replay empty harvest queue");
