@@ -67,7 +67,7 @@ function buyYear2Package(){
  if(s.year2PackagePurchased){$("purchaseNotice").textContent="El paquete operativo del segundo año ya fue comprado.";return;}
  if(s.balance+1e-9<cost){$("purchaseNotice").textContent="Saldo insuficiente. Necesitas 187.21 MGR para comprar el paquete completo.";return;}
  s.balance=Math.round((s.balance-cost)*1e9)/1e9;s.expenses=Math.round((s.expenses+cost)*1e9)/1e9;s.year2PackagePurchased=true;
- s.expenseEntries.push({day:s.day,description:"Paquete operativo anual P-001 (agua, fertilizantes, tratamientos, malezas y herramientas)",amount:cost});
+ s.expenseEntries.push(...[{description:"Agua y riego",amount:23.01},{description:"Fertilizantes",amount:20.64},{description:"Tratamientos fitosanitarios",amount:20.24},{description:"Control de malezas",amount:8.39},{description:"Reposición de herramientas y equipos",amount:114.93}].map(item=>({day:s.day,description:item.description,amount:item.amount})));
  note("Compra del paquete operativo del segundo año: 187.21 MGR. Se descuentan agua, fertilizantes, tratamientos, control de malezas y reposición de herramientas.");persist();render();
 }
 function advance(){
