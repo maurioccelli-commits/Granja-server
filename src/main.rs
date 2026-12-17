@@ -338,7 +338,7 @@ async fn main() -> anyhow::Result<()> {
         retry_delay_seconds: 30,
         poll_interval: StdDuration::from_secs(2),
     };
-    let worker_db = db.clone();
+    let worker_db = state.db.clone();
     let (worker_shutdown_tx, worker_shutdown_rx) = tokio::sync::watch::channel(false);
     let worker_handle = tokio::spawn(async move {
         match granja_mgr::worker_loop::run_worker_loop(
