@@ -23,3 +23,7 @@ For multiple categories, edit queries.example.json and run:
 - Search results are candidates, not editorial approval. Verify the subject and individual license before shipping. CC BY requires attribution; CC BY-SA has share-alike obligations.
 - Uses the official MediaWiki API and a descriptive User-Agent.
 - Runs only when invoked manually; it is not part of application startup or deployment.
+
+## Automated beta import
+
+The `Import Wikimedia farm photos` GitHub Actions workflow runs on updates to this importer on the dedicated beta branch and commits downloaded assets plus attribution to `frontend/web-preview/assets/commons/`. It does not run on production branches.
