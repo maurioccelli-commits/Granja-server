@@ -36,7 +36,7 @@ pub enum CalendarError {
 impl CropCalendar {
     /// Expected JSON keys: productive_phase_after_days,
     /// first_harvest_after_days, harvest_interval_days, harvest_count.
-    pub fn from_ruleset(provisional: bool, parameters: &Value) -> Result<Self, CalendarError> {
+    pub fn from_ruleset(_provisional: bool, parameters: &Value) -> Result<Self, CalendarError> {
         let read_positive = |key: &str| -> Result<i64, CalendarError> {
             let value = parameters.get(key).ok_or(CalendarError::MissingParameter)?;
             let number = value.as_i64().ok_or(CalendarError::InvalidParameter)?;
