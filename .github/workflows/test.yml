@@ -2,7 +2,7 @@ name: Tests
 
 on:
   push:
-    branches: [main,production-botanical-promotion,fix/main-tests-docs-economy,fix/staking-ads-limits,fix/codes-channel-retry,fix/codes-error-state, fix/codes-history-status, "mgr/**","production/community-without-mgr"]
+    branches: [main,production-botanical-promotion,fix/main-tests-docs-economy,fix/staking-ads-limits,fix/codes-channel-retry,fix/codes-error-state, fix/codes-history-status, "mgr/**","production/community-without-mgr","feature/granja-mgr-independent-game-20261216"]
   pull_request:
     branches: [main, "mgr/**"]
   workflow_dispatch:
@@ -21,3 +21,7 @@ jobs:
         run: npm install --ignore-scripts --no-audit --no-fund
       - name: Run tests
         run: npm test
+      - name: Run Rust tests
+        run: cargo test --all-targets
+      - name: Run Rust clippy
+        run: cargo clippy --all-targets -- -D warnings
