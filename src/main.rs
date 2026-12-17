@@ -323,7 +323,7 @@ async fn main() -> anyhow::Result<()> {
         }
     });
     let state = Arc::new(AppState { db, bot_token: env::var("TELEGRAM_BOT_TOKEN").ok().filter(|v| !v.is_empty()), session_ttl_hours });
-    let app = build_router(state);
+    let app = build_router(state.clone());
     let addr: SocketAddr = env::var("BIND_ADDR").unwrap_or_else(|_| "127.0.0.1:8080".into()).parse()?;
     let listener = tokio::net::TcpListener::bind(addr).await?;
 
