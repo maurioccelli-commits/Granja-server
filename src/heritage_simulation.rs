@@ -13,8 +13,8 @@ pub const HARVESTS_PER_REAL_YEAR: u32 = 8;
 pub const HARVEST_INTERVAL_GAME_DAYS: f64 = GAME_DAYS_PER_REAL_YEAR / HARVESTS_PER_REAL_YEAR as f64;
 pub const ADULT_PARCEL_KG_PER_REAL_YEAR: f64 = 105.0;
 pub const ADULT_KG_PER_GAME_DAY: f64 = ADULT_PARCEL_KG_PER_REAL_YEAR / GAME_DAYS_PER_REAL_YEAR;
-pub const SALE_PRICE_MGR_PER_KG: Decimal = Decimal::new(9105, 3);
-pub const STAFF_PROFIT_SHARE: Decimal = Decimal::new(1, 1);
+pub fn sale_price_mgr_per_kg() -> Decimal { Decimal::new(9105, 3) }
+pub fn staff_profit_share() -> Decimal { Decimal::new(1, 1) }
 
 /// Approved piecewise production-capacity curve, expressed as
 /// (elapsed game days, productive capacity percent).
@@ -215,10 +215,10 @@ pub fn calculate_financial_result(
     if confirmed_sold_kg < Decimal::ZERO || operating_expenses_mgr < Decimal::ZERO {
         return Err(SimulationError::InvalidFinancialInput);
     }
-    let revenue_mgr = (confirmed_sold_kg * SALE_PRICE_MGR_PER_KG).round_dp(9);
+    let revenue_mgr = (confirmed_sold_kg * sale_price_mgr_per_kg()).round_dp(9);
     let profit_before_staff_mgr = revenue_mgr - operating_expenses_mgr;
     let staff_share_mgr = if profit_before_staff_mgr > Decimal::ZERO {
-        (profit_before_staff_mgr * STAFF_PROFIT_SHARE).round_dp(9)
+        (profit_before_staff_mgr * staff_profit_share()).round_dp(9)
     } else {
         Decimal::ZERO
     };
