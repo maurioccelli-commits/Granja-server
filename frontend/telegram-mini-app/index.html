@@ -46,6 +46,7 @@
     <div class="row"><strong>Fruta disponible</strong><span class="pill" id="lot-count">0 lotes</span></div>
     <div class="value" id="fruit-total">0,000 kg</div>
     <div class="label">Existencias listas para venta mayorista</div>
+    <div class="notice"><strong>Insumos de la parcela</strong><div id="supply-stock">Cargando existencias…</div></div>
     <div id="fruit-lots" class="notice">Cargando inventario…</div>
     <div class="notice">Precio del comprador central: 9,105 MGR por kg. Elegí la cantidad de cada lote que querés vender.</div>
   </section>
@@ -75,9 +76,22 @@
   async function loadCropProfile(){\n    const crop = await api("/api/catalog/heritage");\n    $("crop-name").textContent = crop.common_name + " " + crop.cultivar;\n    $("reference-height").textContent = crop.reference_height.metres.toFixed(2) + " m";\n    $("reference-width").textContent = crop.reference_width.metres.toFixed(2) + " m";\n    $("reference-yield").textContent = crop.adult_production.kilograms_per_plant_year.toFixed(1) + " kg/planta/año";\n    $("harvest-count").textContent = crop.adult_production.simplified_harvests_per_year + " / año";\n    $("crop-timing").textContent = "Primera cosecha: " + crop.first_harvest_months.minimum + "–" + crop.first_harvest_months.maximum + " meses · Producción plena: " + crop.full_production_months.minimum + "–" + crop.full_production_months.maximum + " meses";\n    $("crop-profile").hidden = false;\n  }\n
   const formatKg = value => Number(value).toLocaleString("es-AR",{minimumFractionDigits:3,maximumFractionDigits:3});
   async function loadInventory(){
-    const inventory = await api("/api/inventory/lots");
+    const [inventory,supplies] = await Promise.all([api("/api/inventory/lots"),api("/api/inventory/supplies")]);
     $("lot-count").textContent = inventory.lot_count + (inventory.lot_count === 1 ? " lote" : " lotes");
     $("fruit-total").textContent = formatKg(inventory.total_available_kg) + " kg";
+    const supplyContainer = $("supply-stock");
+    supplyContainer.replaceChildren();
+    if(!supplies.resources.length){
+      supplyContainer.textContent = "No hay insumos disponibles.";
+    }else{
+      for(const supply of supplies.resources){
+        const line = document.createElement("div");
+        line.className = "lot-meta";
+        const label = ({water:"Agua",fertilizer:"Fertilizante",pesticide:"Fitosanitario"})[supply.resource_code] || supply.resource_code;
+        line.textContent = label + ": " + Number(supply.quantity_available).toLocaleString("es-AR",{maximumFractionDigits:3}) + " " + supply.unit;
+        supplyContainer.append(line);
+      }
+    }
     const container = $("fruit-lots");
     container.replaceChildren();
     if(!inventory.lots.length){
