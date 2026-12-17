@@ -327,8 +327,37 @@ async fn main() -> anyhow::Result<()> {
     let app = build_router(state);
     let addr: SocketAddr = env::var("BIND_ADDR").unwrap_or_else(|_| "127.0.0.1:8080".into()).parse()?;
     let listener = tokio::net::TcpListener::bind(addr).await?;
+
+    // Durable domain events are consumed by the same service process. Each
+    // instance gets a unique lease owner so multiple replicas can share the queue.
+    let worker_config = granja_mgr::worker_loop::WorkerLoopConfig {
+        worker_id: format!("mini-granja-mgr-{}", Uuid::new_v4()),
+        batch_size: 20,
+        lease_seconds: 60,
+        max_attempts: 5,
+        retry_delay_seconds: 30,
+        poll_interval: StdDuration::from_secs(2),
+    };
+    let worker_db = db.clone();
+    let (worker_shutdown_tx, worker_shutdown_rx) = tokio::sync::watch::channel(false);
+    let worker_handle = tokio::spawn(async move {
+        match granja_mgr::worker_loop::run_worker_loop(
+            &worker_db, worker_config, worker_shutdown_rx
+        ).await {
+            Ok(report) => tracing::info!(?report, "Domain event worker stopped"),
+            Err(error) => tracing::error!(%error, "Domain event worker stopped with error"),
+        }
+    });
+
     tracing::info!(%addr,"Mini Granja MGR API listening");
-    axum::serve(listener,app).await?;
+    let server_result = axum::serve(listener, app)
+        .with_graceful_shutdown(async {
+            let _ = tokio::signal::ctrl_c().await;
+        })
+        .await;
+    let _ = worker_shutdown_tx.send(true);
+    server_result?;
+    worker_handle.await?;
     Ok(())
 }
 
