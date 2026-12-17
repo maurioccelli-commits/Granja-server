@@ -22,7 +22,7 @@ CREATE TABLE game.harvest_resource_usage (
   quantity_consumed NUMERIC(14,3) NOT NULL CHECK (quantity_consumed >= 0 AND quantity_consumed <= quantity_required),
   unit TEXT NOT NULL,
   status TEXT NOT NULL CHECK (status IN ('consumed','shortage','not_required')),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 COMMENT ON COLUMN inventory.inventory_lots.resource_code IS
