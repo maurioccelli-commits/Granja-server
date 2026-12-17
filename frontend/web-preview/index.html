@@ -232,7 +232,15 @@ render();
  }
  function bars(id,values,suffix){
   const max=Math.max.apply(null,values.concat([1]));
-  $(id).innerHTML=values.map((v,i)=>'<div style="display:grid;grid-template-columns:28px 1fr 82px;gap:7px;align-items:center;margin:7px 0;font-size:11px"><b>A'+(i+1)+'</b><div style="height:9px;border-radius:9px;background:#e9ede5;overflow:hidden"><i style="display:block;height:100%;width:'+Math.max(0,v/max*100)+'%;background:#71965d"></i></div><span style="text-align:right;color:#718075">'+num(v,1)+suffix+'</span></div>').join('');
+  const ticks=[0,.25,.5,.75,1].map(p=>({p:p,label:num(max*p,0)}));
+  const axis='<div aria-hidden="true" style="display:flex;justify-content:space-between;margin:0 2px 5px 31px;color:#718075;font-size:10px"><span>0</span><span>'+num(max/2,0)+'</span><span>'+num(max,0)+suffix+'</span></div>';
+  const columns=values.map((v,i)=>{
+   const h=Math.max(2,v/max*100);
+   return '<div role="img" aria-label="Año '+(i+1)+': '+num(v,2)+suffix+'" title="Año '+(i+1)+': '+num(v,2)+suffix+'"><b>A'+(i+1)+'</b><div><i style="height:'+h+'%"></i></div><span>'+num(v,1)+'</span></div>';
+  }).join('');
+  $(id).setAttribute('role','group');
+  $(id).setAttribute('aria-label',id==='lsProductionBars'?'Producción estimada por año':'Resultado neto estimado por año');
+  $(id).innerHTML=axis+columns;
  }
  function render(){
   const y=Math.ceil(day/365),local=((day-1)%365)+1,done=harvestDays.filter(h=>local>=h).length,r=yearResult(y),t=aggregate(day);
