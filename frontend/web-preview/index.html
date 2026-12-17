@@ -19,7 +19,7 @@
 </section><section id="economy" class="screen">
 <div class="grid"><div class="card"><div class="label">Saldo Falso MGR</div><div class="value" id="eBalance">0.000000000</div></div><div class="card"><div class="label">Ingresos por ventas</div><div class="value" id="eIncome">0.000</div></div><div class="card"><div class="label">Gastos del primer año</div><div class="value">0.000</div><div class="sub">Cubiertos por bienvenida</div></div><div class="card"><div class="label">Resultado del primer año</div><div class="value" id="profit">0.000</div><div class="sub">Sin gastos para el jugador</div></div></div>
 <div class="head"><h2>Segundo año · Compras y costos a cargo del jugador</h2><span class="pill">SIN BONIFICACIÓN</span></div>
-<div class="notice warn">El paquete de bienvenida termina al cerrar el primer año. Para operar durante el segundo año, el jugador deberá comprar los insumos, reponer herramientas y cubrir los servicios necesarios. La parcela y las plantas siguen siendo suyas.</div>
+<div class="notice warn">El paquete de bienvenida termina al cerrar el primer año. Para operar durante el segundo año, el jugador deberá comprar los insumos, reponer herramientas y cubrir los servicios necesarios. La parcela y las plantas siguen siendo suyas.</div><div class="card"><div class="head"><h2>Preparar operaciones del segundo año</h2><span class="pill" id="year2Status">Pendiente</span></div><p class="muted">Compra anual conjunta de los cinco rubros presupuestados. El costo es estimado y se descuenta del saldo Falso MGR disponible. No se inicia producción automáticamente.</p><div class="row"><span>Total del paquete operativo</span><b>187.210000000 MGR</b></div><div class="row"><span>Saldo disponible</span><b id="purchaseBalance">0.000000000 MGR</b></div><div class="actions"><button class="btn primary" id="buyYear2">Comprar insumos y reposiciones · 187.21 MGR</button></div><div class="notice" id="purchaseNotice">Primero debes completar el primer año. La compra se habilitará cuando termine el paquete de bienvenida.</div></div>
 <div class="card"><div class="head"><h2>Presupuesto anual de referencia P-001</h2><span class="muted">Estimación provisional · MGR virtual</span></div>
 <table class="table"><tbody>
 <tr><td>Agua y riego</td><td style="text-align:right">23.01</td></tr>
@@ -48,8 +48,8 @@
 const KEY="mgr-cycle-demo-v1",PRICE=9.105,ADULT=105,SCHEDULE=[1,2,4,5,7,8,10,12];
 const $=id=>document.getElementById(id);
 const fmt=(n,d=3)=>Number(n).toFixed(d);
-function initial(){return {day:0,balance:0,kg:0,income:0,harvests:[],logs:[{day:0,text:"Paquete de bienvenida entregado: parcela, 42 plantines, trabajadores, herramientas e insumos para un año."}],done:false};}
-function read(){try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&Number.isInteger(x.day)&&Array.isArray(x.harvests)&&Array.isArray(x.logs))return x;}catch(e){}return initial();}
+function initial(){return {day:0,balance:0,kg:0,income:0,expenses:0,year2PackagePurchased:false,expenseEntries:[],harvests:[],logs:[{day:0,text:"Paquete de bienvenida entregado: parcela, 42 plantines, trabajadores, herramientas e insumos para un año."}],done:false};}
+function read(){try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&Number.isInteger(x.day)&&Array.isArray(x.harvests)&&Array.isArray(x.logs)){x.expenses=Number(x.expenses)||0;x.year2PackagePurchased=Boolean(x.year2PackagePurchased);x.expenseEntries=Array.isArray(x.expenseEntries)?x.expenseEntries:[];return x;}}catch(e){}return initial();}
 let s=read();
 function persist(){localStorage.setItem(KEY,JSON.stringify(s));}
 function note(text){s.logs.unshift({day:s.day,text:text});}
@@ -60,6 +60,15 @@ function harvest(i){
  s.kg+=kg;s.balance=Math.round((s.balance+credit)*1e9)/1e9;s.income+=credit;
  s.harvests.push({day:s.day,n:i+1,kg:kg,credit:credit});
  note("Cosecha "+(i+1)+": "+fmt(kg,6)+" kg. Venta automática: "+fmt(credit,9)+" Falso MGR.");
+}
+function buyYear2Package(){
+ const cost=187.21;
+ if(!s.done){$("purchaseNotice").textContent="Completa primero el año de bienvenida.";return;}
+ if(s.year2PackagePurchased){$("purchaseNotice").textContent="El paquete operativo del segundo año ya fue comprado.";return;}
+ if(s.balance+1e-9<cost){$("purchaseNotice").textContent="Saldo insuficiente. Necesitas 187.21 MGR para comprar el paquete completo.";return;}
+ s.balance=Math.round((s.balance-cost)*1e9)/1e9;s.expenses=Math.round((s.expenses+cost)*1e9)/1e9;s.year2PackagePurchased=true;
+ s.expenseEntries.push({day:s.day,description:"Paquete operativo anual P-001 (agua, fertilizantes, tratamientos, malezas y herramientas)",amount:cost});
+ note("Compra del paquete operativo del segundo año: 187.21 MGR. Se descuentan agua, fertilizantes, tratamientos, control de malezas y reposición de herramientas.");persist();render();
 }
 function advance(){
  if(s.done)return;
@@ -79,8 +88,8 @@ function render(){
  $("state").textContent=s.done?"Completado":"En curso";
  $("heroTitle").textContent=s.done?"Primer ciclo completado":"Tu granja está en marcha";
  $("heroText").textContent=s.harvests.length+" de 8 cosechas · "+fmt(s.kg,3)+" kg vendidos.";
- $("eBalance").textContent=fmt(s.balance,9);$("eIncome").textContent=fmt(s.income,3);$("profit").textContent=fmt(s.income,3);$("parcelCapacity").textContent=fmt(capacity,1)+"%";$("parcelCapacityBar").style.width=capacity+"%";$("parcelKg").textContent=fmt(s.kg,3)+" kg";$("parcelHarvests").textContent=s.harvests.length+" / 8";
- $("ledger").innerHTML=s.harvests.length?s.harvests.map(h=>"<tr><td>"+h.day+"</td><td>#"+h.n+"</td><td>"+fmt(h.kg,6)+"</td><td>"+fmt(h.credit,9)+"</td></tr>").join(""):'<tr><td colspan="4">Sin ventas todavía.</td></tr>';
+ $("eBalance").textContent=fmt(s.balance,9);$("eIncome").textContent=fmt(s.income,3);$("profit").textContent=fmt(s.income-s.expenses,3);$("purchaseBalance").textContent=fmt(s.balance,9);$("year2Status").textContent=s.year2PackagePurchased?"Comprado":"Pendiente";$("buyYear2").disabled=!s.done||s.year2PackagePurchased||s.balance+1e-9<187.21;$("purchaseNotice").textContent=s.year2PackagePurchased?"Paquete comprado. La compra quedó registrada en la actividad.":!s.done?"Completa primero el primer año para habilitar la compra.":s.balance+1e-9<187.21?"Saldo insuficiente para cubrir el paquete completo.":"El paquete está disponible para comprar.";$("parcelCapacity").textContent=fmt(capacity,1)+"%";$("parcelCapacityBar").style.width=capacity+"%";$("parcelKg").textContent=fmt(s.kg,3)+" kg";$("parcelHarvests").textContent=s.harvests.length+" / 8";
+ $("ledger").innerHTML=(s.harvests.map(h=>"<tr><td>"+h.day+"</td><td>Venta #"+h.n+"</td><td>"+fmt(h.kg,6)+" kg</td><td>+"+fmt(h.credit,9)+"</td></tr>').join("")+s.expenseEntries.map(e=>"<tr><td>"+e.day+"</td><td>Compra</td><td>"+esc(e.description)+"</td><td>-"+fmt(e.amount,9)+"</td></tr>").join(""))||'<tr><td colspan="4">Sin movimientos todavía.</td></tr>';
  $("logs").innerHTML=s.logs.map(x=>'<div class="logitem"><b>Día '+x.day+'</b> · '+esc(x.text)+'</div>').join("");
  $("events").textContent=s.harvests.length;
  ["advance","complete","adminAdvance","adminComplete"].forEach(id=>$(id).disabled=s.done);
@@ -90,7 +99,7 @@ document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()
 $("advance").addEventListener("click",advance);$("adminAdvance").addEventListener("click",advance);
 function fullYear(){while(!s.done)advance();}
 $("complete").addEventListener("click",fullYear);$("adminComplete").addEventListener("click",fullYear);
-$("reset").addEventListener("click",()=>{if(confirm("¿Reiniciar la simulación local?")){s=initial();persist();render();tab("admin");}});
+$("reset").addEventListener("click",()=>{if(confirm("¿Reiniciar la simulación local?")){s=initial();persist();render();tab("admin");}});$("buyYear2").addEventListener("click",buyYear2Package);
 render();
 })();
 </script></body></html>
