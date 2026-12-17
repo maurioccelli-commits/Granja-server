@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const html = readFileSync("frontend/web-preview/index.html", "utf8");
+const matches = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
 const matches = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/gi)];
 assert.equal(matches.length, 1, "Expected exactly one inline simulator script");
 
