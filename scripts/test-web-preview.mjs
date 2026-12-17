@@ -44,11 +44,14 @@ assert.equal(element("day").textContent, "12 / 12");
 assert.equal(element("harvests").textContent, "8 / 8");
 assert.equal(element("balance").textContent, "549.714375000");
 assert.equal(element("buyYear2").disabled, false, "Purchase should unlock after year one");
+assert.equal(element("stockYear2Status").textContent, "Pendiente de compra");
 
 element("buyYear2").handlers.click();
 assert.equal(element("balance").textContent, "362.504375000");
 assert.equal(element("eExpenses").textContent, "187.210");
 assert.equal(element("year2Status").textContent, "Comprado");
+assert.equal(element("stockYear2Status").textContent, "Compra registrada");
+assert.match(element("stockYear2Note").textContent, /cantidades físicas/);
 assert.match(element("ledger").innerHTML, /Agua y riego/);
 assert.match(element("ledger").innerHTML, /Fertilizantes/);
 assert.match(element("ledger").innerHTML, /Tratamientos fitosanitarios/);
