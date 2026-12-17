@@ -220,9 +220,16 @@ pub async fn run_batch(
     };
 
     for event in events {
-        match crate::domain_worker::process_productive_phase_event(
-            pool, event.id, worker_id
-        ).await {
+        let processed = match event.event_type.as_str() {
+            "crop.phase.productive" => crate::domain_worker::process_productive_phase_event(
+                pool, event.id, worker_id
+            ).await,
+            "crop.harvest.due" => crate::domain_worker::process_harvest_event(
+                pool, event.id, worker_id
+            ).await,
+            _ => Err(crate::domain_worker::DomainWorkerError::UnsupportedEvent),
+        };
+        match processed {
             Ok(()) => report.handled += 1,
             Err(crate::domain_worker::DomainWorkerError::Database)
             | Err(crate::domain_worker::DomainWorkerError::StaleEvent) => {
