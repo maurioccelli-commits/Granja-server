@@ -426,9 +426,21 @@ mod api_integration_tests {
             if let Some(value) = authorization {
                 request = request.header("authorization", value);
             }
-            let response = app.clone().oneshot(
+            let request = if uri == "/api/market/sell" {
+                request
+                    .header("content-type", "application/json")
+                    .body(axum::body::Body::from(
+                        serde_json::json!({
+                            "lot_id": Uuid::nil(),
+                            "quantity_kg": "1",
+                            "idempotency_key": "unauthorized-test"
+                        }).to_string()
+                    ))
+                    .unwrap()
+            } else {
                 request.body(axum::body::Body::empty()).unwrap()
-            ).await.unwrap();
+            };
+            let response = app.clone().oneshot(request).await.unwrap();
             assert_eq!(
                 response.status(),
                 StatusCode::UNAUTHORIZED,
