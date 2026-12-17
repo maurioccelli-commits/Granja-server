@@ -136,6 +136,7 @@ fn create_request(farm_id: Uuid, quantity: &str, key: &str) -> granja_mgr::inven
         farm_id,
         lot_type: "consumable".to_string(),
         crop_catalog_id: None,
+        resource_code: Some("fertilizer".to_string()),
         quantity: quantity.parse().unwrap(),
         unit: "kg".to_string(),
         storage_location_id: None,
