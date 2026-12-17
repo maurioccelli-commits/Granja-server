@@ -34,6 +34,34 @@ pub fn harvest_due_at(
     Ok(transplanted_at + Duration::seconds(seconds))
 }
 
+/// One immutable calendar entry in the parcel's ten-year harvest plan.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct HarvestScheduleEntry {
+    pub sequence_no: u32,
+    pub scheduled_at: DateTime<Utc>,
+    pub start_game_day: f64,
+    pub end_game_day: f64,
+}
+
+/// Builds the complete 80-event calendar from the actual transplant timestamp.
+/// This is a pure planning function: it does not write database events, create
+/// fruit, or bypass the provisional-ruleset gate in the domain worker.
+pub fn harvest_schedule(
+    transplanted_at: DateTime<Utc>,
+) -> Result<Vec<HarvestScheduleEntry>, SimulationError> {
+    (1..=HARVESTS_PER_CYCLE)
+        .map(|sequence_no| {
+            let (start_game_day, end_game_day) = harvest_window(sequence_no - 1)?;
+            Ok(HarvestScheduleEntry {
+                sequence_no,
+                scheduled_at: harvest_due_at(transplanted_at, sequence_no)?,
+                start_game_day,
+                end_game_day,
+            })
+        })
+        .collect()
+}
+
 /// Returns the production window for a zero-based harvest number. The first
 /// window begins on transplant day; the first harvest closes one full interval
 /// later. Eight equal intervals cover each 365-day real year.
@@ -325,6 +353,30 @@ mod tests {
         assert_eq!(final_harvest, transplanted_at + Duration::days(3650));
         assert!(harvest_due_at(transplanted_at, 0).is_err());
         assert!(harvest_due_at(transplanted_at, 81).is_err());
+    }
+
+    #[test]
+    fn complete_harvest_schedule_has_eighty_ordered_events_and_closes_at_year_ten() {
+        let transplanted_at = DateTime::parse_from_rfc3339("2026-01-01T12:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc);
+        let schedule = harvest_schedule(transplanted_at).unwrap();
+
+        assert_eq!(schedule.len(), 80);
+        assert_eq!(schedule.first().unwrap().sequence_no, 1);
+        assert_eq!(schedule.first().unwrap().scheduled_at,
+            transplanted_at + Duration::seconds(HARVEST_INTERVAL_SECONDS));
+        assert_eq!(schedule.first().unwrap().start_game_day, 0.0);
+        assert_eq!(schedule.last().unwrap().sequence_no, 80);
+        assert_eq!(schedule.last().unwrap().scheduled_at,
+            transplanted_at + Duration::days(3650));
+        assert!((schedule.last().unwrap().end_game_day - CYCLE_GAME_DAYS).abs() < 1e-12);
+
+        for pair in schedule.windows(2) {
+            assert_eq!(pair[1].sequence_no, pair[0].sequence_no + 1);
+            assert!(pair[1].scheduled_at > pair[0].scheduled_at);
+            assert_eq!(pair[1].start_game_day, pair[0].end_game_day);
+        }
     }
 
     #[test]
