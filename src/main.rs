@@ -225,7 +225,7 @@ async fn plant_heritage(State(state): State<Arc<AppState>>, headers: HeaderMap) 
 
     // The welcome kit covers the first real year (eight 45.625-day intervals).
     // These are provisional parcel-level game values, not per-plant quantities.
-    for (let resource, quantity, unit) in [
+    for (resource, quantity, unit) in [
         ("water", Decimal::new(40_000, 0), "L"),
         ("fertilizer", Decimal::new(12, 0), "kg"),
     ] {
