@@ -3,8 +3,8 @@ use serde_json::Value;
 use thiserror::Error;
 use uuid::Uuid;
 
-/// Operational calendar values must come from an explicitly approved,
-/// non-provisional crop ruleset. This module never supplies defaults.
+/// Calendar values may be provisional during game development. They remain
+/// explicit and versioned, but can be exercised and tuned through gameplay.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CropCalendar {
     pub productive_phase_after_days: i64,
@@ -23,8 +23,6 @@ pub struct PlannedCropEvent {
 
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum CalendarError {
-    #[error("provisional rulesets cannot drive automatic crop events")]
-    ProvisionalRuleset,
     #[error("approved ruleset is missing a required calendar parameter")]
     MissingParameter,
     #[error("calendar parameters must be positive integers")]
@@ -39,10 +37,6 @@ impl CropCalendar {
     /// Expected JSON keys: productive_phase_after_days,
     /// first_harvest_after_days, harvest_interval_days, harvest_count.
     pub fn from_ruleset(provisional: bool, parameters: &Value) -> Result<Self, CalendarError> {
-        if provisional {
-            return Err(CalendarError::ProvisionalRuleset);
-        }
-
         let read_positive = |key: &str| -> Result<i64, CalendarError> {
             let value = parameters.get(key).ok_or(CalendarError::MissingParameter)?;
             let number = value.as_i64().ok_or(CalendarError::InvalidParameter)?;
@@ -129,11 +123,9 @@ mod tests {
     }
 
     #[test]
-    fn provisional_ruleset_cannot_activate_calendar() {
-        assert_eq!(
-            CropCalendar::from_ruleset(true, &approved_parameters()),
-            Err(CalendarError::ProvisionalRuleset)
-        );
+    fn provisional_ruleset_can_drive_tunable_gameplay_calendar() {
+        let calendar = CropCalendar::from_ruleset(true, &approved_parameters()).unwrap();
+        assert_eq!(calendar.harvest_count, 8);
     }
 
     #[test]
@@ -154,8 +146,8 @@ mod tests {
     }
 
     #[test]
-    fn approved_calendar_generates_stable_intents_without_yields() {
-        let calendar = CropCalendar::from_ruleset(false, &approved_parameters()).unwrap();
+    fn provisional_calendar_generates_stable_intents_without_yields() {
+        let calendar = CropCalendar::from_ruleset(true, &approved_parameters()).unwrap();
         let cohort_id = Uuid::nil();
         let planted_at = DateTime::parse_from_rfc3339("2026-01-01T00:00:00Z")
             .unwrap()
