@@ -66,7 +66,7 @@
   <div class="card"><h2>Resultado neto por año</h2><div id="lsProfitBars"></div></div>
  </div>
  <div class="card" style="margin-top:12px"><div class="head"><h2>Detalle del año seleccionado</h2><span class="muted" id="lsSelectedYear">Año 1</span></div><table class="table"><thead><tr><th>Concepto</th><th>Año completo</th><th>Al día actual</th></tr></thead><tbody id="lsDetail"></tbody></table></div>
- <div class="notice warn" style="margin-top:12px"><b>Supuestos a confirmar:</b> producción anual según la curva Heritage ya acordada; ocho cosechas por año. Como no recuperamos la tabla de porcentajes individuales de cosecha, cada una representa provisionalmente 1/8 de la producción anual. Los costos se prorratean linealmente para visualizar el flujo; la participación de trabajadores se liquida al cierre de cada año, solo si el resultado después de costos es positivo. No se modifica el simulador original ni se conecta a pagos o billeteras.</div>
+ <div class="notice warn" style="margin-top:12px"><b>Supuestos a confirmar:</b> producción anual según la curva Heritage ya acordada; ocho cosechas por año. Como no recuperamos la tabla de porcentajes individuales de cosecha, cada una representa provisionalmente 1/8 de la producción anual. Los costos se prorratean linealmente para visualizar el flujo; en cada cosecha se retiene inmediatamente el 10% del beneficio positivo de esa cosecha, después de asignarle 1/8 de los costos anuales. El importe retenido no queda disponible para gastar. No se modifica el simulador original ni se conecta a pagos o billeteras.</div>
 </section></main><script>
 (function(){
 "use strict";
@@ -143,9 +143,14 @@ render();
    const start=(y-1)*365,elapsed=Math.max(0,Math.min(365,d-start));
    if(!elapsed)continue;
    const r=yearResult(y);
-   harvestDays.forEach(h=>{if(elapsed>=h){kg+=r.kg/8;sales+=(r.kg/8)*price;}});
+   harvestDays.forEach(h=>{
+    if(elapsed>=h){
+     const harvestKg=r.kg/8, harvestSales=harvestKg*price, harvestCost=annualCost/8;
+     const harvestLabour=Math.max(0,harvestSales-harvestCost)*.10;
+     kg+=harvestKg;sales+=harvestSales;labour+=harvestLabour;
+    }
+   });
    costs+=annualCost*elapsed/365;
-   if(elapsed===365)labour+=r.labour;
   }
   return {kg:kg,sales:sales,costs:costs,labour:labour,net:sales-costs-labour};
  }
@@ -163,7 +168,7 @@ render();
    ['Producción',num(r.kg,3)+' kg',num(r.kg*done/8,3)+' kg'],
    ['Ventas',num(r.sales,3)+' MGR',num(r.sales*done/8,3)+' MGR'],
    ['Costos',num(r.cost,3)+' MGR',num(r.cost*local/365,3)+' MGR'],
-   ['Participación laboral al cierre',num(r.labour,3)+' MGR',local===365?num(r.labour,3)+' MGR':'Pendiente'],
+   ['Participación laboral retenida en cosechas',num(r.labour,3)+' MGR',num(r.labour*done/8,3)+' MGR'],
    ['Resultado neto',num(r.net,3)+' MGR',local===365?num(r.net,3)+' MGR':'En formación']
   ].map(a=>'<tr><td>'+a[0]+'</td><td>'+a[1]+'</td><td>'+a[2]+'</td></tr>').join('');
   bars('lsProductionBars',annual,' kg');bars('lsProfitBars',curve.map((_,i)=>yearResult(i+1).net),'');
