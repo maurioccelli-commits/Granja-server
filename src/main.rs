@@ -151,25 +151,24 @@ async fn plant_heritage(State(state): State<Arc<AppState>>, headers: HeaderMap) 
 
     let harvests = granja_mgr::heritage_simulation::harvest_schedule(transplanted_at)
         .map_err(|_| internal(sqlx::Error::Protocol("invalid Heritage harvest schedule".into())))?;
-    for harvest in harvests {
+    for harvest in &harvests {
         let sequence_no = i32::try_from(harvest.sequence_no)
             .map_err(|_| internal(sqlx::Error::Protocol("invalid Heritage harvest sequence".into())))?;
-        let harvest_event_id: Uuid = sqlx::query_scalar(
-            "INSERT INTO game.harvest_events (cohort_id,sequence_no,scheduled_at,ruleset_id,quantity,unit,status) VALUES ($1,$2,$3,$4,0,'kg','scheduled') RETURNING id"
+        sqlx::query(
+            "INSERT INTO game.harvest_events (cohort_id,sequence_no,scheduled_at,ruleset_id,quantity,unit,status) VALUES ($1,$2,$3,$4,0,'kg','scheduled')"
         )
         .bind(cohort).bind(sequence_no).bind(harvest.scheduled_at).bind(ruleset)
-        .fetch_one(&mut *tx).await.map_err(internal)?;
+        .execute(&mut *tx).await.map_err(internal)?;
         sqlx::query(
             "INSERT INTO operations.scheduled_events (aggregate_type,aggregate_id,event_type,sequence_no,due_at,idempotency_key,aggregate_version) VALUES ('crop_cohort',$1,'crop.harvest.due',$2,$3,$4,1)"
         )
         .bind(cohort).bind(sequence_no).bind(harvest.scheduled_at)
         .bind(format!("heritage:{}:harvest:{}", cohort, sequence_no))
         .execute(&mut *tx).await.map_err(internal)?;
-        let _ = harvest_event_id;
     }
     sqlx::query("UPDATE game.parcels SET status='occupied' WHERE id=$1").bind(parcel).execute(&mut *tx).await.map_err(internal)?;
     sqlx::query(r#"INSERT INTO audit.audit_events (actor_type,actor_id,action,target_type,target_id,metadata) VALUES ('player',$1,'plant_heritage','parcel',$2,'{"plants":42,"individual_plant_records":42,"ruleset_version":1}'::jsonb)"#).bind(player).bind(parcel).execute(&mut *tx).await.map_err(internal)?;
-    let response = serde_json::json!({"planted":true,"plants":42,"individual_plant_records":42,"cultivar":"Heritage","message":"Plantín establecido trasplantado. Comienza el ciclo de vida de 10 años de la parcela."});
+    let response = serde_json::json!({"planted":true,"plants":42,"individual_plant_records":42,"cultivar":"Heritage","harvests_scheduled":harvests.len(),"message":"Plantín establecido trasplantado. Se programaron las 80 cosechas del ciclo de vida de 10 años de la parcela."});
     sqlx::query("UPDATE operations.idempotency_records SET response=$3 WHERE scope=$1 AND idempotency_key=$2 AND request_hash=$4")
         .bind(&scope).bind(request_key).bind(&response).bind(Sha256::digest(b"plant_heritage:v1").to_vec()).execute(&mut *tx).await.map_err(internal)?;
     tx.commit().await.map_err(internal)?;
@@ -675,11 +674,12 @@ mod api_integration_tests {
         assert_eq!(expected_plant_response["plants"], 42);
         assert_eq!(expected_plant_response["individual_plant_records"], 42);
         assert_eq!(expected_plant_response["cultivar"], "Heritage");
+        assert_eq!(expected_plant_response["harvests_scheduled"], 80);
 
         let player_id = Uuid::parse_str(player_ids.iter().next().unwrap()).unwrap();
         let farm_id = Uuid::parse_str(farm_ids.iter().next().unwrap()).unwrap();
-        let planting_counts: (i64, i64, i64, i64, i64) = sqlx::query_as(
-            "SELECT (SELECT count(*) FROM game.plantings p JOIN game.parcels parcel ON parcel.id=p.parcel_id WHERE parcel.farm_id=$1 AND p.status='active'), (SELECT count(*) FROM game.crop_cohorts c JOIN game.plantings p ON p.id=c.planting_id JOIN game.parcels parcel ON parcel.id=p.parcel_id WHERE parcel.farm_id=$1), (SELECT count(*) FROM operations.idempotency_records WHERE scope=$2 AND idempotency_key='http-plant-once'), (SELECT count(*) FROM audit.audit_events WHERE actor_id=$3 AND action='plant_heritage'), (SELECT count(*) FROM game.plant_instances pi JOIN game.crop_cohorts c ON c.id=pi.cohort_id JOIN game.plantings p ON p.id=c.planting_id JOIN game.parcels parcel ON parcel.id=p.parcel_id WHERE parcel.farm_id=$1)"
+        let planting_counts: (i64, i64, i64, i64, i64, i64, i64) = sqlx::query_as(
+            "SELECT (SELECT count(*) FROM game.plantings p JOIN game.parcels parcel ON parcel.id=p.parcel_id WHERE parcel.farm_id=$1 AND p.status='active'), (SELECT count(*) FROM game.crop_cohorts c JOIN game.plantings p ON p.id=c.planting_id JOIN game.parcels parcel ON parcel.id=p.parcel_id WHERE parcel.farm_id=$1), (SELECT count(*) FROM operations.idempotency_records WHERE scope=$2 AND idempotency_key='http-plant-once'), (SELECT count(*) FROM audit.audit_events WHERE actor_id=$3 AND action='plant_heritage'), (SELECT count(*) FROM game.plant_instances pi JOIN game.crop_cohorts c ON c.id=pi.cohort_id JOIN game.plantings p ON p.id=c.planting_id JOIN game.parcels parcel ON parcel.id=p.parcel_id WHERE parcel.farm_id=$1), (SELECT count(*) FROM game.harvest_events he JOIN game.crop_cohorts c ON c.id=he.cohort_id JOIN game.plantings p ON p.id=c.planting_id JOIN game.parcels parcel ON parcel.id=p.parcel_id WHERE parcel.farm_id=$1), (SELECT count(*) FROM operations.scheduled_events se JOIN game.crop_cohorts c ON c.id=se.aggregate_id JOIN game.plantings p ON p.id=c.planting_id JOIN game.parcels parcel ON parcel.id=p.parcel_id WHERE parcel.farm_id=$1 AND se.event_type='crop.harvest.due')"
         )
         .bind(farm_id)
         .bind(format!("plant_heritage:{player_id}"))
@@ -687,8 +687,8 @@ mod api_integration_tests {
         .fetch_one(&db)
         .await
         .unwrap();
-        assert_eq!(planting_counts, (1, 1, 1, 1, 42),
-            "concurrent retries must create one planting, cohort, idempotency record and audit event, plus exactly 42 individual identities");
+        assert_eq!(planting_counts, (1, 1, 1, 1, 42, 80, 80),
+            "concurrent retries create one planting and exactly 80 persisted harvests and queue events");
         let plant_ordinals: (i16, i16, i64) = sqlx::query_as(
             "SELECT min(pi.plant_number), max(pi.plant_number), count(DISTINCT pi.plant_number) FROM game.plant_instances pi JOIN game.crop_cohorts c ON c.id=pi.cohort_id JOIN game.plantings p ON p.id=c.planting_id JOIN game.parcels parcel ON parcel.id=p.parcel_id WHERE parcel.farm_id=$1"
         )
