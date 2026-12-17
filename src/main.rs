@@ -52,6 +52,17 @@ struct InventoryLotsView {
     lots: Vec<InventoryLotView>,
 }
 
+#[derive(Serialize)]
+struct SupplyStockView {
+    resource_code: String,
+    unit: String,
+    quantity_available: String,
+}
+#[derive(Serialize)]
+struct SuppliesView {
+    resources: Vec<SupplyStockView>,
+}
+
 async fn health() -> Json<Health> { Json(Health { status: "ok" }) }
 
 async fn index() -> Html<&'static str> { Html(include_str!("../frontend/telegram-mini-app/index.html")) }
@@ -173,6 +184,34 @@ async fn inventory_lots(State(state): State<Arc<AppState>>, headers: HeaderMap) 
         lot_count: lots.len(),
         total_available_kg: total.to_string(),
         lots,
+    }))
+}
+
+
+async fn inventory_supplies(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Result<Json<SuppliesView>, (StatusCode, Json<ApiError>)> {
+    let player = authenticate(&state.db, &headers).await?;
+    let farm_id: Uuid = sqlx::query_scalar(
+        "SELECT id FROM game.farms WHERE player_id=$1 AND status='active'"
+    )
+    .bind(player)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(internal)?
+    .ok_or_else(|| ApiError::new(StatusCode::FORBIDDEN, "Active farm not found"))?;
+
+    let rows = sqlx::query_as::<_, (String, String, String)>(
+        "SELECT resource_code,unit,SUM(quantity_remaining)::text FROM inventory.inventory_lots WHERE farm_id=$1 AND lot_type='consumable' AND quantity_remaining>0 GROUP BY resource_code,unit ORDER BY resource_code,unit"
+    )
+    .bind(farm_id)
+    .fetch_all(&state.db)
+    .await
+    .map_err(internal)?;
+    Ok(Json(SuppliesView {
+        resources: rows.into_iter().map(|row| SupplyStockView {
+            resource_code: row.0,
+            unit: row.1,
+            quantity_available: row.2,
+        }).collect(),
     }))
 }
 
@@ -382,6 +421,7 @@ fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/farm", get(farm_view))
         .route("/api/farm/plants", get(farm_plants))
         .route("/api/inventory/lots", get(inventory_lots))
+        .route("/api/inventory/supplies", get(inventory_supplies))
         .route("/api/catalog/heritage", get(heritage_profile))
         .route("/api/farm/plant-heritage", post(plant_heritage))
         .route("/api/market/sell", post(sell_wholesale_fruit))
