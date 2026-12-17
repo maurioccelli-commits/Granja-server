@@ -91,7 +91,7 @@ pub async fn claim_due_events(
 
     sqlx::query_as::<_, ScheduledEvent>(
         r#"
-        exhausted AS (
+        WITH exhausted AS (
             UPDATE operations.scheduled_events
             SET status = 'failed', lease_owner = NULL, lease_until = NULL
             WHERE due_at <= now()
