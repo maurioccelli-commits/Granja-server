@@ -85,6 +85,7 @@
       $("logout").hidden = false;
       await loadFarm();
       await loadCropProfile();
+      window.setInterval(() => loadFarm().catch(error => say(error.message)), 60000);
       say("Granja cargada correctamente.");
     }catch(error){ say(error.message); }
   }
