@@ -222,6 +222,36 @@ async fn plant_heritage(State(state): State<Arc<AppState>>, headers: HeaderMap) 
         .bind(format!("heritage:{}:harvest:{}", cohort, sequence_no))
         .execute(&mut *tx).await.map_err(internal)?;
     }
+
+    // The welcome kit covers the first real year (eight 45.625-day intervals).
+    // These are provisional parcel-level game values, not per-plant quantities.
+    for (let resource, quantity, unit) in [
+        ("water", Decimal::new(40_000, 0), "L"),
+        ("fertilizer", Decimal::new(12, 0), "kg"),
+    ] {
+        let lot_id: Uuid = sqlx::query_scalar(
+            "INSERT INTO inventory.inventory_lots (farm_id,lot_type,resource_code,quantity_initial,quantity_remaining,unit) VALUES ((SELECT farm_id FROM game.parcels WHERE id=$1),'consumable',$2,$3,$3,$4) RETURNING id"
+        )
+        .bind(parcel)
+        .bind(resource)
+        .bind(quantity)
+        .bind(unit)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(internal)?;
+        sqlx::query(
+            "INSERT INTO inventory.inventory_movements (farm_id,resource_type,resource_id,movement_type,quantity_delta,unit,cause_type,cause_id,idempotency_key) VALUES ((SELECT farm_id FROM game.parcels WHERE id=$1),'inventory_lot',$2,'starter_supply_grant',$3,$4,'planting',$5,$6)"
+        )
+        .bind(parcel)
+        .bind(lot_id)
+        .bind(quantity)
+        .bind(unit)
+        .bind(planting)
+        .bind(format!("heritage:{cohort}:starter:{resource}"))
+        .execute(&mut *tx)
+        .await
+        .map_err(internal)?;
+    }
     sqlx::query("UPDATE game.parcels SET status='occupied' WHERE id=$1").bind(parcel).execute(&mut *tx).await.map_err(internal)?;
     sqlx::query(r#"INSERT INTO audit.audit_events (actor_type,actor_id,action,target_type,target_id,metadata) VALUES ('player',$1,'plant_heritage','parcel',$2,'{"plants":42,"individual_plant_records":42,"ruleset_version":1}'::jsonb)"#).bind(player).bind(parcel).execute(&mut *tx).await.map_err(internal)?;
     let response = serde_json::json!({"planted":true,"plants":42,"individual_plant_records":42,"cultivar":"Heritage","harvests_scheduled":harvests.len(),"message":"Plantín establecido trasplantado. Se programaron las 80 cosechas del ciclo de vida de 10 años de la parcela."});
