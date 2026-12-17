@@ -686,8 +686,12 @@ mod api_integration_tests {
             ("GET", "/api/farm", None),
             ("GET", "/api/farm/plants", None),
             ("GET", "/api/inventory/lots", None),
+            ("GET", "/api/inventory/supply-catalog", None),
+            ("POST", "/api/inventory/supplies/purchase", None),
             ("GET", "/api/farm", Some("Basic not-a-session")),
             ("GET", "/api/inventory/lots", Some("Basic not-a-session")),
+            ("GET", "/api/inventory/supply-catalog", Some("Basic not-a-session")),
+            ("POST", "/api/inventory/supplies/purchase", Some("Basic not-a-session")),
             ("GET", "/api/farm", Some("Bearer unknown-session")),
             ("POST", "/api/farm/plant-heritage", None),
             ("POST", "/api/market/sell", None),
@@ -705,16 +709,23 @@ mod api_integration_tests {
             if let Some(value) = authorization {
                 request = request.header("authorization", value);
             }
-            let request = if uri == "/api/market/sell" {
+            let request = if uri == "/api/market/sell" || uri == "/api/inventory/supplies/purchase" {
+                let body = if uri == "/api/market/sell" {
+                    serde_json::json!({
+                        "lot_id": Uuid::nil(),
+                        "quantity_kg": "1",
+                        "idempotency_key": "unauthorized-test"
+                    })
+                } else {
+                    serde_json::json!({
+                        "resource_code": "water",
+                        "quantity": "1",
+                        "idempotency_key": "unauthorized-purchase-test"
+                    })
+                };
                 request
                     .header("content-type", "application/json")
-                    .body(axum::body::Body::from(
-                        serde_json::json!({
-                            "lot_id": Uuid::nil(),
-                            "quantity_kg": "1",
-                            "idempotency_key": "unauthorized-test"
-                        }).to_string()
-                    ))
+                    .body(axum::body::Body::from(body.to_string()))
                     .unwrap()
             } else {
                 request.body(axum::body::Body::empty()).unwrap()
