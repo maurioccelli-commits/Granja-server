@@ -98,20 +98,27 @@
       input.setAttribute("aria-label","Kilogramos a vender de este lote");
       const sell = document.createElement("button");
       sell.type = "button"; sell.textContent = "Vender cantidad";
+      let pendingSaleKey = null;
+      let pendingSaleQuantity = null;
       sell.addEventListener("click",async()=>{
         const quantity = input.value.trim();
         const parsed = Number(quantity);
-        if(!Number.isFinite(parsed) || parsed <= 0 || parsed > Number(lot.quantity_remaining_kg) || !/^\\d+(?:\\.\\d{1,3})?$/.test(quantity)){
+        if(!Number.isFinite(parsed) || parsed <= 0 || parsed > Number(lot.quantity_remaining_kg) || !/^\d+(?:\.\d{1,3})?$/.test(quantity)){
           say("Ingresá una cantidad válida, hasta el máximo disponible del lote.");
           return;
         }
         sell.disabled = true;
         try{
-          const key = "sale-" + (crypto.randomUUID ? crypto.randomUUID() : Date.now()+"-"+Math.random().toString(16).slice(2));
+          if(pendingSaleQuantity !== quantity){
+            pendingSaleQuantity = quantity;
+            pendingSaleKey = "sale-" + (crypto.randomUUID ? crypto.randomUUID() : Date.now()+"-"+Math.random().toString(16).slice(2));
+          }
+          const key = pendingSaleKey;
           const receipt = await api("/api/market/sell",{method:"POST",headers:{"Idempotency-Key":key},body:JSON.stringify({lot_id:lot.lot_id,quantity_kg:quantity,idempotency_key:key})});
+          pendingSaleKey = null; pendingSaleQuantity = null;
           await Promise.all([loadFarm(),loadInventory()]);
           say("Venta confirmada: " + formatKg(receipt.quantity_sold_kg) + " kg · +" + Number(receipt.credited_mgr).toLocaleString("es-AR",{maximumFractionDigits:9}) + " MGR.");
-        }catch(error){ say(error.message); sell.disabled=false; }
+        }catch(error){ say(error.message + " Si el resultado no llegó a mostrarse, podés reintentar la misma cantidad sin duplicar el pago."); sell.disabled=false; }
       });
       card.append(title,details,input,sell);
       container.append(card);
