@@ -1,6 +1,10 @@
+use rust_decimal::Decimal;
 use sqlx::{PgPool, Postgres, Transaction};
+use std::str::FromStr;
 use thiserror::Error;
 use uuid::Uuid;
+
+use crate::heritage_simulation::{harvest_quantity_kg, harvest_window, CycleStatus};
 
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum DomainWorkerError {
@@ -239,6 +243,215 @@ pub async fn process_productive_phase_event(
     .await
     .map_err(|_| DomainWorkerError::Database)?;
 
+    if completed.rows_affected() != 1 {
+        return Err(DomainWorkerError::LeaseLost);
+    }
+
+    tx.commit().await.map_err(|_| DomainWorkerError::Database)?;
+    Ok(())
+}
+
+
+/// Processes one scheduled Heritage harvest. The harvest event, fruit lot,
+/// immutable inventory movement, audit record and queue completion commit
+/// together so retries cannot duplicate fruit.
+pub async fn process_harvest_event(
+    pool: &PgPool,
+    event_id: Uuid,
+    worker_id: &str,
+) -> Result<(), DomainWorkerError> {
+    if worker_id.trim().is_empty() {
+        return Err(DomainWorkerError::LeaseLost);
+    }
+
+    let mut tx = pool.begin().await.map_err(|_| DomainWorkerError::Database)?;
+    let event = sqlx::query_as::<_, (String, Uuid, i32, String, Option<i64>)>(
+        r#"
+        SELECT aggregate_type, aggregate_id, sequence_no, event_type, aggregate_version
+        FROM operations.scheduled_events
+        WHERE id = $1 AND lease_owner = $2 AND status = 'processing'
+          AND lease_until > now()
+        FOR UPDATE
+        "#,
+    )
+    .bind(event_id)
+    .bind(worker_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|_| DomainWorkerError::Database)?
+    .ok_or(DomainWorkerError::LeaseLost)?;
+
+    if event.0 != "crop_cohort" || event.3 != "crop.harvest.due" {
+        terminalize_event(
+            &mut tx, event_id, worker_id, "failed",
+            "scheduled_event_unsupported", "scheduled_event", event_id,
+            "No harvest consumer is registered for this event",
+            serde_json::json!({"event_id": event_id, "event_type": event.3}),
+        ).await?;
+        tx.commit().await.map_err(|_| DomainWorkerError::Database)?;
+        return Err(DomainWorkerError::UnsupportedEvent);
+    }
+
+    let cohort = sqlx::query_as::<_, (Uuid, i16, i64, Uuid, Uuid, String)>(
+        r#"
+        SELECT c.ruleset_id, c.parcel_health_percent, c.state_version,
+               f.id, catalog.id, c.phase
+        FROM game.crop_cohorts c
+        JOIN game.plantings p ON p.id = c.planting_id
+        JOIN game.parcels parcel ON parcel.id = p.parcel_id
+        JOIN game.farms f ON f.id = parcel.farm_id
+        JOIN agronomy.crop_rulesets ruleset ON ruleset.id = c.ruleset_id
+        JOIN agronomy.crop_catalog catalog ON catalog.id = ruleset.crop_catalog_id
+        WHERE c.id = $1
+        FOR UPDATE OF c
+        "#,
+    )
+    .bind(event.1)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|_| DomainWorkerError::Database)?
+    .ok_or(DomainWorkerError::StaleEvent)?;
+
+    if event.4.is_some_and(|version| cohort.2 < version) {
+        terminalize_event(
+            &mut tx, event_id, worker_id, "superseded",
+            "scheduled_event_superseded", "crop_cohort", event.1,
+            "Harvest event references a future cohort version",
+            serde_json::json!({"event_id": event_id, "cohort_version": cohort.2}),
+        ).await?;
+        tx.commit().await.map_err(|_| DomainWorkerError::Database)?;
+        return Ok(());
+    }
+
+    let harvest = sqlx::query_as::<_, (Uuid, chrono::DateTime<chrono::Utc>, String)>(
+        "SELECT id, scheduled_at, status FROM game.harvest_events WHERE cohort_id=$1 AND sequence_no=$2 FOR UPDATE"
+    )
+    .bind(event.1)
+    .bind(event.2)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|_| DomainWorkerError::Database)?
+    .ok_or(DomainWorkerError::StaleEvent)?;
+
+    if harvest.2 != "scheduled" {
+        terminalize_event(
+            &mut tx, event_id, worker_id, "superseded",
+            "scheduled_harvest_already_processed", "harvest_event", harvest.0,
+            "Harvest event is no longer scheduled",
+            serde_json::json!({"event_id": event_id, "harvest_status": harvest.2}),
+        ).await?;
+        tx.commit().await.map_err(|_| DomainWorkerError::Database)?;
+        return Ok(());
+    }
+
+    let (start_day, end_day) = harvest_window(
+        u32::try_from(event.2 - 1).map_err(|_| DomainWorkerError::StaleEvent)?
+    ).map_err(|_| DomainWorkerError::StaleEvent)?;
+    // Every persisted window is bounded by the ten-year plan. A finished
+    // cohort may still have earlier due events waiting in the durable queue.
+    let quantity_kg = harvest_quantity_kg(
+        start_day, end_day, u8::try_from(cohort.1).map_err(|_| DomainWorkerError::StaleEvent)?,
+        CycleStatus::Active,
+    ).map_err(|_| DomainWorkerError::StaleEvent)?;
+    let quantity = Decimal::from_str(&format!("{quantity_kg:.3}"))
+        .map_err(|_| DomainWorkerError::Database)?;
+
+    let lot_id: Uuid = sqlx::query_scalar(
+        r#"
+        INSERT INTO inventory.inventory_lots
+          (farm_id, crop_catalog_id, lot_type, origin_event_id, harvested_at,
+           quantity_initial, quantity_remaining, unit)
+        VALUES ($1, $2, 'fruit', $3, now(), $4, $4, 'kg')
+        RETURNING id
+        "#,
+    )
+    .bind(cohort.3)
+    .bind(cohort.4)
+    .bind(harvest.0)
+    .bind(quantity)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|_| DomainWorkerError::Database)?;
+
+    sqlx::query(
+        r#"
+        INSERT INTO inventory.inventory_movements
+          (farm_id, resource_type, resource_id, movement_type, quantity_delta,
+           unit, cause_type, cause_id, idempotency_key)
+        VALUES ($1, 'inventory_lot', $2, 'harvest_receipt', $3, 'kg',
+                'harvest_event', $4, $5)
+        "#,
+    )
+    .bind(cohort.3)
+    .bind(lot_id)
+    .bind(quantity)
+    .bind(harvest.0)
+    .bind(format!("heritage-harvest:{}:receipt", harvest.0))
+    .execute(&mut *tx)
+    .await
+    .map_err(|_| DomainWorkerError::Database)?;
+
+    let updated_harvest = sqlx::query(
+        "UPDATE game.harvest_events SET status='harvested', harvested_at=now(), quantity=$2 WHERE id=$1 AND status='scheduled'"
+    )
+    .bind(harvest.0)
+    .bind(quantity)
+    .execute(&mut *tx)
+    .await
+    .map_err(|_| DomainWorkerError::Database)?;
+    if updated_harvest.rows_affected() != 1 {
+        return Err(DomainWorkerError::StaleEvent);
+    }
+
+    if event.2 == 1 && (cohort.5 == "establishment" || cohort.5 == "juvenile") {
+        sqlx::query(
+            "UPDATE game.crop_cohorts SET phase='productive', state_version=state_version+1, last_processed_at=now(), updated_at=now() WHERE id=$1"
+        )
+        .bind(event.1)
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| DomainWorkerError::Database)?;
+    } else {
+        sqlx::query(
+            "UPDATE game.crop_cohorts SET last_processed_at=now(), updated_at=now() WHERE id=$1"
+        )
+        .bind(event.1)
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| DomainWorkerError::Database)?;
+    }
+
+    sqlx::query(
+        r#"
+        INSERT INTO audit.audit_events
+          (actor_type, action, target_type, target_id, reason, metadata)
+        VALUES ('worker', 'crop_harvest_recorded', 'harvest_event',
+                $1, 'Scheduled Heritage parcel harvest processed',
+                jsonb_build_object('cohort_id', $2, 'sequence_no', $3,
+                                   'quantity_kg', $4, 'inventory_lot_id', $5))
+        "#,
+    )
+    .bind(harvest.0)
+    .bind(event.1)
+    .bind(event.2)
+    .bind(quantity.to_string())
+    .bind(lot_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(|_| DomainWorkerError::Database)?;
+
+    let completed = sqlx::query(
+        r#"
+        UPDATE operations.scheduled_events
+        SET status='completed', processed_at=now(), lease_owner=NULL, lease_until=NULL
+        WHERE id=$1 AND status='processing' AND lease_owner=$2 AND lease_until>now()
+        "#,
+    )
+    .bind(event_id)
+    .bind(worker_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(|_| DomainWorkerError::Database)?;
     if completed.rows_affected() != 1 {
         return Err(DomainWorkerError::LeaseLost);
     }
