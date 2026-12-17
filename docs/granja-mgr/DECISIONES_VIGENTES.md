@@ -1,6 +1,6 @@
 # Registro vigente de decisiones — Mini Granja MGR independiente
 
-**Última revisión:** 2026-12-16  
+**Última revisión:** 2026-12-17  
 **Autoridad:** esta hoja y sus documentos vinculados son la fuente de verdad para el proyecto nuevo.
 
 ## 1. Identidad y alcance
@@ -146,3 +146,17 @@ Cuando dos documentos entren en conflicto:
 | A-011 | APROBADA | Los parámetros agronómicos provisionales y aproximados pueden utilizarse en la primera versión jugable. No bloquear crecimiento, calendario ni simulación automática solo porque falte una calibración científica definitiva. |
 | A-012 | APROBADA | La parcela completa es la unidad de producción y gestión. Cuando exista un rendimiento anual aprobado para la parcela y una frecuencia de cosecha, se permite distribuirlo en partes promedio iguales como aproximación inicial; los resultados podrán ajustarse luego mediante pruebas de juego. No se exige predecir rendimientos individuales por planta o por cosecha con exactitud. |
 | D-012 | APROBADA | La primera versión prioriza cálculos prácticos, simples y configurables. Las predicciones agronómicas avanzadas y los cálculos de ingeniería de infraestructura se registran como mejoras futuras y no son requisitos bloqueantes del MVP. |
+
+
+## 13. Implementación del ciclo de frambuesa Heritage
+
+| ID | Estado | Decisión / implementación |
+|---|---|---|
+| IM-001 | IMPLEMENTADA | Al plantar una parcela Heritage se persiste su cohorte y se programan en la misma transacción las 80 cosechas del ciclo de diez años, tanto en el registro de cosechas como en la cola de eventos. |
+| IM-002 | IMPLEMENTADA | El calendario de cosechas comienza en la fecha de trasplante y distribuye ocho cosechas por año, con intervalos de 45,625 días reales; el ciclo termina en el día 30 del calendario de juego. |
+| IM-003 | IMPLEMENTADA | El worker procesa cada cosecha vencida con la curva productiva y la salud de la parcela. La primera cosecha registrada cambia la fase a `productive`. |
+| IM-004 | IMPLEMENTADA | La recepción de fruta crea un lote de inventario y un movimiento inmutable de ingreso, y actualiza la cosecha y el evento programado dentro de una única transacción. La clave idempotente y las restricciones de persistencia impiden duplicar la recepción al reintentar. |
+| IM-005 | IMPLEMENTADA | El worker se inicia junto con el servidor, reclama eventos mediante leases y admite cierre cooperativo. |
+| IM-006 | VERIFICADA | La integración comprueba la programación de 80 cosechas, el procesamiento de una cosecha vencida, la creación de un único lote y movimiento, y la ausencia de duplicados al repetir el lote de trabajo. CI aprobada el 2026-12-17: `cargo test --all-targets` y `cargo clippy --all-targets -- -D warnings`. |
+
+**Límite de alcance:** esta implementación registra y almacena la fruta cosechada. La venta mayorista, el consumo de lotes, la liquidación a 9,105 MGR/kg y su acreditación en el ledger son el siguiente bloque; no se consideran implementados por esta sección.
