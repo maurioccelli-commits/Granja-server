@@ -6,9 +6,8 @@ ALTER TABLE inventory.inventory_lots
 ALTER TABLE inventory.inventory_lots
     ADD CONSTRAINT inventory_consumable_resource_code
     CHECK (
-        (lot_type = 'consumable' AND resource_code IS NOT NULL AND length(trim(resource_code)) > 0)
-        OR
-        (lot_type <> 'consumable' AND resource_code IS NULL)
+        resource_code IS NULL
+        OR (lot_type = 'consumable' AND length(trim(resource_code)) > 0)
     );
 
 CREATE INDEX inventory_consumable_stock_idx
