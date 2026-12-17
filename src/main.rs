@@ -26,7 +26,7 @@ struct LoginResponse { token: String, player_id: Uuid, farm_id: Uuid, mgr_balanc
 #[derive(Serialize)]
 struct Health { status: &'static str }
 #[derive(Serialize)]
-struct FarmView { farm_id: Uuid, parcel_id: Uuid, parcel_area_m2: String, parcel_status: String, cohort_phase: String, plants: i32, mgr_balance: String }
+struct FarmView { farm_id: Uuid, parcel_id: Uuid, parcel_area_m2: String, parcel_status: String, cohort_phase: String, plants: i32, parcel_health_percent: i16, elapsed_game_days: String, cycle_status: String, mgr_balance: String }
 #[derive(Serialize)]
 struct PlantInstanceView { plant_id: Uuid, plant_number: i16, crop_code: String, common_name: String, cultivar: String, cohort_phase: String }
 #[derive(Serialize)]
@@ -63,10 +63,10 @@ async fn heritage_profile() -> Json<granja_mgr::crop_profile::HeritagePlayerProf
 
 async fn farm_view(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Result<Json<FarmView>, (StatusCode, Json<ApiError>)> {
     let player = authenticate(&state.db, &headers).await?;
-    let row = sqlx::query_as::<_, (Uuid, Uuid, String, String, Option<String>, Option<i32>)>(
-        "SELECT f.id,p.id,p.area_m2::text,p.status,c.phase,c.quantity_planted FROM game.farms f JOIN game.players pl ON pl.id=f.player_id JOIN game.parcels p ON p.farm_id=f.id LEFT JOIN game.plantings pt ON pt.parcel_id=p.id AND pt.status='active' LEFT JOIN game.crop_cohorts c ON c.planting_id=pt.id WHERE pl.id=$1 AND p.code='P-001'")
+    let row = sqlx::query_as::<_, (Uuid, Uuid, String, String, Option<String>, Option<i32>, Option<i16>, Option<String>, Option<String>)>(
+        "SELECT f.id,p.id,p.area_m2::text,p.status,c.phase,c.quantity_planted,c.parcel_health_percent,c.elapsed_game_days::text,c.cycle_status FROM game.farms f JOIN game.players pl ON pl.id=f.player_id JOIN game.parcels p ON p.farm_id=f.id LEFT JOIN game.plantings pt ON pt.parcel_id=p.id AND pt.status='active' LEFT JOIN game.crop_cohorts c ON c.planting_id=pt.id WHERE pl.id=$1 AND p.code='P-001'")
         .bind(player).fetch_one(&state.db).await.map_err(internal)?;
-    Ok(Json(FarmView { farm_id: row.0, parcel_id: row.1, parcel_area_m2: row.2, parcel_status: row.3, cohort_phase: row.4.unwrap_or_else(|| "none".into()), plants: row.5.unwrap_or(0), mgr_balance: "0".into() }))
+    Ok(Json(FarmView { farm_id: row.0, parcel_id: row.1, parcel_area_m2: row.2, parcel_status: row.3, cohort_phase: row.4.unwrap_or_else(|| "none".into()), plants: row.5.unwrap_or(0), parcel_health_percent: row.6.unwrap_or(100), elapsed_game_days: row.7.unwrap_or_else(|| "0".into()), cycle_status: row.8.unwrap_or_else(|| "not_started".into()), mgr_balance: "0".into() }))
 }
 
 async fn farm_plants(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Result<Json<PlantListView>, (StatusCode, Json<ApiError>)> {
