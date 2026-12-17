@@ -42,6 +42,8 @@ pub enum WholesaleSaleError {
     InsufficientQuantity,
     #[error("player MGR account is not active")]
     PlayerAccountUnavailable,
+    #[error("central buyer clearing account is not active")]
+    CentralBuyerUnavailable,
     #[error("idempotency key was already used with a different request")]
     IdempotencyConflict,
     #[error("stored idempotency response is invalid")]
@@ -155,12 +157,20 @@ pub async fn sell_fruit_wholesale(
     .await?
     .ok_or(WholesaleSaleError::PlayerAccountUnavailable)?;
 
-    let buyer_account_id: Uuid = sqlx::query_scalar(
-        "INSERT INTO economy.accounts (owner_type,owner_id,account_type,currency_code,status) VALUES ('system',$1::uuid,'central_buyer_clearing','MGR','active') ON CONFLICT (owner_type,owner_id,account_type,currency_code) DO UPDATE SET status=economy.accounts.status RETURNING id"
+    sqlx::query(
+        "INSERT INTO economy.accounts (owner_type,owner_id,account_type,currency_code,status) VALUES ('system',$1::uuid,'central_buyer_clearing','MGR','active') ON CONFLICT (owner_type,owner_id,account_type,currency_code) DO NOTHING"
     )
     .bind(CENTRAL_BUYER_ID)
-    .fetch_one(&mut *tx)
+    .execute(&mut *tx)
     .await?;
+
+    let buyer_account_id: Uuid = sqlx::query_scalar(
+        "SELECT id FROM economy.accounts WHERE owner_type='system' AND owner_id=$1::uuid AND account_type='central_buyer_clearing' AND currency_code='MGR' AND status='active' FOR UPDATE"
+    )
+    .bind(CENTRAL_BUYER_ID)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(WholesaleSaleError::CentralBuyerUnavailable)?;
 
     let updated: Decimal = sqlx::query_scalar(
         "UPDATE inventory.inventory_lots SET quantity_remaining=$1 WHERE id=$2 AND farm_id=$3 RETURNING quantity_remaining"
