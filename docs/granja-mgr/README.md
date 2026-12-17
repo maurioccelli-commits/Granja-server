@@ -23,6 +23,7 @@ Esta carpeta es la guía de referencia del nuevo juego agrícola independiente M
 - `HERRAMIENTAS_INSUMOS_INVENTARIO.md`: herramientas, consumibles, lotes y almacenamiento.
 - `ESQUEMA_LOGICO_POSTGRESQL.md`: esquema lógico desde una base nueva, sin migración ejecutable.
 - `PRIMERA_VERSION_0_1.md`: alcance y limitaciones de la primera base Rust.
+- `PENDIENTES_MEJORAS_FUTURAS.md`: mejoras agronómicas, cálculos de infraestructura y ampliaciones futuras que no bloquean la primera versión jugable.
 
 ## Regla de mantenimiento
 
