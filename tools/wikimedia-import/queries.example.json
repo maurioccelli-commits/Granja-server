@@ -5,7 +5,11 @@
   },
   {
     "name": "frambuesas-cosecha",
-    "query": "raspberry fruit harvest"
+    "query": "ripe raspberry fruit berries close up"
+  },
+  {
+    "name": "cosecha-frambuesas",
+    "query": "raspberry picking harvest hands"
   },
   {
     "name": "cultivo-hileras",
@@ -13,6 +17,10 @@
   },
   {
     "name": "herramientas-agricolas",
-    "query": "garden pruning shears agriculture"
+    "query": "modern garden pruning shears secateurs"
+  },
+  {
+    "name": "trabajo-agricola",
+    "query": "farm worker harvesting fruit orchard"
   }
 ]
