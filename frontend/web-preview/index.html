@@ -28,14 +28,14 @@ tbody tr:hover{background:#f5f8f1}
 .logitem{border-left:3px solid #8eae76;background:#f6f8f2;padding:9px 12px;border-radius:0 10px 10px 0;margin:7px 0}
 .pill,.tag{letter-spacing:.2px}
 #lsProductionBars,#lsProfitBars{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;align-items:end;min-height:170px;padding:14px 4px 4px;border-bottom:1px solid #dfe7db;background:repeating-linear-gradient(to bottom,transparent 0,transparent 39px,#edf1e9 40px)}
-#lsProductionBars>div,#lsProfitBars>div{display:flex!important;flex-direction:column;grid-template-columns:none!important;gap:7px!important;justify-content:end;min-width:0;margin:0!important;text-align:center;font-size:10px!important}
-#lsProductionBars>div>b,#lsProfitBars>div>b{order:3;color:#657467;font-size:10px}
-#lsProductionBars>div>div,#lsProfitBars>div>div{height:105px!important;background:transparent!important;display:flex;align-items:end;overflow:visible!important;border-radius:8px 8px 3px 3px!important}
-#lsProductionBars>div>div>i,#lsProfitBars>div>div>i{width:100%;border-radius:8px 8px 3px 3px;background:linear-gradient(180deg,#9dbb72,#4e804a)!important;box-shadow:0 3px 8px rgba(60,105,54,.15)}
-#lsProductionBars>div>span,#lsProfitBars>div>span{order:2;text-align:center!important;width:100%;font-weight:750;color:#3b5940!important;font-size:10px}
+#lsProductionBars>.chart-column,#lsProfitBars>.chart-column{display:flex!important;flex-direction:column;grid-template-columns:none!important;gap:7px!important;justify-content:end;min-width:0;margin:0!important;text-align:center;font-size:10px!important}#lsProductionBars>.chart-axis,#lsProfitBars>.chart-axis{grid-column:1/-1;display:flex!important;flex-direction:row!important;justify-content:space-between!important;align-items:center!important;gap:0!important;margin:0 2px 2px 31px!important;font-size:10px!important;color:#718075}
+#lsProductionBars>.chart-column>b,#lsProfitBars>.chart-column>b{order:3;color:#657467;font-size:10px}
+#lsProductionBars>.chart-column>div,#lsProfitBars>.chart-column>div{height:105px!important;background:transparent!important;display:flex;align-items:end;overflow:visible!important;border-radius:8px 8px 3px 3px!important}
+#lsProductionBars>.chart-column>div>i,#lsProfitBars>.chart-column>div>i{width:100%;border-radius:8px 8px 3px 3px;background:linear-gradient(180deg,#9dbb72,#4e804a)!important;box-shadow:0 3px 8px rgba(60,105,54,.15)}
+#lsProductionBars>.chart-column>span,#lsProfitBars>.chart-column>span{order:2;text-align:center!important;width:100%;font-weight:750;color:#3b5940!important;font-size:10px}
 #lsHarvestGrid{gap:8px}
 #lsHarvestGrid .card{box-shadow:none;border-radius:12px;border-color:#e3e9df}
-@media(max-width:760px){.wrap{padding:12px}.hero{padding:19px;min-height:165px;border-radius:17px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.value{font-size:21px}.nav{margin:12px 0}.card{padding:13px}.layout{display:block}.layout>.card{margin-bottom:12px}#lsProductionBars,#lsProfitBars{gap:5px;min-height:145px}#lsProductionBars>div>div,#lsProfitBars>div>div{height:82px!important}td,th{padding:8px 6px;font-size:11px}}
+@media(max-width:760px){.wrap{padding:12px}.hero{padding:19px;min-height:165px;border-radius:17px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.value{font-size:21px}.nav{margin:12px 0}.card{padding:13px}.layout{display:block}.layout>.card{margin-bottom:12px}#lsProductionBars,#lsProfitBars{gap:5px;min-height:145px}#lsProductionBars>.chart-column>div,#lsProfitBars>.chart-column>div{height:82px!important}td,th{padding:8px 6px;font-size:11px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 /* Accesibilidad y lectura sencilla */
 :root{font-size:16px}
@@ -138,9 +138,10 @@ body.easy-mode td,body.easy-mode th{font-size:15px;padding:13px 10px}
   <div class="card"><h2>Datos de la parcela</h2><div class="row"><span>Superficie</span><b>101 m²</b></div><div class="row"><span>Plantas</span><b>42 Heritage</b></div><div class="row"><span>Producción adulta</span><b>105 kg/año</b></div><div class="row"><span>Precio de venta</span><b>9,105 MGR/kg</b></div><div class="row"><span>Costos anuales</span><b>61,329 MGR</b></div><div class="row"><span>Participación laboral</span><b>10% del positivo</b></div></div>
  </div>
  <div class="layout">
-  <div class="card"><h2>Producción anual prevista</h2><div id="lsProductionBars"></div></div>
-  <div class="card"><h2>Resultado neto por año</h2><div id="lsProfitBars"></div></div>
+  <div class="card"><h2>Producción anual prevista</h2><p class="muted">Cada barra representa la cosecha total estimada de ese año.</p><div id="lsProductionBars"></div></div>
+  <div class="card"><h2>Resultado neto por año</h2><p class="muted">Ventas menos costos y participación del equipo.</p><div id="lsProfitBars"></div></div>
  </div>
+ <div class="card" style="margin-top:12px"><div class="head"><h2>¿Qué nos cuenta el cultivo?</h2><span class="pill" id="lsPhaseTag">Desarrollo</span></div><p id="lsStory" style="margin:4px 0 0">La planta se está estableciendo y su producción aumenta.</p></div>
  <div class="card" style="margin-top:12px"><div class="head"><h2>Detalle del año seleccionado</h2><span class="muted" id="lsSelectedYear">Año 1</span></div><table class="table"><thead><tr><th>Concepto</th><th>Año completo</th><th>Al día actual</th></tr></thead><tbody id="lsDetail"></tbody></table></div>
  <div class="notice warn" style="margin-top:12px"><b>Supuestos a confirmar:</b> producción anual según la curva Heritage ya acordada; ocho cosechas por año. Como no recuperamos la tabla de porcentajes individuales de cosecha, cada una representa provisionalmente 1/8 de la producción anual. Los costos se prorratean linealmente para visualizar el flujo; en cada cosecha se retiene inmediatamente el 10% del beneficio positivo de esa cosecha, después de asignarle 1/8 de los costos anuales. El importe retenido no queda disponible para gastar. No se modifica el simulador original ni se conecta a pagos o billeteras.</div>
 </section></main><script>
@@ -233,10 +234,10 @@ render();
  function bars(id,values,suffix){
   const max=Math.max.apply(null,values.concat([1]));
   const ticks=[0,.25,.5,.75,1].map(p=>({p:p,label:num(max*p,0)}));
-  const axis='<div aria-hidden="true" style="display:flex;justify-content:space-between;margin:0 2px 5px 31px;color:#718075;font-size:10px"><span>0</span><span>'+num(max/2,0)+'</span><span>'+num(max,0)+suffix+'</span></div>';
+  const axis='<div class="chart-axis" aria-hidden="true"><span>0</span><span>'+num(max/2,0)+'</span><span>'+num(max,0)+suffix+'</span></div>';
   const columns=values.map((v,i)=>{
    const h=Math.max(2,v/max*100);
-   return '<div role="img" aria-label="Año '+(i+1)+': '+num(v,2)+suffix+'" title="Año '+(i+1)+': '+num(v,2)+suffix+'"><b>A'+(i+1)+'</b><div><i style="height:'+h+'%"></i></div><span>'+num(v,1)+'</span></div>';
+   return '<div class="chart-column" role="img" aria-label="Año '+(i+1)+': '+num(v,2)+suffix+'" title="Año '+(i+1)+': '+num(v,2)+suffix+'"><b>A'+(i+1)+'</b><div><i style="height:'+h+'%"></i></div><span>'+num(v,1)+'</span></div>';
   }).join('');
   $(id).setAttribute('role','group');
   $(id).setAttribute('aria-label',id==='lsProductionBars'?'Producción estimada por año':'Resultado neto estimado por año');
@@ -256,6 +257,9 @@ render();
    ['Resultado neto',num(r.net,3)+' MGR',local===365?num(r.net,3)+' MGR':'En formación']
   ].map(a=>'<tr><td>'+a[0]+'</td><td>'+a[1]+'</td><td>'+a[2]+'</td></tr>').join('');
   bars('lsProductionBars',annual,' kg');bars('lsProfitBars',curve.map((_,i)=>yearResult(i+1).net),'');
+  const phase=y<=2?'Desarrollo':y<=7?'Madurez':y<=9?'Declive gradual':'Final del ciclo';
+  $('lsPhaseTag').textContent=phase;
+  $('lsStory').textContent=y<=2?'La planta está consolidándose. La producción aumenta y se acerca a su capacidad adulta.':y<=7?'La plantación está en su etapa más productiva: mantiene una cosecha adulta estable.':y<=9?'La capacidad productiva comienza a bajar. Las barras muestran cómo disminuyen las cosechas y el resultado económico.':'La plantación está llegando al final de su vida productiva prevista. Conviene planificar su renovación al terminar este año.';
  }
  $('lsDay').addEventListener('input',e=>{day=+e.target.value;render();});
  $('lsMinus').onclick=()=>{day=Math.max(1,day-1);render();};
