@@ -137,3 +137,12 @@ Cuando dos documentos entren en conflicto:
 | M-009 | PENDIENTE | No están aprobados precios, cupos, comisiones, destino de ingresos, garantías ni reglas de liquidación del mercado de plantas vivas. |
 | A-009 | APROBADA | No migrar ni hacer backfill de plantas, árboles, plantaciones, semillas, cosechas o inventarios del sistema anterior; la identidad agrícola del juego nuevo nace dentro de su propio dominio. |
 | A-010 | APROBADA | No se aprueba tokenización NFT ni transacciones blockchain por cada planta individual. |
+
+
+## 12. Criterio pragmático de simulación y precisión
+
+| ID | Estado | Decisión |
+|---|---|---|
+| A-011 | APROBADA | Los parámetros agronómicos provisionales y aproximados pueden utilizarse en la primera versión jugable. No bloquear crecimiento, calendario ni simulación automática solo porque falte una calibración científica definitiva. |
+| A-012 | APROBADA | La parcela completa es la unidad de producción y gestión. Cuando exista un rendimiento anual aprobado para la parcela y una frecuencia de cosecha, se permite distribuirlo en partes promedio iguales como aproximación inicial; los resultados podrán ajustarse luego mediante pruebas de juego. No se exige predecir rendimientos individuales por planta o por cosecha con exactitud. |
+| D-012 | APROBADA | La primera versión prioriza cálculos prácticos, simples y configurables. Las predicciones agronómicas avanzadas y los cálculos de ingeniería de infraestructura se registran como mejoras futuras y no son requisitos bloqueantes del MVP. |
