@@ -376,6 +376,7 @@ pub struct CreateLotRequest {
     pub farm_id: Uuid,
     pub lot_type: String,
     pub crop_catalog_id: Option<Uuid>,
+    pub resource_code: Option<String>,
     pub quantity: Decimal,
     pub unit: String,
     pub storage_location_id: Option<Uuid>,
@@ -413,6 +414,8 @@ pub async fn create_lot(
     request: CreateLotRequest,
 ) -> Result<CreateLotReceipt, InventoryError> {
     if !matches!(request.lot_type.as_str(), "fruit" | "seed" | "consumable")
+        || (request.lot_type == "consumable" && request.resource_code.as_deref().is_none_or(|code| code.trim().is_empty() || code.len() > 64))
+        || (request.lot_type != "consumable" && request.resource_code.is_some())
         || request.quantity < Decimal::ZERO
         || request.quantity.scale() > 3
         || request.unit.trim().is_empty()
@@ -483,11 +486,12 @@ pub async fn create_lot(
     }
 
     let lot_id: Uuid = sqlx::query_scalar(
-        "INSERT INTO inventory.inventory_lots (farm_id,crop_catalog_id,lot_type,quantity_initial,quantity_remaining,unit,storage_location_id) VALUES ($1,$2,$3,$4,$4,$5,$6) RETURNING id"
+        "INSERT INTO inventory.inventory_lots (farm_id,crop_catalog_id,lot_type,resource_code,quantity_initial,quantity_remaining,unit,storage_location_id) VALUES ($1,$2,$3,$4,$5,$5,$6,$7) RETURNING id"
     )
     .bind(request.farm_id)
     .bind(request.crop_catalog_id)
     .bind(&request.lot_type)
+    .bind(&request.resource_code)
     .bind(request.quantity)
     .bind(&request.unit)
     .bind(request.storage_location_id)
