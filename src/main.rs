@@ -1028,6 +1028,46 @@ mod api_integration_tests {
         assert_eq!(inventory_after_body["lots"][0]["quantity_remaining_kg"], sale_postings.2.to_string());
         assert_eq!(inventory_after_body["total_available_kg"], sale_postings.2.to_string());
 
+        // With no water in stock, the next harvest must pause atomically:
+        // fertilizer remains untouched, no fruit lot is created, and an alert is exposed.
+        sqlx::query("UPDATE inventory.inventory_lots SET quantity_remaining=0 WHERE farm_id=$1 AND lot_type='consumable' AND resource_code='water'")
+            .bind(farm_id)
+            .execute(&db)
+            .await
+            .expect("simulate water shortage");
+        sqlx::query("UPDATE operations.scheduled_events SET due_at=now()-interval '1 second' WHERE aggregate_id=$1 AND event_type='crop.harvest.due' AND sequence_no=2")
+            .bind(cohort_id)
+            .execute(&db)
+            .await
+            .expect("make second harvest due");
+        let shortage_batch = granja_mgr::worker::run_batch(
+            &db, "harvest-integration-worker", 10, 60, 3, 5
+        ).await.expect("pause harvest when water is unavailable");
+        assert_eq!(shortage_batch.claimed, 1);
+        assert_eq!(shortage_batch.handled, 1);
+        let shortage_state: (String, String, i64, i64, String) = sqlx::query_as(
+            "SELECT he.status,se.status,(SELECT count(*) FROM inventory.inventory_lots fruit WHERE fruit.origin_event_id=he.id),(SELECT count(*) FROM game.harvest_resource_usage usage WHERE usage.harvest_event_id=he.id AND usage.status='shortage'),(SELECT SUM(quantity_remaining)::text FROM inventory.inventory_lots supply WHERE supply.farm_id=$2 AND supply.resource_code='fertilizer') FROM game.harvest_events he JOIN operations.scheduled_events se ON se.aggregate_id=he.cohort_id AND se.event_type='crop.harvest.due' AND se.sequence_no=he.sequence_no WHERE he.cohort_id=$1 AND he.sequence_no=2 GROUP BY he.id,se.id"
+        )
+        .bind(cohort_id)
+        .bind(farm_id)
+        .fetch_one(&db)
+        .await
+        .expect("verify paused harvest and untouched fertilizer");
+        assert_eq!(shortage_state, ("scheduled".into(), "failed".into(), 0, 1, "10.500".into()));
+        let alerts_response = app.clone().oneshot(
+            axum::http::Request::builder()
+                .method("GET")
+                .uri("/api/farm/alerts")
+                .header("authorization", format!("Bearer {planting_token}"))
+                .body(axum::body::Body::empty())
+                .unwrap()
+        ).await.unwrap();
+        let (alerts_status, alerts_body) = response_json(alerts_response).await;
+        assert_eq!(alerts_status, StatusCode::OK);
+        assert_eq!(alerts_body["alerts"].as_array().unwrap().len(), 1);
+        assert_eq!(alerts_body["alerts"][0]["resource_code"], "water");
+        assert_eq!(alerts_body["alerts"][0]["quantity_required"], "5000");
+
         let replay_batch = granja_mgr::worker::run_batch(
             &db, "harvest-integration-worker", 10, 60, 3, 5
         ).await.expect("replay empty harvest queue");
