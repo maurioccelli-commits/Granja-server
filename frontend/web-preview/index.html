@@ -65,6 +65,25 @@ body.easy-mode td,body.easy-mode th{font-size:15px;padding:13px 10px}
 <div class="grid"><div class="card"><div class="label">Saldo Falso MGR</div><div class="value" id="balance">0.000000000</div><div class="sub">Nueve decimales</div></div><div class="card"><div class="label">Día de juego</div><div class="value" id="day">0 / 12</div><div class="sub">Año = 12 días reales</div></div><div class="card"><div class="label">Fruta vendida</div><div class="value" id="kg">0.000 kg</div><div class="sub">Heritage</div></div><div class="card"><div class="label">Ingresos acumulados</div><div class="value" id="income">0.000 MGR</div><div class="sub">Precio: 9.105 MGR/kg</div></div></div>
 <div class="layout"><div class="card"><div class="head"><h2>Parcela P-001</h2><span class="pill">ACTIVA</span></div><div class="muted">101 m² · 42 plantas · frambuesa Heritage</div><div class="field">🌿 🍓 🌿 🍓 🌿</div><div class="metric"><span>Salud media</span><b>100% · Excelente</b></div><div class="bar"><i style="width:100%"></i></div><div class="metric"><span>Capacidad productiva de etapa</span><b id="capacity">15%</b></div><div class="bar"><i id="capacityBar" style="width:15%"></i></div><div class="metric"><span>Producción adulta de referencia</span><b>105 kg/año</b></div><div class="metric"><span>Próxima cosecha</span><b id="next">Día 1</b></div></div>
 <div class="card"><div class="head"><h2>Operación automática</h2><span class="pill" id="state">En curso</span></div><div class="row"><span class="muted">Trabajadores</span><b>4 / 4</b></div><div class="row"><span class="muted">Herramientas</span><b>4 / 4</b></div><div class="row"><span class="muted">Paquete bienvenida</span><b id="welcome">12 días</b></div><div class="row"><span class="muted">Cosechas</span><b id="harvests">0 / 8</b></div><div class="notice">El primer año está cubierto por el paquete gratuito. No entrega dinero al jugador.</div><div class="actions"><button class="btn primary" id="advance">Avanzar 1 día</button><button class="btn" id="complete">Completar año</button></div></div></div>
+<div class="layout" style="margin-top:14px">
+<div class="card" id="todayGuide">
+ <div class="head"><h2>🧭 ¿Qué está pasando hoy?</h2><span class="pill">GUÍA RÁPIDA</span></div>
+ <div class="row"><span>🌱 Tu cultivo</span><b id="guideCrop">Está creciendo</b></div>
+ <div class="row"><span>💧 Agua y cuidados</span><b id="guideCare">Cubiertos</b></div>
+ <div class="row"><span>🧺 Próximo paso</span><b id="guideNext">Avanzar un día</b></div>
+ <p class="muted" id="guideText">Tu equipo se ocupa de las tareas de la parcela. Puedes avanzar el calendario para ver cómo crece el cultivo y llegan las cosechas.</p>
+ <div class="actions"><button class="btn primary" type="button" id="guideAdvance">▶ Avanzar un día</button><button class="btn" type="button" id="guideHelp">❔ ¿Cómo se juega?</button></div>
+ <div id="guideHelpText" class="notice hidden">1. Tu parcela produce automáticamente. 2. Cada cosecha se vende y el dinero se acredita. 3. Al terminar el primer año gratuito, tendrás que comprar los insumos para continuar. No necesitas regar ni cosechar manualmente.</div>
+</div>
+<div class="card">
+ <div class="head"><h2>📌 Tus cosas importantes</h2><span class="pill">RESUMEN</span></div>
+ <div class="row"><span>🏡 Parcela</span><b>1</b></div>
+ <div class="row"><span>🌿 Plantas</span><b>42</b></div>
+ <div class="row"><span>👩‍🌾 Equipo</span><b>4 trabajadores</b></div>
+ <div class="row"><span>🍓 Cosechas realizadas</span><b id="guideHarvests">0 de 8</b></div>
+ <div class="actions"><button class="btn" type="button" id="guideParcel">Ver mi parcela</button></div>
+</div>
+</div>
 <div class="head"><h2>Resumen de producción</h2><span class="muted">Modelo de simulación</span></div><div class="grid"><div class="card"><div class="label">Inicio productivo</div><div class="value">15%</div></div><div class="card"><div class="label">Final del ciclo</div><div class="value">100%</div></div><div class="card"><div class="label">Cosechas anuales</div><div class="value">8</div></div><div class="card"><div class="label">Salud del escenario</div><div class="value">100%</div></div></div>
 </section>
 <section id="parcel" class="screen">
@@ -236,6 +255,33 @@ render();
  $('lsNextHarvest').onclick=()=>{const y=Math.ceil(day/365),local=((day-1)%365)+1,next=harvestDays.find(h=>h>local);day=next?(y-1)*365+next:Math.min(3650,y*365+46);render();};
  $('lsNextYear').onclick=()=>{day=Math.min(3650,Math.ceil(day/365)*365+1);render();};
  $('lsReset').onclick=()=>{day=1;render();};
- render();
+ const guideAdvance=$("guideAdvance"),guideHelp=$("guideHelp"),guideParcel=$("guideParcel");
+if(guideAdvance)guideAdvance.addEventListener("click",advance);
+if(guideHelp)guideHelp.addEventListener("click",()=> $("guideHelpText").classList.toggle("hidden"));
+if(guideParcel)guideParcel.addEventListener("click",()=>tab("parcel"));
+const baseRender=render;
+render=function(){
+ baseRender();
+ if($("guideCrop"))$("guideCrop").textContent=s.done?"Ciclo terminado":"En crecimiento";
+ if($("guideCare"))$("guideCare").textContent=s.done?"Hay que reponer insumos":"Cubiertos por bienvenida";
+ if($("guideNext"))$("guideNext").textContent=s.done?"Preparar el segundo año":(SCHEDULE.find(d=>d>s.day)?"Esperar la próxima cosecha":"Completar el ciclo");
+ if($("guideText"))$("guideText").textContent=s.done?"¡Muy bien! Terminaste el primer año. Ahora revisa Economía para preparar las compras del siguiente ciclo.":"Tu equipo se ocupa de las tareas de la parcela. Avanza los días para ver crecer el cultivo y recibir las cosechas.";
+ if($("guideHarvests"))$("guideHarvests").textContent=s.harvests.length+" de 8";
+ if(guideAdvance)guideAdvance.disabled=s.done;
+};
+const easyButton=$("easyMode");
+if(easyButton){
+ const saved=localStorage.getItem("mgr-easy-mode")==="1";
+ document.body.classList.toggle("easy-mode",saved);
+ easyButton.setAttribute("aria-pressed",String(saved));
+ easyButton.textContent=saved?"🔎 Texto normal":"🔎 Texto grande";
+ easyButton.addEventListener("click",()=>{
+  const enabled=document.body.classList.toggle("easy-mode");
+  localStorage.setItem("mgr-easy-mode",enabled?"1":"0");
+  easyButton.setAttribute("aria-pressed",String(enabled));
+  easyButton.textContent=enabled?"🔎 Texto normal":"🔎 Texto grande";
+ });
+}
+render();
 })();
 </script></body></html>
