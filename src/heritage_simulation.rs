@@ -9,8 +9,23 @@ use thiserror::Error;
 pub const GAME_DAYS_PER_REAL_YEAR: f64 = 3.0;
 pub const REAL_YEARS_PER_CYCLE: f64 = 10.0;
 pub const CYCLE_GAME_DAYS: f64 = GAME_DAYS_PER_REAL_YEAR * REAL_YEARS_PER_CYCLE;
+pub const REAL_DAYS_PER_YEAR: f64 = 365.0;
 pub const HARVESTS_PER_REAL_YEAR: u32 = 8;
+pub const HARVEST_INTERVAL_REAL_DAYS: f64 = REAL_DAYS_PER_YEAR / HARVESTS_PER_REAL_YEAR as f64;
 pub const HARVEST_INTERVAL_GAME_DAYS: f64 = GAME_DAYS_PER_REAL_YEAR / HARVESTS_PER_REAL_YEAR as f64;
+pub const HARVESTS_PER_CYCLE: u32 = HARVESTS_PER_REAL_YEAR * REAL_YEARS_PER_CYCLE as u32;
+
+/// Returns the production window for a zero-based harvest number. The first
+/// window begins on transplant day; the first harvest closes one full interval
+/// later. Eight equal intervals cover each 365-day real year.
+pub fn harvest_window(index: u32) -> Result<(f64, f64), SimulationError> {
+    if index >= HARVESTS_PER_CYCLE {
+        return Err(SimulationError::InvalidProductionWindow);
+    }
+    let start = index as f64 * HARVEST_INTERVAL_GAME_DAYS;
+    let end = (index + 1) as f64 * HARVEST_INTERVAL_GAME_DAYS;
+    Ok((start, end))
+}
 pub const ADULT_PARCEL_KG_PER_REAL_YEAR: f64 = 105.0;
 pub const ADULT_KG_PER_GAME_DAY: f64 = ADULT_PARCEL_KG_PER_REAL_YEAR / GAME_DAYS_PER_REAL_YEAR;
 pub fn sale_price_mgr_per_kg() -> Decimal { Decimal::new(9105, 3) }
@@ -149,9 +164,8 @@ pub fn productive_capacity_percent(elapsed_game_days: f64) -> Result<f64, Simula
     Ok(CAPACITY_KNOTS[CAPACITY_KNOTS.len() - 1].1)
 }
 
-/// Integrates the capacity curve exactly over a harvest window. This allows
-/// the scheduler to supply the approved first-harvest offset separately;
-/// this module does not invent a post-transplant waiting period.
+/// Integrates the capacity curve exactly over a harvest window. The first
+/// window starts on transplant day; no additional waiting-period offset applies.
 fn integrated_capacity_percent_days(start_day: f64, end_day: f64) -> Result<f64, SimulationError> {
     if !start_day.is_finite()
         || !end_day.is_finite()
@@ -179,9 +193,7 @@ fn integrated_capacity_percent_days(start_day: f64, end_day: f64) -> Result<f64,
     Ok(area)
 }
 
-/// Calculates parcel kilograms for a supplied harvest interval. The interval
-/// is not scheduled here because the exact first-harvest offset remains a
-/// separately configurable calendar parameter.
+/// Calculates parcel kilograms for one of the calendar's harvest intervals.
 pub fn harvest_quantity_kg(
     start_day: f64,
     end_day: f64,
@@ -264,11 +276,18 @@ mod tests {
     }
 
     #[test]
-    fn all_eighty_uniform_harvest_windows_reproduce_approved_ten_year_total() {
+    fn eight_harvest_windows_cover_each_365_day_year_and_eighty_cover_cycle() {
+        assert!((HARVEST_INTERVAL_REAL_DAYS - 45.625).abs() < 1e-12);
+        assert_eq!(HARVESTS_PER_CYCLE, 80);
+        let first = harvest_window(0).unwrap();
+        assert_eq!(first, (0.0, HARVEST_INTERVAL_GAME_DAYS));
+        let eighth = harvest_window(7).unwrap();
+        assert!((eighth.1 - GAME_DAYS_PER_REAL_YEAR).abs() < 1e-12);
+        assert_eq!(harvest_window(80), Err(SimulationError::InvalidProductionWindow));
+
         let mut total = 0.0;
-        for index in 0..80 {
-            let start = index as f64 * HARVEST_INTERVAL_GAME_DAYS;
-            let end = (index + 1) as f64 * HARVEST_INTERVAL_GAME_DAYS;
+        for index in 0..HARVESTS_PER_CYCLE {
+            let (start, end) = harvest_window(index).unwrap();
             total += harvest_quantity_kg(start, end, 100, CycleStatus::Active).unwrap();
         }
         assert!((total - 916.125).abs() < 1e-9);
