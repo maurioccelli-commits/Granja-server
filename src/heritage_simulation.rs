@@ -247,7 +247,15 @@ pub fn harvest_quantity_kg(
     parcel_health_percent: u8,
     cycle_status: CycleStatus,
 ) -> Result<f64, SimulationError> {
-    if cycle_status == CycleStatus::Finished {
+    // The final scheduled harvest is due at the exact cycle boundary.
+    // A clock updater may mark the cohort finished before its worker claims
+    // that already-due event, so permit only the final [29.625, 30.0] window
+    // after closure. The integration bounds still prohibit any post-day-30
+    // production.
+    let is_final_boundary_window =
+        (start_day - (CYCLE_GAME_DAYS - HARVEST_INTERVAL_GAME_DAYS)).abs() < 1e-12
+            && (end_day - CYCLE_GAME_DAYS).abs() < 1e-12;
+    if cycle_status == CycleStatus::Finished && !is_final_boundary_window {
         return Err(SimulationError::CycleFinished);
     }
     let health = health_band(parcel_health_percent)?;
@@ -397,9 +405,15 @@ mod tests {
         let mut cycle = ParcelCycle::new();
         assert_eq!(cycle.advance_to(29.99).unwrap(), CycleStatus::Active);
         assert_eq!(cycle.advance_to(30.0).unwrap(), CycleStatus::Finished);
+        assert!(harvest_quantity_kg(29.625, 30.0, 100, cycle.status).is_ok(),
+            "the already-scheduled final harvest remains processable at the exact cycle boundary");
         assert_eq!(
-            harvest_quantity_kg(29.625, 30.0, 100, cycle.status),
+            harvest_quantity_kg(29.25, 29.625, 100, cycle.status),
             Err(SimulationError::CycleFinished)
+        );
+        assert_eq!(
+            harvest_quantity_kg(29.625, 30.0001, 100, cycle.status),
+            Err(SimulationError::InvalidProductionWindow)
         );
         assert_eq!(cycle.advance_to(30.0).unwrap(), CycleStatus::Finished);
         assert_eq!(cycle.advance_to(29.0), Err(SimulationError::InvalidClock));
