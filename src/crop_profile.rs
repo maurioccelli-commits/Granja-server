@@ -65,8 +65,8 @@ pub const HERITAGE_V1: HeritagePlayerProfile = HeritagePlayerProfile {
     first_harvest_months: MonthRange { minimum: 6, maximum: 12 },
     full_production_months: MonthRange { minimum: 18, maximum: 24 },
     natural_life_design_years: 10.0,
-    // Do not expose fabricated health percentages or lottery limits.
-    health_indicator_enabled: false,
+    // Health is an approved parcel-level indicator with discrete multipliers.
+    health_indicator_enabled: true,
     individual_size_lottery_enabled: false,
 };
 
@@ -89,7 +89,7 @@ mod tests {
     }
 
     fn assert_incomplete_subsystems_remain_disabled(profile: HeritagePlayerProfile) {
-        assert!(!profile.health_indicator_enabled);
+        assert!(profile.health_indicator_enabled);
         assert!(!profile.individual_size_lottery_enabled);
     }
 
