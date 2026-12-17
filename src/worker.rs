@@ -43,47 +43,54 @@ pub async fn claim_due_events(
         return Err(WorkerError::InvalidConfiguration);
     }
 
+    // Requeue harvests paused for shortages once the full required stock
+    // has been restored. Keep this update separate from the claim statement.
+    sqlx::query(
+        r#"
+        UPDATE operations.scheduled_events event
+        SET status = 'pending',
+            due_at = now(),
+            attempts = 0,
+            processed_at = NULL
+        WHERE event.status = 'failed'
+          AND event.event_type = 'crop.harvest.due'
+          AND EXISTS (
+              SELECT 1
+              FROM game.harvest_events harvest
+              JOIN game.harvest_resource_usage usage
+                ON usage.harvest_event_id = harvest.id
+              WHERE harvest.cohort_id = event.aggregate_id
+                AND harvest.sequence_no = event.sequence_no
+                AND usage.status = 'shortage'
+          )
+          AND NOT EXISTS (
+              SELECT 1
+              FROM game.harvest_events harvest
+              JOIN game.harvest_resource_usage usage
+                ON usage.harvest_event_id = harvest.id
+              JOIN game.crop_cohorts cohort ON cohort.id = harvest.cohort_id
+              JOIN game.plantings planting ON planting.id = cohort.planting_id
+              JOIN game.parcels parcel ON parcel.id = planting.parcel_id
+              WHERE harvest.cohort_id = event.aggregate_id
+                AND harvest.sequence_no = event.sequence_no
+                AND usage.status = 'shortage'
+                AND COALESCE((
+                    SELECT SUM(lot.quantity_remaining)
+                    FROM inventory.inventory_lots lot
+                    WHERE lot.farm_id = parcel.farm_id
+                      AND lot.lot_type = 'consumable'
+                      AND lot.resource_code = usage.resource_code
+                      AND lot.unit = usage.unit
+                ), 0) < usage.quantity_required
+          )
+        "#
+    )
+    .execute(pool)
+    .await
+    .map_err(|_| WorkerError::Database)?;
+
     sqlx::query_as::<_, ScheduledEvent>(
         r#"
-        WITH recovered_supply_pauses AS (
-            UPDATE operations.scheduled_events event
-            SET status = 'pending',
-                due_at = now(),
-                attempts = 0,
-                processed_at = NULL
-            WHERE event.status = 'failed'
-              AND event.event_type = 'crop.harvest.due'
-              AND EXISTS (
-                  SELECT 1
-                  FROM game.harvest_events harvest
-                  JOIN game.harvest_resource_usage usage
-                    ON usage.harvest_event_id = harvest.id
-                  WHERE harvest.cohort_id = event.aggregate_id
-                    AND harvest.sequence_no = event.sequence_no
-                    AND usage.status = 'shortage'
-              )
-              AND NOT EXISTS (
-                  SELECT 1
-                  FROM game.harvest_events harvest
-                  JOIN game.harvest_resource_usage usage
-                    ON usage.harvest_event_id = harvest.id
-                  JOIN game.crop_cohorts cohort ON cohort.id = harvest.cohort_id
-                  JOIN game.plantings planting ON planting.id = cohort.planting_id
-                  JOIN game.parcels parcel ON parcel.id = planting.parcel_id
-                  WHERE harvest.cohort_id = event.aggregate_id
-                    AND harvest.sequence_no = event.sequence_no
-                    AND usage.status = 'shortage'
-                    AND COALESCE((
-                        SELECT SUM(lot.quantity_remaining)
-                        FROM inventory.inventory_lots lot
-                        WHERE lot.farm_id = parcel.farm_id
-                          AND lot.lot_type = 'consumable'
-                          AND lot.resource_code = usage.resource_code
-                          AND lot.unit = usage.unit
-                    ), 0) < usage.quantity_required
-              )
-            RETURNING event.id
-        ),
         exhausted AS (
             UPDATE operations.scheduled_events
             SET status = 'failed', lease_owner = NULL, lease_until = NULL
