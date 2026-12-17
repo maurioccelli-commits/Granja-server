@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const matches = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
-const matches = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/gi)];
-assert.equal(matches.length, 1, "Expected exactly one inline simulator script");
+const html = readFileSync("frontend/web-preview/index.html", "utf8");
+const scriptMatches = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
+assert.equal(scriptMatches.length, 1, "Expected exactly one inline simulator script");
 
 const elements = new Map();
 const storage = new Map();
@@ -32,7 +32,7 @@ const localStorage = {
   setItem(key, value) { storage.set(key, value); }
 };
 
-vm.runInNewContext(matches[0][1], {
+vm.runInNewContext(scriptMatches[0][1], {
   document,
   localStorage,
   confirm: () => true
