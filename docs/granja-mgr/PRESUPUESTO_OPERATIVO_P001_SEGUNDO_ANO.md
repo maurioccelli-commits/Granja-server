@@ -50,7 +50,7 @@ El subtotal alternativo si se incluye liberación de ácaros depredadores ascien
 
 **Corrección de la estimación conversacional anterior:** el total 201,73 MGR no era consistente con la suma de sus propias partidas redondeadas. Esta versión reemplaza esa cifra y distingue los elementos opcionales. La cifra provisional de trabajo para el escenario simplificado es 187,21 MGR/año.
 
-## 4. Ejemplo de resultado económico
+## 4. Ejemplo de resultado económico con participación aprobada del 10%
 
 A modo de sensibilidad, si el año produjera 105 kg adultos vendidos a 9,105 MGR/kg:
 - Ingreso bruto: 956,025 MGR.
@@ -70,7 +70,7 @@ El 20% sigue siendo un escenario de comparación, no una regla aprobada. Tampoco
 - No cobrar los mismos servicios como mano de obra externa y como consumos de trabajadores internos.
 - Mantener cada precio, cantidad y fuente identificados por separado.
 - Tratar el escalado por superficie como benchmark inicial; los envases mínimos y costos minoristas pueden elevar el costo efectivo de una parcela pequeña.
-- No convertir este presupuesto provisional en una tarifa definitiva ni en un gasto de producción real sin validación.
+- No convertir este presupuesto provisional en una tarifa definitiva ni en un gasto de producción real sin validación. La participación laboral aprobada es 10% de la ganancia neta operativa positiva, distribuida en partes iguales entre cuatro trabajadores (2,5% para cada uno).
 - Los importes son Falso MGR en simulación; no afectan tokens ni saldos reales.
 
 ## Fuentes
