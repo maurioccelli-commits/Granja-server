@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Import openly licensed images from Wikimedia Commons with attribution. Standard library only."""
+from __future__ import annotations
+import argparse, csv, hashlib, json, re, sys, time
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+
+API = "https://commons.wikimedia.org/w/api.php"
+UA = "MiniGranjaWikimediaImporter/1.0 (reusable asset workflow; contact repository maintainer)"
+class StripHTML(HTMLParser):
+    def __init__(self): super().__init__(); self.parts=[]
+    def handle_data(self, data): self.parts.append(data)
+    def text(self, value):
+        self.parts=[]; self.feed(value or ""); return " ".join(" ".join(self.parts).split())
+def clean(value, limit=500): return StripHTML().text(value)[:limit]
+def slug(value):
+    value=re.sub(r"[^a-zA-Z0-9]+","-",value.lower()).strip("-")
+    return value[:70] or "wikimedia-image"
+def request(params):
+    req=Request(API+"?"+urlencode(params),headers={"User-Agent":UA})
+    with urlopen(req,timeout=35) as response: return json.loads(response.read().decode("utf-8"))
+def search(query, limit):
+    data=request({"action":"query","format":"json","list":"search","srsearch":query,"srnamespace":6,"srlimit":min(max(limit*3,10),50)})
+    found=[]
+    for item in data.get("query",{}).get("search",[]):
+        title=item["title"]
+        meta=request({"action":"query","format":"json","prop":"imageinfo","iiprop":"url|extmetadata","iiurlwidth":1400,"titles":title})
+        page=next(iter(meta.get("query",{}).get("pages",{}).values()),{})
+        info=(page.get("imageinfo") or [{}])[0]; ext=info.get("extmetadata",{})
+        license_id=clean(ext.get("LicenseShortName",{}).get("value",""),100)
+        normalized=license_id.upper().replace(" ","-")
+        if not any(x in normalized for x in ("CC0","CC-BY","CC-BY-SA")): continue
+        if any(x in normalized for x in ("NC","ND","GFDL")): continue
+        artist=clean(ext.get("Artist",{}).get("value",""),500)
+        credit=clean(ext.get("Credit",{}).get("value",""),500)
+        source=info.get("descriptionurl",""); image_url=info.get("thumburl") or info.get("url")
+        if not image_url or not source: continue
+        found.append({"title":title,"image_url":image_url,"source_url":source,"artist":artist or credit or "Autor no indicado",
+                      "license":license_id,"license_url":clean(ext.get("LicenseUrl",{}).get("value",""),300)})
+        if len(found)>=limit: break
+        time.sleep(.15)
+    return found
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--query"); p.add_argument("--limit",type=int,default=5); p.add_argument("--out",default="assets/wikimedia")
+    p.add_argument("--config",help="JSON list of objects with name and query")
+    a=p.parse_args()
+    if not a.query and not a.config: p.error("provide --query or --config")
+    jobs=[{"name":a.query,"query":a.query}]
+    if a.config:
+        jobs=json.loads(Path(a.config).read_text(encoding="utf-8"))
+        if not isinstance(jobs,list): p.error("config must be a JSON list")
+    out=Path(a.out); out.mkdir(parents=True,exist_ok=True); records=[]; seen=set()
+    for job in jobs:
+        for item in search(job["query"],a.limit):
+            try:
+                req=Request(item["image_url"],headers={"User-Agent":UA})
+                with urlopen(req,timeout=45) as response: payload=response.read()
+            except Exception as exc:
+                print(f"Skip {item['title']}: {exc}",file=sys.stderr); continue
+            digest=hashlib.sha256(payload).hexdigest()
+            if digest in seen: continue
+            seen.add(digest); suffix=Path(item["image_url"].split("?")[0]).suffix.lower()
+            if suffix not in {".jpg",".jpeg",".png",".webp",".gif",".tif",".tiff"}: suffix=".jpg"
+            filename=f"{slug(job.get('name',job['query']))}-{slug(item['title'].replace('File:',''))[:48]}{suffix}"
+            (out/filename).write_bytes(payload)
+            records.append({"category":job.get("name",job["query"]),"file":filename,"commons_title":item["title"],
+                "author":item["artist"],"license":item["license"],"license_url":item["license_url"],
+                "source_url":item["source_url"],"sha256":digest})
+            print("Downloaded "+filename); time.sleep(.15)
+    fields=["category","file","commons_title","author","license","license_url","source_url","sha256"]
+    with (out/"ATTRIBUTION.csv").open("w",newline="",encoding="utf-8") as f:
+        w=csv.DictWriter(f,fieldnames=fields); w.writeheader(); w.writerows(records)
+    lines=["# Wikimedia Commons attribution","","Each image retains its source page, author, and license. Review license obligations before reuse.",""]
+    for r in records:
+        lines.append(f"- **{r['file']}** — {r['commons_title']}; author: {r['author']}; license: {r['license']} ({r['license_url']}); source: {r['source_url']}")
+    (out/"ATTRIBUTION.md").write_text("\n".join(lines)+"\n",encoding="utf-8")
+    print(f"Imported {len(records)} images. Attribution saved.")
+if __name__=="__main__": main()
