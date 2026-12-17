@@ -63,6 +63,41 @@ async fn heritage_profile() -> Json<granja_mgr::crop_profile::HeritagePlayerProf
 
 async fn farm_view(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Result<Json<FarmView>, (StatusCode, Json<ApiError>)> {
     let player = authenticate(&state.db, &headers).await?;
+    // One game day represents one quarter of a real year. Persist the clock
+    // lazily on farm access; the harvest offset remains a separate calendar rule.
+    sqlx::query(
+        r#"
+        WITH elapsed AS (
+            SELECT c.id,
+                   LEAST(30::numeric, GREATEST(0::numeric,
+                     EXTRACT(EPOCH FROM (now() - p.transplanted_at))::numeric
+                       / (86400::numeric * 365.25::numeric / 3::numeric)
+                   )) AS game_days
+            FROM game.crop_cohorts c
+            JOIN game.plantings p ON p.id = c.planting_id
+            JOIN game.parcels parcel ON parcel.id = p.parcel_id
+            JOIN game.farms farm ON farm.id = parcel.farm_id
+            WHERE farm.player_id = $1 AND parcel.code = 'P-001'
+              AND p.status = 'active' AND farm.status = 'active'
+        )
+        UPDATE game.crop_cohorts c
+        SET elapsed_game_days = elapsed.game_days,
+            cycle_status = CASE WHEN elapsed.game_days >= 30 THEN 'finished' ELSE 'active' END,
+            cycle_finished_at = CASE
+                WHEN elapsed.game_days >= 30 THEN COALESCE(c.cycle_finished_at, now())
+                ELSE NULL
+            END,
+            updated_at = now()
+        FROM elapsed
+        WHERE c.id = elapsed.id
+          AND c.cycle_status = 'active'
+          AND c.elapsed_game_days < elapsed.game_days
+        "#
+    )
+    .bind(player)
+    .execute(&state.db)
+    .await
+    .map_err(internal)?;
     let row = sqlx::query_as::<_, (Uuid, Uuid, String, String, Option<String>, Option<i32>, Option<i16>, Option<String>, Option<String>)>(
         "SELECT f.id,p.id,p.area_m2::text,p.status,c.phase,c.quantity_planted,c.parcel_health_percent,c.elapsed_game_days::text,c.cycle_status FROM game.farms f JOIN game.players pl ON pl.id=f.player_id JOIN game.parcels p ON p.farm_id=f.id LEFT JOIN game.plantings pt ON pt.parcel_id=p.id AND pt.status='active' LEFT JOIN game.crop_cohorts c ON c.planting_id=pt.id WHERE pl.id=$1 AND p.code='P-001'")
         .bind(player).fetch_one(&state.db).await.map_err(internal)?;
