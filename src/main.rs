@@ -803,8 +803,8 @@ mod api_integration_tests {
         assert_eq!(inventory_status, StatusCode::OK);
         assert_eq!(inventory_body["lot_count"], 1);
         assert_eq!(inventory_body["lots"][0]["lot_id"], fruit_lot_id.to_string());
-        assert_eq!(inventory_body["lots"][0]["quantity_remaining_kg"], harvest_result.2.to_string());
-        assert_eq!(inventory_body["total_available_kg"], harvest_result.2.to_string());
+        assert_eq!(inventory_body["lots"][0]["quantity_remaining_kg"], harvest_result.1);
+        assert_eq!(inventory_body["total_available_kg"], harvest_result.1);
         let sale_request = serde_json::json!({
             "lot_id": fruit_lot_id,
             "quantity_kg": "0.001",
