@@ -21,6 +21,7 @@
     button:disabled{opacity:.45}.secondary{background:#e8eee8;color:var(--green)}#message{min-height:24px;color:var(--muted);font-size:14px;margin-top:12px}
     .notice{font-size:13px;color:var(--muted);background:#f7f8f4;padding:12px;border-radius:12px;margin-top:12px}
     footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
+    .lot{border-top:1px solid var(--line);padding:14px 0}.lot:first-child{border-top:0}.lot input{width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit;margin-top:8px}.lot button{margin-top:8px}.lot-meta{font-size:13px;color:var(--muted)}
   </style>
 </head>
 <body>
@@ -40,6 +41,13 @@
     <button id="plant" disabled>Plantar 42 Heritage</button>
     <button id="logout" class="secondary" type="button" hidden>Cerrar sesión</button>
     <div id="message" role="status">Conectando con Telegram…</div>
+  </section>
+  <section class="card" id="inventory">
+    <div class="row"><strong>Fruta disponible</strong><span class="pill" id="lot-count">0 lotes</span></div>
+    <div class="value" id="fruit-total">0,000 kg</div>
+    <div class="label">Existencias listas para venta mayorista</div>
+    <div id="fruit-lots" class="notice">Cargando inventario…</div>
+    <div class="notice">Precio del comprador central: 9,105 MGR por kg. Elegí la cantidad de cada lote que querés vender.</div>
   </section>
   <section class="card" id="crop-profile" hidden>
     <div class="row"><strong id="crop-name">Frambuesa Heritage</strong><span class="pill">Ficha de variedad</span></div>
@@ -64,7 +72,52 @@
     if (!response.ok) throw new Error(body.error || "No se pudo completar la operación");
     return body;
   };
-  async function loadCropProfile(){\n    const crop = await api("/api/catalog/heritage");\n    $("crop-name").textContent = crop.common_name + " " + crop.cultivar;\n    $("reference-height").textContent = crop.reference_height.metres.toFixed(2) + " m";\n    $("reference-width").textContent = crop.reference_width.metres.toFixed(2) + " m";\n    $("reference-yield").textContent = crop.adult_production.kilograms_per_plant_year.toFixed(1) + " kg/planta/año";\n    $("harvest-count").textContent = crop.adult_production.simplified_harvests_per_year + " / año";\n    $("crop-timing").textContent = "Primera cosecha: " + crop.first_harvest_months.minimum + "–" + crop.first_harvest_months.maximum + " meses · Producción plena: " + crop.full_production_months.minimum + "–" + crop.full_production_months.maximum + " meses";\n    $("crop-profile").hidden = false;\n  }\n  async function loadFarm(){
+  async function loadCropProfile(){\n    const crop = await api("/api/catalog/heritage");\n    $("crop-name").textContent = crop.common_name + " " + crop.cultivar;\n    $("reference-height").textContent = crop.reference_height.metres.toFixed(2) + " m";\n    $("reference-width").textContent = crop.reference_width.metres.toFixed(2) + " m";\n    $("reference-yield").textContent = crop.adult_production.kilograms_per_plant_year.toFixed(1) + " kg/planta/año";\n    $("harvest-count").textContent = crop.adult_production.simplified_harvests_per_year + " / año";\n    $("crop-timing").textContent = "Primera cosecha: " + crop.first_harvest_months.minimum + "–" + crop.first_harvest_months.maximum + " meses · Producción plena: " + crop.full_production_months.minimum + "–" + crop.full_production_months.maximum + " meses";\n    $("crop-profile").hidden = false;\n  }\n
+  const formatKg = value => Number(value).toLocaleString("es-AR",{minimumFractionDigits:3,maximumFractionDigits:3});
+  async function loadInventory(){
+    const inventory = await api("/api/inventory/lots");
+    $("lot-count").textContent = inventory.lot_count + (inventory.lot_count === 1 ? " lote" : " lotes");
+    $("fruit-total").textContent = formatKg(inventory.total_available_kg) + " kg";
+    const container = $("fruit-lots");
+    container.replaceChildren();
+    if(!inventory.lots.length){
+      container.textContent = "Todavía no hay fruta disponible. Las cosechas aparecerán acá cuando se registren.";
+      return;
+    }
+    for(const lot of inventory.lots){
+      const card = document.createElement("div");
+      card.className = "lot";
+      const title = document.createElement("strong");
+      title.textContent = [lot.crop_name,lot.cultivar].filter(Boolean).join(" ");
+      const details = document.createElement("div");
+      details.className = "lot-meta";
+      details.textContent = "Disponible: " + formatKg(lot.quantity_remaining_kg) + " kg · Cosechado: " + (lot.harvested_at ? new Date(lot.harvested_at).toLocaleDateString("es-AR") : "fecha no registrada");
+      const input = document.createElement("input");
+      input.type = "number"; input.min = "0.001"; input.step = "0.001";
+      input.max = lot.quantity_remaining_kg; input.value = lot.quantity_remaining_kg;
+      input.setAttribute("aria-label","Kilogramos a vender de este lote");
+      const sell = document.createElement("button");
+      sell.type = "button"; sell.textContent = "Vender cantidad";
+      sell.addEventListener("click",async()=>{
+        const quantity = input.value.trim();
+        const parsed = Number(quantity);
+        if(!Number.isFinite(parsed) || parsed <= 0 || parsed > Number(lot.quantity_remaining_kg) || !/^\\d+(?:\\.\\d{1,3})?$/.test(quantity)){
+          say("Ingresá una cantidad válida, hasta el máximo disponible del lote.");
+          return;
+        }
+        sell.disabled = true;
+        try{
+          const key = "sale-" + (crypto.randomUUID ? crypto.randomUUID() : Date.now()+"-"+Math.random().toString(16).slice(2));
+          const receipt = await api("/api/market/sell",{method:"POST",headers:{"Idempotency-Key":key},body:JSON.stringify({lot_id:lot.lot_id,quantity_kg:quantity,idempotency_key:key})});
+          await Promise.all([loadFarm(),loadInventory()]);
+          say("Venta confirmada: " + formatKg(receipt.quantity_sold_kg) + " kg · +" + Number(receipt.credited_mgr).toLocaleString("es-AR",{maximumFractionDigits:9}) + " MGR.");
+        }catch(error){ say(error.message); sell.disabled=false; }
+      });
+      card.append(title,details,input,sell);
+      container.append(card);
+    }
+  }
+  async function loadFarm(){
     const farm = await api("/api/farm");
     $("area").textContent = farm.parcel_area_m2 + " m²";
     $("parcel-status").textContent = farm.parcel_status;
@@ -83,9 +136,8 @@
       const login = await api("/api/auth/telegram",{method:"POST",body:JSON.stringify({init_data:tg.initData})});
       token = login.token;
       $("logout").hidden = false;
-      await loadFarm();
-      await loadCropProfile();
-      window.setInterval(() => loadFarm().catch(error => say(error.message)), 60000);
+      await Promise.all([loadFarm(),loadInventory(),loadCropProfile()]);
+      window.setInterval(() => Promise.all([loadFarm(),loadInventory()]).catch(error => say(error.message)), 60000);
       say("Granja cargada correctamente.");
     }catch(error){ say(error.message); }
   }
