@@ -689,6 +689,43 @@ mod api_integration_tests {
         .unwrap();
         assert_eq!(planting_counts, (1, 1, 1, 1, 42, 80, 80),
             "concurrent retries create one planting and exactly 80 persisted harvests and queue events");
+        let cohort_id: Uuid = sqlx::query_scalar(
+            "SELECT c.id FROM game.crop_cohorts c JOIN game.plantings p ON p.id=c.planting_id JOIN game.parcels parcel ON parcel.id=p.parcel_id WHERE parcel.farm_id=$1"
+        )
+        .bind(farm_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        sqlx::query(
+            "UPDATE operations.scheduled_events SET due_at=now()-interval '1 second' WHERE aggregate_id=$1 AND event_type='crop.harvest.due' AND sequence_no=1"
+        )
+        .bind(cohort_id)
+        .execute(&db)
+        .await
+        .unwrap();
+
+        let harvest_batch = granja_mgr::worker::run_batch(
+            &db, "harvest-integration-worker", 10, 60, 3, 5
+        ).await.expect("process one due Heritage harvest");
+        assert_eq!(harvest_batch.claimed, 1);
+        assert_eq!(harvest_batch.handled, 1);
+        let harvest_result: (String, String, String, i64, i64) = sqlx::query_as(
+            "SELECT he.status, he.quantity::text, se.status, count(DISTINCT lot.id), count(DISTINCT movement.id) FROM game.harvest_events he JOIN operations.scheduled_events se ON se.aggregate_id=he.cohort_id AND se.event_type='crop.harvest.due' AND se.sequence_no=he.sequence_no LEFT JOIN inventory.inventory_lots lot ON lot.origin_event_id=he.id LEFT JOIN inventory.inventory_movements movement ON movement.cause_type='harvest_event' AND movement.cause_id=he.id WHERE he.cohort_id=$1 AND he.sequence_no=1 GROUP BY he.id,se.id"
+        )
+        .bind(cohort_id)
+        .fetch_one(&db)
+        .await
+        .expect("read harvested event and generated inventory");
+        assert_eq!(harvest_result.0, "harvested");
+        assert!(harvest_result.1.parse::<f64>().unwrap() > 0.0);
+        assert_eq!(harvest_result.2, "completed");
+        assert_eq!(harvest_result.3, 1, "one fruit inventory lot per harvest");
+        assert_eq!(harvest_result.4, 1, "one immutable receipt movement per harvest");
+
+        let replay_batch = granja_mgr::worker::run_batch(
+            &db, "harvest-integration-worker", 10, 60, 3, 5
+        ).await.expect("replay empty harvest queue");
+        assert_eq!(replay_batch.claimed, 0, "completed harvests are not generated twice");
         let plant_ordinals: (i16, i16, i64) = sqlx::query_as(
             "SELECT min(pi.plant_number), max(pi.plant_number), count(DISTINCT pi.plant_number) FROM game.plant_instances pi JOIN game.crop_cohorts c ON c.id=pi.cohort_id JOIN game.plantings p ON p.id=c.planting_id JOIN game.parcels parcel ON parcel.id=p.parcel_id WHERE parcel.farm_id=$1"
         )
