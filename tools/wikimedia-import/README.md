@@ -16,7 +16,7 @@ For multiple categories, edit queries.example.json and run:
     python tools/wikimedia-import/import_commons.py --config tools/wikimedia-import/queries.example.json --limit 3 --out frontend/web-preview/assets/commons
 
 ## Licensing and safeguards
-- Accepts CC0, CC BY, and CC BY-SA candidates; excludes NC, ND, and GFDL.
+- Accepts CC0, CC BY, CC BY-SA, and public-domain candidates; excludes NC, ND, and GFDL.
 - Records Commons file page, author/credit, license URL, category, and SHA-256.
 - Generates ATTRIBUTION.md and ATTRIBUTION.csv beside the images.
 - Skips identical image bytes within a run.
