@@ -292,6 +292,7 @@ Se documentó e incorporó al prototipo web un módulo de expansión de la parce
 - La primera parcela queda como paquete de cortesía.
 - La segunda y tercera parcelas pueden comprarse cuando el saldo proyectado de la simulación de diez años cubre 635 MGR por unidad (535 MGR de inversión base + 100 MGR de instalación eléctrica provisional).
 - Cada parcela nueva inicia su propia curva productiva desde el día de compra.
+- La parcela inicial conserva el primer año de bienvenida gratuito; después se le aplica el gasto operativo de 60 MGR/año y mantiene la electricidad gratuita.
 - Cada parcela nueva incorpora 60 MGR/año de operación y 12 MGR/mes de electricidad como parámetros provisionales.
 - La electricidad de la primera parcela es gratuita.
 - Preenfriamiento 40 kg por tanda y cámara frigorífica 40 kg útiles, compartidos por tres parcelas.
