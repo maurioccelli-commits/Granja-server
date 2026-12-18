@@ -1,0 +1,36 @@
+name: Sync Wikimedia farm photos into Android preview
+
+on:
+  push:
+    branches:
+      - feature/mgr-parcel-expansion-infrastructure-20261218
+    paths-ignore:
+      - "frontend/web-preview/assets/commons/**"
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Android preview branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/mgr-parcel-expansion-infrastructure-20261218
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Copy the already approved Commons export
+        run: |
+          git fetch origin beta/graficos-20261217
+          git checkout FETCH_HEAD -- frontend/web-preview/assets/commons
+      - name: Commit local image assets and attribution
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add frontend/web-preview/assets/commons
+          if git diff --cached --quiet; then
+            echo "Commons assets are already synchronized."
+          else
+            git commit -m "Sync previously exported Wikimedia farm photos"
+            git push origin HEAD:feature/mgr-parcel-expansion-infrastructure-20261218
+          fi
