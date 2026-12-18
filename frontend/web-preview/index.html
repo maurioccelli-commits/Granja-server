@@ -315,13 +315,13 @@ body{background:linear-gradient(145deg,#e4eddf 0%,#f1eee2 48%,#e7eee8 100%);back
 }
 
 </style></head><body><main class="wrap">
-<header class="top"><div class="brand">🌱 Mini Granja MGR <div class="sub">Primera versión · simulador web</div></div><div class="tag">FALSO MGR · PRUEBAS</div></header>
+<header class="top"><div class="brand">🌱 Mini Granja MGR <div class="sub">Primera versión · simulador web</div></div><div class="tag">VISTA DEL JUGADOR</div></header>
 <section class="hero"><div><div class="label" style="color:#c9dfad">CICLO AGRÍCOLA HERITAGE</div><h1 id="heroTitle">Tu granja está lista</h1><p id="heroText">42 plantas · 12 días de juego · 8 cosechas.</p></div><b>🍓</b></section>
-<nav class="nav"><button class="active" data-tab="farm">Mi granja</button><button data-tab="longsim">Simulación 10 años</button><button data-tab="parcel">Parcela P-001</button><button data-tab="economy">Economía</button><button data-tab="stock">Almacén y personal</button><button data-tab="activity">Actividad</button><button data-tab="admin">Administración</button></nav>
+<nav class="nav"><button class="active" data-tab="farm">Mi granja</button><button data-tab="parcel">Parcela P-001</button><button data-tab="economy">Economía</button><button data-tab="stock">Almacén y personal</button><button data-tab="activity">Actividad</button></nav>
 <section id="farm" class="screen active">
 <div class="grid"><div class="card"><div class="label">Saldo Falso MGR</div><div class="value" id="balance">0.000000000</div><div class="sub">Nueve decimales</div></div><div class="card"><div class="label">Día de juego</div><div class="value" id="day">0 / 12</div><div class="sub">Año = 12 días reales</div></div><div class="card"><div class="label">Fruta vendida</div><div class="value" id="kg">0.000 kg</div><div class="sub">Heritage</div></div><div class="card"><div class="label">Ingresos acumulados</div><div class="value" id="income">0.000 MGR</div><div class="sub">Precio: 9.105 MGR/kg</div></div></div>
 <div class="layout"><div class="card"><div class="head"><h2>Parcela P-001</h2><span class="pill">ACTIVA</span></div><div class="muted">101 m² · 42 plantas · frambuesa Heritage</div><div class="field">🌿 🍓 🌿 🍓 🌿</div><div class="metric"><span>Salud media</span><b>100% · Excelente</b></div><div class="bar"><i style="width:100%"></i></div><div class="metric"><span>Capacidad productiva de etapa</span><b id="capacity">15%</b></div><div class="bar"><i id="capacityBar" style="width:15%"></i></div><div class="metric"><span>Producción adulta de referencia</span><b>105 kg/año</b></div><div class="metric"><span>Próxima cosecha</span><b id="next">Día 1</b></div></div>
-<div class="card"><div class="head"><h2>Operación automática</h2><span class="pill" id="state">En curso</span></div><div class="row"><span class="muted">Trabajadores</span><b>4 / 4</b></div><div class="row"><span class="muted">Herramientas</span><b>4 / 4</b></div><div class="row"><span class="muted">Paquete bienvenida</span><b id="welcome">12 días</b></div><div class="row"><span class="muted">Cosechas</span><b id="harvests">0 / 8</b></div><div class="notice">El primer año está cubierto por el paquete gratuito. No entrega dinero al jugador.</div><div class="actions"><button class="btn primary" id="advance">Avanzar 1 día</button><button class="btn" id="complete">Completar año</button></div></div></div>
+<div class="card"><div class="head"><h2>Operación automática</h2><span class="pill" id="state">En curso</span></div><div class="row"><span class="muted">Trabajadores</span><b>4 / 4</b></div><div class="row"><span class="muted">Herramientas</span><b>4 / 4</b></div><div class="row"><span class="muted">Paquete bienvenida</span><b id="welcome">12 días</b></div><div class="row"><span class="muted">Cosechas</span><b id="harvests">0 / 8</b></div><div class="notice">El primer año está cubierto por el paquete gratuito. No entrega dinero al jugador.</div><div class="actions"><button class="btn primary" id="advance">Avanzar 1 día</button></div></div></div>
 <div class="head"><h2>Resumen de producción</h2><span class="muted">Modelo de simulación</span></div><div class="grid"><div class="card"><div class="label">Inicio productivo</div><div class="value">15%</div></div><div class="card"><div class="label">Final del ciclo</div><div class="value">100%</div></div><div class="card"><div class="label">Cosechas anuales</div><div class="value">8</div></div><div class="card"><div class="label">Salud del escenario</div><div class="value">100%</div></div></div>
 </section>
 <section id="parcel" class="screen">
@@ -354,34 +354,10 @@ body{background:linear-gradient(145deg,#e4eddf 0%,#f1eee2 48%,#e7eee8 100%);back
 </section>
 <section id="stock" class="screen"><div class="grid"><div class="card"><div class="label">Agua y riego</div><div class="value">Cubierto año 1</div><div class="sub">Paquete de bienvenida</div></div><div class="card"><div class="label">Fertilizantes</div><div class="value">Cubiertos año 1</div><div class="sub">Paquete de bienvenida</div></div><div class="card"><div class="label">Tratamientos</div><div class="value">Cubiertos año 1</div><div class="sub">Paquete de bienvenida</div></div><div class="card"><div class="label">Herramientas</div><div class="value">4 asignadas</div><div class="sub">Vencen al terminar el año 1</div></div></div><div class="card"><div class="head"><h2>Cobertura operativa del segundo año</h2><span class="pill" id="stockYear2Status">Cubierto por bienvenida</span></div><p class="muted" id="stockYear2Note">Al terminar el primer año habrá que comprar el paquete operativo. La compra registra costos por rubro; no representa todavía cantidades físicas en almacén.</p></div><div class="layout"><div class="card"><h2>Personal por parcela</h2><div class="row"><span>Riego</span><b>Básico · 60%</b></div><div class="row"><span>Fertilización</span><b>Básico · 60%</b></div><div class="row"><span>Tratamientos</span><b>Básico · 60%</b></div><div class="row"><span>Cosecha</span><b>Básico · 60%</b></div></div><div class="card"><h2>Costos</h2><div class="notice">Durante los primeros 12 días reales, los costos incluidos están cubiertos. Los importes y consumos posteriores se calibrarán.</div><div class="row"><span>Salarios normales</span><b>Desde el próximo año</b></div><div class="row"><span>Reposición herramientas</span><b>Al vencimiento</b></div></div></div></section>
 <section id="activity" class="screen"><div class="card"><h2>Registro de actividad</h2><div id="logs" class="log"></div></div></section>
-<section id="admin" class="screen"><div class="notice warn">Panel local de pruebas. No tiene autenticación ni permisos de servidor. No usar para jugadores reales ni fondos reales.</div><div class="grid"><div class="card"><div class="label">Jugadores demo</div><div class="value">1</div></div><div class="card"><div class="label">Granjas</div><div class="value">1</div></div><div class="card"><div class="label">Eventos procesados</div><div class="value" id="events">0</div></div><div class="card"><div class="label">Motor</div><div class="value">Manual</div></div></div><div class="layout"><div class="card"><h2>Controles administrativos</h2><p class="muted">Avanzar calendario, ejecutar ciclo o reiniciar los datos de prueba.</p><div class="actions"><button class="btn primary" id="adminAdvance">Avanzar día</button><button class="btn" id="adminComplete">Ejecutar año</button><button class="btn warn" id="reset">Reiniciar prueba</button></div><div class="notice">El reinicio elimina solo los datos locales de esta simulación.</div></div><div class="card"><h2>Parámetros del escenario</h2><div class="row"><span>Plantas Heritage</span><b>42</b></div><div class="row"><span>Producción adulta</span><b>105 kg/año</b></div><div class="row"><span>Curva simulada</span><b>15% → 100%</b></div><div class="row"><span>Precio de prueba</span><b>9.105 MGR/kg</b></div><div class="row"><span>Mercado</span><b>Compra todo</b></div></div></div></section>
-<div class="footer">Simulador web local. Guarda el estado en este navegador. No utiliza Telegram, PostgreSQL, TON ni MGR real. La curva lineal y la distribución de cosechas son hipótesis para estimar resultados, no reglas agronómicas definitivas.</div>
 
-<section id="longsim" class="screen">
- <div class="head"><h2>Simulación económica · Heritage</h2><span class="pill">10 AÑOS · 3.650 DÍAS</span></div>
- <div class="notice">Simulación independiente del prototipo anterior. Conserva la parcela Heritage de 42 plantas y permite recorrer sus 10 años productivos. La distribución de kilos entre las ocho cosechas se divide uniformemente solo como supuesto provisional.</div>
- <div class="card">
-  <div class="row"><div><b id="lsDayLabel">Día 1</b><div class="muted" id="lsYearLabel">Año 1 · Día 1/365</div></div><b id="lsProgress">0,0% del ciclo</b></div>
-  <input id="lsDay" type="range" min="1" max="3650" value="1" style="width:100%;accent-color:#47734b">
-  <div class="actions"><button class="btn" id="lsMinus">−1 día</button><button class="btn primary" id="lsPlus">+1 día</button><button class="btn" id="lsNextHarvest">Próxima cosecha</button><button class="btn" id="lsNextYear">+1 año</button><button class="btn warn" id="lsReset">Reiniciar</button></div>
- </div>
- <div class="grid" style="margin-top:12px">
-  <div class="card"><div class="label">Producción acumulada</div><div class="value" id="lsKg">0,000 kg</div></div>
-  <div class="card"><div class="label">Ventas acreditadas</div><div class="value" id="lsSales">0,000 MGR</div></div>
-  <div class="card"><div class="label">Costos acumulados</div><div class="value" id="lsCosts">0,000 MGR</div></div>
-  <div class="card"><div class="label">Resultado neto acumulado</div><div class="value" id="lsNet">0,000 MGR</div></div>
- </div>
- <div class="layout">
-  <div class="card"><div class="head"><h2>Calendario de cosechas</h2><span class="pill" id="lsHarvestCount">0 / 8</span></div><div class="grid" id="lsHarvestGrid" style="grid-template-columns:repeat(4,1fr)"></div><p class="muted">Días de cosecha dentro de cada año: 46, 91, 137, 183, 228, 274, 319 y 365.</p></div>
-  <div class="card"><h2>Datos de la parcela</h2><div class="row"><span>Superficie</span><b>101 m²</b></div><div class="row"><span>Plantas</span><b>42 Heritage</b></div><div class="row"><span>Producción adulta</span><b>105 kg/año</b></div><div class="row"><span>Precio de venta</span><b>9,105 MGR/kg</b></div><div class="row"><span>Costos anuales</span><b>61,329 MGR</b></div><div class="row"><span>Participación laboral</span><b>10% del positivo</b></div></div>
- </div>
- <div class="layout">
-  <div class="card"><h2>Producción anual prevista</h2><div id="lsProductionBars"></div></div>
-  <div class="card"><h2>Resultado neto por año</h2><div id="lsProfitBars"></div></div>
- </div>
- <div class="card" style="margin-top:12px"><div class="head"><h2>Detalle del año seleccionado</h2><span class="muted" id="lsSelectedYear">Año 1</span></div><table class="table"><thead><tr><th>Concepto</th><th>Año completo</th><th>Al día actual</th></tr></thead><tbody id="lsDetail"></tbody></table></div>
- <div class="notice warn" style="margin-top:12px"><b>Supuestos a confirmar:</b> producción anual según la curva Heritage ya acordada; ocho cosechas por año. Como no recuperamos la tabla de porcentajes individuales de cosecha, cada una representa provisionalmente 1/8 de la producción anual. Los costos se prorratean linealmente para visualizar el flujo; en cada cosecha se retiene inmediatamente el 10% del beneficio positivo de esa cosecha, después de asignarle 1/8 de los costos anuales. El importe retenido no queda disponible para gastar. No se modifica el simulador original ni se conecta a pagos o billeteras.</div>
-</section></main><script>
+
+
+</main><script>
 (function(){
 "use strict";
 const KEY="mgr-cycle-demo-v1",PRICE=9.105,ADULT=105,SCHEDULE=[1,2,4,5,7,8,10,12];
@@ -430,69 +406,16 @@ function render(){
  $("eBalance").textContent=fmt(s.balance,9);$("eIncome").textContent=fmt(s.income,3);$("eExpenses").textContent=fmt(s.expenses,3);$("profit").textContent=fmt(s.income-s.expenses,3);$("purchaseBalance").textContent=fmt(s.balance,9);$("year2Status").textContent=s.year2PackagePurchased?"Comprado":"Pendiente";$("stockYear2Status").textContent=s.year2PackagePurchased?"Compra registrada":s.done?"Pendiente de compra":"Cubierto por bienvenida";$("stockYear2Note").textContent=s.year2PackagePurchased?"Paquete anual pagado por 187.21 MGR. El desglose es contable; las cantidades físicas y existencias por insumo aún no están definidas.":s.done?"La cobertura gratuita terminó. Compra el paquete anual antes de iniciar el próximo ciclo.":"Agua, fertilizantes, tratamientos, herramientas y equipo de trabajo están cubiertos durante el primer año."; $("buyYear2").disabled=!s.done||s.year2PackagePurchased||s.balance+1e-9<187.21;$("purchaseNotice").textContent=s.year2PackagePurchased?"Paquete comprado. La compra quedó registrada en la actividad.":!s.done?"Completa primero el primer año para habilitar la compra.":s.balance+1e-9<187.21?"Saldo insuficiente para cubrir el paquete completo.":"El paquete está disponible para comprar.";$("parcelCapacity").textContent=fmt(capacity,1)+"%";$("parcelCapacityBar").style.width=capacity+"%";$("parcelKg").textContent=fmt(s.kg,3)+" kg";$("parcelHarvests").textContent=s.harvests.length+" / 8";
  $("ledger").innerHTML=(s.harvests.map(h=>"<tr><td>"+h.day+"</td><td>Venta #"+h.n+"</td><td>"+fmt(h.kg,6)+" kg</td><td>+"+fmt(h.credit,9)+"</td></tr>").join("")+s.expenseEntries.map(e=>"<tr><td>"+e.day+"</td><td>Compra</td><td>"+esc(e.description)+"</td><td>-"+fmt(e.amount,9)+"</td></tr>").join(""))||'<tr><td colspan="4">Sin movimientos todavía.</td></tr>';
  $("logs").innerHTML=s.logs.map(x=>'<div class="logitem"><b>Día '+x.day+'</b> · '+esc(x.text)+'</div>').join("");
- $("events").textContent=s.harvests.length;
- ["advance","complete","adminAdvance","adminComplete"].forEach(id=>$(id).disabled=s.done);
+ 
+ $("advance").disabled=s.done;
 }
 function tab(name){document.querySelectorAll(".screen").forEach(x=>x.classList.toggle("active",x.id===name));document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x.dataset.tab===name));}
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>tab(b.dataset.tab)));
-$("advance").addEventListener("click",advance);$("adminAdvance").addEventListener("click",advance);
+$("advance").addEventListener("click",advance);
 function fullYear(){while(!s.done)advance();}
-$("complete").addEventListener("click",fullYear);$("adminComplete").addEventListener("click",fullYear);
-$("reset").addEventListener("click",()=>{if(confirm("¿Reiniciar la simulación local?")){s=initial();persist();render();tab("admin");}});$("buyYear2").addEventListener("click",buyYear2Package);
+
+$("buyYear2").addEventListener("click",buyYear2Package);
 render();
 })();
 </script>
-<script>
-(function(){
- const $=id=>document.getElementById(id), price=9.105, annualCost=61.329, mature=105;
- const harvestDays=[46,91,137,183,228,274,319,365];
- const curve=[[15,95],[95,100],[100,100],[100,100],[100,100],[100,100],[100,100],[100,80],[80,70],[70,40]];
- const annual=curve.map(c=>mature*(c[0]+c[1])/200);
- let day=1;
- const num=(n,d)=>Number(n).toLocaleString('es-AR',{minimumFractionDigits:d,maximumFractionDigits:d});
- function yearResult(y){const kg=annual[y-1],sales=kg*price,cost=annualCost,labour=Math.max(0,sales-cost)*.10;return {kg:kg,sales:sales,cost:cost,labour:labour,net:sales-cost-labour};}
- function aggregate(d){
-  let kg=0,sales=0,costs=0,labour=0;
-  for(let y=1;y<=10;y++){
-   const start=(y-1)*365,elapsed=Math.max(0,Math.min(365,d-start));
-   if(!elapsed)continue;
-   const r=yearResult(y);
-   harvestDays.forEach(h=>{
-    if(elapsed>=h){
-     const harvestKg=r.kg/8, harvestSales=harvestKg*price, harvestCost=annualCost/8;
-     const harvestLabour=Math.max(0,harvestSales-harvestCost)*.10;
-     kg+=harvestKg;sales+=harvestSales;labour+=harvestLabour;
-    }
-   });
-   costs+=annualCost*elapsed/365;
-  }
-  return {kg:kg,sales:sales,costs:costs,labour:labour,net:sales-costs-labour};
- }
- function bars(id,values,suffix){
-  const max=Math.max.apply(null,values.concat([1]));
-  $(id).innerHTML=values.map((v,i)=>'<div style="display:grid;grid-template-columns:28px 1fr 82px;gap:7px;align-items:center;margin:7px 0;font-size:11px"><b>A'+(i+1)+'</b><div style="height:9px;border-radius:9px;background:#e9ede5;overflow:hidden"><i style="display:block;height:100%;width:'+Math.max(0,v/max*100)+'%;background:#71965d"></i></div><span style="text-align:right;color:#718075">'+num(v,1)+suffix+'</span></div>').join('');
- }
- function render(){
-  const y=Math.ceil(day/365),local=((day-1)%365)+1,done=harvestDays.filter(h=>local>=h).length,r=yearResult(y),t=aggregate(day);
-  $('lsDay').value=day;$('lsDayLabel').textContent='Día '+day;$('lsYearLabel').textContent='Año '+y+' · Día '+local+'/365';$('lsProgress').textContent=num(day/3650*100,1)+'% del ciclo';
-  $('lsKg').textContent=num(t.kg,3)+' kg';$('lsSales').textContent=num(t.sales,3)+' MGR';$('lsCosts').textContent=num(t.costs,3)+' MGR';$('lsNet').textContent=num(t.net,3)+' MGR';
-  $('lsHarvestCount').textContent=done+' / 8';$('lsSelectedYear').textContent='Año '+y;
-  $('lsHarvestGrid').innerHTML=harvestDays.map((h,i)=>'<div class="card" style="padding:8px;text-align:center;background:'+(local>=h?'#e6f0e3':'#fffefa')+'"><b>'+(i+1)+'ª</b><div class="muted">Día '+h+'</div><div style="font-size:11px">'+(local>=h?'Acreditada':'Pendiente')+'</div></div>').join('');
-  $('lsDetail').innerHTML=[
-   ['Producción',num(r.kg,3)+' kg',num(r.kg*done/8,3)+' kg'],
-   ['Ventas',num(r.sales,3)+' MGR',num(r.sales*done/8,3)+' MGR'],
-   ['Costos',num(r.cost,3)+' MGR',num(r.cost*local/365,3)+' MGR'],
-   ['Participación laboral retenida en cosechas',num(r.labour,3)+' MGR',num(r.labour*done/8,3)+' MGR'],
-   ['Resultado neto',num(r.net,3)+' MGR',local===365?num(r.net,3)+' MGR':'En formación']
-  ].map(a=>'<tr><td>'+a[0]+'</td><td>'+a[1]+'</td><td>'+a[2]+'</td></tr>').join('');
-  bars('lsProductionBars',annual,' kg');bars('lsProfitBars',curve.map((_,i)=>yearResult(i+1).net),'');
- }
- $('lsDay').addEventListener('input',e=>{day=+e.target.value;render();});
- $('lsMinus').onclick=()=>{day=Math.max(1,day-1);render();};
- $('lsPlus').onclick=()=>{day=Math.min(3650,day+1);render();};
- $('lsNextHarvest').onclick=()=>{const y=Math.ceil(day/365),local=((day-1)%365)+1,next=harvestDays.find(h=>h>local);day=next?(y-1)*365+next:Math.min(3650,y*365+46);render();};
- $('lsNextYear').onclick=()=>{day=Math.min(3650,Math.ceil(day/365)*365+1);render();};
- $('lsReset').onclick=()=>{day=1;render();};
- render();
-})();
-</script><script src="expansion.js"></script></body></html>
+<script src="expansion.js"></script></body></html>
