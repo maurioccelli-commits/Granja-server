@@ -53,7 +53,7 @@ El transformador inicial no se compra de nuevo para la segunda o tercera parcela
 
 **Parámetro provisional del prototipo:** 12 MGR por mes por parcela adicional (144 MGR por año de juego). Es un promedio de simulación pendiente de revisión; no debe presentarse como tarifa eléctrica real confirmada.
 
-Con el gasto operativo anual simplificado ya acordado de 60 MGR, cada parcela adicional tiene por ahora un presupuesto anual de referencia de 204 MGR: 60 MGR de operación + 144 MGR de electricidad. La primera parcela conserva 60 MGR de operación y electricidad gratuita. No se agregan sueldos fijos: los cuatro trabajadores propios de cada parcela participan con el 10% de la ganancia neta positiva después de costos.
+Con el gasto operativo anual simplificado ya acordado de 60 MGR, cada parcela adicional tiene por ahora un presupuesto anual de referencia de 204 MGR: 60 MGR de operación + 144 MGR de electricidad. La primera parcela conserva el paquete de bienvenida gratuito durante su primer año; después se le aplica el gasto operativo de 60 MGR/año, pero mantiene la electricidad gratuita. No se agregan sueldos fijos: los cuatro trabajadores propios de cada parcela participan con el 10% de la ganancia neta positiva después de costos.
 
 ## 5. Infraestructura compartida
 
