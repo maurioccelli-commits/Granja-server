@@ -96,7 +96,7 @@
     section.className = "screen";
     section.innerHTML = `
       <div class="head"><h2>Expansión de la granja</h2><span class="pill">SIMULACIÓN 10 AÑOS</span></div>
-      <div class="notice">La primera parcela se entrega preparada. Las nuevas parcelas se compran vacías y requieren inversión para establecerlas. Este módulo calcula la expansión con la curva Heritage y el calendario de la simulación de diez años.</div>
+      <div class="notice">La primera parcela se entrega preparada. Las nuevas parcelas se compran vacías y requieren inversión para establecerlas. Este módulo calcula la expansión con la curva Heritage y el calendario de la simulación de diez años. Su saldo proyectado es independiente del panel económico de 12 días y no modifica ese saldo.</div>
       <div class="grid">
         <div class="card"><div class="label">Parcelas en propiedad</div><div class="value" id="exParcelCount">1 / 3</div><div class="sub">Capacidad compartida actual</div></div>
         <div class="card"><div class="label">Saldo proyectado</div><div class="value" id="exBalance">0,00 MGR</div><div class="sub">Después de inversiones y gastos</div></div>
