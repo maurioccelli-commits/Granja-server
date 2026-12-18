@@ -123,6 +123,13 @@ body.easy-mode td,body.easy-mode th{font-size:15px;padding:13px 10px}
 </div>
 </div>
 
+<div class="head"><h2>Del cultivo a la cosecha</h2><span class="muted">Así crecen y se recogen las frambuesas</span></div>
+<div class="cycle-gallery">
+ <div class="card cycle-photo-card"><img src="/assets/commons/frambuesa-planta-rubus-idaeus-4zz-jpg.jpg" alt="Planta de frambuesa en crecimiento" loading="lazy"><div><h3>La planta</h3><p>El equipo cuida el cultivo durante todo el año.</p></div></div>
+ <div class="card cycle-photo-card"><img src="/assets/commons/frambuesa-fruto-en-planta-raspberries-closeup-jpg.jpg" alt="Frambuesas creciendo en la planta" loading="lazy"><div><h3>La fruta crece</h3><p>Los frutos maduran hasta estar listos.</p></div></div>
+ <div class="card cycle-photo-card"><img src="/assets/commons/cosecha-manual-manos-raspberries-in-hands-close-up-jpg.jpg" alt="Frambuesas recién recogidas sostenidas en las manos" loading="lazy"><div><h3>La recolección</h3><p>La fruta se recoge con cuidado.</p></div></div>
+ <div class="card cycle-photo-card"><img src="/assets/commons/cosecha-fruta-recien-recogida-justpickedraspberries-jpg.jpg" alt="Frambuesas recién recogidas" loading="lazy"><div><h3>La cosecha</h3><p>La fruta queda lista para su venta.</p></div></div>
+</div>
 </section>
 <section id="parcel" class="screen">
 <div class="head"><h2>Parcela P-001 · Ficha de producción</h2><span class="pill">PROPIEDAD DEL JUGADOR</span></div>
@@ -206,11 +213,12 @@ function render(){
  $("eBalance").textContent=fmt(s.balance,9);$("eIncome").textContent=fmt(s.income,3);$("eExpenses").textContent=fmt(s.expenses,3);$("profit").textContent=fmt(s.income-s.expenses,3);$("purchaseBalance").textContent=fmt(s.balance,9);$("year2Status").textContent=s.year2PackagePurchased?"Comprado":"Pendiente";$("stockYear2Status").textContent=s.year2PackagePurchased?"Compra registrada":s.done?"Pendiente de compra":"Cubierto por bienvenida";$("stockYear2Note").textContent=s.year2PackagePurchased?"Paquete anual pagado por 187.21 MGR. El desglose es contable; las cantidades físicas y existencias por insumo aún no están definidas.":s.done?"La cobertura gratuita terminó. Compra el paquete anual antes de iniciar el próximo ciclo.":"Agua, fertilizantes, tratamientos, herramientas y equipo de trabajo están cubiertos durante el primer año."; $("buyYear2").disabled=!s.done||s.year2PackagePurchased||s.balance+1e-9<187.21;$("purchaseNotice").textContent=s.year2PackagePurchased?"Paquete comprado. La compra quedó registrada en la actividad.":!s.done?"Completa primero el primer año para habilitar la compra.":s.balance+1e-9<187.21?"Saldo insuficiente para cubrir el paquete completo.":"El paquete está disponible para comprar.";$("parcelCapacity").textContent=fmt(capacity,1)+"%";$("parcelCapacityBar").style.width=capacity+"%";$("parcelKg").textContent=fmt(s.kg,3)+" kg";$("parcelHarvests").textContent=s.harvests.length+" / 8";
  $("ledger").innerHTML=(s.harvests.map(h=>"<tr><td>"+h.day+"</td><td>Venta #"+h.n+"</td><td>"+fmt(h.kg,6)+" kg</td><td>+"+fmt(h.credit,9)+"</td></tr>").join("")+s.expenseEntries.map(e=>"<tr><td>"+e.day+"</td><td>Compra</td><td>"+esc(e.description)+"</td><td>-"+fmt(e.amount,9)+"</td></tr>").join(""))||'<tr><td colspan="4">Sin movimientos todavía.</td></tr>';
  $("logs").innerHTML=s.logs.map(x=>'<div class="logitem"><b>Día '+x.day+'</b> · '+esc(x.text)+'</div>').join("");
+ $("guideCrop").textContent=s.done?"Ciclo terminado":"En crecimiento";$("guideCare").textContent=s.done?"Hay que reponer insumos":"Cubiertos por bienvenida";$("guideNext").textContent=s.done?"Preparar el segundo año":(next?"Próxima cosecha: día "+next:"Completar el ciclo");$("guideText").textContent=s.done?"¡Muy bien! Terminaste el primer año. Revisa Economía para preparar el siguiente ciclo.":"Tu equipo cuida la parcela. Avanza los días para ver crecer el cultivo y recibir las cosechas.";$("guideHarvests").textContent=s.harvests.length+" de 8";
  $("advance").disabled=s.done;
 }
 function tab(name){document.querySelectorAll(".screen").forEach(x=>x.classList.toggle("active",x.id===name));document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x.dataset.tab===name));}
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>tab(b.dataset.tab)));
-$("advance").addEventListener("click",advance);
+$("advance").addEventListener("click",advance);$("guideParcel").addEventListener("click",()=>tab("parcel"));
 $("buyYear2").addEventListener("click",buyYear2Package);
 render();
 })();
