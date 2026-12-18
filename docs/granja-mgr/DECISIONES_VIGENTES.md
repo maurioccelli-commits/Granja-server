@@ -165,3 +165,23 @@ Cuando dos documentos entren en conflicto:
 | IM-011 | IMPLEMENTACIÓN BASE | Se creó `game.supply_catalog` con agua (L) y fertilizante (kg), pero sus precios quedan nulos y las compras deshabilitadas hasta aprobar los valores. La API autenticada expone el catálogo y la compra; el servicio está diseñado para debitar la cuenta MGR disponible, acreditar ingresos del sistema, crear el lote consumible, registrar movimiento inmutable y auditoría, y guardar respuesta idempotente en una única transacción. La Mini App muestra precio/estado, cantidad y costo estimado; no permite comprar mientras falte aprobación. Fitosanitarios quedan fuera hasta modelar un evento de plaga/enfermedad. Pendiente: aprobar precios unitarios y completar pruebas de integración/CI. |
 
 **Límite de alcance:** están implementados el kit gratuito del primer año, el consumo automático de agua y fertilizante, y las alertas de faltantes. La compra/reposición de insumos, sus precios y la reactivación de cosechas pausadas siguen pendientes. Los fitosanitarios no se consumen automáticamente: se incorporarán cuando exista un evento de plaga o enfermedad.
+
+## 14. Infraestructura eléctrica, frío y expansión de parcelas
+
+| ID | Estado | Decisión |
+|---|---|---|
+| INF-001 | APROBADA | La primera parcela de cortesía incluye suministro eléctrico, cableado, conexiones, instalación y transformador; su consumo eléctrico mensual es gratuito. |
+| INF-002 | APROBADA | La segunda y tercera parcelas se compran vacías y cada una paga su cableado, conexiones, suministro/alta, protecciones e instalación eléctrica. |
+| INF-003 | APROBADA | El transformador de cortesía no se compra nuevamente para la segunda y tercera parcelas. Su cobertura de diseño es de tres parcelas en total. |
+| INF-004 | APROBADA | El equipo de preenfriamiento por aire forzado tiene capacidad objetivo de 40 kg por tanda y la cámara frigorífica 40 kg útiles. Ambos son compartidos por hasta tres parcelas en total. |
+| INF-005 | APROBADA | La cosecha máxima simultánea de referencia es 12,31 kg por parcela; tres parcelas representan 36,93 kg y caben en la capacidad objetivo de 40 kg. |
+| INF-006 | APROBADA | La cuarta parcela no se habilita automáticamente: antes se evalúa ampliación eléctrica, preenfriamiento y cámara. |
+| INF-007 | APROBADA COMO HIPÓTESIS DE DISEÑO | El transformador inicial se representa provisionalmente como 10 kVA. Su dimensionamiento técnico real queda pendiente de las placas de los equipos y picos de arranque. |
+| INF-008 | APROBADA COMO BASE ECONÓMICA SIMPLIFICADA | La inversión base de una parcela nueva es 535 MGR e incluye terreno vacío, preparación, plantines, kit manual, riego, soporte y fertilizante inicial. El kit, agua y fertilizantes mantienen las métricas ya acordadas para la primera parcela. |
+| INF-009 | PROVISIONAL / PENDIENTE DE VALIDACIÓN | La instalación eléctrica de cada parcela adicional se estima en 100 MGR. Incluye cableado, conexiones, suministro/alta, protecciones y mano de obra. No incluye transformador. |
+| INF-010 | PROVISIONAL / PENDIENTE DE VALIDACIÓN | El consumo eléctrico se estima en 12 MGR mensuales por parcela adicional (144 MGR por año de juego). La primera parcela conserva electricidad gratuita. |
+| INF-011 | APROBADA COMO BASE ECONÓMICA SIMPLIFICADA | Los gastos operativos existentes se redondean a 60 MGR por año y parcela, sin volver a calcular agua, fertilizantes ni kit. No se agregan sueldos fijos: cada parcela tiene cuatro trabajadores propios y participación del 10% de la ganancia neta positiva después de costos. |
+| INF-012 | APROBADA | No se compra una cámara ni un preenfriador por cada parcela adicional mientras la capacidad compartida alcance. |
+| INF-013 | IMPLEMENTADA EN PROTOTIPO | La demo web incluye un módulo local de expansión para comprar la segunda y tercera parcelas, aplicar inversión, costos operativos y electricidad, y bloquear la cuarta. No modifica backend Rust, PostgreSQL ni MGR real. |
+
+Documento específico: [INFRAESTRUCTURA_Y_EXPANSION_PARCELAS.md](INFRAESTRUCTURA_Y_EXPANSION_PARCELAS.md).
