@@ -95,52 +95,114 @@
     section.id = "expansion";
     section.className = "screen";
     section.innerHTML = `
-      <div class="head"><h2>Expansión de la granja</h2><span class="pill">SIMULACIÓN 10 AÑOS</span></div>
-      <div class="notice">La primera parcela se entrega preparada. Las nuevas parcelas se compran vacías y requieren inversión para establecerlas. Este módulo calcula la expansión con la curva Heritage y el calendario de la simulación de diez años. Su saldo proyectado es independiente del panel económico de 12 días y no modifica ese saldo.</div>
+      <div class="ex-hero">
+        <div>
+          <div class="ex-kicker">TU GRANJA · PLAN DE CRECIMIENTO</div>
+          <h2>Crece parcela a parcela.</h2>
+          <p>La primera parcela ya está preparada. Ahorra con su producción y compra terrenos vacíos para ampliar tu granja. Las nuevas parcelas tienen sus propios gastos y comienzan a producir después de establecerse.</p>
+        </div>
+        <div class="ex-hero-visual" aria-label="Tres parcelas de la granja">
+          <div class="ex-mini-plot">🍓<small>P-001</small></div>
+          <div class="ex-mini-plot">🌱<small>P-002</small></div>
+          <div class="ex-mini-plot">🌱<small>P-003</small></div>
+        </div>
+      </div>
+
       <div class="grid">
-        <div class="card"><div class="label">Parcelas en propiedad</div><div class="value" id="exParcelCount">1 / 3</div><div class="sub">Capacidad compartida actual</div></div>
-        <div class="card"><div class="label">Saldo proyectado</div><div class="value" id="exBalance">0,00 MGR</div><div class="sub">Después de inversiones y gastos</div></div>
-        <div class="card"><div class="label">Ingresos acumulados</div><div class="value" id="exSales">0,00 MGR</div><div class="sub">Ventas de todas las parcelas</div></div>
-        <div class="card"><div class="label">Gastos operativos</div><div class="value" id="exCosts">0,00 MGR</div><div class="sub">Incluye electricidad de parcelas nuevas</div></div>
+        <div class="card ex-stat"><div class="label">Parcelas activas / máximo</div><div class="value" id="exParcelCount">1 / 3</div><div class="sub">Capacidad de infraestructura compartida</div></div>
+        <div class="card ex-stat"><div class="label">Dinero disponible</div><div class="value" id="exBalance">0,00 MGR</div><div class="sub">Después de gastos e inversiones</div></div>
+        <div class="card ex-stat"><div class="label">Ventas acumuladas</div><div class="value" id="exSales">0,00 MGR</div><div class="sub">Producción vendida automáticamente</div></div>
+        <div class="card ex-stat"><div class="label">Gastos y participación</div><div class="value" id="exCosts">0,00 MGR</div><div class="sub">Operación, electricidad y equipo</div></div>
       </div>
-      <div class="layout">
-        <div class="card">
-          <div class="head"><h2>Compra y puesta en marcha</h2><span class="pill">POR PARCELA NUEVA</span></div>
-          <div class="row"><span>Terreno, preparación, plantas, kit, riego y soporte</span><b>535 MGR</b></div>
-          <div class="row"><span>Cableado, conexiones, suministro e instalación eléctrica</span><b>100 MGR*</b></div>
-          <div class="row"><strong>Inversión total estimada</strong><strong>635 MGR</strong></div>
-          <div class="notice">El transformador no se vuelve a comprar: el transformador de cortesía de la primera parcela abastece provisionalmente hasta tres parcelas en total.</div>
-          <div class="actions">
-            <button class="btn primary" id="exBuy2">Comprar segunda parcela · 635 MGR</button>
-            <button class="btn primary" id="exBuy3" disabled>Comprar tercera parcela · 635 MGR</button>
-          </div>
-          <div class="notice warn" id="exPurchaseMessage">La compra se habilita cuando el saldo proyectado alcance la inversión completa.</div>
+
+      <div class="ex-section-title"><div><h3>Tu expansión</h3><p>La parcela nueva se compra vacía y necesita inversión antes de producir.</p></div><span class="pill">3 PARCELAS MÁXIMO</span></div>
+      <div class="ex-parcels">
+        <article class="ex-parcel owned">
+          <div class="ex-parcel-top"><span class="ex-parcel-id">PARCELA 01</span><span class="pill">DE CORTESÍA</span></div>
+          <div class="ex-parcel-icon">🍓</div><h4>P-001 · Heritage</h4><p>Tu primera parcela. Se entrega preparada, plantada y lista para comenzar.</p>
+          <div class="ex-fact"><span>Superficie</span><b>101 m²</b></div>
+          <div class="ex-fact"><span>Plantas</span><b>42</b></div>
+          <div class="ex-fact"><span>Kit y trabajadores</span><b>Incluidos</b></div>
+          <div class="ex-fact"><span>Electricidad</span><b>Gratis</b></div>
+          <div class="ex-fact"><span>Producción acumulada</span><b id="exP1Kg">0 kg</b></div>
+          <div class="ex-progress"><i id="exP1Progress" style="width:15%"></i></div>
+          <div class="sub">Parcela inicial · primer año cubierto por bienvenida.</div>
+        </article>
+        <article class="ex-parcel empty" id="exP2Card">
+          <div class="ex-parcel-top"><span class="ex-parcel-id">PARCELA 02</span><span class="pill" id="exP2Status">DISPONIBLE</span></div>
+          <div class="ex-parcel-icon">🌱</div><h4>P-002 · Nuevo terreno</h4><p>Compra el terreno vacío, prepara el suelo, planta y conecta la instalación eléctrica.</p>
+          <div class="ex-fact"><span>Inversión de puesta en marcha</span><b>635 MGR</b></div>
+          <div class="ex-fact"><span>Electricidad mensual</span><b>12 MGR*</b></div>
+          <div class="ex-fact"><span>Producción</span><b id="exP2Kg">Aún no produce</b></div>
+          <div class="ex-progress"><i id="exP2Progress" style="width:0%"></i></div>
+          <button class="btn primary ex-buy" id="exBuy2">Comprar parcela · 635 MGR</button>
+        </article>
+        <article class="ex-parcel empty" id="exP3Card">
+          <div class="ex-parcel-top"><span class="ex-parcel-id">PARCELA 03</span><span class="pill" id="exP3Status">BLOQUEADA</span></div>
+          <div class="ex-parcel-icon">🌱</div><h4>P-003 · Nuevo terreno</h4><p>Amplía una vez que tengas la segunda parcela. Comparte la misma infraestructura central.</p>
+          <div class="ex-fact"><span>Inversión de puesta en marcha</span><b>635 MGR</b></div>
+          <div class="ex-fact"><span>Electricidad mensual</span><b>12 MGR*</b></div>
+          <div class="ex-fact"><span>Producción</span><b id="exP3Kg">Aún no produce</b></div>
+          <div class="ex-progress"><i id="exP3Progress" style="width:0%"></i></div>
+          <button class="btn primary ex-buy" id="exBuy3" disabled>Primero compra P-002</button>
+        </article>
+      </div>
+      <div class="notice warn" id="exPurchaseMessage">La compra se habilita cuando el saldo proyectado alcance la inversión completa.</div>
+
+      <div class="ex-section-title"><div><h3>Qué pagas al expandirte</h3><p>Una inversión inicial y luego los gastos de funcionamiento.</p></div></div>
+      <div class="ex-panel-grid">
+        <div class="ex-panel">
+          <h3>Inversión inicial por parcela</h3>
+          <div class="ex-costline"><span>Terreno vacío y preparación</span><b>162 MGR</b></div>
+          <div class="ex-costline"><span>42 plantines Heritage</span><b>75 MGR</b></div>
+          <div class="ex-costline"><span>Kit manual propio</span><b>64 MGR</b></div>
+          <div class="ex-costline"><span>Riego completo y conexiones</span><b>85 MGR</b></div>
+          <div class="ex-costline"><span>Estructura de soporte</span><b>135 MGR</b></div>
+          <div class="ex-costline"><span>Fertilizante inicial</span><b>13 MGR</b></div>
+          <div class="ex-costline"><span>Instalación eléctrica*</span><b>100 MGR</b></div>
+          <div class="ex-costline"><strong>Total aproximado</strong><strong>635 MGR</strong></div>
+          <p class="ex-note">Los importes son promedios de diseño redondeados. El costo eléctrico incluye cableado, conexiones, suministro/alta y mano de obra. No incluye comprar otro transformador.</p>
         </div>
-        <div class="card">
-          <div class="head"><h2>Infraestructura compartida</h2><span class="pill">HASTA 3 PARCELAS</span></div>
-          <div class="row"><span>Preenfriamiento por aire forzado</span><b>40 kg / tanda</b></div>
-          <div class="row"><span>Cámara frigorífica</span><b>40 kg útiles</b></div>
-          <div class="row"><span>Transformador de cortesía</span><b>10 kVA*</b></div>
-          <div class="row"><span>Cosecha máxima simultánea · 3 parcelas</span><b>36,93 kg</b></div>
-          <div class="notice">La capacidad compartida cubre tres parcelas Heritage de 12,31 kg cada una. La cuarta parcela exige revisar y ampliar la infraestructura.</div>
+        <div class="ex-panel">
+          <h3>Gastos de funcionamiento</h3>
+          <div class="ex-costline"><span>Operación anual por parcela</span><b>60 MGR</b></div>
+          <div class="ex-costline"><span>Electricidad mensual adicional*</span><b>12 MGR</b></div>
+          <div class="ex-costline"><span>Electricidad anual adicional*</span><b>144 MGR</b></div>
+          <div class="ex-costline"><strong>Total anual de parcela nueva</strong><strong>204 MGR</strong></div>
+          <div class="ex-costline"><span>Participación laboral</span><b>10% del neto positivo</b></div>
+          <p class="ex-note">Cada parcela tiene sus propios cuatro trabajadores, herramientas, agua y fertilizantes. El kit y los consumos mantienen las métricas acordadas para P-001. No se agregan sueldos fijos.</p>
         </div>
       </div>
-      <div class="card" style="margin-top:12px">
-        <div class="head"><h2>Costos mensuales de electricidad</h2><span class="pill">PROMEDIO PROVISIONAL</span></div>
-        <div class="row"><span>Primera parcela</span><b>Gratis</b></div>
-        <div class="row"><span>Segunda parcela</span><b id="exElectric2">No instalada</b></div>
-        <div class="row"><span>Tercera parcela</span><b id="exElectric3">No instalada</b></div>
-        <div class="row"><strong>Costo por parcela nueva</strong><strong>12 MGR / mes</strong></div>
-        <div class="row"><strong>Costo anual por parcela nueva</strong><strong>144 MGR</strong></div>
-        <p class="muted">El promedio mensual es un parámetro provisional de juego. La instalación eléctrica de cada parcela adicional se paga una sola vez; el consumo se cobra mensualmente mientras esté activa.</p>
+
+      <div class="ex-section-title"><div><h3>Equipos compartidos</h3><p>La primera parcela recibe estos equipos; no necesitas comprarlos otra vez para P-002 o P-003.</p></div><span class="pill">HASTA 3 PARCELAS</span></div>
+      <div class="ex-panel">
+        <div class="ex-equipment">
+          <article><div style="font-size:25px">💨</div><strong>40 kg</strong><span>Preenfriamiento por tanda</span></article>
+          <article><div style="font-size:25px">❄️</div><strong>40 kg</strong><span>Cámara · capacidad útil</span></article>
+          <article><div style="font-size:25px">⚡</div><strong>10 kVA*</strong><span>Transformador inicial</span></article>
+        </div>
+        <div class="ex-timeline" style="margin-top:12px">
+          <div class="ex-step"><b>1 parcela</b><span>12,31 kg por cosecha</span></div>
+          <div class="ex-step"><b>2 parcelas</b><span>24,62 kg por cosecha</span></div>
+          <div class="ex-step"><b>3 parcelas</b><span>36,93 kg por cosecha</span></div>
+        </div>
+        <p class="ex-note">La capacidad de frío permite atender la cosecha simultánea prevista de tres parcelas (36,93 kg). Hay que coordinar las tandas para no superar 40 kg. Los 10 kVA son una hipótesis de diseño: falta comprobar los picos de arranque de los equipos definitivos.</p>
       </div>
-      <div class="card" style="margin-top:12px">
-        <div class="head"><h2>Estado de cada parcela</h2><span class="muted">Se actualiza con el día de la simulación de 10 años</span></div>
-        <table class="table"><thead><tr><th>Parcela</th><th>Estado</th><th>Producción acumulada</th><th>Gastos</th></tr></thead><tbody id="exParcelRows"></tbody></table>
+
+      <div class="ex-section-title"><div><h3>Cómo progresa cada parcela</h3><p>La parcela nueva no produce desde el día de compra.</p></div></div>
+      <div class="ex-panel">
+        <div class="ex-timeline">
+          <div class="ex-step"><b>01 · Comprar</b><span>Pagas el terreno y su instalación.</span></div>
+          <div class="ex-step"><b>02 · Establecer</b><span>Se plantan las 42 Heritage y empieza su ciclo.</span></div>
+          <div class="ex-step"><b>03 · Producir</b><span>La primera cosecha llega después del período inicial.</span></div>
+        </div>
+        <div class="ex-table-wrap" style="margin-top:14px">
+          <table class="ex-table"><thead><tr><th>Parcela</th><th>Estado</th><th>Producción acumulada</th><th>Gastos acumulados</th></tr></thead><tbody id="exParcelRows"></tbody></table>
+        </div>
       </div>
-      <div class="notice warn" style="margin-top:12px"><b>Parcela 4:</b> no está habilitada. Antes de comprarla hay que comprobar la potencia disponible, ampliar el transformador si hace falta y revisar la capacidad de preenfriamiento y cámara.</div>
-      <div class="notice">* Los 100 MGR de instalación eléctrica y los 12 MGR mensuales son promedios provisionales para el prototipo. El transformador de 10 kVA es una hipótesis de diseño aceptada para el juego, pendiente de dimensionamiento técnico con los equipos definitivos. Los importes no son cotizaciones comerciales.</div>
-      <div class="actions"><button class="btn warn" id="exReset">Reiniciar compras de expansión</button></div>
+      <div class="ex-alert"><b>¿Y la cuarta parcela?</b> Queda fuera de esta etapa. Antes de habilitarla habrá que ampliar o verificar la potencia eléctrica y la capacidad de preenfriamiento y cámara.</div>
+      <p class="ex-note">* Electricidad de 12 MGR/mes, instalación de 100 MGR y transformador de 10 kVA son promedios o hipótesis provisionales para el prototipo, no cotizaciones comerciales ni especificaciones para una instalación real. La proyección usa la simulación independiente de 10 años; no modifica el saldo del simulador de 12 días.</p>
+      <div class="ex-actions"><button class="btn warn" id="exReset">Reiniciar compras de expansión</button></div>
     `;
     main.append(section);
   }
