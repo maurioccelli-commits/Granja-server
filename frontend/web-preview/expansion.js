@@ -32,40 +32,42 @@
   const save = () => localStorage.setItem(KEY, JSON.stringify(state));
   const currentDay = () => Math.max(0, Math.min(3650, Number($("lsDay")?.value || 1)));
 
-  function parcelOperatingResult(startDay, day, annualCost) {
+  function parcelOperatingResult(startDay, day, annualCost, freeYears = 0) {
     const age = Math.max(0, day - startDay);
     let sales = 0, costs = 0, labour = 0, kg = 0;
     for (let year = 0; year < 10; year++) {
       const elapsed = Math.max(0, Math.min(YEAR_DAYS, age - year * YEAR_DAYS));
       if (elapsed <= 0) continue;
       const annualKg = ANNUAL_YIELD[year];
+      const chargedAnnualCost = year < freeYears ? 0 : annualCost;
       for (const harvestDay of HARVEST_DAYS) {
         if (elapsed >= harvestDay) {
           const harvestKg = annualKg / 8;
           const harvestSales = harvestKg * PRICE;
-          const harvestCost = annualCost / 8;
+          const harvestCost = chargedAnnualCost / 8;
           kg += harvestKg;
           sales += harvestSales;
           labour += Math.max(0, harvestSales - harvestCost) * 0.10;
         }
       }
-      costs += annualCost * elapsed / YEAR_DAYS;
+      costs += chargedAnnualCost * elapsed / YEAR_DAYS;
     }
     return {kg,sales,costs,labour,net:sales-costs-labour,age};
   }
 
   function projection(day) {
-    const parcels = [{slot:1,startDay:0,investment:0,annualCost:BASE_ANNUAL_OPERATING,electricity:0}];
+    const parcels = [{slot:1,startDay:0,investment:0,annualCost:BASE_ANNUAL_OPERATING,electricity:0,freeYears:1}];
     for (const purchase of state.purchases) {
       parcels.push({
         slot:purchase.slot,
         startDay:purchase.day,
         investment:BASE_INVESTMENT + ELECTRICAL_INSTALLATION,
         annualCost:BASE_ANNUAL_OPERATING + ELECTRICITY_ANNUAL,
-        electricity:ELECTRICITY_ANNUAL
+        electricity:ELECTRICITY_ANNUAL,
+        freeYears:0
       });
     }
-    const rows = parcels.map(parcel => ({...parcel,...parcelOperatingResult(parcel.startDay,day,parcel.annualCost)}));
+    const rows = parcels.map(parcel => ({...parcel,...parcelOperatingResult(parcel.startDay,day,parcel.annualCost,parcel.freeYears)}));
     const invested = state.purchases.length * (BASE_INVESTMENT + ELECTRICAL_INSTALLATION);
     const sales = rows.reduce((sum,row)=>sum+row.sales,0);
     const costs = rows.reduce((sum,row)=>sum+row.costs,0);
