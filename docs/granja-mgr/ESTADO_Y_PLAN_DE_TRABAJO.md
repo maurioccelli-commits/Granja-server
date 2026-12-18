@@ -313,3 +313,17 @@ Se documentó e incorporó al prototipo web un módulo de expansión de la parce
 - Se mejoró el estilo general de la demo: navegación, jerarquía de títulos, tarjetas, indicadores, botones, campo ilustrativo y adaptación a móvil.
 - Se mantiene la lógica de compra y la proyección separada del simulador de 12 días. No se modificó backend ni se desplegó.
 - Validación pendiente: abrir la demo en navegador, revisar los estados de compra con saldos reales de simulación y corregir cualquier desajuste visual o funcional. No declarar pruebas de navegador hasta ejecutarlas.
+
+
+## 18/12/2026 — Segunda pasada visual: paleta de color
+
+Se reforzó el lenguaje visual del prototipo web para corregir la sensación excesivamente blanca:
+- Fondo general con tonos verdes y tierra, manteniendo contraste y legibilidad.
+- Tarjetas con fondos ligeramente tintados y acentos de color diferenciados.
+- Navegación con colores por sección y estado activo verde.
+- Jerarquía cromática para economía, parcela, almacén, actividad y administración.
+- En expansión: parcelas, estadísticas, equipamiento, etapas y alertas con tonos propios.
+- Botones, tablas, indicadores de progreso y avisos con mayor identidad visual.
+- Se mantiene el diseño adaptable a pantallas pequeñas.
+
+Cambio aplicado en `frontend/web-preview/index.html`. No se desplegó el prototipo ni se modificó producción. La validación visual final debe hacerse en navegador/teléfono.
