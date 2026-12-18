@@ -45,7 +45,7 @@ def search(query, limit):
         info=(page.get("imageinfo") or [{}])[0]; ext=info.get("extmetadata",{})
         license_id=clean(ext.get("LicenseShortName",{}).get("value",""),100)
         normalized=license_id.upper().replace(" ","-")
-        if not any(x in normalized for x in ("CC0","CC-BY","CC-BY-SA")): continue
+        if not any(x in normalized for x in ("CC0","CC-BY","CC-BY-SA","PUBLIC-DOMAIN")): continue
         if any(x in normalized for x in ("NC","ND","GFDL")): continue
         artist=clean(ext.get("Artist",{}).get("value",""),500)
         credit=clean(ext.get("Credit",{}).get("value",""),500)
