@@ -213,6 +213,107 @@ body{background:linear-gradient(145deg,#e4eddf 0%,#f1eee2 48%,#e7eee8 100%);back
  #expansion .ex-panel-grid{grid-template-columns:1fr 1fr}
 }
 
+
+/* Android browser: touch-first responsive layout */
+@media(max-width:760px){
+ body{background:linear-gradient(160deg,#e1eddb 0%,#f2eddf 48%,#e3ece7 100%);background-attachment:fixed}
+ .wrap{width:100%;max-width:100%;padding:10px 11px 26px}
+ .top{position:relative;padding:12px 13px;background:#fbfcf4ed;border:1px solid #cfddc9;border-radius:15px;box-shadow:0 4px 14px #1c432012}
+ .brand{font-size:18px;line-height:1.25}
+ .top .sub{font-size:10px}
+ .tag{font-size:9px;padding:7px 9px;white-space:nowrap}
+ .hero{margin:11px 0 13px;padding:19px 17px;border-radius:19px;background:linear-gradient(135deg,#163c2c,#2d7048 68%,#6b8d4d);box-shadow:0 9px 22px #1c432027}
+ .hero h1{font-size:26px;line-height:1.12}
+ .hero p{font-size:12px;line-height:1.5}
+ .hero>b{font-size:42px}
+ .nav{position:sticky;top:0;z-index:30;display:flex;gap:7px;overflow-x:auto;overscroll-behavior-x:contain;padding:9px 5px;margin:10px -1px 16px;background:#e8efe2ed;border:1px solid #cbdac7;border-radius:14px;box-shadow:0 5px 14px #24482a15;scrollbar-width:none;backdrop-filter:blur(10px)}
+ .nav::-webkit-scrollbar{display:none}
+ .nav button{flex:0 0 auto;min-height:42px;padding:10px 14px;border-radius:11px;font-size:12px;border:1px solid #cbdac8}
+ .nav button:nth-child(2){background:#e8e2f0;color:#5c4a78}
+ .nav button:nth-child(3){background:#f3e2e8;color:#84445b}
+ .nav button:nth-child(4){background:#f7edda;color:#8b6427}
+ .nav button:nth-child(5){background:#dfecef;color:#416d7d}
+ .nav button:nth-child(6){background:#e9e5d8;color:#71613d}
+ .nav button:nth-child(7){background:#e4e6e4;color:#53645a}
+ .nav .active{background:#2f7047;color:#fff;border-color:#2f7047;box-shadow:0 3px 9px #2f704744}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .card{padding:13px;border-radius:15px;background:linear-gradient(150deg,#fffef8,#edf4e9);border-color:#d0dfcc;box-shadow:0 4px 12px #24482a10}
+ .grid>.card:nth-child(4n+1){border-top:3px solid #5b8c5b}
+ .grid>.card:nth-child(4n+2){border-top:3px solid #bd8a3d}
+ .grid>.card:nth-child(4n+3){border-top:3px solid #668da0}
+ .grid>.card:nth-child(4n){border-top:3px solid #a45e75}
+ .label{font-size:10px;line-height:1.35}
+ .value{font-size:21px;line-height:1.2}
+ .sub,.muted{font-size:10px;line-height:1.4}
+ .layout{grid-template-columns:minmax(0,1fr);gap:10px}
+ .head{margin:19px 2px 9px}
+ .head h2{font-size:17px}
+ .field{height:145px;border-radius:13px}
+ .btn{min-height:43px;padding:11px 14px;border-radius:12px;font-size:12px}
+ .actions{gap:8px}
+ .notice{padding:12px;border-radius:12px;font-size:11px}
+ .table{font-size:11px}
+ .table td,.table th{padding:9px 6px}
+ .footer{font-size:10px;line-height:1.5}
+ /* Expansion: colored mobile cards, readable single-column parcels */
+ #expansion .ex-hero{grid-template-columns:1fr;gap:14px;padding:20px 17px;border-radius:19px;background:linear-gradient(145deg,#153b2c,#286746 65%,#66864b);box-shadow:0 9px 22px #1c432027}
+ #expansion .ex-kicker{font-size:9px}
+ #expansion .ex-hero h2{font-size:26px;line-height:1.1}
+ #expansion .ex-hero p{font-size:12px;line-height:1.55}
+ #expansion .ex-hero-visual{max-width:none;gap:8px}
+ #expansion .ex-mini-plot{padding:11px 6px;border-radius:12px;background:#ffffff20;font-size:25px}
+ #expansion .ex-stat{padding:13px;background:linear-gradient(145deg,#e5f0e1,#f8fbf4)}
+ #expansion .ex-stat:nth-child(2){background:linear-gradient(145deg,#f8edda,#fffaf0)}
+ #expansion .ex-stat:nth-child(3){background:linear-gradient(145deg,#e3eef1,#f8fbfb)}
+ #expansion .ex-stat:nth-child(4){background:linear-gradient(145deg,#f3e5eb,#fff8fa)}
+ #expansion .ex-stat .value{font-size:19px;overflow-wrap:anywhere}
+ #expansion .ex-section-title{align-items:flex-start;flex-direction:column;gap:7px;margin:22px 2px 10px}
+ #expansion .ex-section-title h3{font-size:17px}
+ #expansion .ex-section-title p{font-size:11px;line-height:1.45}
+ #expansion .ex-parcels{grid-template-columns:minmax(0,1fr);gap:11px}
+ #expansion .ex-parcel{padding:16px;border-radius:17px}
+ #expansion .ex-parcel.owned{background:linear-gradient(150deg,#e4f1df,#fbfcf6);border:1px solid #a8c8a2;border-top:4px solid #4f8b55}
+ #expansion .ex-parcel.empty{background:linear-gradient(150deg,#fbf0d9,#fffaf0);border:1px solid #dfc98f;border-top:4px solid #c18a35}
+ #expansion .ex-parcel:nth-child(3){background:linear-gradient(150deg,#e8eff1,#f8fbfa);border-color:#c8dce0;border-top:4px solid #668da0}
+ #expansion .ex-parcel-icon{font-size:32px;margin:12px 0 6px}
+ #expansion .ex-parcel h4{font-size:17px}
+ #expansion .ex-parcel p{font-size:12px;line-height:1.5;margin-bottom:11px}
+ #expansion .ex-parcel .ex-fact{font-size:12px;padding:9px 0}
+ #expansion .ex-progress{height:9px;margin:9px 0 12px}
+ #expansion .ex-buy{min-height:46px;font-size:13px;margin-top:10px}
+ #expansion .ex-panel-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+ #expansion .ex-panel{padding:16px;border-radius:16px;background:linear-gradient(150deg,#fffef8,#edf4e9)}
+ #expansion .ex-panel h3{font-size:16px}
+ #expansion .ex-costline{font-size:12px;line-height:1.4;padding:10px 0}
+ #expansion .ex-equipment{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+ #expansion .ex-equipment article{padding:12px 6px;border-radius:12px}
+ #expansion .ex-equipment article:nth-child(1){background:linear-gradient(150deg,#e2eee0,#f4f8ef)}
+ #expansion .ex-equipment article:nth-child(2){background:linear-gradient(150deg,#f8edda,#fff9ed)}
+ #expansion .ex-equipment article:nth-child(3){background:linear-gradient(150deg,#e3eff2,#f7fbfc)}
+ #expansion .ex-equipment strong{font-size:17px}
+ #expansion .ex-equipment span{font-size:9px;line-height:1.35}
+ #expansion .ex-timeline{grid-template-columns:minmax(0,1fr);gap:7px}
+ #expansion .ex-step{padding:12px 14px;border-radius:12px}
+ #expansion .ex-step b{font-size:12px}
+ #expansion .ex-step span{font-size:11px;line-height:1.45}
+ #expansion .ex-table-wrap{margin-left:-4px;margin-right:-4px}
+ #expansion .ex-table{font-size:11px;min-width:470px}
+ #expansion .ex-table th,#expansion .ex-table td{padding:10px 7px}
+ #expansion .ex-alert{font-size:11px;padding:13px;border-radius:13px}
+ #expansion .ex-note{font-size:10px;line-height:1.55}
+ #expansion .ex-actions .btn{width:100%}
+}
+@media(max-width:380px){
+ .wrap{padding-left:9px;padding-right:9px}
+ .brand{font-size:16px}
+ .tag{font-size:8px;padding:6px 7px}
+ .grid{gap:7px}
+ .card{padding:10px}
+ .value{font-size:18px}
+ #expansion .ex-stat .value{font-size:17px}
+ #expansion .ex-equipment strong{font-size:15px}
+}
+
 </style></head><body><main class="wrap">
 <header class="top"><div class="brand">🌱 Mini Granja MGR <div class="sub">Primera versión · simulador web</div></div><div class="tag">FALSO MGR · PRUEBAS</div></header>
 <section class="hero"><div><div class="label" style="color:#c9dfad">CICLO AGRÍCOLA HERITAGE</div><h1 id="heroTitle">Tu granja está lista</h1><p id="heroText">42 plantas · 12 días de juego · 8 cosechas.</p></div><b>🍓</b></section>
