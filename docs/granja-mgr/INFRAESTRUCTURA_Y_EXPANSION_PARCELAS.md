@@ -92,7 +92,18 @@ Se agrega una sección de expansión conectada al control de tiempo de la simula
 
 El módulo calcula un saldo proyectado independiente del panel económico de 12 días; no lo modifica ni comparte su saldo. Es una simulación local independiente: no modifica cuentas reales, MGR on-chain, el saldo del backend Rust, ni bases de datos. Las compras pueden reiniciarse desde el panel.
 
-## 8. Parámetros que siguen provisionales
+## 8. Primera proyección económica del módulo
+
+Con la curva Heritage existente, precio de 9,105 MGR/kg, 105 kg/año adultos, ocho cosechas, primer año gratuito de P-001, 60 MGR/año de operación y los importes eléctricos provisionales:
+
+- La segunda parcela alcanza el umbral de compra alrededor del día 456 de la simulación.
+- La tercera parcela alcanza el umbral alrededor del día 684.
+- La primera cosecha de P-002 se proyecta alrededor del día 502; la de P-003, alrededor del día 730.
+- Al completar diez años simulados, la proyección de caja de las tres parcelas ronda 15.995 MGR después de inversiones, operación, electricidad y participación laboral.
+
+Es una proyección matemática de los supuestos del prototipo, no un resultado de prueba en navegador ni una garantía de rentabilidad. Indica que la expansión es alcanzable y que el saldo final queda muy por debajo de 100.000 MGR, pero todavía debe revisarse si la acumulación de aproximadamente 16.000 MGR es demasiado alta para la experiencia buscada.
+
+## 9. Parámetros que siguen provisionales
 
 1. Costo de instalación eléctrica de 100 MGR por parcela nueva.
 2. Costo mensual de electricidad de 12 MGR por parcela nueva.
