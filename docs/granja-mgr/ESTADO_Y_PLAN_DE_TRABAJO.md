@@ -297,7 +297,7 @@ Se documentó e incorporó al prototipo web un módulo de expansión de la parce
 - La electricidad de la primera parcela es gratuita.
 - Preenfriamiento 40 kg por tanda y cámara frigorífica 40 kg útiles, compartidos por tres parcelas.
 - Transformador inicial de diseño 10 kVA; la cuarta parcela queda bloqueada hasta revisar ampliación.
-- Las compras de expansión se guardan en localStorage del navegador.
+- Las compras de expansión se guardan en localStorage del navegador. El módulo calcula un saldo proyectado propio y no altera el saldo del panel económico principal de 12 días.
 
 ### Límites y validación pendiente
 - La demo sigue siendo un prototipo estático local; no es persistencia de backend.
