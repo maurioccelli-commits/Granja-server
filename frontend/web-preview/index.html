@@ -87,6 +87,79 @@ body{background:radial-gradient(ellipse at 12% 0%,#e7efdf 0,transparent 34%),var
 .footer{padding:14px 3px;border-top:1px solid var(--line)}
 @media(max-width:760px){.wrap{padding:12px}.hero{min-height:132px}.hero>b{font-size:46px}.field{height:145px}}
 
+
+/* Color pass: richer agricultural palette, less white-on-white */
+:root{
+ --f:#173b2d;--g:#3f7950;--bg:#e9efe4;--paper:#fbfcf6;--ink:#20372a;--muted:#65796a;--line:#d4dfd0;
+ --berry:#8b3d59;--berry-soft:#f4e5eb;--sun:#b77b25;--sun-soft:#fbf0d8;--sky:#477d91;--sky-soft:#e4f0f3;--leaf-soft:#e3efdf;
+}
+body{background:linear-gradient(145deg,#e4eddf 0%,#f1eee2 48%,#e7eee8 100%);background-attachment:fixed}
+.top{background:#fbfcf6d9;border:1px solid #d8e3d4;border-radius:15px;padding:12px 15px;box-shadow:0 5px 18px #1d42200d}
+.brand{color:#173b2d}
+.tag{background:#f3e4bd;color:#79551d;border:1px solid #e7d39e}
+.hero{background:linear-gradient(115deg,#173b2d 0%,#286447 58%,#477c53 100%);border:1px solid #285b3e}
+.hero b{filter:drop-shadow(0 7px 5px #102b1d55)}
+.nav{border-color:#cbd9c8}
+.nav button{background:#dce8d9;color:#31563b;border:1px solid #cbdac8}
+.nav button:nth-child(2){background:#e8e2f0;color:#5c4a78}
+.nav button:nth-child(3){background:#f3e2e8;color:#84445b}
+.nav button:nth-child(4){background:#f7edda;color:#8b6427}
+.nav button:nth-child(5){background:#dfecef;color:#416d7d}
+.nav button:nth-child(6){background:#e9e5d8;color:#71613d}
+.nav button:nth-child(7){background:#e4e6e4;color:#53645a}
+.nav .active{background:#2f7047;color:#fff;border-color:#2f7047}
+.card{background:linear-gradient(155deg,#fffef9,#f5f8ef);border-color:#d5e0d1;box-shadow:0 5px 16px #203e2612}
+.grid>.card:nth-child(4n+1){border-top:3px solid #5b8c5b}
+.grid>.card:nth-child(4n+2){border-top:3px solid #bd8a3d}
+.grid>.card:nth-child(4n+3){border-top:3px solid #668da0}
+.grid>.card:nth-child(4n){border-top:3px solid #a45e75}
+.value{color:#1f4930}
+.grid>.card:nth-child(4n+2) .value{color:#94651e}
+.grid>.card:nth-child(4n+3) .value{color:#426f83}
+.grid>.card:nth-child(4n) .value{color:#8b4960}
+.pill{background:#e1eddf;color:#356440;border:1px solid #c6dbc3}
+.notice{background:#e5f0e1;color:#315d37;border-left:4px solid #6d9a61}
+.notice.warn{background:#fbefd7;color:#805a20;border-left-color:#c18a35}
+.field{background:repeating-linear-gradient(90deg,transparent 0 37px,#ffffff28 37px 40px),linear-gradient(180deg,#d4e7cb 0 42%,#88ad70 42% 100%);border-color:#a9c49e}
+.bar{background:#dce8d9}
+.bar i{background:linear-gradient(90deg,#a4c77c,#3e8050)}
+.btn{background:#e4ebdf;color:#31563a;border:1px solid #d0ddca}
+.btn.primary{background:linear-gradient(135deg,#39784b,#255d3c);color:white;border-color:#2c6841}
+.btn.warn{background:#f5e3d9;color:#934c3e;border-color:#e8c9bc}
+.table th{background:#e8efe4;color:#46624b}
+.table td,.table th{border-color:#d9e3d5}
+.head h2{color:#254d32}
+#parcel .card,#economy .card,#stock .card,#activity .card,#admin .card,#longsim .card{border-color:#d4dfd0}
+#parcel .layout>.card:first-child{background:linear-gradient(150deg,#f3f8ed,#e5f0df)}
+#parcel .layout>.card:last-child{background:linear-gradient(150deg,#f8f1e3,#f4ead6)}
+#economy .head+.notice{box-shadow:inset 0 0 0 1px #eed9ad}
+#stock .layout>.card:first-child{background:linear-gradient(150deg,#eaf3e7,#f8fbf4)}
+#stock .layout>.card:last-child{background:linear-gradient(150deg,#e9f1f3,#f8fbfa)}
+#activity .card{background:linear-gradient(145deg,#fbfcf6,#edf3e9)}
+#admin .card{background:linear-gradient(145deg,#f7f8f3,#e9eee8)}
+#longsim .card{background:linear-gradient(145deg,#fffef9,#eef4e9)}
+#expansion{--paper:#f9fcf5;--line:#d0dfcd;--muted:#627967}
+#expansion .ex-hero{background:linear-gradient(120deg,#153b2c,#286746 58%,#5c8050)}
+#expansion .ex-stat:nth-child(1){background:linear-gradient(145deg,#e5f0e1,#f8fbf4)}
+#expansion .ex-stat:nth-child(2){background:linear-gradient(145deg,#f8edda,#fffaf0)}
+#expansion .ex-stat:nth-child(3){background:linear-gradient(145deg,#e3eef1,#f8fbfb)}
+#expansion .ex-stat:nth-child(4){background:linear-gradient(145deg,#f3e5eb,#fff8fa)}
+#expansion .ex-parcel.owned{background:linear-gradient(155deg,#edf6e9,#fbfcf6);border-color:#a8c8a2;box-shadow:inset 0 4px #4f8b55,0 7px 18px #24482a12}
+#expansion .ex-parcel.empty{background:linear-gradient(155deg,#f8efd9,#fffaf0);border-color:#dfc98f}
+#expansion .ex-parcel:nth-child(2){background:linear-gradient(155deg,#f1f5e9,#fbfcf6)}
+#expansion .ex-parcel:nth-child(3){background:linear-gradient(155deg,#f8f0df,#fffaf2)}
+#expansion .ex-equipment article{background:linear-gradient(145deg,#e2eee0,#f4f8ef);border:1px solid #d2e2ce}
+#expansion .ex-equipment article:nth-child(2){background:linear-gradient(145deg,#f8edda,#fff9ed);border-color:#ebddbd}
+#expansion .ex-equipment article:nth-child(3){background:linear-gradient(145deg,#e3eff2,#f7fbfc);border-color:#d2e2e5}
+#expansion .ex-step{background:linear-gradient(145deg,#e8f1e3,#f7faf3);border-color:#d2e0cd}
+#expansion .ex-step:nth-child(2){background:linear-gradient(145deg,#f8eedc,#fffaf0);border-color:#eadbb9}
+#expansion .ex-step:nth-child(3){background:linear-gradient(145deg,#e7eff2,#f8fbfc);border-color:#d4e1e4}
+#expansion .ex-alert{background:#fbefd8;color:#79571f;border-left:4px solid #c28b37}
+#expansion .ex-progress{background:#dce8d8}
+#expansion .ex-progress i{background:linear-gradient(90deg,#b0ca79,#3d8050)}
+#expansion .ex-table th{background:#e5eee1;color:#49664d}
+.footer{color:#627667}
+
 </style></head><body><main class="wrap">
 <header class="top"><div class="brand">🌱 Mini Granja MGR <div class="sub">Primera versión · simulador web</div></div><div class="tag">FALSO MGR · PRUEBAS</div></header>
 <section class="hero"><div><div class="label" style="color:#c9dfad">CICLO AGRÍCOLA HERITAGE</div><h1 id="heroTitle">Tu granja está lista</h1><p id="heroText">42 plantas · 12 días de juego · 8 cosechas.</p></div><b>🍓</b></section>
