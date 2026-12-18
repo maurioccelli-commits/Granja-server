@@ -30,7 +30,7 @@
   }
   let state = readState();
   const save = () => localStorage.setItem(KEY, JSON.stringify(state));
-  const currentDay = () => Math.max(0, Math.min(3650, Number($("lsDay")?.value || 1) - 1));
+  const currentDay = () => Math.max(0, Math.min(3650, Number($("lsDay")?.value || 1)));
 
   function parcelOperatingResult(startDay, day, annualCost) {
     const age = Math.max(0, day - startDay);
