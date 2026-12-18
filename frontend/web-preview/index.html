@@ -58,6 +58,17 @@ body.easy-mode .card h2,body.easy-mode .head h2{font-size:23px}
 body.easy-mode td,body.easy-mode th{font-size:15px;padding:13px 10px}
 @media(max-width:760px){.top{align-items:flex-start;flex-wrap:wrap}.top>.actions{flex-wrap:wrap}.nav button{min-height:50px}.card{padding:15px}}
 
+
+/* Galería de etapas: fotos reales, lectura simple y adaptable */
+.cycle-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}
+.cycle-photo-card{overflow:hidden;padding:12px}
+.cycle-photo-card img{display:block;width:100%;height:170px;object-fit:cover;border-radius:13px}
+.cycle-photo-card h3{font-size:16px;margin:10px 2px 3px;color:#294632}
+.cycle-photo-card p{font-size:13px;color:var(--muted);margin:0 2px 3px}
+.photo-credits{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+.photo-credits a{color:#3e7045;font-weight:700}
+@media(max-width:620px){.cycle-gallery{grid-template-columns:1fr;gap:10px}.cycle-photo-card{display:grid;grid-template-columns:112px minmax(0,1fr);gap:10px;align-items:center}.cycle-photo-card img{height:104px}.cycle-photo-card h3{margin-top:0}}
+
 /* Ilustraciones originales y acabado final de beta */
 .hero-berry{width:clamp(92px,14vw,150px);height:auto;flex:0 0 auto;filter:drop-shadow(0 12px 14px rgba(0,0,0,.18));position:relative;z-index:1}
 .hero-photo{aspect-ratio:1/1;object-fit:cover;border-radius:22px;border:3px solid rgba(255,255,255,.7)}
@@ -144,7 +155,7 @@ body.easy-mode td,body.easy-mode th{font-size:15px;padding:13px 10px}
 <section id="stock" class="screen"><div class="grid"><div class="card"><div class="label">Agua y riego</div><div class="value">Cubierto año 1</div><div class="sub">Paquete de bienvenida</div></div><div class="card"><div class="label">Fertilizantes</div><div class="value">Cubiertos año 1</div><div class="sub">Paquete de bienvenida</div></div><div class="card"><div class="label">Tratamientos</div><div class="value">Cubiertos año 1</div><div class="sub">Paquete de bienvenida</div></div><div class="card"><div class="label">Herramientas</div><div class="value">4 asignadas</div><div class="sub">Vencen al terminar el año 1</div></div></div><div class="card tool-photo-card"><h2>Herramientas de poda</h2><img class="tool-photo" src="/assets/commons/herramientas-agricolas-my-trusty-gardening-gloves-secateurs-which-need-.jpg" alt="Guantes de jardinería y tijera de poda" loading="lazy"><p class="muted">La poda y el mantenimiento forman parte del trabajo del equipo de la parcela.</p></div><div class="card"><div class="head"><h2>Cobertura operativa del segundo año</h2><span class="pill" id="stockYear2Status">Cubierto por bienvenida</span></div><p class="muted" id="stockYear2Note">Al terminar el primer año habrá que comprar el paquete operativo. La compra registra costos por rubro; no representa todavía cantidades físicas en almacén.</p></div><div class="layout"><div class="card"><h2>Personal por parcela</h2><div class="row"><span>Riego</span><b>Básico · 60%</b></div><div class="row"><span>Fertilización</span><b>Básico · 60%</b></div><div class="row"><span>Tratamientos</span><b>Básico · 60%</b></div><div class="row"><span>Cosecha</span><b>Básico · 60%</b></div></div><div class="card"><h2>Costos</h2><div class="notice">Durante los primeros 12 días reales, los costos incluidos están cubiertos. Los importes y consumos posteriores se calibrarán.</div><div class="row"><span>Salarios normales</span><b>Desde el próximo año</b></div><div class="row"><span>Reposición herramientas</span><b>Al vencimiento</b></div></div></div></section>
 <section id="activity" class="screen"><div class="card"><h2>Registro de actividad</h2><div id="logs" class="log"></div></div></section>
 <section id="admin" class="screen"><div class="notice warn">Panel local de pruebas. No tiene autenticación ni permisos de servidor. No usar para jugadores reales ni fondos reales.</div><div class="grid"><div class="card"><div class="label">Jugadores demo</div><div class="value">1</div></div><div class="card"><div class="label">Granjas</div><div class="value">1</div></div><div class="card"><div class="label">Eventos procesados</div><div class="value" id="events">0</div></div><div class="card"><div class="label">Motor</div><div class="value">Manual</div></div></div><div class="layout"><div class="card"><h2>Controles administrativos</h2><p class="muted">Avanzar calendario, ejecutar ciclo o reiniciar los datos de prueba.</p><div class="actions"><button class="btn primary" id="adminAdvance">Avanzar día</button><button class="btn" id="adminComplete">Ejecutar año</button><button class="btn warn" id="reset">Reiniciar prueba</button></div><div class="notice">El reinicio elimina solo los datos locales de esta simulación.</div></div><div class="card"><h2>Parámetros del escenario</h2><div class="row"><span>Plantas Heritage</span><b>42</b></div><div class="row"><span>Producción adulta</span><b>105 kg/año</b></div><div class="row"><span>Curva simulada</span><b>15% → 100%</b></div><div class="row"><span>Precio de prueba</span><b>9.105 MGR/kg</b></div><div class="row"><span>Mercado</span><b>Compra todo</b></div></div></div></section>
-<div class="footer">Simulador web local. Guarda el estado en este navegador. No utiliza Telegram, PostgreSQL, TON ni MGR real. La curva lineal y la distribución de cosechas son hipótesis para estimar resultados, no reglas agronómicas definitivas.</div>
+<div class="footer">Fotografías de Wikimedia Commons · <a href="/assets/commons/ATTRIBUTION.md" target="_blank" rel="noopener">ver autores, fuentes y licencias</a>. Simulador web local. Guarda el estado en este navegador. No utiliza Telegram, PostgreSQL, TON ni MGR real. La curva lineal y la distribución de cosechas son hipótesis para estimar resultados, no reglas agronómicas definitivas.</div>
 
 <section id="longsim" class="screen">
  <div class="head"><h2>Simulación económica · Heritage</h2><span class="pill">10 AÑOS · 3.650 DÍAS</span></div>
@@ -167,6 +178,13 @@ body.easy-mode td,body.easy-mode th{font-size:15px;padding:13px 10px}
  <div class="layout">
   <div class="card"><h2>Producción anual prevista</h2><p class="muted">Cada barra representa la cosecha total estimada de ese año.</p><div id="lsProductionBars"></div></div>
   <div class="card"><h2>Resultado neto por año</h2><p class="muted">Ventas menos costos y participación del equipo.</p><div id="lsProfitBars"></div></div>
+ </div>
+
+ <div class="head"><h2>El cultivo en imágenes</h2><span class="muted">De la planta a la fruta</span></div>
+ <div class="cycle-gallery" aria-label="Etapas y elementos del cultivo de frambuesa">
+  <article class="card cycle-photo-card"><img src="/assets/commons/frambuesa-planta-rubus-idaeus-3zz-jpg.jpg" alt="Planta de frambuesa Rubus idaeus" loading="lazy"><div><h3>La planta</h3><p>El cultivo crece y desarrolla su capacidad productiva.</p></div></article>
+  <article class="card cycle-photo-card"><img src="/assets/commons/cultivo-hileras-new-raspberry-plantation-2-geograph-org-uk-11916.jpg" alt="Hileras de una plantación de frambuesas" loading="lazy"><div><h3>La parcela</h3><p>Las plantas forman parte de una misma unidad de trabajo.</p></div></article>
+  <article class="card cycle-photo-card"><img src="/assets/commons/frambuesa-fruto-rojo-raspberries-1426859-960-720-jpg.jpg" alt="Frambuesas rojas maduras" loading="lazy"><div><h3>La cosecha</h3><p>La fruta madura se recoge y pasa a la venta.</p></div></article>
  </div>
  <div class="card" style="margin-top:12px"><div class="head"><h2>¿Qué nos cuenta el cultivo?</h2><span class="pill" id="lsPhaseTag">Desarrollo</span></div><p id="lsStory" style="margin:4px 0 0">La planta se está estableciendo y su producción aumenta.</p></div>
  <div class="card" style="margin-top:12px"><div class="head"><h2>Detalle del año seleccionado</h2><span class="muted" id="lsSelectedYear">Año 1</span></div><table class="table"><thead><tr><th>Concepto</th><th>Año completo</th><th>Al día actual</th></tr></thead><tbody id="lsDetail"></tbody></table></div>
