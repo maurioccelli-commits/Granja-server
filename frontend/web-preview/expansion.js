@@ -30,7 +30,7 @@
   }
   let state = readState();
   const save = () => localStorage.setItem(KEY, JSON.stringify(state));
-  const currentDay = () => Math.max(0, Math.min(3650, Number($("lsDay")?.value || 1)));
+  const currentDay = () => Math.max(0, Math.min(365, Math.round((Number(($("day")?.textContent || "0").split("/")[0]) || 0) * 365 / 12)));
 
   function parcelOperatingResult(startDay, day, annualCost, freeYears = 0) {
     const age = Math.max(0, day - startDay);
@@ -202,7 +202,7 @@
       </div>
       <div class="ex-alert"><b>¿Y la cuarta parcela?</b> Queda fuera de esta etapa. Antes de habilitarla habrá que ampliar o verificar la potencia eléctrica y la capacidad de preenfriamiento y cámara.</div>
       <p class="ex-note">* Electricidad de 12 MGR/mes, instalación de 100 MGR y transformador de 10 kVA son promedios o hipótesis provisionales para el prototipo, no cotizaciones comerciales ni especificaciones para una instalación real. La proyección usa la simulación independiente de 10 años; no modifica el saldo del simulador de 12 días.</p>
-      <div class="ex-actions"><button class="btn warn" id="exReset">Reiniciar compras de expansión</button></div>
+
     `;
     main.append(section);
   }
@@ -263,20 +263,10 @@
     render();
   }
 
-  function reset() {
-    if (!confirm("¿Reiniciar las compras de la segunda y tercera parcela en esta simulación?")) return;
-    state = {version:1,purchases:[]};
-    save();
-    render();
-  }
-
   addInterface();
   $("exBuy2").addEventListener("click",()=>buy(2));
   $("exBuy3").addEventListener("click",()=>buy(3));
-  $("exReset").addEventListener("click",reset);
-  $("lsDay")?.addEventListener("input",render);
-  ["lsMinus","lsPlus","lsNextHarvest","lsNextYear","lsReset"].forEach(id => {
-    $(id)?.addEventListener("click",()=>setTimeout(render,0));
-  });
+
+  $("advance")?.addEventListener("click",()=>setTimeout(render,0));
   render();
 })();
