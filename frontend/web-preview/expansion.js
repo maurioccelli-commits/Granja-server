@@ -102,9 +102,9 @@
           <p>La primera parcela ya está preparada. Ahorra con su producción y compra terrenos vacíos para ampliar tu granja. Las nuevas parcelas tienen sus propios gastos y comienzan a producir después de establecerse.</p>
         </div>
         <div class="ex-hero-visual" aria-label="Tres parcelas de la granja">
-          <div class="ex-mini-plot">🍓<small>P-001</small></div>
-          <div class="ex-mini-plot">🌱<small>P-002</small></div>
-          <div class="ex-mini-plot">🌱<small>P-003</small></div>
+          <div class="ex-mini-plot"><img src="assets/commons/frambuesa-planta-rubus-idaeus-5zz-jpg.jpg" alt="Frambuesa en cultivo" loading="lazy"><small>P-001</small></div>
+          <div class="ex-mini-plot"><img src="assets/commons/cultivo-hileras-new-raspberry-plantation-2-geograph-org-uk-11916.jpg" alt="Hileras de cultivo" loading="lazy"><small>P-002</small></div>
+          <div class="ex-mini-plot"><img src="assets/commons/frambuesa-fruto-raspberries-rubus-idaeus-jpg.jpg" alt="Frambuesas cosechadas" loading="lazy"><small>P-003</small></div>
         </div>
       </div>
 
