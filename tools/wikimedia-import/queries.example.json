@@ -30,5 +30,17 @@
   {
     "name": "cosecha-manual-frambuesas",
     "query": "hand picking raspberries ripe fruit harvest"
+  },
+  {
+    "name": "frambuesa-fruto-en-planta",
+    "query": "Raspberries closeup growing"
+  },
+  {
+    "name": "cosecha-manual-manos",
+    "query": "Raspberries in hands close-up"
+  },
+  {
+    "name": "cosecha-fruta-recien-recogida",
+    "query": "JustPickedRaspberries"
   }
 ]
