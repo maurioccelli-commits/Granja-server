@@ -305,3 +305,11 @@ Se documentó e incorporó al prototipo web un módulo de expansión de la parce
 - Los 10 kVA requieren dimensionamiento técnico real; no usar como especificación de instalación.
 - No se modificó ni desplegó el backend Rust, no se aplicaron migraciones, no se modificó PostgreSQL y no se tocó la granja de producción.
 - No se declara prueba de navegador ni despliegue. Pendiente ejecutar validación automatizada de sintaxis/funcionalidad del módulo y revisar la progresión económica en la demo.
+
+### Mejora visual de la demo — 2026-12-18
+- Se rediseñó la pestaña Expansión con encabezado visual de crecimiento, tarjetas separadas para P-001/P-002/P-003, estados dinámicos, progreso de establecimiento y costos desglosados.
+- Se reorganizó la información en bloques: parcelas, inversión inicial, gastos de funcionamiento, infraestructura compartida y pasos de expansión.
+- Se añadieron capacidades visibles de preenfriamiento/cámara/transformador y kilos simultáneos para una, dos y tres parcelas.
+- Se mejoró el estilo general de la demo: navegación, jerarquía de títulos, tarjetas, indicadores, botones, campo ilustrativo y adaptación a móvil.
+- Se mantiene la lógica de compra y la proyección separada del simulador de 12 días. No se modificó backend ni se desplegó.
+- Validación pendiente: abrir la demo en navegador, revisar los estados de compra con saldos reales de simulación y corregir cualquier desajuste visual o funcional. No declarar pruebas de navegador hasta ejecutarlas.
