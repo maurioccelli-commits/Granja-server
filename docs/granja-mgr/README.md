@@ -24,6 +24,7 @@ Esta carpeta es la guía de referencia del nuevo juego agrícola independiente M
 - `ESQUEMA_LOGICO_POSTGRESQL.md`: esquema lógico desde una base nueva, sin migración ejecutable.
 - `PRIMERA_VERSION_0_1.md`: alcance y limitaciones de la primera base Rust.
 - `PENDIENTES_MEJORAS_FUTURAS.md`: mejoras agronómicas, cálculos de infraestructura y ampliaciones futuras que no bloquean la primera versión jugable.
+- `INFRAESTRUCTURA_Y_EXPANSION_PARCELAS.md`: capacidad compartida de frío, electricidad, transformador y costos de expansión de parcelas.
 
 ## Regla de mantenimiento
 
