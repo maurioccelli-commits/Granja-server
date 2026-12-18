@@ -139,6 +139,7 @@ body.easy-mode td,body.easy-mode th{font-size:15px;padding:13px 10px}
 <div class="grid"><div class="card"><div class="label">Superficie</div><div class="value">101 m²</div></div><div class="card"><div class="label">Plantas</div><div class="value">42</div><div class="sub">Frambuesa Heritage</div></div><div class="card"><div class="label">Salud del cultivo</div><div class="value">100%</div></div><div class="card"><div class="label">Producción adulta</div><div class="value">105 kg/año</div></div></div>
 <div class="layout"><div class="card"><h2>Tu cultivo</h2><div class="field"><img class="farm-illustration farm-photo" src="/assets/commons/frambuesa-planta-rubus-idaeus-4zz-jpg.jpg" alt="Planta de frambuesa" loading="lazy"></div><div class="metric"><span>Capacidad de producción</span><b id="parcelCapacity">15%</b></div><div class="bar"><i id="parcelCapacityBar" style="width:15%"></i></div><div class="metric"><span>Fruta vendida</span><b id="parcelKg">0.000 kg</b></div><div class="metric"><span>Cosechas realizadas</span><b id="parcelHarvests">0 / 8</b></div></div>
 <div class="card"><h2>Tu equipo</h2><p>Cuatro trabajadores se ocupan del riego, los cuidados y la cosecha.</p><div class="notice">El equipo recibe el 10% de las ganancias netas y trabaja automáticamente.</div><p class="muted">La parcela y las plantas siguen siendo tuyas después del primer año. Para continuar, tendrás que reponer los insumos y herramientas.</p></div></div>
+<div class="card" style="margin-top:14px"><div class="head"><h2>🌱 Ampliar tu granja</h2><span class="pill" id="secondParcelStatus">Disponible</span></div><p>La primera parcela fue parte de tu bienvenida. Puedes comprar una segunda parcela de 101 m² por <b>150 MGR</b>.</p><div class="row"><span>Precio del terreno</span><b>150 MGR</b></div><div class="row"><span>Tu saldo</span><b id="parcelPurchaseBalance">0.000000000 MGR</b></div><div class="actions"><button class="btn primary" id="buySecondParcel">Comprar solo el terreno · 150 MGR</button></div><div class="notice" id="parcelPurchaseNotice">La compra incluye únicamente el terreno. No agrega cultivo ni equipamiento productivo.</div></div>
 </section><section id="economy" class="screen">
 <div class="grid"><div class="card"><div class="label">Tu saldo</div><div class="value" id="eBalance">0.000000000</div><div class="sub">MGR de la demo</div></div><div class="card"><div class="label">Ingresos por ventas</div><div class="value" id="eIncome">0.000</div><div class="sub">MGR</div></div><div class="card"><div class="label">Gastos registrados</div><div class="value" id="eExpenses">0.000</div><div class="sub">MGR</div></div><div class="card"><div class="label">Resultado acumulado</div><div class="value" id="profit">0.000</div><div class="sub">MGR</div></div></div>
 <div class="head"><h2>Preparar el próximo año</h2><span class="pill">PAQUETE OPERATIVO</span></div>
@@ -149,6 +150,7 @@ body.easy-mode td,body.easy-mode th{font-size:15px;padding:13px 10px}
 </section>
 <section id="stock" class="screen">
 <div class="grid"><div class="card"><div class="label">Agua y riego</div><div class="value">Cubiertos</div><div class="sub">Primer año</div></div><div class="card"><div class="label">Fertilizantes</div><div class="value">Cubiertos</div><div class="sub">Primer año</div></div><div class="card"><div class="label">Tratamientos</div><div class="value">Cubiertos</div><div class="sub">Primer año</div></div><div class="card"><div class="label">Herramientas</div><div class="value">4 disponibles</div><div class="sub">Primer año</div></div></div>
+<div class="card" id="coldRoomCard" style="margin:14px 0"><div class="head"><h2>❄️ Cámara de frío</h2><span class="pill">COMPARTIDA</span></div><p>La primera parcela ya cuenta con cámara de frío, incluida en el equipamiento inicial.</p><div class="row"><span>Uso de la cámara</span><b id="coldRoomStatus">En servicio</b></div><div class="row"><span>Última cosecha refrigerada</span><b id="coldRoomLast">0.000 kg</b></div><div class="row"><span>Mayor cosecha de una tanda</span><b id="coldRoomPeak">0.000 kg</b></div><div class="notice" id="coldRoomNotice">La fruta cosechada pasa por la cámara y se vende automáticamente al comprador central. La capacidad física exacta y su costo de ampliación siguen pendientes de definición; no se inventa una compra.</div><p class="muted" id="coldRoomFuture">La cámara es infraestructura compartida: antes de sumar capacidad para otra parcela se comprobará la necesidad real, ampliando primero si hace falta.</p></div>
 <div class="card"><h2>Herramientas manuales de la parcela</h2><p class="muted">El kit de trabajo para preparar la tierra, regar y cuidar las plantas.</p>
 <div class="row"><span><b>✂️ Tijera de poda y cosecha</b><br><span class="muted">Corta ramas y permite recolectar la fruta.</span></span><b>1 unidad</b></div>
 <div class="row"><span><b>🚿 Regadera</b><br><span class="muted">Permite regar manualmente las plantas.</span></span><b>1 unidad</b></div>
@@ -174,8 +176,8 @@ body.easy-mode td,body.easy-mode th{font-size:15px;padding:13px 10px}
 const KEY="mgr-cycle-demo-v1",PRICE=9.105,ADULT=105,SCHEDULE=[1,2,4,5,7,8,10,12];
 const $=id=>document.getElementById(id);
 const fmt=(n,d=3)=>Number(n).toFixed(d);
-function initial(){return {day:0,balance:0,kg:0,income:0,expenses:0,year2PackagePurchased:false,expenseEntries:[],harvests:[],logs:[{day:0,text:"Paquete de bienvenida entregado: parcela, 42 plantines, trabajadores, herramientas e insumos para un año."}],done:false};}
-function read(){try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&Number.isInteger(x.day)&&Array.isArray(x.harvests)&&Array.isArray(x.logs)){x.expenses=Number(x.expenses)||0;x.year2PackagePurchased=Boolean(x.year2PackagePurchased);x.expenseEntries=Array.isArray(x.expenseEntries)?x.expenseEntries:[];return x;}}catch(e){}return initial();}
+function initial(){return {day:0,balance:0,kg:0,income:0,expenses:0,year2PackagePurchased:false,secondParcelPurchased:false,landPurchases:[],coldRoomLastKg:0,coldRoomPeakKg:0,expenseEntries:[],harvests:[],logs:[{day:0,text:"Paquete de bienvenida entregado: parcela, 42 plantines, trabajadores, herramientas e insumos para un año."}],done:false};}
+function read(){try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&Number.isInteger(x.day)&&Array.isArray(x.harvests)&&Array.isArray(x.logs)){x.expenses=Number(x.expenses)||0;x.year2PackagePurchased=Boolean(x.year2PackagePurchased);x.secondParcelPurchased=Boolean(x.secondParcelPurchased);x.landPurchases=Array.isArray(x.landPurchases)?x.landPurchases:[];x.coldRoomLastKg=Number(x.coldRoomLastKg)||0;x.coldRoomPeakKg=Number(x.coldRoomPeakKg)||0;x.expenseEntries=Array.isArray(x.expenseEntries)?x.expenseEntries:[];return x;}}catch(e){}return initial();}
 let s=read();
 function persist(){localStorage.setItem(KEY,JSON.stringify(s));}
 function note(text){s.logs.unshift({day:s.day,text:text});}
@@ -184,7 +186,8 @@ function harvest(i){
  const kg=ADULT*((lo+hi)/2)/8;
  const credit=Math.round(kg*PRICE*1e9)/1e9;
  s.kg+=kg;s.balance=Math.round((s.balance+credit)*1e9)/1e9;s.income+=credit;
- s.harvests.push({day:s.day,n:i+1,kg:kg,credit:credit});
+ s.coldRoomLastKg=kg;s.coldRoomPeakKg=Math.max(s.coldRoomPeakKg,kg);
+ s.harvests.push({day:s.day,n:i+1,kg:kg,credit:credit,coldStored:true});
  note("Cosecha "+(i+1)+": "+fmt(kg,6)+" kg. Venta automática: "+fmt(credit,9)+" MGR de la demo.");
 }
 function buyYear2Package(){
@@ -195,6 +198,15 @@ function buyYear2Package(){
  s.balance=Math.round((s.balance-cost)*1e9)/1e9;s.expenses=Math.round((s.expenses+cost)*1e9)/1e9;s.year2PackagePurchased=true;
  s.expenseEntries.push(...[{description:"Agua y riego",amount:23.01},{description:"Fertilizantes",amount:20.64},{description:"Tratamientos fitosanitarios",amount:20.24},{description:"Control de malezas",amount:8.39},{description:"Reposición de herramientas y equipos",amount:114.93}].map(item=>({day:s.day,description:item.description,amount:item.amount})));
  note("Compra del paquete operativo del segundo año: 187.21 MGR. Se descuentan agua, fertilizantes, tratamientos, control de malezas y reposición de herramientas.");persist();render();
+}
+function buySecondParcel(){
+ const cost=150;
+ if(s.secondParcelPurchased){$("parcelPurchaseNotice").textContent="La segunda parcela ya es tuya.";return;}
+ if(s.balance+1e-9<cost){$("parcelPurchaseNotice").textContent="Todavía no tienes saldo suficiente. Necesitas 150 MGR.";return;}
+ s.balance=Math.round((s.balance-cost)*1e9)/1e9;s.secondParcelPurchased=true;
+ s.landPurchases.push({day:s.day,description:"Compra de segunda parcela (solo terreno)",amount:cost});
+ note("Compraste la segunda parcela por 150 MGR. Solo se adquirió el terreno: no incluye plantas, trabajadores, herramientas, riego ni insumos.");
+ persist();render();
 }
 function advance(){
  if(s.done)return;
@@ -215,7 +227,9 @@ function render(){
  $("heroTitle").textContent=s.done?"Primer ciclo completado":"Tu granja está en marcha";
  $("heroText").textContent=s.harvests.length+" de 8 cosechas · "+fmt(s.kg,3)+" kg vendidos.";
  $("eBalance").textContent=fmt(s.balance,9);$("eIncome").textContent=fmt(s.income,3);$("eExpenses").textContent=fmt(s.expenses,3);$("profit").textContent=fmt(s.income-s.expenses,3);$("purchaseBalance").textContent=fmt(s.balance,9);$("year2Status").textContent=s.year2PackagePurchased?"Comprado":"Pendiente";$("stockYear2Status").textContent=s.year2PackagePurchased?"Compra registrada":s.done?"Pendiente de compra":"Cubierto por bienvenida";$("stockYear2Note").textContent=s.year2PackagePurchased?"Paquete del próximo año comprado.":s.done?"La cobertura gratuita terminó. Compra el paquete anual antes de iniciar el próximo ciclo.":"Agua, fertilizantes, tratamientos, herramientas y equipo de trabajo están cubiertos durante el primer año."; $("buyYear2").disabled=!s.done||s.year2PackagePurchased||s.balance+1e-9<187.21;$("purchaseNotice").textContent=s.year2PackagePurchased?"Paquete comprado. La compra quedó registrada en la actividad.":!s.done?"Completa primero el primer año para habilitar la compra.":s.balance+1e-9<187.21?"Saldo insuficiente para cubrir el paquete completo.":"El paquete está disponible para comprar.";$("parcelCapacity").textContent=fmt(capacity,1)+"%";$("parcelCapacityBar").style.width=capacity+"%";$("parcelKg").textContent=fmt(s.kg,3)+" kg";$("parcelHarvests").textContent=s.harvests.length+" / 8";
- $("ledger").innerHTML=(s.harvests.map(h=>"<tr><td>"+h.day+"</td><td>Venta #"+h.n+"</td><td>"+fmt(h.kg,6)+" kg</td><td>+"+fmt(h.credit,9)+"</td></tr>").join("")+s.expenseEntries.map(e=>"<tr><td>"+e.day+"</td><td>Compra</td><td>"+esc(e.description)+"</td><td>-"+fmt(e.amount,9)+"</td></tr>").join(""))||'<tr><td colspan="4">Sin movimientos todavía.</td></tr>';
+ $("ledger").innerHTML=(s.harvests.map(h=>"<tr><td>"+h.day+"</td><td>Venta #"+h.n+" (refrigerada)</td><td>"+fmt(h.kg,6)+" kg</td><td>+"+fmt(h.credit,9)+"</td></tr>").join("")+s.expenseEntries.map(e=>"<tr><td>"+e.day+"</td><td>Compra</td><td>"+esc(e.description)+"</td><td>-"+fmt(e.amount,9)+"</td></tr>").join("")+s.landPurchases.map(e=>"<tr><td>"+e.day+"</td><td>Inversión en terreno</td><td>"+esc(e.description)+"</td><td>-"+fmt(e.amount,9)+"</td></tr>").join(""))||'<tr><td colspan="4">Sin movimientos todavía.</td></tr>';
+ $("parcelPurchaseBalance").textContent=fmt(s.balance,9)+" MGR";$("secondParcelStatus").textContent=s.secondParcelPurchased?"Terreno adquirido":"Disponible";$("buySecondParcel").disabled=s.secondParcelPurchased||s.balance+1e-9<150;$("buySecondParcel").textContent=s.secondParcelPurchased?"Segunda parcela comprada":"Comprar solo el terreno · 150 MGR";$("parcelPurchaseNotice").textContent=s.secondParcelPurchased?"La segunda parcela ya está adquirida. Está vacía y no tiene infraestructura productiva.":s.balance+1e-9<150?"Necesitas reunir 150 MGR. La compra no agrega gastos ni elementos productivos.":"Puedes comprar el terreno por 150 MGR. La producción de esa parcela se configurará más adelante.";
+ $("coldRoomLast").textContent=fmt(s.coldRoomLastKg,3)+" kg";$("coldRoomPeak").textContent=fmt(s.coldRoomPeakKg,3)+" kg";$("coldRoomStatus").textContent=s.harvests.length?"En servicio":"Lista para la primera cosecha";$("coldRoomFuture").textContent=s.secondParcelPurchased?"La segunda parcela está vacía: la cámara sigue compartida y no se agrega ni compra equipamiento productivo. Su capacidad se revisará antes de iniciar producción allí.":"La cámara es infraestructura compartida: antes de sumar capacidad para otra parcela se comprobará la necesidad real, ampliando primero si hace falta.";
  $("logs").innerHTML=s.logs.map(x=>'<div class="logitem"><b>Día '+x.day+'</b> · '+esc(x.text)+'</div>').join("");
  $("guideCrop").textContent=s.done?"Ciclo terminado":"En crecimiento";$("guideCare").textContent=s.done?"Hay que reponer insumos":"Cubiertos por bienvenida";$("guideNext").textContent=s.done?"Preparar el segundo año":(next?"Próxima cosecha: día "+next:"Completar el ciclo");$("guideText").textContent=s.done?"¡Muy bien! Terminaste el primer año. Revisa Economía para preparar el siguiente ciclo.":"Tu equipo cuida la parcela. Avanza los días para ver crecer el cultivo y recibir las cosechas.";$("guideHarvests").textContent=s.harvests.length+" de 8";
  $("advance").disabled=s.done;
@@ -223,7 +237,7 @@ function render(){
 function tab(name){document.querySelectorAll(".screen").forEach(x=>x.classList.toggle("active",x.id===name));document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x.dataset.tab===name));}
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>tab(b.dataset.tab)));
 $("advance").addEventListener("click",advance);$("guideParcel").addEventListener("click",()=>tab("parcel"));
-$("buyYear2").addEventListener("click",buyYear2Package);
+$("buyYear2").addEventListener("click",buyYear2Package);$("buySecondParcel").addEventListener("click",buySecondParcel);
 render();
 })();
 </script>
