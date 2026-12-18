@@ -603,6 +603,7 @@ svg.ani.hungry{filter:grayscale(.7) brightness(.85)}
     <h2>Tu wallet TON</h2>
     <button class="mgrbtn" id="mgrConnect">🔗 Conectar wallet con TON Connect</button>
     <div class="mgrstatus" id="mgrWallet">Todavía no conectaste una wallet.</div>
+    <div class="mgrstatus" id="mgrTonCapabilities">Diagnóstico de compatibilidad: conectá una wallet para comprobar la red y sendTransaction. Esta pantalla no firma ni envía operaciones.</div>
     <p class="note">La wallet se registra como pendiente. La titularidad se revisa manualmente antes de habilitar retiros. Usá TON Testnet.</p>
   </div>
 
@@ -825,7 +826,7 @@ const AART = (() => {
 
 const EMOJI = ["🥕","🥔","🌽","🍅","🌾","🥬","🧅","🫑","🎃","🍉","🍓","🟢","🥒","🍆","🧄","🟣","🔴","🌻","🍇","🍑","🍎","🍒","🥭","🍌","🍍"];
 const HOUR = 3600e3;
-let S = null, offset = 0, sel = 0, stSel = 0, busy = false, toastT = null, view = "farm", M = null, tonConnectUI = null;
+let S = null, offset = 0, sel = 0, stSel = 0, busy = false, toastT = null, view = "farm", M = null, tonConnectUI = null, mgrTonCapabilities = null;
 
 const buzz = (t = "light") => { try { tgw?.HapticFeedback?.impactOccurred(t); } catch (e) {} };
 function toast(text, err) {
@@ -960,6 +961,7 @@ function renderMgr() {
   $("mgrBalance").textContent = num(M.mgrBalance, 9);
   const w = M.wallet;
   $("mgrWallet").textContent = w ? `${w.address} · ${w.network} · Verificación: ${w.proof_verified ? "TON Proof válida" : "pendiente"} · Estado: ${w.status === "approved" ? "Aprobada" : w.status === "rejected" ? "Rechazada" : "Pendiente de revisión"}` : "Todavía no conectaste una wallet.";
+  $("mgrTonCapabilities").textContent = mgrTonCapabilities || "Diagnóstico de compatibilidad: conectá una wallet para comprobar la red y sendTransaction. Esta pantalla no firma ni envía operaciones.";
   $("mgrWithdraw").disabled = !w || w.status !== "approved" || w.proof_verified !== 1;
   const sel$ = $("mgrCrop"), keep = sel$.value;
   sel$.innerHTML = S.crops.map((c) => `<option value="${c.id}">${EMOJI[c.id]} ${c.name} · tenés ${num(M.seeds[c.id])} · compra 🌾${num(c.price)} / cosecha 🌾${num(c.reward)}</option>`).join("");
@@ -969,22 +971,32 @@ function renderMgr() {
   $("mgrWithdrawals").innerHTML = M.withdrawals.length ? M.withdrawals.map(x => `<div class="li"><span>${num(x.amount, 9)} MGR · ${new Date(x.created).toLocaleString("es-AR")}</span><b>${STATUS[x.status] || x.status}${x.tx_hash ? ` · ${x.tx_hash.slice(0, 10)}…` : ""}</b></div>`).join("") : '<div class="li">Todavía no hay solicitudes.</div>';
   $("mgrHistory").innerHTML = M.history.length ? M.history.map(x => `<div class="li"><span>${KIND[x.kind] || x.kind}${x.detail ? ` · ${x.detail}` : ""}<br><small style="color:var(--muted)">${new Date(x.created).toLocaleString("es-AR")}</small></span><b>${x.mgr_delta > 0 ? "+" : ""}${num(x.mgr_delta, 6)} MGR</b></div>`).join("") : '<div class="li">Todavía no hay movimientos.</div>';
 }
+function describeMgrTonWallet(wallet) {
+  if (!wallet?.account?.address) return "Wallet desconectada."; 
+  const device = wallet.device || {};
+  const features = Array.isArray(device.features) ? device.features : [];
+  const send = features.find((feature) => (typeof feature === "string" ? feature : feature?.name) === "SendTransaction");
+  const proof = Boolean(wallet.connectItems?.tonProof?.proof);
+  const maxMessages = send && typeof send === "object" && Number.isFinite(send.maxMessages) ? ` · mensajes por solicitud: ${send.maxMessages}` : "";
+  const app = device.appName || device.name || "Wallet no identificada";
+  const network = String(wallet.account.chain) === "-3" ? "TON Testnet" : String(wallet.account.chain) === "-239" ? "TON Mainnet" : `red ${wallet.account.chain}`;
+  return `Wallet: ${app} · Red: ${network} · TON Proof: ${proof ? "disponible" : "no disponible"} · sendTransaction: ${send ? "disponible" : "no anunciada"}${maxMessages}. Diagnóstico solamente: no se firma ni se envía ninguna transacción.`;
+}
 async function initTonConnect() {
   if (!window.TON_CONNECT_UI?.TonConnectUI) throw new Error("No se pudo cargar TON Connect. Recargá la aplicación.");
   if (!tonConnectUI) {
     tonConnectUI = new TON_CONNECT_UI.TonConnectUI({ manifestUrl: location.origin + "/tonconnect-manifest.json" });
     tonConnectUI.uiOptions = { language: "es", theme: "DARK" };
     tonConnectUI.onStatusChange(async (wallet) => {
+      mgrTonCapabilities = describeMgrTonWallet(wallet);
+      $("mgrTonCapabilities").textContent = mgrTonCapabilities;
       if (!wallet?.account?.address) return;
       if (String(wallet.account.chain) !== "-3") return toast("Conectá una wallet configurada en TON Testnet", true);
       const item = wallet.connectItems?.tonProof;
       if (!item || !item.proof) return toast("Esta wallet no entregó TON Proof. Desconectala e intentá con una wallet compatible.", true);
       try {
         const proof = { ...item.proof, state_init: wallet.account.walletStateInit };
-        M = await api("ton/wallet", {
-          address: wallet.account.address, network: String(wallet.account.chain),
-          public_key: wallet.account.publicKey, proof
-        });
+        M = await api("ton/wallet", { address: wallet.account.address, network: String(wallet.account.chain), public_key: wallet.account.publicKey, proof });
         renderMgr(); toast("Titularidad verificada. Tu wallet quedó pendiente de aprobación manual.");
       } catch (e) { toast(e.message, true); }
     });
