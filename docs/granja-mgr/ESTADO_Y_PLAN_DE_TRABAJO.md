@@ -283,3 +283,24 @@ Se incorporó una distinción explícita entre durabilidad máxima y usos restan
 ### Pendiente
 Implementar el consumo atómico de usos cuando exista una operación agrícola confirmada y estén definidos sus requisitos de herramienta. No introducir desgaste en tutoriales ni operaciones canceladas.
 
+## 12. Bloque de infraestructura y expansión — 2026-12-18
+
+Se documentó e incorporó al prototipo web un módulo de expansión de la parcela Heritage.
+
+### Implementado en la demo local
+- Pestaña dinámica “Expansión”.
+- La primera parcela queda como paquete de cortesía.
+- La segunda y tercera parcelas pueden comprarse cuando el saldo proyectado de la simulación de diez años cubre 635 MGR por unidad (535 MGR de inversión base + 100 MGR de instalación eléctrica provisional).
+- Cada parcela nueva inicia su propia curva productiva desde el día de compra.
+- Cada parcela nueva incorpora 60 MGR/año de operación y 12 MGR/mes de electricidad como parámetros provisionales.
+- La electricidad de la primera parcela es gratuita.
+- Preenfriamiento 40 kg por tanda y cámara frigorífica 40 kg útiles, compartidos por tres parcelas.
+- Transformador inicial de diseño 10 kVA; la cuarta parcela queda bloqueada hasta revisar ampliación.
+- Las compras de expansión se guardan en localStorage del navegador.
+
+### Límites y validación pendiente
+- La demo sigue siendo un prototipo estático local; no es persistencia de backend.
+- Los valores de 100 MGR de instalación eléctrica y 12 MGR mensuales son promedios provisionales y deben revisarse antes de convertirlos en precios definitivos.
+- Los 10 kVA requieren dimensionamiento técnico real; no usar como especificación de instalación.
+- No se modificó ni desplegó el backend Rust, no se aplicaron migraciones, no se modificó PostgreSQL y no se tocó la granja de producción.
+- No se declara prueba de navegador ni despliegue. Pendiente ejecutar validación automatizada de sintaxis/funcionalidad del módulo y revisar la progresión económica en la demo.
