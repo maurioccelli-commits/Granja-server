@@ -90,7 +90,7 @@ Se agrega una sección de expansión conectada al control de tiempo de la simula
 - presenta el límite de tres parcelas y bloquea la cuarta;
 - guarda las compras de prueba en el almacenamiento local del navegador.
 
-El módulo es una simulación local independiente; no modifica cuentas reales, MGR on-chain, el saldo del backend Rust, ni bases de datos. Las compras pueden reiniciarse desde el panel.
+El módulo calcula un saldo proyectado independiente del panel económico de 12 días; no lo modifica ni comparte su saldo. Es una simulación local independiente: no modifica cuentas reales, MGR on-chain, el saldo del backend Rust, ni bases de datos. Las compras pueden reiniciarse desde el panel.
 
 ## 8. Parámetros que siguen provisionales
 
