@@ -26,5 +26,9 @@
   {
     "name": "trabajo-agricola",
     "query": "farm worker harvesting fruit"
+  },
+  {
+    "name": "cosecha-manual-frambuesas",
+    "query": "hand picking raspberries ripe fruit harvest"
   }
 ]
