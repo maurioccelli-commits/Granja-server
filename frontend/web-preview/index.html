@@ -54,6 +54,39 @@
 @media(max-width:760px){#expansion .ex-hero{grid-template-columns:1fr;padding:18px}#expansion .ex-hero-visual{max-width:320px}#expansion .ex-parcels{grid-template-columns:1fr}#expansion .ex-panel-grid{grid-template-columns:1fr}#expansion .ex-equipment{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:420px){#expansion .ex-equipment article{padding:9px 5px}#expansion .ex-equipment strong{font-size:16px}#expansion .ex-timeline{grid-template-columns:1fr}}
 
+
+/* General interface polish */
+body{background:radial-gradient(ellipse at 12% 0%,#e7efdf 0,transparent 34%),var(--bg)}
+.wrap{max-width:1180px;padding:22px}
+.top{padding:8px 2px 14px}
+.brand{font-size:21px;letter-spacing:-.4px;color:#1b422e}
+.tag{box-shadow:0 2px 8px #805b1f12}
+.hero{min-height:155px;position:relative;overflow:hidden;box-shadow:0 14px 30px #17372b20}
+.hero:after{content:"";position:absolute;width:210px;height:210px;border:1px solid #ffffff24;border-radius:50%;right:55px;top:-100px;box-shadow:0 0 0 22px #ffffff0b,0 0 0 45px #ffffff08}
+.hero>div{position:relative;z-index:1}
+.hero>b{position:relative;z-index:1;font-size:60px;text-shadow:0 7px 14px #102c1c55}
+.nav{padding:5px 2px 9px;border-bottom:1px solid #dce4d7}
+.nav button{border-radius:999px;padding:10px 16px;transition:background .18s,transform .18s}
+.nav button:hover,.btn:hover{transform:translateY(-1px)}
+.nav .active{box-shadow:0 5px 12px #47734b35}
+.card{box-shadow:0 4px 14px #233c2710;transition:box-shadow .18s,border-color .18s}
+.card:hover{box-shadow:0 8px 22px #233c2718;border-color:#cbd9c7}
+.label{text-transform:uppercase;letter-spacing:.55px;font-weight:750}
+.value{letter-spacing:-.7px;color:#203c2a}
+.head{margin-top:22px}
+.head h2{letter-spacing:-.25px}
+.field{height:170px;border:1px solid #c9d9bd;background:repeating-linear-gradient(90deg,transparent 0 37px,#ffffff20 37px 40px),linear-gradient(180deg,#dbe9d2 0 45%,#9fbd80 45% 100%);box-shadow:inset 0 0 0 6px #ffffff22;position:relative}
+.field:before{content:"";position:absolute;inset:12px;border:1px dashed #ffffff70;border-radius:8px;pointer-events:none}
+.metric{font-size:12px}
+.bar{height:9px}
+.btn{transition:filter .18s,transform .18s,box-shadow .18s}
+.btn:hover{filter:brightness(1.03);box-shadow:0 5px 12px #17372b1a}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.notice{line-height:1.55}
+.table th{text-transform:uppercase;font-size:10px;letter-spacing:.45px}
+.footer{padding:14px 3px;border-top:1px solid var(--line)}
+@media(max-width:760px){.wrap{padding:12px}.hero{min-height:132px}.hero>b{font-size:46px}.field{height:145px}}
+
 </style></head><body><main class="wrap">
 <header class="top"><div class="brand">🌱 Mini Granja MGR <div class="sub">Primera versión · simulador web</div></div><div class="tag">FALSO MGR · PRUEBAS</div></header>
 <section class="hero"><div><div class="label" style="color:#c9dfad">CICLO AGRÍCOLA HERITAGE</div><h1 id="heroTitle">Tu granja está lista</h1><p id="heroText">42 plantas · 12 días de juego · 8 cosechas.</p></div><b>🍓</b></section>
