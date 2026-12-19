@@ -99,3 +99,5 @@ undefined
 - Commits de implementación: `8696ce971c8b15f2be6d4f59fd866554acafd513` y `503255f75f34f7bcefb7dbf6cfa96c697dd07782`. Documentación: `1b4e0c428dbad2967d63b942031710f324f5659b`, `f7606193fad3e909c35aab66414aaf4e62f8c2c6` y `801cc53fb6ff7c65788bbee9163f66235ed174b3`.
 - La vista previa usa reloj local del navegador; el reloj definitivo de producción debe ser autoritativo en servidor UTC, con procesamiento idempotente de eventos.
 - Pruebas funcionales de navegador y simulación acelerada: no ejecutadas en esta entrega. La publicación de Render queda pendiente de confirmar el deploy de los últimos commits.
+
+- Ajuste final de presentación de la curva de capacidad del prototipo: commit `ae914743ccfe9c49d34d558e3cbc63566e48a45b`.
