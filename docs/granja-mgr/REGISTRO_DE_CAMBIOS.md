@@ -87,3 +87,15 @@ undefined
 - La estructura permanece como propuesta: no se crearon fuentes Rust, Cargo.toml ni migraciones.
 - Se identificaron siete decisiones técnicas/modelo que deben cerrarse antes de crear el esqueleto ejecutable.
 - Documento: `MAPA_DOMINIOS_Y_WORKSPACE_RUST.md`.
+
+
+## 2026-12-18 — calendario automático de Mini Granja MGR
+
+- Regla temporal confirmada: 1 día natural = 4 meses de juego; 3 días naturales = 1 año de juego.
+- Se mantienen 8 cosechas por año. La vista previa las programa uniformemente cada 9 horas reales como pauta de simulación, no como frecuencia agronómica literal.
+- Las temporadas quedan independientes de los años y pueden durar varios años; la vista previa inicia en Temporada 1.
+- Se actualizó `frontend/web-preview/index.html`: reloj automático basado en tiempo transcurrido, calendario Año/Día 1–3, cosechas repetidas por año, persistencia al cerrar/reabrir y eliminación del avance manual. Se cambió la clave local de almacenamiento para no cargar el estado incompatible del calendario de 12 pasos.
+- Se actualizaron `CALENDARIO_OPERATIVO_HERITAGE_P001.md`, `DECISIONES_VIGENTES.md` y `MODELO_CULTIVO_HERITAGE_Y_RELOJ.md`.
+- Commits de implementación: `8696ce971c8b15f2be6d4f59fd866554acafd513` y `503255f75f34f7bcefb7dbf6cfa96c697dd07782`. Documentación: `1b4e0c428dbad2967d63b942031710f324f5659b`, `f7606193fad3e909c35aab66414aaf4e62f8c2c6` y `801cc53fb6ff7c65788bbee9163f66235ed174b3`.
+- La vista previa usa reloj local del navegador; el reloj definitivo de producción debe ser autoritativo en servidor UTC, con procesamiento idempotente de eventos.
+- Pruebas funcionales de navegador y simulación acelerada: no ejecutadas en esta entrega. La publicación de Render queda pendiente de confirmar el deploy de los últimos commits.
