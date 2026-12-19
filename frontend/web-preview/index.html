@@ -398,13 +398,32 @@ body{background:linear-gradient(160deg,#e3eddd 0%,#f4f0e3 54%,#e4ece5 100%)}
  #farm .commons-gallery{margin-top:16px}
 }
 @media(max-width:390px){.nav button{font-size:10px;padding:8px 8px}.hero-photo{width:72px;height:72px}.hero h1{font-size:21px}}
+
+/* Player HUD: always-visible farm status */
+.player-hud{position:sticky;top:0;z-index:45;display:grid;grid-template-columns:1.25fr repeat(4,minmax(0,1fr));gap:8px;padding:10px;margin:0 0 14px;border:1px solid #b9cdb5;border-radius:16px;background:#173b2df2;box-shadow:0 8px 22px #173b2d30;backdrop-filter:blur(12px)}
+.hud-stat{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:8px 11px;border:1px solid #ffffff20;border-radius:11px;background:#ffffff0c;color:#fff}
+.hud-stat span{font-size:9px;font-weight:850;letter-spacing:.65px;color:#c8dfc5;white-space:nowrap}
+.hud-stat strong{font-size:clamp(15px,1.7vw,21px);line-height:1.2;letter-spacing:-.35px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.hud-stat small{font-size:9px;color:#d0dfcf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hud-balance{background:linear-gradient(130deg,#315f3e,#244d35);border-color:#82a77b}
+.hud-balance strong{color:#f7e2a8}
+@media(min-width:761px){.player-hud{margin-top:0}.nav{top:95px}}
+@media(max-width:760px){.player-hud{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;padding:8px;margin:0 -1px 12px;border-radius:13px}.player-hud::-webkit-scrollbar{display:none}.hud-stat{flex:0 0 126px;min-height:65px;padding:8px 9px}.hud-balance{flex-basis:145px}.hud-stat strong{font-size:16px}.hud-stat span{font-size:8px}.hud-stat small{font-size:9px}.nav{top:88px}}
+@media(max-width:390px){.hud-stat{flex-basis:116px}.hud-balance{flex-basis:136px}}
 </style></head><body><main class="wrap">
 <header class="top"><div class="brand">🌱 Mini Granja MGR <div class="sub">Primera versión · simulador web</div></div><div class="tag">VISTA DEL JUGADOR</div></header>
+<section class="player-hud" aria-label="Panel de estado de la granja">
+ <div class="hud-stat hud-balance"><span>💰 SALDO</span><strong id="balance">0.000000000</strong><small>Falso MGR disponible</small></div>
+ <div class="hud-stat"><span>📅 DÍA DE JUEGO</span><strong id="day">0 / 12</strong><small>Temporada Heritage</small></div>
+ <div class="hud-stat"><span>🧺 FRUTA VENDIDA</span><strong id="kg">0.000 kg</strong><small>Producción acumulada</small></div>
+ <div class="hud-stat"><span>📈 INGRESOS</span><strong id="income">0.000 MGR</strong><small>Ventas acumuladas</small></div>
+ <div class="hud-stat"><span>🌱 COSECHAS</span><strong id="hudHarvests">0 / 8</strong><small id="hudNext">Próxima: día 1</small></div>
+</section>
 <section class="hero"><div><div class="label" style="color:#c9dfad">CICLO AGRÍCOLA HERITAGE</div><h1 id="heroTitle">Tu granja está lista</h1><p id="heroText">42 plantas · 12 días de juego · 8 cosechas.</p></div><img class="hero-photo" src="assets/commons/frambuesa-fruto-en-planta-raspberries-closeup-jpg.jpg" alt="Frambuesas maduras en la planta" fetchpriority="high"></section>
 <nav class="nav"><button class="active" data-tab="farm">Granja</button><button data-tab="parcel">Cultivo</button><button data-tab="economy">Economía</button><button data-tab="stock">Inventario</button><button data-tab="activity">Registro</button></nav>
 <section id="farm" class="screen active"><div class="game-mission"><div><div class="game-mission-kicker">OBJETIVO DE TEMPORADA</div><h2>Haz crecer tu cultivo Heritage</h2><p>Completa las 8 cosechas, genera ingresos y prepara tu granja para expandirse.</p></div><div class="game-mission-mark" aria-hidden="true">🏆</div></div>
 <div class="commons-gallery" aria-label="Fotografías de la producción de frambuesas"><figure class="commons-photo"><img src="assets/commons/frambuesa-planta-rubus-idaeus-3zz-jpg.jpg" alt="Planta de frambuesa Rubus idaeus" loading="lazy"><figcaption>El cultivo Heritage</figcaption></figure><figure class="commons-photo"><img src="assets/commons/cultivo-hileras-new-raspberry-plantation-2-geograph-org-uk-11916.jpg" alt="Plantación de frambuesas en hileras" loading="lazy"><figcaption>Plantación y parcelas</figcaption></figure><figure class="commons-photo"><img src="assets/commons/cosecha-fruta-recien-recogida-justpickedraspberries-jpg.jpg" alt="Frambuesas recién cosechadas" loading="lazy"><figcaption>Fruta recién cosechada</figcaption></figure></div>
-<div class="grid"><div class="card"><div class="label">Saldo Falso MGR</div><div class="value" id="balance">0.000000000</div><div class="sub">Nueve decimales</div></div><div class="card"><div class="label">Día de juego</div><div class="value" id="day">0 / 12</div><div class="sub">Año = 12 días reales</div></div><div class="card"><div class="label">Fruta vendida</div><div class="value" id="kg">0.000 kg</div><div class="sub">Heritage</div></div><div class="card"><div class="label">Ingresos acumulados</div><div class="value" id="income">0.000 MGR</div><div class="sub">Precio: 9.105 MGR/kg</div></div></div>
+
 <div class="layout"><div class="card"><div class="head"><h2>Parcela P-001</h2><span class="pill">ACTIVA</span></div><div class="muted">101 m² · 42 plantas · frambuesa Heritage</div><div class="field photo-field"><img src="assets/commons/frambuesa-planta-rubus-idaeus-4zz-jpg.jpg" alt="Planta de frambuesa en producción" loading="lazy"></div><div class="metric"><span>Salud media</span><b>100% · Excelente</b></div><div class="bar"><i style="width:100%"></i></div><div class="metric"><span>Capacidad productiva de etapa</span><b id="capacity">15%</b></div><div class="bar"><i id="capacityBar" style="width:15%"></i></div><div class="metric"><span>Producción adulta de referencia</span><b>105 kg/año</b></div><div class="metric"><span>Próxima cosecha</span><b id="next">Día 1</b></div></div>
 <div class="card"><div class="head"><h2>Operación automática</h2><span class="pill" id="state">En curso</span></div><div class="row"><span class="muted">Trabajadores</span><b>4 / 4</b></div><div class="row"><span class="muted">Herramientas</span><b>4 / 4</b></div><div class="row"><span class="muted">Paquete bienvenida</span><b id="welcome">12 días</b></div><div class="row"><span class="muted">Cosechas</span><b id="harvests">0 / 8</b></div><div class="notice">El primer año está cubierto por el paquete gratuito. No entrega dinero al jugador.</div><div class="actions"><button class="btn primary" id="advance">Avanzar 1 día</button></div></div></div>
 <div class="head"><h2>Resumen de producción</h2><span class="muted">Modelo de simulación</span></div><div class="grid"><div class="card"><div class="label">Inicio productivo</div><div class="value">15%</div></div><div class="card"><div class="label">Final del ciclo</div><div class="value">100%</div></div><div class="card"><div class="label">Cosechas anuales</div><div class="value">8</div></div><div class="card"><div class="label">Salud del escenario</div><div class="value">100%</div></div></div>
@@ -482,7 +501,7 @@ function esc(x){return String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",
 function render(){
  const capacity=Math.min(100,15+85*s.day/12);
  $("balance").textContent=fmt(s.balance,9);$("day").textContent=s.day+" / 12";
- $("kg").textContent=fmt(s.kg,3)+" kg";$("income").textContent=fmt(s.income,3)+" MGR";
+ $("kg").textContent=fmt(s.kg,3)+" kg";$("income").textContent=fmt(s.income,3)+" MGR";$("hudHarvests").textContent=s.harvests.length+" / 8";const hudNext=SCHEDULE.find(d=>d>s.day);$("hudNext").textContent=hudNext?"Próxima: día "+hudNext:"Temporada completada";
  $("capacity").textContent=fmt(capacity,1)+"%";$("capacityBar").style.width=capacity+"%";
  const next=SCHEDULE.find(d=>d>s.day);$("next").textContent=next?"Día "+next:"Año completado";
  $("harvests").textContent=s.harvests.length+" / 8";$("welcome").textContent=s.done?"Finalizado":"12 días";
