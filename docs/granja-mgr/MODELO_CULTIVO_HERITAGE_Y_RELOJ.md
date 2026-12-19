@@ -109,6 +109,14 @@ No se define aquí una curva matemática de progresión ni el reparto exacto de 
 
 ## 6. Reloj agrícola persistente
 
+### Equivalencia temporal aprobada
+
+- 1 día natural (24 horas reales) = 4 meses dentro del juego.
+- 3 días naturales = 1 año de juego.
+- Cada año se presenta como Día 1, Día 2 y Día 3; al completar el tercer día comienza el año siguiente.
+- Se conservan 8 cosechas por año de juego. La vista previa las distribuye como eventos cada 9 horas naturales, únicamente como pauta técnica uniforme de simulación; no implica una frecuencia agronómica literal.
+- Las temporadas son independientes de los años y pueden abarcar varios años.
+
 ### Principio
 
 El tiempo agrícola se mide en el servidor, en UTC, usando marcas de tiempo persistidas. No depende del reloj del teléfono ni de que el jugador mantenga abierta la Mini App.
@@ -121,7 +129,7 @@ Cada cohorte debe conservar, conceptualmente:
 - `ruleset_version`: versión de parámetros que rige el cultivo;
 - `state_version`: versión de estado para control de concurrencia.
 
-La interfaz muestra fechas y duraciones en la zona horaria del usuario, pero el servidor persiste y calcula con UTC.
+La interfaz muestra fechas y duraciones en la zona horaria del usuario, pero el servidor persiste y calcula con UTC. La vista previa web actual usa una marca temporal local persistida en el navegador sólo para demostrar el calendario; no constituye la implementación autoritativa del backend.
 
 ### Procesamiento por eventos, no por segundos
 
