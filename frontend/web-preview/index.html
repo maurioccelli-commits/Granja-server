@@ -376,15 +376,16 @@ body{background:linear-gradient(160deg,#e3eddd 0%,#f4f0e3 54%,#e4ece5 100%)}
 .game-section-title{display:flex;align-items:center;gap:8px;margin:19px 2px 9px;font-weight:900;color:#345a3b}
 .game-section-title:before{content:"";width:5px;height:19px;border-radius:5px;background:#75a45e}
 @media(max-width:760px){
- body{padding-bottom:78px}
- .wrap{padding:9px 10px 24px}
+ body{padding-bottom:54px}
+ .wrap{padding:9px 10px 18px}
  .top{border-radius:15px;padding:11px 12px}
  .hero{min-height:118px;padding:15px 14px;border-radius:17px;gap:10px}
  .hero h1{font-size:23px}
  .hero p{font-size:11px}
  .hero-photo{width:83px;height:83px;border-radius:14px}
- .nav{position:fixed;top:auto;bottom:7px;left:8px;right:8px;z-index:50;margin:0;padding:7px;gap:5px;border-radius:17px;background:#f8faf2f2;box-shadow:0 5px 24px #173b2d35;backdrop-filter:blur(14px);border:1px solid #c8d7c4}
- .nav button{flex:1 0 auto;min-height:46px;padding:8px 10px;font-size:11px;border-radius:11px}
+ .nav{position:fixed;top:auto;bottom:5px;left:7px;right:7px;z-index:50;display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0;padding:4px;gap:3px;border-radius:12px;background:#f8faf2f5;box-shadow:0 3px 14px #173b2d25;backdrop-filter:blur(12px);border:1px solid #c8d7c4}
+ .nav::-webkit-scrollbar{display:none}
+ .nav button{flex:1 0 0;min-width:0;min-height:34px;padding:5px 4px;font-size:9px;line-height:1.1;white-space:nowrap;border-radius:8px}
  .game-mission{padding:12px 13px;margin:10px 0 12px;grid-template-columns:1fr auto}
  .game-mission h2{font-size:14px}
  .game-mission p{font-size:10px;line-height:1.4}
