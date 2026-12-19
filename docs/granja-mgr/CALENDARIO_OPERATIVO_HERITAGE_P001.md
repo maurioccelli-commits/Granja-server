@@ -1,8 +1,8 @@
 # Calendario operativo corregido — Heritage P-001
 
-**Estado:** propuesta corregida; sustituye el calendario anterior que comenzaba con establecimiento y desarrollo vegetativo previo a la primera producción.
+**Estado:** regla temporal aprobada; este documento sustituye la equivalencia anterior de 1 día de juego = 1 mes y 12 días de juego = 1 año.
 **Parcela:** 101 m², 42 plantas Heritage.
-**Tiempo de juego:** 1 día = 1 mes; 12 días = 1 año de juego.
+**Tiempo:** 1 día natural (real) = 4 meses dentro del juego; 3 días naturales = 1 año dentro del juego. El calendario muestra Año N y Día 1, 2 o 3. El avance es automático y no depende de que el jugador pulse un botón.
 **Punto de entrada:** plantines establecidos, listos para entrar en producción, salud inicial 100%, próximos a su primera cosecha y con capacidad productiva inicial del 15% de la capacidad adulta.
 **Regla:** el jugador no comienza con plantas recién establecidas ni debe esperar a que atraviesen la etapa de establecimiento para obtener la primera cosecha.
 
@@ -49,7 +49,7 @@ No se fija un calendario climático universal de enero a diciembre. El calendari
 - La producción puede aumentar conforme crece el desarrollo productivo de la planta, hasta el límite individual sorteado.
 - La salud modula el crecimiento y la producción.
 - No se debe asumir que la primera cosecha ocurre después de nueve meses de juego: ese dato corresponde al tiempo desde plantación, mientras que el plantín ingresa al juego ya establecido y próximo a producir.
-- La simulación anterior de ocho cosechas distribuidas en el año fue un ejemplo funcional, no una regla agronómica definitiva ni un calendario validado.
+- La cantidad de ocho cosechas por año de juego queda adoptada como regla del juego; la distribución de kilogramos por evento y su ajuste agronómico siguen sujetos a calibración.
 
 ## 4. Agua durante el período productivo
 
@@ -92,7 +92,7 @@ La participación laboral es el 10% de la ganancia operativa positiva, distribui
 
 ## 9. Pendientes
 
-1. Definir la duración y frecuencia exactas de cosechas dentro del año de juego a partir del modelo productivo aprobado; no deducirlas del calendario de establecimiento.
+1. Validar agronómicamente la distribución de kilogramos por cosecha; la cantidad anual de ocho eventos y la equivalencia temporal ya están aprobadas.
 2. Definir la curva de aumento de capacidad productiva desde el 15% hasta el 100%; la curva lineal usada en la primera demo fue una hipótesis de simulación, no regla agronómica definitiva.
 3. Confirmar geometría de hileras para convertir la dosis de nitrógeno por longitud de hilera a P-001.
 4. Elegir fertilizante comercial y dosis de etiqueta.
