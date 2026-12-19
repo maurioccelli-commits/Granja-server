@@ -479,8 +479,8 @@ let s=read();
 function persist(){localStorage.setItem(KEY,JSON.stringify(s));}
 function note(text){s.logs.unshift({year:s.year,day:s.day,text:text});}
 function harvest(i,year){
- const lo=year===1?.15+.80*i/8:year===2?.95+.05*i/8:year>=8?1-.20*i/8:1;
- const hi=year===1?.15+.80*(i+1)/8:year===2?.95+.05*(i+1)/8:year>=8?1-.20*(i+1)/8:1;
+ const lo=year===1?.15+.80*i/8:year===2?.95+.05*i/8:year===8?1-.20*i/8:year>8?.80:1;
+ const hi=year===1?.15+.80*(i+1)/8:year===2?.95+.05*(i+1)/8:year===8?1-.20*(i+1)/8:year>8?.80:1;
  const kg=ADULT*((lo+hi)/2)/8;
  const credit=Math.round(kg*PRICE*1e9)/1e9;
  s.kg+=kg;s.balance=Math.round((s.balance+credit)*1e9)/1e9;s.income+=credit;
@@ -494,7 +494,7 @@ function buyYear2Package(){
  if(s.year2PackagePurchased){$("purchaseNotice").textContent="El paquete operativo del segundo año ya fue comprado.";return;}
  if(s.balance+1e-9<cost){$("purchaseNotice").textContent="Saldo insuficiente. Necesitas 187.21 MGR para comprar el paquete completo.";return;}
  s.balance=Math.round((s.balance-cost)*1e9)/1e9;s.expenses=Math.round((s.expenses+cost)*1e9)/1e9;s.year2PackagePurchased=true;
- s.expenseEntries.push(...[{description:"Agua y riego",amount:23.01},{description:"Fertilizantes",amount:20.64},{description:"Tratamientos fitosanitarios",amount:20.24},{description:"Control de malezas",amount:8.39},{description:"Reposición de herramientas y equipos",amount:114.93}].map(item=>({day:s.day,description:item.description,amount:item.amount})));
+ s.expenseEntries.push(...[{description:"Agua y riego",amount:23.01},{description:"Fertilizantes",amount:20.64},{description:"Tratamientos fitosanitarios",amount:20.24},{description:"Control de malezas",amount:8.39},{description:"Reposición de herramientas y equipos",amount:114.93}].map(item=>({year:s.year,day:s.day,description:item.description,amount:item.amount})));
  note("Compra del paquete operativo del segundo año: 187.21 MGR. Se descuentan agua, fertilizantes, tratamientos, control de malezas y reposición de herramientas.");persist();render();
 }
 function processClock(now){
@@ -510,11 +510,11 @@ function render(){
  $("balance").textContent=fmt(s.balance,9);$("day").textContent="Año "+s.year+" · Día "+s.day+"/3";
  $("kg").textContent=fmt(s.kg,3)+" kg";$("income").textContent=fmt(s.income,3)+" MGR";$("hudHarvests").textContent=s.yearHarvests+" / 8";const nextAt=s.yearStartAt+(s.yearHarvests+1)*HARVEST_MS;const remaining=Math.max(0,nextAt-Date.now());$("hudNext").textContent=s.yearHarvests<8?"Próxima en "+fmt(remaining/3600000,1)+" h":"Año completado";
  $("capacity").textContent=fmt(capacity,1)+"%";$("capacityBar").style.width=capacity+"%";
- const nextAt=s.yearStartAt+(s.yearHarvests+1)*HARVEST_MS;$("next").textContent=s.yearHarvests<8?"En "+fmt(Math.max(0,nextAt-Date.now())/3600000,1)+" horas":"Año completado";
+ $("next").textContent=s.yearHarvests<8?"En "+fmt(Math.max(0,nextAt-Date.now())/3600000,1)+" horas":"Año completado";
  $("harvests").textContent=s.yearHarvests+" / 8";$("welcome").textContent=s.year>=2?"Finalizado":"Año 1 · bienvenida";
  $("state").textContent=s.yearHarvests===8?"Año completado":"En curso";$("heroTitle").textContent="Tu granja está en marcha";
  $("heroText").textContent="Año "+s.year+" · "+s.yearHarvests+" de 8 cosechas · "+fmt(s.kg,3)+" kg vendidos.";
- $("eBalance").textContent=fmt(s.balance,9);$("eIncome").textContent=fmt(s.income,3);$("eExpenses").textContent=fmt(s.expenses,3);$("profit").textContent=fmt(s.income-s.expenses,3);$("purchaseBalance").textContent=fmt(s.balance,9);$("year2Status").textContent=s.year2PackagePurchased?"Comprado":"Pendiente";$("stockYear2Status").textContent=s.year2PackagePurchased?"Compra registrada":s.done?"Pendiente de compra":"Cubierto por bienvenida";$("stockYear2Note").textContent=s.year2PackagePurchased?"Paquete anual pagado por 187.21 MGR. El desglose es contable; las cantidades físicas y existencias por insumo aún no están definidas.":s.done?"La cobertura gratuita terminó. Compra el paquete anual antes de iniciar el próximo ciclo.":"Agua, fertilizantes, tratamientos, herramientas y equipo de trabajo están cubiertos durante el primer año."; $("buyYear2").disabled=!s.done||s.year2PackagePurchased||s.balance+1e-9<187.21;$("purchaseNotice").textContent=s.year2PackagePurchased?"Paquete comprado. La compra quedó registrada en la actividad.":!s.done?"Completa primero el primer año para habilitar la compra.":s.balance+1e-9<187.21?"Saldo insuficiente para cubrir el paquete completo.":"El paquete está disponible para comprar.";$("parcelCapacity").textContent=fmt(capacity,1)+"%";$("parcelCapacityBar").style.width=capacity+"%";$("parcelKg").textContent=fmt(s.kg,3)+" kg";$("parcelHarvests").textContent=s.harvests.length+" / 8";
+ $("eBalance").textContent=fmt(s.balance,9);$("eIncome").textContent=fmt(s.income,3);$("eExpenses").textContent=fmt(s.expenses,3);$("profit").textContent=fmt(s.income-s.expenses,3);$("purchaseBalance").textContent=fmt(s.balance,9);$("year2Status").textContent=s.year2PackagePurchased?"Comprado":"Pendiente";$("stockYear2Status").textContent=s.year2PackagePurchased?"Compra registrada":s.done?"Pendiente de compra":"Cubierto por bienvenida";$("stockYear2Note").textContent=s.year2PackagePurchased?"Paquete anual pagado por 187.21 MGR. El desglose es contable; las cantidades físicas y existencias por insumo aún no están definidas.":s.done?"La cobertura gratuita terminó. Compra el paquete anual antes de iniciar el próximo ciclo.":"Agua, fertilizantes, tratamientos, herramientas y equipo de trabajo están cubiertos durante el primer año."; $("buyYear2").disabled=!s.done||s.year2PackagePurchased||s.balance+1e-9<187.21;$("purchaseNotice").textContent=s.year2PackagePurchased?"Paquete comprado. La compra quedó registrada en la actividad.":!s.done?"Completa primero el primer año para habilitar la compra.":s.balance+1e-9<187.21?"Saldo insuficiente para cubrir el paquete completo.":"El paquete está disponible para comprar.";$("parcelCapacity").textContent=fmt(capacity,1)+"%";$("parcelCapacityBar").style.width=capacity+"%";$("parcelKg").textContent=fmt(s.kg,3)+" kg";$("parcelHarvests").textContent=s.yearHarvests+" / 8";
  $("ledger").innerHTML=(s.harvests.map(h=>"<tr><td>Año "+h.year+" · Día "+h.day+"</td><td>Venta #"+h.n+"</td><td>"+fmt(h.kg,6)+" kg</td><td>+"+fmt(h.credit,9)+"</td></tr>").join("")+s.expenseEntries.map(e=>"<tr><td>Año "+(e.year||s.year)+" · Día "+(e.day||s.day)+"</td><td>Compra</td><td>"+esc(e.description)+"</td><td>-"+fmt(e.amount,9)+"</td></tr>").join(""))||'<tr><td colspan="4">Sin movimientos todavía.</td></tr>';
  $("logs").innerHTML=s.logs.map(x=>'<div class="logitem"><b>Año '+(x.year||1)+' · Día '+(x.day||1)+'</b> · '+esc(x.text)+'</div>').join("");
  
