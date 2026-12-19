@@ -506,7 +506,7 @@ function processClock(now){
 function esc(x){return String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function render(){
  const progress=Math.min(1,Math.max(0,(Date.now()-s.yearStartAt)/YEAR_MS));
- const capacity=s.year===1?15+80*progress:s.year===2?95+5*progress:s.year>=8?100-20*progress:100;
+ const capacity=s.year===1?15+80*progress:s.year===2?95+5*progress:s.year===8?100-20*progress:s.year>8?80:100;
  $("balance").textContent=fmt(s.balance,9);$("day").textContent="Año "+s.year+" · Día "+s.day+"/3";
  $("kg").textContent=fmt(s.kg,3)+" kg";$("income").textContent=fmt(s.income,3)+" MGR";$("hudHarvests").textContent=s.yearHarvests+" / 8";const nextAt=s.yearStartAt+(s.yearHarvests+1)*HARVEST_MS;const remaining=Math.max(0,nextAt-Date.now());$("hudNext").textContent=s.yearHarvests<8?"Próxima en "+fmt(remaining/3600000,1)+" h":"Año completado";
  $("capacity").textContent=fmt(capacity,1)+"%";$("capacityBar").style.width=capacity+"%";
