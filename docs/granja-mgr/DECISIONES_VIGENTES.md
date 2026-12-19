@@ -185,3 +185,17 @@ Cuando dos documentos entren en conflicto:
 | INF-013 | IMPLEMENTADA EN PROTOTIPO | La demo web incluye un módulo local de expansión para comprar la segunda y tercera parcelas, aplicar inversión, costos operativos y electricidad, y bloquear la cuarta. No modifica backend Rust, PostgreSQL ni MGR real. |
 
 Documento específico: [INFRAESTRUCTURA_Y_EXPANSION_PARCELAS.md](INFRAESTRUCTURA_Y_EXPANSION_PARCELAS.md).
+
+
+## 12. Calendario y tiempo de juego
+
+| ID | Estado | Decisión |
+|---|---|---|
+| CAL-001 | APROBADA | 1 día natural (24 horas reales) equivale a 4 meses dentro del juego. |
+| CAL-002 | APROBADA | 3 días naturales equivalen a 1 año de juego. El año se representa con Día 1, Día 2 y Día 3; el siguiente día natural inicia el año siguiente. |
+| CAL-003 | APROBADA | El calendario avanza automáticamente con el tiempo natural; no depende de pulsaciones manuales ni de que el jugador mantenga abierta la interfaz. En producción, el servidor será la autoridad temporal y persistirá los instantes en UTC. |
+| CAL-004 | APROBADA | Se mantienen 8 cosechas por año de juego. |
+| CAL-005 | PROVISIONAL DE SIMULACIÓN | La vista previa web distribuye las 8 cosechas uniformemente cada 9 horas naturales dentro del año de 72 horas. Esta pauta ordena los eventos del prototipo y no representa una frecuencia agronómica literal. |
+| CAL-006 | APROBADA | Las temporadas son independientes de los años de juego; una temporada puede abarcar varios años. La vista previa comienza en Temporada 1. |
+
+Documento operativo: [CALENDARIO_OPERATIVO_HERITAGE_P001.md](CALENDARIO_OPERATIVO_HERITAGE_P001.md). El reloj local de la vista previa no sustituye el reloj autoritativo del backend Rust/PostgreSQL.
